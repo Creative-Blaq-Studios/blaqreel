@@ -53,6 +53,29 @@ const captionRow = 42, captionRows = 2;
 /// Typed words appear this long before the word is spoken.
 const typedLead = 0.04;
 
+/// How long a `go` by morph takes: the phone shrinks into a shape and
+/// opens out again as the next screen.
+const morphLength = 0.7;
+
+/// How long the phone takes to fold into the end card's logo, for an
+/// `"end": {"morph": true}`.
+const endMorphLength = 0.75;
+
+/// How far into that fold the end card's own clock starts (its logo, line
+/// and address come that much later than without the morph).
+const endMorphCard = 0.33;
+
+/// When an end card's button (`end.cta`) rises in, and when it is pressed,
+/// on the card's own clock.
+const ctaRise = 2.0, ctaPress = 3.1;
+
+/// The shortest an end card with a button is on screen: long enough for
+/// the press to land and settle.
+const endCardCta = 4.4;
+
+/// How long an orbit holds past the end of its line.
+const orbitHold = 0.8;
+
 double _r(double x) => (x * 1000).roundToDouble() / 1000;
 
 /// The times a reel can use for [script]: [timing] when it still fits the
@@ -251,6 +274,13 @@ String _title(String id) => id.isEmpty
 /// lets go; a `type` action carries `words`, `[{w, t}]`, when each typed word
 /// appears; a screen a line names that no `go` brings in arrives by an
 /// action with `"implicit": true`.
+///
+/// Each line carries `reveal`, how its words arrive (the line's, else the
+/// spec's `reveal`, else `spoken`). A `go` by morph and the scene it brings
+/// carry `"via": "morph"`; an `orbit` action carries its `items`, `lines`,
+/// `around` and `e`. With an end card, `end` says when it comes (`s`),
+/// when its own clock starts (`card`: later by [endMorphCard] when it
+/// arrives by morph), and its button: `cta`, `{text, url, at, press}`.
 Map<String, Object?> narrationPlan(
   Map<String, Object?> spec,
   Timing? timing, {
@@ -294,6 +324,7 @@ Map<String, Object?> narrationPlan(
       'hold': line.hold,
       'chapter': line.chapter,
       if (line.look != null) 'look': line.look,
+      'reveal': revealOf(line, spec),
       'words': [
         for (final w in t.line(l))
           {
@@ -339,7 +370,21 @@ Map<String, Object?> narrationPlan(
               if (x.press) 'press': true,
             });
           case ActionKind.go:
-            actions.add({...base, 'screen': x.screen});
+            actions.add({
+              ...base,
+              'screen': x.screen,
+              if (x.via != null) 'via': x.via,
+            });
+          case ActionKind.orbit:
+            actions.add({
+              ...base,
+              'items': [
+                for (final i in x.items) {'text': i.text, 'icon': i.icon},
+              ],
+              'lines': x.lines,
+              'around': x.box ?? x.part ?? 'phone',
+              if (x.hold != null) 'hold': x.hold,
+            });
           case ActionKind.type:
             final spoken = [
               for (final w in t.line(l))
@@ -408,27 +453,52 @@ Map<String, Object?> narrationPlan(
   final lastWord = t.words.isEmpty ? o : o + t.words.last.e;
   final endRaw = spec['end'];
   final hasEndCard = endRaw is Map && endRaw['off'] != true;
-  final cuts = <({double s, String screen})>[
-    (s: o, screen: lines.first.screen),
+  final endMorph = hasEndCard && endRaw['morph'] == true;
+  final cta = hasEndCard ? ctaOf(endRaw.cast<String, Object?>()) : null;
+  // The end card's own clock starts this long after it is cut to, and it
+  // holds at least this long from there.
+  final cardDelay = endMorph ? endMorphCard : 0.0;
+  final cuts = <({double s, String screen, String? via})>[
+    (s: o, screen: lines.first.screen, via: null),
   ];
   final sfx = <Map<String, Object?>>[];
+  void endSounds(double at) {
+    if (endMorph) {
+      sfx
+        ..add({'t': _r(at), 'sound': 'whoosh'})
+        ..add({'t': _r(at + endMorphLength), 'sound': 'chime'});
+    } else {
+      sfx.add({'t': _r(at), 'sound': 'chime'});
+    }
+    if (cta != null) {
+      sfx.add({'t': _r(at + cardDelay + ctaPress), 'sound': 'tap'});
+    }
+  }
+
   for (final a in actions) {
     if (a['kind'] == 'tap') sfx.add({'t': a['t'], 'sound': 'tap'});
     if (a['kind'] != 'go') continue;
     final to = '${a['screen']}';
     if (cuts.last.screen == 'end' || to == cuts.last.screen) continue;
     final at = math.max(tOf(a), cuts.last.s + 0.01);
-    cuts.add((s: at, screen: to));
-    sfx.add({'t': _r(at), 'sound': to == 'end' ? 'chime' : 'whoosh'});
+    final via = to == 'end' ? (endMorph ? 'morph' : null) : a['via'] as String?;
+    cuts.add((s: at, screen: to, via: via));
+    if (to == 'end') {
+      endSounds(at);
+    } else {
+      sfx.add({'t': _r(at), 'sound': 'whoosh'});
+    }
   }
   double length;
   if (cuts.last.screen == 'end') {
-    length = math.max(voiceEnd, cuts.last.s + endCardMin);
+    final hold = math.max(endCardMin, cta == null ? 0.0 : endCardCta);
+    length = math.max(voiceEnd, cuts.last.s + cardDelay + hold);
   } else if (hasEndCard) {
     final at = lastWord + lines.last.hold + 0.4;
-    cuts.add((s: at, screen: 'end'));
-    sfx.add({'t': _r(at), 'sound': 'chime'});
-    length = at + endCardAfter;
+    cuts.add((s: at, screen: 'end', via: endMorph ? 'morph' : null));
+    endSounds(at);
+    final hold = math.max(endCardAfter, cta == null ? 0.0 : endCardCta);
+    length = at + cardDelay + hold;
   } else {
     length = voiceEnd;
   }
@@ -442,6 +512,7 @@ Map<String, Object?> narrationPlan(
         'label':
             labels[cuts[i].screen] ??
             (cuts[i].screen == 'end' ? 'End card' : _title(cuts[i].screen)),
+        if (cuts[i].via != null) 'via': cuts[i].via,
       },
   ];
   sfx.sort((x, y) => tOf(x).compareTo(tOf(y)));
@@ -457,10 +528,16 @@ Map<String, Object?> narrationPlan(
   for (var i = 0; i < actions.length; i++) {
     final a = actions[i];
     final kind = a['kind'];
-    if (kind != 'focus' && kind != 'lift') continue;
+    if (kind != 'focus' && kind != 'lift' && kind != 'orbit') continue;
     final l = a['line']! as int;
     final at = tOf(a);
     double e;
+    if (kind == 'orbit') {
+      final hold = a['hold'];
+      e = hold is num ? at + hold : spans[l].e + orbitHold;
+      a['e'] = _r(math.max(at + 1.0, math.min(e, nextCut(at))));
+      continue;
+    }
     if (kind == 'focus') {
       Map<String, Object?>? next;
       for (var k = i + 1; k < actions.length; k++) {
@@ -598,5 +675,40 @@ Map<String, Object?> narrationPlan(
     ],
     'sfx': sfx,
     'chapters': chapters,
+    if (hasEndCard)
+      'end': {
+        's': _r(endStart),
+        'card': _r(endStart + cardDelay),
+        'morph': endMorph,
+        if (cta != null)
+          'cta': {
+            'text': cta.text,
+            if (cta.url != null) 'url': cta.url,
+            'at': _r(endStart + cardDelay + ctaRise),
+            'press': _r(endStart + cardDelay + ctaPress),
+          },
+      },
   };
+}
+
+/// How [line]'s words arrive: its own `reveal`, else [spec]'s, else
+/// `spoken`; anything not in [lineReveals] is `spoken`.
+String revealOf(NarratedLine line, Map<String, Object?> spec) {
+  final r = line.reveal ?? spec['reveal'];
+  return lineReveals.contains(r) ? r! as String : 'spoken';
+}
+
+/// The button an end card asks for: `"cta": "Get the app"`, or
+/// `"cta": {"text": "Get the app", "url": "example.com"}`; null for none.
+({String text, String? url})? ctaOf(Map<String, Object?> end) {
+  final c = end['cta'];
+  if (c is String && c.trim().isNotEmpty) return (text: c.trim(), url: null);
+  if (c is Map && '${c['text'] ?? ''}'.trim().isNotEmpty) {
+    final url = c['url'];
+    return (
+      text: '${c['text']}'.trim(),
+      url: url is String && url.trim().isNotEmpty ? url.trim() : null,
+    );
+  }
+  return null;
 }
