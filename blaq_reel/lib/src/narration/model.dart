@@ -27,6 +27,12 @@ enum ActionKind {
 
   /// The screen's list scrolls.
   scroll,
+
+  /// A figure on the screen counts up to its value while the anchor is said.
+  count,
+
+  /// A pill pops up beside a part (`Saved`), with a tick that draws itself.
+  pill,
 }
 
 /// One action on an anchor: what happens, and to what.
@@ -58,6 +64,11 @@ class NarrationAction {
   /// For [ActionKind.tap]: whether the app really receives the tap.
   final bool press;
 
+  /// Settings beyond the target, as written: a focus's `style`; a count's
+  /// `to`, `from`, `prefix`, `suffix`, `decimals`, `group`, `point`, `bg`,
+  /// `color` and `hold`; a pill's `tick`, `glow`, `hold` and `place`.
+  final Map<String, Object?> options;
+
   /// An action.
   const NarrationAction(
     this.kind, {
@@ -67,13 +78,33 @@ class NarrationAction {
     this.screen,
     this.to,
     this.press = false,
+    this.options = const {},
   });
+
+  /// The settings a count keeps beside its target.
+  static const countKeys = [
+    'to',
+    'from',
+    'prefix',
+    'suffix',
+    'decimals',
+    'group',
+    'point',
+    'bg',
+    'color',
+    'hold',
+  ];
+
+  /// The settings a pill keeps beside its text and place.
+  static const pillKeys = ['tick', 'glow', 'hold', 'place'];
 
   /// Reads one entry of an anchor's `do` map: `"tap": [0.64, 0.95]`,
   /// `"tap": {"type": "MicButton", "press": true}`, `"type": "R760"`,
   /// `"type": {"text": "R760", "into": [0.04, 0.09, 0.91, 0.1]}`,
   /// `"focus": {"type": "AmountRow"}`, `"lift": [..]`, `"go": "say"`,
-  /// `"scroll": 240`.
+  /// `"scroll": 240`, `"focus": {"box": [..], "style": "brackets"}`,
+  /// `"count": {"to": 18240.5, "box": [..], "prefix": "R"}`,
+  /// `"pill": {"text": "Saved", "at": [0.5, 0.8], "tick": true}`.
   factory NarrationAction.fromJson(String kind, Object? v) {
     final k = ActionKind.values.firstWhere(
       (x) => x.name == kind,
@@ -87,6 +118,7 @@ class NarrationAction {
         : null;
     Map<String, Object?>? partOf(Object? x) =>
         x is Map && x['type'] is String ? x.cast<String, Object?>() : null;
+    final m = v is Map ? v.cast<String, Object?>() : const <String, Object?>{};
     switch (k) {
       case ActionKind.go:
         return NarrationAction(k, screen: '$v');
@@ -95,23 +127,50 @@ class NarrationAction {
         return NarrationAction(k, to: to is num ? to.toDouble() : 0);
       case ActionKind.type:
         if (v is String) return NarrationAction(k, text: v);
-        final m = v is Map
-            ? v.cast<String, Object?>()
-            : const <String, Object?>{};
         return NarrationAction(
           k,
           text: '${m['text'] ?? ''}',
           box: nums(m['into']),
           part: partOf(m['into']),
         );
-      case ActionKind.tap:
       case ActionKind.focus:
+        final part = partOf(v);
+        return NarrationAction(
+          k,
+          box: nums(v) ?? nums(m['box']),
+          part: part == null ? null : ({...part}..remove('style')),
+          options: {if (m['style'] is String) 'style': m['style']},
+        );
+      case ActionKind.tap:
       case ActionKind.lift:
         return NarrationAction(
           k,
           box: nums(v),
           part: partOf(v),
           press: v is Map && v['press'] == true,
+        );
+      case ActionKind.count:
+        return NarrationAction(
+          k,
+          box: nums(m['box']),
+          part: partOf(m['part']),
+          options: {
+            if (v is num) 'to': v,
+            for (final key in countKeys)
+              if (m[key] != null) key: m[key],
+          },
+        );
+      case ActionKind.pill:
+        if (v is String) return NarrationAction(k, text: v);
+        return NarrationAction(
+          k,
+          text: '${m['text'] ?? ''}',
+          box: nums(m['at']),
+          part: partOf(m['at']),
+          options: {
+            for (final key in pillKeys)
+              if (m[key] != null) key: m[key],
+          },
         );
     }
   }
@@ -122,6 +181,17 @@ class NarrationAction {
     ActionKind.scroll => to,
     ActionKind.type =>
       box == null && part == null ? text : {'text': text, 'into': box ?? part},
+    ActionKind.focus when options.isNotEmpty =>
+      part != null ? {...part!, ...options} : {'box': box, ...options},
+    ActionKind.count => {
+      ...options,
+      if (box != null) 'box': box,
+      if (part != null) 'part': part,
+    },
+    ActionKind.pill =>
+      box == null && part == null && options.isEmpty
+          ? text
+          : {'text': text, 'at': ?(box ?? part), ...options},
     _ => box ?? {...?part, if (press) 'press': true},
   };
 }
@@ -241,6 +311,16 @@ List<Anchor> parseAnchors(String say, Map<String, Object?> doMap) {
         ...acts,
         'type': {'text': acts['type'], 'into': acts['into']},
       }..remove('into');
+    }
+    // So does a "style" beside "focus": `{"focus": [..], "style": "brackets"}`.
+    if (acts is Map && acts['style'] != null && acts['focus'] != null) {
+      final f = acts['focus'];
+      acts = {
+        ...acts,
+        'focus': f is Map
+            ? {...f, 'style': acts['style']}
+            : {'box': f, 'style': acts['style']},
+      }..remove('style');
     }
     out.add(
       Anchor(label, first, last, [
