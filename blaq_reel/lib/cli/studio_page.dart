@@ -2,7 +2,8 @@ import 'animator_page.dart';
 import 'builder_page.dart';
 import 'pages.dart' show scrollbarCss;
 
-/// The studio's page: served by `blaq_reel studio`. The builder's own CSS,
+/// The classic studio's page: served by `blaq_reel studio` at `/classic`
+/// (the editor, `editor_page.dart`, is at `/`). The builder's own CSS,
 /// markup and script are spliced in where the markers are.
 final studioPage = _studioBase
     .replaceFirst('/*SCROLLBARS*/', scrollbarCss)
@@ -191,6 +192,7 @@ const _studioBase = r'''<!doctype html>
 <header>
   <div class="brand">Blaq<b>Reel</b> Studio</div>
   <div class="tabs" role="tablist"><button id="tabLibrary" class="tab on" role="tab">Library</button><button id="tabBuild" class="tab" role="tab">Build</button></div>
+  <a class="tag" href="/" title="The editor for narrated reels" style="text-decoration:none">Editor</a>
   <div class="now"><span class="mode" id="mode">Live preview</span><span class="nowname" id="nowName">—</span></div>
   <span class="tag" id="formatName">—</span>
   <div class="status"><span class="dot" id="dot"></span><span id="status">Starting</span></div>
