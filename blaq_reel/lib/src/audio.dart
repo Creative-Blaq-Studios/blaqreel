@@ -89,6 +89,12 @@ class Soundtrack {
   /// Whether music ducks under voice-over.
   final bool duck;
 
+  /// When someone is speaking, on the video's clock. When set, the music
+  /// ducks under exactly these stretches (keyframed from the word times,
+  /// starting a little before each and releasing after it) instead of by a
+  /// compressor reacting to the voice. Empty: the compressor, as before.
+  final List<({Duration start, Duration end})> speech;
+
   /// A soundtrack. The default plays the reel's cues and nothing else.
   const Soundtrack({
     this.music,
@@ -96,6 +102,7 @@ class Soundtrack {
     this.cues = true,
     this.cueGain = -6,
     this.duck = true,
+    this.speech = const [],
   });
 
   /// No sound at all.

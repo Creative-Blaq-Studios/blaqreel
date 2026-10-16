@@ -8,6 +8,7 @@ import 'camera.dart';
 import 'format.dart';
 import 'layer.dart';
 import 'media.dart';
+import 'narration/model.dart';
 import 'time.dart';
 import 'words.dart';
 
@@ -346,6 +347,11 @@ class Reel {
   /// A hand that does the reel's taps, in place of the round fingertip.
   final TapHand? hand;
 
+  /// What is said, as captions on the video's clock: burned into the frame
+  /// by a narrated reel's own words, and written beside each render as
+  /// `.srt` and `.vtt`. Empty for a reel with nothing said.
+  final List<CaptionCue> captions;
+
   /// A reel.
   Reel({
     required this.name,
@@ -360,6 +366,7 @@ class Reel {
     this.steady = const {},
     this.media = const [],
     this.hand,
+    this.captions = const [],
   }) : assert(pace > 0);
 
   /// This reel with some of its settings changed.
@@ -370,6 +377,7 @@ class Reel {
     Set<String>? steady,
     List<Media>? media,
     TapHand? hand,
+    List<CaptionCue>? captions,
   }) => Reel(
     name: name,
     backdrop: backdrop ?? this.backdrop,
@@ -383,6 +391,7 @@ class Reel {
     steady: steady ?? this.steady,
     media: media ?? this.media,
     hand: hand ?? this.hand,
+    captions: captions ?? this.captions,
   );
 
   /// This reel at [pace], [steady] scenes keeping their own speed.

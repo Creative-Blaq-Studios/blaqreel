@@ -1,0 +1,585 @@
+/// The narration core: a script whose bracketed words carry actions, the
+/// moments each word is spoken, and the rules that turn one into the other.
+///
+/// Pure Dart, with no Flutter: the command line (which must not import
+/// Flutter), the engine and the studio all read the same script and the same
+/// times, so a tap lands on its word everywhere.
+library;
+
+import 'dart:math' as math;
+
+/// What an anchor does when its word is spoken.
+enum ActionKind {
+  /// A fingertip (or cursor) presses a part of the screen.
+  tap,
+
+  /// Text appears in a field, word by word with the voice.
+  type,
+
+  /// The camera closes in on a part and a spotlight marks it.
+  focus,
+
+  /// A part lifts off the screen toward the camera.
+  lift,
+
+  /// The next screen arrives.
+  go,
+
+  /// The screen's list scrolls.
+  scroll,
+}
+
+/// One action on an anchor: what happens, and to what.
+///
+/// Targets are written the way the rest of a spec names parts: a part as the
+/// map names it (`{"type": "AppCard", "text": "FOR", "nth": 0}`), or, where a
+/// screen has nothing to name, a place in fractions of the screen: a point
+/// `[x, y]` for a tap, a box `[left, top, width, height]` for a focus, a lift
+/// or a typed overlay.
+class NarrationAction {
+  /// What it does.
+  final ActionKind kind;
+
+  /// The part it acts on, as the map names it; null when [box] is used.
+  final Map<String, Object?>? part;
+
+  /// A point (two values) or a box (four), in fractions of the screen.
+  final List<double>? box;
+
+  /// For [ActionKind.type]: what appears.
+  final String? text;
+
+  /// For [ActionKind.go]: the kit's id of the next screen.
+  final String? screen;
+
+  /// For [ActionKind.scroll]: the scroll offset to reach, in logical pixels.
+  final double? to;
+
+  /// For [ActionKind.tap]: whether the app really receives the tap.
+  final bool press;
+
+  /// An action.
+  const NarrationAction(
+    this.kind, {
+    this.part,
+    this.box,
+    this.text,
+    this.screen,
+    this.to,
+    this.press = false,
+  });
+
+  /// Reads one entry of an anchor's `do` map: `"tap": [0.64, 0.95]`,
+  /// `"tap": {"type": "MicButton", "press": true}`, `"type": "R760"`,
+  /// `"type": {"text": "R760", "into": [0.04, 0.09, 0.91, 0.1]}`,
+  /// `"focus": {"type": "AmountRow"}`, `"lift": [..]`, `"go": "say"`,
+  /// `"scroll": 240`.
+  factory NarrationAction.fromJson(String kind, Object? v) {
+    final k = ActionKind.values.firstWhere(
+      (x) => x.name == kind,
+      orElse: () => throw FormatException('Unknown action "$kind"'),
+    );
+    List<double>? nums(Object? x) =>
+        x is List &&
+            x.every((e) => e is num) &&
+            (x.length == 2 || x.length == 4)
+        ? [for (final e in x) (e as num).toDouble()]
+        : null;
+    Map<String, Object?>? partOf(Object? x) =>
+        x is Map && x['type'] is String ? x.cast<String, Object?>() : null;
+    switch (k) {
+      case ActionKind.go:
+        return NarrationAction(k, screen: '$v');
+      case ActionKind.scroll:
+        final to = v is num ? v : (v is Map ? v['to'] : null);
+        return NarrationAction(k, to: to is num ? to.toDouble() : 0);
+      case ActionKind.type:
+        if (v is String) return NarrationAction(k, text: v);
+        final m = v is Map
+            ? v.cast<String, Object?>()
+            : const <String, Object?>{};
+        return NarrationAction(
+          k,
+          text: '${m['text'] ?? ''}',
+          box: nums(m['into']),
+          part: partOf(m['into']),
+        );
+      case ActionKind.tap:
+      case ActionKind.focus:
+      case ActionKind.lift:
+        return NarrationAction(
+          k,
+          box: nums(v),
+          part: partOf(v),
+          press: v is Map && v['press'] == true,
+        );
+    }
+  }
+
+  /// This action as a spec writes it, keyed by [kind]'s name.
+  Object? toJson() => switch (kind) {
+    ActionKind.go => screen,
+    ActionKind.scroll => to,
+    ActionKind.type =>
+      box == null && part == null ? text : {'text': text, 'into': box ?? part},
+    _ => box ?? {...?part, if (press) 'press': true},
+  };
+}
+
+/// A bracketed run of words in a line, and what happens when it is spoken.
+class Anchor {
+  /// The words, as written between the brackets.
+  final String label;
+
+  /// The first word of the run, counted from the line's first word.
+  final int first;
+
+  /// The last word of the run.
+  final int last;
+
+  /// What happens on it.
+  final List<NarrationAction> actions;
+
+  /// An anchor.
+  const Anchor(this.label, this.first, this.last, this.actions);
+}
+
+/// One line of a narrated reel: what is said, on which screen, and the
+/// actions its anchors carry.
+class NarratedLine {
+  /// The kit's id of the screen the line starts on.
+  final String screen;
+
+  /// What is said, brackets included: `"Tap the [mic],"`.
+  final String say;
+
+  /// Silence after the line, in seconds, before the next one.
+  final double hold;
+
+  /// A chapter that starts with this line, for step labels and chapters.
+  final String? chapter;
+
+  /// The look this line switches to, if it changes look (mix and match).
+  final String? look;
+
+  /// The anchors, in order.
+  final List<Anchor> anchors;
+
+  /// A line.
+  const NarratedLine({
+    required this.screen,
+    required this.say,
+    this.hold = 0,
+    this.chapter,
+    this.look,
+    this.anchors = const [],
+  });
+
+  /// What is said, without brackets.
+  String get text => say.replaceAll('[', '').replaceAll(']', '');
+
+  /// The words, as said.
+  List<String> get words =>
+      text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+
+  /// Reads a line of a spec's `lines`.
+  factory NarratedLine.fromJson(Map<String, Object?> j) {
+    final say = '${j['say'] ?? ''}';
+    final doMap = (j['do'] as Map?)?.cast<String, Object?>() ?? const {};
+    return NarratedLine(
+      screen: '${j['screen'] ?? ''}',
+      say: say,
+      hold: (j['hold'] as num?)?.toDouble() ?? 0,
+      chapter: j['chapter'] as String?,
+      look: j['look'] as String?,
+      anchors: parseAnchors(say, doMap),
+    );
+  }
+
+  /// This line as a spec writes it.
+  Map<String, Object?> toJson() => {
+    'screen': screen,
+    'say': say,
+    if (hold != 0) 'hold': hold,
+    if (chapter != null) 'chapter': chapter,
+    if (look != null) 'look': look,
+    if (anchors.any((a) => a.actions.isNotEmpty))
+      'do': {
+        for (final a in anchors)
+          if (a.actions.isNotEmpty)
+            a.label: {for (final x in a.actions) x.kind.name: x.toJson()},
+      },
+  };
+}
+
+/// The anchors in [say]: each bracketed run, with the actions [doMap] gives
+/// its label. A run with no entry in [doMap] is still an anchor (its words
+/// are emphasised) but does nothing.
+List<Anchor> parseAnchors(String say, Map<String, Object?> doMap) {
+  final out = <Anchor>[];
+  var removed = 0;
+  final plain = say.replaceAll('[', '').replaceAll(']', '');
+  // Word start offsets in the plain text.
+  final starts = [for (final m in RegExp(r'\S+').allMatches(plain)) m.start];
+  final ends = [for (final m in RegExp(r'\S+').allMatches(plain)) m.end];
+  for (final m in RegExp(r'\[([^\]]+)\]').allMatches(say)) {
+    final label = m.group(1)!;
+    final a = m.start - removed, b = a + label.length;
+    removed += 2;
+    var first = -1, last = -1;
+    for (var i = 0; i < starts.length; i++) {
+      if (starts[i] < b && ends[i] > a) {
+        if (first < 0) first = i;
+        last = i;
+      }
+    }
+    if (first < 0) continue;
+    final acts = doMap[label];
+    out.add(
+      Anchor(label, first, last, [
+        if (acts is Map)
+          for (final e in acts.entries)
+            NarrationAction.fromJson('${e.key}', e.value),
+      ]),
+    );
+  }
+  return out;
+}
+
+/// The script of a narrated reel: its lines, and how it should be voiced.
+///
+/// A spec is narrated when it has `lines`. Its `voice` map says who reads it
+/// (`provider`, `voice`, `speed`), at what `pace` (words a minute) and in
+/// what `tone`; `timing` says where the times come from: `voice` (a voice
+/// model reads it), `audio` (a file you bring, `voice.audio`), `read` (no
+/// voice: captions paced for reading) or `music` (the beats of a track).
+class NarrationScript {
+  /// The lines, in order.
+  final List<NarratedLine> lines;
+
+  /// The voice settings, as written.
+  final Map<String, Object?> voice;
+
+  /// Where the times come from.
+  final String timing;
+
+  /// A script.
+  const NarrationScript(
+    this.lines, {
+    this.voice = const {},
+    this.timing = 'voice',
+  });
+
+  /// The script in a spec, or null when the spec is not narrated.
+  static NarrationScript? fromSpec(Map<String, Object?> spec) {
+    final lines = spec['lines'];
+    if (lines is! List || lines.isEmpty) return null;
+    final voice = (spec['voice'] as Map?)?.cast<String, Object?>() ?? const {};
+    return NarrationScript(
+      [for (final l in lines) NarratedLine.fromJson((l as Map).cast())],
+      voice: voice,
+      timing:
+          '${spec['timing'] ?? (voice['audio'] != null ? 'audio' : 'voice')}',
+    );
+  }
+
+  /// The pace asked for, in words a minute.
+  double get pace => (voice['pace'] as num?)?.toDouble() ?? 150;
+
+  /// Every word, in order, with the line it belongs to.
+  List<({String w, int line, int index})> get words => [
+    for (var l = 0; l < lines.length; l++)
+      for (final (i, w) in lines[l].words.indexed) (w: w, line: l, index: i),
+  ];
+}
+
+/// One spoken word: when it starts and ends, in seconds from the start of
+/// the voice, and where it is in the script.
+class WordTime {
+  /// The word as written in the script.
+  final String w;
+
+  /// When it starts.
+  final double s;
+
+  /// When it ends.
+  final double e;
+
+  /// Its line.
+  final int line;
+
+  /// Its place in the line.
+  final int index;
+
+  /// A word's time.
+  const WordTime(this.w, this.s, this.e, this.line, this.index);
+
+  /// Reads `{"w", "s", "e", "l", "i"}`.
+  factory WordTime.fromJson(Map<String, Object?> j) => WordTime(
+    '${j['w']}',
+    (j['s']! as num).toDouble(),
+    (j['e']! as num).toDouble(),
+    (j['l']! as num).toInt(),
+    (j['i']! as num).toInt(),
+  );
+
+  /// As `timing.json` writes it.
+  Map<String, Object?> toJson() => {
+    'w': w,
+    's': _r(s),
+    'e': _r(e),
+    'l': line,
+    'i': index,
+  };
+}
+
+double _r(double x) => (x * 1000).roundToDouble() / 1000;
+
+/// A word heard in a recording, as a speech-to-text model reports it.
+class HeardWord {
+  /// The word as heard.
+  final String w;
+
+  /// When it starts, in seconds.
+  final double s;
+
+  /// When it ends.
+  final double e;
+
+  /// A heard word.
+  const HeardWord(this.w, this.s, this.e);
+}
+
+/// When every word of a script is spoken: `app_reels/voice/<reel>/timing.json`.
+///
+/// [source] says where the times came from: `estimate` (from the pace, before
+/// any voice), `read` (paced for reading), `kokoro:af_heart`,
+/// `elevenlabs:<voice>`, `say:Tessa`, or `file:<name>` for a recording.
+class Timing {
+  /// Where the times came from.
+  final String source;
+
+  /// The audio the times belong to, relative to the app's folder; null when
+  /// there is none.
+  final String? audio;
+
+  /// How long the voice runs, holds included, in seconds.
+  final double length;
+
+  /// Every word of the script, in order.
+  final List<WordTime> words;
+
+  /// How many words were matched to what was heard; null for timings that
+  /// were not heard.
+  final int? matched;
+
+  /// What a speech-to-text model heard, for showing beside the script.
+  final String? heard;
+
+  /// A timing.
+  const Timing({
+    required this.source,
+    required this.length,
+    required this.words,
+    this.audio,
+    this.matched,
+    this.heard,
+  });
+
+  /// Reads `timing.json`.
+  factory Timing.fromJson(Map<String, Object?> j) => Timing(
+    source: '${j['source']}',
+    audio: j['audio'] as String?,
+    length: (j['length']! as num).toDouble(),
+    words: [
+      for (final w in (j['words'] as List?) ?? const [])
+        WordTime.fromJson((w as Map).cast()),
+    ],
+    matched: (j['matched'] as num?)?.toInt(),
+    heard: j['heard'] as String?,
+  );
+
+  /// As `timing.json` writes it.
+  Map<String, Object?> toJson() => {
+    'version': 1,
+    'source': source,
+    'audio': audio,
+    'length': _r(length),
+    'matched': matched,
+    'total': words.length,
+    'heard': heard,
+    'words': [for (final w in words) w.toJson()],
+  };
+
+  /// The words of [line].
+  List<WordTime> line(int line) => [
+    for (final w in words)
+      if (w.line == line) w,
+  ];
+
+  /// When [line] starts and ends.
+  ({double s, double e}) lineSpan(int line) {
+    final ws = this.line(line);
+    return ws.isEmpty ? (s: 0, e: 0) : (s: ws.first.s, e: ws.last.e);
+  }
+
+  /// When [anchor] of [line] starts and ends.
+  ({double s, double e}) anchorSpan(int line, Anchor anchor) {
+    final ws = this.line(line);
+    if (ws.isEmpty) return (s: 0, e: 0);
+    final a = ws[anchor.first.clamp(0, ws.length - 1)];
+    final b = ws[anchor.last.clamp(0, ws.length - 1)];
+    return (s: a.s, e: b.e);
+  }
+
+  /// Whether this timing still fits [script]: the same words, in order.
+  bool fits(NarrationScript script) {
+    final ws = script.words;
+    if (ws.length != words.length) return false;
+    for (var i = 0; i < ws.length; i++) {
+      if (normWord(ws[i].w) != normWord(words[i].w)) return false;
+    }
+    return true;
+  }
+}
+
+/// A word reduced for matching: lower case, letters, digits and apostrophes.
+String normWord(String w) =>
+    w.toLowerCase().replaceAll(RegExp(r"[^a-z0-9']"), '');
+
+/// Times for [script] before any voice exists: each word at [wpm] words a
+/// minute (by its length), a pause after commas and full stops, and each
+/// line's hold. This is the target a voice script hands to a person or a
+/// model.
+Timing estimateTiming(
+  NarrationScript script, {
+  double? wpm,
+  double start = 0.4,
+}) {
+  // 6.8 characters a word, spaces and punctuation included, makes the
+  // measured rate come out at the asked one (calibrated against real takes).
+  return _paced(script, (wpm ?? script.pace) * 6.8 / 60, start, 0, 'estimate');
+}
+
+/// Times for a captions-only cut: each word at [cps] characters a second,
+/// and a [beat] after every line so the screen can act.
+Timing readingTiming(
+  NarrationScript script, {
+  double cps = 15,
+  double beat = 0.6,
+}) => _paced(script, cps, 0.4, beat, 'read');
+
+Timing _paced(
+  NarrationScript script,
+  double cps,
+  double start,
+  double beat,
+  String source,
+) {
+  final out = <WordTime>[];
+  var t = start;
+  for (var l = 0; l < script.lines.length; l++) {
+    final line = script.lines[l], ws = line.words;
+    for (var i = 0; i < ws.length; i++) {
+      final w = ws[i], d = (w.length + 1) / cps;
+      out.add(WordTime(w, t, t + d, l, i));
+      t += d;
+      final last = w[w.length - 1];
+      if (',:;'.contains(last)) t += 0.25;
+      if ('.?!'.contains(last)) t += 0.45;
+    }
+    t += line.hold + beat;
+  }
+  return Timing(source: source, length: t + 0.6, words: out);
+}
+
+/// Times for [script] from what a speech-to-text model [heard] in a
+/// recording: each script word takes the time of the heard word it matches;
+/// words that were not matched (a number heard as digits, a name misheard)
+/// are spread between their matched neighbours by length.
+Timing alignToHeard(
+  NarrationScript script,
+  List<HeardWord> heard, {
+  required String source,
+  required double length,
+  String? audio,
+}) {
+  final ws = script.words;
+  final a = [for (final w in ws) normWord(w.w)];
+  final b = [for (final h in heard) normWord(h.w)];
+  // Longest common subsequence over the normalised words.
+  final n = a.length, m = b.length;
+  final dp = List.generate(n + 1, (_) => List.filled(m + 1, 0));
+  for (var i = n - 1; i >= 0; i--) {
+    for (var j = m - 1; j >= 0; j--) {
+      dp[i][j] = a[i].isNotEmpty && a[i] == b[j]
+          ? dp[i + 1][j + 1] + 1
+          : math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  final times = List<({double s, double e})?>.filled(n, null);
+  var i = 0, j = 0, matched = 0;
+  while (i < n && j < m) {
+    if (a[i].isNotEmpty && a[i] == b[j]) {
+      times[i] = (s: heard[j].s, e: heard[j].e);
+      matched++;
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      i++;
+    } else {
+      j++;
+    }
+  }
+  // Spread the unmatched runs between their neighbours.
+  var k = 0;
+  while (k < n) {
+    if (times[k] != null) {
+      k++;
+      continue;
+    }
+    var end = k;
+    while (end < n && times[end] == null) {
+      end++;
+    }
+    final lo = k > 0 ? times[k - 1]!.e : 0.0;
+    final hi = end < n
+        ? times[end]!.s
+        : math.max(lo + 0.35 * (end - k), length - 0.2);
+    final weights = [for (var x = k; x < end; x++) ws[x].w.length + 1];
+    final total = weights.fold<int>(0, (p, q) => p + q);
+    var at = lo;
+    for (var x = k; x < end; x++) {
+      final d = (hi - lo) * weights[x - k] / total;
+      times[x] = (s: at, e: at + d);
+      at += d;
+    }
+    k = end;
+  }
+  return Timing(
+    source: source,
+    audio: audio,
+    length: length,
+    matched: matched,
+    heard: heard.map((h) => h.w).join(' '),
+    words: [
+      for (var x = 0; x < n; x++)
+        WordTime(ws[x].w, times[x]!.s, times[x]!.e, ws[x].line, ws[x].index),
+    ],
+  );
+}
+
+/// One caption: a stretch of what is said, on screen from [start] to [end].
+class CaptionCue {
+  /// When it appears, on the video's clock.
+  final Duration start;
+
+  /// When it goes.
+  final Duration end;
+
+  /// What it says.
+  final String text;
+
+  /// A caption.
+  const CaptionCue(this.start, this.end, this.text);
+}
