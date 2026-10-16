@@ -27,7 +27,7 @@ const lineRate = 24000;
 
 /// A way of turning text into speech.
 abstract class SpeechProvider {
-  /// `kokoro`, `elevenlabs` or `say`.
+  /// `kokoro`, `openai`, `azure`, `elevenlabs` or `say`.
   String get id;
 
   /// The voice, with the provider's default filled in.

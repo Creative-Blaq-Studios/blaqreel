@@ -24,6 +24,18 @@ class Pcm {
   /// How long it runs.
   double get seconds => samples.length / rate;
 
+  /// Samples sent with no header: 16-bit little-endian mono at [rate]. A last
+  /// odd byte is half a sample and is dropped.
+  factory Pcm.fromRaw(int rate, Uint8List bytes) {
+    final n = bytes.length ~/ 2;
+    final data = ByteData.sublistView(bytes);
+    final out = Int16List(n);
+    for (var i = 0; i < n; i++) {
+      out[i] = data.getInt16(i * 2, Endian.little);
+    }
+    return Pcm(rate, out);
+  }
+
   /// Reads a `.wav` file's bytes: PCM, 16 bits (stereo is averaged to mono).
   /// Anything else is for FFmpeg to convert first.
   factory Pcm.parse(Uint8List bytes) {

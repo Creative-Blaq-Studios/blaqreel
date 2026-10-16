@@ -25,11 +25,13 @@ import 'dart:io';
 import '../../src/narration/model.dart';
 import '../project.dart';
 import 'align.dart';
+import 'azure.dart';
 import 'elevenlabs.dart';
 import 'ffmpeg.dart';
 import 'home.dart';
 import 'kokoro.dart';
 import 'lines.dart';
+import 'openai.dart';
 import 'providers.dart';
 import 'say.dart';
 import 'setup.dart';
@@ -41,12 +43,15 @@ export 'wav.dart' show takeGap, takeLead;
 
 /// Who reads the script, and how.
 class VoiceOptions {
-  /// `kokoro` (free, local, publishable), `elevenlabs` (needs
-  /// `ELEVENLABS_API_KEY`), `say` (macOS voices: drafts only, Apple's licence
-  /// is personal and non-commercial) or `file` (a recording you bring).
+  /// `kokoro` (free, local, publishable), `openai` (needs `OPENAI_API_KEY`),
+  /// `azure` (needs `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION`),
+  /// `elevenlabs` (needs `ELEVENLABS_API_KEY`), `say` (macOS voices: drafts
+  /// only, Apple's licence is personal and non-commercial) or `file` (a
+  /// recording you bring).
   final String provider;
 
-  /// The provider's voice: `af_heart` for Kokoro, a voice id for ElevenLabs,
+  /// The provider's voice: `af_heart` for Kokoro, `alloy` for OpenAI,
+  /// `en-US-AvaMultilingualNeural` for Azure, a voice id for ElevenLabs,
   /// `Tessa` for `say`.
   final String? voice;
 
@@ -56,12 +61,21 @@ class VoiceOptions {
   /// For `file`: the recording, relative to the app's folder.
   final String? audio;
 
+  /// How the voice should sound, in words ("warm, unhurried"). Only OpenAI's
+  /// `gpt-` models read it.
+  final String? tone;
+
+  /// For OpenAI, the model: `gpt-4o-mini-tts` (default) or `tts-1-hd`.
+  final String? model;
+
   /// Options.
   const VoiceOptions({
     this.provider = 'kokoro',
     this.voice,
     this.speed = 1,
     this.audio,
+    this.tone,
+    this.model,
   });
 
   /// The options a spec's `voice` map asks for.
@@ -84,7 +98,14 @@ class VoiceOptions {
               ? (pace / kokoroNaturalPace).clamp(0.5, 1.5)
               : 1),
       audio: voice['audio'] as String?,
+      tone: _text(voice['tone']),
+      model: _text(voice['model']),
     );
+  }
+
+  static String? _text(Object? v) {
+    final t = v is String ? v.trim() : '';
+    return t.isEmpty ? null : t;
   }
 
   /// These options with the given values replaced.
@@ -93,12 +114,28 @@ class VoiceOptions {
     String? voice,
     double? speed,
     String? audio,
+    String? tone,
+    String? model,
   }) => VoiceOptions(
     provider: provider ?? this.provider,
     voice: voice ?? this.voice,
     speed: speed ?? this.speed,
     audio: audio ?? this.audio,
+    tone: tone ?? this.tone,
+    model: model ?? this.model,
   );
+
+  /// These options with the spec's `tone` filled in when none was given, and
+  /// its `model` too when the provider is the spec's own. A caller that
+  /// changes only the provider, voice or speed (the command line, the studio)
+  /// keeps how the spec asks the voice to sound.
+  VoiceOptions withStyleFrom(Map<String, Object?> voice) {
+    final spec = VoiceOptions.fromSpec(voice);
+    return copyWith(
+      tone: tone == null ? spec.tone : null,
+      model: model == null && provider == spec.provider ? spec.model : null,
+    );
+  }
 }
 
 /// What voicing a reel produced.
@@ -149,6 +186,20 @@ SpeechProvider speechProvider(
         voice: options.voice ?? kokoroDefaultVoice,
         speed: options.speed,
       );
+    case 'openai':
+      return OpenAiProvider(
+        voice: options.voice ?? openAiDefaultVoice,
+        speed: options.speed,
+        model: options.model,
+        tone: options.tone,
+        env: env,
+      );
+    case 'azure':
+      return AzureProvider(
+        voice: options.voice ?? azureDefaultVoice,
+        speed: options.speed,
+        env: env,
+      );
     case 'elevenlabs':
       return ElevenLabsProvider(
         voice: options.voice ?? elevenLabsDefaultVoice,
@@ -165,8 +216,8 @@ SpeechProvider speechProvider(
     default:
       throw CliError(
         'Unknown voice provider "${options.provider}". Use kokoro (free, '
-        'local), elevenlabs, say (macOS, drafts only) or file (a recording; '
-        '`blaq_reel align`).',
+        'local), openai, azure, elevenlabs, say (macOS, drafts only) or file '
+        '(a recording; `blaq_reel align`).',
       );
   }
 }
@@ -181,7 +232,9 @@ List<String> reelNames(Project project, NarrationScript script) {
   ];
 }
 
-/// Voices [reel]'s script with [options] (or the spec's own `voice`): each
+/// Voices [reel]'s script with [options] (or the spec's own `voice`; options
+/// that leave out a `tone` or, for the spec's own provider, a `model` take
+/// them from the spec): each
 /// line synthesised (or taken from the cache when its text, voice and speed
 /// are unchanged), joined with the lines' holds into one take, then listened
 /// to and aligned, writing `take.wav` and `timing.json`. With [line] (a
@@ -200,7 +253,9 @@ Future<VoiceResult> voiceReel(
   void say(String m) => log?.call(m);
   final files = VoiceFiles(project, reel);
   final script = files.readScript();
-  final opts = options ?? VoiceOptions.fromSpec(script.voice);
+  final opts =
+      options?.withStyleFrom(script.voice) ??
+      VoiceOptions.fromSpec(script.voice);
   if (opts.provider == 'file') {
     final timing = await alignReel(project, reel, audio: opts.audio, log: log);
     return VoiceResult(timing.audio!, timing);
