@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import '../src/loudness.dart';
 import '../src/narration/model.dart';
+import '../src/narration/deliver.dart';
 import '../src/narration/outputs.dart';
 import '../src/narration/plan.dart';
 import 'ai.dart';
@@ -362,6 +363,15 @@ class Studio {
             'scene': defines['BLAQ_REEL_SCENE'],
           if (defines['BLAQ_REEL_FPS'] != null)
             'fps': int.parse(defines['BLAQ_REEL_FPS']!),
+          if (task == 'video')
+            ...DeliverOptions.fromDefines(
+              chapters: defines['BLAQ_REEL_CHAPTERS'] ?? '',
+              thumbnail: defines['BLAQ_REEL_THUMBNAIL'] ?? '',
+              loop: defines['BLAQ_REEL_LOOP'] ?? '',
+              loopWidth:
+                  int.tryParse(defines['BLAQ_REEL_LOOP_WIDTH'] ?? '') ?? 0,
+              loopFps: int.tryParse(defines['BLAQ_REEL_LOOP_FPS'] ?? '') ?? 0,
+            ).toJob(),
         }, onLine: onLine);
         if (c == null) {
           taken = false;
@@ -503,13 +513,15 @@ class Studio {
 
   /// Renders the finished video of the reel being worked on: quick, full
   /// (1080p on the long side) or [fourK], its sound mastered to [loudness]
-  /// (LUFS, or `social`) when given.
+  /// (LUFS, or `social`) when given, with what [deliver] asks for beside it
+  /// (chapters, a poster image, a loop).
   Future<void> finalRender({
     String? name,
     String? at,
     bool quick = false,
     bool fourK = false,
     String? loudness,
+    DeliverOptions deliver = const DeliverOptions(),
   }) {
     final r = name ?? reel, f = at ?? format;
     final size = fourK ? ' in 4K' : '';
@@ -524,6 +536,7 @@ class Studio {
         if (quick) 'BLAQ_REEL_QUICK': 'true',
         if (fourK && !quick) 'BLAQ_REEL_4K': 'true',
         'BLAQ_REEL_LOUDNESS': ?loudness,
+        ...deliver.toDefines(),
       });
       _status = code == 0
           ? 'Final $r · $f rendered in ${watch.elapsed.inSeconds}s'
@@ -934,6 +947,16 @@ class Studio {
               return;
             }
           }
+          // Beside each video: `chapters=0`, `thumbnail=0` to leave them
+          // out, `loop=4.5-9.2` (or `off`), `loopWidth`, `loopFps`.
+          final deliver = DeliverOptions.fromQuery(q);
+          try {
+            deliver.validate();
+          } on FormatException catch (e) {
+            req.response.statusCode = HttpStatus.badRequest;
+            _sendJson(req, {'ok': false, 'error': e.message});
+            return;
+          }
           for (final f in (q['formats'] ?? format).split(',')) {
             unawaited(
               finalRender(
@@ -942,6 +965,7 @@ class Studio {
                 quick: q['quality'] == 'quick',
                 fourK: q['quality'] == '4k',
                 loudness: level,
+                deliver: deliver,
               ),
             );
           }
@@ -1007,6 +1031,8 @@ class Studio {
     'wav': 'audio/wav',
     'mp3': 'audio/mpeg',
     'm4a': 'audio/mp4',
+    'webp': 'image/webp',
+    'gif': 'image/gif',
     'srt': 'text/plain; charset=utf-8',
     'vtt': 'text/vtt; charset=utf-8',
     'txt': 'text/plain; charset=utf-8',
@@ -1395,8 +1421,18 @@ class Studio {
         final files = dir.existsSync()
             ? (dir.listSync().whereType<File>().where((f) {
                 final n = f.uri.pathSegments.last;
-                return isRenderOf(n, reel, exts: const ['mp4', 'srt', 'vtt']);
-              }).toList()..sort((a, b) => a.path.compareTo(b.path)))
+                return isRenderOf(
+                  n,
+                  reel,
+                  exts: const [...renderExts, ...deliverExts],
+                  loops: true,
+                );
+              }).toList()..sort(
+                (a, b) => compareOutputs(
+                  a.uri.pathSegments.last,
+                  b.uri.pathSegments.last,
+                ),
+              ))
             : <File>[];
         _sendJson(req, [
           for (final f in files)
