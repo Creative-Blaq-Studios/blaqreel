@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../project.dart';
+import 'azure.dart';
 import 'home.dart';
 import 'kokoro.dart';
 import 'providers.dart';
@@ -315,7 +316,9 @@ Future<void> downloadFile(
 }
 
 /// What `doctor` reports: whisper.cpp and its model, Python, the Kokoro
-/// environment, and whether `ELEVENLABS_API_KEY` is set (never its value).
+/// environment, and whether the keys of the hosted voices are set
+/// (`OPENAI_API_KEY`, `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION`,
+/// `ELEVENLABS_API_KEY`), never their values.
 List<VoiceCheck> checkVoiceTools({BlaqHome? home, Map<String, String>? env}) {
   final e = env ?? Platform.environment;
   final h = home ?? BlaqHome.of(e);
@@ -323,6 +326,8 @@ List<VoiceCheck> checkVoiceTools({BlaqHome? home, Map<String, String>? env}) {
   final py = findPython(env: e);
   final missing = kokoroMissing(h);
   final key = e['ELEVENLABS_API_KEY'];
+  bool isSet(String name) => (e[name] ?? '').trim().isNotEmpty;
+  final region = (e['AZURE_SPEECH_REGION'] ?? '').trim();
   return [
     VoiceCheck(
       cli == null ? 'whisper.cpp (whisper-cli)' : 'whisper.cpp: ${tilde(cli)}',
@@ -353,6 +358,32 @@ List<VoiceCheck> checkVoiceTools({BlaqHome? home, Map<String, String>? env}) {
       key != null && key.isNotEmpty,
       'optional: only for --provider elevenlabs; '
       'export ELEVENLABS_API_KEY=… (the free plan is not for commercial use)',
+    ),
+    VoiceCheck(
+      isSet('OPENAI_API_KEY')
+          ? 'OPENAI_API_KEY is set'
+          : 'OPENAI_API_KEY not set',
+      isSet('OPENAI_API_KEY'),
+      'optional: only for --provider openai; export OPENAI_API_KEY=… '
+      '(create one at platform.openai.com/api-keys)',
+    ),
+    VoiceCheck(
+      isSet('AZURE_SPEECH_KEY')
+          ? 'AZURE_SPEECH_KEY is set'
+          : 'AZURE_SPEECH_KEY not set',
+      isSet('AZURE_SPEECH_KEY'),
+      'optional: only for --provider azure; export AZURE_SPEECH_KEY=… '
+      '(a key of a Speech resource, from the Azure portal)',
+    ),
+    VoiceCheck(
+      region.isEmpty
+          ? 'AZURE_SPEECH_REGION not set'
+          : azureRegionIsValid(region.toLowerCase())
+          ? 'AZURE_SPEECH_REGION is set'
+          : 'AZURE_SPEECH_REGION is not a region id',
+      region.isNotEmpty && azureRegionIsValid(region.toLowerCase()),
+      'optional: only for --provider azure; export AZURE_SPEECH_REGION=… '
+      '(the Speech resource\'s region id, like eastus or westeurope)',
     ),
   ];
 }
