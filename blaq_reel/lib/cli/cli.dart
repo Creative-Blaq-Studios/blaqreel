@@ -6,6 +6,8 @@ import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 import 'package:yaml/yaml.dart';
 
+import '../src/narration/model.dart';
+import '../src/narration/outputs.dart';
 import '../src/sfx.dart';
 import 'ai.dart';
 import 'cutout_swift.dart';
@@ -14,6 +16,8 @@ import 'init.dart';
 import 'pages.dart';
 import 'project.dart';
 import 'studio.dart';
+import 'voice/take.dart';
+import 'voice/voice.dart';
 
 /// Runs the `blaq_reel` command line with [args]. Returns the exit code.
 Future<int> runCli(List<String> args) async {
@@ -30,6 +34,8 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(_Studio())
         ..addCommand(_Sfx())
         ..addCommand(_Voice())
+        ..addCommand(_Script())
+        ..addCommand(_Align())
         ..addCommand(_Map())
         ..addCommand(_Looks())
         ..addCommand(_Storyboard())
@@ -154,6 +160,13 @@ class _Doctor extends Command<int> {
     } else {
       ok = false;
       stdout.writeln('✗ no app_reels/: run `dart run blaq_reel init`');
+    }
+    // Voicing and timing are optional (a reel without narration needs none
+    // of it), so what is missing here never fails the check.
+    stdout.writeln('Narration (optional):');
+    for (final c in voiceDoctor()) {
+      stdout.writeln('  ${c.ok ? '✓' : '✗'} ${c.name}');
+      if (!c.ok && c.fix != null) stdout.writeln('      ${c.fix}');
     }
     return ok ? 0 : 1;
   }
@@ -411,14 +424,55 @@ class _Sfx extends Command<int> {
 class _Voice extends Command<int> {
   _Voice() {
     argParser
-      ..addOption('text', help: 'One line to speak.')
-      ..addOption('out', help: 'Where to write it (.m4a).')
+      ..addOption(
+        'provider',
+        allowed: ['kokoro', 'elevenlabs', 'say', 'file'],
+        allowedHelp: {
+          'kokoro': 'Free, local, publishable (Apache-2.0). The default.',
+          'elevenlabs':
+              'Needs ELEVENLABS_API_KEY; the free plan is not for '
+              'commercial use.',
+          'say': 'macOS voices: drafts only (Apple\'s licence).',
+          'file': 'A recording (--audio); same as `align`.',
+        },
+        help:
+            'Who reads the script (default: the spec\'s voice.provider, '
+            'else kokoro).',
+      )
+      ..addOption(
+        'voice',
+        help:
+            'The provider\'s voice: af_heart (Kokoro), a voice id '
+            '(ElevenLabs), Tessa (say). Defaults to the spec\'s voice.voice.',
+      )
+      ..addOption(
+        'speed',
+        help:
+            'How fast it reads, 1 being its own pace (Kokoro 0.5-2, '
+            'ElevenLabs 0.7-1.2).',
+      )
+      ..addOption(
+        'line',
+        valueHelp: 'N',
+        help: 'Voice line N (counted from 1) again and rebuild the take.',
+      )
+      ..addOption('audio', help: 'For --provider file: the recording.')
+      ..addOption(
+        'text',
+        help: 'Placeholder use: one line to speak with a macOS voice.',
+      )
+      ..addOption('out', help: 'Placeholder use: where to write it (.m4a).')
       ..addOption(
         'script',
-        help: 'A YAML map of name: line; writes <name>.m4a beside it.',
+        help:
+            'Placeholder use: a YAML map of name: line; writes '
+            '<name>.m4a beside it.',
       )
-      ..addOption('voice', defaultsTo: 'Tessa', help: 'A macOS voice.')
-      ..addOption('rate', defaultsTo: '172', help: 'Words per minute.');
+      ..addOption(
+        'rate',
+        defaultsTo: '172',
+        help: 'Placeholder use: words per minute.',
+      );
   }
 
   @override
@@ -426,12 +480,75 @@ class _Voice extends Command<int> {
 
   @override
   String get description =>
-      'Placeholder voice-over with the macOS speech voices, until real lines '
-      'are recorded.';
+      'Voice a narrated reel and time every word (`voice <reel>`), set up the '
+      'free local tools (`voice setup`), or make a placeholder with the macOS '
+      'voices (`--text`, `--script`).';
+
+  @override
+  String get invocation =>
+      'blaq_reel voice <reel> [--provider kokoro|elevenlabs|say] [--line N]\n'
+      '       blaq_reel voice setup\n'
+      '       blaq_reel voice --text "…" --out line.m4a';
 
   @override
   Future<int> run() async {
     final r = argResults!;
+    final rest = r.rest;
+    if (rest.isNotEmpty && rest.first == 'setup') {
+      await voiceSetup(log: stdout.writeln);
+      return 0;
+    }
+    if (r['text'] != null || r['script'] != null) return _placeholder(r);
+    if (rest.isEmpty) {
+      throw UsageException(
+        'Name a reel (`voice <reel>`), run `voice setup`, or give --text or '
+        '--script for a placeholder.',
+        usage,
+      );
+    }
+    final project = Project.find();
+    final reel = rest.first;
+    final spec = specVoiceOptions(project, reel);
+    final speed = r['speed'] as String?;
+    if (speed != null && double.tryParse(speed) == null) {
+      throw UsageException(
+        '--speed is a number like 0.9, not "$speed".',
+        usage,
+      );
+    }
+    final lineArg = r['line'] as String?;
+    final line = lineArg == null ? null : int.tryParse(lineArg);
+    if (lineArg != null && (line == null || line < 1)) {
+      throw UsageException('--line counts from 1, not "$lineArg".', usage);
+    }
+    // Another provider does not read the spec's voice or speed, which were
+    // chosen for the first.
+    final provider = r['provider'] as String?;
+    final base = provider != null && provider != spec.provider
+        ? VoiceOptions(provider: provider)
+        : spec;
+    final options = base.copyWith(
+      voice: r['voice'] as String?,
+      speed: speed == null ? null : double.parse(speed),
+      audio: r['audio'] as String?,
+    );
+    final result = await voiceReel(
+      project,
+      reel,
+      line: line == null ? null : line - 1,
+      options: options,
+      log: stdout.writeln,
+    );
+    final t = result.timing;
+    stdout.writeln(
+      '${result.audio}  ${t.length.toStringAsFixed(1)} s  '
+      '${t.matched} of ${t.words.length} words matched  (${t.source})',
+    );
+    stdout.writeln('Times: app_reels/voice/$reel/timing.json');
+    return 0;
+  }
+
+  Future<int> _placeholder(ArgResults r) async {
     final project = Project.find();
     final jobs = <(String, String)>[];
     final script = r['script'] as String?;
@@ -455,7 +572,7 @@ class _Voice extends Command<int> {
       File(out).parent.createSync(recursive: true);
       final said = await Process.run('say', [
         '-v',
-        r['voice'] as String,
+        (r['voice'] as String?) ?? 'Tessa',
         '-r',
         r['rate'] as String,
         '-o',
@@ -483,6 +600,125 @@ class _Voice extends Command<int> {
       if (enc.exitCode != 0) throw CliError('ffmpeg failed: ${enc.stderr}');
       stdout.writeln('  ✓ $out  "$text"');
     }
+    return 0;
+  }
+}
+
+class _Script extends Command<int> {
+  _Script() {
+    argParser
+      ..addOption(
+        'pace',
+        help:
+            'Words a minute for the target times (default: the spec\'s '
+            'voice.pace, else 150).',
+      )
+      ..addFlag(
+        'tags',
+        negatable: false,
+        help:
+            'In tts.txt, pauses as [short pause] tags (ElevenLabs v3) '
+            'instead of <break> (v2).',
+      );
+  }
+
+  @override
+  String get name => 'script';
+
+  @override
+  String get description =>
+      'Write the voice script and TTS text for a narrated reel, with '
+      'estimated times.';
+
+  @override
+  String get invocation => 'blaq_reel script <reel> [--pace 150]';
+
+  @override
+  Future<int> run() async {
+    final r = argResults!;
+    if (r.rest.isEmpty) throw UsageException('Name a reel.', usage);
+    final project = Project.find();
+    final reel = r.rest.first;
+    final files = VoiceFiles(project, reel);
+    final script = files.readScript();
+    final pace = r['pace'] == null
+        ? null
+        : double.tryParse(r['pace'] as String);
+    if (r['pace'] != null && (pace == null || pace <= 0)) {
+      throw UsageException('--pace is words a minute, like 150.', usage);
+    }
+    final estimate = script.timing == 'read'
+        ? readingTiming(script)
+        : estimateTiming(script, wpm: pace);
+    Directory(files.dir).createSync(recursive: true);
+    File(
+      files.voiceScript,
+    ).writeAsStringSync(voiceScript(script, estimate, title: reel));
+    File(files.tts).writeAsStringSync(
+      ttsText(script, provider: 'elevenlabs', tags: r['tags'] as bool),
+    );
+    stdout.writeln('  ✓ ${files.relative(files.voiceScript)}');
+    stdout.writeln('  ✓ ${files.relative(files.tts)}');
+    // An estimate stands in until a voice exists: it never replaces times
+    // that were heard, or a timing for the same words.
+    final old = files.readTiming();
+    if (old == null ||
+        !old.fits(script) ||
+        old.source == 'estimate' ||
+        old.source == 'read') {
+      files.writeTiming(estimate);
+      stdout.writeln(
+        '  ✓ ${files.relative(files.timing)}  (${estimate.source}, '
+        '${estimate.length.toStringAsFixed(1)} s)',
+      );
+    } else {
+      stdout.writeln(
+        '  - ${files.relative(files.timing)} kept: ${old.source} times for '
+        'these words already exist',
+      );
+    }
+    return 0;
+  }
+}
+
+class _Align extends Command<int> {
+  _Align() {
+    argParser.addOption(
+      'audio',
+      help:
+          'A recording to time, relative to the app\'s folder. Without it: '
+          'the spec\'s voice.audio, else the take already made.',
+    );
+  }
+
+  @override
+  String get name => 'align';
+
+  @override
+  String get description =>
+      'Listen to a recording and time every word of a narrated reel\'s '
+      'script in it.';
+
+  @override
+  String get invocation => 'blaq_reel align <reel> [--audio file]';
+
+  @override
+  Future<int> run() async {
+    final r = argResults!;
+    if (r.rest.isEmpty) throw UsageException('Name a reel.', usage);
+    final project = Project.find();
+    final reel = r.rest.first;
+    final t = await alignReel(
+      project,
+      reel,
+      audio: r['audio'] as String?,
+      log: stdout.writeln,
+    );
+    stdout.writeln(
+      '${t.audio}  ${t.length.toStringAsFixed(1)} s  '
+      '${t.matched} of ${t.words.length} words matched  (${t.source})',
+    );
+    stdout.writeln('Times: app_reels/voice/$reel/timing.json');
     return 0;
   }
 }
