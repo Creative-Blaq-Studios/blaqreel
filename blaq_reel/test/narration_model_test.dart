@@ -52,6 +52,23 @@ void main() {
       expect(a[1].actions.single.box, hasLength(4));
     });
 
+    test('accepts "into" beside "type" as part of the typing', () {
+      final line = NarratedLine.fromJson({
+        'screen': 'say',
+        'say': 'say [it]',
+        'do': {
+          'it': {
+            'type': 'R760',
+            'into': [0.1, 0.1, 0.8, 0.1],
+          },
+        },
+      });
+      final a = line.anchors.single.actions.single;
+      expect(a.kind, ActionKind.type);
+      expect(a.text, 'R760');
+      expect(a.box, hasLength(4));
+    });
+
     test('is null for a spec with no lines', () {
       expect(NarrationScript.fromSpec({'beats': []}), isNull);
     });
