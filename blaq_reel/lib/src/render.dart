@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -8,6 +9,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'audio.dart';
+import 'narration/model.dart';
+import 'narration/outputs.dart';
 import 'reel.dart';
 import 'media.dart';
 import 'scene.dart';
@@ -44,6 +47,15 @@ class ReelRenderer {
   /// Where the built-in sounds are kept once synthesized.
   final String sfxDir;
 
+  /// The master level, in LUFS, this render is normalized to whatever the
+  /// reel's soundtrack says (`--loudness`). Null leaves it to the
+  /// soundtrack, then to [defaultLoudness].
+  final double? loudness;
+
+  /// The master level, in LUFS, for a reel whose soundtrack does not say
+  /// (`loudness` in reel.yaml).
+  final double defaultLoudness;
+
   final _time = ValueNotifier<Duration>(Duration.zero);
   final _boundary = GlobalKey();
   Duration _last = const Duration(microseconds: -1);
@@ -56,6 +68,8 @@ class ReelRenderer {
     int? fps,
     this.ffmpeg = 'ffmpeg',
     this.sfxDir = 'app_reels/sound',
+    this.loudness,
+    this.defaultLoudness = standardLoudness,
   }) : fps = fps ?? reel.fps;
 
   /// The clock frames are drawn on.
@@ -156,20 +170,49 @@ class ReelRenderer {
   /// Frames are piped to FFmpeg as raw RGBA. With motion blur, the reel is
   /// drawn that many times faster and FFmpeg blends each run of frames into
   /// one. A little grain is added so dark gradients do not band.
-  Future<void> video(String path, {bool audio = true}) =>
-      _encode(path, scale: 1, crf: 15, preset: 'slow', audio: audio);
+  ///
+  /// With [fourK] the frame is drawn at twice its size each way (3840×2160
+  /// for wide, 2160×3840 for vertical): the screens are painted again at
+  /// that size, not enlarged, so type and edges are sharper. It takes
+  /// longer (the frames hold four times the pixels; the encode uses FFmpeg's
+  /// `medium` preset, which at that size is three times quicker than `slow`
+  /// for a file about 2% larger) and the file is about four times larger.
+  ///
+  /// When the reel has [Reel.captions], they are written beside the video as
+  /// `.srt` and `.vtt` ([writeCaptions]).
+  Future<void> video(String path, {bool audio = true, bool fourK = false}) =>
+      _encode(
+        path,
+        scale: fourK ? fourKScale : 1,
+        crf: 15,
+        preset: fourK ? 'medium' : 'slow',
+        audio: audio,
+        captions: true,
+      );
 
-  /// A quick, smaller render for the studio: half size, faster encoding.
+  /// A quick render for the studio: full size, a fast encode, a little
+  /// larger than a final. With [half], half size: a quarter of the pixels,
+  /// for the quickest look, but soft.
+  ///
   /// With [scene], only that scene (by name), without sound: a look at the
-  /// opening or the end on its own.
-  Future<void> preview(String path, {String? scene}) {
+  /// opening or the end on its own. With [captions], the reel's captions are
+  /// written beside it, as for [video] (for a quick final, not a preview).
+  Future<void> preview(
+    String path, {
+    String? scene,
+    bool half = false,
+    bool captions = false,
+  }) {
+    final scale = half ? 0.5 : 1.0;
+    final crf = half ? 24 : 22;
     if (scene == null) {
       return _encode(
         path,
-        scale: 0.5,
-        crf: 24,
+        scale: scale,
+        crf: crf,
         preset: 'veryfast',
         audio: true,
+        captions: captions,
       );
     }
     final span = reel.timeline.firstWhere(
@@ -179,8 +222,8 @@ class ReelRenderer {
     );
     return _encode(
       path,
-      scale: 0.5,
-      crf: 24,
+      scale: scale,
+      crf: crf,
       preset: 'veryfast',
       audio: false,
       from: reel.played(span.start),
@@ -194,13 +237,13 @@ class ReelRenderer {
     required int crf,
     required String preset,
     required bool audio,
+    bool captions = false,
     Duration from = Duration.zero,
     Duration? to,
   }) async {
     final blur = reel.motionBlur < 1 ? 1 : reel.motionBlur;
-    // Even sizes: H.264 in 4:2:0 needs them.
-    final w = (reel.format.pixels.width * scale / 2).round() * 2;
-    final h = (reel.format.pixels.height * scale / 2).round() * 2;
+    final size = videoSize(reel.format.pixels, scale);
+    final w = size.width.round(), h = size.height.round();
     // At a pace, each frame moves the reel's clock that much further.
     final step = Duration(microseconds: (1e6 / (fps * blur)).round());
     // A stretch of it, from [from] to [to] in the video.
@@ -273,13 +316,53 @@ class ReelRenderer {
     }
 
     if (audio) {
-      await tester.runAsync(() async => _mix(silent, path));
+      await tester.runAsync(() => _mix(silent, path));
+    }
+    if (captions) {
+      for (final file in writeCaptions(
+        path,
+        reel.captions,
+        length: reel.playedLength,
+      )) {
+        debugPrint('blaq_reel: ${reel.name} captions → ${file.path}');
+      }
     }
     debugPrint('blaq_reel: ${reel.name} → $path in ${watch.elapsed}');
   }
 
+  /// Runs FFmpeg with [args] and gives up on it after [timeout]: the audio
+  /// passes take seconds, and one that never finishes should be an error,
+  /// not a render that hangs.
+  Future<ProcessResult> _audioPass(
+    List<String> args, {
+    Duration timeout = const Duration(minutes: 3),
+  }) async {
+    final p = await Process.start(ffmpeg, args);
+    unawaited(p.stdin.close().catchError((Object _) {}));
+    unawaited(p.stdout.drain<void>());
+    final log = p.stderr.transform(utf8.decoder).join();
+    var timedOut = false;
+    final code = await p.exitCode.timeout(
+      timeout,
+      onTimeout: () {
+        timedOut = true;
+        p.kill(ProcessSignal.sigkill);
+        return -1;
+      },
+    );
+    final text = await log;
+    return ProcessResult(
+      p.pid,
+      code,
+      '',
+      timedOut
+          ? 'ffmpeg did not finish in ${timeout.inSeconds} s\n$text'
+          : text,
+    );
+  }
+
   /// Lays the soundtrack under [silent], writing [out].
-  void _mix(String silent, String out) {
+  Future<void> _mix(String silent, String out) async {
     var soundtrack = reel.soundtrack;
     final music = soundtrack.music;
     final length = reel.playedLength;
@@ -287,50 +370,114 @@ class ReelRenderer {
       final seconds = secondsOf(length).ceil();
       final pad = '$sfxDir/pad-${seconds}s.m4a';
       if (!File(pad).existsSync()) Sfx.pad(pad, length, ffmpeg);
-      soundtrack = Soundtrack(
+      soundtrack = soundtrack.copyWith(
         music: Music(
           pad,
           gain: music.gain,
           fadeIn: music.fadeIn,
           fadeOut: music.fadeOut,
         ),
-        voice: soundtrack.voice,
-        cues: soundtrack.cues,
-        cueGain: soundtrack.cueGain,
-        duck: soundtrack.duck,
       );
     }
     // Lines and cues at their moments in the video; music as it is.
+    // (`speech` is already on the video's clock.)
     if (reel.pace != 1) {
-      soundtrack = Soundtrack(
-        music: soundtrack.music,
+      soundtrack = soundtrack.copyWith(
         voice: [
           for (final v in soundtrack.voice)
             VoiceLine(reel.played(v.at), v.path, v.text, gain: v.gain),
         ],
-        cues: soundtrack.cues,
-        cueGain: soundtrack.cueGain,
-        duck: soundtrack.duck,
       );
+    }
+    // This render's level beats the soundtrack's, which beats reel.yaml's.
+    soundtrack = soundtrack.copyWith(
+      loudness: loudness ?? soundtrack.loudness ?? defaultLoudness,
+    );
+    final cues = [for (final c in reel.cues) c.copyAt(reel.played(c.at))];
+    String resolve(String s) => Sfx.resolve(s, sfxDir, ffmpeg);
+
+    // Two passes: the first hears the mix, the second scales it onto the
+    // level in one steady step, so it lands where it was asked to and the
+    // ducking is left as it was made. If the first cannot be read, the
+    // second does the work alone.
+    final listen = measureArgs(
+      video: silent,
+      length: length,
+      soundtrack: soundtrack,
+      cues: cues,
+      resolve: resolve,
+    );
+    LoudnessStats? measured;
+    if (listen != null) {
+      final r = await _audioPass(listen);
+      if (r.exitCode == 0) measured = LoudnessStats.parse('${r.stderr}');
     }
     final args = mixArgs(
       video: silent,
       out: out,
       length: length,
       soundtrack: soundtrack,
-      cues: [for (final c in reel.cues) c.copyAt(reel.played(c.at))],
-      resolve: (s) => Sfx.resolve(s, sfxDir, ffmpeg),
+      cues: cues,
+      resolve: resolve,
+      measured: measured,
     );
     if (args == null) {
       File(silent).renameSync(out);
       return;
     }
-    final r = Process.runSync(ffmpeg, args);
+    final r = await _audioPass(args);
     if (r.exitCode != 0) {
       throw ProcessException(ffmpeg, args, '${r.stderr}', r.exitCode);
     }
     File(silent).deleteSync();
   }
+}
+
+/// How much larger than the format's own size a 4K render is drawn: twice,
+/// each way. 1920×1080 becomes 3840×2160, 1080×1920 becomes 2160×3840.
+const double fourKScale = 2;
+
+/// The size of the video for a frame of [pixels] drawn at [scale]: rounded
+/// to even numbers, which H.264 in 4:2:0 needs.
+Size videoSize(Size pixels, double scale) => Size(
+  (pixels.width * scale / 2).round() * 2.0,
+  (pixels.height * scale / 2).round() * 2.0,
+);
+
+/// The captions that show in a video of [length], in order: those that
+/// begin before it ends, cut to its end, with the ones left empty by that
+/// (or that never had any length) dropped. Times are on the video's clock,
+/// so nothing is moved for the reel's pace.
+List<CaptionCue> captionsWithin(List<CaptionCue> cues, Duration length) {
+  final inside = <CaptionCue>[];
+  for (final c in cues) {
+    final start = c.start < Duration.zero ? Duration.zero : c.start;
+    final end = c.end > length ? length : c.end;
+    if (end > start && c.text.trim().isNotEmpty) {
+      inside.add(CaptionCue(start, end, c.text));
+    }
+  }
+  inside.sort((a, b) => a.start.compareTo(b.start));
+  return inside;
+}
+
+/// Writes [cues] beside the video at [video], with the same name and the
+/// extensions `.srt` and `.vtt` (`out/promo-wide.mp4` gets
+/// `out/promo-wide.srt` and `out/promo-wide.vtt`). With [length], cues past
+/// the end of the video are cut ([captionsWithin]). Returns the files
+/// written: none when there are no cues, and an existing caption file is
+/// then left alone.
+List<File> writeCaptions(
+  String video,
+  List<CaptionCue> cues, {
+  Duration? length,
+}) {
+  final shown = length == null ? cues : captionsWithin(cues, length);
+  if (shown.isEmpty) return const [];
+  final stem = video.replaceFirst(RegExp(r'\.[^./\\]+$'), '');
+  final srt = File('$stem.srt')..writeAsStringSync(captionsSrt(shown));
+  final vtt = File('$stem.vtt')..writeAsStringSync(captionsVtt(shown));
+  return [srt, vtt];
 }
 
 /// [reel]'s timeline as JSON-ready data, for the studio and for editors:
