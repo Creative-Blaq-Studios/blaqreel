@@ -6,6 +6,8 @@
 /// everywhere.
 library;
 
+export 'src/narration/deliver.dart';
+export 'src/narration/deliver_ffmpeg.dart';
 export 'src/narration/model.dart';
 
 export 'src/narration/outputs.dart';
