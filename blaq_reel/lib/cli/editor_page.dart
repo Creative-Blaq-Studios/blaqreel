@@ -1340,13 +1340,16 @@ function setSay(i, say) {
   if (dropped) toast(`${dropped} action${dropped === 1 ? '' : 's'} went with ${dropped === 1 ? 'its' : 'their'} anchor`);
 }
 function setLine(i, key, value) { edit((s) => { const l = s.lines[i]; if (value === '' || value == null) delete l[key]; else l[key] = value; }); }
+// The fixture's plan is fixed: adding or moving lines would leave it describing other lines.
+function fixedPlan() { if (FIX) toast('Fixture: lines are added, moved and deleted in the studio, where the plan is worked out again'); return FIX; }
 function addLine(after) {
+  if (fixedPlan()) return;
   const base = specLine(after) || specLine(lines().length - 1) || { screen: 'home' };
   edit((s) => { s.lines.splice(after + 1, 0, { screen: base.screen === 'end' ? (s.lines[0] || {}).screen || 'home' : base.screen, say: 'A new line, with an [anchor].', hold: 0.3 }); });
   S.sel = { type: 'voice', i: after + 1 }; drawInspector(); toast('Line added: write what it says');
 }
-function moveLine(i, by) { edit((s) => { const [l] = s.lines.splice(i, 1); s.lines.splice(i + by, 0, l); }); S.sel = { type: 'voice', i: i + by }; drawInspector(); }
-function deleteLine(i) { edit((s) => { s.lines.splice(i, 1); }); S.sel = null; drawInspector(); toast('Line deleted (⌘Z undoes)'); }
+function moveLine(i, by) { if (fixedPlan()) return; edit((s) => { const [l] = s.lines.splice(i, 1); s.lines.splice(i + by, 0, l); }); S.sel = { type: 'voice', i: i + by }; drawInspector(); }
+function deleteLine(i) { if (fixedPlan()) return; edit((s) => { s.lines.splice(i, 1); }); S.sel = null; drawInspector(); toast('Line deleted (⌘Z undoes)'); }
 function defaultFor(kind, a) {
   const old = a ? (a.kind === 'type' ? a.into : a.box) : null;
   const centre = old ? (old.length === 4 ? [r3(old[0] + old[2] / 2), r3(old[1] + old[3] / 2)] : old) : [0.5, 0.5];
@@ -1849,8 +1852,8 @@ async function pollState() {
       $('#claudeText').textContent = a && !a.done ? 'Claude Code · working' : 'Claude Code';
       if (claudeWanted) drawClaude();
       if (renderDialog) renderDialog.update(st);
-      // A render finished: the preview and the plan may be new.
-      if (S.reel && lastVersion != null && st.version !== lastVersion) {
+      // A render finished or failed: the preview and the plan may be new.
+      if (S.reel && lastVersion != null && (st.version !== lastVersion || (was && was.job && !st.job))) {
         const pv = await getJson(`/api/n/preview?reel=${encodeURIComponent(S.reel)}&format=${S.format}`);
         if (pv.ok) { const fresh = pv.body.exists && !pv.body.stale && !(S.preview && S.preview.url === pv.body.url); S.preview = pv.body; renderingPreview = false; if (fresh && S.mode === 'sketch') toast('Preview rendered: switch to Render to watch it'); drawPreviewState(); syncMedia(true); }
       }
@@ -1939,7 +1942,7 @@ function delSelected() {
   else toast('That is worked out from the script: change the line or action it comes from');
 }
 addEventListener('keydown', (e) => {
-  if (e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+  if (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
   if (document.querySelector('.modal-bg')) { if (e.key === 'Escape') document.querySelector('.modal-bg').remove(); return; }
   const k = e.key, meta = e.metaKey || e.ctrlKey;
   if (meta && (k === 'z' || k === 'Z')) { e.preventDefault(); undo(); return; }
