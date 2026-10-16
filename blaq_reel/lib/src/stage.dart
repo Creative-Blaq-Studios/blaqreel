@@ -72,6 +72,7 @@ class ReelStageState extends State<ReelStage> {
   final Map<LayerKey, Widget> _contents = {};
   final Map<PartKey, _Lifted> _lifted = {};
   final Map<PartKey, Rect> _tapRects = {};
+  final Map<PartKey, Rect> _spotRects = {};
   final Map<PartKey, ScrollPosition> _scrolls = {};
   final Map<PartKey, Element> _fields = {};
 
@@ -355,6 +356,11 @@ class ReelStageState extends State<ReelStage> {
         final layer = scenes[i].layers[j];
         for (var k = 0; k < layer.lifts.length; k++) {
           if (_lifted.containsKey((i, j, k))) continue;
+          if (layer.lifts[k].box case final box?) {
+            _lifted[(i, j, k)] = _cut(layer, box, layer.lifts[k].radius);
+            found = true;
+            continue;
+          }
           final match = _liftable(_find((i, j), layer.lifts[k].where));
           if (match == null) continue;
           final full = _rectIn((i, j), match);
@@ -392,6 +398,40 @@ class ReelStageState extends State<ReelStage> {
     }
     if (found) setState(() {});
     if (!ready) _lookAgain();
+  }
+
+  /// A box lift: a second copy of [layer]'s screen, cut to [box] (in
+  /// fractions of the screen) and rounded to [radius].
+  _Lifted _cut(Layer layer, Rect box, double radius) {
+    final size = layer.size;
+    final rect = Rect.fromLTWH(
+      box.left * size.width,
+      box.top * size.height,
+      box.width * size.width,
+      box.height * size.height,
+    );
+    final media = layer.device?.media ?? MediaQuery.of(context);
+    return _Lifted(
+      rect,
+      rect,
+      ClipRSuperellipse(
+        borderRadius: BorderRadius.circular(radius),
+        child: OverflowBox(
+          alignment: Alignment.topLeft,
+          minWidth: size.width,
+          maxWidth: size.width,
+          minHeight: size.height,
+          maxHeight: size.height,
+          child: Transform.translate(
+            offset: -rect.topLeft,
+            child: MediaQuery(
+              data: media,
+              child: widget.host.wrap(layer.child),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   // ── Acting on screens ────────────────────────────────────────────────
@@ -442,11 +482,120 @@ class ReelStageState extends State<ReelStage> {
       for (var k = 0; k < layer.taps.length; k++) {
         final tap = layer.taps[k];
         if (local < tap.arrives - 100.ms || local > tap.leaves) continue;
+        if (tap.spot case final spot?) {
+          final p = Offset(
+            spot.dx * layer.size.width,
+            spot.dy * layer.size.height,
+          );
+          _tapRects[(i, j, k)] = Rect.fromCenter(
+            center: p,
+            width: 0,
+            height: 0,
+          );
+          continue;
+        }
         final match = _find((i, j), tap.where);
         final rect = match == null ? null : _rectIn((i, j), match);
         if (rect != null) _tapRects[(i, j, k)] = rect;
       }
+      // A spotlight on a named part follows it while it is near.
+      for (var k = 0; k < layer.spotlights.length; k++) {
+        final spot = layer.spotlights[k];
+        final where = spot.where;
+        if (where == null) continue;
+        final near = local >= spot.at - 1.s && local <= spot.until + 500.ms;
+        if (!near && _spotRects.containsKey((i, j, k))) continue;
+        final match = _find((i, j), where);
+        final rect = match == null ? null : _rectIn((i, j), match);
+        if (rect != null) _spotRects[(i, j, k)] = rect;
+      }
     }
+  }
+
+  /// Where spotlight [k] of layer [j] in scene [i] is, in its screen's own
+  /// units; null for a part not found.
+  Rect? _spotRect(int i, int j, Layer layer, int k) {
+    final box = layer.spotlights[k].box;
+    if (box == null) return _spotRects[(i, j, k)];
+    final size = layer.size;
+    return Rect.fromLTWH(
+      box.left * size.width,
+      box.top * size.height,
+      box.width * size.width,
+      box.height * size.height,
+    );
+  }
+
+  /// [pose] closed in on the scene's spotlights at [t]: zoomed about the
+  /// lit part's screen, the part pulled toward where the screen's centre
+  /// sat (72% of the way at a zoom of 1.55), eased in and out.
+  CameraPose _spotlit(SceneSpan span, CameraPose pose, Duration t) {
+    final scene = span.scene;
+    final events =
+        <({Duration at, Duration until, double z, Offset d, Offset p})>[];
+    for (var j = 0; j < scene.layers.length; j++) {
+      final layer = scene.layers[j];
+      if (layer.spotlights.isEmpty) continue;
+      final m = layer.motion.at(t);
+      for (var k = 0; k < layer.spotlights.length; k++) {
+        final spot = layer.spotlights[k];
+        if (spot.zoom == 1) continue;
+        final rect = _spotRect(span.index, j, layer, k);
+        if (rect == null) continue;
+        events.add((
+          at: spot.at,
+          until: spot.until,
+          z: spot.zoom,
+          d: rect.center - layer.size.center(Offset.zero),
+          p: layer.position + Offset(m.x, m.y),
+        ));
+      }
+    }
+    if (events.isEmpty) return pose;
+    events.sort((a, b) => a.at.compareTo(b.at));
+    var cur = -1, prev = -1;
+    for (var n = 0; n < events.length; n++) {
+      if (t >= events[n].at) {
+        if (t < events[n].until) {
+          cur = n;
+        } else {
+          prev = n;
+        }
+      }
+    }
+    double z;
+    Offset d, p;
+    if (cur >= 0) {
+      final c = events[cur];
+      final b = cur > 0 ? events[cur - 1] : null;
+      final chained = b != null && c.at - b.until < 300.ms;
+      final e = progress(t, c.at, c.at + 420.ms, curve: Ease.inOut);
+      z = (chained ? b.z : 1) + (c.z - (chained ? b.z : 1)) * e;
+      d = Offset.lerp(chained ? b.d : Offset.zero, c.d, e)!;
+      p = c.p;
+    } else if (prev >= 0) {
+      final c = events[prev];
+      final e = progress(t, c.until, c.until + 450.ms, curve: Ease.inOut);
+      z = c.z + (1 - c.z) * e;
+      d = Offset.lerp(c.d, Offset.zero, e)!;
+      p = c.p;
+    } else {
+      return pose;
+    }
+    if (z == 1) return pose;
+    final k = ((z - 1) / 0.55).clamp(0.0, 1.0) * 0.72;
+    final z0 = pose.zoom;
+    return CameraPose(
+      tilt: pose.tilt,
+      turn: pose.turn,
+      roll: pose.roll,
+      zoom: z0 * z,
+      pan: pose.pan + p * z0 - p * (z0 * z) - d * (z0 * z * k),
+      focus: pose.focus,
+      aperture: pose.aperture,
+      depth: pose.depth,
+      blur: pose.blur,
+    );
   }
 
   ScrollPosition? _scrollable(LayerKey key, Pick where) {
@@ -531,6 +680,19 @@ class ReelStageState extends State<ReelStage> {
         for (final tap in layer.taps.where((t) => t.press)) {
           final at = span.start + tap.at;
           if (at <= from || at > to) continue;
+          if (tap.spot case final spot?) {
+            final root = _keys[(span.index, j)]?.currentContext
+                ?.findRenderObject();
+            if (root is! RenderBox || !root.hasSize) continue;
+            out.add(
+              Press(
+                root.localToGlobal(
+                  Offset(spot.dx * root.size.width, spot.dy * root.size.height),
+                ),
+              ),
+            );
+            continue;
+          }
           final e = _find((span.index, j), tap.where);
           final box = e?.findRenderObject();
           if (box is! RenderBox || !box.hasSize) continue;
@@ -873,7 +1035,7 @@ class ReelStageState extends State<ReelStage> {
     final local = scene.local(onScreen);
     final effect = showing ? span.effect(t, _stage) : SceneEffect.none;
     final leaving = span.leaving(t);
-    final raw = scene.camera.at(local);
+    final raw = _spotlit(span, scene.camera.at(local), local);
     final pose = effect.apply(raw);
 
     final world = <(double, int, Widget)>[];
@@ -1325,7 +1487,7 @@ class ReelStageState extends State<ReelStage> {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        if (frame)
+        if (frame && device.shadow)
           Positioned.fill(
             child: DecoratedBox(
               decoration: ShapeDecoration(
@@ -1344,46 +1506,70 @@ class ReelStageState extends State<ReelStage> {
           child: ClipRSuperellipse(
             borderRadius: radius,
             clipBehavior: frame ? Clip.antiAlias : Clip.none,
-            child: Stack(
-              clipBehavior: frame ? Clip.hardEdge : Clip.none,
-              children: [
-                Positioned.fill(
-                  child: RepaintBoundary(
-                    key: _shots[key],
-                    child: KeyedSubtree(
-                      key: _keys[key],
-                      child: _contents[key]!,
-                    ),
-                  ),
-                ),
-                if (frame && layer.statusBar != null)
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: device.padding.top,
-                    child: layer.statusBar!,
-                  ),
-                for (var k = 0; k < layer.lifts.length; k++)
-                  if (_lifted[(i, j, k)] case final lifted?) ...[
-                    if (layer.lifts[k].hole != null)
-                      Positioned.fromRect(
-                        rect: lifted.rect,
-                        child: layer.lifts[k].hole!,
+            child: _slid(
+              layer,
+              t,
+              Stack(
+                clipBehavior: frame ? Clip.hardEdge : Clip.none,
+                children: [
+                  Positioned.fill(
+                    child: RepaintBoundary(
+                      key: _shots[key],
+                      child: KeyedSubtree(
+                        key: _keys[key],
+                        child: _contents[key]!,
                       ),
-                    _groundShadow(
-                      layer.lifts[k],
-                      lifted.rect,
-                      layer.lifts[k].motion.z.at(t),
                     ),
-                  ],
-                // A fingertip stays on the glass; a hand is drawn apart,
-                // over the lifted parts too (see _layerEntry).
-                if (widget.reel.hand == null)
-                  for (var k = 0; k < layer.taps.length; k++)
-                    if (_tapRects[(i, j, k)] case final rect?)
-                      _finger(layer.taps[k], rect, t),
-              ],
+                  ),
+                  if (frame && layer.statusBar != null)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: device.padding.top,
+                      child: layer.statusBar!,
+                    ),
+                  for (var k = 0; k < layer.lifts.length; k++)
+                    if (_lifted[(i, j, k)] case final lifted?) ...[
+                      if (layer.lifts[k].hole != null)
+                        Positioned.fromRect(
+                          rect: lifted.rect,
+                          child: layer.lifts[k].hole!,
+                        ),
+                      _groundShadow(
+                        layer.lifts[k],
+                        lifted.rect,
+                        layer.lifts[k].motion.z.at(t),
+                      ),
+                    ],
+                  // A fingertip stays on the glass; a hand is drawn apart,
+                  // over the lifted parts too (see _layerEntry).
+                  // Words said into the screen, then the spotlights' dims.
+                  for (final box in layer.boxes)
+                    if (box.shownAt(t).isNotEmpty &&
+                        (box.until == null || t < box.until!))
+                      Positioned.fill(
+                        child: CustomPaint(painter: _TypeBoxPainter(box, t)),
+                      ),
+                  for (var k = 0; k < layer.spotlights.length; k++)
+                    if (layer.spotlights[k].shownAt(t) > 0)
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _SpotPainter(
+                            layer.spotlights[k],
+                            layer.spotlights[k].cut
+                                ? _spotRect(i, j, layer, k)
+                                : null,
+                            layer.spotlights[k].shownAt(t),
+                          ),
+                        ),
+                      ),
+                  if (widget.reel.hand == null)
+                    for (var k = 0; k < layer.taps.length; k++)
+                      if (_tapRects[(i, j, k)] case final rect?)
+                        _finger(layer.taps[k], rect, t),
+                ],
+              ),
             ),
           ),
         ),
@@ -1405,6 +1591,17 @@ class ReelStageState extends State<ReelStage> {
             ),
           ),
       ],
+    );
+  }
+
+  /// [child], moved across by [layer]'s slide at [t]. Always wrapped when
+  /// the layer has a slide, so the screen inside is never rebuilt.
+  static Widget _slid(Layer layer, Duration t, Widget child) {
+    final slide = layer.slide;
+    if (slide == null) return child;
+    return Transform.translate(
+      offset: Offset(slide.at(t) * layer.size.width, 0),
+      child: child,
     );
   }
 
@@ -1478,6 +1675,12 @@ class ReelStageState extends State<ReelStage> {
     final scale = 1.25 - 0.25 * arrive - 0.14 * down;
     final drift = const Offset(26, 34) * (1 - arrive);
     final alpha = arrive * (1 - fade);
+    // On a light screen the fingertip is the ink, ringed in white.
+    final ink = tap.ink;
+    final fill = ink == null
+        ? Color.fromRGBO(255, 255, 255, 0.42 * alpha)
+        : ink.withValues(alpha: 0.3 * alpha);
+    final ring = ink ?? const Color(0xFFFFFFFF);
     return Positioned(
       left: point.dx - 70 + drift.dx,
       top: point.dy - 70 + drift.dy,
@@ -1494,7 +1697,7 @@ class ReelStageState extends State<ReelStage> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: Color.fromRGBO(255, 255, 255, 0.7 * (1 - ripple)),
+                    color: ring.withValues(alpha: 0.7 * (1 - ripple)),
                     width: 2,
                   ),
                 ),
@@ -1506,10 +1709,10 @@ class ReelStageState extends State<ReelStage> {
                 height: size,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Color.fromRGBO(255, 255, 255, 0.42 * alpha),
+                  color: fill,
                   border: Border.all(
-                    color: Color.fromRGBO(255, 255, 255, 0.9 * alpha),
-                    width: 2,
+                    color: Color.fromRGBO(255, 255, 255, 0.95 * alpha),
+                    width: ink == null ? 2 : 3,
                   ),
                   boxShadow: [
                     BoxShadow(
@@ -1689,4 +1892,124 @@ class _SweepPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SweepPainter old) => old.t != t;
+}
+
+/// Draws a [Spotlight]'s dim over a screen, with its part cut out and
+/// ringed when there is one.
+class _SpotPainter extends CustomPainter {
+  final Spotlight spot;
+  final Rect? rect;
+  final double shown;
+
+  const _SpotPainter(this.spot, this.rect, this.shown);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final all = Offset.zero & size;
+    final dim = Paint()
+      ..color = spot.color.withValues(alpha: spot.color.a * spot.dim * shown);
+    final r = rect;
+    if (r == null) {
+      canvas.drawRect(all, dim);
+      return;
+    }
+    final lit = RSuperellipse.fromRectAndRadius(
+      r,
+      Radius.circular(spot.radius),
+    );
+    canvas.drawPath(
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(all)
+        ..addRSuperellipse(lit),
+      dim,
+    );
+    if (spot.ring > 0) {
+      canvas.drawRSuperellipse(
+        lit.inflate(spot.ring / 2),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = spot.ring
+          ..color = spot.color.withValues(alpha: spot.color.a * shown),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SpotPainter old) =>
+      old.shown != shown || old.rect != rect || old.spot != spot;
+}
+
+/// Draws a [TypeBox] at a moment: the box, the words said so far, and a
+/// caret after them until the last.
+class _TypeBoxPainter extends CustomPainter {
+  final TypeBox box;
+  final Duration t;
+
+  const _TypeBoxPainter(this.box, this.t);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Rect.fromLTWH(
+      box.box.left * size.width,
+      box.box.top * size.height,
+      box.box.width * size.width,
+      box.box.height * size.height,
+    );
+    canvas.drawRSuperellipse(
+      RSuperellipse.fromRectAndRadius(r, Radius.circular(box.radius)),
+      Paint()..color = box.background,
+    );
+    final pad = EdgeInsets.symmetric(
+      horizontal: r.height * 0.16 + 4,
+      vertical: r.height * 0.12 + 2,
+    );
+    final inner = pad.deflateRect(r);
+    final all = [for (final (_, w) in box.words) w];
+    final shown = box.shownAt(t);
+    final done = shown.length == all.length;
+    String text(List<String> ws, {bool end = false}) {
+      final s = ws.join(' ');
+      if (!box.quotes) return s;
+      return '\u201c$s${end ? '\u201d' : ''}';
+    }
+
+    // The size the whole of it fits at, so the type holds still as it goes.
+    TextPainter laid(String s, double fontSize) => TextPainter(
+      text: TextSpan(
+        text: s,
+        style: box.style.copyWith(color: box.color, fontSize: fontSize),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: inner.width);
+    var fontSize = box.size;
+    while (fontSize > 7 &&
+        laid(text(all, end: true), fontSize).height > inner.height) {
+      fontSize -= 0.5;
+    }
+    final p = laid(text(shown, end: done), fontSize);
+    canvas.save();
+    canvas.clipRect(r);
+    p.paint(canvas, inner.topLeft);
+    if (!done && (secondsOf(t) * 2).floor().isEven) {
+      final end = p.getOffsetForCaret(
+        TextPosition(offset: p.plainText.length),
+        Rect.zero,
+      );
+      final h = fontSize * 1.05;
+      canvas.drawRect(
+        Rect.fromLTWH(
+          inner.left + end.dx + fontSize * 0.08,
+          inner.top + end.dy + fontSize * 0.12,
+          fontSize * 0.09,
+          h,
+        ),
+        Paint()..color = box.caret,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_TypeBoxPainter old) => old.t != t || old.box != box;
 }

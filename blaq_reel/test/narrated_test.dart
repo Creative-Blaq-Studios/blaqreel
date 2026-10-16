@@ -1,0 +1,426 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:blaq_reel/blaq_reel.dart';
+import 'package:blaq_reel/packs.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+// ── A fake app: four screens with named parts ────────────────────────────
+
+const _ink = Color(0xFF17181A);
+
+/// A row of a draft: a label and its value.
+class DraftRow extends StatelessWidget {
+  /// What the row is.
+  final String label;
+
+  /// What it holds.
+  final String value;
+
+  /// A row.
+  const DraftRow(this.label, this.value, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 46,
+    margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
+    padding: const EdgeInsets.symmetric(horizontal: 14),
+    color: const Color(0xFFF2F2F4),
+    child: Row(
+      children: [
+        Text(label),
+        const Spacer(),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+      ],
+    ),
+  );
+}
+
+/// A wallet in a list.
+class WalletRow extends StatelessWidget {
+  /// Its name.
+  final String name;
+
+  /// A wallet row.
+  const WalletRow(this.name, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 54,
+    margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+    padding: const EdgeInsets.symmetric(horizontal: 14),
+    alignment: Alignment.centerLeft,
+    color: const Color(0xFFFFE9B0),
+    child: Text(name),
+  );
+}
+
+/// A note field on the draft.
+class NoteField extends StatefulWidget {
+  /// The field's text, for the test to read.
+  final TextEditingController controller;
+
+  /// A note field.
+  const NoteField(this.controller, {super.key});
+
+  @override
+  State<NoteField> createState() => _NoteFieldState();
+}
+
+class _NoteFieldState extends State<NoteField> {
+  final focus = FocusNode();
+
+  @override
+  void dispose() {
+    focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+    padding: const EdgeInsets.all(12),
+    color: const Color(0xFFEDEDF0),
+    child: EditableText(
+      controller: widget.controller,
+      focusNode: focus,
+      style: const TextStyle(fontSize: 16, color: _ink),
+      cursorColor: _ink,
+      backgroundCursorColor: const Color(0xFF888888),
+    ),
+  );
+}
+
+/// A round button at the foot of a screen.
+class FootButton extends StatelessWidget {
+  /// What it says.
+  final String label;
+
+  /// A button.
+  const FootButton(this.label, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 120,
+    height: 52,
+    alignment: Alignment.center,
+    color: _ink,
+    child: Text(label, style: const TextStyle(color: Color(0xFFFFFFFF))),
+  );
+}
+
+Widget _page(String title, List<Widget> children, {Widget? foot}) => ColoredBox(
+  color: const Color(0xFFFFFFFF),
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: 70),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+        child: Text(title, style: const TextStyle(fontSize: 28)),
+      ),
+      ...children,
+      const Spacer(),
+      if (foot != null) Center(child: foot),
+      const SizedBox(height: 26),
+    ],
+  ),
+);
+
+/// The fake app's kit; [note] is the draft's note field.
+ReelKit narratedKit(TextEditingController note) => ReelKit(
+  screens: {
+    'home': ReelScreen(
+      _page('Home', const [
+        DraftRow('Total', 'R12,480.00'),
+      ], foot: const FootButton('Mic')),
+      label: 'Home',
+    ),
+    'say': ReelScreen(
+      _page('Say it', const [
+        SizedBox(height: 120),
+        Center(child: Text('Listening')),
+      ], foot: const FootButton('Done')),
+      label: 'Say it',
+    ),
+    'draft': ReelScreen(
+      _page('Check', [
+        const SizedBox(height: 100),
+        const DraftRow('Amount', 'R760.00'),
+        const DraftRow('Shop', 'Checkers'),
+        const DraftRow('Date', 'Yesterday'),
+        const DraftRow('Wallet', 'Our money'),
+        NoteField(note),
+      ], foot: const FootButton('Save')),
+      label: 'Check before saving',
+    ),
+    'wallet': ReelScreen(
+      _page('Wallets', [
+        SizedBox(
+          height: 700,
+          child: ListView(
+            children: [
+              for (var i = 0; i < 8; i++) WalletRow('Older $i'),
+              for (final w in ['Shared wallet', 'Groceries', 'Rent', 'Fuel'])
+                WalletRow(w),
+            ],
+          ),
+        ),
+      ]),
+      label: 'Our money',
+    ),
+  },
+  logos: {
+    'wordmark': (t, color) => Center(
+      child: Text('Khumio', style: TextStyle(fontSize: 60, color: color)),
+    ),
+  },
+  logoSizes: const {'wordmark': Size(340, 110)},
+  url: 'example.com',
+);
+
+/// The fake app's brand.
+const narratedConfig = ReelConfig(
+  name: 'test',
+  colors: {
+    'ink': _ink,
+    'accent': Color(0xFFFFD97A),
+    'paper': Color(0xFFF5ECD9),
+  },
+  fonts: {'display': 'Roboto', 'text': 'Roboto'},
+);
+
+final narratedHost = ReelHost(
+  wrap: (screen) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: DefaultTextStyle(
+      style: const TextStyle(fontSize: 15, color: _ink, fontFamily: 'Roboto'),
+      child: screen,
+    ),
+  ),
+);
+
+/// The example spec (the Say it run), on the fake app's screens.
+Map<String, Object?> exampleSpec() =>
+    jsonDecode(File('../docs/narration-spec.example.json').readAsStringSync())
+        as Map<String, Object?>;
+
+/// The times a Kokoro take gave the example spec.
+Timing exampleTake() {
+  final plan =
+      jsonDecode(File('../docs/narration-plan.example.json').readAsStringSync())
+          as Map<String, Object?>;
+  return Timing(
+    source: 'kokoro:af_heart',
+    audio: 'app_reels/voice/say-it/take.wav',
+    length: 27.3,
+    matched: 61,
+    words: [
+      for (final l in (plan['lines']! as List).cast<Map<String, Object?>>())
+        for (final (i, w)
+            in (l['words']! as List).cast<Map<String, Object?>>().indexed)
+          WordTime(
+            '${w['w']}',
+            (w['s']! as num).toDouble(),
+            (w['e']! as num).toDouble(),
+            l['i']! as int,
+            i,
+          ),
+    ],
+  );
+}
+
+/// A spec that names parts rather than places: a focus on a row, a lift of
+/// a wallet, typing into the real field, a real press, a scroll.
+Map<String, Object?> partsSpec() => {
+  'format': 'wide',
+  'lines': [
+    {
+      'screen': 'draft',
+      'say': 'Check the [shop], add a [note], and tap [save].',
+      'chapter': 'Check it',
+      'do': {
+        'shop': {
+          'focus': {'type': 'DraftRow', 'text': 'Shop'},
+        },
+        'note': {
+          'type': {
+            'text': 'Milk too',
+            'into': {'type': 'NoteField'},
+          },
+        },
+        'save': {
+          'tap': {'type': 'FootButton', 'text': 'Save', 'press': true},
+          'go': 'wallet',
+        },
+      },
+    },
+    {
+      'screen': 'wallet',
+      'say': 'It lands in [groceries], and the list [moves on].',
+      'hold': 0.4,
+      'do': {
+        'groceries': {
+          'lift': {'type': 'WalletRow', 'text': 'Groceries'},
+        },
+        'moves on': {'scroll': 240},
+      },
+    },
+  ],
+  'end': {'logo': 'wordmark', 'line': 'Spend, say it, done.'},
+};
+
+Reel _build(
+  Map<String, Object?> spec,
+  Format format, {
+  Timing? timing,
+  TextEditingController? note,
+}) => NarratedReel(
+  spec: spec,
+  kit: narratedKit(note ?? TextEditingController()),
+  brand: Brand.from(narratedConfig),
+  format: format,
+  timing: timing,
+  end: GlassEnd(
+    logo: (t) => const Text('Khumio'),
+    logoSize: const Size(340, 110),
+    line: 'Spend, say it, done.',
+  ),
+).build('say-it');
+
+double _sec(Duration d) => d.inMicroseconds / 1e6;
+
+void main() {
+  group('a narrated reel', () {
+    test(
+      'plays the voice, then the end card, with the take and its sounds',
+      () {
+        // Given the Say it spec and a take that fits it
+        // When it is built
+        final reel = _build(exampleSpec(), Format.wide, timing: exampleTake());
+        // Then the voice's stretch hands over to the end card on go "end"
+        expect(reel.scenes.map((s) => s.name), ['voice', 'end']);
+        expect(_sec(reel.timeline[1].start), closeTo(25.089, 1e-3));
+        expect(_sec(reel.length), closeTo(25.089 + endCardMin, 1e-3));
+        // And the take plays from the start, the music ducking under speech
+        expect(reel.soundtrack.voice.single.path, exampleTake().audio);
+        expect(reel.soundtrack.speech, hasLength(8));
+        // And the plan's cues sound where it says
+        final cues = [for (final c in reel.cues) (_sec(c.at), c.sound)];
+        expect(cues.first.$1, closeTo(4.46, 1e-3));
+        expect(cues.first.$2, 'tap');
+        expect(cues.map((c) => c.$2), contains('chime'));
+        expect(cues.where((c) => c.$2 == 'whoosh'), hasLength(3));
+        // And the captions are the plan's
+        expect(reel.captions.first.text, 'Paid for the groceries again?');
+      },
+    );
+
+    test(
+      'a take that no longer fits is left out, and the estimate paces it',
+      () {
+        final spec = exampleSpec();
+        final lines = (spec['lines']! as List).cast<Map<String, Object?>>();
+        lines[0] = {...lines[0], 'say': 'Bought the groceries again?'};
+        final reel = _build(spec, Format.wide, timing: exampleTake());
+        expect(reel.soundtrack.voice, isEmpty);
+        expect(reel.captions.first.text, 'Bought the groceries again?');
+      },
+    );
+
+    test('an intro comes before the voice', () {
+      final spec = {
+        ...exampleSpec(),
+        'open': {'logo': 'wordmark', 'length': 2.0},
+      };
+      final reel = _build(spec, Format.wide, timing: exampleTake());
+      expect(reel.scenes.map((s) => s.name), ['open', 'voice', 'end']);
+      expect(_sec(reel.timeline[1].start), closeTo(2.0, 1e-3));
+      expect(_sec(reel.soundtrack.voice.single.at), closeTo(2.0, 1e-3));
+    });
+
+    testWidgets('draws every format at every kind of moment', (tester) async {
+      // Given the Say it reel in each format
+      final dir = Directory.systemTemp.createTempSync('blaq_reel_narrated');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      for (final format in Format.all) {
+        final reel = _build(exampleSpec(), format, timing: exampleTake());
+        final r = ReelRenderer(tester, reel, host: narratedHost);
+        await r.mount();
+        // When it is drawn: a line, a tap, a push, typing, focus, a lift,
+        // the end card
+        for (final t in [2.0, 4.5, 4.95, 9.0, 14.7, 15.5, 22.3, 26.5]) {
+          await r.seek(t.s);
+        }
+        // Then a still saves at the format's size
+        final path = '${dir.path}/${format.name}.png';
+        await r.still(14.7.s, path);
+        final data = File(path).readAsBytesSync().buffer.asByteData();
+        expect(data.getUint32(16), format.pixels.width);
+        expect(data.getUint32(20), format.pixels.height);
+        await r.close();
+      }
+    });
+
+    testWidgets('acts on named parts: types into the field, lifts the row, '
+        'presses for real', (tester) async {
+      // Given a spec that names its parts, with the estimate for times
+      final note = TextEditingController();
+      final reel = _build(partsSpec(), Format.wide, note: note);
+      final plan = NarratedReel(
+        spec: partsSpec(),
+        kit: narratedKit(note),
+        brand: Brand.from(narratedConfig),
+        format: Format.wide,
+      ).plan('parts');
+      double at(String kind) =>
+          ((plan['actions']! as List).cast<Map<String, Object?>>().firstWhere(
+                    (a) => a['kind'] == kind,
+                  )['t']!
+                  as num)
+              .toDouble();
+      final r = ReelRenderer(tester, reel, host: narratedHost);
+      // When it is mounted (the lift's row must be found) and played
+      await r.mount();
+      for (var t = 0.0; t < _sec(reel.length); t += 0.25) {
+        await r.seek(t.s);
+      }
+      // Then the real field holds what was typed
+      expect(note.text, 'Milk too');
+      // And the press, the focus and the lift came on their words
+      expect(at('tap'), lessThan(at('lift')));
+      expect(at('focus'), lessThan(at('type')));
+      // And the wallets' list scrolled
+      final lists = tester.stateList<ScrollableState>(
+        find.byType(Scrollable, skipOffstage: false),
+      );
+      expect(lists.any((l) => l.position.pixels > 100), isTrue);
+      await r.close();
+    });
+
+    test('reads its times from app_reels/voice/<reel>/timing.json', () {
+      final dir = Directory.systemTemp.createTempSync('blaq_reel_timing');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/timing.json')
+        ..writeAsStringSync(jsonEncode(exampleTake().toJson()));
+      expect(timingPath('say-it'), 'app_reels/voice/say-it/timing.json');
+      final t = loadTiming('say-it', path: file.path)!;
+      expect(t.source, 'kokoro:af_heart');
+      expect(t.words, hasLength(67));
+      expect(loadTiming('nothing-here', path: '${dir.path}/none.json'), isNull);
+    });
+
+    test('a spec with lines builds narrated through ReelSpec', () {
+      final reel = ReelSpec(exampleSpec()).build(
+        name: 'no-such-reel',
+        kit: narratedKit(TextEditingController()),
+        config: narratedConfig,
+        format: Format.vertical,
+      );
+      expect(reel.scenes.map((s) => s.name), ['voice', 'end']);
+      // No timing.json: the estimate, and no voice yet
+      expect(reel.soundtrack.voice, isEmpty);
+    });
+  });
+}

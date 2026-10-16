@@ -80,13 +80,28 @@ class Device {
   /// the app shown on its own has none ([Device.bare]).
   final bool frame;
 
+  /// Whether a framed device casts its own shadow. Off where something
+  /// else draws the phone's body and shadow once for several screens that
+  /// take turns in it (a narrated reel's screens pushing in).
+  final bool shadow;
+
   /// A device.
   const Device(
     this.size, {
     required this.radius,
     required this.padding,
     this.frame = true,
+    this.shadow = true,
   });
+
+  /// This device without its own shadow.
+  Device get unshadowed => Device(
+    size,
+    radius: radius,
+    padding: padding,
+    frame: frame,
+    shadow: false,
+  );
 
   /// No phone at all: a box of [size] that a piece of the app — a button, a
   /// card, a spinner — is laid out in, drawn on the ground as it is.
@@ -166,6 +181,17 @@ class Layer {
   /// Text typed into the screen's fields.
   final List<TypeText> typing;
 
+  /// The camera closing in on parts of the screen, the rest dimmed.
+  final List<Spotlight> spotlights;
+
+  /// Words drawn into boxes over the screen as they are said.
+  final List<TypeBox> boxes;
+
+  /// Moves the app across inside its device, as a fraction of the screen's
+  /// width, over the scene's time: a push from one screen to the next while
+  /// the phone stays put. Null keeps it still.
+  final Track? slide;
+
   /// Drawn over the top of a screen, under its corners: the status bar.
   final Widget? statusBar;
 
@@ -204,6 +230,9 @@ class Layer {
        taps = const [],
        scrolls = const [],
        typing = const [],
+       spotlights = const [],
+       boxes = const [],
+       slide = null,
        statusBar = null;
 
   /// A widget built from its scene's clock each frame: `builder(t)`.
@@ -223,6 +252,9 @@ class Layer {
        taps = const [],
        scrolls = const [],
        typing = const [],
+       spotlights = const [],
+       boxes = const [],
+       slide = null,
        statusBar = null;
 
   /// One of the app's screens, as the host draws it, on [device].
@@ -235,6 +267,9 @@ class Layer {
     this.taps = const [],
     this.scrolls = const [],
     this.typing = const [],
+    this.spotlights = const [],
+    this.boxes = const [],
+    this.slide,
     this.statusBar,
     this.carry = false,
     this.glass,
@@ -321,6 +356,11 @@ class Lift {
   /// drawn first, whatever their heights; null leaves it to its height.
   final int? layer;
 
+  /// A cut of the screen to lift instead of a widget: a box in fractions of
+  /// the screen, `left, top, width, height`. For screens with nothing to
+  /// name there, or a part that is not one widget.
+  final Rect? box;
+
   /// A lift.
   Lift({
     required this.where,
@@ -335,7 +375,156 @@ class Lift {
     this.to,
     this.travel,
     this.layer,
-  }) : motion = motion ?? Motion();
+  }) : motion = motion ?? Motion(),
+       box = null;
+
+  /// A cut of the screen lifting: [box] in fractions of the screen, drawn
+  /// from a second copy of the screen with its corners rounded to [radius].
+  Lift.box(
+    Rect this.box, {
+    Motion? motion,
+    this.radius = 14,
+    this.shadow = 0.35,
+    this.shadowHeight = 140,
+    this.carry = false,
+    this.glass,
+  }) : where = const Pick(_nothing),
+       motion = motion ?? Motion(),
+       hole = null,
+       sweep = null,
+       to = null,
+       travel = null,
+       layer = null;
+}
+
+bool _nothing(Widget _) => false;
+
+/// The camera closing in on a part of a screen while the rest of it dims:
+/// a focus, or the ground under a lifted part.
+///
+/// From [at] the camera eases in over 0.42 s to [zoom] about the part's
+/// centre, pulling the part toward the middle as it goes; at [until] it
+/// eases back over 0.45 s, or straight on to the next spotlight if that
+/// follows within 0.3 s. Meanwhile the screen dims by [dim] in [color],
+/// except the part itself when [cut] is on (a ring of [ring] marks it).
+/// Zoom 1 dims without moving the camera.
+class Spotlight {
+  /// The part, as found in the screen; null when [box] is used.
+  final Pick? where;
+
+  /// The part as a box in fractions of the screen: `left, top, width,
+  /// height`.
+  final Rect? box;
+
+  /// When it starts.
+  final Duration at;
+
+  /// When it lets go.
+  final Duration until;
+
+  /// How far the camera closes in, 1 not at all.
+  final double zoom;
+
+  /// How dark the rest of the screen goes, 0 to 1.
+  final double dim;
+
+  /// Whether the part stays lit (a focus) or the whole screen dims (under a
+  /// lift, which rises above the dim).
+  final bool cut;
+
+  /// The dim's colour.
+  final Color color;
+
+  /// The width of the ring around a lit part; 0 for none.
+  final double ring;
+
+  /// The lit part's corner radius.
+  final double radius;
+
+  /// How long the dim takes to come.
+  final Duration fadeIn;
+
+  /// How long it takes to go, after [until].
+  final Duration fadeOut;
+
+  /// A spotlight.
+  const Spotlight({
+    this.where,
+    this.box,
+    required this.at,
+    required this.until,
+    this.zoom = 1.55,
+    this.dim = 0.26,
+    this.cut = true,
+    this.color = const Color(0xFF17181A),
+    this.ring = 4.5,
+    this.radius = 12,
+    this.fadeIn = const Duration(milliseconds: 200),
+    this.fadeOut = const Duration(milliseconds: 200),
+  }) : assert(where != null || box != null);
+
+  /// How strongly the dim shows at [t], 0 to 1.
+  double shownAt(Duration t) {
+    if (t < at || t > until + fadeOut) return 0;
+    final inn = progress(t, at, at + fadeIn, curve: Ease.inOut);
+    final out = 1 - progress(t, until, until + fadeOut, curve: Ease.inOut);
+    return inn < out ? inn : out;
+  }
+}
+
+/// Words drawn into a box over a screen as they are said: what someone
+/// dictates appearing in the app, a word at a time, behind a caret until
+/// the last.
+class TypeBox {
+  /// The box, in fractions of the screen: `left, top, width, height`.
+  final Rect box;
+
+  /// Each word and when it appears, on the scene's clock.
+  final List<(Duration, String)> words;
+
+  /// When the box goes; null keeps it.
+  final Duration? until;
+
+  /// The box's fill.
+  final Color background;
+
+  /// The words' colour.
+  final Color color;
+
+  /// The caret's colour.
+  final Color caret;
+
+  /// The words' face and weight; the size is fitted to the box.
+  final TextStyle style;
+
+  /// The largest the words get, in the screen's units.
+  final double size;
+
+  /// Whether the words sit in quotation marks, as something said.
+  final bool quotes;
+
+  /// The box's corner radius.
+  final double radius;
+
+  /// A typed box.
+  const TypeBox({
+    required this.box,
+    required this.words,
+    this.until,
+    this.background = const Color(0xFF17181A),
+    this.color = const Color(0xFFFFFFFF),
+    this.caret = const Color(0xFFFFD97A),
+    this.style = const TextStyle(fontWeight: FontWeight.w600, height: 1.28),
+    this.size = 17,
+    this.quotes = true,
+    this.radius = 10,
+  });
+
+  /// The words shown at [t].
+  List<String> shownAt(Duration t) => [
+    for (final (at, w) in words)
+      if (t >= at) w,
+  ];
 }
 
 /// A scan line that passes down over a lifted widget from [at], taking
@@ -381,6 +570,14 @@ class Tap {
   /// The sound cue at the press, or null for none.
   final String? sound;
 
+  /// A place on the screen to touch instead of a widget, in fractions of
+  /// the screen: for screens with nothing to name there.
+  final Offset? spot;
+
+  /// The fingertip's colour on light screens: it fills with this, a ring of
+  /// it ripples out. Null draws the white fingertip, for dark ones.
+  final Color? ink;
+
   /// A tap.
   const Tap({
     required this.where,
@@ -388,7 +585,18 @@ class Tap {
     this.press = false,
     this.point = Alignment.center,
     this.sound = 'tap',
-  });
+    this.ink,
+  }) : spot = null;
+
+  /// A tap on a place on the screen: [spot] in fractions of it, `x, y`.
+  const Tap.onScreen(
+    Offset this.spot, {
+    required this.at,
+    this.press = false,
+    this.sound = 'tap',
+    this.ink,
+  }) : where = const Pick(_nothing),
+       point = Alignment.center;
 
   /// When the finger first appears.
   Duration get arrives => at - 450.ms;
