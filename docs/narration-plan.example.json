@@ -716,18 +716,18 @@
  "looks": [
   {
    "s": 0,
-   "e": 4.02,
+   "e": 3.72,
    "look": "kinetic",
    "part": "Hook"
   },
   {
-   "s": 4.02,
-   "e": 20.96,
+   "s": 3.72,
+   "e": 20.66,
    "look": "clean",
    "part": "Steps"
   },
   {
-   "s": 20.96,
+   "s": 20.66,
    "e": 25.089,
    "look": "glass",
    "part": "Payoff"
@@ -735,7 +735,7 @@
   {
    "s": 25.089,
    "e": 27.3,
-   "look": "violet",
+   "look": "glow",
    "part": "End card"
   }
  ],

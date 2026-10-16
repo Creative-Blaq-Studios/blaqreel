@@ -112,7 +112,7 @@ Also public: `usableTiming`, `introLength`, `typedWords`, `wrapRows`,
 ## Engine additions (Dart API)
 
 - `NarratedReel` (builds the reel; `plan(name)` returns its plan),
-  `NarratedLook` (`NarratedLook.clean`), `loadTiming(reel, {path})`,
+  `loadTiming(reel, {path})`,
   `timingPath(reel)`.
 - `Tap.onScreen(Offset spot, …)`: a tap on a place in fractions of the
   screen; `Tap.ink`: an ink fingertip for light screens.

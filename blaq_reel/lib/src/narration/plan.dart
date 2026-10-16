@@ -9,6 +9,7 @@ library;
 
 import 'dart:math' as math;
 
+import '../looks/mix.dart';
 import 'model.dart';
 
 /// How far an action leads its word, in seconds: viewers notice a sound
@@ -478,55 +479,6 @@ Map<String, Object?> narrationPlan(
     a['e'] = _r(math.max(at + 0.2, math.min(e, nextCut(at))));
   }
 
-  // ── Looks ────────────────────────────────────────────────────────────
-  final reelLook = '${spec['look'] ?? 'clean'}';
-  final endStart = cuts.last.screen == 'end' ? cuts.last.s : length;
-  final bands = <({double s, double e, String look, String? part})>[];
-  var look = reelLook;
-  var from = 0.0;
-  if (o > 0) {
-    bands.add((s: 0, e: o, look: reelLook, part: 'Intro'));
-    from = o;
-  }
-  for (var l = 0; l < lines.length; l++) {
-    final next = lines[l].look;
-    final s = spans[l].s;
-    if (next == null || next == look || s >= endStart) continue;
-    if (s > from + 0.01) bands.add((s: from, e: s, look: look, part: null));
-    look = next;
-    from = math.max(from, s);
-  }
-  bands.add((s: from, e: endStart, look: look, part: null));
-  if (endStart < length) {
-    final endLook = endRaw is Map ? endRaw['look'] : null;
-    bands.add((
-      s: endStart,
-      e: length,
-      look: endLook is String ? endLook : look,
-      part: 'End card',
-    ));
-  }
-  final body = [
-    for (final b in bands)
-      if (b.part == null) b,
-  ];
-  String partOf(int k) {
-    if (body.length > 1 && k == 0) return 'Hook';
-    if (body.length > 2 && k == body.length - 1) return 'Payoff';
-    return 'Steps';
-  }
-
-  final looks = [
-    for (final b in bands)
-      if (b.e > b.s)
-        {
-          's': _r(b.s),
-          'e': _r(b.e),
-          'look': b.look,
-          'part': b.part ?? partOf(body.indexOf(b)),
-        },
-  ];
-
   // ── When each line is on screen ──────────────────────────────────────
   // From 0.3 s before its first word until the next line's turn, but never
   // before its own last word has lit.
@@ -546,6 +498,54 @@ Map<String, Object?> narrationPlan(
 
     linesOut[l]['show'] = {'s': _r(s), 'e': _r(math.max(s, turn()))};
   }
+
+  // ── Looks ────────────────────────────────────────────────────────────
+  // A band for each run of lines in one look (and the same borrows), from
+  // when its first line comes on screen; the intro's and the end card's
+  // apart. See `LookMix` for which look is in force.
+  final mix = LookMix.of(spec, format: format);
+  final endStart = cuts.last.screen == 'end' ? cuts.last.s : length;
+  final bands = <({double s, double e, LookPick pick, String? part})>[];
+  var from = 0.0;
+  if (o > 0) {
+    bands.add((s: 0, e: o, pick: mix.intro, part: 'Intro'));
+    from = o;
+  }
+  var pick = mix.lines.isEmpty ? mix.reel : mix.lines.first;
+  for (var l = 1; l < lines.length; l++) {
+    final show = linesOut[l]['show'] as Map?;
+    final s = show == null ? spans[l].s : (show['s']! as num).toDouble();
+    final next = mix.lines[l];
+    if (next == pick || s >= endStart) continue;
+    if (s > from + 0.01) bands.add((s: from, e: s, pick: pick, part: null));
+    pick = next;
+    from = math.max(from, s);
+  }
+  bands.add((s: from, e: endStart, pick: pick, part: null));
+  if (endStart < length) {
+    bands.add((s: endStart, e: length, pick: mix.end, part: 'End card'));
+  }
+  final body = [
+    for (final b in bands)
+      if (b.part == null) b,
+  ];
+  String partOf(int k) {
+    if (body.length > 1 && k == 0) return 'Hook';
+    if (body.length > 2 && k == body.length - 1) return 'Payoff';
+    return 'Steps';
+  }
+
+  final looks = [
+    for (final b in bands)
+      if (b.e > b.s)
+        {
+          's': _r(b.s),
+          'e': _r(b.e),
+          'look': b.pick.look,
+          'part': b.part ?? partOf(body.indexOf(b)),
+          if (b.pick.borrow.isNotEmpty) 'borrow': b.pick.borrow,
+        },
+  ];
 
   // ── Captions, speech, chapters ───────────────────────────────────────
   final captions = [

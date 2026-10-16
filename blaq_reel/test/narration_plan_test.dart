@@ -148,7 +148,7 @@ void main() {
         'kinetic',
         'clean',
         'glass',
-        'violet',
+        'glow',
       ]);
       expect(looks.map((l) => l['part']), [
         'Hook',
@@ -156,7 +156,9 @@ void main() {
         'Payoff',
         'End card',
       ]);
-      expect(_n(looks[1]['s']), closeTo(4.02, 1e-3));
+      // A band starts as its first line comes on screen: 0.3 s before its
+      // first word ("Tap", at 4.02)
+      expect(_n(looks[1]['s']), closeTo(4.02 - lineLead, 1e-3));
     });
 
     test('keeps a line on screen until its last word has lit', () {
