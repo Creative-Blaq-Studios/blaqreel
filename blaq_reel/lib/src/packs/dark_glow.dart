@@ -110,6 +110,22 @@ class DarkGlow {
   static const _spacing = 900.0;
   static const _intro = Duration(milliseconds: 900);
 
+  /// The ground Dark Glow sets [brand] on: the ink taken near black, one
+  /// slow glow of the accent. Narrated reels' `glow` look wears it too.
+  static Backdrop groundOf(Brand brand) => Backdrop(
+    top: Color.lerp(brand.ink, const Color(0xFF000000), 0.35)!,
+    bottom: Color.lerp(brand.ink, const Color(0xFF000000), 0.75)!,
+    vignette: 0.5,
+    glows: [
+      Glow(
+        brand.accent.withValues(alpha: 0.12),
+        center: const Alignment(0.3, 0),
+        radius: 0.6,
+        period: 11,
+      ),
+    ],
+  );
+
   Duration _arrive(int i) => _intro + (stops.first.hold + travel) * i;
 
   /// The reel.
@@ -314,19 +330,7 @@ class DarkGlow {
       format: format,
       fps: fps,
       motionBlur: motionBlur,
-      backdrop: Backdrop(
-        top: Color.lerp(brand.ink, const Color(0xFF000000), 0.35)!,
-        bottom: Color.lerp(brand.ink, const Color(0xFF000000), 0.75)!,
-        vignette: 0.5,
-        glows: [
-          Glow(
-            brand.accent.withValues(alpha: 0.12),
-            center: const Alignment(0.3, 0),
-            radius: 0.6,
-            period: 11,
-          ),
-        ],
-      ),
+      backdrop: groundOf(brand),
       scenes: scenes,
       transitions: const [Transition.fade(length: Duration(milliseconds: 700))],
       soundtrack: Soundtrack(music: music, cueGain: -10),
