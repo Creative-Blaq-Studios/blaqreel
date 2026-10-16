@@ -78,25 +78,34 @@ class ReelRenderer {
     tester.view.devicePixelRatio = reel.format.pixelRatio;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(
-      RepaintBoundary(
-        key: _boundary,
-        child: ReelStage(reel: reel, host: host, time: _time),
-      ),
-    );
-    await host.ready?.call(tester);
-    _stage.prime();
-
-    for (var i = 0; i < 30 && !_stage.ready; i++) {
-      await tester.pump();
-    }
-    if (!_stage.ready) {
-      throw StateError(
-        'These lifts matched nothing in their screens: '
-        '${_stage.missing.join(', ')}',
+    // Shadows on from the first frame too: a ShapeDecoration keeps the
+    // shadow paint it made the first time it painted, so one first painted
+    // with shadows off (a phone's shadow, a card's) stays a solid block in
+    // every frame after.
+    debugDisableShadows = false;
+    try {
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: _boundary,
+          child: ReelStage(reel: reel, host: host, time: _time),
+        ),
       );
+      await host.ready?.call(tester);
+      _stage.prime();
+
+      for (var i = 0; i < 30 && !_stage.ready; i++) {
+        await tester.pump();
+      }
+      if (!_stage.ready) {
+        throw StateError(
+          'These lifts matched nothing in their screens: '
+          '${_stage.missing.join(', ')}',
+        );
+      }
+      await host.settle?.call(tester);
+    } finally {
+      debugDisableShadows = true;
     }
-    await host.settle?.call(tester);
   }
 
   /// Moves the stage to [t] and draws it. Any real press due since the last
