@@ -15,6 +15,7 @@ import 'reel.dart';
 import 'render.dart';
 import 'camera.dart';
 import 'layer.dart';
+import 'loudness.dart';
 import 'scene.dart';
 import 'spec.dart';
 import 'stage.dart';
@@ -37,7 +38,9 @@ typedef ReelBuilder = Reel Function(Format format);
 /// `BLAQ_REEL_TASK` (`video`, `stills`, `preview`, `describe`),
 /// `BLAQ_REEL_NAME`, `BLAQ_REEL_FORMATS` (comma-separated, or `all`),
 /// `BLAQ_REEL_AT` (seconds, comma-separated), `BLAQ_REEL_FPS`,
-/// `BLAQ_REEL_AUDIO` (`off` for none). Run by hand with no task, it
+/// `BLAQ_REEL_AUDIO` (`off` for none), `BLAQ_REEL_4K` (`true` for 2160p
+/// finals), `BLAQ_REEL_HALF` (`true` for half-size quick renders),
+/// `BLAQ_REEL_LOUDNESS` (LUFS, or `social`). Run by hand with no task, it
 /// registers a video and a stills test per reel, to pick with
 /// `--plain-name`.
 void blaqReelMain({
@@ -63,9 +66,19 @@ void blaqReelMain({
   const at = String.fromEnvironment('BLAQ_REEL_AT');
   const fps = int.fromEnvironment('BLAQ_REEL_FPS');
   const audio = String.fromEnvironment('BLAQ_REEL_AUDIO');
-  // A quick final: half size, as previews are, for a look before the real
-  // one.
+  // A quick final: preview quality (a fast encode), for a look before the
+  // real one.
   const quick = bool.fromEnvironment('BLAQ_REEL_QUICK');
+  // Quick renders and previews at half size, for speed. Without it they are
+  // full size: half size was fast but soft.
+  const half = bool.fromEnvironment('BLAQ_REEL_HALF');
+  // Finals at twice the size each way: 3840×2160 for wide.
+  const fourK = bool.fromEnvironment('BLAQ_REEL_4K');
+  // The master level of this render, over the reel's and reel.yaml's.
+  const loudnessDefine = String.fromEnvironment('BLAQ_REEL_LOUDNESS');
+  final loudness = loudnessDefine.isEmpty
+      ? null
+      : parseLoudness(loudnessDefine);
   // One scene of the reel, by name: the studio's look at the opening or end.
   const scene = String.fromEnvironment('BLAQ_REEL_SCENE');
   const long = Timeout(Duration(minutes: 60));
@@ -118,9 +131,10 @@ void blaqReelMain({
       ? const [0.5]
       : [for (final s in at.split(',')) double.parse(s.trim())];
 
-  String file(String reel, Format f, String ext) => f == config.format
-      ? '${config.out}/$reel.$ext'
-      : '${config.out}/$reel-${f.name}.$ext';
+  String file(String reel, Format f, String ext, {String suffix = ''}) =>
+      f == config.format
+      ? '${config.out}/$reel$suffix.$ext'
+      : '${config.out}/$reel-${f.name}$suffix.$ext';
 
   ReelRenderer renderer(WidgetTester tester, Reel reel) => ReelRenderer(
     tester,
@@ -129,6 +143,8 @@ void blaqReelMain({
     fps: fps == 0 ? null : fps,
     ffmpeg: config.ffmpeg,
     sfxDir: config.sound,
+    loudness: loudness,
+    defaultLoudness: config.loudness,
   );
 
   for (final n in chosen) {
@@ -138,10 +154,14 @@ void blaqReelMain({
         testWidgets('$label video', (tester) async {
           final r = renderer(tester, reels[n]!(f));
           await r.mount();
-          if (quick) {
-            await r.preview(file(n, f, 'mp4'));
+          if (quick || half) {
+            await r.preview(file(n, f, 'mp4'), half: half, captions: true);
           } else {
-            await r.video(file(n, f, 'mp4'), audio: audio != 'off');
+            await r.video(
+              file(n, f, 'mp4', suffix: fourK ? '-4k' : ''),
+              audio: audio != 'off',
+              fourK: fourK,
+            );
           }
           await r.close();
         }, timeout: long);
@@ -166,6 +186,7 @@ void blaqReelMain({
           await r.preview(
             '$dir/$n-${f.name}.mp4',
             scene: scene.isEmpty ? null : scene,
+            half: half,
           );
           await r.close();
           _writeJson('$dir/$n-${f.name}.json', {
@@ -196,7 +217,9 @@ void blaqReelMain({
 /// Renders the jobs the studio leaves in `<out>/studio/jobs/` one after
 /// another, in this one compiled test, so only the first pays for building
 /// the app: `<id>.job` holds `{"task": "preview" | "video" | "stills",
-/// "name", "formats": [...], "quick", "audio", "at": [...], "fps"}`.
+/// "name", "formats": [...], "quick", "audio", "at": [...], "fps"}` and,
+/// optionally, `"half"` (quick renders at half size), `"fourK"` (finals at
+/// 2160p) and `"loudness"` (LUFS, or `"social"`).
 /// Answers each with `<id>.done` (its exit code) and the line
 /// `blaq_reel: job <id> done <code>`. Stops when the studio stops touching
 /// `alive`, or after a few dozen jobs, for a fresh start.
@@ -271,6 +294,8 @@ Future<void> _job(
       if ('$f' == 'all') ...Format.all else Format.named('$f'),
   ];
   final fps = (job['fps'] as num?)?.toInt();
+  final half = job['half'] == true, fourK = job['fourK'] == true;
+  final level = job['loudness'];
   for (final f in formats.isEmpty ? [config.format] : formats) {
     final reel = build(f);
     final r = ReelRenderer(
@@ -280,6 +305,8 @@ Future<void> _job(
       fps: fps,
       ffmpeg: config.ffmpeg,
       sfxDir: config.sound,
+      loudness: level == null ? null : parseLoudness(level),
+      defaultLoudness: config.loudness,
     );
     await r.mount();
     final stem = f == config.format ? n : '$n-${f.name}';
@@ -289,6 +316,7 @@ Future<void> _job(
         await r.preview(
           '$dir/$n-${f.name}.mp4',
           scene: job['scene'] as String?,
+          half: half,
         );
         _writeJson('$dir/$n-${f.name}.json', {
           ...describeReel(reel, fps: r.fps),
@@ -296,12 +324,17 @@ Future<void> _job(
           'rendered': DateTime.now().toIso8601String(),
         });
       case 'video':
-        if (job['quick'] == true) {
-          await r.preview('${config.out}/$stem.mp4');
+        if (job['quick'] == true || half) {
+          await r.preview(
+            '${config.out}/$stem.mp4',
+            half: half,
+            captions: true,
+          );
         } else {
           await r.video(
-            '${config.out}/$stem.mp4',
+            '${config.out}/$stem${fourK ? '-4k' : ''}.mp4',
             audio: job['audio'] != false,
+            fourK: fourK,
           );
         }
       case 'stills':
@@ -322,14 +355,26 @@ void _writeJson(String path, Object? data) {
   file.writeAsStringSync(const JsonEncoder.withIndent('  ').convert(data));
 }
 
+/// How sharp the catalogue's pictures are: pixels per logical pixel. Four
+/// keeps a screen crisp when the builder shows it large, or a reel's
+/// cut-out of it is blown up. A plain screen is about 100 KB as a PNG at
+/// that, and more with photos in it.
+const _catalogueScale = 4.0;
+
+/// How sharp a logo's animation frames are. There are 31 of them for each
+/// logo in each tone, played small, so they stay at 2 while the logo as it
+/// settles (shown still, and large) is at [_catalogueScale].
+const _logoFrameScale = 2.0;
+
 /// Draws each distinct screen in [reel] flat, and lists what in it could be
-/// featured, into [dir]: a PNG per screen and `map.json`.
+/// featured, into [dir]: a PNG per screen (at [pixelRatio]) and `map.json`.
 Future<void> _map(
   WidgetTester tester,
   ReelRenderer Function(WidgetTester, Reel) renderer,
   Reel reel,
-  String dir,
-) async {
+  String dir, {
+  double pixelRatio = 2,
+}) async {
   // Widgets the app's own code made are "local": the app and the packages
   // beside it, not Flutter or pub's cache.
   final here = Directory.current.absolute.path;
@@ -359,7 +404,7 @@ Future<void> _map(
       if (boundary == null || boundary.debugNeedsPaint) continue;
       final file = 'screen-${span.index}-$j.png';
       await tester.runAsync(() async {
-        final image = await boundary.toImage(pixelRatio: 2);
+        final image = await boundary.toImage(pixelRatio: pixelRatio);
         final png = await image.toByteData(format: ui.ImageByteFormat.png);
         image.dispose();
         File('$dir/$file').writeAsBytesSync(png!.buffer.asUint8List());
@@ -417,6 +462,7 @@ Future<void> _catalogue(
     (t, r) => ReelRenderer(t, r, host: host, ffmpeg: config.ffmpeg),
     reel,
     dir,
+    pixelRatio: _catalogueScale,
   );
   // Name each screen by its id and label rather than its scene.
   final file = File('$dir/map.json');
@@ -434,7 +480,12 @@ Future<void> _catalogue(
   // Each logo's own animation as frames, two seconds at 15 a second, then
   // as it settles: what the builder plays for an opening or an end.
   const fps = 15, frames = 31;
-  Future<void> shoot(Widget logo, Size size, String file) async {
+  Future<void> shoot(
+    Widget logo,
+    Size size,
+    String file, {
+    double scale = _catalogueScale,
+  }) async {
     final boundary = GlobalKey();
     await tester.pumpWidget(
       Directionality(
@@ -459,7 +510,7 @@ Future<void> _catalogue(
     await tester.runAsync(() async {
       final ro =
           boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-      final image = await ro.toImage(pixelRatio: 1.5);
+      final image = await ro.toImage(pixelRatio: scale);
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
       File('$dir/$file').writeAsBytesSync(png!.buffer.asUint8List());
@@ -483,6 +534,7 @@ Future<void> _catalogue(
           value(Duration(milliseconds: (i * 1000 / fps).round()), color),
           size,
           'logo-$key-$tone-$i.png',
+          scale: _logoFrameScale,
         );
       }
     }

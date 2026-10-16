@@ -6,6 +6,7 @@ import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 import 'package:yaml/yaml.dart';
 
+import '../src/loudness.dart';
 import '../src/narration/model.dart';
 import '../src/narration/outputs.dart';
 import '../src/sfx.dart';
@@ -234,6 +235,35 @@ class _Render extends _ReelCommand {
     argParser
       ..addFlag('audio', defaultsTo: true, help: 'Mix the soundtrack.')
       ..addFlag(
+        '4k',
+        negatable: false,
+        help:
+            'Render at 2160p: twice the format\'s size each way (3840x2160 '
+            'wide, 2160x3840 vertical). Sharper; slower, and about four '
+            'times the file size.',
+      )
+      ..addOption(
+        'loudness',
+        valueHelp: 'LUFS|social',
+        help:
+            'The master loudness: a number of LUFS, or "social" (-14). '
+            'Default -16, or loudness in reel.yaml.',
+      )
+      ..addFlag(
+        'quick',
+        negatable: false,
+        help:
+            'A fast look: a quick encode at preview quality, not the final '
+            'one.',
+      )
+      ..addFlag(
+        'half',
+        negatable: false,
+        help:
+            'Half size (a quarter of the pixels): the quickest look, but '
+            'soft. Implies --quick.',
+      )
+      ..addFlag(
         'reveal',
         negatable: false,
         help: 'Show the video in Finder (or Explorer) when it is done.',
@@ -251,10 +281,25 @@ class _Render extends _ReelCommand {
 
   @override
   Future<int> run() async {
-    final project = Project.find();
     final reel = reelName();
     final r = argResults!;
-    stdout.writeln('Rendering $reel…');
+    final fourK = r['4k'] as bool, half = r['half'] as bool;
+    if (fourK && (half || r['quick'] as bool)) {
+      throw UsageException(
+        'A quick render is not a 4K one: use --4k alone, or --quick/--half.',
+        usage,
+      );
+    }
+    double? loudness;
+    if (r['loudness'] != null) {
+      try {
+        loudness = parseLoudness(r['loudness']);
+      } on FormatException catch (e) {
+        throw UsageException('--loudness: ${e.message}', usage);
+      }
+    }
+    final project = Project.find();
+    stdout.writeln('Rendering $reel${fourK ? ' in 4K' : ''}…');
     final started = DateTime.now();
     final code = await project.renderTest({
       'BLAQ_REEL_TASK': 'video',
@@ -262,15 +307,16 @@ class _Render extends _ReelCommand {
       if (_formats(r).isNotEmpty) 'BLAQ_REEL_FORMATS': _formats(r),
       if (r['fps'] != null) 'BLAQ_REEL_FPS': r['fps'] as String,
       if (!(r['audio'] as bool)) 'BLAQ_REEL_AUDIO': 'off',
+      if (fourK) 'BLAQ_REEL_4K': 'true',
+      if (half) 'BLAQ_REEL_HALF': 'true',
+      if (r['quick'] as bool) 'BLAQ_REEL_QUICK': 'true',
+      if (loudness != null) 'BLAQ_REEL_LOUDNESS': '$loudness',
     });
     if (code != 0) return code;
     // Where each video landed: its path, and a link most terminals open.
     final made = [
       for (final f in Directory(project.out).listSync().whereType<File>())
-        if ((f.path.endsWith('/$reel.mp4') ||
-                RegExp(
-                  '/${RegExp.escape(reel)}-[a-z]+\\.mp4\$',
-                ).hasMatch(f.path)) &&
+        if (isRenderOf(f.uri.pathSegments.last, reel) &&
             !f.lastModifiedSync().isBefore(started))
           f,
     ];
@@ -278,6 +324,17 @@ class _Render extends _ReelCommand {
       stdout
         ..writeln('  ✓ ${f.absolute.path}  (${readableSize(f.lengthSync())})')
         ..writeln('    ${fileLink(f.path)}');
+      // A narrated reel's captions, written beside the video.
+      final stem = f.path.substring(0, f.path.length - '.mp4'.length);
+      final captions = [
+        for (final ext in ['srt', 'vtt'])
+          if (File('$stem.$ext').existsSync() &&
+              !File('$stem.$ext').lastModifiedSync().isBefore(started))
+            '$stem.$ext'.split('/').last,
+      ];
+      if (captions.isNotEmpty) {
+        stdout.writeln('    captions: ${captions.join(', ')}');
+      }
     }
     if (made.isNotEmpty) {
       if (r['open'] as bool) await _open(made.first.path);

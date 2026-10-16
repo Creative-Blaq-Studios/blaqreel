@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:blaq_reel/cli/files.dart';
 import 'package:blaq_reel/cli/init.dart';
 import 'package:blaq_reel/cli/project.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,5 +68,51 @@ const paper = Color(0xFFF5F5F5);
     initReels(project);
     expect(project.out, '${app.path}/app_reels/out');
     expect(project.format, 'vertical');
+  });
+
+  test('Given render names, then only a reel\'s own finals match it', () {
+    expect(isRenderOf('promo.mp4', 'promo'), isTrue);
+    expect(isRenderOf('promo-wide.mp4', 'promo'), isTrue);
+    expect(isRenderOf('promo-wide-4k.mp4', 'promo'), isTrue);
+    expect(isRenderOf('promo-4k.mp4', 'promo'), isTrue);
+    expect(isRenderOf('promo-wide.silent.mp4', 'promo'), isFalse);
+    expect(isRenderOf('promo-wide.srt', 'promo'), isFalse);
+    expect(
+      isRenderOf('promo-wide.srt', 'promo', exts: const ['mp4', 'srt']),
+      isTrue,
+    );
+    // Another reel whose name starts the same is not this one's.
+    expect(isRenderOf('say-it-walkthrough-wide.mp4', 'say-it'), isFalse);
+    expect(isRenderOf('say-it-walkthrough.mp4', 'say-it'), isFalse);
+  });
+
+  test('Given captions beside finals, when cleaned, then they go with their '
+      'video', () {
+    final project = Project(app);
+    initReels(project);
+    final out = Directory(project.out)..createSync(recursive: true);
+    void write(String name, int ageMinutes) {
+      File('${out.path}/$name')
+        ..writeAsStringSync(name)
+        ..setLastModifiedSync(
+          DateTime.now().subtract(Duration(minutes: ageMinutes)),
+        );
+    }
+
+    write('new-wide.mp4', 1);
+    write('new-wide.srt', 1);
+    write('new-wide.vtt', 1);
+    write('old-wide.mp4', 60);
+    write('old-wide.srt', 60);
+    write('gone-wide.vtt', 30);
+
+    // Without finals, captions of a video still there stay.
+    final light = [for (final i in cleanPlan(project)) i.path.split('/').last];
+    expect(light, ['gone-wide.vtt']);
+
+    final full = [
+      for (final i in cleanPlan(project, finals: true)) i.path.split('/').last,
+    ]..sort();
+    expect(full, ['gone-wide.vtt', 'old-wide.mp4', 'old-wide.srt']);
   });
 }

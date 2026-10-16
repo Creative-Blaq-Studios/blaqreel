@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../src/loudness.dart';
 import '../src/narration/model.dart';
 import '../src/narration/outputs.dart';
 import '../src/narration/plan.dart';
@@ -16,7 +17,7 @@ import 'voice/voice.dart';
 import 'worker.dart';
 
 /// The formats a rendered file's name can end in.
-const _formats = ['vertical', 'wide', 'square', 'portrait'];
+const _formats = reelFormats;
 
 /// The studio: every reel and every rendered video of an app in one page.
 ///
@@ -349,6 +350,10 @@ class Studio {
           'name': name,
           'formats': list(defines['BLAQ_REEL_FORMATS']),
           'quick': defines['BLAQ_REEL_QUICK'] == 'true',
+          'half': defines['BLAQ_REEL_HALF'] == 'true',
+          'fourK': defines['BLAQ_REEL_4K'] == 'true',
+          if (defines['BLAQ_REEL_LOUDNESS'] != null)
+            'loudness': defines['BLAQ_REEL_LOUDNESS'],
           'audio': defines['BLAQ_REEL_AUDIO'] != 'off',
           'at': [
             for (final a in list(defines['BLAQ_REEL_AT'])) double.parse(a),
@@ -496,11 +501,20 @@ class Studio {
     );
   }
 
-  /// Renders the finished video of the reel being worked on.
-  Future<void> finalRender({String? name, String? at, bool quick = false}) {
+  /// Renders the finished video of the reel being worked on: quick, full
+  /// (1080p on the long side) or [fourK], its sound mastered to [loudness]
+  /// (LUFS, or `social`) when given.
+  Future<void> finalRender({
+    String? name,
+    String? at,
+    bool quick = false,
+    bool fourK = false,
+    String? loudness,
+  }) {
     final r = name ?? reel, f = at ?? format;
-    return _serial('Rendering $r · $f final', () async {
-      _status = 'Rendering the final $r · $f';
+    final size = fourK ? ' in 4K' : '';
+    return _serial('Rendering $r · $f final$size', () async {
+      _status = 'Rendering the final $r · $f$size';
       _log.clear();
       final watch = Stopwatch()..start();
       final code = await _run({
@@ -508,6 +522,8 @@ class Studio {
         'BLAQ_REEL_NAME': r,
         'BLAQ_REEL_FORMATS': f,
         if (quick) 'BLAQ_REEL_QUICK': 'true',
+        if (fourK && !quick) 'BLAQ_REEL_4K': 'true',
+        'BLAQ_REEL_LOUDNESS': ?loudness,
       });
       _status = code == 0
           ? 'Final $r · $f rendered in ${watch.elapsed.inSeconds}s'
@@ -582,7 +598,8 @@ class Studio {
 
   /// What a rendered file is: its reel and format, from its name.
   (String, String) _parse(String file) {
-    final stem = file.substring(0, file.length - 4);
+    var stem = file.substring(0, file.length - 4);
+    if (stem.endsWith('-4k')) stem = stem.substring(0, stem.length - 3);
     for (final f in _formats) {
       if (stem.endsWith('-$f')) {
         return (stem.substring(0, stem.length - f.length - 1), f);
@@ -905,13 +922,26 @@ class Studio {
           _sendJson(req, {'ok': true});
         case '/api/final' when req.method == 'POST':
           // Any reel, in one or more formats (`formats=vertical,wide`),
-          // full or quick; each a job of its own, one after another.
+          // quick, full or 4K (`quality`), mastered to `loudness` when
+          // given; each a job of its own, one after another.
+          final level = q['loudness'];
+          if (level != null) {
+            try {
+              parseLoudness(level);
+            } on FormatException catch (e) {
+              req.response.statusCode = HttpStatus.badRequest;
+              _sendJson(req, {'ok': false, 'error': e.message});
+              return;
+            }
+          }
           for (final f in (q['formats'] ?? format).split(',')) {
             unawaited(
               finalRender(
                 name: q['reel'],
                 at: f.trim(),
                 quick: q['quality'] == 'quick',
+                fourK: q['quality'] == '4k',
+                loudness: level,
               ),
             );
           }
@@ -1365,9 +1395,7 @@ class Studio {
         final files = dir.existsSync()
             ? (dir.listSync().whereType<File>().where((f) {
                 final n = f.uri.pathSegments.last;
-                return n.startsWith('$reel-') &&
-                    !n.contains('.silent.') &&
-                    RegExp(r'\.(mp4|srt|vtt)$').hasMatch(n);
+                return isRenderOf(n, reel, exts: const ['mp4', 'srt', 'vtt']);
               }).toList()..sort((a, b) => a.path.compareTo(b.path)))
             : <File>[];
         _sendJson(req, [

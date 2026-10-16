@@ -27,6 +27,21 @@ Future<void> revealFile(String path) async {
 /// A `file://` link to [path], which most terminals make clickable.
 String fileLink(String path) => Uri.file(File(path).absolute.path).toString();
 
+/// The formats a reel renders in, as they appear in file names.
+const reelFormats = ['vertical', 'wide', 'square', 'portrait'];
+
+/// Whether [name] is a final of [reel]: `<reel>.mp4` in the app's own format,
+/// `<reel>-<format>.mp4` in another, either with `-4k` before the extension,
+/// and the captions written beside them (with [exts] `mp4`, `srt`, `vtt`).
+bool isRenderOf(
+  String name,
+  String reel, {
+  List<String> exts = const ['mp4'],
+}) => RegExp(
+  '^${RegExp.escape(reel)}(-(${reelFormats.join('|')}))?(-4k)?'
+  '\\.(${exts.join('|')})\$',
+).hasMatch(name);
+
 /// One thing a cleanup would remove: a file or folder in the output folder,
 /// its size, and why it can go.
 class CleanItem {
@@ -78,6 +93,7 @@ List<CleanItem> cleanPlan(
     'storyboard': 'the storyboard',
   };
   final videos = <File>[];
+  final captions = <File>[];
   for (final e in out.listSync()) {
     final name = e.uri.pathSegments.where((s) => s.isNotEmpty).last;
     if (e is Directory && pages.containsKey(name)) {
@@ -87,6 +103,8 @@ List<CleanItem> cleanPlan(
         add(e, 'left over from mixing the sound');
       } else if (name.endsWith('.mp4')) {
         videos.add(e);
+      } else if (name.endsWith('.srt') || name.endsWith('.vtt')) {
+        captions.add(e);
       } else if (name != 'last.log') {
         add(e, 'a loose file');
       }
@@ -106,10 +124,21 @@ List<CleanItem> cleanPlan(
       }
     }
   }
+  final dropped = <String>{};
   if (finals) {
     videos.sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
     for (final v in videos.skip(keep)) {
       add(v, 'an older final');
+      dropped.add(v.path.substring(0, v.path.length - '.mp4'.length));
+    }
+  }
+  // Captions stay with their video and go with it.
+  for (final c in captions) {
+    final stem = c.path.substring(0, c.path.length - '.srt'.length);
+    if (dropped.contains(stem)) {
+      add(c, 'the captions of an older final');
+    } else if (!File('$stem.mp4').existsSync()) {
+      add(c, 'captions whose video is gone');
     }
   }
   return items;

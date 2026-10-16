@@ -1895,19 +1895,21 @@ let renderDialog = null;
 $('#exportBtn').addEventListener('click', openRender);
 function openRender() {
   if (!S.reel) return;
-  const chosen = new Set([S.format]); let quality = 'full';
+  const chosen = new Set([S.format]); let quality = 'full', level = 'standard';
   const bg = modal(`<h3>Render ${esc(S.reel)}<button aria-label="Close" data-x style="color:var(--text3)">✕</button></h3>
     <div class="fmts">${FORMATS.map((f) => `<button class="fmt${chosen.has(f) ? ' on' : ''}" data-f="${f}" aria-pressed="${chosen.has(f)}"><i style="width:${FMT_BOX[f][0]}px;height:${FMT_BOX[f][1]}px"></i>${FMT_NAME[f]}</button>`).join('')}</div>
-    <div class="seg" id="qSeg" style="justify-self:start"><button data-q="quick">Quick</button><button class="on" data-q="full">Full 1080p</button><button data-q="4k" disabled title="Comes with 4K renders (render --4k)">4K</button></div>
+    <div class="seg" id="qSeg" style="justify-self:start"><button data-q="quick">Quick</button><button class="on" data-q="full">Full 1080p</button><button data-q="4k" title="3840×2160 on the long side: about 3× the time, 4× the file">4K</button></div>
+    <div class="seg" id="lSeg" style="justify-self:start" aria-label="Loudness"><button class="on" data-l="standard" title="-16 LUFS: full on a phone">Standard −16</button><button data-l="social" title="-14 LUFS: where YouTube, Instagram and TikTok play">Social −14</button></div>
     <div><div class="lab note" id="rStatus">${FIX ? 'Fixture: renders run in the studio.' : 'Each format is a job on the render worker, one after another.'}</div><div class="pbar" style="margin-top:8px"><i id="rBar"></i></div></div>
     <div class="sec-t" style="margin:0">Files</div><div class="outs" id="rOuts"><p class="note">Loading…</p></div>
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn2" data-x>Close</button><button class="btn2 pri" id="rGo" ${FIX ? 'disabled' : ''}>Render 1 video</button></div>
-    <p class="note">A narrated reel also writes captions (.srt and .vtt) beside each video.</p>`);
+    <p class="note">A narrated reel also writes captions (.srt and .vtt) beside each video. A 4K render is named <code>-4k</code>, beside the 1080p one.</p>`);
   const go = $('#rGo', bg);
   const label = () => { go.textContent = `Render ${chosen.size} video${chosen.size === 1 ? '' : 's'}`; go.disabled = FIX || !chosen.size; };
   bg.addEventListener('click', (e) => {
     const f = e.target.closest('.fmt'); if (f) { const k = f.dataset.f; if (chosen.has(k)) chosen.delete(k); else chosen.add(k); f.classList.toggle('on', chosen.has(k)); f.setAttribute('aria-pressed', chosen.has(k)); label(); }
     const q = e.target.closest('#qSeg button'); if (q && !q.disabled) { quality = q.dataset.q; $$('#qSeg button', bg).forEach((x) => x.classList.toggle('on', x === q)); }
+    const l = e.target.closest('#lSeg button'); if (l) { level = l.dataset.l; $$('#lSeg button', bg).forEach((x) => x.classList.toggle('on', x === l)); }
   });
   const outs = async () => {
     if (FIX) { $('#rOuts', bg).innerHTML = ['say-it-wide.mp4', 'say-it-wide.srt', 'say-it-wide.vtt'].map((n) => `<div class="out"><span>${n}</span><em>in the studio</em></div>`).join(''); return; }
@@ -1921,7 +1923,7 @@ function openRender() {
   let started = false;
   go.onclick = async () => {
     started = true;
-    await fetch(`/api/final?reel=${encodeURIComponent(S.reel)}&formats=${[...chosen].join(',')}&quality=${quality}`, { method: 'POST' });
+    await fetch(`/api/final?reel=${encodeURIComponent(S.reel)}&formats=${[...chosen].join(',')}&quality=${quality}&loudness=${level}`, { method: 'POST' });
     $('#rStatus', bg).textContent = `Queued ${chosen.size} render${chosen.size === 1 ? '' : 's'}`; toast('Rendering: you can close this');
   };
   renderDialog = { update(st) { if (!bg.isConnected) { renderDialog = null; return; } if (!started) return; $('#rStatus', bg).textContent = st.job || st.status; $('#rBar', bg).style.width = st.job ? ((st.progress || 0) * 100) + '%' : '100%'; if (!st.job) { started = false; outs(); } } };

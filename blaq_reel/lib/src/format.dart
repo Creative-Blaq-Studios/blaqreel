@@ -3,6 +3,8 @@ import 'package:flutter/painting.dart';
 
 import 'package:yaml/yaml.dart';
 
+import 'loudness.dart';
+
 /// A frame size and where it is safe to put words in it.
 ///
 /// A reel is laid out in logical units ([logical]), the way an app is, and
@@ -104,6 +106,11 @@ class ReelConfig {
   /// Where synthesized sounds are kept.
   final String sound;
 
+  /// The master level, in LUFS, finished reels are normalized to unless a
+  /// reel or a render says otherwise: `loudness` in reel.yaml, a number or
+  /// `social` (-14). Default -16.
+  final double loudness;
+
   /// A config.
   const ReelConfig({
     required this.name,
@@ -115,6 +122,7 @@ class ReelConfig {
     this.ffmpeg = 'ffmpeg',
     this.music,
     this.sound = 'app_reels/sound',
+    this.loudness = standardLoudness,
   });
 
   /// Reads [path], usually `app_reels/reel.yaml`.
@@ -150,6 +158,7 @@ class ReelConfig {
       ffmpeg: '${doc['ffmpeg'] ?? 'ffmpeg'}',
       music: doc['music'] == null ? null : '${doc['music']}',
       sound: '${doc['sound'] ?? 'app_reels/sound'}',
+      loudness: _loudness(path, doc['loudness']),
     );
   }
 
@@ -162,6 +171,15 @@ class ReelConfig {
   String font(String name) =>
       fonts[name] ??
       (throw ArgumentError.value(name, 'font', 'not in reel.yaml brand.fonts'));
+
+  static double _loudness(String path, Object? value) {
+    if (value == null) return standardLoudness;
+    try {
+      return parseLoudness(value);
+    } on FormatException catch (e) {
+      throw FormatException('$path: ${e.message}');
+    }
+  }
 
   static Color _hex(String text) {
     final hex = text.substring(1);
