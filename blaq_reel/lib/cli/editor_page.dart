@@ -1518,7 +1518,9 @@ function reelInspector(b) {
     <div class="field"><div class="lab">Sound</div>${optsRow('soundO', SOUNDS, s.sound || 'all')}</div>`;
   on('arcS', 'change', (e) => setReel('arc', e.target.value));
   onOpts('timingO', (x) => setReel('timing', x));
-  on('provS', 'change', (e) => setVoice('provider', e.target.value));
+  // A voice belongs to its provider: switching drops it (and the model), so
+  // the new provider's default reads until one is chosen.
+  on('provS', 'change', (e) => edit((s) => { s.voice = s.voice || {}; s.voice.provider = e.target.value; delete s.voice.voice; delete s.voice.model; }));
   on('voiceI', 'change', (e) => setVoice('voice', e.target.value.trim()));
   on('audioI', 'change', (e) => setVoice('audio', e.target.value.trim()));
   on('toneI', 'change', (e) => setVoice('tone', e.target.value.trim()));
