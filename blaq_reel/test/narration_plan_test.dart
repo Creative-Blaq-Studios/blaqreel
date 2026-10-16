@@ -64,7 +64,8 @@ void main() {
       expect(_n(scenes[4]['s']), closeTo(25.169 - actionLead, 1e-3));
       expect(_n(scenes[4]['e']), _n(plan['length']));
       expect(scenes[4]['label'], 'End card');
-      expect(_n(plan['length']), closeTo(27.3, 1e-3));
+      // (at least long enough for the card's line and address)
+      expect(_n(plan['length']), closeTo(25.089 + endCardMin, 1e-3));
     });
 
     test('fires every action 0.08 s before its first word', () {
@@ -156,6 +157,20 @@ void main() {
         'End card',
       ]);
       expect(_n(looks[1]['s']), closeTo(4.02, 1e-3));
+    });
+
+    test('keeps a line on screen until its last word has lit', () {
+      final lines = _list(plan, 'lines');
+      Map<String, Object?> show(int l) =>
+          (lines[l]['show']! as Map).cast<String, Object?>();
+      // "Tap the mic," ends as the next line starts: it stays until "mic,"
+      // (said at 4.54) has lit, and the next line takes over then
+      expect(_n(show(1)['e']), closeTo(4.54 + lineLinger, 1e-3));
+      expect(_n(show(2)['s']), _n(show(1)['e']));
+      // A line with room after it hands over 0.3 s before the next starts
+      expect(_n(show(0)['e']), closeTo(4.02 - lineLead, 1e-3));
+      // And the last one stays until the end card
+      expect(_n(show(6)['e']), closeTo(25.089, 1e-3));
     });
 
     test('numbers chapters from where their lines start', () {

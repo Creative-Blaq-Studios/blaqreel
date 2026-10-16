@@ -18,6 +18,7 @@ export 'src/ground.dart';
 export 'src/layer.dart';
 export 'src/media.dart';
 export 'src/narration/model.dart';
+export 'src/narration/narrated.dart';
 export 'src/narration/outputs.dart';
 export 'src/narration/plan.dart';
 export 'src/motion.dart';

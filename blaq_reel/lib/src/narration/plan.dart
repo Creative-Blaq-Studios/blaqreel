@@ -33,8 +33,16 @@ const liftHold = 1.0;
 /// speech, for ducking the music.
 const speechGap = 0.6;
 
-/// The shortest an end card brought in by `go: "end"` is on screen.
-const endCardMin = 2.2;
+/// The shortest an end card brought in by `go: "end"` is on screen: long
+/// enough for its line (at 1.5 s) and address (at 2.2 s) to arrive.
+const endCardMin = 3.2;
+
+/// How early a line comes on screen before its first word is said.
+const lineLead = 0.3;
+
+/// How long a line stays after its last word starts, before the next may
+/// take its place: long enough to see that word light.
+const lineLinger = 0.25;
 
 /// How long an end card added after the voice (no `go: "end"`) holds.
 const endCardAfter = 3.0;
@@ -237,7 +245,9 @@ String _title(String id) => id.isEmpty
 /// no longer fits. [labels] names the kit's screens for the scenes (`Say
 /// it` for `say`); [name] is the reel's, written as `reel`.
 ///
-/// Beyond the agreed keys, a `focus` or `lift` action carries `e`, when it
+/// Beyond the agreed keys, each line carries `show`, `{s, e}`, when its
+/// words are on screen (the next line takes over at its `e`); a `focus` or
+/// `lift` action carries `e`, when it
 /// lets go; a `type` action carries `words`, `[{w, t}]`, when each typed word
 /// appears; a screen a line names that no `go` brings in arrives by an
 /// action with `"implicit": true`.
@@ -516,6 +526,26 @@ Map<String, Object?> narrationPlan(
           'part': b.part ?? partOf(body.indexOf(b)),
         },
   ];
+
+  // ── When each line is on screen ──────────────────────────────────────
+  // From 0.3 s before its first word until the next line's turn, but never
+  // before its own last word has lit.
+  final endsAt = cuts.last.screen == 'end' ? cuts.last.s : length;
+  for (var l = 0; l < lines.length; l++) {
+    final ws = linesOut[l]['words']! as List;
+    if (ws.isEmpty) continue;
+    final s = l == 0
+        ? math.max(o, spans[0].s - lineLead)
+        : (linesOut[l - 1]['show'] as Map?)?['e'] as double? ??
+              math.max(o, spans[l].s - lineLead);
+    double turn() {
+      final lastSaid = ((ws.last as Map)['s']! as num).toDouble();
+      final next = l + 1 < lines.length ? spans[l + 1].s - lineLead : endsAt;
+      return math.min(endsAt, math.max(next, lastSaid + lineLinger));
+    }
+
+    linesOut[l]['show'] = {'s': _r(s), 'e': _r(math.max(s, turn()))};
+  }
 
   // ── Captions, speech, chapters ───────────────────────────────────────
   final captions = [

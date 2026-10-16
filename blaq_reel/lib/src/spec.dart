@@ -9,6 +9,8 @@ import 'format.dart';
 import 'ground.dart';
 import 'layer.dart';
 import 'media.dart';
+import 'narration/model.dart';
+import 'narration/narrated.dart';
 import 'packs/brand.dart';
 import 'packs/dark_glow.dart';
 import 'packs/glass_layers.dart';
@@ -425,13 +427,113 @@ class ReelSpec {
           orElse: () => throw FormatException('Unknown look "$v"'),
         );
 
-  /// The reel, for [format], drawn with [kit].
+  /// The music a spec asks for: its own, none for `"none"`, else the
+  /// app's bed from reel.yaml.
+  Music? _music(ReelConfig config) => switch (json['music']) {
+    null => config.music == null ? null : Music(config.music!, gain: -8),
+    'none' => null,
+    final m => Music('$m', gain: -8),
+  };
+
+  /// The end card a spec's `end` describes, with [logo] drawn at
+  /// [logoSize].
+  static GlassEnd _endCard(
+    Map<String, Object?> end,
+    ReelKit kit,
+    Format format,
+    Widget Function(Duration)? logo,
+    Size logoSize,
+  ) => GlassEnd(
+    logo: logo ?? (t) => const SizedBox(),
+    logoSize: logoSize,
+    line: end['line'] as String?,
+    // The app's address unless the card says its own, or none ("" or false).
+    url: _url(end, kit),
+    length: _num(end['length'], 4.7).s,
+    fan: end['fan'] != false,
+    media: _media(end['media']),
+    lineWords: _words(end['lineWords'], format),
+    urlWords: _words(end['urlWords'], format),
+    logoOffset: _logoAt(end, format),
+    logoScale: _num(end['logoScale'], 1),
+    blur: _num(end['blur'], 1.6).clamp(0, 4),
+    logoZoom: end['entrance'] == 'zoom',
+  );
+
+  /// A narrated spec (one with `lines`) as a reel: see [NarratedReel]. Its
+  /// times come from `app_reels/voice/<name>/timing.json`, or the estimate.
+  Reel _narrated({
+    required String name,
+    required ReelKit kit,
+    required ReelConfig config,
+    required Format format,
+  }) {
+    final brand = Brand.from(config);
+    final ground = _ground(json['ground']);
+    // Logos in the type's colour: ink on the light ground narrated reels
+    // have unless the spec gives a dark one.
+    final logoColor = (ground?.light ?? true) ? brand.ink : brand.paper;
+    Widget Function(Duration)? logo(Object? key) {
+      final b = key == null ? null : kit.logos['$key'];
+      return b == null ? null : (t) => b(t, logoColor);
+    }
+
+    final endRaw = json['end'];
+    final end = endRaw is Map && endRaw['off'] != true
+        ? endRaw.cast<String, Object?>()
+        : null;
+    final open = json['open'] is Map
+        ? (json['open']! as Map).cast<String, Object?>()
+        : null;
+    return NarratedReel(
+      spec: json,
+      kit: kit,
+      brand: brand,
+      format: format,
+      timing: loadTiming(name),
+      fps: (json['fps'] as int?) ?? config.fps,
+      motionBlur: (json['motionBlur'] as int?) ?? 1,
+      ground: ground,
+      music: _music(config),
+      sound: switch (json['sound']) {
+        'effects' => 'effects',
+        'silent' => 'silent',
+        _ => 'all',
+      },
+      media: _media(json['media']),
+      hand: _hand(json['hand']),
+      open: logo(_openLogo),
+      openSize: kit.logoSizes['$_openLogo'] ?? const Size(220, 220),
+      openLines: _openLines,
+      openReveal: _openReveal,
+      openWords: open == null ? null : _words(open['words'], format),
+      openLogoOffset: open == null ? Offset.zero : _logoAt(open, format),
+      openLogoScale: open == null ? 1 : _num(open['logoScale'], 1),
+      openLogoZoom: open?['entrance'] == 'zoom',
+      openMedia: open == null ? const [] : _media(open['media']),
+      end: end == null
+          ? null
+          : _endCard(
+              end,
+              kit,
+              format,
+              logo(_endLogo(end)),
+              kit.logoSizes['${_endLogo(end)}'] ?? const Size(340, 110),
+            ),
+    ).build(name);
+  }
+
+  /// The reel, for [format], drawn with [kit]. A narrated spec (one with
+  /// `lines`) is built by [NarratedReel].
   Reel build({
     required String name,
     required ReelKit kit,
     required ReelConfig config,
     required Format format,
   }) {
+    if (NarrationScript.fromSpec(json) != null) {
+      return _narrated(name: name, kit: kit, config: config, format: format);
+    }
     final brand = Brand.from(config);
     final look = _look(json['look']) ?? GlassLook.ink;
     // The reel's own ground, if it has one: it decides light and dark.
@@ -457,11 +559,7 @@ class ReelSpec {
         pick(p as Map<String, Object?>),
     ];
 
-    final music = switch (json['music']) {
-      null => config.music == null ? null : Music(config.music!, gain: -8),
-      'none' => null,
-      final m => Music('$m', gain: -8),
-    };
+    final music = _music(config);
     // An end card, unless turned off (`"off": true` keeps its settings).
     final endRaw = json['end'];
     final end = endRaw is Map && endRaw['off'] != true
@@ -520,21 +618,12 @@ class ReelSpec {
 
     GlassEnd? glassEnd() => end == null
         ? null
-        : GlassEnd(
-            logo: logo(_endLogo(end), look) ?? (t) => const SizedBox(),
-            logoSize: logoSize(_endLogo(end), const Size(340, 110)),
-            line: end['line'] as String?,
-            // The app's address unless the card says its own, or none ("" or false).
-            url: _url(end, kit),
-            length: _num(end['length'], 4.7).s,
-            fan: end['fan'] != false,
-            media: _media(end['media']),
-            lineWords: _words(end['lineWords'], format),
-            urlWords: _words(end['urlWords'], format),
-            logoOffset: _logoAt(end, format),
-            logoScale: _num(end['logoScale'], 1),
-            blur: _num(end['blur'], 1.6).clamp(0, 4),
-            logoZoom: end['entrance'] == 'zoom',
+        : _endCard(
+            end,
+            kit,
+            format,
+            logo(_endLogo(end), look),
+            logoSize(_endLogo(end), const Size(340, 110)),
           );
 
     var reel = switch (_pack) {
