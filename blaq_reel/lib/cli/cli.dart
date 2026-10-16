@@ -483,9 +483,15 @@ class _Voice extends Command<int> {
     argParser
       ..addOption(
         'provider',
-        allowed: ['kokoro', 'elevenlabs', 'say', 'file'],
+        allowed: ['kokoro', 'openai', 'azure', 'elevenlabs', 'say', 'file'],
         allowedHelp: {
           'kokoro': 'Free, local, publishable (Apache-2.0). The default.',
+          'openai':
+              'Needs OPENAI_API_KEY; billed to your OpenAI account, fine to '
+              'publish under its terms.',
+          'azure':
+              'Needs AZURE_SPEECH_KEY and AZURE_SPEECH_REGION; billed to '
+              'your Azure account, fine to publish under its terms.',
           'elevenlabs':
               'Needs ELEVENLABS_API_KEY; the free plan is not for '
               'commercial use.',
@@ -499,14 +505,21 @@ class _Voice extends Command<int> {
       ..addOption(
         'voice',
         help:
-            'The provider\'s voice: af_heart (Kokoro), a voice id '
-            '(ElevenLabs), Tessa (say). Defaults to the spec\'s voice.voice.',
+            'The provider\'s voice: af_heart (Kokoro), alloy (OpenAI), '
+            'en-US-AvaMultilingualNeural (Azure), a voice id (ElevenLabs), '
+            'Tessa (say). Defaults to the spec\'s voice.voice.',
+      )
+      ..addOption(
+        'model',
+        help:
+            'For OpenAI: gpt-4o-mini-tts (default; reads voice.tone) or '
+            'tts-1-hd. Defaults to the spec\'s voice.model.',
       )
       ..addOption(
         'speed',
         help:
             'How fast it reads, 1 being its own pace (Kokoro 0.5-2, '
-            'ElevenLabs 0.7-1.2).',
+            'OpenAI tts-1 0.25-4, Azure 0.5-2, ElevenLabs 0.7-1.2).',
       )
       ..addOption(
         'line',
@@ -543,7 +556,8 @@ class _Voice extends Command<int> {
 
   @override
   String get invocation =>
-      'blaq_reel voice <reel> [--provider kokoro|elevenlabs|say] [--line N]\n'
+      'blaq_reel voice <reel> [--provider kokoro|openai|azure|elevenlabs|say] '
+      '[--line N]\n'
       '       blaq_reel voice setup\n'
       '       blaq_reel voice --text "…" --out line.m4a';
 
@@ -588,6 +602,7 @@ class _Voice extends Command<int> {
       voice: r['voice'] as String?,
       speed: speed == null ? null : double.parse(speed),
       audio: r['audio'] as String?,
+      model: r['model'] as String?,
     );
     final result = await voiceReel(
       project,

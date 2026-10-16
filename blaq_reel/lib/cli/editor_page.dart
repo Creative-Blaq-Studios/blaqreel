@@ -640,6 +640,8 @@ const TIMINGS = [['voice', 'Voice-led'], ['audio', 'Your audio'], ['read', 'No v
 const SOUNDS = [['all', 'Music & effects'], ['effects', 'Effects only'], ['silent', 'Silent']];
 const PROVIDERS = [
   { p: 'kokoro', n: 'Kokoro', d: 'Free, runs on this computer, fine to publish', voices: ['af_heart', 'af_bella', 'af_nicole', 'am_michael', 'bf_emma', 'bm_george'] },
+  { p: 'openai', n: 'OpenAI', d: 'Needs OPENAI_API_KEY; billed to your OpenAI account, fine to publish under its terms', voices: ['alloy', 'ash', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'ballad', 'verse', 'marin', 'cedar'] },
+  { p: 'azure', n: 'Azure Speech', d: 'Needs AZURE_SPEECH_KEY and AZURE_SPEECH_REGION; billed to your Azure account, fine to publish under its terms', voices: ['en-US-AvaMultilingualNeural', 'en-US-AndrewMultilingualNeural', 'en-US-EmmaMultilingualNeural', 'en-US-BrianMultilingualNeural', 'en-US-JennyNeural', 'en-GB-SoniaNeural', 'en-GB-RyanNeural', 'en-ZA-LeahNeural', 'en-ZA-LukeNeural'] },
   { p: 'elevenlabs', n: 'ElevenLabs', d: 'Needs ELEVENLABS_API_KEY; its free plan is not for commercial use', voices: [] },
   { p: 'file', n: 'Your recording', d: 'A file you bring; BlaqReel times the video to it', voices: [] },
   { p: 'say', n: 'Apple voices', d: "Drafts only: Apple's licence is personal, non-commercial", voices: ['Tessa', 'Samantha', 'Daniel'], warn: true },
