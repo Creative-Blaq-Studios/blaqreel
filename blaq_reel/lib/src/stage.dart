@@ -1097,11 +1097,15 @@ class ReelStageState extends State<ReelStage> {
         if (scene.backdrop != null) ?_backdropImage(scene.backdrop!, t),
         // Pictures and words set behind the layers, then the layers, then
         // the rest.
+        for (final a in scene.art)
+          if (!a.front) _art(a, local),
         for (final m in scene.media)
           if (m.behind) m.drawn(local, stage),
         for (final (k, words) in fitted.indexed)
           if (words.behind) _words(k, words, local, stage, safe, safeWidth),
         for (final (_, _, child) in world) child,
+        for (final a in scene.art)
+          if (a.front) _art(a, local),
         for (final m in scene.media)
           if (!m.behind) m.drawn(local, stage),
         for (final (k, words) in fitted.indexed)
@@ -1136,6 +1140,10 @@ class ReelStageState extends State<ReelStage> {
       ),
     );
   }
+
+  Widget _art(FrameArt art, Duration t) => Positioned.fill(
+    child: IgnorePointer(child: CustomPaint(painter: _ArtPainter(art, t))),
+  );
 
   /// Stacks a screen's lifted widgets by their layers, where any has one:
   /// they swap among the places their heights gave them, so the screen and
@@ -1357,22 +1365,28 @@ class ReelStageState extends State<ReelStage> {
               ? 1
               : 1 - progress(local, words.until!, words.until! + 400.ms));
       final size = words.style.fontSize ?? 40;
+      final plate = words.plateBlur > 0
+          ? BackdropFilter(
+              filter: ImageFilter.blur(
+                sigmaX: words.plateBlur,
+                sigmaY: words.plateBlur,
+              ),
+              child: ColoredBox(color: words.plate!),
+            )
+          : ColoredBox(color: words.plate!);
       text = Stack(
         children: [
           Positioned.fill(
             child: Opacity(
               opacity: shown,
-              child: ClipRect(
-                child: words.plateBlur > 0
-                    ? BackdropFilter(
-                        filter: ImageFilter.blur(
-                          sigmaX: words.plateBlur,
-                          sigmaY: words.plateBlur,
-                        ),
-                        child: ColoredBox(color: words.plate!),
-                      )
-                    : ColoredBox(color: words.plate!),
-              ),
+              child: words.plateRadius > 0
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(
+                        size * words.plateRadius,
+                      ),
+                      child: plate,
+                    )
+                  : ClipRect(child: plate),
             ),
           ),
           Padding(
@@ -1777,6 +1791,19 @@ class _CopyProbe extends StatelessWidget {
     onBuilt(context as Element);
     return child;
   }
+}
+
+class _ArtPainter extends CustomPainter {
+  final FrameArt art;
+  final Duration t;
+
+  const _ArtPainter(this.art, this.t);
+
+  @override
+  void paint(Canvas canvas, Size size) => art.paint(canvas, size, t);
+
+  @override
+  bool shouldRepaint(_ArtPainter old) => old.t != t || old.art != art;
 }
 
 class _Circle extends CustomClipper<Path> {
