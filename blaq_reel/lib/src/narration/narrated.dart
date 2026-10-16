@@ -647,7 +647,8 @@ class NarratedReel {
           '{STEP ${'${chapters[c]['n']}'.padLeft(2, '0')}}   '
           '${'${chapters[c]['name']}'.toUpperCase()}',
           at: local(math.max(intro, at)),
-          until: next == null || next >= endAt ? null : local(next - 0.2),
+          // Gone (it leaves over 450 ms) before the next label rises in.
+          until: next == null || next >= endAt ? null : local(next - 0.5),
           reveal: Reveal.fade,
           rise: 300.ms,
           style: brand
