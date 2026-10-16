@@ -239,7 +239,15 @@ List<Anchor> parseAnchors(String say, Map<String, Object?> doMap) {
       Anchor(label, first, last, [
         if (acts is Map)
           for (final e in acts.entries)
-            NarrationAction.fromJson('${e.key}', e.value),
+            // `"into"` may sit beside `"type"` rather than inside it, as
+            // `{"type": "R760", "into": [..]}`: it belongs to the typing.
+            if (e.key != 'into')
+              NarrationAction.fromJson(
+                '${e.key}',
+                e.key == 'type' && e.value is String && acts['into'] != null
+                    ? {'text': e.value, 'into': acts['into']}
+                    : e.value,
+              ),
       ]),
     );
   }
