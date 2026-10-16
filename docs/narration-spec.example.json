@@ -37,13 +37,15 @@
    "hold": 0.4,
    "do": {
     "I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet.": {
-     "type": "I spent R760 at Checkers yesterday, from our shared wallet",
-     "into": [
-      0.044,
-      0.093,
-      0.913,
-      0.104
-     ]
+     "type": {
+      "text": "I spent R760 at Checkers yesterday, from our shared wallet",
+      "into": [
+       0.044,
+       0.093,
+       0.913,
+       0.104
+      ]
+     }
     }
    }
   },

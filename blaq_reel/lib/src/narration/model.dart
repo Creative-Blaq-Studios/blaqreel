@@ -234,7 +234,14 @@ List<Anchor> parseAnchors(String say, Map<String, Object?> doMap) {
       }
     }
     if (first < 0) continue;
-    final acts = doMap[label];
+    var acts = doMap[label];
+    // An "into" beside "type" belongs to the typing (an early form).
+    if (acts is Map && acts['into'] != null && acts['type'] is String) {
+      acts = {
+        ...acts,
+        'type': {'text': acts['type'], 'into': acts['into']},
+      }..remove('into');
+    }
     out.add(
       Anchor(label, first, last, [
         if (acts is Map)
