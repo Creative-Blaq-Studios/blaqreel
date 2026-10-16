@@ -399,6 +399,55 @@ void main() {
       await r.close();
     });
 
+    testWidgets('pushes the next screen in whole, the bar held still', (
+      tester,
+    ) async {
+      // Given the parts spec on a kit with a status bar
+      final base = narratedKit(TextEditingController());
+      final kit = ReelKit(
+        screens: base.screens,
+        logos: base.logos,
+        logoSizes: base.logoSizes,
+        url: base.url,
+        statusBar: const Text('9:41'),
+      );
+      final narrated = NarratedReel(
+        spec: partsSpec(),
+        kit: kit,
+        brand: Brand.from(narratedConfig),
+        format: Format.vertical,
+      );
+      final reel = narrated.build('parts');
+      final go = (narrated.plan('parts')['actions']! as List)
+          .cast<Map<String, Object?>>()
+          .firstWhere((a) => a['kind'] == 'go');
+      final at = ((go['t']! as num).toDouble() + pushLength / 2).s;
+      // When it is halfway through the push
+      final voice = reel.scenes.first;
+      final screens = [
+        for (final l in voice.layers)
+          if (l.isScreen) l,
+      ];
+      // Then both screens are wholly opaque: no crossfade
+      expect(screens[0].motion.at(at).opacity, 1);
+      expect(screens[1].motion.at(at).opacity, 1);
+      // And the next comes in from the right as the last moves left
+      expect(screens[1].slide!.at(at), inExclusiveRange(0, 1));
+      expect(screens[0].slide!.at(at), inExclusiveRange(-0.3, 0));
+      // And the last is dimmed beneath it
+      expect(
+        screens[0].spotlights.where((s) => s.zoom == 1).single.shownAt(at),
+        greaterThan(0),
+      );
+      // And no screen draws its own status bar: one is drawn over them all
+      expect(screens.every((l) => l.statusBar == null), isTrue);
+      final r = ReelRenderer(tester, reel, host: narratedHost);
+      await r.mount();
+      await r.seek(at);
+      expect(find.text('9:41'), findsOneWidget);
+      await r.close();
+    });
+
     test('reads its times from app_reels/voice/<reel>/timing.json', () {
       final dir = Directory.systemTemp.createTempSync('blaq_reel_timing');
       addTearDown(() => dir.deleteSync(recursive: true));

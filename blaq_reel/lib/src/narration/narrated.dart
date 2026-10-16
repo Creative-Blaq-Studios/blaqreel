@@ -400,6 +400,8 @@ class NarratedReel {
         ReelSpec.pick((part! as Map).cast<String, Object?>());
     final device = Device.iphone.unshadowed;
     const push = Duration(milliseconds: 420);
+    // A phone's navigation push: under way at once, a long settle.
+    const pushEase = Cubic(0.32, 0.72, 0, 1);
 
     final layers = <Layer>[
       // The phone's body and shadow, drawn once under every screen.
@@ -418,12 +420,14 @@ class NarratedReel {
       if (!usedScreens.contains(rs)) usedScreens.add(rs);
       final s = local(n(sc['s'])), e = local(n(sc['e']));
       final first = k == 0, last = k == screens.length - 1;
-      // In over the push, out once the next has pushed in over it.
+      // Pushed in whole from the right edge over the one before, which
+      // moves a third of the way left and dims beneath it, and is gone
+      // once covered. Never a crossfade: both stay opaque.
       final opacity = Track([
         Keyframe(Duration.zero, first ? 1 : 0, ease: Ease.linear),
         if (!first) ...[
-          Keyframe(s, 0, ease: Ease.linear),
-          Keyframe(s + push, 1),
+          Keyframe(s - 1.ms, 0, ease: Ease.linear),
+          Keyframe(s, 1, ease: Ease.linear),
         ],
         if (!last) ...[
           Keyframe(e + push, 1, ease: Ease.linear),
@@ -431,14 +435,14 @@ class NarratedReel {
         ],
       ]);
       final slide = Track([
-        Keyframe(Duration.zero, first ? 0 : 0.09, ease: Ease.linear),
+        Keyframe(Duration.zero, first ? 0 : 1, ease: Ease.linear),
         if (!first) ...[
-          Keyframe(s, 0.09, ease: Ease.linear),
-          Keyframe(s + push, 0),
+          Keyframe(s, 1, ease: Ease.linear),
+          Keyframe(s + push, 0, ease: pushEase),
         ],
         if (!last) ...[
           Keyframe(e, 0, ease: Ease.linear),
-          Keyframe(e + push, -0.06),
+          Keyframe(e + push, -0.3, ease: pushEase),
         ],
       ]);
 
@@ -447,6 +451,22 @@ class NarratedReel {
       final lifts = <Lift>[];
       final spots = <Spotlight>[];
       final boxes = <TypeBox>[];
+      if (!last) {
+        // Dimmed a little as the next covers it.
+        spots.add(
+          Spotlight(
+            box: const Rect.fromLTWH(0, 0, 1, 1),
+            at: e,
+            until: e + push,
+            zoom: 1,
+            dim: 0.14,
+            cut: false,
+            color: const Color(0xFF000000),
+            fadeIn: push,
+            fadeOut: 1.ms,
+          ),
+        );
+      }
       var scroll = Track.from(0);
       var scrolled = false;
       for (final a in actions) {
@@ -582,7 +602,8 @@ class NarratedReel {
         Layer.screen(
           rs.widget,
           device: device,
-          statusBar: kit.statusBar,
+          // Drawn once over every screen (below), so it holds still.
+          statusBar: null,
           motion: Motion(opacity: opacity),
           slide: slide,
           taps: taps,
@@ -594,6 +615,18 @@ class NarratedReel {
             ...rs.scrolls,
             if (scrolled) Scroll(offset: scroll),
           ],
+        ),
+      );
+    }
+
+    // The status bar, once over all the screens: it stays put as they push.
+    final bar = kit.statusBar;
+    if (bar != null) {
+      layers.add(
+        Layer(
+          bar,
+          size: Size(device.size.width, device.padding.top),
+          position: Offset(0, (device.padding.top - device.size.height) / 2),
         ),
       );
     }
