@@ -71,6 +71,22 @@ a point `[x, y]`, a box `[left, top, width, height]`.
 
 Every action fires **`actionLead` (0.08 s) before** its anchor's first word.
 
+## Moves (cursor, brackets, counters, pills)
+
+Reel-wide: `"hand": "cursor"` (a desktop pointer clicks and types instead
+of the fingertip) and `"focusStyle": "ring" | "brackets"`.
+
+| Action | Target | What happens |
+| --- | --- | --- |
+| `focus` + `style` | `{"type", "style"}`, `{"box", "style"}`, or `"style"` beside `"focus"` | `brackets`: four corner brackets close in on the part, with the zoom and dim as before |
+| `count` | `{"to", "from", "box" or "part", "prefix", "suffix", "decimals", "group", "point", "bg", "color", "hold"}` | a patch in the colour behind the figure covers it, and the number counts up over the anchor (at least 0.8 s), easing out, in the figure's own type |
+| `pill` | `"text"`, or `{"text", "at": part, [x, y] or box, "tick", "glow", "place", "hold"}` | a pill pops beside the target with a glow, a tick drawing itself if asked; holds to the line's end + 0.6 s |
+
+In the plan: every `focus` has `style`; `count` has `e` and its settings;
+`pill` has `e` and its settings, and a `pop` in `sfx`; the plan has
+`pointer` (`finger`, `cursor`, `hand`). Details:
+[`fragments/moves-a.md`](fragments/moves-a.md).
+
 ## Timing: `app_reels/voice/<reel>/timing.json`
 
 Written by the command line, read by the engine and the studio. Model:

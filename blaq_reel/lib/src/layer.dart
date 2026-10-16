@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 
 import 'motion.dart';
+import 'moves/cursor.dart';
+import 'moves/move.dart';
 import 'time.dart';
 
 /// Picks a widget in a screen as drawn.
@@ -187,6 +189,13 @@ class Layer {
   /// Words drawn into boxes over the screen as they are said.
   final List<TypeBox> boxes;
 
+  /// Drawn over the screen for a while: figures counting, pills popping.
+  final List<ScreenMove> moves;
+
+  /// A desktop pointer for the screen's taps and typing, in place of the
+  /// fingertip; null for the fingertip.
+  final Pointer? pointer;
+
   /// Moves the app across inside its device, as a fraction of the screen's
   /// width, over the scene's time: a push from one screen to the next while
   /// the phone stays put. Null keeps it still.
@@ -232,6 +241,8 @@ class Layer {
        typing = const [],
        spotlights = const [],
        boxes = const [],
+       moves = const [],
+       pointer = null,
        slide = null,
        statusBar = null;
 
@@ -254,6 +265,8 @@ class Layer {
        typing = const [],
        spotlights = const [],
        boxes = const [],
+       moves = const [],
+       pointer = null,
        slide = null,
        statusBar = null;
 
@@ -269,6 +282,8 @@ class Layer {
     this.typing = const [],
     this.spotlights = const [],
     this.boxes = const [],
+    this.moves = const [],
+    this.pointer,
     this.slide,
     this.statusBar,
     this.carry = false,
@@ -441,6 +456,10 @@ class Spotlight {
   /// The lit part's corner radius.
   final double radius;
 
+  /// Corner brackets in this colour close in on the lit part instead of
+  /// its ring; null draws the ring.
+  final Color? brackets;
+
   /// How long the dim takes to come.
   final Duration fadeIn;
 
@@ -459,6 +478,7 @@ class Spotlight {
     this.color = const Color(0xFF17181A),
     this.ring = 4.5,
     this.radius = 12,
+    this.brackets,
     this.fadeIn = const Duration(milliseconds: 200),
     this.fadeOut = const Duration(milliseconds: 200),
   }) : assert(where != null || box != null);
