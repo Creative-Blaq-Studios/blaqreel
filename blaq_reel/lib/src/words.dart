@@ -18,6 +18,10 @@ enum Reveal {
 
   /// All at once, fading up from a little below.
   fade,
+
+  /// All at once and faint, each word lighting as it is said: the spoken
+  /// line of a narrated reel. Needs [Words.times].
+  spoken,
 }
 
 /// Words drawn flat over the world, arriving and leaving on their own clock.
@@ -89,6 +93,18 @@ class Words {
   /// front of them.
   final bool behind;
 
+  /// For [Reveal.spoken]: when each word is said, one per word of [plain]
+  /// split on spaces, on the scene's clock.
+  final List<Duration>? times;
+
+  /// For [Reveal.spoken]: how faint a word is before it is said, 0 to 1.
+  final double unspoken;
+
+  /// Draws the marker as a box behind the whole accented part, from the
+  /// moment it appears, rather than a band that sweeps in under it: a
+  /// badge (`{STEP 01} Say it`).
+  final bool markerBox;
+
   /// Words.
   const Words(
     this.text, {
@@ -111,7 +127,10 @@ class Words {
     this.plate,
     this.plateBlur = 0,
     this.behind = false,
-  });
+    this.times,
+    this.unspoken = 0.2,
+    this.markerBox = false,
+  }) : assert(reveal != Reveal.spoken || times != null);
 
   /// These words sized for a line of [maxWidth]: with [fit], shrunk to
   /// sit on one line; otherwise shrunk only if a single word is longer than
@@ -152,6 +171,9 @@ class Words {
       plate: plate,
       plateBlur: plateBlur,
       behind: behind,
+      times: times,
+      unspoken: unspoken,
+      markerBox: markerBox,
     );
   }
 
@@ -178,10 +200,14 @@ class Words {
   /// When the last of them has landed.
   Duration get landed {
     final p = plain;
+    if (reveal == Reveal.spoken) {
+      final ts = times ?? const <Duration>[];
+      return ts.isEmpty ? at : ts.reduce((a, b) => a > b ? a : b);
+    }
     final steps = switch (reveal) {
       Reveal.letters || Reveal.typewriter => p.length - 1,
       Reveal.words => p.split(RegExp(r'\s+')).length - 1,
-      Reveal.fade => 0,
+      Reveal.fade || Reveal.spoken => 0,
     };
     return at + stagger * math.max(steps, 0) + rise;
   }
@@ -213,6 +239,10 @@ class WordsPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (t < words.at) return;
+    if (words.reveal == Reveal.spoken) {
+      _paintSpoken(canvas);
+      return;
+    }
     final until = words.until;
     var leaving = 0.0;
     if (until != null) {
@@ -240,7 +270,7 @@ class WordsPainter extends CustomPainter {
       final start = switch (words.reveal) {
         Reveal.letters || Reveal.typewriter => words.at + words.stagger * i,
         Reveal.words => words.at + words.stagger * wordIndex[i],
-        Reveal.fade => words.at,
+        Reveal.fade || Reveal.spoken => words.at,
       };
       var p = switch (words.reveal) {
         Reveal.typewriter => t >= start ? 1.0 : 0.0,
@@ -325,12 +355,98 @@ class WordsPainter extends CustomPainter {
     }
   }
 
+  /// A spoken line: in quickly, every word faint until it is said, then
+  /// lit; accented words get their marker as they are said; out quickly.
+  void _paintSpoken(Canvas canvas) {
+    final until = words.until;
+    final shown =
+        progress(t, words.at, words.at + 150.ms) *
+        (until == null ? 1 : 1 - progress(t, until, until + 150.ms));
+    if (shown <= 0) return;
+    final plain = words.plain;
+    final whole = layout(words, maxWidth);
+    final accents = words.accents;
+    bool accented(int i) => accents.any((r) => i >= r.$1 && i < r.$2);
+    final base = words.style.color ?? const Color(0xFFFFFFFF);
+    final index = _wordIndexes(plain);
+    final times = words.times!;
+    Duration said(int word) =>
+        times.isEmpty ? words.at : times[word.clamp(0, times.length - 1)];
+
+    if (words.marker && words.markerColor != null) {
+      final color = words.markerColor!;
+      for (final (a, b) in accents) {
+        if (a >= plain.length) continue;
+        final at = said(index[a]);
+        final sweep = progress(t, at - 30.ms, at + 220.ms, curve: _rise);
+        if (sweep <= 0) continue;
+        for (final box in whole.getBoxesForSelection(
+          TextSelection(baseOffset: a, extentOffset: b),
+        )) {
+          final r = box.toRect();
+          canvas.drawRect(
+            Rect.fromLTRB(
+              r.left - 2,
+              r.top + r.height * 0.62,
+              r.left - 2 + (r.width + 4) * sweep,
+              r.bottom - r.height * 0.04,
+            ),
+            Paint()..color = color.withValues(alpha: color.a * shown),
+          );
+        }
+      }
+    }
+    for (var i = 0; i < plain.length; i++) {
+      final ch = plain[i];
+      if (ch.trim().isEmpty) continue;
+      final at = said(index[i]);
+      final lit = progress(t, at - 30.ms, at + 90.ms);
+      final alpha = (words.unspoken + (1 - words.unspoken) * lit) * shown;
+      final color = accented(i) && words.accent != null ? words.accent! : base;
+      final caret = whole.getOffsetForCaret(TextPosition(offset: i), Rect.zero);
+      (TextPainter(
+        text: TextSpan(
+          text: ch,
+          style: words.style.copyWith(
+            color: color.withValues(alpha: color.a * alpha),
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout()).paint(canvas, caret);
+    }
+  }
+
   void _paintMarker(
     Canvas canvas,
     TextPainter whole,
     List<(int, int)> accents,
     double leaving,
   ) {
+    final color = words.markerColor ?? words.accent!.withValues(alpha: 0.32);
+    if (words.markerBox) {
+      // A badge: the box comes with the words, behind all of the part.
+      final shown =
+          progress(t, words.at, words.at + words.rise) * (1 - leaving);
+      if (shown <= 0) return;
+      final size = words.style.fontSize ?? 14;
+      for (final (a, b) in accents) {
+        for (final box in whole.getBoxesForSelection(
+          TextSelection(baseOffset: a, extentOffset: b),
+        )) {
+          final r = box.toRect();
+          canvas.drawRect(
+            Rect.fromLTRB(
+              r.left - size * 0.5,
+              r.top - size * 0.28,
+              r.right + size * 0.5,
+              r.bottom + size * 0.2,
+            ),
+            Paint()..color = color.withValues(alpha: color.a * shown),
+          );
+        }
+      }
+      return;
+    }
     final sweep =
         progress(
           t,
@@ -340,7 +456,6 @@ class WordsPainter extends CustomPainter {
         ) *
         (1 - leaving);
     if (sweep <= 0) return;
-    final color = words.markerColor ?? words.accent!.withValues(alpha: 0.32);
     for (final (a, b) in accents) {
       for (final box in whole.getBoxesForSelection(
         TextSelection(baseOffset: a, extentOffset: b),
