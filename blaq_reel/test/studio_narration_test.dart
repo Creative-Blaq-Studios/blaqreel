@@ -1,0 +1,446 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:blaq_reel/cli/editor_page.dart';
+import 'package:blaq_reel/cli/project.dart';
+import 'package:blaq_reel/cli/studio.dart';
+import 'package:blaq_reel/cli/studio_page.dart';
+import 'package:blaq_reel/cli/voice/voice.dart';
+import 'package:blaq_reel/narration.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// A 16-bit PCM WAV: [seconds] at [rate], silent for the first half and at
+/// [level] for the second, in [channels] channels.
+Uint8List wav({
+  double seconds = 0.5,
+  int rate = 8000,
+  int channels = 1,
+  double level = 0.5,
+}) {
+  final frames = (seconds * rate).round(), size = frames * channels * 2;
+  final b = ByteData(44 + size);
+  void tag(int at, String s) {
+    for (var i = 0; i < 4; i++) {
+      b.setUint8(at + i, s.codeUnitAt(i));
+    }
+  }
+
+  tag(0, 'RIFF');
+  b.setUint32(4, 36 + size, Endian.little);
+  tag(8, 'WAVE');
+  tag(12, 'fmt ');
+  b.setUint32(16, 16, Endian.little);
+  b.setUint16(20, 1, Endian.little);
+  b.setUint16(22, channels, Endian.little);
+  b.setUint32(24, rate, Endian.little);
+  b.setUint32(28, rate * channels * 2, Endian.little);
+  b.setUint16(32, channels * 2, Endian.little);
+  b.setUint16(34, 16, Endian.little);
+  tag(36, 'data');
+  b.setUint32(40, size, Endian.little);
+  for (var f = 0; f < frames; f++) {
+    final v = f < frames ~/ 2 ? 0 : (level * 32767 * (f.isEven ? 1 : -1));
+    for (var c = 0; c < channels; c++) {
+      b.setInt16(44 + (f * channels + c) * 2, v.round(), Endian.little);
+    }
+  }
+  return b.buffer.asUint8List();
+}
+
+const _spec = {
+  'arc': 'walkthrough',
+  'format': 'wide',
+  'voice': {'provider': 'kokoro', 'voice': 'af_heart'},
+  'lines': [
+    {
+      'screen': 'home',
+      'say': 'Tap the [mic],',
+      'do': {
+        'mic': {
+          'tap': [0.6, 0.9],
+          'go': 'say',
+        },
+      },
+    },
+    {'screen': 'say', 'say': 'and just say it.', 'hold': 0.3},
+  ],
+};
+
+void main() {
+  late Directory app;
+  late Studio studio;
+  late Uri base;
+  final client = HttpClient();
+
+  Future<(int, String, HttpHeaders)> call(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String> headers = const {},
+  }) async {
+    final req = await client.openUrl(method, base.resolve(path));
+    headers.forEach(req.headers.set);
+    if (body != null) req.write(jsonEncode(body));
+    final res = await req.close();
+    return (res.statusCode, await utf8.decodeStream(res), res.headers);
+  }
+
+  Future<(int, List<int>, HttpHeaders)> raw(
+    String path, {
+    Map<String, String> headers = const {},
+  }) async {
+    final req = await client.getUrl(base.resolve(path));
+    headers.forEach(req.headers.set);
+    final res = await req.close();
+    final bytes = await res.fold<List<int>>([], (a, b) => a..addAll(b));
+    return (res.statusCode, bytes, res.headers);
+  }
+
+  Future<(int, Map<String, Object?>)> json(
+    String method,
+    String path, {
+    Object? body,
+  }) async {
+    final (code, text, _) = await call(method, path, body: body);
+    return (code, (jsonDecode(text) as Map).cast<String, Object?>());
+  }
+
+  Future<void> start({
+    Map<String, Object?> Function(
+      Map<String, Object?>,
+      Timing, {
+      String format,
+    })?
+    planner,
+    Future<VoiceResult> Function(
+      Project,
+      String, {
+      int? line,
+      VoiceOptions? options,
+      void Function(String)? log,
+    })?
+    voicer,
+  }) async {
+    studio = Studio(
+      Project(app),
+      reel: 'say-it',
+      format: 'wide',
+      port: 0,
+      watch: false,
+      render: false,
+      planner: planner ?? narrationPlan,
+      voicer: voicer ?? voiceReel,
+    );
+    base = await studio.serve();
+  }
+
+  setUp(() {
+    app = Directory.systemTemp.createTempSync('blaq_reel_studio');
+    File('${app.path}/pubspec.yaml').writeAsStringSync('name: tiny\n');
+    final reels = '${app.path}/app_reels';
+    Directory('$reels/specs').createSync(recursive: true);
+    File('$reels/reel.yaml').writeAsStringSync('format: wide\n');
+    File('$reels/specs/say-it.json').writeAsStringSync(jsonEncode(_spec));
+    File('$reels/specs/old.json').writeAsStringSync(
+      jsonEncode({
+        'pack': 'glass',
+        'beats': [
+          {'screen': 'home'},
+        ],
+      }),
+    );
+    final script = NarrationScript.fromSpec(_spec)!;
+    Directory('$reels/voice/say-it').createSync(recursive: true);
+    final timing = Timing(
+      source: 'kokoro:af_heart',
+      audio: 'app_reels/voice/say-it/take.wav',
+      length: 0.5,
+      words: estimateTiming(script).words,
+      matched: 7,
+    );
+    File(
+      '$reels/voice/say-it/timing.json',
+    ).writeAsStringSync(jsonEncode(timing.toJson()));
+    File('$reels/voice/say-it/take.wav').writeAsBytesSync(wav());
+  });
+
+  tearDown(() async {
+    await studio.close();
+    app.deleteSync(recursive: true);
+  });
+
+  test('Given the studio, when / and /classic are asked for, then the editor '
+      'and the old Library are served', () async {
+    await start();
+    final (code, body, headers) = await call('GET', '/');
+    expect(code, 200);
+    expect(headers.contentType?.mimeType, 'text/html');
+    expect(body, editorPage);
+    expect(body, contains('id="lanes"'));
+    final (code2, classic, _) = await call('GET', '/classic');
+    expect(code2, 200);
+    expect(classic, studioPage);
+    expect(classic, contains('id="tabBuild"'));
+  });
+
+  test('Given narrationPlan is not built, when the plan is asked for, then '
+      'it answers 501 with the timing to draw a rough timeline from', () async {
+    await start(
+      planner: (spec, timing, {format = 'vertical'}) =>
+          throw UnimplementedError('not yet'),
+    );
+    final (code, body) = await json('GET', '/api/n/plan?reel=say-it');
+    expect(code, 501);
+    expect(body['unimplemented'], true);
+    expect('${body['error']}', contains('not built yet'));
+    final timing = (body['timing']! as Map).cast<String, Object?>();
+    expect((timing['words']! as List).length, 7);
+    final take = ((body['studio']! as Map)['take'] as Map)
+        .cast<String, Object?>();
+    expect(take['exists'], true);
+    expect(take['stale'], false);
+  });
+
+  test('Given a planner, when the plan is asked for, then it answers the plan '
+      'with where the take sits and the preview', () async {
+    Timing? seen;
+    String? asked;
+    await start(
+      planner: (spec, timing, {format = 'vertical'}) {
+        seen = timing;
+        asked = format;
+        return {
+          'length': 3.0,
+          'lines': [
+            {
+              'words': [
+                {'w': 'Tap', 's': timing.words.first.s + 1.5},
+              ],
+            },
+          ],
+        };
+      },
+    );
+    final (code, body) = await json(
+      'GET',
+      '/api/n/plan?reel=say-it&format=vertical',
+    );
+    expect(code, 200);
+    expect(body['length'], 3.0);
+    expect(seen!.source, 'kokoro:af_heart');
+    expect(asked, 'vertical');
+    final st = (body['studio']! as Map).cast<String, Object?>();
+    expect(st['voiceAt'], closeTo(1.5, 1e-9));
+    expect((st['preview']! as Map)['exists'], false);
+  });
+
+  test('Given a take whose words no longer fit the script, when the plan is '
+      'asked for, then it is built on the estimate and marked stale', () async {
+    final spec = {
+      ..._spec,
+      'lines': [
+        {'screen': 'home', 'say': 'Different words now.'},
+      ],
+    };
+    File(
+      '${app.path}/app_reels/specs/say-it.json',
+    ).writeAsStringSync(jsonEncode(spec));
+    Timing? seen;
+    await start(
+      planner: (spec, timing, {format = 'vertical'}) {
+        seen = timing;
+        return {'lines': []};
+      },
+    );
+    final (code, body) = await json('GET', '/api/n/plan?reel=say-it');
+    expect(code, 200);
+    expect(seen!.source, 'estimate');
+    expect((body['timing']! as Map)['stale'], true);
+    expect(((body['studio']! as Map)['take'] as Map)['stale'], true);
+  });
+
+  test('Given reels that are not narrated, missing or badly named, when their '
+      'plan is asked for, then the studio says why', () async {
+    await start();
+    expect((await json('GET', '/api/n/plan?reel=old')).$1, 400);
+    expect((await json('GET', '/api/n/plan?reel=nope')).$1, 404);
+    expect((await json('GET', '/api/n/plan?reel=Bad%20Name')).$1, 422);
+    expect((await json('GET', '/api/n/what')).$1, 404);
+  });
+
+  test('Given a take, when its peaks are asked for, then 480 values from 0 to '
+      '1 follow the sound', () async {
+    await start();
+    final (code, body) = await json('GET', '/api/n/peaks?reel=say-it');
+    expect(code, 200);
+    expect(body['length'], closeTo(0.5, 1e-3));
+    expect(body['sampleRate'], 8000);
+    final peaks = (body['peaks']! as List).cast<num>();
+    expect(peaks, hasLength(480));
+    expect(peaks.every((p) => p >= 0 && p <= 1), isTrue);
+    expect(peaks.take(230).every((p) => p == 0), isTrue);
+    expect(peaks.skip(250).every((p) => p > 0.45 && p < 0.55), isTrue);
+  });
+
+  test('Given WAV files of several kinds, when their peaks are read, then the '
+      'loudest channel counts and other files are refused', () {
+    final stereo = wav(channels: 2, level: 0.8);
+    final p = wavPeaks(stereo, count: 10);
+    expect(p.peaks.first, 0);
+    expect(p.peaks.last, closeTo(0.8, 1e-3));
+    expect(p.length, closeTo(0.5, 1e-3));
+    // 32-bit float, as some tools write.
+    final b = ByteData(44 + 8);
+    final w = wav(seconds: 0.001, rate: 1000);
+    for (var i = 0; i < 44; i++) {
+      b.setUint8(i, w[i]);
+    }
+    b.setUint16(20, 3, Endian.little);
+    b.setUint16(34, 32, Endian.little);
+    b.setUint16(32, 4, Endian.little);
+    b.setUint32(40, 8, Endian.little);
+    b.setFloat32(44, 0.25, Endian.little);
+    b.setFloat32(48, -0.75, Endian.little);
+    expect(
+      wavPeaks(b.buffer.asUint8List(), count: 1).peaks.single,
+      closeTo(0.75, 1e-6),
+    );
+    expect(
+      () => wavPeaks(utf8.encode('not a wav at all')),
+      throwsFormatException,
+    );
+  });
+
+  test('Given a take, when the audio is asked for, then it is served as WAV, '
+      'in ranges for seeking', () async {
+    await start();
+    final (code, body, headers) = await raw('/api/n/audio?reel=say-it');
+    expect(code, 200);
+    expect(headers.contentType?.mimeType, 'audio/wav');
+    expect(body.length, wav().length);
+    final (code2, part, _) = await raw(
+      '/api/n/audio?reel=say-it',
+      headers: {'range': 'bytes=0-9'},
+    );
+    expect(code2, 206);
+    expect(part.length, 10);
+    File('${app.path}/app_reels/voice/say-it/take.wav').deleteSync();
+    expect((await json('GET', '/api/n/audio?reel=say-it')).$1, 404);
+  });
+
+  test('Given voicing is not built, when a line is voiced, then it answers '
+      '501 and the job says why', () async {
+    await start(
+      voicer: (project, reel, {line, options, log}) =>
+          throw UnimplementedError('later'),
+    );
+    final (code, body) = await json(
+      'POST',
+      '/api/n/voice',
+      body: {'reel': 'say-it', 'line': 1},
+    );
+    expect(code, 501);
+    expect(body['unimplemented'], true);
+    final (code2, job) = await json('GET', '/api/n/job?id=${body['id']}');
+    expect(code2, 200);
+    expect(job['state'], 'failed');
+    expect(job['line'], 1);
+  });
+
+  test('Given a voice, when the reel is voiced, then the job runs, logs and '
+      'reports what it made', () async {
+    VoiceOptions? asked;
+    await start(
+      voicer: (project, reel, {line, options, log}) async {
+        asked = options;
+        log!('Voicing line 1');
+        await Future<void>(() {});
+        final script = NarrationScript.fromSpec(_spec)!;
+        return VoiceResult(
+          'app_reels/voice/$reel/take.wav',
+          estimateTiming(script),
+        );
+      },
+    );
+    final (code, body) = await json(
+      'POST',
+      '/api/n/voice',
+      body: {'reel': 'say-it', 'provider': 'say', 'voice': 'Tessa'},
+    );
+    expect(code, 200);
+    final id = body['id'];
+    Map<String, Object?> job = {};
+    for (var i = 0; i < 50; i++) {
+      job = (await json('GET', '/api/n/job?id=$id')).$2;
+      if (job['state'] == 'done' || job['state'] == 'failed') break;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(job['state'], 'done');
+    expect(job['log'], ['Voicing line 1']);
+    expect((job['result']! as Map)['total'], 7);
+    expect(asked!.provider, 'say');
+    expect(asked!.voice, 'Tessa');
+    expect((await json('GET', '/api/n/job?id=nope')).$1, 404);
+  });
+
+  test('Given a rendered preview, when the spec changes after it, then the '
+      'preview is reported stale', () async {
+    await start();
+    var (_, pv) = await json('GET', '/api/n/preview?reel=say-it&format=wide');
+    expect(pv['exists'], false);
+    final video = File('${app.path}/app_reels/out/studio/say-it-wide.mp4')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('mp4');
+    final spec = File('${app.path}/app_reels/specs/say-it.json');
+    final then = DateTime.now();
+    spec.setLastModifiedSync(then.subtract(const Duration(minutes: 2)));
+    File(
+      '${app.path}/app_reels/voice/say-it/timing.json',
+    ).setLastModifiedSync(then.subtract(const Duration(minutes: 2)));
+    File(
+      '${app.path}/app_reels/voice/say-it/take.wav',
+    ).setLastModifiedSync(then.subtract(const Duration(minutes: 2)));
+    video.setLastModifiedSync(then.subtract(const Duration(minutes: 1)));
+    (_, pv) = await json('GET', '/api/n/preview?reel=say-it&format=wide');
+    expect(pv['exists'], true);
+    expect(pv['stale'], false);
+    expect('${pv['url']}', startsWith('/files/say-it-wide.mp4'));
+    spec.setLastModifiedSync(then);
+    (_, pv) = await json('GET', '/api/n/preview?reel=say-it&format=wide');
+    expect(pv['stale'], true);
+  });
+
+  test('Given renders in out/, when the outputs are asked for, then the '
+      "reel's videos and captions are listed", () async {
+    await start();
+    final out = Directory('${app.path}/app_reels/out')..createSync();
+    for (final f in [
+      'say-it-wide.mp4',
+      'say-it-wide.srt',
+      'say-it-wide.vtt',
+      'other-wide.mp4',
+    ]) {
+      File('${out.path}/$f').writeAsStringSync('x');
+    }
+    final (code, text, _) = await call('GET', '/api/n/outputs?reel=say-it');
+    expect(code, 200);
+    final files = [
+      for (final o in jsonDecode(text) as List) (o as Map)['file'],
+    ];
+    expect(files, ['say-it-wide.mp4', 'say-it-wide.srt', 'say-it-wide.vtt']);
+  });
+
+  test("Given the editor's fixture, when compared with the contract's "
+      'examples, then they are the same', () {
+    final docs = '${Directory.current.parent.path}/docs';
+    expect(
+      jsonDecode(editorFixturePlan),
+      jsonDecode(File('$docs/narration-plan.example.json').readAsStringSync()),
+    );
+    expect(
+      jsonDecode(editorFixtureSpec),
+      jsonDecode(File('$docs/narration-spec.example.json').readAsStringSync()),
+    );
+  });
+}

@@ -1,18 +1,28 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import '../src/narration/model.dart';
+import '../src/narration/outputs.dart';
+import '../src/narration/plan.dart';
 import 'ai.dart';
 import 'claude_run.dart';
+import 'editor_page.dart';
 import 'files.dart';
 import 'project.dart';
 import 'studio_page.dart';
+import 'voice/voice.dart';
 import 'worker.dart';
 
 /// The formats a rendered file's name can end in.
 const _formats = ['vertical', 'wide', 'square', 'portrait'];
 
 /// The studio: every reel and every rendered video of an app in one page.
+///
+/// `/` is the editor (`editor_page.dart`) for narrated reels: the script as
+/// the timeline, with its plan, voice, preview and render. `/classic` is the
+/// Library and builder as before, for every reel.
 ///
 /// Pick a reel and a format to work on it: a quick preview renders, with a
 /// scrubber, frame stepping, the timeline of scenes, words and cues, and
@@ -29,6 +39,43 @@ class Studio {
 
   /// Whether file changes re-render.
   final bool watch;
+
+  /// Whether the studio renders on its own when it starts: reads the reels,
+  /// draws the catalogue and renders a preview. Off for tests, which only
+  /// talk to its endpoints.
+  final bool render;
+
+  /// Works out a narrated reel's plan: [narrationPlan], or a stand-in in
+  /// tests.
+  final Map<String, Object?> Function(
+    Map<String, Object?> spec,
+    Timing timing, {
+    String format,
+  })
+  planner;
+
+  /// Voices a reel for `POST /api/n/voice`: [voiceReel], or a stand-in in
+  /// tests.
+  final Future<VoiceResult> Function(
+    Project project,
+    String reel, {
+    int? line,
+    VoiceOptions? options,
+    void Function(String message)? log,
+  })
+  voicer;
+
+  /// Times a recording for `POST /api/n/align`: [alignReel], or a stand-in
+  /// in tests.
+  final Future<Timing> Function(
+    Project project,
+    String reel, {
+    String? audio,
+    void Function(String message)? log,
+  })
+  aligner;
+
+  HttpServer? _server;
 
   /// The reel being worked on.
   String reel;
@@ -70,6 +117,10 @@ class Studio {
     required this.format,
     this.port = 4455,
     this.watch = true,
+    this.render = true,
+    this.planner = narrationPlan,
+    this.voicer = voiceReel,
+    this.aligner = alignReel,
   });
 
   String get _dir => '${project.out}/studio';
@@ -226,11 +277,15 @@ class Studio {
 
   /// Serves until the process is stopped.
   Future<Uri> serve({void Function(Uri)? onReady}) async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+    final server = _server = await HttpServer.bind(
+      InternetAddress.loopbackIPv4,
+      port,
+    );
     final uri = Uri.parse('http://localhost:${server.port}/');
     server.listen(_handle);
     onReady?.call(uri);
     if (watch) _watch();
+    if (!render) return uri;
     unawaited(_describe());
     // Compiled while the page loads, ready for the first render.
     unawaited(_worker.start());
@@ -240,6 +295,9 @@ class Studio {
     if (!File('$_dir/$reel-$format.mp4').existsSync()) unawaited(preview());
     return uri;
   }
+
+  /// Stops serving.
+  Future<void> close() async => _server?.close(force: true);
 
   /// Runs [job] after every job before it: one render at a time.
   Future<void> _serial(String name, Future<void> Function() job) {
@@ -587,7 +645,9 @@ class Studio {
     final q = req.uri.queryParameters;
     try {
       switch (path) {
-        case '/':
+        case '/' || '/editor':
+          _send(req, 'text/html; charset=utf-8', utf8.encode(editorPage));
+        case '/classic':
           _send(req, 'text/html; charset=utf-8', utf8.encode(studioPage));
         case '/api/brand':
           _sendJson(req, project.brand);
@@ -876,7 +936,14 @@ class Studio {
             'path': '${project.out}/stills/$name',
           });
         default:
-          if (path.startsWith('/files/')) {
+          if (path.startsWith('/api/n/')) {
+            try {
+              await _narration(req, path.substring(7), q);
+            } on FormatException catch (e) {
+              // A spec or a name that does not read: say what, as JSON.
+              _error(req, HttpStatus.unprocessableEntity, e.message);
+            }
+          } else if (path.startsWith('/files/')) {
             await _file(req, File('$_dir/${path.substring(7)}'));
           } else if (path.startsWith('/out/')) {
             await _file(req, File('${project.out}/${path.substring(5)}'));
@@ -902,6 +969,18 @@ class Studio {
       await req.response.close();
     }
   }
+
+  static const _types = {
+    'mp4': 'video/mp4',
+    'png': 'image/png',
+    'jpg': 'image/jpeg',
+    'wav': 'audio/wav',
+    'mp3': 'audio/mpeg',
+    'm4a': 'audio/mp4',
+    'srt': 'text/plain; charset=utf-8',
+    'vtt': 'text/vtt; charset=utf-8',
+    'txt': 'text/plain; charset=utf-8',
+  };
 
   /// A frame from a second into a finished video, made once per version of
   /// it.
@@ -980,6 +1059,405 @@ class Studio {
     return found;
   }
 
+  // ---- Narration: the editor's endpoints (`/api/n/*`) ----
+
+  /// Jobs the editor started (voicing, aligning), by id.
+  final Map<String, NarrationJob> _jobs = {};
+  var _jobCount = 0;
+
+  /// Voicing and aligning run one at a time: they write the same files.
+  Future<void> _voiceQueue = Future.value();
+
+  String _voiceDir(String reel) => '${project.reels}/voice/$reel';
+
+  /// The spec of [reel] and its script, or an answer saying why not.
+  ({Map<String, Object?> spec, NarrationScript script})? _narrated(
+    HttpRequest req,
+    String reel,
+  ) {
+    final spec = _json('$_specs/$reel.json');
+    if (spec == null) {
+      _error(req, HttpStatus.notFound, 'No reel called "$reel".');
+      return null;
+    }
+    final script = NarrationScript.fromSpec(spec);
+    if (script == null) {
+      _error(
+        req,
+        HttpStatus.badRequest,
+        '"$reel" is not narrated: it has no lines. Open it in the classic '
+        'studio.',
+      );
+      return null;
+    }
+    return (spec: spec, script: script);
+  }
+
+  /// The times the plan of [reel] is built on: `timing.json` when it still
+  /// fits the script; otherwise the estimate (or, for `timing: read`, the
+  /// reading pace), with [stale] set when a take no longer fits.
+  ({Timing timing, Timing? take, bool stale}) _timingOf(
+    String reel,
+    Map<String, Object?> spec,
+    NarrationScript script,
+  ) {
+    Timing? take;
+    final file = File('${_voiceDir(reel)}/timing.json');
+    if (file.existsSync()) {
+      try {
+        take = Timing.fromJson(
+          (jsonDecode(file.readAsStringSync()) as Map).cast<String, Object?>(),
+        );
+      } on Object {
+        take = null;
+      }
+    }
+    if (take != null && take.fits(script)) {
+      return (timing: take, take: take, stale: false);
+    }
+    final paced = script.timing == 'read'
+        ? readingTiming(script)
+        : estimateTiming(script);
+    return (timing: paced, take: take, stale: take != null);
+  }
+
+  /// The take of [reel]: `timing.json`'s audio when it is in the app's
+  /// folder, else `voice/<reel>/take.wav`.
+  File? _take(String reel) {
+    final timing = _json('${_voiceDir(reel)}/timing.json');
+    final audio = timing?['audio'];
+    if (audio is String && audio.isNotEmpty && !audio.contains('..')) {
+      final f = File(
+        audio.startsWith('/') ? audio : '${project.root.path}/$audio',
+      );
+      if (f.path.startsWith(project.root.path) && f.existsSync()) return f;
+    }
+    final f = File('${_voiceDir(reel)}/take.wav');
+    return f.existsSync() ? f : null;
+  }
+
+  /// When the preview of [reel] in [format] was rendered, and whether
+  /// anything it was made from (the spec, the timing, the take) changed
+  /// since.
+  Map<String, Object?> _previewState(String reel, String format) {
+    final video = File('$_dir/$reel-$format.mp4');
+    final inputs = [
+      File('$_specs/$reel.json'),
+      File('${_voiceDir(reel)}/timing.json'),
+      ?_take(reel),
+    ].where((f) => f.existsSync()).map((f) => f.lastModifiedSync());
+    final changed = inputs.isEmpty
+        ? null
+        : inputs.reduce((a, b) => a.isAfter(b) ? a : b);
+    final rendered = video.existsSync() ? video.lastModifiedSync() : null;
+    return {
+      'reel': reel,
+      'format': format,
+      'exists': rendered != null,
+      'url': rendered == null
+          ? null
+          : '/files/$reel-$format.mp4?v=${rendered.millisecondsSinceEpoch}',
+      'rendered': rendered?.toIso8601String(),
+      'changed': changed?.toIso8601String(),
+      'stale': rendered != null && changed != null && changed.isAfter(rendered),
+      'rendering': _job == 'Rendering the preview' && reel == this.reel,
+      'version': _version,
+    };
+  }
+
+  Future<Map<String, Object?>> _body(HttpRequest req) async {
+    final text = await utf8.decodeStream(req);
+    if (text.trim().isEmpty) return {};
+    return (jsonDecode(text) as Map).cast<String, Object?>();
+  }
+
+  /// Answers the editor's `/api/n/<what>` requests; see `docs/narration.md`.
+  Future<void> _narration(
+    HttpRequest req,
+    String what,
+    Map<String, String> q,
+  ) async {
+    switch (what) {
+      case 'plan' when req.method == 'GET':
+        final reel = _safe(q['reel']);
+        final n = _narrated(req, reel);
+        if (n == null) return;
+        final format = q['format'] ?? '${n.spec['format'] ?? project.format}';
+        final t = _timingOf(reel, n.spec, n.script);
+        final take = _take(reel);
+        final studio = {
+          'reel': reel,
+          'format': format,
+          'take': {
+            'exists': take != null,
+            'url': take == null
+                ? null
+                : '/api/n/audio?reel=$reel&v=${take.lastModifiedSync().millisecondsSinceEpoch}',
+            'source': t.take?.source,
+            'length': t.take?.length,
+            'stale': t.stale,
+          },
+          'preview': _previewState(reel, format),
+        };
+        try {
+          final plan = planner(n.spec, t.timing, format: format);
+          // Where the take starts on the video's clock: after any intro.
+          final lines = (plan['lines'] as List?) ?? const [];
+          final firstWord = lines.isEmpty
+              ? null
+              : ((lines.first as Map)['words'] as List?)?.firstOrNull;
+          final voiceAt = firstWord is Map && t.timing.words.isNotEmpty
+              ? (firstWord['s'] as num).toDouble() - t.timing.words.first.s
+              : 0.0;
+          if (t.stale) {
+            plan['timing'] = {
+              ...?(plan['timing'] as Map?)?.cast<String, Object?>(),
+              'stale': true,
+            };
+          }
+          _sendJson(req, {
+            ...plan,
+            'studio': {...studio, 'voiceAt': voiceAt},
+          });
+        } on UnimplementedError catch (e) {
+          _unimplemented(req, 'The narration plan', e, {
+            'studio': studio,
+            'timing': t.timing.toJson(),
+          });
+        }
+      case 'script' when req.method == 'POST':
+        final reel = _safe('${(await _body(req))['reel'] ?? q['reel']}');
+        final n = _narrated(req, reel);
+        if (n == null) return;
+        try {
+          final target = estimateTiming(n.script);
+          final text = voiceScript(n.script, target, title: reel);
+          final provider = '${n.script.voice['provider'] ?? 'elevenlabs'}';
+          final tts = ttsText(
+            n.script,
+            provider: provider == 'kokoro' ? 'elevenlabs' : provider,
+          );
+          final dir = Directory(_voiceDir(reel))..createSync(recursive: true);
+          File('${dir.path}/voice-script.txt').writeAsStringSync(text);
+          File('${dir.path}/tts.txt').writeAsStringSync(tts);
+          final timing = File('${dir.path}/timing.json');
+          // A real take's times are never replaced by an estimate.
+          if (!timing.existsSync()) {
+            timing.writeAsStringSync(
+              '${const JsonEncoder.withIndent('  ').convert(target.toJson())}\n',
+            );
+          }
+          _sendJson(req, {
+            'ok': true,
+            'script': text,
+            'tts': tts,
+            'files': [
+              for (final f in ['voice-script.txt', 'tts.txt', 'timing.json'])
+                'app_reels/voice/$reel/$f',
+            ],
+          });
+        } on UnimplementedError catch (e) {
+          _unimplemented(req, 'The voice script', e);
+        }
+      case 'voice' || 'align' when req.method == 'POST':
+        final body = await _body(req);
+        final reel = _safe('${body['reel'] ?? q['reel']}');
+        if (_narrated(req, reel) == null) return;
+        final line = (body['line'] as num?)?.toInt();
+        final options =
+            body['provider'] == null &&
+                body['voice'] == null &&
+                body['speed'] == null
+            ? null
+            : VoiceOptions(
+                provider: '${body['provider'] ?? 'kokoro'}',
+                voice: body['voice'] as String?,
+                speed: (body['speed'] as num?)?.toDouble() ?? 1,
+              );
+        final audio = body['audio'] as String?;
+        final job = _startJob(what, reel, (log) async {
+          if (what == 'voice') {
+            final r = await voicer(
+              project,
+              reel,
+              line: line,
+              options: options,
+              log: log,
+            );
+            return {'audio': r.audio, ..._timingSummary(r.timing)};
+          }
+          final t = await aligner(project, reel, audio: audio, log: log);
+          return _timingSummary(t);
+        }, line: line);
+        // A job that cannot run at all says so straight away.
+        await Future.any([
+          job.finished.future,
+          Future<void>.delayed(const Duration(milliseconds: 60)),
+        ]);
+        if (job.unimplemented) {
+          _error(req, HttpStatus.notImplemented, job.error!, {
+            'id': job.id,
+            'unimplemented': true,
+          });
+        } else {
+          _sendJson(req, {'ok': true, 'id': job.id, 'state': job.state});
+        }
+      case 'job' when req.method == 'GET':
+        final job = _jobs[q['id']];
+        if (job == null) {
+          _error(req, HttpStatus.notFound, 'No such job.');
+        } else {
+          _sendJson(req, job.toJson());
+        }
+      case 'audio' when req.method == 'GET':
+        final take = _take(_safe(q['reel']));
+        if (take == null) {
+          _error(req, HttpStatus.notFound, 'This reel has no take yet.');
+        } else {
+          await _file(req, take);
+        }
+      case 'peaks' when req.method == 'GET':
+        final take = _take(_safe(q['reel']));
+        if (take == null) {
+          _error(req, HttpStatus.notFound, 'This reel has no take yet.');
+          return;
+        }
+        final count = (int.tryParse(q['n'] ?? '') ?? 480).clamp(1, 4000);
+        final modified = take.lastModifiedSync();
+        final key = '${take.path}#$count';
+        final known = _peaks[key];
+        WavPeaks peaks;
+        if (known != null && known.$1 == modified) {
+          peaks = known.$2;
+        } else {
+          try {
+            peaks = wavPeaks(take.readAsBytesSync(), count: count);
+          } on FormatException catch (e) {
+            _error(req, HttpStatus.unsupportedMediaType, e.message);
+            return;
+          }
+          _peaks[key] = (modified, peaks);
+        }
+        _sendJson(req, peaks.toJson());
+      case 'preview' when req.method == 'GET':
+        _sendJson(req, _previewState(_safe(q['reel']), q['format'] ?? format));
+      case 'preview' when req.method == 'POST':
+        final body = await _body(req);
+        final r = _safe('${body['reel'] ?? q['reel']}');
+        final f = '${body['format'] ?? q['format'] ?? format}';
+        if (!_formats.contains(f)) {
+          _error(req, HttpStatus.badRequest, 'No format "$f".');
+          return;
+        }
+        reel = r;
+        format = f;
+        _version++;
+        unawaited(preview());
+        _sendJson(req, {
+          'ok': true,
+          'queued': true,
+          'url': '/files/$r-$f.mp4',
+          ..._previewState(r, f),
+        });
+      case 'outputs' when req.method == 'GET':
+        final reel = _safe(q['reel']);
+        final dir = Directory(project.out);
+        final files = dir.existsSync()
+            ? (dir.listSync().whereType<File>().where((f) {
+                final n = f.uri.pathSegments.last;
+                return n.startsWith('$reel-') &&
+                    !n.contains('.silent.') &&
+                    RegExp(r'\.(mp4|srt|vtt)$').hasMatch(n);
+              }).toList()..sort((a, b) => a.path.compareTo(b.path)))
+            : <File>[];
+        _sendJson(req, [
+          for (final f in files)
+            {
+              'file': f.uri.pathSegments.last,
+              'url': '/out/${f.uri.pathSegments.last}',
+              'bytes': f.lengthSync(),
+              'modified': f.lastModifiedSync().toIso8601String(),
+            },
+        ]);
+      default:
+        _error(req, HttpStatus.notFound, 'No such endpoint: /api/n/$what');
+    }
+  }
+
+  final Map<String, (DateTime, WavPeaks)> _peaks = {};
+
+  Map<String, Object?> _timingSummary(Timing t) => {
+    'source': t.source,
+    'length': t.length,
+    'matched': t.matched,
+    'total': t.words.length,
+  };
+
+  /// Starts [work] as a job, after any voicing or aligning before it.
+  NarrationJob _startJob(
+    String kind,
+    String reel,
+    Future<Map<String, Object?>> Function(void Function(String) log) work, {
+    int? line,
+  }) {
+    final job = NarrationJob(
+      'j${++_jobCount}-${DateTime.now().millisecondsSinceEpoch}',
+      kind,
+      reel,
+      line: line,
+    );
+    _jobs[job.id] = job;
+    // Old finished jobs go; the last fifty are kept.
+    if (_jobs.length > 50) _jobs.remove(_jobs.keys.first);
+    final run = _voiceQueue.then((_) async {
+      job.state = 'running';
+      job.startedAt = DateTime.now();
+      try {
+        job.result = await work(job.add);
+        job.state = 'done';
+        _version++;
+      } on UnimplementedError catch (e) {
+        job
+          ..state = 'failed'
+          ..unimplemented = true
+          ..error =
+              '${kind == 'voice' ? 'Voicing' : 'Aligning'} is not built yet: '
+              '${e.message ?? e}';
+      } on Object catch (e) {
+        job
+          ..state = 'failed'
+          ..error = e is CliError ? e.message : '$e';
+      } finally {
+        job.endedAt = DateTime.now();
+        if (!job.finished.isCompleted) job.finished.complete();
+      }
+    });
+    _voiceQueue = run.catchError((Object _) {});
+    return job;
+  }
+
+  void _unimplemented(
+    HttpRequest req,
+    String what,
+    UnimplementedError e, [
+    Map<String, Object?> extra = const {},
+  ]) => _error(
+    req,
+    HttpStatus.notImplemented,
+    '$what is not built yet: ${e.message ?? e}',
+    {'unimplemented': true, ...extra},
+  );
+
+  void _error(
+    HttpRequest req,
+    int status,
+    String message, [
+    Map<String, Object?> extra = const {},
+  ]) {
+    req.response.statusCode = status;
+    _sendJson(req, {'ok': false, 'error': message, ...extra});
+  }
+
   /// A name safe to use as a file name.
   static String _safe(String? name) {
     final n = (name ?? '').trim();
@@ -1011,13 +1489,7 @@ class Studio {
       return;
     }
     final length = file.lengthSync();
-    final type = file.path.endsWith('.mp4')
-        ? 'video/mp4'
-        : file.path.endsWith('.png')
-        ? 'image/png'
-        : file.path.endsWith('.jpg')
-        ? 'image/jpeg'
-        : 'application/json';
+    final type = _types[file.path.split('.').last] ?? 'application/json';
     res.headers
       ..set(HttpHeaders.contentTypeHeader, type)
       ..set(HttpHeaders.acceptRangesHeader, 'bytes')
@@ -1073,4 +1545,170 @@ void mergeInventory(
   file.writeAsStringSync(
     '${const JsonEncoder.withIndent('  ').convert({'taken': DateTime.now().toIso8601String(), 'items': list})}\n',
   );
+}
+
+/// A job the editor started: voicing a reel or a line, or aligning a
+/// recording. `GET /api/n/job?id=` reports it.
+class NarrationJob {
+  /// Its id.
+  final String id;
+
+  /// `voice` or `align`.
+  final String kind;
+
+  /// The reel it works on.
+  final String reel;
+
+  /// For voicing one line again: which.
+  final int? line;
+
+  /// `queued`, `running`, `done` or `failed`.
+  String state = 'queued';
+
+  /// What it has said so far, newest last.
+  final List<String> log = [];
+
+  /// What it made, when done.
+  Map<String, Object?>? result;
+
+  /// What went wrong, when failed.
+  String? error;
+
+  /// Whether it failed because the work it calls is not built yet.
+  bool unimplemented = false;
+
+  /// When it was asked for, started and ended.
+  final DateTime queuedAt = DateTime.now();
+
+  /// When it started running.
+  DateTime? startedAt;
+
+  /// When it ended.
+  DateTime? endedAt;
+
+  /// Completes when it ends, either way.
+  final Completer<void> finished = Completer<void>();
+
+  /// A job.
+  NarrationJob(this.id, this.kind, this.reel, {this.line});
+
+  /// Adds [message] to the log (the last two hundred lines are kept).
+  void add(String message) {
+    log.add(message);
+    if (log.length > 200) log.removeAt(0);
+  }
+
+  /// As `GET /api/n/job` answers.
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'kind': kind,
+    'reel': reel,
+    'line': ?line,
+    'state': state,
+    'log': log,
+    'result': ?result,
+    'error': ?error,
+    if (unimplemented) 'unimplemented': true,
+    'queued': queuedAt.toIso8601String(),
+    'started': startedAt?.toIso8601String(),
+    'ended': endedAt?.toIso8601String(),
+  };
+}
+
+/// A take's waveform: the loudest sample in each of [peaks]' stretches of
+/// the audio, 0 (silence) to 1 (full scale), and how long it runs.
+class WavPeaks {
+  /// One value per stretch, 0 to 1.
+  final List<double> peaks;
+
+  /// How long the audio runs, in seconds.
+  final double length;
+
+  /// Samples a second.
+  final int sampleRate;
+
+  /// Peaks.
+  const WavPeaks(this.peaks, this.length, this.sampleRate);
+
+  /// As `GET /api/n/peaks` answers.
+  Map<String, Object?> toJson() => {
+    'length': (length * 1000).roundToDouble() / 1000,
+    'sampleRate': sampleRate,
+    'peaks': [for (final p in peaks) (p * 1000).roundToDouble() / 1000],
+  };
+}
+
+/// The waveform of a WAV file's [bytes], in [count] peaks: PCM at 16, 24 or
+/// 32 bits, or 32-bit float, any number of channels (the loudest channel
+/// counts). Pure Dart, so the studio needs no audio tools for it. Throws a
+/// [FormatException] for anything else.
+WavPeaks wavPeaks(List<int> bytes, {int count = 480}) {
+  final data = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
+  final view = ByteData.sublistView(data);
+  String tag(int at) => String.fromCharCodes(data.sublist(at, at + 4));
+  if (data.length < 12 || tag(0) != 'RIFF' || tag(8) != 'WAVE') {
+    throw const FormatException('Not a WAV file.');
+  }
+  int? format, channels, rate, bits;
+  int? start, size;
+  var at = 12;
+  while (at + 8 <= data.length) {
+    final id = tag(at), len = view.getUint32(at + 4, Endian.little);
+    final body = at + 8;
+    if (id == 'fmt ' && body + 16 <= data.length) {
+      format = view.getUint16(body, Endian.little);
+      channels = view.getUint16(body + 2, Endian.little);
+      rate = view.getUint32(body + 4, Endian.little);
+      bits = view.getUint16(body + 14, Endian.little);
+      // WAVE_FORMAT_EXTENSIBLE keeps the real format in its sub-format.
+      if (format == 0xFFFE && body + 26 <= data.length) {
+        format = view.getUint16(body + 24, Endian.little);
+      }
+    } else if (id == 'data') {
+      start = body;
+      // A streamed file may give no length, or too long a one.
+      size = len == 0 || body + len > data.length ? data.length - body : len;
+      break;
+    }
+    at = body + len + (len.isOdd ? 1 : 0);
+  }
+  if (format == null || start == null || size == null) {
+    throw const FormatException('The WAV file has no format or no data.');
+  }
+  final pcm = format == 1 && (bits == 16 || bits == 24 || bits == 32);
+  final float = format == 3 && bits == 32;
+  if (!pcm && !float || channels == null || channels < 1 || rate == null) {
+    throw FormatException(
+      'Only PCM (16, 24 or 32 bits) or 32-bit float WAV is read; this is '
+      'format $format at $bits bits.',
+    );
+  }
+  final width = bits! ~/ 8, frame = width * channels;
+  final frames = size ~/ frame;
+  double sample(int i) => switch (bits) {
+    16 => view.getInt16(i, Endian.little) / 32768,
+    24 =>
+      ((data[i] | data[i + 1] << 8 | data[i + 2] << 16) << 8).toSigned(32) /
+          2147483648,
+    _ =>
+      float
+          ? view.getFloat32(i, Endian.little)
+          : view.getInt32(i, Endian.little) / 2147483648,
+  };
+  final out = List<double>.filled(count, 0);
+  if (frames > 0) {
+    for (var b = 0; b < count; b++) {
+      final from = frames * b ~/ count, to = frames * (b + 1) ~/ count;
+      var peak = 0.0;
+      for (var f = from; f < to; f++) {
+        final base = start + f * frame;
+        for (var c = 0; c < channels; c++) {
+          final v = sample(base + c * width).abs();
+          if (v > peak) peak = v;
+        }
+      }
+      out[b] = peak > 1 ? 1 : peak;
+    }
+  }
+  return WavPeaks(out, frames / rate, rate);
 }
