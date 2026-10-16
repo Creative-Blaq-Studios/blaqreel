@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:blaq_reel/cli/cli.dart';
+import 'package:blaq_reel/cli/editor_page.dart';
 import 'package:blaq_reel/cli/files.dart';
 import 'package:blaq_reel/cli/project.dart';
 import 'package:blaq_reel/cli/studio.dart';
@@ -231,6 +232,19 @@ void main() {
       );
       expect(await runCli(['render', 'promo', '--loop-fps', '999']), 64);
       expect(await runCli(['render', 'promo', '--loop-width', 'wide']), 64);
+    });
+  });
+
+  group('the editor\'s render dialog', () {
+    test('Given the page, then it has a box for each and sends what they '
+        'say with the render', () {
+      for (final id in ['dChap', 'dThumb', 'dLoop', 'dFrom', 'dTo']) {
+        expect(editorPage, contains('id="$id"'), reason: id);
+      }
+      expect(editorPage, contains('&chapters=\${'));
+      expect(editorPage, contains('&thumbnail=\${'));
+      expect(editorPage, contains("'off'"));
+      expect(editorPage, contains('/api/final?reel='));
     });
   });
 
