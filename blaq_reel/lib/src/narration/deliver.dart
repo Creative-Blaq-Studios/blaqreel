@@ -288,6 +288,11 @@ const loopMinLength = 1.0;
 /// jump, in seconds.
 const loopCrossfade = 0.3;
 
+/// A GIF larger than this, in bytes, is reported as too big: a loop of five
+/// seconds at 800 pixels comes out far under it, and a busier or longer one
+/// can pass it.
+const loopGifBudget = 8 * 1024 * 1024;
+
 /// A stretch of a video, in seconds, to cut as a loop.
 class LoopSpan {
   /// Where it starts.

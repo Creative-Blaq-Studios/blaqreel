@@ -202,6 +202,25 @@ void main() {
       expect(mp4.single['r_frame_rate'], '$fps/1');
     }, skip: !_installed);
 
+    test('Given frames of an odd size, when encoded, then the MP4 is padded to '
+        'an even one', () async {
+      final odd = Directory('${dir.path}/odd')..createSync();
+      _ffmpeg([
+        '-f', 'lavfi', '-i', 'testsrc=s=95x63:d=1:r=$fps', //
+        '-start_number', '0',
+        '${odd.path}/%04d.png',
+      ]);
+      final files = await encodeLoop(
+        odd.path,
+        fps: fps,
+        webp: '${dir.path}/odd.webp',
+        gif: '${dir.path}/odd.gif',
+        mp4: '${dir.path}/odd.mp4',
+      );
+      final s = _streams(_probe(files.mp4)).single;
+      expect((s['width'], s['height']), (96, 64));
+    }, skip: !_installed);
+
     test(
       'Given an animated WebP encoder, when encoded, then the WebP has the '
       'frames too; given none, then it says so and the others are made',

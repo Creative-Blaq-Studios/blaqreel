@@ -1,0 +1,399 @@
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart' show debugPrintSynchronously;
+import 'package:flutter/painting.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'format.dart';
+import 'narration/deliver.dart';
+import 'narration/deliver_ffmpeg.dart';
+import 'narration/model.dart';
+import 'narration/narrated.dart';
+import 'narration/plan.dart';
+import 'packs/brand.dart';
+import 'reel.dart';
+import 'render.dart';
+import 'scene.dart';
+import 'time.dart';
+
+/// The poster image and the loop, drawn by the engine: a still is sharper
+/// than a frame taken out of the compressed video, and a loop drawn here has
+/// the reel's own frames, not a re-encoded copy.
+///
+/// Each is drawn on a renderer that has just been mounted. A reel can press
+/// real buttons as it plays, so a renderer that has played, or been moved to
+/// another time, is not where a fresh one is.
+extension ReelDelivery on ReelRenderer {
+  /// Moves the reel to [video] on the video's clock the way a render does,
+  /// a tenth of a second at a time, so every real press has been made and
+  /// the app's own animations have run by the time it is there.
+  Future<void> walkTo(Duration video) async {
+    const stride = Duration(milliseconds: 100);
+    var at = Duration.zero;
+    while (video - at > stride) {
+      final next = at + stride;
+      await seek(
+        reel.atVideo(next),
+        step: reel.atVideo(next) - reel.atVideo(at),
+      );
+      at = next;
+    }
+    await seek(
+      reel.atVideo(video),
+      step: reel.atVideo(video) - reel.atVideo(at),
+    );
+  }
+
+  /// Draws the frame at [at] seconds into the video and saves it as a JPEG
+  /// at [jpg]: 1280x720 for a wide format, the format's own size for the
+  /// others. With [title], it is set large over the frame in the brand's
+  /// type, on a soft dark scrim so it reads when the image is small.
+  Future<void> thumbnail(
+    String jpg, {
+    required double at,
+    String? title,
+    Brand? brand,
+  }) async {
+    final pixels = reel.format.pixels;
+    final (w, h) = thumbnailSize(pixels.width.round(), pixels.height.round());
+    await walkTo(at.s);
+    final image = await capture(scale: w / pixels.width);
+    final dir = Directory.systemTemp.createTempSync('blaq_reel_poster');
+    try {
+      await tester.runAsync(() async {
+        final shown = title == null
+            ? image
+            : await _titled(image, title, brand);
+        final png = await shown.toByteData(format: ui.ImageByteFormat.png);
+        shown.dispose();
+        if (!identical(shown, image)) image.dispose();
+        final file = File('${dir.path}/poster.png')
+          ..writeAsBytesSync(png!.buffer.asUint8List());
+        File(jpg).parent.createSync(recursive: true);
+        await pngToJpeg(file.path, jpg, width: w, height: h, ffmpeg: ffmpeg);
+      });
+    } finally {
+      dir.deleteSync(recursive: true);
+    }
+  }
+
+  /// Draws [span] of the video as a loop of [width] pixels on the long side
+  /// at [fps] frames a second, the last 0.3 s blended into the first so it
+  /// does not jump, and writes it as an animated WebP, a GIF and a silent
+  /// MP4 ([LoopFiles]).
+  Future<LoopFiles> loop(
+    LoopSpan span, {
+    required String webp,
+    required String gif,
+    required String mp4,
+    int width = DeliverOptions.defaultLoopWidth,
+    int fps = DeliverOptions.defaultLoopFps,
+  }) async {
+    final frames = LoopFrames.of(span, fps);
+    final pixels = reel.format.pixels;
+    final (w, _) = loopSize(pixels.width.round(), pixels.height.round(), width);
+    final dir = Directory.systemTemp.createTempSync('blaq_reel_loop');
+    final heads = <ui.Image?>[];
+    String name(int slot) => '${dir.path}/${'$slot'.padLeft(4, '0')}.png';
+    try {
+      Duration at(int k) => frames.timeOf(k).s;
+      await walkTo(at(0));
+      for (var k = 0; k < frames.total; k++) {
+        if (k > 0) {
+          await seek(
+            reel.atVideo(at(k)),
+            step: reel.atVideo(at(k)) - reel.atVideo(at(k - 1)),
+          );
+        }
+        final image = await capture(scale: w / pixels.width);
+        await tester.runAsync(() async {
+          if (k < frames.fade) {
+            // Kept for the end of the loop to be blended into.
+            heads.add(image);
+            return;
+          }
+          var shown = image;
+          if (k >= frames.length) {
+            final j = frames.slot(k);
+            shown = await _blend(heads[j]!, image, frames.headWeight(j));
+            heads[j]!.dispose();
+            heads[j] = null;
+            image.dispose();
+          }
+          final png = await shown.toByteData(format: ui.ImageByteFormat.png);
+          shown.dispose();
+          File(
+            name(frames.slot(k)),
+          ).writeAsBytesSync(png!.buffer.asUint8List());
+        });
+        if (k % (fps * 2) == 0) {
+          debugPrintSynchronously(
+            'blaq_reel: ${reel.name} loop frame ${k + 1} of ${frames.total}',
+          );
+        }
+      }
+      File(webp).parent.createSync(recursive: true);
+      return (await tester.runAsync(
+        () => encodeLoop(
+          dir.path,
+          fps: fps,
+          webp: webp,
+          gif: gif,
+          mp4: mp4,
+          ffmpeg: ffmpeg,
+        ),
+      ))!;
+    } finally {
+      for (final h in heads) {
+        h?.dispose();
+      }
+      dir.deleteSync(recursive: true);
+    }
+  }
+}
+
+/// [tail] with [head] over it at [headWeight] (0 to 1).
+Future<ui.Image> _blend(ui.Image head, ui.Image tail, double headWeight) {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)..drawImage(tail, Offset.zero, Paint());
+  if (headWeight > 0) {
+    canvas.drawImage(
+      head,
+      Offset.zero,
+      Paint()..color = Color.fromRGBO(255, 255, 255, headWeight),
+    );
+  }
+  return recorder.endRecording().toImage(tail.width, tail.height);
+}
+
+/// [base] with [title] set large at its foot, in the brand's display face
+/// and paper colour, over a scrim of the brand's ink that fades up from the
+/// bottom edge. The title shrinks until it fits in three rows.
+Future<ui.Image> _titled(ui.Image base, String title, Brand? brand) {
+  final w = base.width.toDouble(), h = base.height.toDouble();
+  final short = math.min(w, h);
+  final ink = brand?.ink ?? const Color(0xFF0B0B10);
+  final paper = brand?.paper ?? const Color(0xFFFFFFFF);
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)..drawImage(base, Offset.zero, Paint());
+
+  // Dark enough behind the type that whatever the frame says there (the
+  // reel's own words, say) only ghosts through, and gone before the top.
+  final top = h * 0.3;
+  canvas.drawRect(
+    Rect.fromLTWH(0, top, w, h - top),
+    Paint()
+      ..shader = ui.Gradient.linear(
+        Offset(0, top),
+        Offset(0, h),
+        [
+          for (final a in const [0.0, 0.35, 0.8, 0.9, 0.94])
+            ink.withValues(alpha: a),
+        ],
+        const [0, 0.3, 0.55, 0.7, 1],
+      ),
+  );
+
+  TextPainter set(double size) => TextPainter(
+    text: TextSpan(
+      text: title,
+      style:
+          brand?.words(size, paper) ??
+          TextStyle(
+            fontSize: size,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -size * 0.03,
+            height: 1.02,
+            color: paper,
+          ),
+    ),
+    textDirection: TextDirection.ltr,
+    maxLines: 3,
+    ellipsis: '…',
+  )..layout(maxWidth: w * 0.88);
+
+  var size = short * 0.13;
+  var painter = set(size);
+  while ((painter.didExceedMaxLines || painter.height > h * 0.4) &&
+      size > short * 0.05) {
+    size *= 0.92;
+    painter = set(size);
+  }
+  final left = w * 0.06;
+  final y = h - h * 0.08 - painter.height;
+  painter.paint(canvas, Offset(left, y));
+  if (brand != null) {
+    canvas.drawRect(
+      Rect.fromLTWH(left, y - short * 0.04, short * 0.11, short * 0.014),
+      Paint()..color = brand.accent,
+    );
+  }
+  return recorder.endRecording().toImage(base.width, base.height);
+}
+
+String _size(int bytes) => bytes < 1024 * 1024
+    ? '${(bytes / 1024).toStringAsFixed(0)} KB'
+    : '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB';
+
+/// Makes beside the final video at [video] what [options] ask for, and says
+/// what it made, or why it did not, in lines starting `blaq_reel:`.
+///
+/// - **Chapters**, for a narrated reel: `<stem>.chapters.txt` in YouTube's
+///   format when YouTube would show them, and the same chapters written into
+///   the MP4 for players, when there are at least two.
+/// - **The poster image**, `<stem>.jpg`, from the spec's `thumbnail`.
+/// - **The loop**, `<stem>-loop.webp`, `.gif` and `.mp4`, from the spec's
+///   `loop` or the options'.
+///
+/// [reel] builds the reel afresh: the poster image and the loop each need a
+/// renderer of their own that has not played. [spec] is the reel's spec, if
+/// it has one. A failure here is reported, not thrown: the video is made.
+Future<void> deliverBeside(
+  WidgetTester tester,
+  String video, {
+  required Reel Function() reel,
+  required ReelHost host,
+  required ReelConfig config,
+  required DeliverOptions options,
+  Map<String, Object?>? spec,
+}) async {
+  final built = reel();
+  final name = built.name;
+  final length = secondsOf(built.playedLength);
+  void say(String line) => debugPrintSynchronously('blaq_reel: $name $line');
+
+  Map<String, Object?>? plan;
+  try {
+    if (spec != null && NarrationScript.fromSpec(spec) != null) {
+      plan = narrationPlan(
+        spec,
+        loadTiming(name),
+        format: built.format.name,
+        name: name,
+      );
+    }
+  } on FormatException catch (e) {
+    say('chapters and poster image: the script does not read: ${e.message}');
+  }
+  Brand? brand;
+  try {
+    brand = Brand.from(config);
+  } on ArgumentError {
+    // No brand colours or faces in reel.yaml: the title is set plain.
+  }
+  Future<ReelRenderer> fresh() async {
+    final r = ReelRenderer(
+      tester,
+      reel(),
+      host: host,
+      ffmpeg: config.ffmpeg,
+      sfxDir: config.sound,
+    );
+    await r.mount();
+    return r;
+  }
+
+  // ── Chapters ─────────────────────────────────────────────────────────
+  if (options.chapters && plan != null) {
+    try {
+      final chapters = chaptersOf(plan, length: length);
+      final problem = youtubeChaptersProblem(chapters, length);
+      final txt = File(chaptersPath(video));
+      if (problem == null) {
+        txt.writeAsStringSync(chaptersText(chapters));
+        say('chapters → ${txt.path} (${chapters.length})');
+      } else {
+        // An older render's list would be wrong for this video.
+        if (txt.existsSync()) txt.deleteSync();
+        say('no chapters file: $problem');
+      }
+      if (chapters.length >= 2) {
+        await tester.runAsync(
+          () => embedChapters(video, chapters, length, ffmpeg: config.ffmpeg),
+        );
+        say('chapters also in the MP4 (${chapters.length})');
+      } else {
+        say('chapters not put in the MP4: it needs at least two');
+      }
+    } on Object catch (e) {
+      say('chapters failed: $e');
+    }
+  }
+
+  // ── The poster image ─────────────────────────────────────────────────
+  if (options.thumbnail) {
+    try {
+      final pick = pickThumbnail(
+        spec?['thumbnail'],
+        plan: plan,
+        length: length,
+      );
+      if (pick != null) {
+        final r = await fresh();
+        try {
+          await r.thumbnail(
+            thumbnailPath(video),
+            at: pick.at,
+            title: pick.title,
+            brand: brand,
+          );
+        } finally {
+          await r.close();
+        }
+        say(
+          'poster image (${pick.how}) → ${thumbnailPath(video)} '
+          '(${_size(File(thumbnailPath(video)).lengthSync())})',
+        );
+      }
+    } on FormatException catch (e) {
+      say('no poster image: ${e.message}');
+    } on Object catch (e) {
+      say('poster image failed: $e');
+    }
+  }
+
+  // ── The loop ─────────────────────────────────────────────────────────
+  try {
+    options.validate(length: length);
+    final asked = options.loop == 'off' ? null : options.loop ?? spec?['loop'];
+    if (asked != null && asked != false) {
+      final span = parseLoopSpan(asked, length: length);
+      final r = await fresh();
+      LoopFiles files;
+      try {
+        files = await r.loop(
+          span,
+          webp: loopPath(video, 'webp'),
+          gif: loopPath(video, 'gif'),
+          mp4: loopPath(video, 'mp4'),
+          width: options.loopWidth,
+          fps: options.loopFps,
+        );
+      } finally {
+        await r.close();
+      }
+      for (final f in files.all) {
+        say(
+          'loop (${span.from}-${span.to} s) → $f (${_size(File(f).lengthSync())})',
+        );
+      }
+      for (final note in files.notes) {
+        say('loop: $note');
+      }
+      final gif = File(files.gif).lengthSync();
+      if (gif > loopGifBudget) {
+        say(
+          'loop: the GIF is ${_size(gif)}, which is heavy for a GIF; the WebP '
+          'and the MP4 are far smaller, and a smaller --loop-width or '
+          '--loop-fps makes the GIF smaller',
+        );
+      }
+    }
+  } on FormatException catch (e) {
+    say('no loop: ${e.message}');
+  } on Object catch (e) {
+    say('loop failed: $e');
+  }
+}

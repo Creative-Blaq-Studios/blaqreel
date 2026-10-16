@@ -195,21 +195,34 @@ Future<LoopFiles> encodeLoop(
   await runTool(ffmpeg, [
     ...quiet,
     ...input,
-    '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', //
-    '-c:v', 'libx264',
-    '-preset', 'slow',
-    '-crf', '18',
-    '-profile:v', 'high',
-    '-colorspace', 'bt709',
-    '-color_primaries', 'bt709',
-    '-color_trc', 'bt709',
-    '-color_range', 'tv',
-    '-movflags', '+faststart',
+    '-vf',
+    'pad=ceil(iw/2)*2:ceil(ih/2)*2,scale=out_color_matrix=bt709:out_range=tv,'
+        'format=yuv420p',
+    '-c:v',
+    'libx264',
+    '-preset',
+    'slow',
+    '-crf',
+    '18',
+    '-profile:v',
+    'high',
+    '-colorspace',
+    'bt709',
+    '-color_primaries',
+    'bt709',
+    '-color_trc',
+    'bt709',
+    '-color_range',
+    'tv',
+    '-movflags',
+    '+faststart',
     '-an',
     mp4,
   ]);
 
-  // GIF: a palette from all the frames, then the frames drawn with it.
+  // GIF: a palette from all the frames, then the frames drawn with it. An
+  // ordered (bayer) dither: it does not shimmer from frame to frame as an
+  // error-spreading one does, and it is a third the size on a soft ground.
   final palette = '$frames/palette.png';
   await runTool(ffmpeg, [
     ...quiet,
