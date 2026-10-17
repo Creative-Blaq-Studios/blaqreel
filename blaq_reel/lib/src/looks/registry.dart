@@ -11,6 +11,7 @@ import 'kinetic.dart';
 import 'look.dart';
 import 'macro.dart';
 import 'neon.dart';
+import 'orbit.dart';
 import 'story.dart';
 import 'tunnel.dart';
 
@@ -29,6 +30,7 @@ const Map<String, LookBuilder> lookRegistry = {
   'neon': neonLook,
   'data': dataLook,
   'tunnel': tunnelLook,
+  'orbit': orbitLook,
 };
 
 /// The look [id] for [brand] in [ctx]; an unknown id fails, naming the

@@ -24,6 +24,7 @@ export 'src/looks/kinetic.dart';
 export 'src/looks/look.dart';
 export 'src/looks/macro.dart';
 export 'src/looks/neon.dart';
+export 'src/looks/orbit.dart';
 export 'src/looks/registry.dart';
 export 'src/looks/story.dart';
 export 'src/looks/tunnel.dart';

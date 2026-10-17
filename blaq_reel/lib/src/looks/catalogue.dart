@@ -360,6 +360,21 @@ const lookCatalogue = <LookInfo>[
     ),
     moves: LookMoves(focus: FocusMove.brackets, transition: TransitionMove.fly),
   ),
+  LookInfo(
+    id: 'orbit',
+    name: 'Orbit Rings',
+    about:
+        'Cards fanned beside a dark phone, glowing rings orbiting it, a coin '
+        'or two: a money-app hero shot.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'radial-gradient(circle at 65% 50%,#4A3B14,#08080B 65%)',
+      ink: '#F5ECD9',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'glow',
+    ),
+  ),
 ];
 
 /// The entry for [id], or null when there is no such look.
