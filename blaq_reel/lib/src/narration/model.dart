@@ -44,6 +44,10 @@ enum ActionKind {
   /// A rendered 3D hero clip plays from the anchor for its length, full
   /// frame or in a box, in front of the reel or behind it.
   hero,
+
+  /// A recording of the real app (a device clip) plays inside the phone's
+  /// screen from the anchor: what widgets can't draw, such as a share sheet.
+  clip,
 }
 
 /// How a line's words arrive as they are said: `spoken` (faint words light),
@@ -182,6 +186,23 @@ class NarrationAction {
   /// and, once the clip is found, its `frames`, `fps` and `length`.
   static const heroKeys = ['scene', 'box', 'behind', 'frames', 'fps', 'length'];
 
+  /// The settings a device clip keeps: its `flow` (or a `file` recorded by
+  /// hand), `fit` (`screen` or `frame`), `speed` (`fit` or a rate), `from`
+  /// and `to` (seconds into the clip) and `hold`, and, once the clip is
+  /// found, its `frames`, `fps` and `length`.
+  static const clipKeys = [
+    'flow',
+    'file',
+    'fit',
+    'speed',
+    'from',
+    'to',
+    'hold',
+    'frames',
+    'fps',
+    'length',
+  ];
+
   /// Reads one entry of an anchor's `do` map: `"tap": [0.64, 0.95]`,
   /// `"tap": {"type": "MicButton", "press": true}`, `"type": "R760"`,
   /// `"type": {"text": "R760", "into": [0.04, 0.09, 0.91, 0.1]}`,
@@ -193,7 +214,8 @@ class NarrationAction {
   /// `"tip": false` (no tip, where the look would add one),
   /// `"go": {"screen": "say", "via": "morph"}`,
   /// `"orbit": {"items": ["Cash", "Card"], "lines": true, "around": "phone"}`,
-  /// `"hero": "orbit"`, `"hero": {"scene": "orbit", "box": "full"}`.
+  /// `"hero": "orbit"`, `"hero": {"scene": "orbit", "box": "full"}`,
+  /// `"clip": "share"`, `"clip": {"flow": "share", "speed": "fit"}`.
   factory NarrationAction.fromJson(String kind, Object? v) {
     final k = ActionKind.values.firstWhere(
       (x) => x.name == kind,
@@ -284,6 +306,15 @@ class NarrationAction {
               if (m[key] != null) key: m[key],
           },
         );
+      case ActionKind.clip:
+        return NarrationAction(
+          k,
+          options: {
+            if (v is String) 'flow': v,
+            for (final key in clipKeys)
+              if (m[key] != null) key: m[key],
+          },
+        );
       case ActionKind.pill:
         if (v is String) return NarrationAction(k, text: v);
         return NarrationAction(
@@ -335,6 +366,8 @@ class NarrationAction {
     },
     ActionKind.hero =>
       options.keys.every((k) => k == 'scene') ? options['scene'] : options,
+    ActionKind.clip =>
+      options.keys.every((k) => k == 'flow') ? options['flow'] : options,
     ActionKind.pill =>
       box == null && part == null && options.isEmpty
           ? text

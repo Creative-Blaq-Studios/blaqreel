@@ -1780,6 +1780,8 @@ class ReelStageState extends State<ReelStage> {
                       height: device.padding.top,
                       child: layer.statusBar!,
                     ),
+                  // Recordings of the real app, over it and its status bar.
+                  for (final clip in layer.clips) ?clip.drawn(t),
                   for (var k = 0; k < layer.lifts.length; k++)
                     if (_lifted[(i, j, k)] case final lifted?) ...[
                       if (layer.lifts[k].hole != null)

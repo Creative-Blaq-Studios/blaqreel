@@ -697,6 +697,7 @@ const KINDS = {
   go: ['Go to screen', 'The next screen arrives'],
   scroll: ['Scroll', "The screen's list scrolls"],
   hero: ['3D hero clip', 'A rendered hero clip plays from the word'],
+  clip: ['Device clip', 'A recording of the real app plays in the phone from the word'],
 };
 const ARCS = [['walkthrough', 'Walkthrough'], ['tutorial', 'Tutorial'], ['explainer', 'Explainer'], ['feature', 'Feature drop'], ['launch', 'Launch film']];
 const TIMINGS = [['voice', 'Voice-led'], ['audio', 'Your audio'], ['read', 'No voice'], ['music', 'Music-led']];
@@ -1473,7 +1474,7 @@ function defaultFor(kind, a) {
   const box = old && old.length === 4 ? old : [0.05, 0.4, 0.9, 0.08];
   const here = a ? (scenesList()[sceneIndexAt(a.t + .01)] || {}).screen : null;
   const ids = ((S.catalogue && S.catalogue.screens) || []).map((x) => x.id).concat(scenesList().map((x) => x.screen));
-  return { tap: centre, focus: box, lift: box, type: { text: a ? a.anchor : '', into: old && old.length === 4 ? old : [0.05, 0.1, 0.9, 0.1] }, go: ids.find((x) => x && x !== here && x !== 'end') || 'end', scroll: 240, hero: ((S.heroes && S.heroes.scenes[0]) || { name: 'orbit' }).name }[kind];
+  return { tap: centre, focus: box, lift: box, type: { text: a ? a.anchor : '', into: old && old.length === 4 ? old : [0.05, 0.1, 0.9, 0.1] }, go: ids.find((x) => x && x !== here && x !== 'end') || 'end', scroll: 240, hero: ((S.heroes && S.heroes.scenes[0]) || { name: 'orbit' }).name, clip: ((S.clips && S.clips.clips[0]) || { name: 'share' }).name }[kind];
 }
 function setActionKind(a, kind) {
   if (kind === a.kind) return;
@@ -1927,7 +1928,9 @@ function drawLib() {
       <a class="lib-cta" href="/classic#build-${encodeURIComponent(S.reel || '')}" style="text-decoration:none">${ICON.plus}Add media in the classic studio</a>
       <div class="sec-t">3D hero clips</div><div id="heroList"><p class="note">${FIX ? 'Hero scenes are listed in the studio.' : 'Reading app_reels/hero/…'}</p></div>
       <p class="note">Rendered in Chrome from <span class="mono">app_reels/hero/</span>; a draft takes seconds. Place one with <span class="mono">"open": {"hero": …}</span> or the <b>3D hero clip</b> action on a word.</p>`;
-    if (!FIX) loadHeroes();
+    B.innerHTML += `<div class="sec-t">Device clips</div><div id="clipList"><p class="note">${FIX ? 'Device clips are listed in the studio.' : 'Reading app_reels/clips/…'}</p></div>
+      <p class="note">The real app, recorded on a simulator from a Maestro flow in <span class="mono">app_reels/clips/</span>, for what widgets can’t draw. Place one with the <b>Device clip</b> action on a word.</p>`;
+    if (!FIX) { loadHeroes(); loadClips(); }
   } else if (k === 'ai') {
     B.innerHTML = [['intro', 'Write the intro', 'Up to three hook lines before the voice'], ['find', 'Find a screen in the app', 'Describe it; Claude looks and adds it to the inventory'], ['scan', 'Read the app again', 'List every screen, sheet and dialog'], ['draft', 'Draft the script', 'Lines, screens and actions from a brief']].map(([kk, n, d]) => `<button class="row-item" data-ai="${kk}"><span class="ic">${ICON.ai}</span><span><b>${n}</b><small>${d}</small></span><span></span></button>`).join('') + `<p class="note" style="margin-top:6px">Runs on your own Claude Code in the app’s folder; each step shows live in the Claude Code panel.</p>`;
   }
@@ -2002,6 +2005,35 @@ $('#libBody').addEventListener('click', async (e) => {
   } else if (p) {
     modal(`<h3>${esc(p.dataset.hplay.split('/').pop())}<button aria-label="Close" data-x style="color:var(--text3)">✕</button></h3><video src="/out/${esc(p.dataset.hplay)}" controls autoplay loop muted playsinline style="width:100%;border-radius:var(--r-md);background:#000"></video>`);
   }
+});
+
+/* ---------- Device clips ---------- */
+let clipT = null;
+async function loadClips() {
+  const r = await getJson('/api/clips');
+  S.clips = (r.ok && r.body) || { clips: [], jobs: {} };
+  drawClips();
+}
+function drawClips() {
+  const el = $('#clipList'), c = S.clips || { clips: [], jobs: {} };
+  if (!el) return;
+  el.innerHTML = c.clips.length ? c.clips.map((x) => {
+    const j = c.jobs[x.name], busy = j && j.state === 'recording', failed = j && j.state === 'failed';
+    const note = busy ? (j.log || 'recording') : failed ? j.error : x.recorded ? `${x.length} s · ${x.device}` : x.state;
+    return `<div class="row-item"><span class="ic">${ICON.media}</span><span><b>${esc(x.name)}</b><small${failed ? ' style="color:var(--bad)"' : ''}>${esc(note || '')}</small>${x.recorded || busy ? '' : `<small class="mono">${esc(x.command)}</small>`}</span><span style="display:flex;gap:6px">${x.video ? `<button class="btn2 sm" data-hplay="${esc(x.video)}">Play</button>` : ''}${x.source === 'flow' ? `<button class="btn2 sm" data-crec="${esc(x.name)}"${busy ? ' disabled' : ''}>${x.recorded ? 'Record again' : 'Record'}</button>` : ''}</span></div>`;
+  }).join('') : '<p class="note">No device clips yet: <span class="mono">dart run blaq_reel clip new share --from &lt;reel&gt; --line 2</span></p>';
+}
+function pollClips() {
+  clearTimeout(clipT);
+  clipT = setTimeout(async () => { await loadClips(); if (Object.values((S.clips || {}).jobs || {}).some((j) => j.state === 'recording')) pollClips(); else loadPlan(); }, 1500);
+}
+$('#libBody').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-crec]');
+  if (!b) return;
+  const r = await getJson('/api/clips/record', { method: 'POST', body: JSON.stringify({ name: b.dataset.crec }) });
+  if (!r.ok) toast((r.body && r.body.error) || 'Could not start it');
+  else toast('Recording on the simulator; it shuts down when done');
+  pollClips();
 });
 
 /* ---------- Screens from the app ---------- */

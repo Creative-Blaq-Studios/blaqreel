@@ -12,6 +12,7 @@ import 'dart:math' as math;
 import '../looks/catalogue.dart';
 import '../looks/mix.dart';
 import '../beats/plan_beats.dart';
+import '../clips/fit.dart';
 import 'model.dart';
 
 /// How far an action leads its word, in seconds: viewers notice a sound
@@ -383,6 +384,14 @@ String _title(String id) => id.isEmpty
 /// the frame), `behind`, and `e` (its start plus the clip's length, or
 /// [heroLength] before the clip is found), and once found its `frames`
 /// and `fps`.
+///
+/// A `clip` action (a recording of the real app, played in the phone)
+/// carries its `flow` or `file`, `fit` (`screen` or `frame`), `from` and
+/// `to` (seconds into the clip), `speed` (the rate it plays at: `"speed":
+/// "fit"` fills the rest of its line, within 0.75–1.5×, with a `note` when
+/// that is not enough), `e` (when it stops: its played length, or with
+/// `hold` the next screen change, and never past it), and once recorded
+/// its `frames` and `fps`. Before then it is timed as [clipLength] seconds.
 Map<String, Object?> narrationPlan(
   Map<String, Object?> spec,
   Timing? timing, {
@@ -521,6 +530,34 @@ Map<String, Object?> narrationPlan(
               'e': _r(when + len),
               if (o['frames'] != null) 'frames': o['frames'],
               if (o['fps'] != null) 'fps': o['fps'],
+            });
+          case ActionKind.clip:
+            final c = x.options;
+            final full = (c['length'] as num?)?.toDouble() ?? clipLength;
+            final from = ((c['from'] as num?)?.toDouble() ?? 0)
+                .clamp(0.0, full)
+                .toDouble();
+            final to = ((c['to'] as num?)?.toDouble() ?? full)
+                .clamp(from, full)
+                .toDouble();
+            final fit = clipSpeed(
+              c['speed'],
+              length: to - from,
+              span: spans[l].e - when,
+            );
+            actions.add({
+              ...base,
+              if (c['flow'] != null) 'flow': '${c['flow']}',
+              if (c['file'] != null) 'file': '${c['file']}',
+              'fit': c['fit'] == 'frame' ? 'frame' : 'screen',
+              'from': _r(from),
+              'to': _r(to),
+              'speed': fit.speed,
+              'e': _r(when + (to - from) / fit.speed),
+              if (c['hold'] == true) 'hold': true,
+              if (c['frames'] != null) 'frames': c['frames'],
+              if (c['fps'] != null) 'fps': c['fps'],
+              'note': ?fit.note,
             });
           case ActionKind.go:
             actions.add({
@@ -827,6 +864,15 @@ Map<String, Object?> narrationPlan(
           : spans[l].e + tipHold;
       a['e'] = _r(math.max(at + 0.6, math.min(e, nextCut(at))));
     }
+  }
+
+  // A clip plays in its screen: it stops as the screen changes, and with
+  // `hold` keeps its last frame until then.
+  for (final a in actions) {
+    if (a['kind'] != 'clip') continue;
+    final at = tOf(a), cut = nextCut(at);
+    final e = a['hold'] == true ? cut : math.min(tOf({'t': a['e']}), cut);
+    a['e'] = _r(math.max(at + 0.1, e));
   }
 
   for (var i = 0; i < actions.length; i++) {

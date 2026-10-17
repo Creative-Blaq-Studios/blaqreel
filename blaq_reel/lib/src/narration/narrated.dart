@@ -16,6 +16,7 @@ import 'package:flutter/widgets.dart';
 import '../audio.dart';
 import '../backdrop.dart';
 import '../camera.dart';
+import '../clips/screen_clip.dart';
 import '../format.dart';
 import '../layer.dart';
 import '../media.dart';
@@ -65,6 +66,10 @@ Timing? loadTiming(String reel, {String? path}) {
 /// Where things sit in each frame: the phone (its zoom and where its centre
 /// is), the spoken line, the step label, and how much the camera's zooms
 /// are damped (a phone that fills a tall frame needs less).
+/// The notes about device clips already printed, so a reel built again
+/// (for each format, for its poster) says each once.
+final _clipNotes = <String>{};
+
 class _Layout {
   final double zoom;
   final Offset pan;
@@ -825,6 +830,7 @@ class NarratedReel {
           ),
         );
       }
+      final clips = <ScreenClip>[];
       var scroll = Track.from(0);
       var scrolled = false;
       for (final a in actions) {
@@ -1017,6 +1023,25 @@ class NarratedReel {
                 style: face,
               ),
             );
+          case 'clip':
+            // A recording of the real app, in this screen from its word.
+            final frames = a['frames'];
+            if (frames is! String || frames.isEmpty) break;
+            final note = 'clip "${a['flow'] ?? a['file']}": ${a['note']}';
+            if (a['note'] != null && _clipNotes.add(note)) {
+              debugPrint('blaq_reel: $note');
+            }
+            clips.add(
+              ScreenClip(
+                frames: frames,
+                fps: n(a['fps'] ?? 30),
+                at: at,
+                until: local(n(a['e'])),
+                from: n(a['from'] ?? 0),
+                speed: n(a['speed'] ?? 1),
+                fit: a['fit'] == 'frame' ? BoxFit.contain : BoxFit.cover,
+              ),
+            );
           case 'pill':
             final spot = a['at'];
             final place = PillPlace.values.where((p) => p.name == a['place']);
@@ -1161,6 +1186,7 @@ class NarratedReel {
           spotlights: spots,
           boxes: boxes,
           moves: moves,
+          clips: clips,
           pointer: pointerAt(n(sc['s'])),
           scrolls: [
             ...rs.scrolls,
