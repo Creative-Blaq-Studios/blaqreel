@@ -22,6 +22,8 @@ import '../media.dart';
 import '../motion.dart';
 import '../moves/counter.dart';
 import '../moves/cursor.dart';
+import '../moves/diagram.dart';
+import '../moves/diagram_build.dart';
 import '../moves/move.dart';
 import '../moves/pill.dart';
 import '../packs/brand.dart';
@@ -532,6 +534,15 @@ class NarratedReel {
         if (s['screen'] != 'end') s,
     ];
     final actions = list('actions');
+    // Product diagrams: while one shows, the phone makes room beside it and
+    // the camera does not close in on it.
+    final drawn = [
+      for (final a in actions)
+        if (a['kind'] == 'diagram') a,
+    ];
+    final windows = [
+      for (final a in drawn) (n(a['t']), n(a['e']) + diagramLeave),
+    ];
     int sceneAt(double t) {
       for (var k = screens.length - 1; k >= 0; k--) {
         if (t >= n(screens[k]['s']) - 1e-6) return k;
@@ -593,6 +604,7 @@ class NarratedReel {
     TransitionMove arrival(int k) =>
         looks.at(n(screens[k]['s'])).moves.transition;
     final lifted = <(Duration, Duration)>[];
+    final screenLayers = <int>[];
     for (var k = 0; k < screens.length; k++) {
       final sc = screens[k];
       final id = '${sc['screen']}';
@@ -714,13 +726,14 @@ class NarratedReel {
               orElse: () => look.moves.focus,
             );
             final spot = style == FocusMove.spot;
+            final calm = inDiagram(t, windows);
             spots.add(
               Spotlight(
                 where: part == null ? null : pick(part),
                 box: box is List && box.length == 4 ? rectOf(box) : null,
                 at: at,
                 until: local(n(a['e'] ?? t + 1)),
-                zoom: damp(look.camera.focusZoom),
+                zoom: calm ? 1 : damp(look.camera.focusZoom),
                 // A poster keeps the zoom and the ring but not the dim: a
                 // still greyed round one part reads as a dull picture.
                 dim: poster != null
@@ -731,7 +744,7 @@ class NarratedReel {
                 ring: spot ? 0 : 4.5,
                 color: tk.ink,
                 brackets: style == FocusMove.brackets ? tk.accent : null,
-                pull: look.camera.pull,
+                pull: calm ? 0 : look.camera.pull,
                 keepCovered: look.device.fill,
                 rest: look.camera.rest,
               ),
@@ -775,13 +788,13 @@ class NarratedReel {
                 box: cut,
                 at: at,
                 until: until,
-                zoom: damp(look.camera.liftZoom),
+                zoom: inDiagram(t, windows) ? 1 : damp(look.camera.liftZoom),
                 dim: poster != null ? 0 : 0.32,
                 cut: false,
                 color: tk.ink,
                 fadeIn: 450.ms,
                 fadeOut: 300.ms,
-                pull: look.camera.pull,
+                pull: inDiagram(t, windows) ? 0 : look.camera.pull,
                 keepCovered: look.device.fill,
                 rest: look.camera.rest,
               ),
@@ -844,6 +857,7 @@ class NarratedReel {
       final popped = pop == null
           ? scale
           : (scale == null ? pop : scale.times(pop));
+      screenLayers.add(layers.length);
       layers.add(
         Layer.screen(
           rs.widget,
@@ -940,6 +954,69 @@ class NarratedReel {
       );
     }
 
+    // ── Product diagrams, beside the phone ───────────────────────────────
+    final rooms = <(double, double, DiagramRoom)>[];
+    final diagrams = <FrameDiagram>[];
+    final unseen = <String, int>{};
+    // The layer holding [id] at [t]: the last time it came before then,
+    // else its first; a screen the reel never shows is laid out unseen.
+    int layerOf(String id, double t) {
+      var best = -1;
+      for (var k = 0; k < screens.length; k++) {
+        if (screens[k]['screen'] != id) continue;
+        if (best < 0 || n(screens[k]['s']) <= t + 1e-6) best = k;
+      }
+      if (best >= 0) return screenLayers[best];
+      return unseen[id] ??= () {
+        final rs =
+            kit.screens[id] ??
+            (throw FormatException('No screen "$id" in the kit'));
+        layers.add(
+          Layer.screen(
+            rs.widget,
+            device: deviceOf(looks.at(t)),
+            statusBar: kit.statusBar,
+            motion: Motion(opacity: Track.from(0)),
+          ),
+        );
+        return layers.length - 1;
+      }();
+    }
+
+    for (final a in drawn) {
+      final t = n(a['t']), e = n(a['e']);
+      final look = looks.at(t);
+      final zoom = zoomOf(look);
+      final from = local(t), to = local(e + diagramLeave);
+      final room = diagramRoom(
+        stage: stageSize,
+        safe: format.safe,
+        phone: Rect.fromCenter(
+          center: stageSize.center(Offset.zero) + panOf(look),
+          width: device.size.width * zoom,
+          height: device.size.height * zoom,
+        ),
+        avoid: [
+          for (final w in words)
+            if (w.at <= to && (w.until == null || w.until! >= from)) _boxOf(w),
+        ],
+        // A look with props of its own round the phone gets a panel.
+        panel: !look.props.isEmpty,
+      );
+      rooms.add((t, e, room));
+      diagrams.add(
+        diagramFromPlan(
+          a,
+          local: local,
+          layerOf: layerOf,
+          pick: ReelSpec.pick,
+          room: room,
+          style: DiagramStyle.of(look, brand, size: layout.labelSize * 1.15),
+          phoneScale: zoom * room.scale,
+        ),
+      );
+    }
+
     // ── The camera: each look's drift, pose and depth, blended ───────────
     final drift = {
       for (final l in bodyLooks)
@@ -973,12 +1050,17 @@ class NarratedReel {
                     Ease.out.transform(
                       (beats.sinceCut(reelTime(t)) / 0.34).clamp(0.0, 1.0),
                     ));
+      // Room for a diagram: the phone shrinks and moves aside.
+      final (made, room) = roomAt(reelTime(t), rooms);
       return CameraPose(
         tilt: d.tilt + d.sway * 0.5 * math.sin(w * 0.7),
         turn: d.turn + d.sway * math.sin(w),
         roll: d.roll,
-        zoom: (drift[l] ?? drift.values.first).at(t) * (1 + punch),
-        pan: panOf(l),
+        zoom:
+            (drift[l] ?? drift.values.first).at(t) *
+            (1 + punch) *
+            (room == null ? 1 : 1 + (room.scale - 1) * made),
+        pan: panOf(l) + (room == null ? Offset.zero : room.shift * made),
         focus: c.liftHeight * f,
         aperture: c.aperture,
         depth: c.depth,
@@ -1009,6 +1091,7 @@ class NarratedReel {
       }),
       layers: layers,
       words: words,
+      diagrams: diagrams,
       art: [
         for (final l in bodyLooks)
           for (final (painter, front) in [
