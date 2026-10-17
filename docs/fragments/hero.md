@@ -240,10 +240,10 @@ GPU): a renderer update leaves clips playable until re-rendered.
 
 | Mood | Full (128 spp) | Draft (16 spp) |
 | --- | --- | --- |
-| `studio` | STUDIO_FULL | STUDIO_DRAFT |
-| `orbit` | ORBIT_FULL | ORBIT_DRAFT |
-| `desk` | — | DESK_DRAFT |
-| `macro` | — | MACRO_DRAFT |
+| `studio` | 0.77 s a frame, 92 s | 0.29 s a frame, 35 s |
+| `orbit` | 0.32 s a frame, 38 s | 0.13 s a frame, 16 s |
+| `desk` | — | 0.14 s a frame, 17 s |
+| `macro` | — | 0.14 s a frame, 17 s |
 
 Time grows with pixels × samples; glass (transmission) and two soft lights
 make `studio` the slowest. Fine for 3–6 s clips, not whole reels. If
