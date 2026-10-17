@@ -181,6 +181,10 @@ class Media {
   /// How opaque it is at most.
   final double opacity;
 
+  /// Whether a clip starts again when its frames run out; otherwise it
+  /// holds its last frame (a hero clip, which plays once).
+  final bool loop;
+
   /// A picture or a clip in the frame.
   const Media({
     this.image,
@@ -193,6 +197,7 @@ class Media {
     this.fit = BoxFit.contain,
     this.move = MediaMove.none,
     this.opacity = 1,
+    this.loop = true,
   }) : assert(image != null || frames != null);
 
   static final Map<String, List<String>> _runs = {};
@@ -220,7 +225,7 @@ class Media {
       return files;
     });
     final i = (secondsOf(t) * fps).floor();
-    return run[i % run.length];
+    return loop ? run[i % run.length] : run[i.clamp(0, run.length - 1)];
   }
 
   /// It drawn at [t] on its scene's clock, in a frame of [stage].

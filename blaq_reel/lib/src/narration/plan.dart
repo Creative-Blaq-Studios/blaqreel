@@ -63,6 +63,10 @@ const countMin = 0.8;
 /// How long a pill stays past the end of its line, when no `hold` is given.
 const pillHold = 0.6;
 
+/// How long a hero clip is taken to run before its length is known: a
+/// preset's default.
+const heroLength = 4.0;
+
 /// [value] written as money or a figure: [decimals] places after [point],
 /// thousands joined by [group], between [prefix] and [suffix], a minus sign
 /// before them all: `formatFigure(-1234.5, prefix: 'R')` is `-R1,234.50`.
@@ -111,10 +115,17 @@ double _r(double x) => (x * 1000).roundToDouble() / 1000;
 /// seconds: 0 with none. The same rule the packs use: `open.length` if
 /// given, else 2.6 s for a logo alone, or 1.4 s a line plus 2 s for a logo,
 /// between 1.2 and 12 s.
+///
+/// An intro that opens on a hero clip (`"open": {"hero": "orbit"}`) runs
+/// for `open.length` (the clip's, once found), else [heroLength] seconds.
 double introLength(Map<String, Object?> spec) {
   final o = spec['open'];
   if (o == null || o == false || o == 'none') return 0;
   if (o is Map && o['off'] == true) return 0;
+  if (o is Map && o['hero'] != null) {
+    final s = o['length'];
+    return (s is num ? s.toDouble() : heroLength).clamp(0.5, 30);
+  }
   final key = o is Map ? (o.containsKey('logo') ? o['logo'] : 'mark') : o;
   final logo = !(key == null || key == false || key == 'none');
   final lines = o is Map && o['lines'] is List
@@ -310,6 +321,11 @@ String _title(String id) => id.isEmpty
 /// move onto the nearest beat where that keeps every action before its word.
 /// What moved carries a `beat` (`{was, n, bar}`), and the plan carries `beats`
 /// (what was asked, the music, where in its file it starts, how much moved).
+///
+/// A `hero` action carries its `scene`, `box` (`"full"` or fractions of
+/// the frame), `behind`, and `e` (its start plus the clip's length, or
+/// [heroLength] before the clip is found), and once found its `frames`
+/// and `fps`.
 Map<String, Object?> narrationPlan(
   Map<String, Object?> spec,
   Timing? timing, {
@@ -435,6 +451,18 @@ Map<String, Object?> narrationPlan(
               'glow': o['glow'] != false,
               'place': '${o['place'] ?? 'above'}',
               if (o['hold'] is num) 'hold': (o['hold']! as num).toDouble(),
+            });
+          case ActionKind.hero:
+            final o = x.options;
+            final len = (o['length'] as num?)?.toDouble() ?? heroLength;
+            actions.add({
+              ...base,
+              'scene': '${o['scene'] ?? ''}',
+              'box': o['box'] ?? 'full',
+              'behind': o['behind'] == true,
+              'e': _r(when + len),
+              if (o['frames'] != null) 'frames': o['frames'],
+              if (o['fps'] != null) 'fps': o['fps'],
             });
           case ActionKind.go:
             actions.add({...base, 'screen': x.screen});

@@ -9,6 +9,7 @@ import 'beats/reel_beats.dart';
 import 'beats/setup.dart';
 import 'format.dart';
 import 'ground.dart';
+import 'hero/clip.dart';
 import 'layer.dart';
 import 'media.dart';
 import 'narration/deliver.dart';
@@ -167,7 +168,8 @@ class ReelSpec {
   /// (or "frames": a folder, "fps"), "box": [left, top, width, height] in
   /// percent of the frame, "at", "until" (seconds), "behind", "fit":
   /// contain|cover|fill, "move": none|float|rise|drift|zoom|spin|pop,
-  /// "opacity"}]`.
+  /// "opacity", "loop"}]`; or `{"hero": "orbit", ...}` for a rendered hero
+  /// clip, which plays once (see `resolveHeroes`).
   static List<Media> _media(Object? v) {
     if (v is! List) return const [];
     double? n(Object? x) => x is num ? x.toDouble() : null;
@@ -200,6 +202,7 @@ class ReelSpec {
                 orElse: () => MediaMove.none,
               ),
               opacity: (n(m['opacity']) ?? 1).clamp(0, 1),
+              loop: m['loop'] != false,
             );
           }(),
     ];
@@ -553,7 +556,22 @@ class ReelSpec {
     required Format format,
     PosterStyle? poster,
   }) {
-    final reel = _build(
+    // Hero clips are found (or the command to render them named) first.
+    final spec = usesHeroes(json)
+        ? ReelSpec(
+            resolveHeroes(
+              json,
+              format: format.name,
+              clip: (scene) => findHeroClip(
+                root: Directory.current.path,
+                out: config.out,
+                name: scene,
+                format: format.name,
+              ),
+            ),
+          )
+        : this;
+    final reel = spec._build(
       name: name,
       kit: kit,
       config: config,

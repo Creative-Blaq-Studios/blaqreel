@@ -22,6 +22,7 @@ export 'src/layer.dart';
 export 'src/looks/clean.dart';
 export 'src/looks/glass.dart';
 export 'src/looks/glow.dart';
+export 'src/looks/hero.dart';
 export 'src/looks/kinetic.dart';
 export 'src/looks/look.dart';
 export 'src/looks/registry.dart';

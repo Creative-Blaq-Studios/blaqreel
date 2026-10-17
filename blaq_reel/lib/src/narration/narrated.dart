@@ -1036,6 +1036,25 @@ class NarratedReel {
       transitions.add(const Transition.fade(length: _endFade));
     }
 
+    // Hero clips on their words: once, from the anchor for their length,
+    // full frame or in a box, in front of the reel or behind it.
+    final heroes = [
+      for (final a in actions)
+        if (a['kind'] == 'hero' && a['frames'] is String)
+          Media(
+            frames: a['frames']! as String,
+            fps: n(a['fps'] ?? 30),
+            box: a['box'] is List
+                ? rectOf(a['box'])
+                : const Rect.fromLTWH(0, 0, 1, 1),
+            at: n(a['t']).s,
+            until: n(a['e']).s,
+            behind: a['behind'] == true,
+            fit: a['box'] is List ? BoxFit.contain : BoxFit.cover,
+            loop: false,
+          ),
+    ];
+
     final take = used.timing.audio;
     final voiced = take != null && !used.stale && sound != 'silent';
     // The music starts where the plan put it, when it synced to its beats.
@@ -1058,7 +1077,7 @@ class NarratedReel {
       scenes: scenes,
       transitions: transitions,
       motionBlur: motionBlur,
-      media: media,
+      media: [...media, ...heroes],
       hand: hand,
       captions: captionCues(script, used.timing, offset: intro),
       soundtrack: Soundtrack(
