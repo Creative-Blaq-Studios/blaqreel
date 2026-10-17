@@ -253,9 +253,10 @@ HeroClip findHeroClip({
     final m = HeroManifest.read(draft)!;
     return HeroClip(draft, m.fps, m.frames, draft: true);
   }
+  // On one line: the render's log shows only the first line of an error.
   throw HeroClipError(
-    'The hero clip "$name" ($format) cannot play: $why. Render it first:\n'
-    '  $command',
+    'The hero clip "$name" ($format) cannot play: $why. '
+    'Render it first: `$command`',
   );
 }
 
