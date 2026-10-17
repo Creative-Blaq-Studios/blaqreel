@@ -27,9 +27,9 @@ const Map<String, LookBuilder> lookRegistry = {
   'glow': glowLook,
   'story': storyLook,
   'bleed': bleedLook,
-  'shapes': shapesLook,
-  'tilt': tiltLook,
   'blocks': blocksLook,
+  'tilt': tiltLook,
+  'shapes': shapesLook,
   'drawn': drawnLook,
 };
 

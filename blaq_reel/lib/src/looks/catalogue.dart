@@ -317,17 +317,18 @@ const lookCatalogue = <LookInfo>[
     ),
   ),
   LookInfo(
-    id: 'shapes',
-    name: 'Shape System',
+    id: 'blocks',
+    name: 'Colour Blocks',
     about:
-        'Dots, rings and rounded squares in the brand colours gather, split '
-        'and bounce with the voice; the phone arrives only at the payoff.',
-    suits: ['wide', 'vertical', 'square'],
+        'Bold flat colour, a new one to each chapter, with blobs that melt '
+        'slowly, phone-shaped blocks behind the phone and the line in heavy '
+        'condensed capitals. Made for mobile apps.',
+    suits: ['vertical', 'portrait', 'wide'],
     preview: LookPreview(
-      ground: 'linear-gradient(#FBF8F1,#EFE9DA)',
+      ground: '#FFD97A',
       ink: '#17181A',
-      accent: '#FFD97A',
-      move: 'drift',
+      accent: '#17181A',
+      move: 'sweep',
     ),
   ),
   LookInfo(
@@ -346,18 +347,17 @@ const lookCatalogue = <LookInfo>[
     ),
   ),
   LookInfo(
-    id: 'blocks',
-    name: 'Colour Blocks',
+    id: 'shapes',
+    name: 'Shape System',
     about:
-        'Bold flat colour, a new one to each chapter, with blobs that melt '
-        'slowly, phone-shaped blocks behind the phone and the line in heavy '
-        'condensed capitals. Made for mobile apps.',
-    suits: ['vertical', 'portrait', 'wide'],
+        'Dots, rings and rounded squares in the brand colours gather, split '
+        'and bounce with the voice; the phone arrives only at the payoff.',
+    suits: ['wide', 'vertical', 'square'],
     preview: LookPreview(
-      ground: '#FFD97A',
+      ground: 'linear-gradient(#FBF8F1,#EFE9DA)',
       ink: '#17181A',
-      accent: '#17181A',
-      move: 'sweep',
+      accent: '#FFD97A',
+      move: 'drift',
     ),
   ),
   LookInfo(
