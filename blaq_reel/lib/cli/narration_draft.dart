@@ -280,6 +280,9 @@ The lines.
 - Every line names its "screen": the one showing as the line starts. The first line's is where the story opens; every other line's is the screen the line before left on (a "go" moves the screen on). Use only ids from the list, or "end".
 - Give "chapter" (two to four words, like "Say it" or "Check it") to the line that starts each step: two to four chapters in all, none on the end line.
 - "hold" is an optional pause after a line, in seconds (0.2 to 0.6 is usual).
+- Build the script round what the brief wants remembered: that moment gets its own line or two, with an action on it (a type, a focus or a lift) so the viewer sees it happen as the voice says it.
+- Say each step in the order it happens, and a result only after the step that causes it: nothing is "saved" before the line where the person saves it, and a title like "check and save" is two steps.
+- Show what you say: when a line speaks of something the person can see on another screen (a wallet, a list), "go" to that screen and point at it while you say it.
 - Write for the ear: plain words, contractions, nothing a voice stumbles on. In "say", write numbers and money as words ("eight forty-two"), never digits; no symbols, no abbreviations.
 ${brief.format == 'vertical' || brief.format == 'portrait' ? '- This format shows each line on a small plate under the phone: keep lines to 12 words or fewer.\n' : ''}
 Anchors and actions.
@@ -287,7 +290,7 @@ Anchors and actions.
 - "do" maps each anchor's words, exactly the text between its brackets and letter for letter, to its actions: {"mic": {"tap": TARGET, "go": "say-it"}}. Every key of "do" must be a bracketed phrase of that line's "say".
 - The actions. "tap": TARGET (a finger presses it). "type": {"text": "R120 at Corner Cafe", "into": TARGET} (the text is drawn in as the words are said, in the form the app shows it, while the voice says it naturally: "one hundred and twenty rand"). "focus": TARGET (the camera closes in and the rest dims: use it for what the line is about). "lift": TARGET (a part rises off the screen: one thing that matters). "go": a screen id or "end" (the next screen arrives: give a tap and a go to the same anchor when a person would tap to get there). No "scroll" and no "press".
 - A TARGET is a part of the screen showing when the anchor is said (the line's screen, or the one an earlier "go" in the same line brought), written exactly as listed: {"type": "AppBtn", "text": "Save"}; copy both fields, and leave "text" out if the part has none. Only where the listing names nothing, a point [x, y] or a box [left, top, width, height] in fractions of the screen, on or beside a listed box. Never invent a part or a place.
-- Typed text and money are written as the app writes them: copy the form from the parts' text and the copy above. Never type the spoken words for a figure.
+- Typed text and money are written as the app writes them: copy the form from the parts' text and the copy above. Never type the spoken words for a figure. What you type, and what the voice says about a screen, is what that screen shows: use the names, items and figures it already shows (look at its picture), never different ones.
 
 What to claim. Say only what the app's copy and screens support. Product only: no people, characters or testimonials, no quotes from users, no numbers about users or results (no "thousands of", "twice as fast", percentages), no comparison with other apps, nothing about price, security or availability beyond the copy. Say who does what: the person taps, speaks or checks; the app listens, shows or saves. Do not skip a step the person takes (a check, a confirmation, a save) and do not add one the screens do not show. Where you cannot tell from the titles and parts where a tap leads, use focus or lift instead of a tap. Names and figures on the screens are demo data: you may type them, but do not talk about them as real people.
 
@@ -320,7 +323,7 @@ ${const JsonEncoder.withIndent(' ').convert(lines)}
       : '''Your last answer broke these rules:
 ${problems.map((p) => '- $p').join('\n')}
 ${last == null ? '' : '\nYour last answer:\n${const JsonEncoder.withIndent(' ').convert(last)}\n'}
-Answer again with the whole script, every problem put right and nothing else changed that does not need to be. Count the words again.
+Answer again with the whole script, every problem put right and nothing else changed that does not need to be. Count the lines and the words again, and land inside the range rather than past it.
 
 ''';
 
@@ -338,8 +341,9 @@ Answer again with the whole script, every problem put right and nothing else cha
         b.writeln(
           s.drawn
               ? '  (no parts recorded)'
-              : '  (not drawn yet, so its parts are unknown: it can be gone '
-                    'to, but give it no tap, focus, lift or type)',
+              : '  (not drawn yet, so only its title is known: it can be gone to, '
+                    'but give it no tap, focus, lift or type, and say nothing '
+                    'of it beyond its title)',
         );
       }
       for (final p in s.parts) {

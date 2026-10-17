@@ -617,6 +617,9 @@ void main() {
       expect(text, contains('Product only: no people'));
       expect(text, contains('keep lines to 12 words'));
       expect(text, contains('open the file with the Read tool'));
+      expect(text, contains('round what the brief wants remembered'));
+      expect(text, contains('in the order it happens'));
+      expect(text, contains('names, items and figures it already shows'));
     });
 
     test('Given an explainer, no pictures and a script to revise, then the '
