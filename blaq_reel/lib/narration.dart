@@ -8,6 +8,7 @@ library;
 
 export 'src/looks/catalogue.dart';
 export 'src/looks/mix.dart';
+export 'src/moves/diagram_spec.dart';
 export 'src/narration/deliver.dart';
 export 'src/narration/deliver_ffmpeg.dart';
 export 'src/narration/languages.dart';

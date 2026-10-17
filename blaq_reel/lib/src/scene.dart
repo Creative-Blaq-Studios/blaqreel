@@ -8,6 +8,7 @@ import 'camera.dart';
 import 'format.dart';
 import 'layer.dart';
 import 'media.dart';
+import 'moves/diagram.dart';
 import 'narration/model.dart';
 import 'time.dart';
 import 'words.dart';
@@ -47,6 +48,11 @@ class Scene {
   /// them, on the scene's clock: a look's props.
   final List<FrameArt> art;
 
+  /// Product diagrams beside the phone, made of copies of the parts of the
+  /// scene's screens: drawn flat in the frame over the layers and the art,
+  /// under the words.
+  final List<FrameDiagram> diagrams;
+
   /// A scene.
   Scene({
     required this.name,
@@ -58,6 +64,7 @@ class Scene {
     this.cues = const [],
     this.media = const [],
     this.art = const [],
+    this.diagrams = const [],
     Track? speed,
   }) : speed = speed == null ? null : TimeWarp(speed);
 
@@ -74,6 +81,7 @@ class Scene {
     backdrop: backdrop,
     cues: cues,
     media: media,
+    diagrams: diagrams,
     speed: speed?.speed,
   );
 }

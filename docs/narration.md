@@ -418,7 +418,9 @@ plan lists them as `studio.unknownLooks`.
 
 **Comparing.** `dart run blaq_reel looks <reel> --narrated --at 4,9` renders
 those moments in every look (`--looks clean,violet,neon` for some), side by
-side on a page, every other choice of look left out.
+side on a page, every other choice of look left out. It sets
+`BLAQ_REEL_NARRATED_LOOK` (a pack's `looks` sets `BLAQ_REEL_LOOK`, one of
+Glass Layers' grounds).
 
 ## Voice and timing
 
@@ -446,7 +448,7 @@ and the take is left out until it is voiced again.
 | `tone` | how it sounds ("warm, unhurried"): OpenAI's `gpt-4o-mini-tts` reads it as instructions; the drafter writes it |
 | `names` | names and brands the script says (`["Khumio"]`), given to the listening model so it spells them right; the app's name is always added. Names only |
 | `audio` | a recording to time (`timing: audio`); makes the provider `file` |
-| `gain` | kept in the contract and carried into translations; not applied to the mix yet |
+| `gain` | dB the take is mixed at, over the take as voiced (`-3` quieter, `2` louder); carried into translations |
 
 Options on the command line replace the spec's. Naming another provider
 leaves the spec's `voice` and `speed` behind (they were chosen for the
@@ -825,7 +827,9 @@ permission dialog, the system keyboard). It is driven by a
 
 It plays inside the screen (masked, moving with the phone and the camera,
 under the fingertip and the focus), under BlaqReel's own status bar (the
-device's is filled in when it is cut), and stops at the next screen change.
+device's own bar is filled in when the clip is cut, so the reel's is the
+only one), fades in and out over two frames, and stops at the next screen
+change.
 reel.yaml takes `clips: {device, id, ios: {app, simulator}, android: {app,
 emulator}}`. Maestro is found at `BLAQ_REEL_MAESTRO`,
 `~/.maestro/bin/maestro` or the `PATH`. Android was not tried live when this
@@ -883,8 +887,32 @@ corner), the camera does not close in, and the diagram keeps clear of every
 spoken line and step label. Colours, type and shadows are the look's; a
 look with props of its own, or a screen that fills the frame, puts it on a
 frosted panel. A `pop` sounds as each comes, a `whoosh` on a merge. Wrong
-diagrams fail when the spec is read, saying what is wrong. Diagram labels
-are not yet carried by `translate`.
+diagrams fail when the spec is read, saying what is wrong
+(`diagram: unknown form "pie"; the forms are collapse, flow, total,
+compare`); a part that matches nothing fails the render, naming it.
+
+With looks that place things themselves:
+
+- A look that sets the phone's place (`steps`, `data`) makes room from
+  there; a phone set well to the right may go out to the frame's edge
+  instead, whichever leaves the larger place.
+- A screen that fills the frame (`bleed`) stays; the diagram goes on a
+  panel clear of the words.
+- A flying look (`tunnel`, `macro`) makes room by moving the camera, and the
+  screens waiting along the path move with it.
+- A lift during a diagram rises in place, rather than flying out as a
+  callout (`data`) or fanning out as a card (`orbit`).
+- Words a look's props set (the step card of `steps`, the column of steps
+  of `tilt`) are declared with `LookProps.keep`, and a diagram keeps clear
+  of them as of the spoken line.
+- Diagrams are drawn after the lens, so they stay sharp in a lensed look.
+
+Limits: at most 12 pieces from one name, 8 targets in a collapse, 6 nodes
+in a flow, 8 rows in a total; only widgets a screen has built can be copied.
+Word Cards' full-frame chapter card does not declare `keep`, so a diagram
+on a chapter's first word is drawn over it; an `orbit` at the same time as a
+diagram can cross it; `translate` does not carry diagram labels and chip
+words yet.
 
 ## The plan
 
@@ -929,7 +957,8 @@ run): [`narration-plan.example.json`](narration-plan.example.json).
 
 Also public in `package:blaq_reel/narration.dart`: `usableTiming`,
 `introLength`, `typedWords`, `wrapRows`, `captionCues`, `voiceScript`,
-`ttsText`, `revealOf`, `viaOf`, `ctaOf`, and the timing constants
+`ttsText`, `revealOf`, `viaOf`, `ctaOf`, the diagram model (`DiagramForm`,
+`DiagramItem`, `DiagramSpec`, `diagramPlan`), and the timing constants
 (`actionLead` 0.08, `goAfterTap` 0.34, `pushLength` 0.42, `focusHold` 0.7,
 `liftHold` 1.0, `speechGap` 0.6, `endCardMin` 3.2, `endCardAfter` 3.0,
 `lineLead` 0.3, `lineLinger` 0.25, `typedLead` 0.04, `countMin` 0.8,

@@ -697,8 +697,19 @@ const KINDS = {
   go: ['Go to screen', 'The next screen arrives'],
   scroll: ['Scroll', "The screen's list scrolls"],
   hero: ['3D hero clip', 'A rendered hero clip plays from the word'],
+  diagram: ['Product diagram', "A collapse, flow, total or before and after beside the phone, made of the app's own parts"],
   clip: ['Device clip', 'A recording of the real app plays in the phone from the word'],
 };
+// A product diagram's forms, and what each starts as when chosen.
+const DIAGRAMS = [['collapse', 'Collapse'], ['flow', 'Flow'], ['total', 'Total'], ['compare', 'Before / after']];
+function diagramDefault(form, here) {
+  return {
+    collapse: { from: 8, to: 3, label: '8 → 3' },
+    flow: ['Add it', 'Check it', 'Save it'],
+    total: { rows: [{ text: 'Rent', amount: 4200 }, { text: 'Power', amount: 610 }], label: 'Total' },
+    compare: { before: { screen: here || 'home' }, after: { screen: here || 'home' } },
+  }[form];
+}
 const ARCS = [['walkthrough', 'Walkthrough'], ['tutorial', 'Tutorial'], ['explainer', 'Explainer'], ['feature', 'Feature drop'], ['launch', 'Launch film']];
 const TIMINGS = [['voice', 'Voice-led'], ['audio', 'Your audio'], ['read', 'No voice'], ['music', 'Music-led']];
 const SOUNDS = [['all', 'Music & effects'], ['effects', 'Effects only'], ['silent', 'Silent']];
@@ -1474,7 +1485,7 @@ function defaultFor(kind, a) {
   const box = old && old.length === 4 ? old : [0.05, 0.4, 0.9, 0.08];
   const here = a ? (scenesList()[sceneIndexAt(a.t + .01)] || {}).screen : null;
   const ids = ((S.catalogue && S.catalogue.screens) || []).map((x) => x.id).concat(scenesList().map((x) => x.screen));
-  return { tap: centre, focus: box, lift: box, type: { text: a ? a.anchor : '', into: old && old.length === 4 ? old : [0.05, 0.1, 0.9, 0.1] }, go: ids.find((x) => x && x !== here && x !== 'end') || 'end', scroll: 240, hero: ((S.heroes && S.heroes.scenes[0]) || { name: 'orbit' }).name, clip: ((S.clips && S.clips.clips[0]) || { name: 'share' }).name }[kind];
+  return { tap: centre, focus: box, lift: box, type: { text: a ? a.anchor : '', into: old && old.length === 4 ? old : [0.05, 0.1, 0.9, 0.1] }, go: ids.find((x) => x && x !== here && x !== 'end') || 'end', scroll: 240, hero: ((S.heroes && S.heroes.scenes[0]) || { name: 'orbit' }).name, clip: ((S.clips && S.clips.clips[0]) || { name: 'share' }).name , diagram: { flow: diagramDefault('flow') } }[kind];
 }
 function setActionKind(a, kind) {
   if (kind === a.kind) return;
@@ -1778,6 +1789,9 @@ function actionInspector(b, i) {
     ${a.kind === 'type' ? textF('typeI', 'What appears', a.text, 'R760') : ''}
     ${a.kind === 'go' ? `<div class="field"><div class="lab">Next screen</div>${sel1('goS', screenOpts(true), a.screen, 'Next screen')}<span class="note">After a tap on the same word it arrives 0.34 s later.</span></div>` : ''}
     ${a.kind === 'scroll' ? textF('toI', 'Scroll to (logical pixels)', a.to ?? 240) : ''}
+    ${a.kind === 'diagram' ? `<div class="field"><div class="lab">Form</div>${optsRow('dFormO', DIAGRAMS, a.form)}</div>
+      <div class="field"><label for="dSetT">Settings</label><textarea class="textarea mono" id="dSetT" spellcheck="false" style="min-height:140px">${esc(JSON.stringify(((((specLine(a.line) || {}).do || {})[a.anchor] || {}).diagram || {})[a.form] ?? {}, null, 2))}</textarea>
+      <span class="note">Pieces: <b>"home/PaymentRow"</b> (every match on a screen), <b>{"part": "home/PaymentRow", "nth": 2}</b>, <b>{"screen": "check"}</b> (the whole screen) or words for a chip. Add <b>"label"</b> under a piece, <b>"amount"</b> to a total's row. Every form takes <b>"hold"</b> (seconds).</span></div>` : ''}
     <div class="field"><button class="btn2 danger" id="delActB">Delete action</button></div>`;
   onOpts('kindOpts', (k) => setActionKind(a, k));
   on('ancS', 'change', (e) => setActionAnchor(a, e.target.value));
@@ -1795,6 +1809,12 @@ function actionInspector(b, i) {
   on('typeI', 'change', (e) => { const d = (specLine(a.line).do || {})[a.anchor] || {}, v = d.type; setActionValue(a, v && typeof v === 'object' ? { ...v, text: e.target.value } : e.target.value); });
   on('goS', 'change', (e) => setActionValue(a, e.target.value));
   on('toI', 'change', (e) => setActionValue(a, +e.target.value || 0));
+  onOpts('dFormO', (f) => { if (f !== a.form) setActionValue(a, { [f]: diagramDefault(f, scr) }); });
+  on('dSetT', 'change', (e) => {
+    let v;
+    try { v = JSON.parse(e.target.value); } catch (_) { toast('Settings: not JSON yet'); return; }
+    setActionValue(a, { [a.form]: v });
+  });
   on('delActB', 'click', () => deleteAction(i));
 }
 function sceneInspector(b, i) {

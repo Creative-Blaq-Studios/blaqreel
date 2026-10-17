@@ -293,6 +293,24 @@ double _sec(Duration d) => d.inMicroseconds / 1e6;
 
 void main() {
   group('a narrated reel', () {
+    test('plays the take at the spec\'s voice.gain', () {
+      // Given a spec that asks for the voice 3 dB down
+      final spec = exampleSpec();
+      spec['voice'] = {...(spec['voice']! as Map), 'gain': -3};
+      // When it is built
+      final reel = _build(spec, Format.wide, timing: exampleTake());
+      // Then the take is mixed 3 dB down; with no gain, as voiced
+      expect(reel.soundtrack.voice.single.gain, -3);
+      expect(
+        _build(
+          exampleSpec(),
+          Format.wide,
+          timing: exampleTake(),
+        ).soundtrack.voice.single.gain,
+        0,
+      );
+    });
+
     test(
       'plays the voice, then the end card, with the take and its sounds',
       () {

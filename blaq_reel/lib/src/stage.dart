@@ -13,6 +13,7 @@ import 'lens.dart';
 import 'media.dart';
 import 'moves/brackets.dart';
 import 'moves/cursor.dart';
+import 'moves/diagram.dart';
 import 'moves/move.dart';
 import 'moves/push.dart';
 import 'reel.dart';
@@ -82,6 +83,9 @@ class ReelStageState extends State<ReelStage> {
   final Map<PartKey, Element> _fields = {};
   final Map<PartKey, MoveTarget> _moveTargets = {};
 
+  /// Each diagram's copies, by scene, diagram and part.
+  final Map<PartKey, List<_Piece>> _pieces = {};
+
   /// The lifted copies as built, by part, to type into a copy whose field
   /// keeps its own text.
   final Map<PartKey, Element> _copies = {};
@@ -102,13 +106,16 @@ class ReelStageState extends State<ReelStage> {
 
   /// Whether every [Lift] in every scene has been found and cloned.
   bool get ready {
-    var n = 0;
+    var n = 0, parts = 0;
     for (final s in widget.reel.scenes) {
       for (final l in s.layers) {
         n += l.lifts.length;
       }
+      for (final d in s.diagrams) {
+        parts += d.parts.length;
+      }
     }
-    return _lifted.length == n;
+    return _lifted.length == n && _pieces.length == parts;
   }
 
   /// The lifts not found yet, as "scene/layer/lift" for an error message.
@@ -117,6 +124,10 @@ class ReelStageState extends State<ReelStage> {
       for (final (j, l) in s.layers.indexed)
         for (var k = 0; k < l.lifts.length; k++)
           if (!_lifted.containsKey((i, j, k))) '${s.name}/layer $j/lift $k',
+    for (final (i, s) in widget.reel.scenes.indexed)
+      for (final (d, diagram) in s.diagrams.indexed)
+        for (var p = 0; p < diagram.parts.length; p++)
+          if (!_pieces.containsKey((i, d, p))) '${s.name}/diagram $d/part $p',
   ];
 
   @override
@@ -415,9 +426,99 @@ class ReelStageState extends State<ReelStage> {
           found = true;
         }
       }
+      for (var d = 0; d < scenes[i].diagrams.length; d++) {
+        final parts = scenes[i].diagrams[d].parts;
+        for (var p = 0; p < parts.length; p++) {
+          if (_pieces.containsKey((i, d, p))) continue;
+          final pieces = _piecesOf(i, parts[p]);
+          if (pieces.isEmpty) continue;
+          _pieces[(i, d, p)] = pieces;
+          found = true;
+        }
+      }
     }
     if (found) setState(() {});
     if (!ready) _lookAgain();
+  }
+
+  /// The copies of [part] in scene [i]: the whole screen, or each match.
+  List<_Piece> _piecesOf(int i, DiagramPart part) {
+    final scene = widget.reel.scenes[i];
+    if (part.layer < 0 || part.layer >= scene.layers.length) return const [];
+    final layer = scene.layers[part.layer];
+    final key = (i, part.layer);
+    const white = Color(0xFFFFFFFF);
+    final pick = part.pick;
+    if (pick == null) {
+      final radius = layer.device?.radius ?? 0;
+      final whole = _cut(layer, const Rect.fromLTWH(0, 0, 1, 1), radius);
+      if (_keys[key]?.currentContext == null) return const [];
+      return [
+        _Piece(whole, _read(key, whole.rect).ground ?? white, const [], radius),
+      ];
+    }
+    final matches = <Element>[];
+    for (var n = 0; n < (part.every ? 12 : 1); n++) {
+      final e = _find(
+        key,
+        part.every ? Pick(pick.test, inner: pick.inner, index: n) : pick,
+      );
+      if (e == null) break;
+      final copyable = _liftable(e)!;
+      if (!matches.any((m) => identical(m, copyable))) matches.add(copyable);
+    }
+    final media = layer.device?.media ?? MediaQuery.of(context);
+    return [
+      for (final match in matches)
+        if ((_rectIn(key, match), _visibleIn(key, match)) case (
+          final full?,
+          final rect?,
+        ))
+          _Piece(
+            _Lifted(
+              rect,
+              full,
+              MediaQuery(
+                data: media,
+                // With the themes over the part where it sits (its text
+                // style under a Material, its icon theme), so the copy
+                // reads as the screen does.
+                child: widget.host.wrap(
+                  InheritedTheme.captureAll(
+                    match,
+                    SizedBox.fromSize(
+                      size: full.size,
+                      child: _LiveCopy(
+                        source: match,
+                        first: match.widget,
+                        time: widget.time,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            _read(key, rect).ground ?? white,
+            _textsIn(match),
+            0,
+          ),
+    ];
+  }
+
+  /// The words in [e], in the order it builds them.
+  static List<String> _textsIn(Element e) {
+    final out = <String>[];
+    void visit(Element c) {
+      final w = c.widget;
+      if (w is RichText) {
+        final t = w.text.toPlainText().trim();
+        if (t.isNotEmpty) out.add(t);
+      }
+      c.visitChildren(visit);
+    }
+
+    visit(e);
+    return out;
   }
 
   /// A box lift: a second copy of [layer]'s screen, cut to [box] (in
@@ -1256,8 +1357,21 @@ class ReelStageState extends State<ReelStage> {
     final safe = widget.reel.format.safe;
     final stage = _stage;
     final safeWidth = stage.width * (1 - safe.left - safe.right);
+    final safeHeight = stage.height * (1 - safe.top - safe.bottom);
+    // How tall words may be and stay in the safe area, where their
+    // alignment and offset put them (less a plate's padding).
+    double room(Words w) {
+      final ay = w.align.y, dy = w.offset.dy * stage.height;
+      var h = safeHeight;
+      if (ay < 1) h = math.min(h, safeHeight - 2 * dy / (1 - ay));
+      if (ay > -1) h = math.min(h, safeHeight + 2 * dy / (1 + ay));
+      final pad = w.plate == null ? 0.0 : (w.style.fontSize ?? 40) * 0.3;
+      return h - pad;
+    }
+
     final fitted = [
-      for (final w in scene.words) w.fitted(safeWidth * w.maxWidth),
+      for (final w in scene.words)
+        w.fitted(safeWidth * w.maxWidth, maxHeight: room(w)),
     ];
     // Pictures and words set behind the layers, then the layers, then the
     // rest. Through a lens, the world (all of it but the words laid over
@@ -1284,6 +1398,10 @@ class ReelStageState extends State<ReelStage> {
           _lens(i, scene.camera.at(local), under)
         else
           ...under,
+        // Diagrams beside the phone: out of the lens, crisp.
+        for (final (d, diagram) in scene.diagrams.indexed)
+          if (local >= diagram.at - 100.ms && local < diagram.until)
+            _diagram(span, d, diagram, local, pose),
         for (final m in scene.media)
           if (!m.behind) m.drawn(local, stage),
         for (final (k, words) in fitted.indexed)
@@ -1316,6 +1434,52 @@ class ReelStageState extends State<ReelStage> {
           for (final (_, _, child) in carried) child,
         ],
       ),
+    );
+  }
+
+  /// Diagram [d] of [span]'s scene at [t], its copies placed where their
+  /// parts sit in the frame through [pose].
+  Widget _diagram(
+    SceneSpan span,
+    int d,
+    FrameDiagram diagram,
+    Duration t,
+    CameraPose pose,
+  ) {
+    final scene = span.scene;
+    final copies = <List<DiagramCopy>>[];
+    for (var p = 0; p < diagram.parts.length; p++) {
+      final part = diagram.parts[p];
+      final pieces = _pieces[(span.index, d, p)] ?? const <_Piece>[];
+      if (pieces.isEmpty) {
+        copies.add(const []);
+        continue;
+      }
+      final layer = scene.layers[part.layer];
+      final motion = layer.motion.at(t);
+      final m = scene.camera.project(
+        pose: pose,
+        stage: _stage,
+        size: layer.size,
+        position: layer.position,
+        motion: motion,
+      );
+      copies.add([
+        for (final piece in pieces)
+          DiagramCopy(
+            child: piece.lifted.content,
+            size: piece.lifted.full.size,
+            onStage: MatrixUtils.transformRect(m, piece.lifted.full),
+            shown: motion.opacity.clamp(0.0, 1.0),
+            ground: piece.ground,
+            texts: piece.texts,
+            radius: piece.radius,
+          ),
+      ]);
+    }
+    return Positioned.fill(
+      key: ValueKey('diagram ${span.index}.$d'),
+      child: IgnorePointer(child: diagram.build(t, _stage, copies)),
     );
   }
 
@@ -2073,6 +2237,17 @@ class ReelStageState extends State<ReelStage> {
       ),
     );
   }
+}
+
+/// A diagram's copy of a part: the copy, the colour behind it on its
+/// screen, its words, and (for a whole screen) its corner radius.
+class _Piece {
+  final _Lifted lifted;
+  final Color ground;
+  final List<String> texts;
+  final double radius;
+
+  const _Piece(this.lifted, this.ground, this.texts, this.radius);
 }
 
 class _Lifted {

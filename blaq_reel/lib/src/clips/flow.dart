@@ -153,6 +153,7 @@ String clipFlow(
         case ActionKind.hero:
         case ActionKind.tip:
         case ActionKind.orbit:
+        case ActionKind.diagram:
           out.writeln('# The reel draws a ${x.kind.name} here.');
       }
     }
