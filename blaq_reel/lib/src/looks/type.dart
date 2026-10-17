@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import '../backdrop.dart';
 import '../format.dart';
 import '../packs/brand.dart';
+import '../palette.dart';
 import 'look.dart';
 
 /// Type-led: the words carry the idea, set huge and heavy, the key ones
@@ -20,13 +21,17 @@ Look typeLook(Brand brand, LookContext ctx) {
   Color mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
   final tall = ctx.tall;
   final page = _Page(brand, ctx.format);
+  // Paper lighter than the app's page, so its screens sit on it; a page
+  // too near white for that gets the palette's own ground, a little under.
+  final p = brand.palette.light;
+  final paperUp = ReelPalette.tone(p.page) < 95;
   return Look(
     info: lookInfo('type')!,
     tokens: LookTokens(
       ground: Backdrop(
-        top: mix(brand.paper, white, 0.55),
-        bottom: mix(brand.paper, white, 0.3),
-        vignette: 0.02,
+        top: paperUp ? white : p.base,
+        bottom: paperUp ? ReelPalette.mix(p.base, white, 0.85) : p.baseDeep,
+        vignette: paperUp ? 0 : 0.02,
         light: true,
       ),
       ink: brand.ink,

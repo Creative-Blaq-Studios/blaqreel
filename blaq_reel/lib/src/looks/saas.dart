@@ -11,52 +11,53 @@ import '../layer.dart';
 import '../motion.dart';
 import '../moves/cta.dart';
 import '../packs/brand.dart';
+import '../palette.dart';
 import '../scene.dart';
 import '../time.dart';
 import '../words.dart';
 import 'look.dart';
 
-/// SaaS Motion: an airy gradient of sky, lilac and peach, frosted panels of
-/// bare interface floating around a white phone in slight 3D, a pointer
-/// doing the work, words rising into place, one long glide of a camera.
-/// The phone sits a little small, so chips orbiting it have room. From the
-/// launch films of web software.
+/// SaaS Motion: an airy gradient in the app's own light palette (its
+/// tint, its glow and a companion of the accent), frosted panels of bare
+/// interface floating around a white phone in slight 3D, a pointer doing
+/// the work, words rising into place, one long glide of a camera. The phone
+/// sits a little small, so chips orbiting it have room. From the launch
+/// films of web software.
 Look saasLook(Brand brand, LookContext ctx) {
   const white = Color(0xFFFFFFFF);
-  const sky = Color(0xFFD5DEFF), lilac = Color(0xFFE6D8FF);
-  const peach = Color(0xFFFFDCC8);
+  final p = brand.palette.light;
   return Look(
     info: lookInfo('saas')!,
     tokens: LookTokens(
       ground: Backdrop(
-        top: const Color(0xFFF2F4FF),
-        bottom: const Color(0xFFFBF7FF),
+        top: ReelPalette.mix(p.base, white, 0.35),
+        bottom: p.baseDeep,
         vignette: 0,
         light: true,
         glows: [
           Glow(
-            sky.withValues(alpha: 0.95),
+            p.tint.withValues(alpha: 0.95),
             center: const Alignment(-0.75, -0.85),
             radius: 0.62,
             drift: const Offset(0.06, 0.04),
             period: 17,
           ),
           Glow(
-            lilac.withValues(alpha: 0.9),
+            p.companions[0].withValues(alpha: 0.8),
             center: const Alignment(0.85, -0.25),
             radius: 0.55,
             drift: const Offset(0.05, 0.06),
             period: 19,
           ),
           Glow(
-            peach.withValues(alpha: 0.85),
+            p.companions[1].withValues(alpha: 0.7),
             center: const Alignment(0.1, 1.0),
             radius: 0.5,
             drift: const Offset(0.07, 0.03),
             period: 15,
           ),
           Glow(
-            brand.accent.withValues(alpha: 0.16),
+            p.glow.withValues(alpha: 0.3),
             center: const Alignment(0.5, 0.1),
             radius: 0.32,
             period: 11,
@@ -65,7 +66,7 @@ Look saasLook(Brand brand, LookContext ctx) {
       ),
       ink: brand.ink,
       accent: brand.accent,
-      secondary: lilac,
+      secondary: p.companions[0],
       // Frosted white glass under the line in tall frames.
       plate: white.withValues(alpha: 0.7),
       plateBlur: 18,
@@ -175,10 +176,7 @@ void _panel(
   canvas
     ..drawRRect(
       shape.shift(Offset(0, box.height * 0.12)),
-      blur(
-        const Color(0xFF3B3F7A).withValues(alpha: 0.13 * shown),
-        box.height * 0.16,
-      ),
+      blur(brand.ink.withValues(alpha: 0.13 * shown), box.height * 0.16),
     )
     ..drawRRect(shape, Paint()..color = white.withValues(alpha: 0.78 * shown))
     ..drawRRect(
@@ -409,7 +407,7 @@ class _EndPanels extends CustomPainter {
       ..drawRRect(
         shape.shift(Offset(0, box.height * 0.08)),
         Paint()
-          ..color = const Color(0xFF3B3F7A).withValues(alpha: 0.14 * rise)
+          ..color = brand.ink.withValues(alpha: 0.14 * rise)
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, box.height * 0.1),
       )
       ..drawRRect(shape, Paint()..color = white.withValues(alpha: 0.82 * rise))

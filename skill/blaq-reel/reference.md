@@ -41,6 +41,8 @@ ffmpeg: /opt/homebrew/bin/ffmpeg
 music: pad                # a synthesized placeholder, or a path to a track
 sound: app_reels/sound
 brand: {ink: "#17181A", accent: "#FFD97A", paper: "#F1F1F3",
+        # optional: the screens' page, card, quiet text and on-accent colours
+        # page: "#F1F1F3", card: "#FFFFFF", inkSoft: "#65686F", onAccent: "#17181A",
         fonts: {display: packages/my_shared/Gabarito, text: packages/my_shared/PlusJakartaSans}}
 ```
 
@@ -71,6 +73,12 @@ final kit = ReelKit(
   },
   logoSizes: const {'mark': Size(220, 220), 'wordmark': Size(340, 110)},
   statusBar: const MyStatusBar(), liftRadius: 24, url: 'myapp.com',
+  // The app's theme: every ground's colours come from it. Its real tokens,
+  // or ReelPalette.fromTheme(AppTheme.light); null uses reel.yaml's brand.
+  palette: ReelPalette.fromTokens(page: AppColors.light.bg,
+      card: AppColors.light.card, ink: AppColors.light.ink,
+      inkSoft: AppColors.light.ink2, accent: AppColors.light.accent,
+      onAccent: AppColors.light.onAccent),
 );
 
 // app_reels/render_test.dart
@@ -199,17 +207,30 @@ emulator. An app that should render in other languages gives its host
 
 ### A ground
 
-A moving pattern:
+A moving pattern in the app's own colours (no hexes; prefer this):
 
 ```json
-{"pattern": "mesh", "speed": 1, "seed": 7, "beat": 120, "grain": true,
- "palette": {"top": "#F5E6C8", "bottom": "#E8E2F4",
-             "colours": ["#FFD97A", "#F2A65A", "#C9B8F0"], "light": true}}
+{"preset": "silk", "mood": "match", "speed": 1, "seed": 7, "beat": 120, "grain": true}
 ```
 
-`pattern`: `drift`, `aurora`, `breathe`, `orbit`, `sweep`, `bokeh`, `grid`,
-`mesh`, `ribbons`, `rays`. `beat` pulses at that tempo. Light grounds take
-dark words.
+| Key | Values | Default |
+| --- | --- | --- |
+| `preset` (or `pattern`) | `drift`, `aurora`, `breathe`, `orbit`, `sweep`, `bokeh`, `grid`, `mesh`, `silk`, `ribbons`, `rays` | `drift` |
+| `mood` | `match` (the screens' brightness, a few tones off their page), `lifted` (that side, toward the accent's hue), `deep` (dark), `bold` (the accent as the field) | `match` |
+| `light` | `true`/`false`: which side, for `match` and `lifted` | the screens' |
+| `speed`, `seed` | pace (1: cycles of 12 to 30 s); which bokeh, folds or points | 1, 7 |
+| `grain` | `true` (0.6) or 0 to 1, drawn in the frame | none |
+| `beat` | a pulse of the first colour at this tempo | none |
+
+`silk` (slow domain-warped folds) and `mesh` (four colours melting) are
+shaders with a CPU fallback. Light grounds take dark words.
+
+Colours of its own instead (only when the person asks for specific ones):
+
+```json
+{"pattern": "mesh", "palette": {"top": "#F5E6C8", "bottom": "#E8E2F4",
+ "colours": ["#FFD97A", "#F2A65A", "#F7E3A8"], "light": true, "ink": "#17181A"}}
+```
 
 A picture: `{"image": "app_reels/media/bg.png", "dim": 0.2, "light": false}`.
 
@@ -317,18 +338,23 @@ First match: the `go`'s, the look's.
 
 | Look | | Look | |
 | --- | --- | --- | --- |
-| `clean` | Clean Studio: pale studio, the default | `spot` | Spotlight Guide: all dims but the phone; tooltips |
+| `clean` | Clean Studio: the app's pale greys, the default | `spot` | Spotlight Guide: all dims but the phone; tooltips |
 | `glass` | Glass Layers: line on frosted glass | `tilt` | Brand Tilt: phone leaning on a brand field, steps |
 | `kinetic` | Kinetic Launch: bold words, slow colour | `pills` | Caption Pills: each line on a pill |
 | `glow` | Dark Glow: near black, glowing phone | `macro` | Macro Dark: close camera, deep blur, no cuts |
 | `story` | Story Ad: big words on cards | `words` | Word Cards: a card names each chapter |
 | `steps` | Step Cards: numbered steps, control in bold | `shapes` | Shape System: shapes move with the voice |
-| `type` | Type-led: huge words, small phone | `neon` | Neon Tech: dark teal, neon dashboards |
+| `type` | Type-led: huge words, small phone | `neon` | Neon Tech: the app's greys at night, neon dashboards |
 | `bleed` | Full-bleed UI: the screen fills the frame | `data` | Data Panels: stacked dashboards, callouts |
 | `saas` | SaaS Motion: airy panels, a pointer | `tunnel` | UI Tunnel: a corridor of screens |
-| `violet` | Violet Glow: typed lines, a white end | `drawn` | Drawn World: a hand-drawn country |
+| `violet` | Night Glow: the app's palette deep, typed lines, a white end | `drawn` | Drawn World: a hand-drawn country |
 | `blocks` | Colour Blocks: flat colour per chapter | `orbit` | Orbit Rings: cards, rings and coins |
 | `wall` | Type Wall: walls of giant words | `hero` | Hero 3D: between 3D hero clips |
+
+Every look takes its colours from the app's palette (`ReelKit.palette`, else
+reel.yaml's brand): its greys, its accent's tint and glow, two companions
+about 20° either side of the accent. No look adds a hue of its own, so pick
+a look for its structure and motion; the colours will be the app's.
 
 ```json
 "look": "clean",
@@ -532,7 +558,8 @@ Scene(name: 'Share.', length: 5.s,
 | `Track`, `Ease` | `Track.from(0).to(1.s, 100, Ease.out).hold(2.s)`; `Ease.out`, `arrive`, `inOut`, `leave`, `linear`, `pop` |
 | `Camera` | `tilt`, `turn`, `roll`, `zoom`, `panX`, `panY`, `focus`, `aperture`, `blur` |
 | `Transition` | `cut`, `fade`, `swing`, `zoomThrough`, `wipe`, `rise` |
-| `Backdrop` | `top`, `bottom`, `glows`, `vignette`, `motion` (a `GroundMotion`), `image`, `imageDim` |
+| `Backdrop` | `top`, `bottom`, `glows`, `vignette`, `motion` (a `GroundMotion`; `GroundMotion.of(palette, pattern:)` in the app's colours), `image`, `imageDim` |
+| `ReelPalette` | the colour roles grounds are painted from: `base`, `baseDeep`, `surface`, `tint`, `glow`, `companions`, `accent`, `onAccent`, `ink`, `inkSoft`. `fromTokens(page:, card:, ink:, inkSoft:, accent:, onAccent:)`, `fromTheme(ThemeData)`, `fromSeed(accent)`; `.light`, `.dark`, `.inMood(GroundMood.deep)`; `ReelPalette.mix` mixes in OKLab. `brand.palette` is the app's |
 | `Reel` | `pace`, `steady`, `media`, `hand`, `captions`, `copyWith(...)` |
 | Narrated | `NarratedReel` builds a reel from a narrated spec; `Tap.onScreen`, `Spotlight`, `TypeBox` and `Words` with `Reveal.spoken` are what it uses; `package:blaq_reel/narration.dart` (no Flutter) has `narrationPlan`, `voiceScript`, `ttsText` and the timing model |
 

@@ -236,10 +236,19 @@ brand:
   ink: "#17181A"
   accent: "#FFD97A"
   paper: "#F1F1F3"
+  # Optional: the screens' own page and card colours, quiet text, and what
+  # reads on the accent. Grounds are worked out from them (see Looks).
+  # page: "#F1F1F3"
+  # card: "#FFFFFF"
+  # inkSoft: "#65686F"
+  # onAccent: "#17181A"
   fonts:
     display: packages/my_shared/Gabarito
     text: packages/my_shared/PlusJakartaSans
 ```
+
+The kit can pass the app's real theme instead, and every ground then takes
+its colours from it (`ReelKit.palette`, below).
 
 ### 3. Write the host
 
@@ -298,6 +307,14 @@ final kit = ReelKit(
   statusBar: const MyStatusBar(),   // drawn over every screen
   liftRadius: 24,                   // the app's card corners
   url: 'myapp.com',                 // the end card's address
+  // The app's theme, which every ground's colours come from: its real
+  // tokens (or ReelPalette.fromTheme(AppTheme.light)). Without it, grounds
+  // are worked out from reel.yaml's brand colours.
+  palette: ReelPalette.fromTokens(
+    page: AppColors.light.bg, card: AppColors.light.card,
+    ink: AppColors.light.ink, inkSoft: AppColors.light.ink2,
+    accent: AppColors.light.accent, onAccent: AppColors.light.onAccent,
+  ),
 );
 ```
 
@@ -451,23 +468,31 @@ script. One for the reel (`"look": "violet"`), or mixed: by chapter
 by slot (`"borrow": {"camera": "macro"}`). A light look handing to a dark
 one wipes in from the phone rather than fading through grey.
 
+**Every look takes its colours from the app.** A look supplies structure
+and motion; the app's theme supplies colour. BlaqReel works out a
+`ReelPalette` from the app's own tokens (or reel.yaml's `ink`, `accent` and
+`paper`): neutrals in the hue of the app's page, a ground a few tones off
+the page so screens read on it, the accent's tint and glow, and two
+companions about 20° either side of the accent. No look holds a hue of its
+own, so a butter app gets butter and cool grey, a teal app teal.
+
 <p align="center">
   <img src="docs/media/narrated-looks.jpg" width="100%" alt="The same moment of Khumio's narrated walkthrough in eight looks: Clean Studio, Violet Glow, Neon Tech, Drawn World, Colour Blocks, Type Wall, Step Cards and SaaS Motion">
 </p>
 
 | Look | | Look | |
 | --- | --- | --- | --- |
-| `clean` **Clean Studio** | a pale studio, the camera closing in on each part (default) | `spot` **Spotlight Guide** | everything dims but the phone; a tooltip names each tap |
+| `clean` **Clean Studio** | the app's pale greys with a field of its accent, the camera closing in on each part (default) | `spot` **Spotlight Guide** | everything dims but the phone; a tooltip names each tap |
 | `glass` **Glass Layers** | the line on frosted glass, lifted parts sharp over a soft screen | `tilt` **Brand Tilt** | the phone leaning on a flat brand field, steps numbered beside it |
 | `kinetic` **Kinetic Launch** | slow colour, bold words, the key one in the accent | `pills` **Caption Pills** | a coloured pill under the phone carries each line |
 | `glow` **Dark Glow** | near black, the phone glowing at its edges | `macro` **Macro Dark** | a close camera skims tilted panels, deep focus blur, no cuts |
 | `story` **Story Ad** | big words a few at a time on cards: an ad that talks | `words` **Word Cards** | a full-frame card names each chapter |
 | `steps` **Step Cards** | big numbered steps, the control named in bold | `shapes` **Shape System** | shapes move with the voice; the phone arrives at the payoff |
-| `type` **Type-led** | huge words; a small phone comes forward as proof | `neon` **Neon Tech** | dark teal, glowing rings, dashboards lit from within |
+| `type` **Type-led** | huge words; a small phone comes forward as proof | `neon` **Neon Tech** | the app's greys at night, rings glowing in its accent, dashboards lit from within |
 | `bleed` **Full-bleed UI** | the screen fills the frame and cuts hard | `data` **Data Panels** | dashboards stacking in 3D; parts fly out as callouts |
-| `saas` **SaaS Motion** | an airy gradient, frosted panels, a pointer doing the work | `tunnel` **UI Tunnel** | one camera flies down a corridor of screens |
-| `violet` **Violet Glow** | dark violet, typed lines, screens through a star, a white end | `drawn` **Drawn World** | the app in a hand-drawn country; no characters |
-| `blocks` **Colour Blocks** | bold flat colour each chapter, heavy condensed capitals | `orbit` **Orbit Rings** | cards fanned, rings and coins orbiting a dark phone |
+| `saas` **SaaS Motion** | an airy gradient of the accent's tint, frosted panels, a pointer doing the work | `tunnel` **UI Tunnel** | one camera flies down a corridor of screens |
+| `violet` **Night Glow** | the app's palette taken deep, typed lines, screens through a star, a white end | `drawn` **Drawn World** | the app in a hand-drawn country; no characters |
+| `blocks` **Colour Blocks** | the accent, then its companions, a field each chapter; heavy condensed capitals | `orbit` **Orbit Rings** | cards fanned, rings and coins orbiting a dark phone |
 | `wall` **Type Wall** | walls of giant key words, a grid of phones at each chapter | `hero` **Hero 3D** | the world between 3D hero clips |
 
 `dart run blaq_reel looks --narrated` lists them; `dart run blaq_reel looks
@@ -685,10 +710,12 @@ The builder makes promos, in the classic studio (`/classic`, then **Build**).
    the story: the AI, you then the AI, or you.
 
 3. **Ground.** What the screens sit on: a look (ink, mesh, butter, echo,
-   studio, grid) or a moving ground, one of ten patterns (drift, aurora,
-   breathe, orbit, light sweep, bokeh, grid flow, liquid mesh, ribbons,
-   light rays) in a palette, at a pace, with film grain or a pulse on the
-   beat. **Generate** makes new grounds from the brand's colours. A beat can
+   studio, grid) or a moving ground, one of eleven patterns (drift, aurora,
+   breathe, orbit, light sweep, bokeh, grid flow, liquid mesh, silk,
+   ribbons, light rays) in a palette, at a pace, with film grain or a pulse
+   on the beat. The palettes are the app's own in each mood (Match, Lifted,
+   Deep, Bold), worked out from its theme as the renderer does; **Generate**
+   shuffles them with patterns and paces, and never turns a hue. A beat can
    have its own.
 
 4. **Parts.** Each beat in two modes. **Pick**: the screen with its cards,
@@ -842,15 +869,33 @@ are percentages of the frame.
 
 ### A ground
 
+In the app's own colours, with no hexes:
+
 ```json
-{ "pattern": "mesh", "speed": 1, "seed": 7, "beat": 120, "grain": true,
-  "palette": { "top": "#F5E6C8", "bottom": "#E8E2F4",
-               "colours": ["#FFD97A", "#F2A65A", "#C9B8F0"], "light": true } }
+{ "preset": "silk", "mood": "match", "speed": 1, "seed": 7, "grain": true }
 ```
 
-`pattern` is one of `drift`, `aurora`, `breathe`, `orbit`, `sweep`,
-`bokeh`, `grid`, `mesh`, `ribbons`, `rays`. `beat` pulses the first colour
-at that tempo. Light grounds take dark words.
+`preset` (or `pattern`) is one of `drift`, `aurora`, `breathe`, `orbit`,
+`sweep`, `bokeh`, `grid`, `mesh`, `silk`, `ribbons`, `rays`. `mood` is
+`match` (the screens' brightness, a few tones off their page; the
+default), `lifted` (the same side, toward the accent's hue), `deep` (dark,
+whatever the screens are) or `bold` (the accent as the field); `light`
+picks a side. `beat` pulses the first colour at that tempo; `grain` (true,
+or 0 to 1) adds film grain, drawn in the frame so stills match the video.
+Light grounds take dark words. Every pattern is a pure function of time
+and `seed`, and moves slower than the screens (cycles of 12 to 30 s at
+speed 1); `silk` (slow folds of domain-warped noise) and `mesh` (four
+colours melting, their centres wandering) are shaders, with a CPU
+fallback.
+
+Or in colours of its own:
+
+```json
+{ "pattern": "mesh",
+  "palette": { "top": "#F5E6C8", "bottom": "#E8E2F4",
+               "colours": ["#FFD97A", "#F2A65A", "#F7E3A8"], "light": true,
+               "ink": "#17181A" } }
+```
 
 ### Media
 
@@ -1042,7 +1087,8 @@ narrated reel can wear (`glass`, `kinetic`, `glow`, `story`).
 | `Spotlight`, `TypeBox`, `ScreenMove`, `Pointer` | A focus on a part with the rest dimmed, words drawn into a box as said, counts, pills, tips and orbits over a screen, a desktop pointer. |
 | `Camera`, `Shot`, `CameraPose`, `Lens` | Tilt, turn, roll, zoom, pan, focus and aperture, eased or tracked; depth of field over the whole frame. |
 | `Words`, `Reveal` | Letters or words rising, typed or faded, or spoken (each word lighting at its time); accent markup, wrapping, plates. |
-| `Backdrop`, `GroundMotion`, `GroundPattern` | Gradient grounds, the ten moving patterns, a picture (`image`), and a ground handing over to another. |
+| `Backdrop`, `GroundMotion`, `GroundPattern`, `GroundShaders` | Gradient grounds, the eleven moving patterns (`GroundMotion.of(palette)` in the app's colours), a picture (`image`), a ground handing over to another, and the shaders (silk, mesh, grain). |
+| `ReelPalette`, `GroundMood` | The colour roles every ground is painted from (`base`, `baseDeep`, `surface`, `tint`, `glow`, `companions`, `accent`, `onAccent`, `ink`, `inkSoft`), from the app's tokens (`fromTokens`), a `ThemeData` (`fromTheme`) or an accent (`fromSeed`); `light`, `dark` and `inMood` for the same app on another ground. Mixed in OKLab. |
 | `Media`, `MediaMove`, `TapHand`, `ReelImage`, `ScreenClip` | Pictures and clips in the frame, how they move, a hand for taps, a picture decoded for the test's clock, a recording in a phone's screen. |
 | `Track`, `Ease`, `TimeWarp`, `ReelClock` | Values over time, eases, slow motion, frame `n` at `n / fps`. |
 | `Soundtrack`, `Music`, `VoiceLine`, `Cue`, `Sfx` | Music, voice-over, ducking under exact speech stretches, loudness, cues, built-in sounds. |

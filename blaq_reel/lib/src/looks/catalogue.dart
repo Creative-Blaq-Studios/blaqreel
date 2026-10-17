@@ -225,11 +225,12 @@ const lookCatalogue = <LookInfo>[
     id: 'clean',
     name: 'Clean Studio',
     about:
-        'A pale studio ground, the phone in an ink body, the camera closing '
-        'in on each part as it is named.',
+        "A pale ground in the app's own greys with a soft field of its "
+        'accent, the phone in an ink body, the camera closing in on each '
+        'part as it is named.',
     suits: ['wide', 'vertical', 'square', 'portrait'],
     preview: LookPreview(
-      ground: 'linear-gradient(#FAF6EE,#ECE6F2)',
+      ground: 'linear-gradient(#EBEBED,#DDDDE0)',
       ink: '#17181A',
       accent: '#FFD97A',
     ),
@@ -360,12 +361,13 @@ const lookCatalogue = <LookInfo>[
     id: 'saas',
     name: 'SaaS Motion',
     about:
-        'An airy gradient, frosted panels floating in slight 3D, a pointer '
+        "An airy gradient of the app's tint and its accent's companions, "
+        'frosted panels floating in slight 3D, a pointer '
         'doing the work, words rising into place, one long glide of a '
         'camera; room for chips to orbit and a button on the end card.',
     suits: ['wide', 'square', 'vertical'],
     preview: LookPreview(
-      ground: 'linear-gradient(135deg,#E9EDFF,#F7F3FF 55%,#FFEFE6)',
+      ground: 'linear-gradient(135deg,#FFEFD0,#F3F3F5 55%,#FFE3CC)',
       ink: '#17181A',
       accent: '#FFD97A',
       move: 'drift',
@@ -378,16 +380,16 @@ const lookCatalogue = <LookInfo>[
   ),
   LookInfo(
     id: 'violet',
-    name: 'Violet Glow',
+    name: 'Night Glow',
     about:
-        'Dark violet with a low glow, each line typed behind a caret, '
-        'glowing type and pills, screens passing through a star, and a '
-        'switch to white for the end card.',
+        "The app's palette taken deep, with a low glow of its accent, each "
+        'line typed behind a caret, glowing type and pills, screens passing '
+        'through a star, and a switch to white for the end card.',
     suits: ['vertical', 'wide'],
     preview: LookPreview(
-      ground: 'radial-gradient(ellipse at 50% 100%,#4A2A8A,#150C2A 62%)',
-      ink: '#F5F1FF',
-      accent: '#C4B5FD',
+      ground: 'radial-gradient(ellipse at 50% 100%,#5A4A1E,#0F1113 62%)',
+      ink: '#EEEEF0',
+      accent: '#FFD97A',
       dark: true,
       move: 'type',
     ),
@@ -397,7 +399,8 @@ const lookCatalogue = <LookInfo>[
     id: 'blocks',
     name: 'Colour Blocks',
     about:
-        'Bold flat colour, a new one to each chapter, with blobs that melt '
+        "Bold flat colour, the accent and then its companions in the app's "
+        'palette, a new one to each chapter, with blobs that melt '
         'slowly, phone-shaped blocks behind the phone and the line in heavy '
         'condensed capitals. Made for mobile apps.',
     suits: ['vertical', 'portrait', 'wide'],
@@ -459,11 +462,12 @@ const lookCatalogue = <LookInfo>[
     id: 'pills',
     name: 'Caption Pills',
     about:
-        'Screens slide over a soft gradient; a coloured pill under the phone '
+        "Screens slide over a soft wash of the accent's tint; a pill of the "
+        'accent under the phone '
         'carries each line of the voice.',
     suits: ['wide', 'vertical'],
     preview: LookPreview(
-      ground: 'linear-gradient(160deg,#FFE3C9,#FFF6EC 60%)',
+      ground: 'linear-gradient(160deg,#FFEFD0,#F3EEE6 60%)',
       ink: '#17181A',
       accent: '#FFD97A',
       move: 'drift',
@@ -478,8 +482,8 @@ const lookCatalogue = <LookInfo>[
         'blur: one line of type, no cuts.',
     suits: ['wide', 'vertical', 'portrait'],
     preview: LookPreview(
-      ground: 'radial-gradient(circle at 70% 40%,#1E2234,#050507 70%)',
-      ink: '#ECEEF4',
+      ground: 'radial-gradient(circle at 70% 40%,#202224,#050507 70%)',
+      ink: '#EEEEF0',
       accent: '#FFD97A',
       dark: true,
       move: 'drift',
@@ -504,11 +508,11 @@ const lookCatalogue = <LookInfo>[
     id: 'shapes',
     name: 'Shape System',
     about:
-        'Dots, rings and rounded squares in the brand colours gather, split '
+        "Dots, rings and rounded squares in the app's colours gather, split "
         'and bounce with the voice; the phone arrives only at the payoff.',
     suits: ['wide', 'vertical', 'square'],
     preview: LookPreview(
-      ground: 'linear-gradient(#FBF8F1,#EFE9DA)',
+      ground: 'linear-gradient(#EBEBED,#DDDDE0)',
       ink: '#17181A',
       accent: '#FFD97A',
       move: 'drift',
@@ -518,13 +522,14 @@ const lookCatalogue = <LookInfo>[
     id: 'neon',
     name: 'Neon Tech',
     about:
-        'Dark teal and navy: glowing rings and icons, dense dashboards lit '
-        'from within, neon edges on the panels.',
+        "The app's neutrals at night: rings and icons glowing in its "
+        "accent's light, dense dashboards lit from within, neon edges on "
+        'the panels.',
     suits: ['wide', 'vertical', 'portrait', 'square'],
     preview: LookPreview(
-      ground: 'radial-gradient(circle at 70% 35%,#0B3A44,#02070C 65%)',
-      ink: '#E8FBFA',
-      accent: '#19F2DA',
+      ground: 'radial-gradient(circle at 70% 35%,#3D2E04,#030406 65%)',
+      ink: '#EEEEF0',
+      accent: '#E7C266',
       dark: true,
       move: 'glow',
     ),
@@ -538,7 +543,7 @@ const lookCatalogue = <LookInfo>[
         'parts and figures fly out as callouts on the words.',
     suits: ['wide', 'vertical', 'portrait', 'square'],
     preview: LookPreview(
-      ground: 'linear-gradient(135deg,#111629 0%,#111629 50%,#EEF1F7 50%)',
+      ground: 'linear-gradient(135deg,#16181A 0%,#16181A 50%,#EBEBED 50%)',
       ink: '#16181D',
       accent: '#FFD97A',
       dark: true,
@@ -554,8 +559,8 @@ const lookCatalogue = <LookInfo>[
         'next scene.',
     suits: ['wide', 'vertical', 'portrait'],
     preview: LookPreview(
-      ground: 'radial-gradient(circle at 60% 45%,#3B2E8F,#04030F 65%)',
-      ink: '#F3F1FF',
+      ground: 'radial-gradient(circle at 60% 45%,#3D2E04,#030406 65%)',
+      ink: '#EEEEF0',
       accent: '#FFD97A',
       dark: true,
       move: 'zoom',
@@ -571,7 +576,7 @@ const lookCatalogue = <LookInfo>[
         'chapter, in one hand-drawn line. No characters.',
     suits: ['wide', 'vertical', 'square'],
     preview: LookPreview(
-      ground: 'linear-gradient(#DDF3E8,#FBF8F1)',
+      ground: 'linear-gradient(#F6E3B4,#EBEBED)',
       ink: '#17181A',
       accent: '#FFD97A',
       move: 'drift',

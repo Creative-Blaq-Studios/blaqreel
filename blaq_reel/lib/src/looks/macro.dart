@@ -10,6 +10,7 @@ import '../backdrop.dart';
 import '../camera.dart';
 import '../lens.dart';
 import '../packs/brand.dart';
+import '../palette.dart';
 import '../scene.dart';
 import '../time.dart';
 import 'art.dart';
@@ -24,25 +25,29 @@ import 'look.dart';
 Look macroLook(Brand brand, LookContext ctx) {
   const white = Color(0xFFFFFFFF), black = Color(0xFF000000);
   Color mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
-  const cool = Color(0xFFECEEF4);
+  // The app's neutrals taken nearly to black, its words on them.
+  final p = brand.palette.dark;
+  final night = ReelPalette.mix(p.baseDeep, black, 0.35);
+  final panel = ReelPalette.mix(p.base, p.surface, 0.4);
+  final cool = p.ink;
   final look = Look(
     info: lookInfo('macro')!,
     tokens: LookTokens(
       ground: Backdrop(
-        top: const Color(0xFF0C0D12),
-        bottom: const Color(0xFF040406),
+        top: p.base,
+        bottom: night,
         vignette: 0.6,
         light: false,
         glows: [
           Glow(
-            brand.accent.withValues(alpha: 0.1),
+            p.glow.withValues(alpha: 0.12),
             center: const Alignment(0.78, -0.7),
             radius: 0.8,
             drift: const Offset(0.06, 0.05),
             period: 17,
           ),
           Glow(
-            const Color(0xFF3C4A92).withValues(alpha: 0.12),
+            p.companions[0].withValues(alpha: 0.3),
             center: const Alignment(-0.9, 0.8),
             radius: 0.7,
             drift: const Offset(0.05, 0.04),
@@ -53,8 +58,8 @@ Look macroLook(Brand brand, LookContext ctx) {
       ink: cool,
       accent: brand.accent,
       secondary: mix(brand.accent, white, 0.4),
-      plate: const Color(0xFF14151B).withValues(alpha: 0.9),
-      typeBox: const Color(0xFF14151B),
+      plate: panel.withValues(alpha: 0.9),
+      typeBox: panel,
       typeInk: cool,
       marker: brand.accent.withValues(alpha: 0.3),
     ),
@@ -66,7 +71,7 @@ Look macroLook(Brand brand, LookContext ctx) {
       label: false,
     ),
     device: LookDevice(
-      body: mix(const Color(0xFF14151B), black, 0.3),
+      body: mix(panel, black, 0.3),
       shadow: 0.3,
       tilt: 20,
       turn: -30,
@@ -120,7 +125,11 @@ void _falloff(Canvas canvas, Size stage, LookFrame f) {
   final lens = f.look.camera.lens, at = f.lensAt;
   if (lens == null || at == null || f.strength <= 0) return;
   final reach = lens.reach * math.min(stage.width, stage.height) * 1.25;
-  const night = Color(0xFF030305);
+  final night = Color.lerp(
+    f.look.tokens.ground.bottom,
+    const Color(0xFF000000),
+    0.4,
+  )!;
   canvas.drawRect(
     Offset.zero & stage,
     Paint()
@@ -158,7 +167,7 @@ Scene macroEndCard(LookEndCard c, Brand brand) => artEndCard(
           stage.width * scatter(i * 3 + 1) + math.sin(s * 0.3 + i) * 10,
           stage.height * scatter(i * 5 + 4) + math.cos(s * 0.25 + i * 1.3) * 8,
         );
-        final tint = i % 3 == 0 ? brand.accent : const Color(0xFFCFD6F2);
+        final tint = i % 3 == 0 ? brand.accent : brand.palette.dark.ink;
         final a = (0.06 + 0.1 * scatter(i * 11 + 5)) * k;
         // A disc of light, brighter at its rim, as a lens draws one.
         canvas.drawCircle(

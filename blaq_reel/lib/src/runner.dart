@@ -588,7 +588,14 @@ Future<void> _catalogue(
   }
   // The logos as they settle, in the brand's ink and paper, so the builder
   // can show an opening or an end as it will look.
-  final brand = Brand.from(config);
+  final brand = Brand.from(config, theme: kit.palette);
+  // The app's palette, so the studio's ground editor offers the kit's own
+  // theme rather than reel.yaml's three colours.
+  await tester.runAsync(
+    () => File(
+      '$dir/palette.json',
+    ).writeAsString(jsonEncode(brand.palette.toJson())),
+  );
   final logos = <String, Object?>{};
   // Each logo's own animation as frames, two seconds at 15 a second, then
   // as it settles: what the builder plays for an opening or an end.

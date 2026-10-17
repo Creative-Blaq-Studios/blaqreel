@@ -68,6 +68,10 @@ Check, in order, and fix what's missing (see `reference.md` → Setting up):
 4. `app_reels/kit.dart` lists the screens a reel can use (`ReelKit`), with
    the app's logos and web address, and `render_test.dart` passes it to
    `blaqReelMain(kit: kit, ...)`. `init` does not write this file: write it.
+   Give it `palette:` from the app's real theme tokens
+   (`ReelPalette.fromTokens(page:, card:, ink:, inkSoft:, accent:,
+   onAccent:)`, or `ReelPalette.fromTheme(theme)`): every ground's colours
+   come from it, so the reel looks like the app.
 5. `app_reels/copy.md` says what the app does, in its own words.
 
 Prove it works with one still of one screen before going on. For a voiced
@@ -132,8 +136,10 @@ the kit offers it as a component.
 Run `dart run blaq_reel looks <reel> --at <a telling second>`: the same
 moment on every ground, side by side. Recommend one with a reason; let them
 pick. A ground can be a look (`ink`, `mesh`, `butter`, `echo`, `studio`,
-`grid`), a moving pattern in the brand's colours, or a picture (generated
-or theirs). Any beat can have its own.
+`grid`), a moving pattern in the app's own colours (`{"preset": "silk",
+"mood": "match"}`: no hexes), or a picture (generated or theirs). Any beat
+can have its own. Do not invent colours for a ground: the app's palette
+already has them; give hexes only when the person asks for specific ones.
 
 If they want generated media, make it now (below), put it in
 `app_reels/media/`, wire it into the spec, and show stills with it in.

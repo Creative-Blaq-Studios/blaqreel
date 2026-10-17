@@ -220,6 +220,17 @@ class BackdropPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    _grounds(canvas, size);
+    // Grain on the ground, drawn in the frame from a hash of each pixel (and
+    // the moment), so a still has the grain its frame in the video has: a
+    // still dither always, against banding, and film grain that moves when
+    // the reel's ground asks for it.
+    paintGrain(canvas, size, 0, 0.012);
+    final grain = backdrop.motion?.grain ?? 0;
+    if (grain > 0) paintGrain(canvas, size, secondsOf(t) + 1, grain * 0.06);
+  }
+
+  void _grounds(Canvas canvas, Size size) {
     final changes = backdrop.changes;
     if (changes.isEmpty) return _paint(canvas, size, backdrop);
     // The ground in force and the one before it, crossfading.

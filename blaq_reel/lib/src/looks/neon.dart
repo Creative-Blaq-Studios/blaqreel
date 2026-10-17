@@ -7,40 +7,44 @@ import 'package:flutter/widgets.dart';
 
 import '../backdrop.dart';
 import '../packs/brand.dart';
+import '../palette.dart';
 import '../scene.dart';
 import '../time.dart';
 import 'art.dart';
 import 'endcard.dart';
 import 'look.dart';
 
-const _aqua = Color(0xFF19F2DA), _blue = Color(0xFF3B7BFF);
-
-/// Neon Tech: dark teal and navy, the phone edged in light, rings turning
-/// round it with glowing icons riding them, and dense little dashboards
-/// behind it, lit from within and edged in neon. A part lifted off the
-/// screen carries a lit edge of its own. From night-time tech promos.
+/// Neon Tech: the app's neutrals taken to night, the phone edged in light,
+/// rings turning round it with glowing icons riding them, and dense little
+/// dashboards behind it, lit from within and edged in neon. The neon is the
+/// app's own: its accent's glow, and a companion of it. A part lifted off
+/// the screen carries a lit edge of its own. From night-time tech promos.
 Look neonLook(Brand brand, LookContext ctx) {
-  const black = Color(0xFF000000), deep = Color(0xFF04131B);
-  const aqua = _aqua, blue = _blue;
+  const black = Color(0xFF000000);
+  final p = brand.palette.dark;
+  // The two lights: the glow, and a companion as bright as it.
+  final aqua = p.glow;
+  final blue = ReelPalette.atTone(p.companions[1], 74);
+  final deep = ReelPalette.mix(p.baseDeep, p.surface, 0.35);
   final tall = ctx.tall;
   final look = Look(
     info: lookInfo('neon')!,
     tokens: LookTokens(
       ground: Backdrop(
-        top: const Color(0xFF05161F),
-        bottom: const Color(0xFF020A10),
+        top: ReelPalette.mix(p.base, p.tint, 0.35),
+        bottom: p.baseDeep,
         vignette: 0.5,
         light: false,
         glows: [
           Glow(
-            aqua.withValues(alpha: 0.17),
+            aqua.withValues(alpha: 0.15),
             center: const Alignment(0.62, -0.25),
             radius: 0.62,
             drift: const Offset(0.06, 0.05),
             period: 15,
           ),
           Glow(
-            blue.withValues(alpha: 0.16),
+            blue.withValues(alpha: 0.12),
             center: const Alignment(-0.85, 0.75),
             radius: 0.8,
             drift: const Offset(0.05, 0.05),
@@ -48,12 +52,12 @@ Look neonLook(Brand brand, LookContext ctx) {
           ),
         ],
       ),
-      ink: const Color(0xFFE8FBFA),
+      ink: p.ink,
       accent: aqua,
-      secondary: brand.accent,
+      secondary: blue,
       plate: deep.withValues(alpha: 0.9),
       typeBox: deep,
-      typeInk: const Color(0xFFE8FBFA),
+      typeInk: p.ink,
       marker: aqua.withValues(alpha: 0.32),
     ),
     type: const LookType(weight: 700, tracking: -0.015, height: 1.1),
@@ -113,6 +117,7 @@ void _behind(Canvas canvas, Size stage, LookFrame f, bool tall, Brand brand) {
 
 /// A faint blueprint grid, brightest near the phone.
 void _grid(Canvas canvas, Size stage, LookFrame f) {
+  final aqua = f.look.tokens.accent;
   final k = f.strength;
   final phone = f.phone, c = phone.center, h = phone.height;
   final grid = Path();
@@ -134,8 +139,8 @@ void _grid(Canvas canvas, Size stage, LookFrame f) {
       ..strokeWidth = 0.5
       ..shader = RadialGradient(
         colors: [
-          _aqua.withValues(alpha: 0.13 * k),
-          _aqua.withValues(alpha: 0.0),
+          aqua.withValues(alpha: 0.13 * k),
+          aqua.withValues(alpha: 0.0),
         ],
       ).createShader(Rect.fromCircle(center: c, radius: h * 0.95)),
   );
@@ -143,6 +148,7 @@ void _grid(Canvas canvas, Size stage, LookFrame f) {
 
 /// The dashboards: lit from within, edged in neon.
 void _dashboards(Canvas canvas, LookFrame f, bool tall, Brand brand) {
+  final aqua = f.look.tokens.accent, blue = f.look.tokens.secondary;
   final k = f.strength;
   final phone = f.phone, c = phone.center, h = phone.height;
   final sites = tall ? _tallSites : _wideSites;
@@ -157,14 +163,25 @@ void _dashboards(Canvas canvas, LookFrame f, bool tall, Brand brand) {
       width: s.$3 * h,
       height: s.$4 * h,
     );
-    _dashboard(canvas, rect, i, f.t, k, brand.accent);
+    _dashboard(
+      canvas,
+      rect,
+      i,
+      f.t,
+      k,
+      brand.accent,
+      aqua,
+      blue,
+      f.look.tokens.typeBox,
+    );
     edges.addRRect(RRect.fromRectAndRadius(rect, Radius.circular(h * 0.018)));
   }
-  neon(canvas, edges, _aqua, width: 1, halo: 4, glow: 0.4, alpha: 0.7 * k);
+  neon(canvas, edges, aqua, width: 1, halo: 4, glow: 0.4, alpha: 0.7 * k);
 }
 
 /// Rings about the phone, with icons riding them.
 void _rings(Canvas canvas, LookFrame f, bool tall) {
+  final aqua = f.look.tokens.accent, blue = f.look.tokens.secondary;
   final k = f.strength;
   final phone = f.phone, c = phone.center, h = phone.height;
   final angles = tall ? (0.0, math.pi * 2) : (-math.pi * 0.46, math.pi * 0.46);
@@ -175,7 +192,7 @@ void _rings(Canvas canvas, LookFrame f, bool tall) {
     neon(
       canvas,
       ring,
-      i == 1 ? _blue : _aqua,
+      i == 1 ? blue : aqua,
       width: 0.8,
       halo: 3,
       glow: 0.25,
@@ -194,7 +211,7 @@ void _rings(Canvas canvas, LookFrame f, bool tall) {
     neon(
       canvas,
       run,
-      i == 1 ? _blue : _aqua,
+      i == 1 ? blue : aqua,
       width: 1.8,
       halo: 5,
       glow: 0.7,
@@ -207,7 +224,15 @@ void _rings(Canvas canvas, LookFrame f, bool tall) {
           ((n * 0.5 + 0.18 * i + 0.07 * i * n + spin * 0.12) % 1) *
               (angles.$2 - angles.$1);
       final at = c + Offset(math.cos(a), math.sin(a)) * radius;
-      _icon(canvas, at, h * 0.026, (i * 2 + n) % 6, k, i == 1 ? _blue : _aqua);
+      _icon(
+        canvas,
+        at,
+        h * 0.026,
+        (i * 2 + n) % 6,
+        k,
+        i == 1 ? blue : aqua,
+        f.look.tokens.typeBox,
+      );
     }
   }
 }
@@ -243,6 +268,7 @@ Scene neonEndCard(LookEndCard c) {
 }
 
 void _front(Canvas canvas, Size stage, LookFrame f, bool tall) {
+  final aqua = f.look.tokens.accent;
   final k = f.strength;
   if (k <= 0) return;
   final phone = f.phone, h = phone.height;
@@ -261,7 +287,7 @@ void _front(Canvas canvas, Size stage, LookFrame f, bool tall) {
       ..lineTo(x, y)
       ..lineTo(x + dx * m, y);
   }
-  neon(canvas, corners, _aqua, width: 1.1, halo: 3, glow: 0.4, alpha: 0.75 * k);
+  neon(canvas, corners, aqua, width: 1.1, halo: 3, glow: 0.4, alpha: 0.75 * k);
   // A scan line passing down the screen, now and then.
   final cycle = (f.t % 6.5) / 6.5;
   if (cycle < 0.5) {
@@ -275,14 +301,14 @@ void _front(Canvas canvas, Size stage, LookFrame f, bool tall) {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            _aqua.withValues(alpha: 0),
-            _aqua.withValues(alpha: 0.16 * fade * k),
+            aqua.withValues(alpha: 0),
+            aqua.withValues(alpha: 0.16 * fade * k),
           ],
         ).createShader(Rect.fromLTRB(phone.left, y - h * 0.08, phone.right, y)),
     );
     canvas.drawRect(
       Rect.fromLTRB(phone.left, y - 0.6, phone.right, y + 0.6),
-      Paint()..color = _aqua.withValues(alpha: 0.7 * fade * k),
+      Paint()..color = aqua.withValues(alpha: 0.7 * fade * k),
     );
   }
 }
@@ -296,6 +322,9 @@ void _dashboard(
   double t,
   double k,
   Color extra,
+  Color aqua,
+  Color blue,
+  Color deep,
 ) {
   final r = rect.height * 0.08;
   final shell = RRect.fromRectAndRadius(rect, Radius.circular(r));
@@ -306,15 +335,15 @@ void _dashboard(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          const Color(0xFF0B3A44).withValues(alpha: 0.62 * k),
-          const Color(0xFF06222B).withValues(alpha: 0.5 * k),
+          Color.lerp(deep, aqua, 0.22)!.withValues(alpha: 0.62 * k),
+          Color.lerp(deep, aqua, 0.1)!.withValues(alpha: 0.5 * k),
         ],
       ).createShader(rect),
   );
   final pad = rect.shortestSide * 0.1;
   final inner = rect.deflate(pad);
   final line = Paint()
-    ..color = _aqua.withValues(alpha: 0.4 * k)
+    ..color = aqua.withValues(alpha: 0.4 * k)
     ..strokeWidth = math.max(0.8, rect.height * 0.018)
     ..strokeCap = StrokeCap.round;
   // A title and a small figure at the top.
@@ -357,8 +386,8 @@ void _dashboard(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                (i == 6 ? extra : _aqua).withValues(alpha: 0.95 * k),
-                _aqua.withValues(alpha: 0.12 * k),
+                (i == 6 ? extra : aqua).withValues(alpha: 0.95 * k),
+                aqua.withValues(alpha: 0.12 * k),
               ],
             ).createShader(bar),
         );
@@ -394,13 +423,13 @@ void _dashboard(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              _aqua.withValues(alpha: 0.4 * k),
-              _aqua.withValues(alpha: 0),
+              aqua.withValues(alpha: 0.4 * k),
+              aqua.withValues(alpha: 0),
             ],
           ).createShader(body),
       );
-      neon(canvas, path, _aqua, width: 1.2, halo: 3, glow: 0.4, alpha: k);
-      bloom(canvas, pts.last, rect.height * 0.12, _aqua, alpha: 0.9 * k);
+      neon(canvas, path, aqua, width: 1.2, halo: 3, glow: 0.4, alpha: k);
+      bloom(canvas, pts.last, rect.height * 0.12, aqua, alpha: 0.9 * k);
     case 2:
       // A ring split in three, a figure in its hole.
       final d = math.min(body.width, body.height) * 0.92;
@@ -410,11 +439,7 @@ void _dashboard(
         height: d,
       );
       var a = -math.pi / 2 + t * 0.15;
-      for (final (share, color) in [
-        (0.46, _aqua),
-        (0.3, _blue),
-        (0.24, extra),
-      ]) {
+      for (final (share, color) in [(0.46, aqua), (0.3, blue), (0.24, extra)]) {
         final sweep = math.pi * 2 * share;
         canvas.drawArc(
           ring.deflate(d * 0.07),
@@ -434,7 +459,7 @@ void _dashboard(
         canvas.drawLine(
           Offset(body.center.dx + body.width * 0.2, y),
           Offset(body.right - body.width * 0.05 * (i + 1), y),
-          line..color = _aqua.withValues(alpha: (0.5 - 0.1 * i) * k),
+          line..color = aqua.withValues(alpha: (0.5 - 0.1 * i) * k),
         );
       }
     default:
@@ -449,12 +474,12 @@ void _dashboard(
         );
         canvas.drawRRect(
           RRect.fromRectAndRadius(tile, Radius.circular(r * 0.6)),
-          Paint()..color = _aqua.withValues(alpha: (0.16 + 0.05 * i) * k),
+          Paint()..color = aqua.withValues(alpha: (0.16 + 0.05 * i) * k),
         );
         canvas.drawLine(
           tile.center - Offset(tile.width * 0.28, 0),
           tile.center + Offset(tile.width * 0.28, 0),
-          line..color = _aqua.withValues(alpha: 0.7 * k),
+          line..color = aqua.withValues(alpha: 0.7 * k),
         );
       }
       final bar = Rect.fromLTWH(
@@ -465,7 +490,7 @@ void _dashboard(
       );
       canvas.drawRRect(
         RRect.fromRectAndRadius(bar, Radius.circular(bar.height / 2)),
-        Paint()..color = _aqua.withValues(alpha: 0.14 * k),
+        Paint()..color = aqua.withValues(alpha: 0.14 * k),
       );
       final done = 0.55 + 0.1 * math.sin(t * 0.7 + seed);
       canvas.drawRRect(
@@ -479,8 +504,16 @@ void _dashboard(
 }
 
 /// A glowing icon in a small disc: one of six, by [kind].
-void _icon(Canvas canvas, Offset at, double r, int kind, double k, Color c) {
-  canvas.drawCircle(at, r, Paint()..color = const Color(0xFF04131B));
+void _icon(
+  Canvas canvas,
+  Offset at,
+  double r,
+  int kind,
+  double k,
+  Color c,
+  Color fill,
+) {
+  canvas.drawCircle(at, r, Paint()..color = fill);
   neon(
     canvas,
     Path()..addOval(Rect.fromCircle(center: at, radius: r)),

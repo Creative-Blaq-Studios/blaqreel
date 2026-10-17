@@ -4,12 +4,15 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+import 'package:material_color_utilities/material_color_utilities.dart'
+    show Hct;
 
 import '../backdrop.dart';
 import '../camera.dart';
 import '../layer.dart';
 import '../motion.dart';
 import '../packs/brand.dart';
+import '../palette.dart';
 import '../scene.dart';
 import '../time.dart';
 import '../words.dart';
@@ -88,28 +91,39 @@ Look drawnLook(Brand brand, LookContext ctx) {
   return ground == null ? look : look.onGround(ground, brand);
 }
 
-/// The scene's colours, in tints of the brand's accent and a few fixed ones
-/// that nature insists on.
+/// The scene's colours, every one from the app's palette: the sky and
+/// hills in tones of the accent's hue, the flowers and the wood in its
+/// companions, the sun its glow.
 class _Palette {
   final Color skyTop, skyBottom, cloud, sun, hillBack, hillMid, hillFront;
-  final Color leaf, flower, flowerHeart, wood;
+  final Color leaf, flower, flowerHeart, wood, board;
 
   factory _Palette(Brand brand) {
-    final h = HSLColor.fromColor(brand.accent);
-    Color tint(double s, double l, [double turn = 0]) =>
-        HSLColor.fromAHSL(1, (h.hue + turn) % 360, s, l).toColor();
+    final pal = brand.palette.light;
+    final a = Hct.fromInt(brand.accent.toARGB32());
+    // The accent's hue at [tone], its chroma held to [chroma] at most.
+    Color tint(double chroma, double tone) =>
+        Color(Hct.from(a.hue, math.min(a.chroma, chroma), tone).toInt());
+    Color companion(int i, double chroma, double tone) => Color(
+      Hct.from(
+        Hct.fromInt(pal.companions[i].toARGB32()).hue,
+        math.min(a.chroma, chroma),
+        tone,
+      ).toInt(),
+    );
     return _Palette._(
-      skyTop: tint(0.6, 0.9),
-      skyBottom: Color.lerp(brand.paper, const Color(0xFFFFFFFF), 0.5)!,
+      skyTop: tint(22, 88),
+      skyBottom: pal.base,
       cloud: const Color(0xFFFFFFFF),
-      sun: const Color(0xFFFFCB4D),
-      hillBack: tint(0.5, 0.78),
-      hillMid: tint(0.55, 0.66),
-      hillFront: tint(0.55, 0.55),
-      leaf: tint(0.6, 0.42),
-      flower: tint(0.7, 0.72, 180),
-      flowerHeart: const Color(0xFFFFE08A),
-      wood: const Color(0xFFB9855B),
+      sun: tint(60, 84),
+      hillBack: tint(30, 80),
+      hillMid: tint(36, 70),
+      hillFront: tint(40, 58),
+      leaf: tint(40, 42),
+      flower: companion(1, 44, 72),
+      flowerHeart: pal.glow,
+      wood: companion(0, 28, 52),
+      board: ReelPalette.mix(pal.surface, pal.tint, 0.6),
     );
   }
 
@@ -125,6 +139,7 @@ class _Palette {
     required this.flower,
     required this.flowerHeart,
     required this.wood,
+    required this.board,
   });
 }
 
@@ -659,7 +674,7 @@ void _signpost(
     Rect.fromCenter(center: Offset.zero, width: w, height: h),
     Radius.circular(h * 0.22),
   );
-  _flat(canvas, Path()..addRRect(board), const Color(0xFFFFF4D6), ink, line, a);
+  _flat(canvas, Path()..addRRect(board), p.board, ink, line, a);
   final label = TextPainter(
     text: TextSpan(
       text: name.toUpperCase(),
@@ -787,7 +802,7 @@ Scene _endCard(LookEndCard c, _Palette p) {
               Radius.circular(board.height * 0.16),
             ),
           ),
-          const Color(0xFFFFF4D6),
+          p.board,
           tk.ink,
           line * 1.2,
           1,

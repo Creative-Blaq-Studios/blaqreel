@@ -117,6 +117,12 @@ If the app has a logo widget, offer it as `mark` (and a wordmark as
 `wordmark`), built from the clock so it animates. If it has none, leave
 `logos` empty; reels then open and close without one.
 
+Pass the app's theme as `palette:` so every ground takes its colours from
+the app: `ReelPalette.fromTokens(page:, card:, ink:, inkSoft:, accent:,
+onAccent:)` from the app's own colour tokens, or `ReelPalette.fromTheme(…)`
+from its `ThemeData`. Without it, grounds are worked out from reel.yaml's
+`ink`, `accent` and `paper`.
+
 ## 8. Say what the app does
 
 Write `app_reels/copy.md`: what the app really does, in its own words,

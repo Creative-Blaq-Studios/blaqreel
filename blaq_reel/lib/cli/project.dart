@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:yaml/yaml.dart';
 
+import '../src/palette/derive.dart';
+
 /// The app the CLI is run in: its root, its `app_reels/`, and what
 /// reel.yaml says about rendering.
 class Project {
@@ -59,10 +61,16 @@ class Project {
   /// The brand as reel.yaml gives it: colours by name, and each font's
   /// family (`packages/my_ui/Gabarito` is `Gabarito`), for pages
   /// that draw in the brand's look.
+  ///
+  /// With it, the app's ground palette (`palette`: the roles in each mood,
+  /// and `grounds`: the named palettes the ground editor offers), from the
+  /// kit's own theme when the catalogue has written it
+  /// (`out/studio/catalogue/palette.json`), else from reel.yaml's colours.
   Map<String, Object?> get brand {
     final b = _yaml['brand'];
     if (b is! YamlMap) return const {};
     final fonts = b['fonts'];
+    final source = paletteSource;
     return {
       for (final k in ['ink', 'accent', 'paper'])
         if (b[k] != null) k: '${b[k]}',
@@ -71,7 +79,39 @@ class Project {
           for (final e in fonts.entries)
             '${e.key}': '${e.value}'.split('/').last,
         },
+      if (source != null) 'palette': paletteJson(source),
+      if (source != null) 'grounds': groundPalettes(source),
     };
+  }
+
+  /// The app's theme tokens grounds are derived from: the kit's, as the
+  /// catalogue wrote them, else reel.yaml's brand colours; null without
+  /// them.
+  PaletteSource? get paletteSource {
+    final kit = File('$out/studio/catalogue/palette.json');
+    if (kit.existsSync()) {
+      try {
+        final j = jsonDecode(kit.readAsStringSync());
+        final s = PaletteSource.fromJson(j is Map ? j['source'] : null);
+        if (s != null) return s;
+      } on FormatException {
+        // A half-written file: reel.yaml's colours instead.
+      }
+    }
+    final b = _yaml['brand'];
+    if (b is! YamlMap) return null;
+    int? c(String k) => parseHex(b[k] == null ? null : '${b[k]}');
+    final ink = c('ink'), accent = c('accent'), paper = c('paper');
+    if (ink == null || accent == null || paper == null) return null;
+    return PaletteSource.fromBrand(
+      ink: ink,
+      accent: accent,
+      paper: paper,
+      page: c('page'),
+      card: c('card'),
+      inkSoft: c('inkSoft'),
+      onAccent: c('onAccent'),
+    );
   }
 
   /// The app's name, from pubspec.yaml.

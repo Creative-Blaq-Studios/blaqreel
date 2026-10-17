@@ -48,7 +48,8 @@ void main() {
     expect(red(180, 566), lessThan(250));
     // And it fades: lighter further out, and the far ground untouched
     expect(red(180, 600), greaterThan(red(180, 566)));
-    expect(red(4, 636), 255);
+    // (white but for the ground's dither, a step or two at most)
+    expect(red(4, 636), greaterThanOrEqualTo(252));
     // And the flag is back on for the test's end-of-test check
     expect(debugDisableShadows, isTrue);
     await r.close();

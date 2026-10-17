@@ -3,9 +3,15 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
-/// How a ground moves: one of ten patterns, drawn over the backdrop's
-/// gradient in place of its glows. The studio's editor draws the same ten
-/// the same way (`cli/animator_page.dart`), so keep the two in step.
+import 'palette.dart';
+import 'palette/derive.dart' show fromOklab, oklabOf;
+
+/// How a ground moves: one of eleven patterns, drawn over the backdrop's
+/// gradient in place of its glows. Each is a pure function of the reel's
+/// time and the seed, and moves slower than the screens do (cycles of 12 to
+/// 30 seconds at speed 1). The studio's editor draws the same patterns the
+/// same way (`cli/animator_page.dart`), so keep the two in step; `silk` and
+/// `mesh` are shaders here, which the editor sketches.
 enum GroundPattern {
   /// Soft fields of colour wandering slowly.
   drift,
@@ -28,8 +34,13 @@ enum GroundPattern {
   /// A floor of lines in perspective, flowing toward the eye.
   grid,
 
-  /// Four colours melting into each other, their centres moving.
+  /// Four colours melting into each other, their centres moving: a mesh
+  /// gradient (a shader; a coarser CPU grid when shaders cannot load).
   mesh,
+
+  /// Slow silk: domain-warped noise folding the colours over the gradient
+  /// (a shader; a coarse CPU field when shaders cannot load).
+  silk,
 
   /// Silk ribbons waving through the frame.
   ribbons,
@@ -50,7 +61,8 @@ class GroundMotion {
   /// How fast: 1 is the pattern's own pace.
   final double speed;
 
-  /// Picks the bokeh's discs.
+  /// Picks the bokeh's discs, the silk's folds and where the mesh's points
+  /// start.
   final int seed;
 
   /// A soft pulse of the first colour on every beat, at this tempo; null
@@ -60,9 +72,13 @@ class GroundMotion {
   /// Whether the ground is light, which some patterns draw differently.
   final bool light;
 
-  /// Film grain over the whole reel, 0 to 1; read from the reel's own
-  /// ground only.
+  /// Film grain over the ground, 0 to 1, drawn in the frame; read from the
+  /// reel's own ground only.
   final double grain;
+
+  /// The colour of lines on the ground (the grid's floor): the palette's
+  /// ink; null is black on a light ground, white on a dark one.
+  final Color? ink;
 
   /// A motion.
   const GroundMotion({
@@ -73,7 +89,171 @@ class GroundMotion {
     this.bpm,
     this.light = true,
     this.grain = 0,
+    this.ink,
   });
+
+  /// [pattern] in [palette]'s colours: its glow and two companions (the
+  /// glow at a dark ground's strength), its ink for lines.
+  factory GroundMotion.of(
+    ReelPalette palette, {
+    GroundPattern pattern = GroundPattern.drift,
+    double speed = 1,
+    int seed = 7,
+    double? bpm,
+    double grain = 0,
+  }) => GroundMotion(
+    pattern: pattern,
+    colours: groundColours(palette),
+    speed: speed,
+    seed: seed,
+    bpm: bpm,
+    light: palette.isLight,
+    grain: grain,
+    ink: palette.ink,
+  );
+}
+
+/// The three colours a moving ground draws in [palette]: its glow and its
+/// two companions, all softer on a dark ground (where a warm hue's dark
+/// tones go muddy at full strength).
+List<Color> groundColours(ReelPalette palette) => [
+  palette.glow.withValues(alpha: palette.isLight ? 1 : 0.6),
+  for (final c in palette.companions)
+    c.withValues(alpha: palette.isLight ? 1 : 0.55),
+];
+
+/// The shaders the moving grounds and the grain use, loaded once by the
+/// renderer (`ReelRenderer.mount`). Each is null until loaded, or when it
+/// cannot be (an app whose test build has not bundled them): every pattern
+/// then falls back to drawing on the CPU, and the video's encoder adds the
+/// grain instead.
+class GroundShaders {
+  GroundShaders._();
+
+  /// Slow silk, a mesh gradient, and grain.
+  static ui.FragmentProgram? silk, mesh, grain;
+
+  static Future<void>? _loading;
+
+  /// Whether the grain shader is ready, so grain is drawn in the frame.
+  static bool get ready => grain != null;
+
+  /// Loads every shader once per process; one that cannot be loaded stays
+  /// null. Call inside `tester.runAsync`.
+  static Future<void> load() => _loading ??= () async {
+    Future<ui.FragmentProgram?> one(String name) async {
+      // From an app, the package's assets are under packages/blaq_reel/;
+      // in this package's own tests, at their own path.
+      for (final key in [
+        'packages/blaq_reel/lib/src/shaders/$name.frag',
+        'lib/src/shaders/$name.frag',
+      ]) {
+        try {
+          return await ui.FragmentProgram.fromAsset(key);
+        } catch (_) {
+          // Try the next key; none is a CPU fallback.
+        }
+      }
+      return null;
+    }
+
+    silk = await one('silk');
+    mesh = await one('mesh');
+    grain = await one('grain');
+  }();
+}
+
+/// Grain over [size] at [seconds], [amount] the strongest a pixel moves
+/// (0 to 1): from a hash of each pixel and the moment, so a still has the
+/// grain its video frame has. Nothing when the shader is not loaded.
+void paintGrain(Canvas canvas, Size size, double seconds, double amount) {
+  final program = GroundShaders.grain;
+  if (program == null || amount <= 0) return;
+  final s = program.fragmentShader()
+    ..setFloat(0, size.width)
+    ..setFloat(1, size.height)
+    ..setFloat(2, seconds)
+    ..setFloat(3, amount);
+  canvas.drawRect(Offset.zero & size, Paint()..shader = s);
+}
+
+/// Draws [program] over [size] with the ground's five colours ([top],
+/// [bottom] and [c]) in OKLab: silk and mesh share their uniforms. A colour
+/// with alpha is first laid over the gradient's middle.
+void _paintShader(
+  Canvas canvas,
+  Size size,
+  ui.FragmentProgram program,
+  double t,
+  GroundMotion m,
+  Color top,
+  Color bottom,
+  List<Color> c,
+) {
+  final mid = ReelPalette.mix(top, bottom, 0.5);
+  final s = program.fragmentShader()
+    ..setFloat(0, size.width)
+    ..setFloat(1, size.height)
+    ..setFloat(2, t)
+    ..setFloat(3, m.seed.toDouble())
+    ..setFloat(4, m.light ? 1 : 0);
+  var i = 5;
+  for (final col in [top, bottom, ...c]) {
+    final (l, a, b) = oklabOf(Color.alphaBlend(col, mid).toARGB32());
+    s
+      ..setFloat(i++, l)
+      ..setFloat(i++, a)
+      ..setFloat(i++, b);
+  }
+  canvas.drawRect(Offset.zero & size, Paint()..shader = s);
+}
+
+/// The silk field's value at [x], [y] (in the shader's coordinates) at [t]:
+/// the CPU fallback's copy of `silk.frag`'s maths, coarser.
+(double, double, double) _silkAt(double x, double y, double t) {
+  double hash(double px, double py) {
+    double fr(double v) => v - v.floorToDouble();
+    var a = fr(px * 0.1031), b = fr(py * 0.1031), c = fr(px * 0.1031);
+    final d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33);
+    a += d;
+    b += d;
+    c += d;
+    return fr((a + b) * c);
+  }
+
+  double noise(double px, double py) {
+    final ix = px.floorToDouble(), iy = py.floorToDouble();
+    final fx = px - ix, fy = py - iy;
+    final ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    double lerp(double a, double b, double k) => a + (b - a) * k;
+    return lerp(
+      lerp(hash(ix, iy), hash(ix + 1, iy), ux),
+      lerp(hash(ix, iy + 1), hash(ix + 1, iy + 1), ux),
+      uy,
+    );
+  }
+
+  double fbm(double px, double py) {
+    var v = 0.0, a = 0.5;
+    for (var i = 0; i < 4; i++) {
+      v += a * noise(px, py);
+      final nx = 1.6 * px - 1.2 * py, ny = 1.2 * px + 1.6 * py;
+      px = nx;
+      py = ny;
+      a *= 0.5;
+    }
+    return v;
+  }
+
+  final qx = fbm(x, y + t * 0.035), qy = fbm(x + 5.2 - t * 0.03, y + 1.3);
+  final rx = fbm(x + 2 * qx + 1.7 + t * 0.02, y + 2 * qy + 9.2 + t * 0.02);
+  final ry = fbm(x + 2 * qx + 8.3 - t * 0.025, y + 2 * qy + 2.8 - t * 0.025);
+  return (qx, fbm(x + 1.8 * rx, y + 1.8 * ry), ry);
+}
+
+double _smoothstep(double a, double b, double x) {
+  final k = ((x - a) / (b - a)).clamp(0.0, 1.0);
+  return k * k * (3 - 2 * k);
 }
 
 /// Draws [m] at [seconds] (already scaled by its speed) over a ground of
@@ -90,6 +270,10 @@ void paintGround(
   final rect = Offset.zero & size;
   final c = [for (var i = 0; i < 3; i++) m.colours[i % m.colours.length]];
   final light = m.light, t = seconds;
+  // A colour at [a] of its own strength: a palette's dark glow is softer.
+  Color fade(Color col, double a) => col.withValues(alpha: col.a * a);
+  final ink =
+      m.ink ?? (light ? const Color(0xFF000000) : const Color(0xFFFFFFFF));
   // A blur as the editor's canvas `blur(px)` draws it, on a 360-wide frame.
   double sigma(double px) => px * w / 360;
 
@@ -121,11 +305,6 @@ void paintGround(
     draw();
     canvas.restore();
   }
-
-  void base(Color a, Color b) => canvas.drawRect(
-    rect,
-    Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(0, h), [a, b]),
-  );
 
   switch (m.pattern) {
     case GroundPattern.drift:
@@ -159,7 +338,7 @@ void paintGround(
             ..close();
           canvas.drawPath(
             path,
-            Paint()..color = c[i].withValues(alpha: light ? 0.35 : 0.5),
+            Paint()..color = fade(c[i], light ? 0.35 : 0.5),
           );
         }
       }, light ? BlendMode.multiply : BlendMode.screen);
@@ -192,14 +371,9 @@ void paintGround(
         );
       }
     case GroundPattern.sweep:
-      const white = Color(0xFFFFFFFF);
-      glow(
-        w * 0.5,
-        -h * 0.05,
-        big * 0.6,
-        light ? white : c[0],
-        light ? 0.7 : 0.25,
-      );
+      // The light is the palette's glow, never white: on a light ground
+      // white would only grey what it crosses.
+      glow(w * 0.5, -h * 0.05, big * 0.6, c[0], light ? 0.55 : 0.25);
       final u = ((t * 0.28) % 1.6) - 0.3;
       canvas
         ..save()
@@ -213,11 +387,7 @@ void paintGround(
             ..shader = ui.Gradient.linear(
               Offset(-w * 0.18, 0),
               Offset(w * 0.18, 0),
-              [
-                white.withValues(alpha: 0),
-                (light ? white : c[0]).withValues(alpha: light ? 0.55 : 0.22),
-                white.withValues(alpha: 0),
-              ],
+              [fade(c[0], 0), fade(c[0], light ? 0.2 : 0.18), fade(c[0], 0)],
               const [0, 0.5, 1],
             ),
         )
@@ -232,34 +402,37 @@ void paintGround(
           Offset(w * (x + 0.02 * math.sin(t + i)), h * (y * 1.2 - 0.1)),
           (6 + z * 30) * w / 360,
           Paint()
-            ..color = c[i % 3].withValues(alpha: light ? 0.35 : 0.3 + z * 0.25)
+            ..color = fade(c[i % 3], light ? 0.35 : 0.3 + z * 0.25)
             ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma(blur)),
         );
       }
     case GroundPattern.grid:
-      if (light) {
-        base(
-          Color.lerp(top, const Color(0xFF000000), 0.88)!,
-          Color.lerp(bottom, const Color(0xFF000000), 0.92)!,
-        );
-      }
+      // A floor of lines in the ink, faint, on the ground as it is: a light
+      // ground stays light.
       final hz = h * 0.58, vx = w * 0.5;
-      glow(vx, hz, big * 0.45, c[0], 0.35);
+      glow(vx, hz, big * 0.45, c[0], light ? 0.45 : 0.35);
       final line = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = math.max(1, w / 360);
       for (var i = 0; i < 14; i++) {
         final d = (i + (t * 0.6) % 1) / 14;
         final y = hz + (h - hz) * d * d;
-        line.color = c[0].withValues(alpha: 0.55 * d);
+        line.color = ink.withValues(alpha: 0.06 * d);
         canvas.drawLine(Offset(0, y), Offset(w, y), line);
       }
-      line.color = c[0].withValues(alpha: 0.55 * 0.6);
+      line.color = ink.withValues(alpha: 0.045);
       for (var i = -10; i <= 10; i++) {
         canvas.drawLine(Offset(vx, hz), Offset(vx + i * w * 0.18, h), line);
       }
     case GroundPattern.mesh:
+      final program = GroundShaders.mesh;
+      if (program != null) {
+        _paintShader(canvas, size, program, t, m, top, bottom, c);
+        break;
+      }
+      // The CPU fallback: a coarse grid of the same blend, blurred.
       const cw = 18, ch = 32;
+      final mid = ReelPalette.mix(top, bottom, 0.5);
       final pts =
           [
             (0.2, 0.2, c[0]),
@@ -269,17 +442,17 @@ void paintGround(
           ].indexed.map((e) {
             final (i, (x, y, col)) = e;
             return (
-              x + 0.18 * math.sin(t * 0.4 + i * 1.9),
-              y + 0.14 * math.cos(t * 0.33 + i * 1.3),
-              col,
+              x + 0.18 * math.sin(t * 0.4 + m.seed * 0.37 + i * 1.9),
+              y + 0.14 * math.cos(t * 0.33 + i * 1.3 + m.seed * 0.21),
+              oklabOf(Color.alphaBlend(col, mid).toARGB32()),
             );
           }).toList();
       blurred(12, () {
         final cell = Size(w * 1.1 / cw, h * 1.1 / ch);
         for (var y = 0; y < ch; y++) {
           for (var x = 0; x < cw; x++) {
-            var sw = 0.0, r = 0.0, g = 0.0, b = 0.0;
-            for (final (px, py, col) in pts) {
+            var sw = 0.0, l = 0.0, a = 0.0, b = 0.0;
+            for (final (px, py, (cl, ca, cb)) in pts) {
               final d =
                   math.sqrt(
                     math.pow(x / cw - px, 2) + math.pow((y / ch - py) * 1.6, 2),
@@ -287,9 +460,9 @@ void paintGround(
                   0.02;
               final k = 1 / (d * d * d);
               sw += k;
-              r += col.r * k;
-              g += col.g * k;
-              b += col.b * k;
+              l += cl * k;
+              a += ca * k;
+              b += cb * k;
             }
             canvas.drawRect(
               Rect.fromLTWH(
@@ -298,13 +471,60 @@ void paintGround(
                 cell.width + 1,
                 cell.height + 1,
               ),
-              Paint()
-                ..color = Color.from(
-                  alpha: 1,
-                  red: r / sw,
-                  green: g / sw,
-                  blue: b / sw,
-                ),
+              Paint()..color = Color(fromOklab(l / sw, a / sw, b / sw)),
+            );
+          }
+        }
+      });
+    case GroundPattern.silk:
+      final program = GroundShaders.silk;
+      if (program != null) {
+        _paintShader(canvas, size, program, t, m, top, bottom, c);
+        break;
+      }
+      // The CPU fallback: the same field on a coarse grid, blurred.
+      const cw = 24, ch = 42;
+      final mid = ReelPalette.mix(top, bottom, 0.5);
+      final lab = [
+        for (final col in [top, bottom, ...c])
+          oklabOf(Color.alphaBlend(col, mid).toARGB32()),
+      ];
+      (double, double, double) mixLab(
+        (double, double, double) p,
+        (double, double, double) q,
+        double k,
+      ) => (
+        p.$1 + (q.$1 - p.$1) * k,
+        p.$2 + (q.$2 - p.$2) * k,
+        p.$3 + (q.$3 - p.$3) * k,
+      );
+      final o = ((m.seed * 0.1173) % 1 * 40, (m.seed * 0.2919) % 1 * 40);
+      blurred(10, () {
+        final cell = Size(w * 1.1 / cw, h * 1.1 / ch);
+        for (var y = 0; y < ch; y++) {
+          for (var x = 0; x < cw; x++) {
+            final u = x / cw, v = y / ch;
+            final (q, f, r) = _silkAt(
+              u * 0.85 + o.$1,
+              v * (h / w) * 0.85 + o.$2,
+              t,
+            );
+            var col = mixLab(lab[0], lab[1], v);
+            col = mixLab(col, lab[3], _smoothstep(0.35, 0.8, q) * 0.55);
+            col = mixLab(
+              col,
+              lab[2],
+              _smoothstep(0.35, 0.85, f) * (light ? 0.85 : 0.75),
+            );
+            col = mixLab(col, lab[4], _smoothstep(0.4, 0.9, r) * 0.4);
+            canvas.drawRect(
+              Rect.fromLTWH(
+                -w * 0.05 + x * cell.width,
+                -h * 0.05 + y * cell.height,
+                cell.width + 1,
+                cell.height + 1,
+              ),
+              Paint()..color = Color(fromOklab(col.$1, col.$2, col.$3)),
             );
           }
         }
@@ -327,7 +547,7 @@ void paintGround(
           path.close();
           canvas.drawPath(
             path,
-            Paint()..color = c[i % 3].withValues(alpha: light ? 0.45 : 0.35),
+            Paint()..color = fade(c[i % 3], light ? 0.45 : 0.35),
           );
         }
       });
@@ -353,10 +573,9 @@ void paintGround(
               beam,
               Paint()
                 ..shader = ui.Gradient.linear(Offset.zero, Offset(0, h * 1.2), [
-                  (light ? const Color(0xFFFFFFFF) : col).withValues(
-                    alpha: light ? 0.6 : 0.35,
-                  ),
-                  col.withValues(alpha: 0),
+                  // The palette's colours, never white (see sweep).
+                  fade(col, light ? 0.5 : 0.35),
+                  fade(col, 0),
                 ]),
             )
             ..restore();

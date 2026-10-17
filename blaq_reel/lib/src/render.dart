@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'audio.dart';
 import 'fonts.dart';
+import 'ground.dart';
 import 'narration/model.dart';
 import 'narration/outputs.dart';
 import 'reel.dart';
@@ -94,6 +95,7 @@ class ReelRenderer {
   /// until every lifted widget has been found.
   Future<void> mount() async {
     await tester.runAsync(loadBundledFonts);
+    await tester.runAsync<void>(GroundShaders.load);
     tester.view.physicalSize = reel.format.pixels;
     tester.view.devicePixelRatio = reel.format.pixelRatio;
     addTearDown(tester.view.reset);
@@ -288,9 +290,11 @@ class ReelRenderer {
       if (blur > 1) 'tmix=frames=$blur,framestep=$blur',
       'scale=out_color_matrix=bt709:out_range=tv',
       'format=yuv420p',
-      // A little noise always, against banding; more when the ground asks
-      // for film grain.
-      'noise=alls=${(2 + (reel.backdrop.motion?.grain ?? 0) * 10).round()}:allf=t',
+      // A little noise always, against banding, and more when the ground
+      // asks for film grain: drawn in the frame when the grain shader is
+      // loaded (so stills match), else added here.
+      if (!GroundShaders.ready)
+        'noise=alls=${(2 + (reel.backdrop.motion?.grain ?? 0) * 10).round()}:allf=t',
     ].join(',');
     final process = (await tester.runAsync(() async {
       final p = await Process.start(ffmpeg, [

@@ -19,6 +19,7 @@ import 'narration/narrated.dart';
 import 'narration/variant_files.dart';
 import 'narration/variants.dart';
 import 'packs/brand.dart';
+import 'palette.dart';
 import 'packs/dark_glow.dart';
 import 'packs/glass_layers.dart';
 import 'packs/kinetic_launch.dart';
@@ -92,6 +93,12 @@ class ReelKit {
   /// The app's address, for end cards.
   final String? url;
 
+  /// The app's own theme, which every ground takes its colours from:
+  /// `ReelPalette.fromTokens(page: …, card: …, ink: …, accent: …)` from the
+  /// app's real tokens, or `ReelPalette.fromTheme(AppTheme.light)`. Null
+  /// works one out from reel.yaml's brand colours.
+  final ReelPalette? palette;
+
   /// A kit.
   const ReelKit({
     required this.screens,
@@ -101,6 +108,7 @@ class ReelKit {
     this.hole,
     this.liftRadius = 24,
     this.url,
+    this.palette,
   });
 }
 
@@ -375,27 +383,49 @@ class ReelSpec {
     );
   }
 
-  /// A ground as a spec writes it: `{"pattern": "aurora", "speed": 1,
-  /// "seed": 7, "beat": 120, "grain": true, "palette": {"top": "#…",
-  /// "bottom": "#…", "colours": ["#…", "#…", "#…"], "light": false}}`.
-  static Backdrop? _ground(Object? v) {
+  /// A ground as a spec writes it. In the app's own colours, from [brand]'s
+  /// palette: `{"preset": "silk", "mood": "match", "speed": 1, "seed": 7,
+  /// "beat": 120, "grain": true}` (`pattern` is the same as `preset`;
+  /// `mood` is `match`, `lifted`, `deep` or `bold`; `light` picks a side).
+  /// Or in colours of its own: `"palette": {"top": "#…", "bottom": "#…",
+  /// "colours": ["#…", "#…", "#…"], "light": false, "ink": "#…"}` (`ink`
+  /// draws the grid's lines).
+  static Backdrop? _ground(Object? v, Brand brand) {
     if (v is! Map) return null;
     final j = v.cast<String, Object?>();
     final pal = (j['palette'] as Map?)?.cast<String, Object?>() ?? const {};
     // A picture for a ground: "image", how much it is dimmed, whether it is
     // light; the palette and pattern are optional with one.
     final image = j['image'] is String ? j['image']! as String : null;
-    final light = pal['light'] == true || j['light'] == true;
-    final top =
-        _color(pal['top']) ??
-        (image == null
-            ? null
-            : (light ? const Color(0xFFF2F2F2) : const Color(0xFF0B0B0C)));
-    final bottom = _color(pal['bottom']) ?? top;
+    final named = j['preset'] ?? j['pattern'];
+    final mood = GroundMood.parse(j['mood']);
+    final side = pal['light'] is bool
+        ? pal['light']! as bool
+        : (j['light'] is bool
+              ? j['light']! as bool
+              // A picture's ground is dark unless it says.
+              : (image != null ? false : null));
+    final ownTop = _color(pal['top']);
+    // No colours of its own: the app's palette, in the mood asked for.
+    final derived =
+        ownTop == null && (named != null || mood != null || image != null)
+        ? brand.palette.inMood(
+            mood ?? GroundMood.match,
+            dark: side == null ? null : !side,
+          )
+        : null;
+    final light = derived?.isLight ?? side ?? false;
+    final top = ownTop ?? derived?.base;
+    final bottom = _color(pal['bottom']) ?? derived?.baseDeep ?? top;
     if (top == null || bottom == null) return null;
-    final colours = [
+    final own = [
       for (final c in (pal['colours'] as List?) ?? const []) ?_color(c),
     ];
+    final colours = own.isNotEmpty
+        ? own
+        : derived != null
+        ? groundColours(derived)
+        : [top];
     return Backdrop(
       top: top,
       bottom: bottom,
@@ -403,19 +433,24 @@ class ReelSpec {
       light: light,
       image: image,
       imageDim: _num(j['dim'], 0).clamp(0, 1),
-      motion: image != null && j['pattern'] == null
+      motion: image != null && named == null
           ? null
           : GroundMotion(
               pattern: GroundPattern.values.firstWhere(
-                (p) => p.name == j['pattern'],
+                (p) => p.name == named,
                 orElse: () => GroundPattern.drift,
               ),
-              colours: colours.isEmpty ? [top] : colours,
+              colours: colours,
               speed: j['speed'] is num ? (j['speed']! as num).toDouble() : 1,
               seed: j['seed'] is num ? (j['seed']! as num).toInt() : 7,
               bpm: j['beat'] is num ? (j['beat']! as num).toDouble() : null,
               light: light,
-              grain: j['grain'] == true ? 0.6 : 0,
+              grain: j['grain'] == true
+                  ? 0.6
+                  : (j['grain'] is num
+                        ? (j['grain']! as num).toDouble().clamp(0, 1)
+                        : 0),
+              ink: _color(pal['ink']) ?? derived?.ink,
             ),
     );
   }
@@ -497,8 +532,8 @@ class ReelSpec {
     required Format format,
     PosterStyle? poster,
   }) {
-    final brand = Brand.from(config);
-    final ground = _ground(json['ground']);
+    final brand = Brand.from(config, theme: kit.palette);
+    final ground = _ground(json['ground'], brand);
     // Logos in the type's colour: ink on the light ground narrated reels
     // have unless the spec gives a dark one.
     final logoColor = (ground?.light ?? true) ? brand.ink : brand.paper;
@@ -632,10 +667,10 @@ class ReelSpec {
         poster: poster,
       );
     }
-    final brand = Brand.from(config);
+    final brand = Brand.from(config, theme: kit.palette);
     final look = _look(json['look']) ?? GlassLook.ink;
     // The reel's own ground, if it has one: it decides light and dark.
-    final reelGround = _ground(json['ground']);
+    final reelGround = _ground(json['ground'], brand);
     Color logoColor(GlassLook l) =>
         (reelGround?.light ?? l.isLight) ? brand.ink : brand.paper;
     Widget Function(Duration)? logo(Object? key, GlassLook l) {
@@ -691,7 +726,7 @@ class ReelSpec {
         piece: s.size,
         taps: s.taps,
         words: _over(_words(b['words'], format), reelWords),
-        ground: _ground(b['ground']),
+        ground: _ground(b['ground'], brand),
         // Each part's own landing place, height, size, turn, timing, scan.
         media: _media(b['media']),
         partMoves: [

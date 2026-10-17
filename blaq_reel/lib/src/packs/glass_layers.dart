@@ -11,6 +11,7 @@ import '../format.dart';
 import '../layer.dart';
 import '../media.dart';
 import '../motion.dart';
+import '../palette.dart';
 import '../scene.dart';
 import '../time.dart';
 import '../words.dart';
@@ -347,11 +348,11 @@ class GlassLayers {
           ],
         ],
       ),
-      // Soft fields of the accent and two neighbours of it, drifting on a
-      // light ground.
+      // Soft fields of the accent and its two companions in the app's
+      // palette, drifting on a light ground.
       GlassLook.mesh => Backdrop(
-        top: mix(paper, white, 0.5),
-        bottom: mix(paper, accent, 0.18),
+        top: ReelPalette.mix(brand.palette.light.base, white, 0.5),
+        bottom: ReelPalette.mix(brand.palette.light.base, accent, 0.18),
         vignette: 0.06,
         glows: [
           Glow(
@@ -362,14 +363,14 @@ class GlassLayers {
             period: 8,
           ),
           Glow(
-            mix(accent, const Color(0xFFFF8A65), 0.55).withValues(alpha: 0.55),
+            brand.palette.light.companions[0].withValues(alpha: 0.8),
             center: const Alignment(0.85, 0.05),
             radius: 0.5,
             drift: const Offset(0.14, 0.16),
             period: 10.5,
           ),
           Glow(
-            const Color(0xFFC9BCFF).withValues(alpha: 0.55),
+            brand.palette.light.companions[1].withValues(alpha: 0.7),
             center: const Alignment(-0.35, 0.85),
             radius: 0.55,
             drift: const Offset(0.2, 0.1),
@@ -386,7 +387,7 @@ class GlassLayers {
       // The brand colour, whole: bold and flat, lit from above.
       GlassLook.butter => Backdrop(
         top: mix(accent, white, 0.12),
-        bottom: mix(accent, const Color(0xFFE0A800), 0.35),
+        bottom: ReelPalette.atTone(accent, ReelPalette.tone(accent) - 9),
         vignette: 0.1,
         glows: [
           Glow(

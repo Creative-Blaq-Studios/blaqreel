@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../backdrop.dart';
 import '../packs/brand.dart';
+import '../palette.dart';
 import '../scene.dart';
 import '../time.dart';
 import 'art.dart';
@@ -315,7 +316,8 @@ void _coin(
   String mark,
   double k,
 ) {
-  final base = mixed(brand.accent, const Color(0xFFFFD36B), 0.18);
+  // The coin in the accent, a little warmer and brighter than it.
+  final base = ReelPalette.mix(brand.accent, brand.palette.light.glow, 0.25);
   bloom(canvas, at, r * 2.6, base.withValues(alpha: 0.5), alpha: k);
   final face = math.cos(spin);
   final sx = math.max(0.16, face.abs());
@@ -499,14 +501,18 @@ void _card(
   );
   canvas.drawRRect(
     RRect.fromRectAndRadius(chip, Radius.circular(h * 0.03)),
-    Paint()..color = const Color(0xFFE6D3A0).withValues(alpha: 0.95 * k),
+    Paint()
+      ..color = ReelPalette.atTone(
+        brand.accent,
+        84,
+      ).withValues(alpha: 0.95 * k),
   );
   canvas.drawLine(
     chip.centerLeft,
     chip.centerRight,
     Paint()
       ..strokeWidth = 0.7
-      ..color = const Color(0xFF8A7440).withValues(alpha: 0.8 * k),
+      ..color = ReelPalette.atTone(brand.accent, 48).withValues(alpha: 0.8 * k),
   );
   if (mark.isNotEmpty) {
     write(

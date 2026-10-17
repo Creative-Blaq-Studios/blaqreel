@@ -7,13 +7,14 @@ import 'package:flutter/widgets.dart';
 
 import '../backdrop.dart';
 import '../packs/brand.dart';
+import '../palette.dart';
 import '../scene.dart';
 import '../time.dart';
 import 'art.dart';
 import 'endcard.dart';
 import 'look.dart';
 
-/// UI Tunnel: one continuous camera. The screens wait one behind another
+/// UI Tunnel: one continuous camera, in the app's neutrals taken to night. The screens wait one behind another
 /// down a corridor of light, dim and soft in the distance, and the camera
 /// flies down it to the next at each change of screen, banking a little,
 /// gates of light streaming past and lines racing out of the far end. From
@@ -21,12 +22,14 @@ import 'look.dart';
 Look tunnelLook(Brand brand, LookContext ctx) {
   const black = Color(0xFF000000), white = Color(0xFFFFFFFF);
   final tall = ctx.tall;
+  final p = brand.palette.dark;
+  final deep = ReelPalette.mix(p.baseDeep, p.surface, 0.45);
   final look = Look(
     info: lookInfo('tunnel')!,
     tokens: LookTokens(
       ground: Backdrop(
-        top: const Color(0xFF0C0A26),
-        bottom: const Color(0xFF040310),
+        top: ReelPalette.mix(p.base, p.tint, 0.4),
+        bottom: p.baseDeep,
         vignette: 0.55,
         light: false,
         glows: [
@@ -38,19 +41,19 @@ Look tunnelLook(Brand brand, LookContext ctx) {
             period: 16,
           ),
           Glow(
-            _violet.withValues(alpha: 0.2),
+            p.companions[0].withValues(alpha: 0.45),
             center: Alignment(tall ? 0.0 : 0.38, tall ? -0.3 : -0.05),
             radius: 0.95,
             period: 22,
           ),
         ],
       ),
-      ink: const Color(0xFFF3F1FF),
+      ink: p.ink,
       accent: brand.accent,
       secondary: mixed(brand.accent, white, 0.35),
-      plate: const Color(0xFF0E0C2A).withValues(alpha: 0.88),
-      typeBox: const Color(0xFF0E0C2A),
-      typeInk: const Color(0xFFF3F1FF),
+      plate: deep.withValues(alpha: 0.88),
+      typeBox: deep,
+      typeInk: p.ink,
       marker: brand.accent.withValues(alpha: 0.34),
     ),
     type: const LookType(
@@ -60,7 +63,7 @@ Look tunnelLook(Brand brand, LookContext ctx) {
       size: LookSizes(wide: 1.04),
     ),
     device: LookDevice(
-      body: mixed(const Color(0xFF14123A), black, 0.25),
+      body: mixed(deep, black, 0.25),
       shadow: 0.5,
       glow: brand.accent.withValues(alpha: 0.7),
       tilt: 2,
@@ -99,11 +102,11 @@ Look tunnelLook(Brand brand, LookContext ctx) {
   return ground == null ? look : look.onGround(ground, brand);
 }
 
-const _violet = Color(0xFF7B6CFF);
-
 /// The corridor: gates of light along it, four rails to the far end, and
 /// lines racing out of the far end as the camera flies.
 void _corridor(Canvas canvas, Size stage, LookFrame f, Brand brand) {
+  // The gates' light: a companion of the accent, bright.
+  final light = ReelPalette.atTone(brand.palette.dark.companions[1], 72);
   final k = f.strength;
   if (k <= 0) return;
   final path = f.look.camera.path;
@@ -127,8 +130,8 @@ void _corridor(Canvas canvas, Size stage, LookFrame f, Brand brand) {
         ..strokeWidth = 1
         ..shader = LinearGradient(
           colors: [
-            _violet.withValues(alpha: 0.0),
-            _violet.withValues(alpha: 0.24 * k),
+            light.withValues(alpha: 0.0),
+            light.withValues(alpha: 0.24 * k),
           ],
         ).createShader(Rect.fromPoints(a, b)),
     );
@@ -153,7 +156,7 @@ void _corridor(Canvas canvas, Size stage, LookFrame f, Brand brand) {
       Offset.zero & size,
       const Radius.circular(70),
     );
-    final color = milestone ? brand.accent : _violet;
+    final color = milestone ? brand.accent : light;
     // The glow only on the gates near enough to show it.
     if (alpha > 0.25) {
       canvas.drawRRect(
@@ -194,7 +197,7 @@ void _corridor(Canvas canvas, Size stage, LookFrame f, Brand brand) {
           ..shader = LinearGradient(
             colors: [
               const Color(0x00FFFFFF),
-              (i % 5 == 0 ? brand.accent : const Color(0xFFD9D4FF)).withValues(
+              (i % 5 == 0 ? brand.accent : brand.palette.dark.glow).withValues(
                 alpha: 0.5 * lit * k,
               ),
             ],

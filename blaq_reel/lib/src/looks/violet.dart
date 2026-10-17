@@ -1,4 +1,4 @@
-/// Violet Glow, worn by a narrated reel.
+/// Night Glow (id `violet`), worn by a narrated reel.
 library;
 
 import 'dart:math' as math;
@@ -12,89 +12,91 @@ import '../motion.dart';
 import '../moves/cta.dart';
 import '../moves/morph.dart';
 import '../packs/brand.dart';
+import '../palette.dart';
 import '../scene.dart';
 import '../time.dart';
 import '../words.dart';
 import 'look.dart';
 
-/// Violet Glow: a deep violet ground with a low glow rising from its foot,
-/// each line typed behind a caret in glowing type, small stars twinkling
-/// round a dark phone that glows at its edges, screens passing through a
-/// four-pointed star, and a switch to white for the end card. From the
-/// launch films of finance and team apps.
+/// Night Glow (id `violet`): the app's own palette taken deep, a night of
+/// its neutrals warmed by the accent's tint, with a low glow of the accent
+/// rising from its foot, each line typed behind a caret in glowing type,
+/// small stars twinkling round a dark phone that glows at its edges,
+/// screens passing through a four-pointed star, and a switch to white for
+/// the end card. From the launch films of finance and team apps.
 Look violetLook(Brand brand, LookContext ctx) {
   const white = Color(0xFFFFFFFF);
-  const violet = Color(0xFF8B5CF6), lilac = Color(0xFFC4B5FD);
-  const deep = Color(0xFF150C2A), night = Color(0xFF07040F);
-  const ink = Color(0xFFF5F1FF), plum = Color(0xFF1C1035);
+  final p = brand.palette.dark, l = brand.palette.light;
+  // The accent deepened until it reads on white: the end card's marks.
+  final deepAccent = ReelPalette.atTone(brand.accent, 42);
   return Look(
     info: lookInfo('violet')!,
     tokens: LookTokens(
       ground: Backdrop(
-        top: const Color(0xFF1B1036),
-        bottom: night,
+        top: ReelPalette.mix(p.base, p.tint, 0.55),
+        bottom: p.baseDeep,
         vignette: 0.4,
         light: false,
         glows: [
           Glow(
-            violet.withValues(alpha: 0.5),
+            p.glow.withValues(alpha: 0.34),
             center: const Alignment(0, 1.1),
             radius: 0.62,
             drift: const Offset(0.05, 0.02),
             period: 12,
           ),
           Glow(
-            const Color(0xFF5B3BB5).withValues(alpha: 0.24),
+            p.companions[0].withValues(alpha: 0.4),
             center: const Alignment(0.7, -0.75),
             radius: 0.45,
             period: 17,
           ),
         ],
       ),
-      ink: ink,
-      accent: lilac,
-      secondary: violet,
-      plate: deep.withValues(alpha: 0.9),
-      typeBox: const Color(0xFF2A1A52),
+      ink: p.ink,
+      accent: brand.accent,
+      secondary: p.glow,
+      plate: ReelPalette.mix(p.surface, p.tint, 0.3).withValues(alpha: 0.9),
+      typeBox: ReelPalette.mix(p.surface, p.tint, 0.5),
       typeInk: white,
-      marker: violet.withValues(alpha: 0.55),
-      onAccent: plum,
+      marker: p.glow.withValues(alpha: 0.45),
+      onAccent: p.onAccent,
     ),
-    // The end card on white: the same violet, deepened to read on it.
+    // The end card on white: the same accent, deepened to read on it.
     endTokens: LookTokens(
       ground: Backdrop(
         top: white,
-        bottom: const Color(0xFFF1ECFF),
+        bottom: l.base,
         vignette: 0,
         light: true,
         glows: [
           Glow(
-            lilac.withValues(alpha: 0.45),
+            l.glow.withValues(alpha: 0.45),
             center: const Alignment(0, 1.05),
             radius: 0.6,
             period: 13,
           ),
         ],
       ),
-      ink: plum,
-      accent: const Color(0xFF7C3AED),
-      secondary: lilac,
+      ink: brand.ink,
+      accent: deepAccent,
+      secondary: l.glow,
       plate: white,
-      typeBox: plum,
+      typeBox: brand.ink,
       typeInk: white,
-      marker: lilac.withValues(alpha: 0.7),
+      marker: l.glow.withValues(alpha: 0.7),
       onAccent: white,
     ),
     type: LookType(
       weight: 800,
       tracking: -0.03,
       height: 1.08,
-      glow: violet.withValues(alpha: 0.5),
+      glow: p.glow.withValues(alpha: 0.4),
     ),
-    device: const LookDevice(
-      body: Color(0xFF140B28),
+    device: LookDevice(
+      body: ReelPalette.mix(p.baseDeep, p.surface, 0.6),
       shadow: 0.4,
-      glow: violet,
+      glow: p.glow,
       tilt: 3,
       turn: -9,
       sway: 1.5,
@@ -114,12 +116,13 @@ Look violetLook(Brand brand, LookContext ctx) {
   );
 }
 
-/// A soft pool of violet light under the phone, and small four-pointed
-/// stars twinkling around it, each on its own clock.
+/// A soft pool of the look's glow under the phone, and small four-pointed
+/// stars in its accent twinkling around it, each on its own clock.
 void violetStars(Canvas canvas, Size stage, LookFrame frame) {
   final p = frame.phone;
   final s = frame.strength;
-  const violet = Color(0xFF8B5CF6), lilac = Color(0xFFC4B5FD);
+  final violet = frame.look.tokens.secondary;
+  final lilac = frame.look.tokens.accent;
   // The pool, flat under the phone's foot.
   final pool = Rect.fromCenter(
     center: p.bottomCenter + Offset(0, p.height * 0.04),
@@ -166,9 +169,9 @@ void violetStars(Canvas canvas, Size stage, LookFrame frame) {
   }
 }
 
-/// Violet Glow's last card, on white: a violet star blooms and turns
+/// Night Glow's last card, on white: a star in the accent blooms and turns
 /// behind the logo, the logo rising into place before it, the line typed
-/// under it, the address in the violet under that.
+/// under it, the address in the accent under that.
 Scene violetEndCard(LookEndCard c) {
   final l = c.length;
   final stage = c.format.logical;
@@ -234,7 +237,7 @@ Scene violetEndCard(LookEndCard c) {
   );
 }
 
-/// A violet star behind the end card's logo: it blooms from nothing,
+/// A star in the accent behind the end card's logo: it blooms from nothing,
 /// turns an eighth and settles soft, its glow spreading.
 class _Bloom extends CustomPainter {
   final Color color;

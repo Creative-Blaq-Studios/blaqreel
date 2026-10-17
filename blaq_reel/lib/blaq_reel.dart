@@ -57,6 +57,7 @@ export 'src/narration/outputs.dart';
 export 'src/narration/plan.dart';
 export 'src/narration/variant_files.dart';
 export 'src/narration/variants.dart';
+export 'src/palette.dart';
 export 'src/motion.dart';
 export 'src/moves/brackets.dart';
 export 'src/moves/counter.dart';
