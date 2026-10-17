@@ -64,7 +64,7 @@ Look stepsLook(Brand brand, LookContext ctx) {
       liftZoom: 1.18,
       liftHeight: 80,
     ),
-    props: LookProps(behind: card.field, front: card.paint),
+    props: LookProps(behind: card.field, front: card.paint, keep: card.keep),
   );
 }
 
@@ -183,6 +183,31 @@ class _Card {
   /// The card: a big number, the chapter, the control in bold, progress. It
   /// stays put and its words change: a new step rolls the number and the
   /// chapter up, a new control rolls the bold name.
+  /// Where the card is, at its largest, with the phone at [phone].
+  List<Rect> keep(Size stage, Rect phone) {
+    final safe = format.safe;
+    final left = stage.width * safe.left;
+    final unit = (tall ? stage.width : stage.height) / 360;
+    if (tall) {
+      return [
+        Rect.fromLTWH(
+          left,
+          stage.height * safe.top,
+          stage.width * (1 - safe.left - safe.right),
+          unit * 64,
+        ),
+      ];
+    }
+    final w = math.max(
+      unit * 150,
+      math.min(
+        phone.left - phone.width * _slab - left - unit * 24,
+        stage.width * 0.5,
+      ),
+    );
+    return [Rect.fromLTWH(left, stage.height * 0.17, w, unit * 148)];
+  }
+
   void paint(Canvas canvas, Size stage, LookFrame f) {
     final beats = _beats(f.lines);
     if (beats.isEmpty) return;

@@ -24,6 +24,8 @@ import '../motion.dart';
 import '../moves/counter.dart';
 import '../moves/cta.dart';
 import '../moves/cursor.dart';
+import '../moves/diagram.dart';
+import '../moves/diagram_build.dart';
 import '../moves/morph.dart';
 import '../moves/move.dart';
 import '../moves/orbit.dart';
@@ -596,6 +598,15 @@ class NarratedReel {
       if (!usedScreens.contains(rs)) usedScreens.add(rs);
     }
     final actions = list('actions');
+    // Product diagrams: while one shows, the phone makes room beside it and
+    // the camera does not close in on it.
+    final drawn = [
+      for (final a in actions)
+        if (a['kind'] == 'diagram') a,
+    ];
+    final windows = [
+      for (final a in drawn) (n(a['t']), n(a['e']) + diagramLeave),
+    ];
     int sceneAt(double t) {
       for (var k = screens.length - 1; k >= 0; k--) {
         if (t >= n(screens[k]['s']) - 1e-6) return k;
@@ -846,6 +857,7 @@ class NarratedReel {
     }
 
     final lifted = <(Duration, Duration)>[];
+    final screenLayers = <Layer>[];
     var fanned = 0;
     // Orbits, drawn over the phone once its screens are in.
     final orbits = <Layer>[];
@@ -907,7 +919,8 @@ class NarratedReel {
           if (a['kind'] == 'lift' &&
               a['part'] != null &&
               sceneAt(n(a['t'])) == k &&
-              looks.at(n(a['t'])).camera.lift != LiftStyle.rise)
+              looks.at(n(a['t'])).camera.lift != LiftStyle.rise &&
+              !inDiagram(n(a['t']), windows))
             local(n(a['t'])),
       ];
 
@@ -1028,6 +1041,7 @@ class NarratedReel {
               orElse: () => look.moves.focus,
             );
             final spot = style == FocusMove.spot;
+            final calm = inDiagram(t, windows);
             spots.add(
               Spotlight(
                 where: part == null ? null : pick(part),
@@ -1039,7 +1053,7 @@ class NarratedReel {
                       before(local(n(a['e'] ?? t + 1)), at, 50.ms),
                       (u, c) => c - 20.ms < u ? c - 20.ms : u,
                     ),
-                zoom: damp(look.camera.focusZoom),
+                zoom: calm ? 1 : damp(look.camera.focusZoom),
                 // A poster keeps the zoom and the ring but not the dim: a
                 // still greyed round one part reads as a dull picture.
                 dim: poster != null
@@ -1050,7 +1064,7 @@ class NarratedReel {
                 ring: spot ? 0 : 4.5,
                 color: look.camera.scrim ?? tk.ink,
                 brackets: style == FocusMove.brackets ? tk.accent : null,
-                pull: look.camera.pull,
+                pull: calm ? 0 : look.camera.pull,
                 keepCovered: look.device.fill,
                 rest: look.camera.rest,
               ),
@@ -1061,7 +1075,11 @@ class NarratedReel {
             lifted.add((at, until));
             // It rises where it sits; or flies out to the callout spot by the
             // spoken line; or fans out beside the phone, one card of a hand.
-            final style = look.camera.lift;
+            // During a diagram a part rises where it sits: the diagram is
+            // what is beside the phone.
+            final style = inDiagram(t, windows)
+                ? LiftStyle.rise
+                : look.camera.lift;
             final fan = style == LiftStyle.fan;
             final place = switch (style) {
               LiftStyle.rise => null,
@@ -1135,13 +1153,13 @@ class NarratedReel {
                 box: cut,
                 at: at,
                 until: until,
-                zoom: damp(look.camera.liftZoom),
+                zoom: inDiagram(t, windows) ? 1 : damp(look.camera.liftZoom),
                 dim: poster != null ? 0 : 0.32,
                 cut: false,
                 color: look.camera.scrim ?? tk.ink,
                 fadeIn: 450.ms,
                 fadeOut: 300.ms,
-                pull: look.camera.pull,
+                pull: inDiagram(t, windows) ? 0 : look.camera.pull,
                 keepCovered: look.device.fill,
                 rest: look.camera.rest,
               ),
@@ -1321,30 +1339,30 @@ class NarratedReel {
       final popped = pop == null
           ? scale
           : (scale == null ? pop : scale.times(pop));
-      layers.add(
-        Layer.screen(
-          rs.widget,
-          device: deviceOf(looks.at(n(sc['s']))),
-          // Drawn once over every screen (below), so it holds still.
-          statusBar: null,
-          motion: path == null
-              ? phone.motion(opacity: gated(opacity), scale: popped)
-              : flown(path, opacity: gated(opacity), scale: popped),
-          slide: slide,
-          taps: taps,
-          typing: typing,
-          lifts: lifts,
-          spotlights: spots,
-          boxes: boxes,
-          moves: moves,
-          clips: clips,
-          pointer: pointerAt(n(sc['s'])),
-          scrolls: [
-            ...rs.scrolls,
-            if (scrolled) Scroll(offset: scroll),
-          ],
-        ),
+      final screenLayer = Layer.screen(
+        rs.widget,
+        device: deviceOf(looks.at(n(sc['s']))),
+        // Drawn once over every screen (below), so it holds still.
+        statusBar: null,
+        motion: path == null
+            ? phone.motion(opacity: gated(opacity), scale: popped)
+            : flown(path, opacity: gated(opacity), scale: popped),
+        slide: slide,
+        taps: taps,
+        typing: typing,
+        lifts: lifts,
+        spotlights: spots,
+        boxes: boxes,
+        moves: moves,
+        clips: clips,
+        pointer: pointerAt(n(sc['s'])),
+        scrolls: [
+          ...rs.scrolls,
+          if (scrolled) Scroll(offset: scroll),
+        ],
       );
+      screenLayers.add(screenLayer);
+      layers.add(screenLayer);
     }
 
     // The status bar, once over all the screens: it stays put as they push.
@@ -1676,6 +1694,8 @@ class NarratedReel {
       layers.insertAll(0, copies);
     }
 
+    // Room the phone makes for product diagrams, filled in below.
+    final rooms = <(double, double, DiagramRoom)>[];
     final short = math.min(stageSize.width, stageSize.height);
     CameraPose poseOf(Look l, Duration t) {
       final d = l.device, c = l.camera;
@@ -1705,6 +1725,8 @@ class NarratedReel {
             ),
           )! *
           short;
+      // Room for a diagram: the phone shrinks and moves aside.
+      final (made, room) = roomAt(reelTime(t), rooms);
       return CameraPose(
         tilt: (d.tilt + d.sway * 0.5 * math.sin(w * 0.7)) * flat,
         turn: (d.turn + d.sway * math.sin(w)) * flat,
@@ -1713,8 +1735,10 @@ class NarratedReel {
             (drift[l] ?? drift.values.first).at(t) *
             pull.at(t) *
             (1 + punch) *
-            (journey?.surge(t) ?? 1),
-        pan: panOf(l) + glide,
+            (journey?.surge(t) ?? 1) *
+            (room == null ? 1 : 1 + (room.scale - 1) * made),
+        pan:
+            panOf(l) + glide + (room == null ? Offset.zero : room.shift * made),
         focus: c.liftHeight * f,
         aperture: c.aperture * flat,
         depth: c.depth,
@@ -1722,6 +1746,75 @@ class NarratedReel {
         // The lens stays where the camera is, not where the phone is: what
         // glides past it comes into focus and goes out again.
         lens: c.lens?.moved(-glide / short),
+      );
+    }
+
+    // ── Product diagrams, beside the phone ───────────────────────────────
+    final diagrams = <FrameDiagram>[];
+    final unseen = <String, int>{};
+    // The layer holding [id] at [t]: the last time it came before then,
+    // else its first; a screen the reel never shows is laid out unseen.
+    int layerOf(String id, double t) {
+      var best = -1;
+      for (var k = 0; k < screens.length; k++) {
+        if (screens[k]['screen'] != id) continue;
+        if (best < 0 || n(screens[k]['s']) <= t + 1e-6) best = k;
+      }
+      if (best >= 0) return layers.indexOf(screenLayers[best]);
+      return unseen[id] ??= () {
+        final rs =
+            kit.screens[id] ??
+            (throw FormatException('No screen "$id" in the kit'));
+        layers.add(
+          Layer.screen(
+            rs.widget,
+            device: deviceOf(looks.at(t)),
+            statusBar: null,
+            motion: Motion(opacity: Track.from(0)),
+          ),
+        );
+        return layers.length - 1;
+      }();
+    }
+
+    for (final a in drawn) {
+      final t = n(a['t']), e = n(a['e']);
+      final look = looks.at(t);
+      final zoom = zoomOf(look);
+      final from = local(t), to = local(e + diagramLeave);
+      // Worked out as it is drawn, when the words' type has loaded.
+      final phoneAt = Rect.fromCenter(
+        center: stageSize.center(Offset.zero) + panOf(look),
+        width: device.size.width * zoom,
+        height: device.size.height * zoom,
+      );
+      final room = LiveRoom(
+        () => diagramRoom(
+          stage: stageSize,
+          safe: format.safe,
+          phone: phoneAt,
+          avoid: [
+            for (final w in words)
+              if (w.at <= to && (w.until == null || w.until! >= from))
+                _boxOf(w),
+            // And where the look's props set words of their own.
+            ...?look.props.keep?.call(stageSize, phoneAt),
+          ],
+          // A look with props of its own round the phone gets a panel.
+          panel: !look.props.isEmpty,
+        ),
+      );
+      rooms.add((t, e, room));
+      diagrams.add(
+        diagramFromPlan(
+          a,
+          local: local,
+          layerOf: layerOf,
+          pick: ReelSpec.pick,
+          room: room,
+          style: DiagramStyle.of(look, brand, size: layout.labelSize * 1.15),
+          phoneScale: zoom * room.scale,
+        ),
       );
     }
 
@@ -1749,6 +1842,7 @@ class NarratedReel {
       }, lensed: bands.any((b) => b.look!.camera.lens != null)),
       layers: layers,
       words: words,
+      diagrams: diagrams,
       art: [
         for (final l in bodyLooks)
           for (final (painter, front) in [

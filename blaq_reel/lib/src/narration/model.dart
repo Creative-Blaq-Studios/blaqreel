@@ -8,6 +8,8 @@ library;
 
 import 'dart:math' as math;
 
+import '../moves/diagram_spec.dart';
+
 /// What an anchor does when its word is spoken.
 enum ActionKind {
   /// A fingertip (or cursor) presses a part of the screen.
@@ -44,6 +46,10 @@ enum ActionKind {
   /// A rendered 3D hero clip plays from the anchor for its length, full
   /// frame or in a box, in front of the reel or behind it.
   hero,
+
+  /// A product diagram beside the phone, made of the app's own parts: a
+  /// collapse, a flow, a total, a before and after (see [DiagramSpec]).
+  diagram,
 
   /// A recording of the real app (a device clip) plays inside the phone's
   /// screen from the anchor: what widgets can't draw, such as a share sheet.
@@ -127,7 +133,9 @@ class NarrationAction {
   /// Settings beyond the target, as written: a focus's `style`; a count's
   /// `to`, `from`, `prefix`, `suffix`, `decimals`, `group`, `point`, `bg`,
   /// `color` and `hold`; a pill's `tick`, `glow`, `hold` and `place`; a
-  /// tip's `hold` and `place`, or `off` when it is written `false`.
+  /// tip's `hold` and `place`, or `off` when it is written `false`; a clip's
+  /// settings; a diagram's form and pieces, as [DiagramSpec.toOptions]
+  /// writes them.
   final Map<String, Object?> options;
 
   /// For [ActionKind.go]: how the next screen arrives, one of
@@ -216,7 +224,11 @@ class NarrationAction {
   /// `"go": {"screen": "say", "via": "morph"}`,
   /// `"orbit": {"items": ["Cash", "Card"], "lines": true, "around": "phone"}`,
   /// `"hero": "orbit"`, `"hero": {"scene": "orbit", "box": "full"}`,
-  /// `"clip": "share"`, `"clip": {"flow": "share", "speed": "fit"}`.
+  /// `"clip": "share"`, `"clip": {"flow": "share", "speed": "fit"}`,
+  /// `"diagram": {"flow": ["say/MicButton", "Check it", "Save it"]}`.
+  ///
+  /// A diagram that is not written as one throws a [FormatException]
+  /// saying why.
   factory NarrationAction.fromJson(String kind, Object? v) {
     final k = ActionKind.values.firstWhere(
       (x) => x.name == kind,
@@ -307,6 +319,8 @@ class NarrationAction {
               if (m[key] != null) key: m[key],
           },
         );
+      case ActionKind.diagram:
+        return NarrationAction(k, options: DiagramSpec.fromJson(v).toOptions());
       case ActionKind.clip:
         return NarrationAction(
           k,
@@ -367,6 +381,7 @@ class NarrationAction {
     },
     ActionKind.hero =>
       options.keys.every((k) => k == 'scene') ? options['scene'] : options,
+    ActionKind.diagram => DiagramSpec.fromOptions(options).toJson(),
     ActionKind.clip =>
       options.keys.every((k) => k == 'flow') ? options['flow'] : options,
     ActionKind.pill =>

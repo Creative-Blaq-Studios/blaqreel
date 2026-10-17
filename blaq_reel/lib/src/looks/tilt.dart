@@ -73,6 +73,19 @@ Look tiltLook(Brand brand, LookContext ctx) {
     props: LookProps(
       behind: (canvas, stage, f) => _field(canvas, stage, f, brand),
       front: (canvas, stage, f) => _slides(canvas, stage, f),
+      keep: (stage, phone) => [
+        // The column of steps beside the phone, or the stepper along the
+        // top of a tall frame.
+        if (stage.height > stage.width)
+          Rect.fromLTWH(0, 0, stage.width, stage.height * 0.07)
+        else
+          Rect.fromLTRB(
+            stage.width * 0.835 - 16,
+            stage.height * 0.12,
+            stage.width,
+            stage.height * 0.88,
+          ),
+      ],
     ),
     end: tiltEndCard,
   );

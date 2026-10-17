@@ -111,6 +111,53 @@ its `items`, `lines`, `around` and `e`; and `end`: `{s, card, morph, cta?:
 a morph's `go` whooshes; an end card by morph whooshes as it folds and
 chimes as it lands; a CTA's press taps.
 
+## Product diagrams
+
+A `diagram` action draws what the product does beside the phone, out of the
+app's own widgets: copies of real parts lift out of the screen and take a
+form. One form per action:
+
+```json
+"do": {
+  "squares it all up": { "diagram": { "collapse": {
+    "from": "home/PaymentRow", "to": "settle/TransferRow",
+    "label": "8 payments → 3 transfers", "merge": "three" } } },
+  "Add it": { "diagram": { "flow": [
+    { "part": "add/AmountField", "label": "Add it" },
+    { "screen": "split", "label": "Split it" }, "Settle it" ] } },
+  "adds up": { "diagram": { "total": {
+    "rows": [ { "part": "home/PaymentRow", "nth": 0 }, { "text": "Rent", "amount": 4200 } ],
+    "label": "This month" } } },
+  "all settled": { "diagram": { "compare": {
+    "before": "home/HouseCard", "after": "settled/HouseCard", "style": "side" } } }
+}
+```
+
+| Form | Keys | What happens |
+| --- | --- | --- |
+| `collapse` | `from`, `to` (pieces, or a count of chips), `label`, `merge` (a word) | the rows lift out and fan beside the phone, a count on them; on `merge` they gather into one point and come apart as fewer, the count running down, `label` landing under them |
+| `flow` | `nodes` (2 to 6 pieces; a list alone), `direction` (`auto`, `row`, `column`) | the path arrives faint; each node lights as its label is said, the arrow into it drawing itself first |
+| `total` | `rows` (up to 8 pieces; a list alone), `label` (`Total`), `to`, and a count's `prefix`, `suffix`, `decimals`, `group`, `point` | the rows stack one by one, a rule draws under them, the total counts up to `to` (else what the rows show, added up) |
+| `compare` | `before`, `after` (one piece each), `labels` (`Before`, `After`), `style` (`side`, `wipe`) | the before arrives under its label; as the second label is said, the after comes beside it with an arrow, or wipes across it |
+
+A **piece** is `"screen/Type"` (every match on that kit screen, in order),
+`{"part": "screen/Type", "nth": 2}` or `{"screen", "type", "text", "nth"}`
+(one), `{"screen": "id"}` (the whole screen), or words or `{"text",
+"amount"}` (a chip in the look's colours); any may add `"label"` and
+`"amount"`. Every form takes `hold`; else it stays to its line's end + 0.6 s,
+never shorter than its moves need, and leaves (0.4 s) before the next
+diagram and the end card.
+
+While one shows, the phone makes room (wide: smaller and to the left, the
+diagram in the column on its right; 9:16: smaller under its top edge, the
+diagram in the band under it), the camera does not close in, and the
+diagram keeps clear of every spoken line and step label. Colours, type and
+shadows are the look's; a look with props of its own, or a screen that fills
+the frame, puts it on a frosted panel. In the plan: `form`, the pieces,
+`e`, and `merge`, nodes' and rows' `t`, `count`, `swap`; a `pop` in `sfx`
+(and a `whoosh` on a merge). Details:
+[`fragments/diagrams.md`](fragments/diagrams.md).
+
 ## Timing: `app_reels/voice/<reel>/timing.json`
 
 Written by the command line, read by the engine and the studio. Model:

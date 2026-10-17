@@ -789,8 +789,13 @@ class LookProps {
   /// Painted over the phone, under the words.
   final LookPainter? front;
 
+  /// Where the props set words of their own (a step card, a column of
+  /// steps), in the frame, given the phone at rest: a product diagram keeps
+  /// clear of them. Null for none.
+  final List<Rect> Function(Size stage, Rect phone)? keep;
+
   /// Props.
-  const LookProps({this.behind, this.front});
+  const LookProps({this.behind, this.front, this.keep});
 
   /// No props.
   static const none = LookProps();
