@@ -31,9 +31,6 @@ enum DiagramForm {
 /// given.
 const diagramHold = 0.6;
 
-/// How long copies take to lift out of the screen and reach their places.
-const diagramArrive = 0.75;
-
 /// How long a diagram takes to leave.
 const diagramLeave = 0.4;
 

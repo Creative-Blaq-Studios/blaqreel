@@ -703,6 +703,24 @@ void main() {
       expect((Offset.zero & s).contains(room.area.center), isTrue);
     });
 
+    test('a live room is worked out when read, once until fonts change', () {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      var worked = 0;
+      final room = LiveRoom(() {
+        worked++;
+        return const DiagramRoom(
+          scale: 0.9,
+          shift: Offset(-10, 0),
+          area: Rect.fromLTWH(1, 2, 3, 4),
+        );
+      });
+      expect(worked, 0);
+      expect(room.area, const Rect.fromLTWH(1, 2, 3, 4));
+      expect(room.scale, 0.9);
+      expect(room.phoneIn(const Rect.fromLTWH(0, 0, 100, 200)).width, 90);
+      expect(worked, 1);
+    });
+
     test('a screen that fills the frame stays, and the diagram gets a '
         'panel', () {
       const f = Format.wide;
