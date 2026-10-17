@@ -10,6 +10,21 @@ import 'narrated_test.dart'
 
 const _mine = ['macro', 'neon', 'data', 'tunnel', 'orbit'];
 
+/// A whole screen that logs its label when it is tapped.
+class _Tapper extends StatelessWidget {
+  final String label;
+  final List<String> log;
+
+  const _Tapper(this.label, this.log);
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: () => log.add(label),
+    child: const ColoredBox(color: Color(0xFFEEEEEE), child: SizedBox.expand()),
+  );
+}
+
 final _brand = Brand.from(narratedConfig);
 
 double _contrast(Color a, Color b) {
@@ -263,6 +278,60 @@ void main() {
         greaterThanOrEqualTo(arrives - 10.ms),
       );
     });
+
+    for (final id in ['tunnel', 'macro']) {
+      testWidgets('a real press lands on its own screen in $id', (
+        tester,
+      ) async {
+        // Given three screens that log a tap, a press on each of the first two
+        final log = <String>[];
+        final kit = ReelKit(
+          screens: {
+            'a': ReelScreen(_Tapper('a', log), label: 'A'),
+            'b': ReelScreen(_Tapper('b', log), label: 'B'),
+            'c': ReelScreen(_Tapper('c', log), label: 'C'),
+          },
+        );
+        Map<String, Object?> press(String go) => {
+          'tap': {'type': '_Tapper', 'press': true},
+          'go': go,
+        };
+        final spec = {
+          'format': 'wide',
+          'look': id,
+          'lines': [
+            {
+              'screen': 'a',
+              'say': 'Press [here] now.',
+              'do': {'here': press('b')},
+            },
+            {
+              'screen': 'b',
+              'say': 'And [again] now.',
+              'do': {'again': press('c')},
+            },
+            {'screen': 'c', 'say': 'Done.'},
+          ],
+        };
+        final reel = NarratedReel(
+          spec: spec,
+          kit: kit,
+          brand: _brand,
+          format: Format.wide,
+        ).build('presses');
+        final r = ReelRenderer(tester, reel, host: narratedHost);
+        await r.mount();
+        // When it plays, the camera flying between them
+        final end = reel.length.inMicroseconds / 1e6;
+        for (var t = 0.0; t < end; t += 0.05) {
+          await r.seek(Duration(microseconds: (t * 1e6).round()));
+        }
+        // Then each press reached the screen it was made on, not one the
+        // camera had passed or one still ahead
+        expect(log, ['a', 'b']);
+        await r.close();
+      });
+    }
 
     testWidgets('a screen waiting out of sight is not drawn before the fonts '
         'are in', (tester) async {
