@@ -312,6 +312,22 @@ const lookCatalogue = <LookInfo>[
     ),
     moves: LookMoves(focus: FocusMove.spot, transition: TransitionMove.fly),
   ),
+  LookInfo(
+    id: 'neon',
+    name: 'Neon Tech',
+    about:
+        'Dark teal and navy: glowing rings and icons, dense dashboards lit '
+        'from within, neon edges on the panels.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'radial-gradient(circle at 70% 35%,#0B3A44,#02070C 65%)',
+      ink: '#E8FBFA',
+      accent: '#19F2DA',
+      dark: true,
+      move: 'glow',
+    ),
+    moves: LookMoves(focus: FocusMove.brackets),
+  ),
 ];
 
 /// The entry for [id], or null when there is no such look.
