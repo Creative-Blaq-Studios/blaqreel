@@ -988,20 +988,24 @@ class NarratedReel {
       final look = looks.at(t);
       final zoom = zoomOf(look);
       final from = local(t), to = local(e + diagramLeave);
-      final room = diagramRoom(
-        stage: stageSize,
-        safe: format.safe,
-        phone: Rect.fromCenter(
-          center: stageSize.center(Offset.zero) + panOf(look),
-          width: device.size.width * zoom,
-          height: device.size.height * zoom,
+      // Worked out as it is drawn, when the words' type has loaded.
+      final room = LiveRoom(
+        () => diagramRoom(
+          stage: stageSize,
+          safe: format.safe,
+          phone: Rect.fromCenter(
+            center: stageSize.center(Offset.zero) + panOf(look),
+            width: device.size.width * zoom,
+            height: device.size.height * zoom,
+          ),
+          avoid: [
+            for (final w in words)
+              if (w.at <= to && (w.until == null || w.until! >= from))
+                _boxOf(w),
+          ],
+          // A look with props of its own round the phone gets a panel.
+          panel: !look.props.isEmpty,
         ),
-        avoid: [
-          for (final w in words)
-            if (w.at <= to && (w.until == null || w.until! >= from)) _boxOf(w),
-        ],
-        // A look with props of its own round the phone gets a panel.
-        panel: !look.props.isEmpty,
       );
       rooms.add((t, e, room));
       diagrams.add(

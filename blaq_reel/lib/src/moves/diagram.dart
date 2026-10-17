@@ -265,6 +265,58 @@ class DiagramRoom {
   );
 }
 
+/// A [DiagramRoom] worked out from [work] when it is read, and again
+/// whenever fonts have loaded since: the words it keeps clear of are then
+/// measured in the type they are drawn in, which a reel's host loads after
+/// the reel is built.
+class LiveRoom implements DiagramRoom {
+  /// Works the room out.
+  final DiagramRoom Function() work;
+
+  DiagramRoom? _room;
+  int _fonts = -1;
+
+  /// A room worked out as it is read.
+  LiveRoom(this.work);
+
+  /// The room as things stand.
+  DiagramRoom get now {
+    final fonts = _fontLoads();
+    if (_room == null || fonts != _fonts) {
+      _room = work();
+      _fonts = fonts;
+    }
+    return _room!;
+  }
+
+  @override
+  double get scale => now.scale;
+
+  @override
+  Offset get shift => now.shift;
+
+  @override
+  Rect get area => now.area;
+
+  @override
+  bool get panel => now.panel;
+
+  @override
+  Rect phoneIn(Rect phone) => now.phoneIn(phone);
+}
+
+var _loads = 0;
+var _listening = false;
+
+/// How many times fonts have changed since this was first asked.
+int _fontLoads() {
+  if (!_listening) {
+    _listening = true;
+    PaintingBinding.instance.systemFonts.addListener(() => _loads++);
+  }
+  return _loads;
+}
+
 /// The room a diagram takes in a [stage] whose words keep inside [safe]
 /// (fractions of each edge), with the phone at rest at [phone] and the
 /// spoken line, the step label and any other words at [avoid].
@@ -736,12 +788,24 @@ void paintChip(
         );
   final room = box.right - pad - x - (right == null ? 0 : right.width + pad);
   if (words.isNotEmpty) {
-    final left = layoutText(
+    final base = style.text(
+      ink,
+      scale: size / style.size,
+      weight: FontWeight.w600,
+    );
+    final left = ArrowWords(
       style.cased(words),
-      style.text(ink, scale: size / style.size, weight: FontWeight.w600),
-      opacity: opacity,
+      (part, f) => TextSpan(
+        text: part,
+        style: base.copyWith(
+          fontSize: base.fontSize! * f,
+          color: ink.withValues(alpha: ink.a * opacity),
+        ),
+      ),
+      em: base.fontSize!,
       maxWidth: math.max(10, room),
-      center: amount == null,
+      color: ink,
+      opacity: opacity,
     );
     final lx = amount == null ? box.center.dx - left.width / 2 : x;
     left.paint(canvas, Offset(lx, box.center.dy - left.height / 2));
@@ -855,53 +919,39 @@ Rect paintLabel(
 }) {
   final ink = accented ? style.onAccent : style.cardInk;
   final figure = accented ? ink : standOff(style.mark, style.card, 3);
-  TextPainter lay(String part, double size) {
-    final base = style.text(ink, scale: size, weight: FontWeight.w700);
-    return TextPainter(
-      text: TextSpan(
-        children: [
-          for (final m in RegExp(r'\d[\d,.]*\d|\d|[^\d]+').allMatches(part))
-            TextSpan(
-              text: m.group(0),
-              style: RegExp(r'^\d').hasMatch(m.group(0)!)
-                  ? base.copyWith(
-                      color: figure.withValues(alpha: figure.a * opacity),
-                      fontWeight: FontWeight.w800,
-                    )
-                  : base.copyWith(
-                      color: ink.withValues(alpha: ink.a * opacity),
-                    ),
-            ),
-        ],
-      ),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-  }
-
-  final parts = style.cased(text).split(RegExp(r'\s*(?:→|->)\s*'));
-  var size = 1.08 * scale;
-  late List<TextPainter> painters;
-  late double arrow, width, height, padX, padY;
-  void measure() {
-    painters = [for (final p in parts) lay(p, size)];
-    final em = style.size * size;
-    arrow = em * 1.7;
-    padX = em * 0.9;
-    padY = em * 0.5;
-    width =
-        painters.fold<double>(0, (w, p) => w + p.width) +
-        arrow * (parts.length - 1) +
-        padX * 2;
-    height = painters.map((p) => p.height).reduce(math.max) + padY * 2;
-  }
-
-  measure();
-  if (width > maxWidth) {
-    size *= math.max(0.6, maxWidth / width);
-    measure();
-  }
-  final box = Rect.fromCenter(center: center, width: width, height: height);
+  final base = style.text(ink, scale: 1.08 * scale, weight: FontWeight.w700);
+  final em = base.fontSize!;
+  final padX = em * 0.9, padY = em * 0.5;
+  final words = ArrowWords(
+    style.cased(text),
+    (part, f) => TextSpan(
+      children: [
+        for (final m in RegExp(r'\d[\d,.]*\d|\d|[^\d]+').allMatches(part))
+          TextSpan(
+            text: m.group(0),
+            style: RegExp(r'^\d').hasMatch(m.group(0)!)
+                ? base.copyWith(
+                    fontSize: em * f,
+                    color: figure.withValues(alpha: figure.a * opacity),
+                    fontWeight: FontWeight.w800,
+                  )
+                : base.copyWith(
+                    fontSize: em * f,
+                    color: ink.withValues(alpha: ink.a * opacity),
+                  ),
+          ),
+      ],
+    ),
+    em: em,
+    maxWidth: maxWidth - padX * 2,
+    color: accented ? ink : style.mark,
+    opacity: opacity,
+  );
+  final box = Rect.fromCenter(
+    center: center,
+    width: words.width + padX * 2,
+    height: words.height + padY * 2,
+  );
   if (opacity <= 0) return box;
   paintCard(
     canvas,
@@ -912,25 +962,94 @@ Rect paintLabel(
     opacity: opacity,
     lift: 0.6,
   );
-  var x = box.left + padX;
-  for (var i = 0; i < painters.length; i++) {
-    final p = painters[i];
-    p.paint(canvas, Offset(x, box.center.dy - p.height / 2));
-    x += p.width;
-    if (i == painters.length - 1) break;
-    final y = box.center.dy;
-    paintArrow(
-      canvas,
-      Offset(x + arrow * 0.2, y),
-      Offset(x + arrow * 0.8, y),
-      p: 1,
-      color: accented ? ink : style.mark,
-      width: math.max(1.2, style.size * size * 0.12),
-      opacity: opacity,
-    );
-    x += arrow;
-  }
+  words.paint(
+    canvas,
+    Offset(box.left + padX, box.center.dy - words.height / 2),
+  );
   return box;
+}
+
+/// Words with arrows in them, `→` or `->`, the arrows drawn as lines
+/// whatever the face has: each run of words is [span] at a size [f] times
+/// its own, shrunk (to 0.6 at least) to fit [maxWidth].
+class ArrowWords {
+  final List<TextPainter> _parts;
+  final double _arrow, _stroke;
+
+  /// The arrows' colour, and how strongly they show.
+  final Color color;
+
+  /// See [color].
+  final double opacity;
+
+  ArrowWords._(
+    this._parts,
+    this._arrow,
+    this._stroke,
+    this.color,
+    this.opacity,
+  );
+
+  /// Lays out [text]; [em] is the type's size, for the arrows.
+  factory ArrowWords(
+    String text,
+    InlineSpan Function(String part, double f) span, {
+    required double em,
+    required Color color,
+    double maxWidth = double.infinity,
+    double opacity = 1,
+  }) {
+    final runs = text.split(RegExp(r'\s*(?:→|->)\s*'));
+    ArrowWords lay(double f) => ArrowWords._(
+      [
+        for (final r in runs)
+          TextPainter(
+            text: span(r, f),
+            textDirection: TextDirection.ltr,
+            maxLines: 1,
+          )..layout(),
+      ],
+      em * f * 1.7,
+      math.max(1.1, em * f * 0.11),
+      color,
+      opacity,
+    );
+    var out = lay(1);
+    if (out.width > maxWidth && maxWidth > 0) {
+      out = lay(math.max(0.6, maxWidth / out.width));
+    }
+    return out;
+  }
+
+  /// How wide it is.
+  double get width =>
+      _parts.fold<double>(0, (w, p) => w + p.width) +
+      _arrow * (_parts.length - 1);
+
+  /// How tall it is.
+  double get height => _parts.map((p) => p.height).reduce(math.max);
+
+  /// Paints it with its top left at [at].
+  void paint(Canvas canvas, Offset at) {
+    var x = at.dx;
+    final y = at.dy + height / 2;
+    for (var i = 0; i < _parts.length; i++) {
+      final p = _parts[i];
+      p.paint(canvas, Offset(x, y - p.height / 2));
+      x += p.width;
+      if (i == _parts.length - 1) break;
+      paintArrow(
+        canvas,
+        Offset(x + _arrow * 0.2, y),
+        Offset(x + _arrow * 0.8, y),
+        p: 1,
+        color: color,
+        width: _stroke,
+        opacity: opacity,
+      );
+      x += _arrow;
+    }
+  }
 }
 
 /// A badge at [center]: a disc in the accent holding [text].

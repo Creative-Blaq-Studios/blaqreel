@@ -140,8 +140,10 @@ class TotalDiagram extends FrameDiagram {
       a.height * 0.24,
       math.max(style.size * 3.2, natural.height * phoneScale * 1.1),
     );
+    // A gutter on the left for the plus signs.
+    final gutter = n > 1 ? style.size * 2.2 : 0.0;
     final stackArea = Rect.fromLTRB(
-      a.left,
+      a.left + gutter,
       a.top,
       a.right,
       a.bottom - totalH - gap * 2,
@@ -156,6 +158,8 @@ class TotalDiagram extends FrameDiagram {
       center: stackArea.center,
       most: phoneScale * 1.35,
       spacing: 0.12,
+      // Room between columns for the second column's plus signs.
+      columnGap: gutter / stackArea.width,
     );
     // The stack, the rule and the total sit together, centred in the area.
     final height = grid.bounds.height + gap * 2 + totalH;
@@ -165,9 +169,37 @@ class TotalDiagram extends FrameDiagram {
     final width = bounds.width;
     final left = bounds.left;
     final ruleY = bounds.bottom + gap;
-    final totalBox = Rect.fromLTWH(left, ruleY + gap, width, totalH);
     final leaving = 1 - progress(t, leave, until, curve: Curves.easeInCubic);
     final f = sum(pieces);
+    // The total's row: as wide as the rows, or as its words need (within
+    // the area, the type smaller only if it must be).
+    final figureStyle = style
+        .display(style.cardInk, scale: totalH * 0.42 / style.size)
+        .copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final nameStyle = style.text(
+      style.cardInk,
+      scale: totalH * 0.3 / style.size,
+      weight: FontWeight.w700,
+    );
+    String written(double v) => formatFigure(
+      v,
+      decimals: f.decimals,
+      group: group,
+      point: point,
+      prefix: f.prefix,
+      suffix: suffix,
+    );
+    final pad = totalH * 0.32;
+    final need =
+        layoutText(written(f.value), figureStyle).width +
+        layoutText(style.cased(label), nameStyle).width +
+        pad * 3;
+    final fit = math.min(1.0, a.width / need);
+    final boxWidth = math.min(a.width, math.max(width, need * fit));
+    final boxLeft = (left + width / 2 - boxWidth / 2)
+        .clamp(a.left, math.max(a.left, a.right - boxWidth))
+        .toDouble();
+    final totalBox = Rect.fromLTWH(boxLeft, ruleY + gap, boxWidth, totalH);
 
     final children = <Widget>[];
     for (var i = 0; i < n; i++) {
@@ -214,7 +246,7 @@ class TotalDiagram extends FrameDiagram {
             final s = progress(t, times[i] + 380.ms, times[i] + 640.ms);
             paintBadge(
               canvas,
-              Offset(slots[i].left + style.size * 0.2, slots[i].center.dy),
+              Offset(slots[i].left - gutter / 2, slots[i].center.dy),
               '+',
               style: style,
               size: style.size * 1.7,
@@ -253,37 +285,19 @@ class TotalDiagram extends FrameDiagram {
             ring: style.mark,
             ringStrength: math.sin(math.pi * landed) * 0.9,
           );
-          final pad = totalBox.height * 0.32;
           final value = progress(t, count, counted, curve: Curves.easeOutCubic);
           final counting = t < counted;
           final figure = layoutText(
-            formatFigure(
-              f.value * value,
-              decimals: f.decimals,
-              group: group,
-              point: point,
-              prefix: f.prefix,
-              suffix: suffix,
+            written(f.value * value),
+            figureStyle.copyWith(
+              fontSize: figureStyle.fontSize! * fit,
+              fontFeatures: counting ? null : const [],
             ),
-            style
-                .display(
-                  style.cardInk,
-                  scale: totalBox.height * 0.42 / style.size,
-                )
-                .copyWith(
-                  fontFeatures: counting
-                      ? const [FontFeature.tabularFigures()]
-                      : null,
-                ),
             opacity: shown * leaving,
           );
           final name = layoutText(
             style.cased(label),
-            style.text(
-              style.cardInk,
-              scale: totalBox.height * 0.3 / style.size,
-              weight: FontWeight.w700,
-            ),
+            nameStyle.copyWith(fontSize: nameStyle.fontSize! * fit),
             opacity: shown * leaving,
             maxWidth: math.max(10, totalBox.width - figure.width - pad * 3),
           );
