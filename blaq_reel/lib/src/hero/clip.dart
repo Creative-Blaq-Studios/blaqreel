@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:yaml/yaml.dart';
 
+import '../palette/derive.dart';
 import 'hash.dart';
 
 /// Where a scene's frames go for [format]: `<out>/hero/<name>/<format>/`,
@@ -41,10 +42,36 @@ Map<String, String> heroBrand(String reelsDir) {
   final doc = loadYaml(f.readAsStringSync());
   final b = doc is YamlMap ? doc['brand'] : null;
   if (b is! YamlMap) return const {};
-  return {
+  final out = {
     for (final k in ['ink', 'accent', 'paper'])
       if (b[k] != null) k: '${b[k]}',
   };
+  // The app's palette, so a 3D world's floor and wall are the ground the
+  // reel's looks stand on (the app's own neutrals), not the page pushed
+  // toward the accent.
+  final ink = parseHex(b['ink']), accent = parseHex(b['accent']);
+  final paper = parseHex(b['paper']);
+  if (ink != null && accent != null && paper != null) {
+    final r = PaletteSource.fromBrand(
+      ink: ink,
+      accent: accent,
+      paper: paper,
+      page: parseHex(b['page']),
+      card: parseHex(b['card']),
+      inkSoft: parseHex(b['inkSoft']),
+      onAccent: parseHex(b['onAccent']),
+    ).roles();
+    out.addAll({
+      'base': hexOf(r.base),
+      'base-deep': hexOf(r.baseDeep),
+      'surface': hexOf(r.surface),
+      'tint': hexOf(r.tint),
+      'glow': hexOf(r.glow),
+      for (final (i, c) in r.companions.indexed)
+        i == 0 ? 'companion' : 'companion${i + 1}': hexOf(c),
+    });
+  }
+  return out;
 }
 
 /// What a clip was made from, so a reel can tell whether it is stale: the

@@ -32,7 +32,8 @@ const deg = THREE.MathUtils.degToRad;
 
 // A colour by name: `#rrggbb`, a brand colour (`accent`, `ink`, `paper`),
 // a shade of one (`accent-deep`, `accent-soft`, `ink-soft`, `paper-deep`),
-// `white`, `black`, or `mix(a, b, t)`.
+// a palette role (`base`, `base-deep`, `surface`, `tint`, `glow`,
+// `companion`, `companion2`), `white`, `black`, or `mix(a, b, t)`.
 export function colours(brand) {
   const base = {
     accent: new THREE.Color(brand.accent || '#FFD97A'),
@@ -47,6 +48,13 @@ export function colours(brand) {
   base['accent-soft'] = base.accent.clone().lerp(base.white, 0.45);
   base['ink-soft'] = base.ink.clone().lerp(base.white, 0.1);
   base['paper-deep'] = base.paper.clone().lerp(base.accent, 0.22).multiplyScalar(0.97);
+  // The app's palette, when the job has it: its own neutrals and its
+  // accent's tints. A world's floor (`paper-deep`) is then the ground the
+  // reel's looks stand on.
+  for (const k of ['base', 'base-deep', 'surface', 'tint', 'glow', 'companion', 'companion2']) {
+    if (brand[k]) base[k] = new THREE.Color(brand[k]);
+  }
+  if (base['base-deep']) base['paper-deep'] = base['base-deep'].clone();
   const parse = (s) => {
     s = String(s).trim();
     const m = /^mix\((.+),(.+),\s*([0-9.]+)\s*\)$/.exec(s);
