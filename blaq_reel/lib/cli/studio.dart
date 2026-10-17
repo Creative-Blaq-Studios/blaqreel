@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../src/looks/catalogue.dart';
+import '../src/looks/mix.dart';
 import '../src/loudness.dart';
 import '../src/narration/model.dart';
 import '../src/narration/outputs.dart';
@@ -1208,6 +1210,22 @@ class Studio {
     Map<String, String> q,
   ) async {
     switch (what) {
+      case 'looks' when req.method == 'GET':
+        // Every look a narrated reel can wear, the slots one can borrow,
+        // and the parts a chapter key may name.
+        _sendJson(req, {
+          'default': defaultLook,
+          'looks': [for (final l in lookCatalogue) l.toJson()],
+          'slots': lookSlots,
+          'parts': arcParts,
+          'moves': {
+            'hand': [for (final m in HandMove.values) m.name],
+            'focus': [for (final m in FocusMove.values) m.name],
+            'reveal': [for (final m in RevealMove.values) m.name],
+            'transition': [for (final m in TransitionMove.values) m.name],
+            'captions': [for (final m in CaptionMove.values) m.name],
+          },
+        });
       case 'plan' when req.method == 'GET':
         final reel = _safe(q['reel']);
         final n = _narrated(req, reel);
@@ -1247,7 +1265,16 @@ class Studio {
           }
           _sendJson(req, {
             ...plan,
-            'studio': {...studio, 'voiceAt': voiceAt},
+            'studio': {
+              ...studio,
+              'voiceAt': voiceAt,
+              // Looks the spec names that do not exist, with where: the
+              // render would refuse them.
+              'unknownLooks': LookMix.of(
+                n.spec,
+                format: format,
+              ).unknown([for (final l in lookCatalogue) l.id]),
+            },
           });
         } on UnimplementedError catch (e) {
           _unimplemented(req, 'The narration plan', e, {

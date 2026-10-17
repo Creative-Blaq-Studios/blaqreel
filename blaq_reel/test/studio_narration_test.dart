@@ -235,6 +235,39 @@ void main() {
     expect((st['preview']! as Map)['exists'], false);
   });
 
+  test('Given the looks, when the editor asks for them, then every look in '
+      'the catalogue comes with its slots, parts and moves', () async {
+    await start();
+    final (code, body) = await json('GET', '/api/n/looks');
+    expect(code, 200);
+    expect(body['default'], 'clean');
+    expect(
+      [for (final l in body['looks']! as List) (l as Map)['id']],
+      [for (final l in lookCatalogue) l.id],
+    );
+    expect(body['slots'], lookSlots);
+    expect(body['parts'], arcParts);
+    expect((body['moves']! as Map)['transition'], contains('zoomThrough'));
+    // And the page is served with the same list, for before it loads
+    expect(editorPage, contains('"id":"kinetic"'));
+  });
+
+  test('Given a spec that names a look there is not, when the plan is asked '
+      'for, then the studio says which and where', () async {
+    File('${app.path}/app_reels/specs/say-it.json').writeAsStringSync(
+      jsonEncode({
+        ..._spec,
+        'end': {'look': 'nowhere'},
+      }),
+    );
+    await start(
+      planner: (spec, timing, {format = 'vertical'}) => {'lines': []},
+    );
+    final (code, body) = await json('GET', '/api/n/plan?reel=say-it');
+    expect(code, 200);
+    expect((body['studio']! as Map)['unknownLooks'], ['"nowhere" (end.look)']);
+  });
+
   test('Given a take whose words no longer fit the script, when the plan is '
       'asked for, then it is built on the estimate and marked stale', () async {
     final spec = {

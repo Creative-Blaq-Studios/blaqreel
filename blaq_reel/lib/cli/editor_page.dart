@@ -12,14 +12,23 @@
 /// placeholder screens, so the page can be worked on with no app.
 library;
 
+import 'dart:convert';
+
+import '../src/looks/catalogue.dart';
 import 'pages.dart' show scrollbarCss;
 
-/// The editor's page, with the slim scroll bars and the fixture spliced in.
+/// The editor's page, with the slim scroll bars, the fixture and the looks
+/// (`lookCatalogue`, refreshed from `/api/n/looks` once it loads) spliced
+/// in.
 final editorPage = _editorBase
     .replaceFirst('/*SCROLLBARS*/', scrollbarCss)
     .replaceFirst(
       '/*FIXTURE*/',
       '{"plan":$editorFixturePlan,"spec":$editorFixtureSpec}',
+    )
+    .replaceFirst(
+      '/*LOOKS*/',
+      jsonEncode([for (final l in lookCatalogue) l.toJson()]),
     );
 
 const _editorBase = r'''<!doctype html>
@@ -566,7 +575,9 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 <script>
 const FIXTURE = /*FIXTURE*/;
 const CUR = `<svg viewBox="0 0 10 14"><path d="M0 0 L0 11 L3 8 L5 13 L7 12 L5 7 L9 7 Z" fill="#17181A" stroke="#fff" stroke-width=".8"/></svg>`;
-const LOOKS = [
+// Thumbnails for looks, by id: the looks the studio can draw come from
+// /api/n/looks (LOOKS); one with no thumbnail here gets one from its colours.
+const PREVIEWS = [
   { k: 'glass', n: 'Glass Layers', have: true, d: 'Cards lift off the screen as glass layers; focus follows them.', mini: `<div class="mf" style="background:linear-gradient(135deg,#F5ECD9,#E8E2F4)"><div class="ph a" style="left:52%;top:12%;width:18%;height:78%;transform:perspective(200px) rotateY(-14deg)"></div><div class="card b" style="left:44%;top:30%;width:26%;height:16%"></div><div class="tx c" style="left:9%;top:40%;font-size:22px">Share.</div></div>` },
   { k: 'kinetic', n: 'Kinetic Launch', have: true, d: 'Lines arrive word by word with the key part in the accent.', mini: `<div class="mf" style="background:#F1F1F3"><div class="tx" style="left:8%;top:30%;font-size:15px;width:46%;line-height:1.1"><span class="w w1">Spend,</span> <span class="w w2" style="background:#FFD97A">say it,</span> <span class="w w3">done.</span></div><div class="ph a" style="left:62%;top:14%;width:18%;height:76%;transform:rotate(8deg)"></div></div>` },
   { k: 'glow', n: 'Dark Glow', have: true, d: 'One unbroken camera past glowing screens on a dark ground.', mini: `<div class="mf" style="background:radial-gradient(60% 80% at 60% 50%,#3a2a10,#0b0b0b)"><div class="a" style="position:absolute;inset:0"><div class="ph" style="left:62%;top:12%;width:18%;height:78%;box-shadow:0 0 30px rgba(255,217,122,.6),0 0 0 2px #17181A"></div><div class="ph" style="left:112%;top:12%;width:18%;height:78%;box-shadow:0 0 30px rgba(255,217,122,.6),0 0 0 2px #17181A"></div></div><div class="tx c" style="left:8%;top:40%;font-size:13px;color:#fff">Shared money</div></div>` },
@@ -592,7 +603,25 @@ const LOOKS = [
   { k: 'orbit', n: 'Orbit Rings', d: 'Cards fanned beside a dark phone, glowing rings orbiting, a coin or two. Money-app hero shots.', mini: `<div class="mf" style="background:radial-gradient(60% 70% at 50% 50%,#1f2a12,#0a0c08)"><div class="ring" style="position:absolute;left:12%;top:37%;width:76%;height:30%;transform:rotate(-12deg);border-radius:50%;border:1.5px solid #c7f04a;box-shadow:0 0 10px rgba(199,240,74,.6)"></div><div class="ph" style="left:44%;top:12%;width:16%;height:76%"></div><div class="coin" style="position:absolute;left:24%;top:30%;width:9%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 35%,#e8ff8a,#7f9a1a)"></div></div>` },
   { k: 'hero', n: '3D Hero', d: 'Thick, bevelled cards under real light, soft shadows, shallow focus, translucent props.', mini: `<div class="mf" style="background:radial-gradient(60% 70% at 40% 40%,#e9ffd6,#bff27a)"><div class="ph a" style="left:30%;top:10%;width:18%;height:80%;transform:perspective(260px) rotateY(18deg)"></div><div class="b" style="position:absolute;left:44%;top:34%;width:30%;height:20%;border-radius:6px;background:linear-gradient(135deg,#7b61ff,#3ec6ff);box-shadow:3px 3px 0 #4a3bb0,6px 8px 14px rgba(0,0,0,.25)"></div><div class="cube" style="position:absolute;left:72%;top:58%;width:14%;aspect-ratio:1;border-radius:4px;background:rgba(120,255,90,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.6);transform:rotate(18deg)"></div></div>` },
 ];
-const DARK = ['glow', 'story', 'violet', 'wall', 'macro', 'neon', 'orbit', 'bleed', 'tilt', 'data'];
+let DARK = [];
+// The looks this BlaqReel draws, as the catalogue lists them (the page is
+// served with it; /api/n/looks refreshes it).
+let LOOKS = [];
+function miniOf(l) {
+  const p = PREVIEWS.find((x) => x.k === l.id); if (p) return p.mini;
+  const v = l.preview || {};
+  return `<div class="mf" style="background:${v.ground || '#F1F1F3'}"><div class="ph" style="left:58%;top:12%;width:18%;height:78%"></div><div class="tx" style="left:8%;top:38%;font-size:12px;width:44%;color:${v.ink || '#17181A'}">${String(l.name || '').replace(/[<>&]/g, '')}</div></div>`;
+}
+function setLooks(list) {
+  LOOKS = (list || []).map((l) => ({ k: l.id, n: l.name, d: l.about, have: l.origin === 'pack', suits: l.suits || [], moves: l.moves || {}, preview: l.preview || {}, dark: !!(l.preview || {}).dark, mini: miniOf(l) }));
+  DARK = LOOKS.filter((l) => l.dark).map((l) => l.k);
+  CAMERAS = [['', 'Its own'], ...LOOKS.map((l) => [l.k, `${l.n}'s camera`])];
+  TRANSITIONS = [['', 'Its own'], ...LOOKS.map((l) => [l.k, `${l.n}: ${MOVE_NAMES[l.moves.transition] || l.moves.transition}`])];
+  TYPES = [['', 'Its own'], ...LOOKS.map((l) => [l.k, `${l.n} type`])];
+  STYLES = LOOKS.map((l) => TEXT_STYLES.find((t) => t[0] === l.k) || [l.k, l.n, `${MOVE_NAMES[l.moves.captions] || ''}, ${MOVE_NAMES[l.moves.reveal] || ''}`, `background:${((l.preview || {}).ground) || '#F1F1F3'};color:${((l.preview || {}).ink) || '#17181A'}`, esc(l.n)]);
+  REVEALS = [['', 'Its own'], ...STYLES.map(([k, n]) => [k, n])];
+}
+const MOVE_NAMES = { push: 'push', morph: 'morph', zoomThrough: 'zoom through', cut: 'cut', spoken: 'words light as said', type: 'typed', mask: 'masked', swap: 'colour swap', beside: 'line beside the phone', plate: 'line on a plate', pill: 'caption pill', cards: 'word cards', ring: 'ring', brackets: 'brackets', spot: 'spotlight', finger: 'fingertip', cursor: 'cursor' };
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -656,10 +685,9 @@ const TEXT_STYLES = [
   ['violet', 'Typed headline', 'Typed with a caret, then glowing pills', 'background:#0e0718;color:#fff', 'Still typing<span style="color:#c084fc">|</span>'],
 ];
 // Camera habits and transitions, borrowed from a look for the whole reel.
-const CAMERAS = [['', 'Its own'], ['clean', 'Clean Studio crop-zoom'], ['macro', 'Macro Dark close camera'], ['tunnel', 'UI Tunnel fly-through'], ['glow', 'Dark Glow pan'], ['tilt', 'Brand Tilt 3D']];
-const TRANSITIONS = [['', 'Its own'], ['clean', 'Push'], ['bleed', 'Hard cut'], ['glass', 'Lift and settle'], ['tunnel', 'Zoom-through'], ['pills', 'Slide']];
-const REVEALS = [['', 'Its own'], ...TEXT_STYLES.map(([k, n]) => [k, n])];
-const TYPES = [['', 'Its own'], ['blocks', 'Colour Blocks condensed'], ['kinetic', 'Kinetic words'], ['type', 'Type-led display']];
+// Borrowable moves: each is a look's (borrow.<slot> names the look). Set by
+// setLooks from the looks this BlaqReel draws.
+let CAMERAS = [], TRANSITIONS = [], REVEALS = [], TYPES = [], STYLES = [];
 const TRACKS = [
   { k: 'look', n: 'Look', c: 'var(--c-look)', h: 32 },
   { k: 'scene', n: 'Scenes', c: 'var(--c-scene)', h: 46 },
@@ -673,7 +701,7 @@ const TABS = [
   { k: 'screens', n: 'Screens' }, { k: 'script', n: 'Script' }, { k: 'looks', n: 'Looks' }, { k: 'motion', n: 'Motion' },
   { k: 'text', n: 'Text styles' }, { k: 'voice', n: 'Voices' }, { k: 'audio', n: 'Audio' }, { k: 'media', n: 'Media' }, { k: 'ai', n: 'AI' },
 ];
-const lookOf = (k) => LOOKS.find((l) => l.k === k) || { k: k || '', n: k ? k : 'Default', d: k ? 'A look this studio has no preview of.' : 'The default look, close to Clean Studio.', mini: '<div class="mf" style="background:#F1F1F3"><div class="ph" style="left:58%;top:12%;width:18%;height:78%"></div></div>' };
+const lookOf = (k) => LOOKS.find((l) => l.k === k) || { k: k || '', n: k ? k : 'Default', d: k ? 'Not a look this BlaqReel draws: the render will refuse it. Pick one from the library.' : 'Clean Studio, the default.', mini: '<div class="mf" style="background:#F1F1F3"><div class="ph" style="left:58%;top:12%;width:18%;height:78%"></div></div>' };
 const lookBg = (k) => { const m = lookOf(k).mini.match(/class="mf[^"]*" style="background:([^"]+)"/); return m ? m[1] : '#F1F1F3'; };
 
 /* ---------- State ---------- */
@@ -767,6 +795,7 @@ async function getJson(url, opts) {
   return { ok: r.ok, status: r.status, body };
 }
 async function init() {
+  setLooks(/*LOOKS*/);
   drawRail();
   if (FIX) {
     S.spec = clone(FIXTURE.spec); S.reel = FIXTURE.plan.reel || 'fixture'; S.appName = 'fixture';
@@ -785,6 +814,8 @@ async function init() {
     getJson('/api/brand'), getJson('/api/specs'), getJson('/api/state'), getJson('/api/catalogue'),
   ]);
   S.brand = brand.body; S.specs = specs.body || []; S.state = state.body; S.catalogue = cat.body;
+  const looks = await getJson('/api/n/looks');
+  if (looks.ok && looks.body && Array.isArray(looks.body.looks)) setLooks(looks.body.looks);
   applyBrand();
   const narrated = S.specs.filter((x) => x.spec && Array.isArray(x.spec.lines) && x.spec.lines.length);
   let want = Q.get('reel');
@@ -825,6 +856,8 @@ async function loadPlan() {
   } else { toast((r.body && r.body.error) || 'Could not read the plan'); return; }
   const st = S.plan.studio || {};
   S.voiceAt = st.voiceAt || 0; S.preview = st.preview || null;
+  // A look the render would refuse: say which, and where the spec names it.
+  if ((st.unknownLooks || []).length) toast(`Not a look: ${st.unknownLooks.join(', ')}. Pick one from Looks.`);
   const take = st.take || {};
   if (take.exists && take.url) {
     if (!S.take || S.take.url !== take.url) {
@@ -1426,6 +1459,65 @@ function wholeReelLook(i) {
   toast(`${lookOf(b.look).n} for the whole reel (the end card keeps its own)`);
 }
 function setBorrow(key, v) { edit((s) => { s.borrow = s.borrow || {}; if (v) s.borrow[key] = v; else delete s.borrow[key]; if (!Object.keys(s.borrow).length) delete s.borrow; }); }
+// Where a choice from the library goes: the lines of the selected scene, or
+// the selected line; null for the whole reel.
+function scope() {
+  const sel = S.sel;
+  if (sel && sel.type === 'scene') {
+    const sc = S.plan.scenes[sel.i], ks = sc && sc.screen !== 'end' ? linesOfScene(sc) : [];
+    if (ks.length) return { first: ks[0], last: ks[ks.length - 1], name: `scene ${sel.i + 1}` };
+  }
+  if (sel && (sel.type === 'voice' || sel.type === 'words')) return { first: sel.i, last: sel.i, name: `line ${sel.i + 1}` };
+  return null;
+}
+function linesOfScene(sc) { return lines().map((ln, k) => [ln, k]).filter(([ln]) => ln.s >= sc.s - .05 && ln.s < sc.e - .05).map(([, k]) => k); }
+// The line that is speaking as scene [sc] arrives: its look (and borrows)
+// decide how the screen comes in.
+function lineAtCut(sc) { let at = 0; lines().forEach((ln, k) => { const t = (ln.show && ln.show.s != null) ? ln.show.s : ln.s; if (t <= sc.s + .01) at = k; }); return at; }
+// The borrow a line carries from the lines before it in its chapter: a
+// line's `borrow` holds until the next line's, or the next chapter.
+function lineBorrowAt(s, k) {
+  for (let j = k; j >= 0; j--) { const l = s.lines[j] || {}; if (l.borrow) return { ...l.borrow }; if (j === 0 || l.chapter) return {}; }
+  return {};
+}
+const sameBorrow = (a, b) => JSON.stringify(Object.keys(a).sort().map((k) => [k, a[k]])) === JSON.stringify(Object.keys(b).sort().map((k) => [k, b[k]]));
+// borrow.<key> = v on lines first..last only: each gets its own borrow, the
+// line after keeps what it had, and borrows that repeat what is carried are
+// left out.
+function setLinesBorrow(first, last, key, v) {
+  edit((s) => {
+    const n = s.lines.length, after = last + 1;
+    const keep = after < n && !s.lines[after].borrow && !s.lines[after].chapter ? lineBorrowAt(s, after) : null;
+    const was = []; for (let k = first; k <= last; k++) was.push(lineBorrowAt(s, k));
+    was.forEach((b, x) => { if (v) b[key] = v; else delete b[key]; s.lines[first + x].borrow = b; });
+    if (keep) s.lines[after].borrow = keep;
+    for (let k = n - 1; k >= 0; k--) {
+      const l = s.lines[k]; if (!l.borrow) continue;
+      if (sameBorrow(l.borrow, k === 0 || l.chapter ? {} : lineBorrowAt(s, k - 1))) delete l.borrow;
+    }
+  });
+}
+// The look from line first to last only: the line after goes back to the
+// look it showed before.
+function setLinesLook(first, last, v) {
+  const next = lines()[last + 1], back = next ? bandAt(((next.show && next.show.s != null) ? next.show.s : next.s) + .001) : null;
+  edit((s) => {
+    if (v) s.lines[first].look = v; else delete s.lines[first].look;
+    for (let k = first + 1; k <= last; k++) delete s.lines[k].look;
+    const a = s.lines[last + 1];
+    if (a && !a.look && !a.chapter && back && back.look) a.look = back.look;
+  });
+}
+// A borrow from the library: on the scope (scene or line) if one is
+// selected, else for the whole reel.
+function borrowHere(key, v) {
+  const sc = scope();
+  if (!sc) { setBorrow(key, v); return 'the whole reel'; }
+  const at = key === 'transition' && S.sel.type === 'scene' ? lineAtCut(S.plan.scenes[S.sel.i]) : null;
+  if (at != null) setLinesBorrow(at, at, key, v); else setLinesBorrow(sc.first, sc.last, key, v);
+  return sc.name;
+}
+function borrowNow(key) { const sc = scope(); return sc ? lineBorrowAt(S.spec, key === 'transition' && S.sel.type === 'scene' ? lineAtCut(S.plan.scenes[S.sel.i]) : sc.first)[key] || '' : (S.spec.borrow || {})[key] || ''; }
 function setReel(key, v) { edit((s) => { if (v === '' || v == null) delete s[key]; else s[key] = v; }); }
 function setVoice(key, v) { edit((s) => { s.voice = s.voice || {}; if (v === '' || v == null) delete s.voice[key]; else s.voice[key] = v; }); }
 function setFormatLook(f, v) { edit((s) => { s.formats = s.formats || {}; if (v) s.formats[f] = { ...(s.formats[f] || {}), look: v }; else if (s.formats[f]) { delete s.formats[f].look; if (!Object.keys(s.formats[f]).length) delete s.formats[f]; } if (!Object.keys(s.formats).length) delete s.formats; }); }
@@ -1571,16 +1663,16 @@ function lineInspector(b, i) {
   on('downB', 'click', () => moveLine(i, 1));
 }
 function wordsInspector(b, i) {
-  const ln = lines()[i] || {}, sl = specLine(i) || {}, bo = S.spec.borrow || {};
+  const ln = lines()[i] || {}, sl = specLine(i) || {}, bo = S.spec.borrow || {}, lb = lineBorrowAt(S.spec, i);
   hdr('var(--c-words)', 'Words', `line ${i + 1}`);
   b.innerHTML = `<div class="field"><div class="lab">Line ${i + 1}</div><div class="marked">${marked(sl.say)}</div><button class="btn2" id="editLineB">Edit the line</button></div>
-    <div class="field"><div class="lab">Text style <span>whole reel</span></div>${optsRow('revealO', REVEALS, bo.reveal || '')}<span class="note">How the words arrive is the look's; this borrows another look's way for the whole reel (<b>borrow.reveal</b>).</span></div>
-    <div class="field"><div class="lab">Type <span>whole reel</span></div>${sel1('typeS', TYPES, bo.type || '', 'Type')}</div>
+    <div class="field"><div class="lab">Text style <span>this line</span></div>${optsRow('revealO', REVEALS, lb.reveal || '')}<span class="note">How the words arrive and sit is the look's; this borrows another look's for this line (<b>lines[${i}].borrow.reveal</b>, and <b>captions</b>)${bo.reveal ? `; the whole reel borrows ${esc(lookOf(bo.reveal).n)}'s` : ''}.</span></div>
+    <div class="field"><div class="lab">Type <span>this line</span></div>${sel1('typeS', TYPES, lb.type || '', 'Type')}</div>
     ${textF('chapI', 'Step label (chapter)', sl.chapter, 'none')}
     <div class="field"><div class="lab">Words <span>${(ln.words || []).length}</span></div><span class="note">${(ln.words || []).slice(0, 40).map((w) => `${w.anchor ? '<b>' : ''}${esc(w.w)}${w.anchor ? '</b>' : ''} <span class="mono" style="opacity:.6">${w.s.toFixed(2)}</span>`).join(' · ')}</span></div>`;
   on('editLineB', 'click', () => select('voice', i, { seek: false }));
-  onOpts('revealO', (x) => setBorrow('reveal', x));
-  on('typeS', 'change', (e) => setBorrow('type', e.target.value));
+  onOpts('revealO', (x) => { setLinesBorrow(i, i, 'reveal', x); setLinesBorrow(i, i, 'captions', x); });
+  on('typeS', 'change', (e) => setLinesBorrow(i, i, 'type', e.target.value));
   on('chapI', 'change', (e) => setLine(i, 'chapter', e.target.value.trim()));
 }
 function actionInspector(b, i) {
@@ -1625,6 +1717,7 @@ function sceneInspector(b, i) {
   const sc = S.plan.scenes[i], bo = S.spec.borrow || {};
   hdr('var(--c-scene)', sc.screen === 'end' ? 'End card' : sc.label || screenLabel(sc.screen), `${tc(sc.s)}–${tc(sc.e)}`);
   const inScene = lines().map((ln, k) => [ln, k]).filter(([ln]) => ln.s >= sc.s - .05 && ln.s < sc.e - .05);
+  const ks = sc.screen === 'end' ? [] : inScene.map(([, k]) => k), cut = lineAtCut(sc);
   const end = S.spec.end || {}, logos = Object.keys((S.catalogue && S.catalogue.logos) || {});
   b.innerHTML = (sc.screen === 'end' ? `${textF('endLineI', 'Closing line', end.line, 'Spend, say it, done.')}
       <div class="field"><div class="lab">Logo</div>${sel1('endLogoS', [['', 'None'], ...logos.map((x) => [x, x])].concat(end.logo && !logos.includes(end.logo) ? [[end.logo, end.logo]] : []), end.logo || '', 'Logo')}</div>
@@ -1632,16 +1725,18 @@ function sceneInspector(b, i) {
       <div class="field"><div class="lab">Look</div>${sel1('endLookS', lookOpts('Keep the look before'), end.look || '', 'End card look')}<span class="note">A <b>go: "end"</b> action on the last line brings it in.</span></div>` : `<div class="field"><img src="${screenImg(sc.screen)}" alt="" style="width:46%;justify-self:center;border-radius:12px"></div>
       <div class="field"><div class="lab">Screen</div>${sel1('scS', screenOpts(false), sc.screen, 'Screen')}<span class="note">Changes the lines on this scene and the go that brings it in.</span></div>`) + `
     <div class="field"><div class="lab">Lines <span>${inScene.length}</span></div>${inScene.map(([ln, k]) => `<button class="script-line" data-line="${k}"><div class="meta"><span>${String(k + 1).padStart(2, '0')}</span><span>${tc(ln.s)}</span></div>${marked(ln.say || ln.text)}</button>`).join('')}</div>
-    <div class="field"><div class="lab">Camera <span>whole reel</span></div>${sel1('camS', CAMERAS, bo.camera || '', 'Camera')}</div>
-    <div class="field"><div class="lab">Transition in <span>whole reel</span></div>${sel1('trS', TRANSITIONS, bo.transition || '', 'Transition')}<span class="note">The look moves the camera and changes screens (a push, 0.42 s, today); these borrow another look's habit (<b>borrow</b>).</span></div>`;
+    ${ks.length ? `<div class="field"><div class="lab">Look <span>this scene</span></div>${sel1('scLookS', lookOpts('Keep the look before'), (specLine(ks[0]) || {}).look || '', 'Look')}<span class="note">Set on line ${ks[0] + 1}; the line after the scene keeps the look it had.</span></div>
+    <div class="field"><div class="lab">Camera <span>this scene</span></div>${sel1('camS', CAMERAS, lineBorrowAt(S.spec, ks[0]).camera || '', 'Camera')}</div>
+    <div class="field"><div class="lab">Transition in <span>this scene</span></div>${sel1('trS', TRANSITIONS, lineBorrowAt(S.spec, cut).transition || '', 'Transition')}<span class="note">The look moves the camera and brings the screen in; these borrow another look's, here only (<b>lines[…].borrow</b>)${bo.camera || bo.transition ? '. The whole reel borrows too: see a band on the Look track' : ''}.</span></div>` : ''}`;
   on('scS', 'change', (e) => setSceneScreen(i, e.target.value));
   on('endLineI', 'change', (e) => edit((s) => { s.end = { ...(s.end || {}), line: e.target.value }; }));
   on('endUrlI', 'change', (e) => edit((s) => { s.end = { ...(s.end || {}) }; if (e.target.value.trim()) s.end.url = e.target.value.trim(); else delete s.end.url; }));
   on('endLogoS', 'change', (e) => edit((s) => { s.end = { ...(s.end || {}) }; if (e.target.value) s.end.logo = e.target.value; else delete s.end.logo; }));
   on('endLookS', 'change', (e) => edit((s) => { s.end = { ...(s.end || {}) }; if (e.target.value) s.end.look = e.target.value; else delete s.end.look; }));
   $$('[data-line]', b).forEach((el) => el.addEventListener('click', () => select('voice', +el.dataset.line)));
-  on('camS', 'change', (e) => setBorrow('camera', e.target.value));
-  on('trS', 'change', (e) => setBorrow('transition', e.target.value));
+  on('scLookS', 'change', (e) => setLinesLook(ks[0], ks[ks.length - 1], e.target.value));
+  on('camS', 'change', (e) => setLinesBorrow(ks[0], ks[ks.length - 1], 'camera', e.target.value));
+  on('trS', 'change', (e) => setLinesBorrow(cut, cut, 'transition', e.target.value));
 }
 function lookInspector(b, i) {
   const m = S.plan.looks[i], lk = lookOf(m.look), tg = lookTarget(i), bo = S.spec.borrow || {};
@@ -1692,9 +1787,9 @@ function setTab(k) { S.tab = k; S.search = ''; $$('#rail button').forEach((b) =>
 function drawLib() {
   const k = S.tab, t = TABS.find((x) => x.k === k), H = $('#libH'), B = $('#libBody');
   const screens = (S.catalogue && S.catalogue.screens) || [];
-  const counts = { screens: FIX ? 'placeholders' : `${screens.length}`, looks: `${LOOKS.length}`, motion: `${Object.keys(KINDS).length} actions`, text: `${TEXT_STYLES.length}`, voice: `${PROVIDERS.length} providers`, audio: '', media: '', script: `${((S.spec && S.spec.lines) || []).length} lines`, ai: 'Claude Code' };
+  const counts = { screens: FIX ? 'placeholders' : `${screens.length}`, looks: `${LOOKS.length}`, motion: `${Object.keys(KINDS).length} actions`, text: `${STYLES.length}`, voice: `${PROVIDERS.length} providers`, audio: '', media: '', script: `${((S.spec && S.spec.lines) || []).length} lines`, ai: 'Claude Code' };
   const searchable = ['screens', 'looks'].includes(k);
-  H.innerHTML = `<h2>${t.n}<small>${counts[k]}</small></h2>${searchable ? `<label class="search">${ICON.search}<input type="search" id="libSearch" placeholder="Search ${t.n.toLowerCase()}" value="${esc(S.search)}" aria-label="Search ${t.n.toLowerCase()}"></label>` : ''}${k === 'looks' ? `<div class="lib-tabs" id="lookTabs">${['All', 'Today', 'New', 'Light', 'Dark'].map((f) => `<button class="${f === S.lookFilter ? 'on' : ''}">${f}</button>`).join('')}</div>` : ''}`;
+  H.innerHTML = `<h2>${t.n}<small>${counts[k]}</small></h2>${searchable ? `<label class="search">${ICON.search}<input type="search" id="libSearch" placeholder="Search ${t.n.toLowerCase()}" value="${esc(S.search)}" aria-label="Search ${t.n.toLowerCase()}"></label>` : ''}${k === 'looks' ? `<div class="lib-tabs" id="lookTabs">${['All', 'Packs', 'New', 'Light', 'Dark'].map((f) => `<button class="${f === S.lookFilter ? 'on' : ''}">${f}</button>`).join('')}</div>` : ''}`;
   const sq = S.search.toLowerCase();
   if (k === 'screens') {
     const ids = FIX ? [...new Set(scenesList().map((s) => s.screen).filter((x) => x !== 'end'))].map((id) => ({ id, label: screenLabel(id), kind: 'screen' })) : screens;
@@ -1708,20 +1803,21 @@ function drawLib() {
     B.innerHTML = sl.map((ln, i) => { const p = lines()[i]; return `<button class="script-line${S.sel && (S.sel.type === 'voice' || S.sel.type === 'words') && S.sel.i === i ? ' on' : ''}" data-i="${i}"><div class="meta"><span>${String(i + 1).padStart(2, '0')} · ${esc(ln.screen)}${ln.chapter ? ' · ' + esc(ln.chapter) : ''}</span><span>${p ? tc(p.s) : ''}</span></div>${marked(ln.say)}</button>`; }).join('') +
       `<button class="lib-cta" id="addLineL">${ICON.plus}Add a line</button><button class="lib-cta" id="scriptL">${small(ICON.script)}Write the voice script</button>`;
   } else if (k === 'looks') {
-    const list = LOOKS.filter((l) => (S.lookFilter === 'All' || (S.lookFilter === 'Today' && l.have) || (S.lookFilter === 'New' && !l.have) || (S.lookFilter === 'Dark' && DARK.includes(l.k)) || (S.lookFilter === 'Light' && !DARK.includes(l.k))) && (!sq || `${l.n} ${l.d}`.toLowerCase().includes(sq)));
+    const list = LOOKS.filter((l) => (S.lookFilter === 'All' || (S.lookFilter === 'Packs' && l.have) || (S.lookFilter === 'New' && !l.have) || (S.lookFilter === 'Dark' && DARK.includes(l.k)) || (S.lookFilter === 'Light' && !DARK.includes(l.k))) && (!sq || `${l.n} ${l.d}`.toLowerCase().includes(sq)));
     const band = S.sel && S.sel.type === 'look' ? S.plan.looks[S.sel.i] : null, tg = band ? lookTarget(S.sel.i) : null;
     const lineSel = S.sel && (S.sel.type === 'voice' || S.sel.type === 'words') ? S.sel.i : null;
     const cur = band ? band.look : lineSel != null ? (specLine(lineSel) || {}).look : null;
-    B.innerHTML = `<p class="note" style="margin:0 0 10px">${band ? `Applies to <b>${esc(targetName(tg))}</b> (${esc(band.part || '')}).` : lineSel != null ? `Applies from <b>line ${lineSel + 1}</b> on.` : 'Select a band on the Look track (or a line) to choose where a look goes; otherwise it goes on the band at the playhead.'}</p><div class="grid2">${list.map((l) => `<button class="asset look${cur === l.k ? ' on' : ''}" data-look="${l.k}" title="${esc(l.d)}"><div class="thumb wide"><div class="mini" data-k="${l.k}" style="position:absolute;inset:0">${l.mini}</div></div><div class="cap"><b>${esc(l.n)}</b>${l.have ? '' : '<span class="badge new">new</span>'}</div></button>`).join('')}</div><p class="note" style="margin-top:10px">Every narrated reel draws one default look until the looks land (wave 4); choosing one now is saved in the spec.</p>`;
+    B.innerHTML = `<p class="note" style="margin:0 0 10px">${band ? `Applies to <b>${esc(targetName(tg))}</b> (${esc(band.part || '')}).` : lineSel != null ? `Applies from <b>line ${lineSel + 1}</b> on.` : 'Select a band on the Look track (or a line) to choose where a look goes; otherwise it goes on the band at the playhead.'}</p><div class="grid2">${list.map((l) => `<button class="asset look${cur === l.k ? ' on' : ''}" data-look="${l.k}" title="${esc(l.d)}"><div class="thumb wide"><div class="mini" data-k="${l.k}" style="position:absolute;inset:0">${l.mini}</div></div><div class="cap"><b>${esc(l.n)}</b>${l.have ? '' : '<span class="badge new">new</span>'}</div></button>`).join('')}</div><p class="note" style="margin-top:10px">Looks mix: a line's look holds until its chapter ends; a scene's look and borrows are set on its lines. Chapters, formats and borrows are in the reel's inspector and docs/narration.md.</p>`;
     observeMinis();
   } else if (k === 'motion') {
     B.innerHTML = `<div class="sec-t" style="margin-top:4px">Actions on a word</div>${Object.entries(KINDS).map(([kk, [n, d]]) => `<button class="row-item" data-kind="${kk}"><span class="ic">${ICON.motion}</span><span><b>${n}</b><small>${d}</small></span><span class="badge">add</span></button>`).join('')}
       <p class="note">With a line selected, adds the action on the anchor at the playhead (or its first). Then place it on the phone.</p>
-      <div class="sec-t">Camera, from a look</div>${CAMERAS.slice(1).map(([kk, n]) => `<button class="row-item${(S.spec && S.spec.borrow || {}).camera === kk ? ' on' : ''}" data-cam="${kk}"><span class="ic">${ICON.motion}</span><span><b>${n}</b><small>borrow.camera</small></span><span></span></button>`).join('')}
-      <div class="sec-t">Transitions, from a look</div>${TRANSITIONS.slice(1).map(([kk, n]) => `<button class="row-item${(S.spec && S.spec.borrow || {}).transition === kk ? ' on' : ''}" data-tr="${kk}"><span class="ic">${ICON.trans}</span><span><b>${n}</b><small>between scenes · borrow.transition</small></span><span></span></button>`).join('')}`;
+      <div class="sec-t">Camera, from a look <span style="opacity:.6">· ${esc(scope() ? scope().name : 'whole reel')}</span></div>${CAMERAS.slice(1).map(([kk, n]) => `<button class="row-item${S.spec && borrowNow('camera') === kk ? ' on' : ''}" data-cam="${kk}"><span class="ic">${ICON.motion}</span><span><b>${n}</b><small>borrow.camera</small></span><span></span></button>`).join('')}
+      <div class="sec-t">Transitions, from a look</div>${TRANSITIONS.slice(1).map(([kk, n]) => `<button class="row-item${S.spec && borrowNow('transition') === kk ? ' on' : ''}" data-tr="${kk}"><span class="ic">${ICON.trans}</span><span><b>${n}</b><small>between scenes · borrow.transition</small></span><span></span></button>`).join('')}
+      <p class="note">Select a scene or a line to borrow for it alone; with nothing selected it is for the whole reel.</p>`;
   } else if (k === 'text') {
-    const cur = ((S.spec && S.spec.borrow) || {}).reveal;
-    B.innerHTML = TEXT_STYLES.map(([kk, n, d, bg, s]) => `<button class="row-item${cur === kk ? ' on' : ''}" data-reveal="${kk}" style="grid-template-columns:86px minmax(0,1fr)"><span style="${bg};height:54px;border-radius:8px;display:grid;place-items:center;font:700 13px/1.2 var(--k-display);text-align:center;padding:4px">${s}</span><span><b>${n}</b><small>${d}</small></span></button>`).join('') + `<p class="note">Borrows that look's way of bringing words in for the whole reel. ${cur ? '<button class="btn2 sm" id="noRevealB">Use the look\'s own</button>' : ''}</p>`;
+    const cur = S.spec ? borrowNow('reveal') : '';
+    B.innerHTML = STYLES.map(([kk, n, d, bg, s]) => `<button class="row-item${cur === kk ? ' on' : ''}" data-reveal="${kk}" style="grid-template-columns:86px minmax(0,1fr)"><span style="${bg};height:54px;border-radius:8px;display:grid;place-items:center;font:700 13px/1.2 var(--k-display);text-align:center;padding:4px">${s}</span><span><b>${n}</b><small>${d}</small></span></button>`).join('') + `<p class="note">Borrows that look's way of bringing words in and setting them, for ${esc(scope() ? scope().name : 'the whole reel')}. ${cur ? '<button class="btn2 sm" id="noRevealB">Use the look\'s own</button>' : ''}</p>`;
   } else if (k === 'voice') {
     const v = (S.spec && S.spec.voice) || {}, cur = v.provider || (v.audio ? 'file' : 'kokoro');
     B.innerHTML = PROVIDERS.map((x) => `<div class="row-item${cur === x.p ? ' on' : ''}"><span class="ic">${ICON.voice}</span><span><b>${x.n}</b><small${x.warn ? ' style="color:var(--warn)"' : ''}>${x.d}</small></span><button class="btn2 sm" data-prov="${x.p}">${cur === x.p ? 'In use' : 'Use'}</button></div>`).join('') +
@@ -1767,10 +1863,10 @@ $('#libBody').addEventListener('click', (e) => {
     const pl = lines()[li], at = (pl && (pl.anchors || []).find((x) => now() >= x.s - .1 && now() <= x.e + .1)) || null;
     addAction(li, at ? at.label : an[0], kind); return;
   }
-  if (el('[data-cam]')) { const v = el('[data-cam]').dataset.cam; setBorrow('camera', (S.spec.borrow || {}).camera === v ? '' : v); drawLib(); return; }
-  if (el('[data-tr]')) { const v = el('[data-tr]').dataset.tr; setBorrow('transition', (S.spec.borrow || {}).transition === v ? '' : v); drawLib(); return; }
-  if (el('[data-reveal]')) { const v = el('[data-reveal]').dataset.reveal; setBorrow('reveal', v); toast(`Words: ${TEXT_STYLES.find((x) => x[0] === v)[1]} (whole reel)`); drawLib(); return; }
-  if (el('#noRevealB')) { setBorrow('reveal', ''); drawLib(); return; }
+  if (el('[data-cam]')) { const v = el('[data-cam]').dataset.cam; const w = borrowHere('camera', borrowNow('camera') === v ? '' : v); toast(`Camera: ${w}`); drawLib(); return; }
+  if (el('[data-tr]')) { const v = el('[data-tr]').dataset.tr; const w = borrowHere('transition', borrowNow('transition') === v ? '' : v); toast(`Transition: ${w}`); drawLib(); return; }
+  if (el('[data-reveal]')) { const v = el('[data-reveal]').dataset.reveal; borrowHere('reveal', v); const w = borrowHere('captions', v); toast(`Words: ${(STYLES.find((x) => x[0] === v) || [, v])[1]} (${w})`); drawLib(); return; }
+  if (el('#noRevealB')) { borrowHere('reveal', ''); borrowHere('captions', ''); drawLib(); return; }
   if (el('[data-prov]')) { const p = el('[data-prov]').dataset.prov; edit((s) => { s.voice = { ...(s.voice || {}), provider: p }; const P = PROVIDERS.find((x) => x.p === p); if (P.voices.length && !P.voices.includes(s.voice.voice)) s.voice.voice = P.voices[0]; if (!P.voices.length && p !== 'elevenlabs') delete s.voice.voice; }); drawLib(); return; }
   if (el('#playTakeB')) { if (audio.paused) { audio.currentTime = 0; audio.muted = false; audio.play(); } else audio.pause(); return; }
   if (el('[data-music]')) { setReel('music', el('[data-music]').dataset.music || null); drawTimeline(); drawLib(); return; }
