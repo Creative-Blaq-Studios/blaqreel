@@ -9,6 +9,7 @@ import 'glass.dart';
 import 'glow.dart';
 import 'kinetic.dart';
 import 'look.dart';
+import 'shapes.dart';
 import 'story.dart';
 
 /// Builds a look for a brand and a frame.
@@ -23,6 +24,7 @@ const Map<String, LookBuilder> lookRegistry = {
   'glow': glowLook,
   'story': storyLook,
   'bleed': bleedLook,
+  'shapes': shapesLook,
 };
 
 /// The look [id] for [brand] in [ctx]; an unknown id fails, naming the

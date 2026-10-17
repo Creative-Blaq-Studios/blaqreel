@@ -316,6 +316,20 @@ const lookCatalogue = <LookInfo>[
       captions: CaptionMove.over,
     ),
   ),
+  LookInfo(
+    id: 'shapes',
+    name: 'Shape System',
+    about:
+        'Dots, rings and rounded squares in the brand colours gather, split '
+        'and bounce with the voice; the phone arrives only at the payoff.',
+    suits: ['wide', 'vertical', 'square'],
+    preview: LookPreview(
+      ground: 'linear-gradient(#FBF8F1,#EFE9DA)',
+      ink: '#17181A',
+      accent: '#FFD97A',
+      move: 'drift',
+    ),
+  ),
 ];
 
 /// The entry for [id], or null when there is no such look.

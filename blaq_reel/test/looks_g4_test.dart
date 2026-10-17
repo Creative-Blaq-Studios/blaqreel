@@ -70,6 +70,33 @@ Color _at(({ByteData bytes, int width, int height}) f, double x, double y) {
   );
 }
 
+/// What [paint] draws on a stage of [size] for [frame], as RGBA bytes.
+Future<List<int>> _painted(
+  WidgetTester tester,
+  LookPainter paint,
+  Size size,
+  LookFrame frame,
+) async {
+  final recorder = ui.PictureRecorder();
+  paint(Canvas(recorder), size, frame);
+  final picture = recorder.endRecording();
+  final bytes = await tester.runAsync(() async {
+    final image = await picture.toImage(
+      size.width.round(),
+      size.height.round(),
+    );
+    final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    image.dispose();
+    return data!.buffer.asUint8List();
+  });
+  picture.dispose();
+  return bytes!;
+}
+
+/// The beats of the Say it reel in [format].
+LookBeats _beats(Format format) => LookBeats.fromPlan(
+  narrationPlan(exampleSpec(), exampleTake(), format: format.name),
+);
 
 void main() {
   group('Full-bleed UI', () {
@@ -182,4 +209,121 @@ void main() {
     });
   });
 
+  group('Shape System', () {
+    test('is light, holds the phone back and draws shapes behind it', () {
+      final look = buildLook(
+        'shapes',
+        _brand,
+        LookContext(format: Format.wide),
+      );
+      expect(look.light, isTrue);
+      expect(look.device.arrive, LookArrival.payoff);
+      expect(look.props.behind, isNotNull);
+      expect(
+        _contrast(look.tokens.ink, look.tokens.ground.top),
+        greaterThanOrEqualTo(4.5),
+      );
+    });
+
+    testWidgets('the phone is out of the frame until the payoff, then comes '
+        'in', (tester) async {
+      for (final format in [Format.wide, Format.vertical]) {
+        // Given the Say it reel in this look, and its payoff
+        final reel = _reel('shapes', format);
+        final beats = _beats(format);
+        final voice = reel.scenes.first;
+        final screens = voice.layers.where((l) => l.isScreen).toList();
+        final body = voice.layers.first;
+        double seen(double t) => [
+          for (final l in [...screens, body]) l.motion.opacity.at(t.s),
+        ].reduce(math.max);
+        // Then before it nothing of the phone shows (nor its body)
+        for (final t in [0.0, 3.0, beats.payoff - 1.0]) {
+          expect(seen(t), 0, reason: '${format.name} at $t s');
+        }
+        // And after it the screen is in, whole
+        expect(seen(beats.payoff + 1.0), 1);
+        expect(body.motion.opacity.at((beats.payoff + 1.0).s), 1);
+        // With a pop: the phone is smaller as it starts
+        expect(body.motion.scale.at((beats.payoff - 0.2).s), lessThan(1));
+        expect(body.motion.scale.at((beats.payoff + 0.35).s), greaterThan(0.8));
+      }
+    });
+
+    testWidgets('what would play on the screen waits for it', (tester) async {
+      // Given a spec that lifts a part before the payoff, in this look
+      final spec = <String, Object?>{
+        'format': 'wide',
+        'look': 'shapes',
+        'lines': [
+          {
+            'screen': 'draft',
+            'say': 'See the [shop] row.',
+            'chapter': 'One',
+            'do': {
+              'shop': {
+                'lift': {'type': 'DraftRow', 'text': 'Shop'},
+              },
+            },
+          },
+          {'screen': 'draft', 'say': 'Then this.', 'chapter': 'Two'},
+          {'screen': 'wallet', 'say': 'Done.', 'chapter': 'Three'},
+        ],
+      };
+      final reel = NarratedReel(
+        spec: spec,
+        kit: narratedKit(TextEditingController()),
+        brand: _brand,
+      ).build('held');
+      // Then the lift is left out, so no floating copy of the row hangs in
+      // the empty frame
+      expect(
+        reel.scenes.first.layers.where((l) => l.lifts.isNotEmpty),
+        isEmpty,
+      );
+      final r = ReelRenderer(tester, reel, host: narratedHost);
+      await r.mount();
+      await r.seek(1.s);
+      await r.close();
+    });
+
+    testWidgets('the shapes move with the anchors', (tester) async {
+      final look = buildLook(
+        'shapes',
+        _brand,
+        LookContext(format: Format.wide),
+      );
+      final beats = _beats(Format.wide);
+      final size = Format.wide.logical;
+      final phone = Rect.fromCenter(
+        center: Offset(size.width * 0.67, size.height / 2),
+        width: 140,
+        height: 300,
+      );
+      LookFrame frame(double t, LookBeats b) =>
+          LookFrame(look: look, t: t, strength: 1, phone: phone, beats: b);
+      // Given a moment just after an anchor is said
+      final at = beats.anchors[1] + 0.15;
+      // When the shapes are drawn knowing the anchors, and without
+      final withBeats = await _painted(
+        tester,
+        look.props.behind!,
+        size,
+        frame(at, beats),
+      );
+      final without = await _painted(
+        tester,
+        look.props.behind!,
+        size,
+        frame(at, LookBeats.none),
+      );
+      // Then they are not the same picture
+      expect(withBeats, isNot(without));
+      // And drawing the same moment twice gives the same picture
+      expect(
+        await _painted(tester, look.props.behind!, size, frame(at, beats)),
+        withBeats,
+      );
+    });
+  });
 }
