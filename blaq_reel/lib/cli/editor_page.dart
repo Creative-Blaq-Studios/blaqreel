@@ -679,6 +679,7 @@ const KINDS = {
   lift: ['Lift', 'The part lifts toward the camera'],
   go: ['Go to screen', 'The next screen arrives'],
   scroll: ['Scroll', "The screen's list scrolls"],
+  hero: ['3D hero clip', 'A rendered hero clip plays from the word'],
 };
 const ARCS = [['walkthrough', 'Walkthrough'], ['tutorial', 'Tutorial'], ['explainer', 'Explainer'], ['feature', 'Feature drop'], ['launch', 'Launch film']];
 const TIMINGS = [['voice', 'Voice-led'], ['audio', 'Your audio'], ['read', 'No voice'], ['music', 'Music-led']];
@@ -1419,7 +1420,7 @@ function defaultFor(kind, a) {
   const box = old && old.length === 4 ? old : [0.05, 0.4, 0.9, 0.08];
   const here = a ? (scenesList()[sceneIndexAt(a.t + .01)] || {}).screen : null;
   const ids = ((S.catalogue && S.catalogue.screens) || []).map((x) => x.id).concat(scenesList().map((x) => x.screen));
-  return { tap: centre, focus: box, lift: box, type: { text: a ? a.anchor : '', into: old && old.length === 4 ? old : [0.05, 0.1, 0.9, 0.1] }, go: ids.find((x) => x && x !== here && x !== 'end') || 'end', scroll: 240 }[kind];
+  return { tap: centre, focus: box, lift: box, type: { text: a ? a.anchor : '', into: old && old.length === 4 ? old : [0.05, 0.1, 0.9, 0.1] }, go: ids.find((x) => x && x !== here && x !== 'end') || 'end', scroll: 240, hero: ((S.heroes && S.heroes.scenes[0]) || { name: 'orbit' }).name }[kind];
 }
 function setActionKind(a, kind) {
   if (kind === a.kind) return;
@@ -1862,7 +1863,10 @@ function drawLib() {
     const s = S.spec || {}, media = Array.isArray(s.media) ? s.media : s.media ? [s.media] : [];
     B.innerHTML = `<div class="sec-t" style="margin-top:4px">Over the reel</div>${media.length ? media.map((m) => `<div class="row-item"><span class="ic">${ICON.media}</span><span><b>${esc(m.file || m.path || m.type || 'media')}</b><small>${esc(JSON.stringify(m).slice(0, 80))}</small></span><span></span></div>`).join('') : '<p class="note">No pictures or clips over the reel.</p>'}
       <div class="sec-t">Hand</div><p class="note">${s.hand ? esc(JSON.stringify(s.hand)) : 'A fingertip draws the taps.'}</p>
-      <a class="lib-cta" href="/classic#build-${encodeURIComponent(S.reel || '')}" style="text-decoration:none">${ICON.plus}Add media in the classic studio</a>`;
+      <a class="lib-cta" href="/classic#build-${encodeURIComponent(S.reel || '')}" style="text-decoration:none">${ICON.plus}Add media in the classic studio</a>
+      <div class="sec-t">3D hero clips</div><div id="heroList"><p class="note">${FIX ? 'Hero scenes are listed in the studio.' : 'Reading app_reels/hero/…'}</p></div>
+      <p class="note">Rendered in Chrome from <span class="mono">app_reels/hero/</span>; a draft takes seconds. Place one with <span class="mono">"open": {"hero": …}</span> or the <b>3D hero clip</b> action on a word.</p>`;
+    if (!FIX) loadHeroes();
   } else if (k === 'ai') {
     B.innerHTML = [['intro', 'Write the intro', 'Up to three hook lines before the voice'], ['find', 'Find a screen in the app', 'Describe it; Claude looks and adds it to the inventory'], ['scan', 'Read the app again', 'List every screen, sheet and dialog'], ['draft', 'Draft the script', 'Lines, screens and actions from a brief']].map(([kk, n, d]) => `<button class="row-item" data-ai="${kk}"><span class="ic">${ICON.ai}</span><span><b>${n}</b><small>${d}</small></span><span></span></button>`).join('') + `<p class="note" style="margin-top:6px">Runs on your own Claude Code in the app’s folder; each step shows live in the Claude Code panel.</p>`;
   }
@@ -1907,6 +1911,37 @@ $('#libBody').addEventListener('change', (e) => { if (e.target.id === 'paceL') s
 $('#libBody').addEventListener('input', (e) => { if (e.target.id === 'paceL') $('#paceN').textContent = e.target.value; });
 const mio = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('play', e.isIntersecting)), { rootMargin: '40px' });
 function observeMinis() { $$('#libBody .asset.look').forEach((el) => mio.observe(el)); }
+
+/* ---------- Hero clips ---------- */
+let heroT = null;
+async function loadHeroes() {
+  const r = await getJson(`/api/hero?format=${encodeURIComponent(S.format)}`);
+  S.heroes = (r.ok && r.body) || { scenes: [], jobs: {} };
+  drawHeroes();
+}
+function drawHeroes() {
+  const el = $('#heroList'), h = S.heroes || { scenes: [], jobs: {} };
+  if (!el) return;
+  el.innerHTML = h.scenes.length ? h.scenes.map((x) => {
+    const j = h.jobs[x.name], busy = j && j.state === 'rendering', clip = x.video || x.draftVideo;
+    const note = busy ? `drawing ${j.done || 0}/${j.total || '…'}` : j && j.state === 'failed' ? j.error : x.status;
+    return `<div class="row-item"><span class="ic">${ICON.media}</span><span><b>${esc(x.name)}</b><small${j && j.state === 'failed' ? ' style="color:var(--bad)"' : ''}>${esc(x.mood || '')} · ${esc(x.format)} · ${esc(note || '')}</small></span><span style="display:flex;gap:6px">${clip ? `<button class="btn2 sm" data-hplay="${esc(clip)}">Play</button>` : ''}<button class="btn2 sm" data-hdraft="${esc(x.name)}"${busy ? ' disabled' : ''}>Draft</button></span></div>`;
+  }).join('') : '<p class="note">No hero scenes yet: <span class="mono">dart run blaq_reel hero new orbit --mood orbit</span></p>';
+}
+function pollHeroes() {
+  clearTimeout(heroT);
+  heroT = setTimeout(async () => { await loadHeroes(); if (Object.values((S.heroes || {}).jobs || {}).some((j) => j.state === 'rendering')) pollHeroes(); }, 1200);
+}
+$('#libBody').addEventListener('click', async (e) => {
+  const d = e.target.closest('[data-hdraft]'), p = e.target.closest('[data-hplay]');
+  if (d) {
+    const r = await getJson('/api/hero/render', { method: 'POST', body: JSON.stringify({ name: d.dataset.hdraft, format: S.format, draft: true }) });
+    if (!r.ok) toast((r.body && r.body.error) || 'Could not start it');
+    pollHeroes();
+  } else if (p) {
+    modal(`<h3>${esc(p.dataset.hplay.split('/').pop())}<button aria-label="Close" data-x style="color:var(--text3)">✕</button></h3><video src="/out/${esc(p.dataset.hplay)}" controls autoplay loop muted playsinline style="width:100%;border-radius:var(--r-md);background:#000"></video>`);
+  }
+});
 
 /* ---------- Screens from the app ---------- */
 async function addScreens() {

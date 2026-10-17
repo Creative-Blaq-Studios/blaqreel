@@ -144,6 +144,83 @@ void main() {
     });
   });
 
+  group('the studio\'s hero endpoints', () {
+    test('list the scenes and start a draft in the background', () async {
+      // Given an app with one hero scene, and a stand-in for the render
+      final root = Directory.systemTemp.createTempSync('hero_studio');
+      addTearDown(() => root.deleteSync(recursive: true));
+      File('${root.path}/pubspec.yaml').writeAsStringSync('name: tiny\n');
+      Directory('${root.path}/app_reels/hero').createSync(recursive: true);
+      File('${root.path}/app_reels/reel.yaml').writeAsStringSync('out: out\n');
+      File(
+        '${root.path}/app_reels/hero/orbit.json',
+      ).writeAsStringSync(jsonEncode({'mood': 'orbit', 'length': 3}));
+      final asked = <String>[];
+      final hero = HeroStudio(
+        Project(root),
+        render:
+            (
+              project,
+              name, {
+              String? format,
+              bool draft = false,
+              void Function(String line)? log,
+              void Function(int done, int total)? progress,
+            }) async {
+              asked.add('$name $format $draft');
+              progress?.call(1, 2);
+              return const HeroResult(
+                dir: 'd',
+                video: null,
+                cached: false,
+                drawn: 1,
+                gpu: 'test',
+              );
+            },
+      );
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((req) async {
+        if (!await hero.handle(req)) {
+          req.response.statusCode = 404;
+          await req.response.close();
+        }
+      });
+      final client = HttpClient();
+      addTearDown(() => client.close(force: true));
+      Future<Map<String, Object?>> call(
+        String method,
+        String path, [
+        Object? body,
+      ]) async {
+        final req = await client.open(method, '127.0.0.1', server.port, path);
+        if (body != null) req.write(jsonEncode(body));
+        final res = await req.close();
+        return (jsonDecode(await utf8.decodeStream(res)) as Map).cast();
+      }
+
+      // When the editor lists them
+      final list = await call('GET', '/api/hero?format=vertical');
+      // Then the scene is there, not yet rendered
+      final scenes = (list['scenes']! as List).cast<Map<String, Object?>>();
+      expect(scenes.single['name'], 'orbit');
+      expect(scenes.single['format'], 'vertical');
+      expect(scenes.single['status'], 'it has not been rendered');
+      // And asking for a draft starts one, which finishes
+      expect(
+        await call('POST', '/api/hero/render', {
+          'name': 'orbit',
+          'format': 'vertical',
+        }),
+        {'ok': true},
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(asked, ['orbit vertical true']);
+      final jobs = (await call('GET', '/api/hero'))['jobs']! as Map;
+      expect((jobs['orbit'] as Map)['state'], 'done');
+    });
+  });
+
   group('a real render', () {
     test(
       'draws a tiny scene in Chrome, then keeps it',

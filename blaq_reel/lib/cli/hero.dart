@@ -1078,3 +1078,107 @@ Map<String, Object?> starterHeroScene(
     'objects': objects,
   };
 }
+
+/// The studio's hero endpoints, for the editor's Media tab:
+///
+/// - `GET /api/hero?format=wide`: `{scenes, jobs}`, each scene as
+///   [heroScenes] gives it, each job `{state, done, total, error}` by name;
+/// - `POST /api/hero/render` `{name, format, draft}`: starts a render in
+///   the background (one per scene at a time).
+///
+/// The videos are served from `/out/` like any other.
+class HeroStudio {
+  /// The app.
+  final Project project;
+
+  /// Renders a scene: [renderHero], or a stand-in in tests.
+  final Future<HeroResult> Function(
+    Project project,
+    String name, {
+    String? format,
+    bool draft,
+    void Function(String line)? log,
+    void Function(int done, int total)? progress,
+  })
+  render;
+
+  /// The endpoints for [project].
+  HeroStudio(this.project, {this.render = _render});
+
+  static Future<HeroResult> _render(
+    Project project,
+    String name, {
+    String? format,
+    bool draft = false,
+    void Function(String line)? log,
+    void Function(int done, int total)? progress,
+  }) => renderHero(
+    project,
+    name,
+    format: format,
+    draft: draft,
+    log: log,
+    progress: progress,
+  );
+
+  final _jobs = <String, Map<String, Object?>>{};
+
+  /// Answers [req] if it is one of these endpoints; false if it is not.
+  Future<bool> handle(HttpRequest req) async {
+    final path = req.uri.path;
+    Future<void> send(Object? body, [int code = 200]) async {
+      req.response
+        ..statusCode = code
+        ..headers.contentType = ContentType.json
+        ..write(jsonEncode(body));
+      await req.response.close();
+    }
+
+    if (path == '/api/hero' && req.method == 'GET') {
+      await send({
+        'scenes': heroScenes(
+          project,
+          format: req.uri.queryParameters['format'],
+        ),
+        'jobs': _jobs,
+      });
+      return true;
+    }
+    if (path == '/api/hero/render' && req.method == 'POST') {
+      final body = jsonDecode(await utf8.decodeStream(req));
+      final name = body is Map ? body['name'] : null;
+      if (name is! String || name.isEmpty) {
+        await send({'error': 'Which hero scene?'}, 400);
+        return true;
+      }
+      if (_jobs[name]?['state'] == 'rendering') {
+        await send({'error': '$name is already rendering'}, 409);
+        return true;
+      }
+      final job = <String, Object?>{'state': 'rendering', 'done': 0};
+      _jobs[name] = job;
+      unawaited(() async {
+        try {
+          await render(
+            project,
+            name,
+            format: (body as Map)['format'] as String?,
+            draft: body['draft'] != false,
+            log: (line) => job['log'] = line.trim(),
+            progress: (done, total) => job
+              ..['done'] = done
+              ..['total'] = total,
+          );
+          job['state'] = 'done';
+        } on Object catch (e) {
+          job
+            ..['state'] = 'failed'
+            ..['error'] = '$e';
+        }
+      }());
+      await send({'ok': true});
+      return true;
+    }
+    return false;
+  }
+}
