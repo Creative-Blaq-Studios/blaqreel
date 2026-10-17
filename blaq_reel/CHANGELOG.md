@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased (render-3d)
+
+### Added
+
+- **`hear`.** A narrated action that feeds the anchor's words into one of
+  the app's own seams as they are said (`ReelHost.cues`, `speech` by
+  default), so the app's own code makes what the line describes: a record
+  appears when its words do. Screens start as the app does, not in a
+  staged end state.
+- **Hero cards that rise out of the phone.** A card's `from` starts it
+  exactly on its part's place on that phone's screen, at the part's size;
+  a phone's `holes` leaves the slot it came from.
+
+### Changed
+
+- A lens follows the focus: while a part is in focus, the sharp zone is on
+  it, so a look's depth of field never softens the part being talked about.
+- The hero phone has a small round camera hole instead of an island: a
+  generic phone.
+- A localised host keeps the app's cues.
+
 ## 0.6.0 — 2026-10-17
 
 Narrated walkthroughs and explainers: the script is the timeline.

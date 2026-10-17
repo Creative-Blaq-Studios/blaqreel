@@ -81,7 +81,7 @@ export function card({ width, face, back, m, colour }) {
 }
 
 // A phone, [height] tall, showing [face] (a whole screen) behind black
-// glass, with an island over its status bar.
+// glass, with a small camera hole over its status bar.
 export function phone({ height, face, m, colour }) {
   const H = height, W = H * 0.474, depth = H * 0.032, bevel = H * 0.0167;
   const g = new THREE.Group();
@@ -108,10 +108,13 @@ export function phone({ height, face, m, colour }) {
   screen.position.z = zf + 0.002;
   screen.receiveShadow = true;
   g.add(screen);
-  const island = new THREE.Mesh(new THREE.ShapeGeometry(roundedShape(W * 0.23, W * 0.068, W * 0.034, 2), 6), new THREE.MeshPhysicalMaterial({ color: 0x020202, roughness: 0.1, clearcoat: 1 }));
+  // A small round camera hole: a generic phone, not any one maker's.
+  const island = new THREE.Mesh(new THREE.CircleGeometry(W * 0.03, 32), new THREE.MeshPhysicalMaterial({ color: 0x020202, roughness: 0.1, clearcoat: 1 }));
   island.position.set(0, sh / 2 - W * 0.055, zf + 0.003);
   g.add(island);
   g.userData.size = [W, H];
+  // Where the picture sits, for cards that rise out of it.
+  g.userData.screen = { sw, sh, z: zf + 0.002 };
   return mark(g);
 }
 

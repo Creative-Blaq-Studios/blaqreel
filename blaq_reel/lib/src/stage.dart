@@ -756,6 +756,33 @@ class ReelStageState extends State<ReelStage> {
     );
   }
 
+  /// Where the part most in focus at [t] sits on the stage, and how far its
+  /// focus has come in (0 to 1); null with nothing in focus. Measured from
+  /// the part as last laid out, through every transform above it.
+  ({Rect rect, double shown})? _focusOnStage(SceneSpan span, Duration t) {
+    final scene = span.scene;
+    ({Rect rect, double shown})? best;
+    for (var j = 0; j < scene.layers.length; j++) {
+      final layer = scene.layers[j];
+      for (var k = 0; k < layer.spotlights.length; k++) {
+        final shown = layer.spotlights[k].shownAt(t);
+        if (shown <= 0 || (best != null && best.shown >= shown)) continue;
+        final rect = _spotRect(span.index, j, layer, k);
+        final root = _keys[(span.index, j)]?.currentContext?.findRenderObject();
+        if (rect == null || root is! RenderBox || !root.attached) continue;
+        if (!root.hasSize) continue;
+        best = (
+          rect: Rect.fromPoints(
+            root.localToGlobal(rect.topLeft),
+            root.localToGlobal(rect.bottomRight),
+          ),
+          shown: shown,
+        );
+      }
+    }
+    return best;
+  }
+
   /// [pose] closed in on the scene's spotlights at [t]: zoomed about the
   /// lit part's screen, the part pulled toward where the screen's centre
   /// sat (72% of the way at a zoom of 1.55), eased in and out.
@@ -939,6 +966,22 @@ class ReelStageState extends State<ReelStage> {
       count++;
     }
     _keyed[c] = (before, count);
+  }
+
+  /// What each cue's seam should have heard at [t], by name, from the
+  /// screens on the stage then: the renderer feeds any that changed.
+  Map<String, String> heardAt(Duration t) {
+    final out = <String, String>{};
+    for (final span in widget.reel.timeline) {
+      if (t < span.start) continue;
+      for (final layer in span.scene.layers) {
+        for (final cue in layer.hearing) {
+          final heard = cue.heardAt(t - span.start);
+          if (heard != null) out[cue.name] = heard;
+        }
+      }
+    }
+    return out;
   }
 
   /// The presses whose moment falls after [from] and at or before [to], on
@@ -1400,7 +1443,7 @@ class ReelStageState extends State<ReelStage> {
           ),
         if (scene.backdrop != null) ?_backdropImage(scene.backdrop!, t),
         if (scene.camera.lensed)
-          _lens(i, scene.camera.at(local), under)
+          _lens(i, scene.camera.at(local), under, _focusOnStage(span, local))
         else
           ...under,
         // Diagrams beside the phone: out of the lens, crisp.
@@ -1494,15 +1537,39 @@ class ReelStageState extends State<ReelStage> {
 
   /// [world] drawn as one picture through the camera's lens at [pose]: the
   /// snapshot is taken afresh every frame, at the render's own size.
-  Widget _lens(int scene, CameraPose pose, List<Widget> world) {
+  Widget _lens(
+    int scene,
+    CameraPose pose,
+    List<Widget> world, [
+    ({Rect rect, double shown})? focus,
+  ]) {
     final snap = _lensSnaps[scene] ??= SnapshotController(
       allowSnapshotting: true,
     );
     final painter = _lensPainters[scene] ??= LensPainter();
-    final lens = pose.lens;
+    final center = _stage.center(Offset.zero) + pose.pan;
+    var lens = pose.lens;
+    // While a part is in focus, the sharp zone is on it, wide enough to hold
+    // it: the lens softens what is not being talked about, never the part
+    // that is.
+    if (lens != null && focus != null) {
+      final short = math.min(_stage.width, _stage.height);
+      final k = focus.shown;
+      final aim = (focus.rect.center - (center + lens.focus * short)) / short;
+      final half = focus.rect.longestSide / 2 / short * 1.1;
+      lens = Lens(
+        blur: lens.blur,
+        focus: lens.focus + aim * k,
+        band: lens.band + math.max(0.0, half - lens.band) * k,
+        reach: lens.reach + math.max(0.0, half * 1.6 - lens.reach) * k,
+        stretch: lens.stretch + (1 - lens.stretch) * k,
+        angle: lens.angle,
+        bloom: lens.bloom,
+      );
+    }
     painter
       ..lens = lens
-      ..center = _stage.center(Offset.zero) + pose.pan;
+      ..center = center;
     // Nothing to soften: the world is drawn as it is.
     final on = lens != null && lens.active;
     if (snap.allowSnapshotting != on) snap.allowSnapshotting = on;

@@ -421,6 +421,55 @@ void main() {
       final objects = (job['objects']! as List).cast<Map<String, Object?>>();
       expect(objects[1]['face'], objects[2]['face']);
     });
+
+    test('a card rising out of the phone starts on its slot, which the '
+        'phone leaves empty', () {
+      // Given a card that rises out of the phone, and the phone's hole
+      final s = _parse({
+        'mood': 'orbit',
+        'objects': [
+          {
+            'id': 'phone',
+            'face': 'home',
+            'holes': ['home/WalletSummaryCard'],
+          },
+          {'id': 'card', 'face': 'home/WalletSummaryCard', 'from': 'phone'},
+        ],
+      });
+
+      // When the job is built
+      final job = heroJob(s, cat, brand: {'accent': '#FFD97A'}).job;
+      final objects = (job['objects']! as List).cast<Map<String, Object?>>();
+      final textures = (job['textures']! as List).cast<Map<String, Object?>>();
+
+      // Then the card's slot is its part's place, as fractions of the screen
+      final slot = (objects[1]['slot']! as List).cast<double>();
+      expect(slot[0], closeTo((36 + 548 / 2) / 786, 1e-9));
+      expect(slot[1], closeTo((348 + 398 / 2) / 1704, 1e-9));
+      expect(slot[2], closeTo(548 / 786, 1e-9));
+      // And the phone's screen leaves that part's box empty
+      final screen = textures.firstWhere((t) => t['id'] == objects[0]['face']);
+      expect(screen['holes'], [
+        [36, 348, 548, 398],
+      ]);
+    });
+
+    test('a hole from another screen is a problem', () {
+      final s = _parse({
+        'mood': 'orbit',
+        'objects': [
+          {
+            'id': 'phone',
+            'face': 'home',
+            'holes': ['button/X'],
+          },
+        ],
+      });
+      expect(
+        () => heroJob(s, cat, brand: {'accent': '#FFD97A'}),
+        throwsA(isA<HeroSceneError>()),
+      );
+    });
   });
 
   group('the cache key', () {

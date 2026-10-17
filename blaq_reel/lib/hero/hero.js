@@ -85,14 +85,31 @@ async function main() {
 
   // ── The objects ─────────────────────────────────────────────────────
   const things = [];
+  const built = {};
   for (const [i, o] of (job.objects || []).entries()) {
     const build = BUILDERS[o.kind];
     if (!build) throw new Error(`No object kind "${o.kind}"`);
-    const m = o.material || {};
+    let m = o.material || {};
     const face = o.face ? tex[o.face] : null;
-    const g = build({ width: o.size, height: o.size, size: o.size, face, back: o.back ? tex[o.back] : null, m, colour });
+    // A card rising out of a phone: as wide as its part is on that phone's
+    // screen, thin, and held by the phone, so its keys move it from its slot.
+    const host = o.from && o.slot ? built[o.from] : null;
+    const sc = host && host.userData.screen;
+    let width = o.size;
+    if (sc) {
+      width = o.slot[2] * sc.sw;
+      m = { depth: 0.012, bevel: 0.006, ...m };
+    }
+    const g = build({ width, height: o.size, size: o.size, face, back: o.back ? tex[o.back] : null, m, colour });
     g.name = o.id;
-    scene.add(g);
+    if (sc) {
+      const lift = (m.depth ?? 0.012) / 2 + (m.bevel ?? 0.006) + 0.002;
+      g.userData.slot = [(o.slot[0] - 0.5) * sc.sw, (0.5 - o.slot[1]) * sc.sh, sc.z + lift];
+      host.add(g);
+    } else {
+      scene.add(g);
+    }
+    built[o.id] = g;
     things.push({ o, g, phase: i * 1.7 });
   }
   const byId = Object.fromEntries(things.map((t) => [t.o.id, t.g]));
@@ -104,7 +121,8 @@ async function main() {
       const r = sample(keys, t, (k) => k.rot) || [0, 0, 0];
       const s = sample(keys, t, (k) => k.scale) ?? 1;
       const f = floatAt(o.float, t, phase);
-      g.position.set(p[0], p[1] + f.y, p[2]);
+      const at = g.userData.slot || [0, 0, 0];
+      g.position.set(at[0] + p[0], at[1] + p[1] + f.y, at[2] + p[2]);
       g.rotation.set(deg(r[0]) + f.rx, deg(r[1]), deg(r[2]) + f.rz);
       if (Array.isArray(s)) g.scale.set(s[0], s[1], s[2]); else g.scale.setScalar(s);
       g.visible = (sample(keys, t, (k) => k.show) ?? 1) > 0.001;

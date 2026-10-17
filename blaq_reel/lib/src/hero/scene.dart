@@ -664,10 +664,30 @@ void _checkObject(
       'keys',
       'float',
       'off',
+      'holes',
+      'from',
     ],
     path,
     problems,
   );
+  final from = o['from'];
+  if (from != null &&
+      (from is! String || (o['kind'] != null && o['kind'] != 'card'))) {
+    problems.add(
+      '$path.from: on a card, the id of the phone whose screen it rises '
+      'out of',
+    );
+  }
+  final holes = o['holes'];
+  if (holes != null &&
+      (holes is! List ||
+          holes.any((h) => h is! String || !h.contains('/')) ||
+          (o['kind'] != null && o['kind'] != 'phone'))) {
+    problems.add(
+      '$path.holes: on a phone, its own screen\'s parts that have left it '
+      '("home/WalletSummaryCard")',
+    );
+  }
   final id = o['id'];
   if (id is! String || id.isEmpty) {
     problems.add('$path.id: a name for the object, unique in the scene');
@@ -903,7 +923,8 @@ class HeroCatalogue {
 }
 
 /// A picture for an object's face: the file, how to use it (`screen`,
-/// `part` or `logo`), and for a part cropped from a screen, the crop.
+/// `part` or `logo`), for a part cropped from a screen, the crop, and for a
+/// screen, the places its lifted parts left ([holes]).
 class HeroFace {
   /// The face as the scene names it.
   final String name;
@@ -917,8 +938,19 @@ class HeroFace {
   /// `[x, y, w, h]` in the picture's pixels, for a part cut from a screen.
   final List<int>? crop;
 
+  /// Boxes `[x, y, w, h]` in the picture's pixels where parts of a screen
+  /// have lifted off it: drawn as empty slots in the page's own colour, so a
+  /// card rising out of a phone is not also still on its screen.
+  final List<List<int>> holes;
+
   /// A face.
-  const HeroFace(this.name, this.file, this.kind, {this.crop});
+  const HeroFace(
+    this.name,
+    this.file,
+    this.kind, {
+    this.crop,
+    this.holes = const [],
+  });
 }
 
 /// A part's [rect] (`[left, top, width, height]` in the screen's logical
@@ -971,7 +1003,7 @@ List<int> cropRect(
   final textures = <Map<String, Object?>>[];
   final ids = <String, String>{};
   String? texture(HeroFace f, {bool glass = false}) {
-    final key = '${f.name}|$glass';
+    final key = '${f.name}|$glass|${f.holes}';
     final known = ids[key];
     if (known != null) return known;
     final id = 't${textures.length}';
@@ -982,6 +1014,7 @@ List<int> cropRect(
       'url': 'tex/${files.length - 1}',
       'kind': f.kind,
       if (f.crop != null) 'crop': f.crop,
+      if (f.holes.isNotEmpty) 'holes': f.holes,
       if (glass) 'glass': true,
     });
     return id;
@@ -1003,6 +1036,21 @@ List<int> cropRect(
       try {
         final f = catalogue.resolve(value, kind: kind);
         var picked = f;
+        // A phone whose parts have lifted off shows where they were.
+        final holes = key == 'face' && kind == 'phone'
+            ? [
+                for (final h in (o['holes'] as List?) ?? const [])
+                  if ('$h'.startsWith('$value/'))
+                    catalogue.resolve('$h', kind: 'card').crop!
+                  else
+                    throw FormatException(
+                      'holes: "$h" is not on the phone\'s screen "$value"',
+                    ),
+              ]
+            : const <List<int>>[];
+        if (holes.isNotEmpty) {
+          picked = HeroFace(f.name, f.file, f.kind, holes: holes);
+        }
         // A card shows a screen as a part of itself: the whole picture.
         if (f.kind == 'screen' && kind != 'phone') {
           final size = pngSize(File(f.file));
@@ -1019,6 +1067,37 @@ List<int> cropRect(
       }
     }
     if (kind == 'coin' && face == null) out.remove('face');
+    // A card that rises out of a phone sits first exactly where its part is
+    // on that phone's screen: its slot, as fractions of the screen.
+    final from = o['from'];
+    if (from is String && face != null) {
+      final phone = scene.objects.where((x) => x['id'] == from).firstOrNull;
+      final screen = phone?['face'] as String?;
+      if (phone == null || phone['kind'] != 'phone' || screen == null) {
+        problems.add(
+          'objects: "${o['id']}".from: no phone "$from" with a face',
+        );
+      } else if (!face.startsWith('$screen/')) {
+        problems.add(
+          'objects: "${o['id']}".from: its face "$face" is not on '
+          '"$from"\'s screen "$screen"',
+        );
+      } else {
+        try {
+          final f = catalogue.resolve(face, kind: 'card');
+          final size = pngSize(File(f.file))!;
+          final c = f.crop!;
+          out['slot'] = [
+            (c[0] + c[2] / 2) / size.$1,
+            (c[1] + c[3] / 2) / size.$2,
+            c[2] / size.$1,
+            c[3] / size.$2,
+          ];
+        } on FormatException catch (e) {
+          problems.add('objects: "${o['id']}".from: ${e.message}');
+        }
+      }
+    }
     objects.add(out);
   }
   if (problems.isNotEmpty) {

@@ -155,6 +155,8 @@ String clipFlow(
         case ActionKind.orbit:
         case ActionKind.diagram:
           out.writeln('# The reel draws a ${x.kind.name} here.');
+        case ActionKind.hear:
+          out.writeln('# The app hears: ${x.text}');
       }
     }
   }

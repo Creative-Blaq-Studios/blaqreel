@@ -490,6 +490,7 @@ More in [`docs/looks.md`](docs/looks.md).
 | `orbit` | chips (Cash, Card, Bank) come out of the phone and orbit it, joined by flowing lines |
 | `hero` | a rendered 3D hero clip plays, full frame or in a box |
 | `clip` | a recording of the real app plays inside the phone's screen |
+| `hear` | the app hears the words as they are said, through its own seam, and makes what follows itself |
 | `diagram` | copies of the app's parts lift out beside the phone and explain what it does |
 
 **How the words arrive** (`reveal`, on the reel or a line): `spoken` (faint

@@ -926,6 +926,7 @@ class NarratedReel {
 
       final taps = <Tap>[];
       final typing = <TypeText>[];
+      final hearing = <Hearing>[];
       final lifts = <Lift>[];
       final spots = <Spotlight>[];
       final boxes = <TypeBox>[];
@@ -1033,6 +1034,18 @@ class NarratedReel {
                 ),
               );
             }
+          case 'hear':
+            // Everything heard so far, a word at a time, as the app's seam
+            // takes it.
+            final words = (a['words'] as List? ?? const [])
+                .cast<Map<String, Object?>>();
+            final heard = <String>[];
+            hearing.add(
+              Hearing('${a['cue'] ?? 'speech'}', [
+                for (final w in words)
+                  (local(n(w['t'])), (heard..add('${w['w']}')).join(' ')),
+              ]),
+            );
           case 'focus':
             // The action's style: its own, the spec's `focusStyle`, else
             // the look's (the plan has worked it out).
@@ -1350,6 +1363,7 @@ class NarratedReel {
         slide: slide,
         taps: taps,
         typing: typing,
+        hearing: hearing,
         lifts: lifts,
         spotlights: spots,
         boxes: boxes,
@@ -1818,9 +1832,36 @@ class NarratedReel {
       );
     }
 
+    // Hero clips on their words: once, from the anchor for their length,
+    // full frame or in a box, in front of the reel or behind it. One that
+    // plays within the voice's stretch is that scene's own, so the spoken
+    // line stays over it; one that runs past it lies over the whole reel.
+    Media heroOf(Map<String, Object?> a, {required bool inVoice}) => Media(
+      frames: a['frames']! as String,
+      fps: n(a['fps'] ?? 30),
+      box: a['box'] is List
+          ? rectOf(a['box'])
+          : const Rect.fromLTWH(0, 0, 1, 1),
+      at: inVoice ? local(n(a['t'])) : n(a['t']).s,
+      until: inVoice ? local(n(a['e'])) : n(a['e']).s,
+      behind: a['behind'] == true,
+      fit: a['box'] is List ? BoxFit.contain : BoxFit.cover,
+      loop: false,
+    );
+    bool heroInVoice(Map<String, Object?> a) =>
+        n(a['t']) >= intro && n(a['e']) <= endAt;
+    final heroActions = [
+      for (final a in actions)
+        if (a['kind'] == 'hero' && a['frames'] is String) a,
+    ];
+
     final body = Scene(
       name: 'voice',
       length: bodyLength,
+      media: [
+        for (final a in heroActions)
+          if (heroInVoice(a)) heroOf(a, inVoice: true),
+      ],
       camera: Camera.of((t) {
         final (a, b, f) = looks.blend(reelTime(t));
         if (f >= 1) return poseOf(b, t);
@@ -1965,23 +2006,9 @@ class NarratedReel {
             : const Transition.fade(length: _endFade),
       );
     }
-    // Hero clips on their words: once, from the anchor for their length,
-    // full frame or in a box, in front of the reel or behind it.
     final heroes = [
-      for (final a in actions)
-        if (a['kind'] == 'hero' && a['frames'] is String)
-          Media(
-            frames: a['frames']! as String,
-            fps: n(a['fps'] ?? 30),
-            box: a['box'] is List
-                ? rectOf(a['box'])
-                : const Rect.fromLTWH(0, 0, 1, 1),
-            at: n(a['t']).s,
-            until: n(a['e']).s,
-            behind: a['behind'] == true,
-            fit: a['box'] is List ? BoxFit.contain : BoxFit.cover,
-            loop: false,
-          ),
+      for (final a in heroActions)
+        if (!heroInVoice(a)) heroOf(a, inVoice: false),
     ];
 
     final take = used.timing.audio;

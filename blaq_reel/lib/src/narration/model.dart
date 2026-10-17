@@ -54,7 +54,18 @@ enum ActionKind {
   /// A recording of the real app (a device clip) plays inside the phone's
   /// screen from the anchor: what widgets can't draw, such as a share sheet.
   clip,
+
+  /// The app hears the anchor's words: they go into one of the app's own
+  /// seams (a cue its host names, `speech` by default) as they are said, a
+  /// beat after each word, the way a phone's recogniser writes them. The
+  /// app's own code makes whatever follows, so a record appears when its
+  /// words do.
+  hear,
 }
+
+/// How long after a word starts the app hears it, in seconds: a phone's
+/// recogniser writes a word a moment after it ends.
+const heardLag = 0.45;
 
 /// How a line's words arrive as they are said: `spoken` (faint words light),
 /// `type` (typed behind a caret), `mask` (each rises from behind a line),
@@ -283,6 +294,13 @@ class NarrationAction {
           box: nums(m['into']),
           part: partOf(m['into']),
         );
+      case ActionKind.hear:
+        if (v is String) return NarrationAction(k, text: v);
+        return NarrationAction(
+          k,
+          text: '${m['text'] ?? ''}',
+          options: {if (m['cue'] is String) 'cue': m['cue']},
+        );
       case ActionKind.focus:
         final part = partOf(v);
         return NarrationAction(
@@ -372,6 +390,7 @@ class NarrationAction {
     ActionKind.scroll => to,
     ActionKind.type =>
       box == null && part == null ? text : {'text': text, 'into': box ?? part},
+    ActionKind.hear => options.isEmpty ? text : {'text': text, ...options},
     ActionKind.focus when options.isNotEmpty =>
       part != null ? {...part!, ...options} : {'box': box, ...options},
     ActionKind.count => {

@@ -54,6 +54,7 @@ final host = ReelHost(
   ),
   ready: (tester) async {},    // once mounted: load fonts, warm caches
   settle: (tester) async {},   // once lifted parts are copied
+  cues: {'speech': speech.hear}, // the app's seams a `hear` action feeds
 );
 
 // app_reels/kit.dart: what a spec can use
@@ -295,6 +296,7 @@ it), or in fractions of the screen a point `[x, y]` or a box `[l, t, w, h]`.
 | `orbit` | `["Cash", "Card"]`, or `{"items": [text or {"text", "icon"}], "lines": true\|"solid"\|false, "around": "phone"\|part\|[x, y], "hold"}`; icons `dot`, `card`, `coin`, `bank`, `cloud`, `shield`, `wallet`, `chart`, `lock`, `bell` | chips orbit a hub, joined by lines |
 | `hero` | `"scene"`, or `{"scene", "box": "full"\|[l, t, w, h], "behind"}` | a rendered 3D hero clip plays |
 | `clip` | `"flow"`, or `{"flow" or "file", "fit": "screen"\|"frame", "speed": "fit"\|rate, "from", "to", "hold"}` | a device recording plays in the phone's screen until the next screen change |
+| `hear` | `"text"`, or `{"text", "cue"}` | the app hears the anchor's words through the host's `cues` seam (`speech`), a word at a time as said; its own code makes what follows |
 | `diagram` | `{"collapse": {"from", "to", "label", "merge"}}`, `{"flow": [pieces]}` (or `{"nodes", "direction"}`), `{"total": {"rows", "label", "to", …}}`, `{"compare": {"before", "after", "labels", "style": "side"\|"wipe"}}`; every form takes `hold` | copies of the app's parts explain what it does, beside the phone |
 
 A diagram **piece** is `"screen/Type"` (every match), `{"part":
@@ -388,7 +390,10 @@ voices only their own lines. Variants are named with dots: `say-it.fr`,
 "objects": [{"id": "phone", "face": "home"}, {"id": "card", "face":
 "home/BalanceCard"}]}`, plus `length`, `fps`, `size`, `transparent`,
 `camera`, `focus`, `quality`, `world`, `tall`. Render with `hero render`
-before a reel plays it.
+before a reel plays it. A part that rises out of the phone: the card's
+`"from": "phone"` starts it exactly on its place on that phone's screen
+(keys then move it from there: `"pos": [0, 0, 0.4]` lifts it), and the
+phone's `"holes": ["home/BalanceCard"]` leaves the slot it came from.
 
 `app_reels/clips/<name>.yaml` is a Maestro flow (`clip new` writes it from
 a line); `clip record` records it. reel.yaml: `clips: {device: ios, id:

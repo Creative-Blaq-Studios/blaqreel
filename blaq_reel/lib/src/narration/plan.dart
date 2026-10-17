@@ -608,6 +608,20 @@ Map<String, Object?> narrationPlan(
                   {'w': w.w, 't': w.t},
               ],
             });
+          case ActionKind.hear:
+            final spoken = [
+              for (final w in t.line(l))
+                if (w.index >= a.first && w.index <= a.last) w,
+            ];
+            actions.add({
+              ...base,
+              'text': x.text,
+              'cue': x.options['cue'] ?? 'speech',
+              'words': [
+                for (final w in typedWords(x.text ?? '', spoken, offset: o))
+                  {'w': w.w, 't': _r(w.t + typedLead + heardLag)},
+              ],
+            });
           case ActionKind.scroll:
             actions.add({...base, 'to': x.to});
           case ActionKind.tip:

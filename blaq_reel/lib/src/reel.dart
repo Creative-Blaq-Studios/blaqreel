@@ -19,6 +19,17 @@ class ReelHost {
   /// Runs once lifted widgets are in place.
   final Future<void> Function(WidgetTester tester)? settle;
 
+  /// The app's own seams a reel can feed, by name: `speech` takes
+  /// everything a recogniser has heard so far. A narrated line's `hear`
+  /// action calls one as the words are said, so the app's own code makes
+  /// what follows.
+  final Map<String, void Function(String heard)> cues;
+
   /// A host.
-  const ReelHost({required this.wrap, this.ready, this.settle});
+  const ReelHost({
+    required this.wrap,
+    this.ready,
+    this.settle,
+    this.cues = const {},
+  });
 }

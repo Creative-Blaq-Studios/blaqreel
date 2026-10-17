@@ -61,6 +61,9 @@ class ReelRenderer {
   final _boundary = GlobalKey();
   Duration _last = const Duration(microseconds: -1);
 
+  /// What each cue's seam was last fed, so it is fed only on a change.
+  final _heard = <String, String>{};
+
   /// A renderer.
   ReelRenderer(
     this.tester,
@@ -137,6 +140,13 @@ class ReelRenderer {
   Future<void> seek(Duration t, {Duration? step}) async {
     for (final press in _stage.pressesBetween(_last, t)) {
       await tester.tapAt(press.at);
+    }
+    // What the app has heard by now goes into its own seams, before the
+    // frame is drawn, so it answers on this frame as it would on a phone.
+    for (final MapEntry(:key, :value) in _stage.heardAt(t).entries) {
+      if (_heard[key] == value) continue;
+      _heard[key] = value;
+      host.cues[key]?.call(value);
     }
     _last = t;
     _time.value = t;

@@ -105,9 +105,39 @@ export async function loadTextures(list, renderer) {
     const img = await image(t.url);
     if (t.kind === 'part') out[t.id] = part(img, t.crop, renderer, t.glass === true);
     else if (t.kind === 'logo') out[t.id] = logo(img, renderer);
+    else if (t.holes && t.holes.length) out[t.id] = { map: texture(holed(img, t.holes), renderer), aspect: img.naturalWidth / img.naturalHeight, radius: 0 };
     else out[t.id] = { map: texture(img, renderer), aspect: img.naturalWidth / img.naturalHeight, radius: 0 };
   }
   return out;
+}
+
+// A screen with the places its lifted parts left: each [x, y, w, h] box
+// filled with the page colour just outside it, a shade deeper, with a soft
+// inner edge, the way a layout looks with a card gone from it.
+function holed(img, holes) {
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+  for (const [x, y, w, h] of holes) {
+    const sx = Math.max(0, x - Math.round(w * 0.03) - 2), sy = Math.min(c.height - 1, y + Math.round(h / 2));
+    const [r, g, b] = ctx.getImageData(sx, sy, 1, 1).data;
+    const deep = (v) => Math.round(v * 0.94);
+    const rad = Math.min(w, h) * 0.11;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, rad);
+    ctx.fillStyle = `rgb(${deep(r)},${deep(g)},${deep(b)})`;
+    ctx.fill();
+    ctx.clip();
+    ctx.lineWidth = Math.max(2, w * 0.012);
+    ctx.strokeStyle = `rgba(0,0,0,0.10)`;
+    ctx.shadowColor = 'rgba(0,0,0,0.18)';
+    ctx.shadowBlur = Math.max(6, w * 0.03);
+    ctx.stroke();
+    ctx.restore();
+  }
+  return c;
 }
 
 function part(img, crop, renderer, glass) {

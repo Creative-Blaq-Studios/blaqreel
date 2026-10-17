@@ -156,6 +156,7 @@ screen**: a point `[x, y]`, a box `[left, top, width, height]`.
 | `orbit` | `{"items", "lines", "around", "hold"}` | chips come out of a hub, orbit it, joined by flowing lines |
 | `hero` | `"scene"`, or `{"scene", "box", "behind"}` | a rendered 3D hero clip plays from the anchor |
 | `clip` | `"flow"`, or `{"flow" or "file", "fit", "speed", "from", "to", "hold"}` | a recording of the real app plays inside the phone's screen |
+| `hear` | `"text"`, or `{"text", "cue"}` | the app hears the anchor's words: the text (written as the phone's recogniser would, `842 at Fynbos Market`) goes into the app's own seam, the host's `cues` entry named `cue` (`speech` by default), a word at a time 0.45 s after each is said. The app's own code makes what follows: a record appears when its words do |
 | `diagram` | `{"collapse" \| "flow" \| "total" \| "compare": {…}}` | copies of the app's parts lift out and explain what the product does, beside the phone |
 
 Shorthands read the same as the long form: `"style"` beside `"focus"`,
@@ -188,6 +189,23 @@ Without either, the look's `hand` move decides (`finger` or `cursor`).
 
 An action's `style` wins over the reel's `focusStyle`, which wins over the
 look's `focus` move.
+
+In a look with a lens (Macro and others), the sharp zone moves onto the
+focused part while the focus is shown, wide enough to hold it: the lens
+softens what is not being talked about, never the part that is.
+
+### hear
+
+```json
+"eight forty-two at Fynbos Market": {"hear": "842 at Fynbos Market"}
+```
+
+The screen is the app as it starts, not a staged end state: what the line
+says happens on it as it is said. The host names the seams it offers
+(`ReelHost(cues: {'speech': speech.hear})`), each taking everything heard so
+far; a frame drawn at any moment feeds the app exactly what it would have
+by then. Write the text in the order the app reads it: a script whose
+words the app would turn into something else is a script to change.
 
 ### count
 
@@ -767,7 +785,7 @@ Node, no npm, no network); `doctor` says whether Chrome is found
 | `mood` | `studio`, `orbit`, `desk`, `macro` (required; the rest comes from its preset) |
 | `length`, `fps`, `size` | seconds (default 4), 1 to 120 (30), a format or `[w, h]` |
 | `transparent` | a clear background: only the objects, their shadows and glow; also writes ProRes 4444 `.mov` |
-| `objects` | merged with the preset's by `id`: `kind` (`phone`, `card`, `coin`, `glass`, `ring`), `face`, `back`, `size`, `material`, `keys` (`at`, `pos`, `rot`, `scale`, `show`, `ease`), `float`, `off` |
+| `objects` | merged with the preset's by `id`: `kind` (`phone`, `card`, `coin`, `glass`, `ring`), `face`, `back`, `size`, `material`, `keys` (`at`, `pos`, `rot`, `scale`, `show`, `ease`), `float`, `off`; a phone's `holes` (its screen's parts that have left it, drawn as empty slots); a card's `from` (the phone it rises out of: it starts exactly on its part's place on that screen, at the part's size, and its keys move it from there) |
 | `camera` | `{"keys": [...], "aspect"}`: keys take `pos`, `look`, `fov`, `roll` |
 | `focus` | `{"target", "aperture", "distance"}` |
 | `quality` | `{"spp": 1 to 4096}` (128) |
@@ -952,6 +970,7 @@ run): [`narration-plan.example.json`](narration-plan.example.json).
 | `tip` | `e`, `text`, `at` or `part`, `place`, `hold`, `implicit` (the look added it) |
 | `orbit` | `e`, `items: [{text, icon}]`, `lines`, `around`, `hold` |
 | `hero` | `scene`, `box`, `behind`, `e`, `frames`, `fps` |
+| `hear` | `text`, `cue`, `words` (`{w, t}`: each written word and when the app hears it) |
 | `clip` | `flow` or `file`, `fit`, `from`, `to`, `speed`, `e`, `hold`, `frames`, `fps`, `note` |
 | `diagram` | `e`, `form`, `labels`, its pieces (`{kind, screen, part, every, text, label, amount}`), `hold`; collapse `from`, `to`, `merge`; flow `nodes` (each with `t`), `direction`; total `rows` (each with `t`), `count: {s, e}`, `to`; compare `before`, `after`, `style`, `swap` |
 

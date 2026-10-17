@@ -213,6 +213,10 @@ class Layer {
   /// the app and its status bar (device clips).
   final List<ScreenClip> clips;
 
+  /// What the app hears while this screen shows: words fed into one of the
+  /// app's own seams on the reel's clock (see [Hearing]).
+  final List<Hearing> hearing;
+
   /// A desktop pointer for the screen's taps and typing, in place of the
   /// fingertip; null for the fingertip.
   final Pointer? pointer;
@@ -264,6 +268,7 @@ class Layer {
        boxes = const [],
        moves = const [],
        clips = const [],
+       hearing = const [],
        pointer = null,
        slide = null,
        statusBar = null;
@@ -289,6 +294,7 @@ class Layer {
        boxes = const [],
        moves = const [],
        clips = const [],
+       hearing = const [],
        pointer = null,
        slide = null,
        statusBar = null;
@@ -307,6 +313,7 @@ class Layer {
     this.boxes = const [],
     this.moves = const [],
     this.clips = const [],
+    this.hearing = const [],
     this.pointer,
     this.slide,
     this.statusBar,
@@ -723,4 +730,29 @@ class TypeText {
 
   /// When the last character lands.
   Duration get done => at + perCharacter * (text.length - 1);
+}
+
+/// Words the app hears over time: each event is everything heard so far, at
+/// the moment it is heard, fed to the seam its host names [name] (a
+/// [ReelHost.cues] entry). Because each event holds the whole text, a frame
+/// drawn at any moment hands the app exactly what it would have by then.
+class Hearing {
+  /// The seam, by the name the host gives it: `speech`.
+  final String name;
+
+  /// Everything heard so far, and when, on the scene's clock.
+  final List<(Duration, String)> events;
+
+  /// A hearing.
+  const Hearing(this.name, this.events);
+
+  /// What has been heard by [t], or null before the first word.
+  String? heardAt(Duration t) {
+    String? out;
+    for (final (at, text) in events) {
+      if (at > t) break;
+      out = text;
+    }
+    return out;
+  }
 }

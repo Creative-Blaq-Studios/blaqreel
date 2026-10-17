@@ -93,6 +93,7 @@ ReelHost localizedHost(ReelHost host, String? lang) {
       }
     },
     settle: host.settle,
+    cues: host.cues,
   );
 }
 
