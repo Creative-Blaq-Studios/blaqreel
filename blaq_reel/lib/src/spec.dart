@@ -7,6 +7,7 @@ import 'audio.dart';
 import 'backdrop.dart';
 import 'beats/reel_beats.dart';
 import 'beats/setup.dart';
+import 'clips/clip.dart';
 import 'format.dart';
 import 'ground.dart';
 import 'hero/clip.dart';
@@ -527,6 +528,7 @@ class ReelSpec {
       fps: (json['fps'] as int?) ?? config.fps,
       motionBlur: (json['motionBlur'] as int?) ?? 1,
       ground: ground,
+      app: config.name,
       music: music,
       sound: switch (json['sound']) {
         'effects' => 'effects',
@@ -587,7 +589,20 @@ class ReelSpec {
             ),
           )
         : this;
-    final reel = spec._build(
+    // So are device clips (or the command to record them).
+    final clipped = usesClips(spec.json)
+        ? ReelSpec(
+            resolveClips(
+              spec.json,
+              clip: (settings) => findClip(
+                root: Directory.current.path,
+                out: config.out,
+                settings: settings,
+              ),
+            ),
+          )
+        : spec;
+    final reel = clipped._build(
       name: name,
       kit: kit,
       config: config,

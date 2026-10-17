@@ -9,11 +9,13 @@ import 'package:flutter/widgets.dart';
 import 'backdrop.dart';
 import 'camera.dart';
 import 'layer.dart';
+import 'lens.dart';
 import 'media.dart';
 import 'moves/brackets.dart';
 import 'moves/cursor.dart';
 import 'moves/diagram.dart';
 import 'moves/move.dart';
+import 'moves/push.dart';
 import 'reel.dart';
 import 'scene.dart';
 import 'time.dart';
@@ -92,6 +94,14 @@ class ReelStageState extends State<ReelStage> {
   /// have been keyed in since.
   final Map<TextEditingController, (TextEditingValue, int)> _keyed = {};
 
+  /// How many times larger than the format a render draws the frame (2 for
+  /// 4K): a lens's snapshot of the world is taken at that size too, so its
+  /// edges stay sharp.
+  double renderScale = 1;
+
+  final Map<int, SnapshotController> _lensSnaps = {};
+  final Map<int, LensPainter> _lensPainters = {};
+
   Size get _stage => widget.reel.format.logical;
 
   /// Whether every [Lift] in every scene has been found and cloned.
@@ -161,6 +171,12 @@ class ReelStageState extends State<ReelStage> {
   @override
   void dispose() {
     widget.time.removeListener(_act);
+    for (final c in _lensSnaps.values) {
+      c.dispose();
+    }
+    for (final p in _lensPainters.values) {
+      p.dispose();
+    }
     super.dispose();
   }
 
@@ -1344,6 +1360,20 @@ class ReelStageState extends State<ReelStage> {
     final fitted = [
       for (final w in scene.words) w.fitted(safeWidth * w.maxWidth),
     ];
+    // Pictures and words set behind the layers, then the layers, then the
+    // rest. Through a lens, the world (all of it but the words laid over
+    // it) is one picture, softened where the lens says.
+    final under = [
+      for (final a in scene.art)
+        if (!a.front) _art(a, local),
+      for (final m in scene.media)
+        if (m.behind) m.drawn(local, stage),
+      for (final (k, words) in fitted.indexed)
+        if (words.behind) _words(k, words, local, stage, safe, safeWidth),
+      for (final (_, _, child) in world) child,
+      for (final a in scene.art)
+        if (a.front) _art(a, local),
+    ];
     Widget body = Stack(
       children: [
         if (scene.backdrop != null)
@@ -1351,17 +1381,11 @@ class ReelStageState extends State<ReelStage> {
             child: CustomPaint(painter: BackdropPainter(scene.backdrop!, t)),
           ),
         if (scene.backdrop != null) ?_backdropImage(scene.backdrop!, t),
-        // Pictures and words set behind the layers, then the layers, then
-        // the rest.
-        for (final a in scene.art)
-          if (!a.front) _art(a, local),
-        for (final m in scene.media)
-          if (m.behind) m.drawn(local, stage),
-        for (final (k, words) in fitted.indexed)
-          if (words.behind) _words(k, words, local, stage, safe, safeWidth),
-        for (final (_, _, child) in world) child,
-        for (final a in scene.art)
-          if (a.front) _art(a, local),
+        if (scene.camera.lensed)
+          _lens(i, scene.camera.at(local), under)
+        else
+          ...under,
+        // Diagrams beside the phone: out of the lens, crisp.
         for (final (d, diagram) in scene.diagrams.indexed)
           if (local >= diagram.at - 100.ms && local < diagram.until)
             _diagram(span, d, diagram, local, pose),
@@ -1449,6 +1473,37 @@ class ReelStageState extends State<ReelStage> {
   Widget _art(FrameArt art, Duration t) => Positioned.fill(
     child: IgnorePointer(child: CustomPaint(painter: _ArtPainter(art, t))),
   );
+
+  /// [world] drawn as one picture through the camera's lens at [pose]: the
+  /// snapshot is taken afresh every frame, at the render's own size.
+  Widget _lens(int scene, CameraPose pose, List<Widget> world) {
+    final snap = _lensSnaps[scene] ??= SnapshotController(
+      allowSnapshotting: true,
+    );
+    final painter = _lensPainters[scene] ??= LensPainter();
+    final lens = pose.lens;
+    painter
+      ..lens = lens
+      ..center = _stage.center(Offset.zero) + pose.pan;
+    // Nothing to soften: the world is drawn as it is.
+    final on = lens != null && lens.active;
+    if (snap.allowSnapshotting != on) snap.allowSnapshotting = on;
+    snap.clear();
+    return Positioned.fill(
+      child: MediaQuery(
+        data: MediaQueryData(
+          size: _stage,
+          devicePixelRatio: widget.reel.format.pixelRatio * renderScale,
+        ),
+        child: SnapshotWidget(
+          controller: snap,
+          painter: painter,
+          mode: SnapshotMode.permissive,
+          child: Stack(children: world),
+        ),
+      ),
+    );
+  }
 
   /// Stacks a screen's lifted widgets by their layers, where any has one:
   /// they swap among the places their heights gave them, so the screen and
@@ -1929,6 +1984,8 @@ class ReelStageState extends State<ReelStage> {
                       height: device.padding.top,
                       child: layer.statusBar!,
                     ),
+                  // Recordings of the real app, over it and its status bar.
+                  for (final clip in layer.clips) ?clip.drawn(t),
                   for (var k = 0; k < layer.lifts.length; k++)
                     if (_lifted[(i, j, k)] case final lifted?) ...[
                       if (layer.lifts[k].hole != null)
@@ -2013,14 +2070,33 @@ class ReelStageState extends State<ReelStage> {
     );
   }
 
-  /// [child], moved across by [layer]'s slide at [t]. Always wrapped when
-  /// the layer has a slide, so the screen inside is never rebuilt.
+  /// [child], moved across by [layer]'s slide at [t], with the shadow its
+  /// leading edge casts on the screen beneath ([PushShadow]) while it is on
+  /// its way in, fading as it lands (at rest the shadow would fall on the
+  /// phone's rim and the ground). Always wrapped the same way when the layer
+  /// has a slide, so the screen inside is never rebuilt.
   static Widget _slid(Layer layer, Duration t, Widget child) {
     final slide = layer.slide;
     if (slide == null) return child;
+    final x = slide.at(t);
     return Transform.translate(
-      offset: Offset(slide.at(t) * layer.size.width, 0),
-      child: child,
+      offset: Offset(x * layer.size.width, 0),
+      child: Stack(
+        fit: StackFit.passthrough,
+        clipBehavior: Clip.none,
+        children: [
+          child,
+          Positioned(
+            left: -PushShadow.width,
+            width: PushShadow.width,
+            top: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              child: PushShadow(strength: 0.24 * (x * 8).clamp(0.0, 1.0)),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

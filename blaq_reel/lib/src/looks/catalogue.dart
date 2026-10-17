@@ -57,6 +57,11 @@ enum TransitionMove {
 
   /// Straight from one to the next.
   cut,
+
+  /// One take: the screens wait along a path in space and the camera flies
+  /// from one to the next (the look's `LookCamera.path` says how they are
+  /// laid out and how fast it goes).
+  fly,
 }
 
 /// Where the spoken line sits and what it sits on.
@@ -96,6 +101,11 @@ class LookMoves {
   /// Where the spoken line sits.
   final CaptionMove captions;
 
+  /// Whether every tap is named by a tooltip with an arrow (a `tip`),
+  /// written from its anchor's words. A spec's `tips` still wins. It goes
+  /// with `hand`: borrowing a look's hand brings its tips.
+  final bool tips;
+
   /// A look's moves.
   const LookMoves({
     this.hand = HandMove.finger,
@@ -103,6 +113,7 @@ class LookMoves {
     this.reveal = RevealMove.spoken,
     this.transition = TransitionMove.push,
     this.captions = CaptionMove.beside,
+    this.tips = false,
   });
 
   /// As the studio reads them.
@@ -112,6 +123,7 @@ class LookMoves {
     'reveal': reveal.name,
     'transition': transition.name,
     'captions': captions.name,
+    'tips': tips ? 'on' : 'off',
   };
 }
 
@@ -296,6 +308,34 @@ const lookCatalogue = <LookInfo>[
     ),
   ),
   LookInfo(
+    id: 'steps',
+    name: 'Step Cards',
+    about:
+        'Big numbered steps beside the phone, the control named in bold: a '
+        'card that changes as each step and control is said.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'linear-gradient(90deg,#ECE9E2 58%,#FFEFC2 58%)',
+      ink: '#17181A',
+      accent: '#FFD97A',
+      move: 'sweep',
+    ),
+  ),
+  LookInfo(
+    id: 'type',
+    name: 'Type-led',
+    about:
+        'Huge, heavy words carry the idea; the phone stands small to one side '
+        'and comes forward as proof when a part is lifted.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'linear-gradient(#F6F3EC,#EFEBE2)',
+      ink: '#17181A',
+      accent: '#FFD97A',
+      move: 'lift',
+    ),
+  ),
+  LookInfo(
     id: 'bleed',
     name: 'Full-bleed UI',
     about:
@@ -317,6 +357,43 @@ const lookCatalogue = <LookInfo>[
     ),
   ),
   LookInfo(
+    id: 'saas',
+    name: 'SaaS Motion',
+    about:
+        'An airy gradient, frosted panels floating in slight 3D, a pointer '
+        'doing the work, words rising into place, one long glide of a '
+        'camera; room for chips to orbit and a button on the end card.',
+    suits: ['wide', 'square', 'vertical'],
+    preview: LookPreview(
+      ground: 'linear-gradient(135deg,#E9EDFF,#F7F3FF 55%,#FFEFE6)',
+      ink: '#17181A',
+      accent: '#FFD97A',
+      move: 'drift',
+    ),
+    moves: LookMoves(
+      hand: HandMove.cursor,
+      focus: FocusMove.brackets,
+      reveal: RevealMove.mask,
+    ),
+  ),
+  LookInfo(
+    id: 'violet',
+    name: 'Violet Glow',
+    about:
+        'Dark violet with a low glow, each line typed behind a caret, '
+        'glowing type and pills, screens passing through a star, and a '
+        'switch to white for the end card.',
+    suits: ['vertical', 'wide'],
+    preview: LookPreview(
+      ground: 'radial-gradient(ellipse at 50% 100%,#4A2A8A,#150C2A 62%)',
+      ink: '#F5F1FF',
+      accent: '#C4B5FD',
+      dark: true,
+      move: 'type',
+    ),
+    moves: LookMoves(reveal: RevealMove.type, transition: TransitionMove.morph),
+  ),
+  LookInfo(
     id: 'blocks',
     name: 'Colour Blocks',
     about:
@@ -330,6 +407,38 @@ const lookCatalogue = <LookInfo>[
       accent: '#17181A',
       move: 'sweep',
     ),
+  ),
+  LookInfo(
+    id: 'wall',
+    name: 'Type Wall',
+    about:
+        'Walls of the line\'s key words repeated in giant type, the line in '
+        'capitals rising through masks, screens cutting, the camera pulling '
+        'back on a grid of the app\'s phones at each chapter.',
+    suits: ['vertical', 'square', 'wide'],
+    preview: LookPreview(
+      ground: '#111214',
+      ink: '#F5ECD9',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'sweep',
+    ),
+    moves: LookMoves(reveal: RevealMove.mask, transition: TransitionMove.cut),
+  ),
+  LookInfo(
+    id: 'spot',
+    name: 'Spotlight Guide',
+    about:
+        'Everything dims but the phone, and a tooltip names each tap: a calm '
+        'how-to.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'radial-gradient(circle at 68% 50%,#2C323A,#0B0C0E 64%)',
+      ink: '#F5ECD9',
+      accent: '#FFD97A',
+      dark: true,
+    ),
+    moves: LookMoves(focus: FocusMove.spot, tips: true),
   ),
   LookInfo(
     id: 'tilt',
@@ -347,6 +456,51 @@ const lookCatalogue = <LookInfo>[
     ),
   ),
   LookInfo(
+    id: 'pills',
+    name: 'Caption Pills',
+    about:
+        'Screens slide over a soft gradient; a coloured pill under the phone '
+        'carries each line of the voice.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'linear-gradient(160deg,#FFE3C9,#FFF6EC 60%)',
+      ink: '#17181A',
+      accent: '#FFD97A',
+      move: 'drift',
+    ),
+    moves: LookMoves(captions: CaptionMove.pill),
+  ),
+  LookInfo(
+    id: 'macro',
+    name: 'Macro Dark',
+    about:
+        'A close camera skims tilted panels in the dark with deep focus '
+        'blur: one line of type, no cuts.',
+    suits: ['wide', 'vertical', 'portrait'],
+    preview: LookPreview(
+      ground: 'radial-gradient(circle at 70% 40%,#1E2234,#050507 70%)',
+      ink: '#ECEEF4',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'drift',
+    ),
+    moves: LookMoves(focus: FocusMove.spot, transition: TransitionMove.fly),
+  ),
+  LookInfo(
+    id: 'words',
+    name: 'Word Cards',
+    about:
+        'White, the phone leaning a little, bold words beside it, and a '
+        'full-frame word card naming each chapter before the shot cuts back.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: '#FFFFFF',
+      ink: '#111111',
+      accent: '#FFD97A',
+      move: 'type',
+    ),
+  ),
+  LookInfo(
     id: 'shapes',
     name: 'Shape System',
     about:
@@ -361,6 +515,54 @@ const lookCatalogue = <LookInfo>[
     ),
   ),
   LookInfo(
+    id: 'neon',
+    name: 'Neon Tech',
+    about:
+        'Dark teal and navy: glowing rings and icons, dense dashboards lit '
+        'from within, neon edges on the panels.',
+    suits: ['wide', 'vertical', 'portrait', 'square'],
+    preview: LookPreview(
+      ground: 'radial-gradient(circle at 70% 35%,#0B3A44,#02070C 65%)',
+      ink: '#E8FBFA',
+      accent: '#19F2DA',
+      dark: true,
+      move: 'glow',
+    ),
+    moves: LookMoves(focus: FocusMove.brackets),
+  ),
+  LookInfo(
+    id: 'data',
+    name: 'Data Panels',
+    about:
+        'Dashboards float and stack on alternating dark and light grounds; '
+        'parts and figures fly out as callouts on the words.',
+    suits: ['wide', 'vertical', 'portrait', 'square'],
+    preview: LookPreview(
+      ground: 'linear-gradient(135deg,#111629 0%,#111629 50%,#EEF1F7 50%)',
+      ink: '#16181D',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'lift',
+    ),
+    moves: LookMoves(captions: CaptionMove.plate),
+  ),
+  LookInfo(
+    id: 'tunnel',
+    name: 'UI Tunnel',
+    about:
+        'One continuous camera flies down a corridor of screens to the '
+        'next scene.',
+    suits: ['wide', 'vertical', 'portrait'],
+    preview: LookPreview(
+      ground: 'radial-gradient(circle at 60% 45%,#3B2E8F,#04030F 65%)',
+      ink: '#F3F1FF',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'zoom',
+    ),
+    moves: LookMoves(focus: FocusMove.brackets, transition: TransitionMove.fly),
+  ),
+  LookInfo(
     id: 'drawn',
     name: 'Drawn World',
     about:
@@ -373,6 +575,21 @@ const lookCatalogue = <LookInfo>[
       ink: '#17181A',
       accent: '#FFD97A',
       move: 'drift',
+    ),
+  ),
+  LookInfo(
+    id: 'orbit',
+    name: 'Orbit Rings',
+    about:
+        'Cards fanned beside a dark phone, glowing rings orbiting it, a coin '
+        'or two: a money-app hero shot.',
+    suits: ['wide', 'vertical', 'portrait', 'square'],
+    preview: LookPreview(
+      ground: 'radial-gradient(circle at 65% 50%,#4A3B14,#08080B 65%)',
+      ink: '#F5ECD9',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'glow',
     ),
   ),
   LookInfo(

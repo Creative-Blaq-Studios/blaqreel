@@ -231,7 +231,32 @@ void main() {
         ],
       });
       expect(p, contains(startsWith('objects: "extra" (a card) needs a face')));
-      // The preset's card was left out, so the focus has nothing to hold.
+      // The preset's card was left out: its focus moves to the phone.
+      expect(p, isNot(contains(startsWith('focus.target'))));
+    });
+
+    test('moves the preset\'s focus to the phone when its object is left '
+        'out', () {
+      // Given an app with no parts yet: only the phone has a picture
+      final s = _parse({
+        'mood': 'orbit',
+        'objects': [
+          {'id': 'phone', 'face': 'home'},
+        ],
+      });
+      // Then the scene renders, focused on the phone
+      expect(s.leftOut, contains('card'));
+      expect(s.focus['target'], 'phone');
+    });
+
+    test('keeps a focus the scene names itself, and says it is missing', () {
+      final p = _problems({
+        'mood': 'orbit',
+        'objects': [
+          {'id': 'phone', 'face': 'home'},
+        ],
+        'focus': {'target': 'card'},
+      });
       expect(
         p,
         contains(contains('focus.target: no object "card" (it was left out')),

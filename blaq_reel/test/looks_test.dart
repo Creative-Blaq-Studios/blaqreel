@@ -325,13 +325,13 @@ void main() {
   group('unknown looks', () {
     test('fail with where they are named and every known look', () {
       final spec = _spec({
-        'end': {'look': 'violet'},
-        'borrow': {'camera': 'macro'},
+        'end': {'look': 'sepia'},
+        'borrow': {'camera': 'nowhere'},
       });
       final m = LookMix.of(spec);
       expect(m.unknown(lookRegistry.keys), [
-        '"macro" (borrow.camera)',
-        '"violet" (end.look)',
+        '"nowhere" (borrow.camera)',
+        '"sepia" (end.look)',
       ]);
       expect(
         () => m.check(lookRegistry.keys),
@@ -339,7 +339,7 @@ void main() {
           isA<FormatException>().having(
             (e) => e.message,
             'message',
-            allOf(contains('violet'), contains('clean, glass, kinetic')),
+            allOf(contains('sepia'), contains('clean, glass, kinetic')),
           ),
         ),
       );

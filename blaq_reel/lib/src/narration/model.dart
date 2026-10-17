@@ -36,6 +36,13 @@ enum ActionKind {
   /// A pill pops up beside a part (`Saved`), with a tick that draws itself.
   pill,
 
+  /// A tooltip with a small arrow names a control (`Save`).
+  tip,
+
+  /// Chips settle on an ellipse around the phone, a part or a point, joined
+  /// to it by flowing lines, and slowly orbit it.
+  orbit,
+
   /// A rendered 3D hero clip plays from the anchor for its length, full
   /// frame or in a box, in front of the reel or behind it.
   hero,
@@ -43,6 +50,55 @@ enum ActionKind {
   /// A product diagram beside the phone, made of the app's own parts: a
   /// collapse, a flow, a total, a before and after (see [DiagramSpec]).
   diagram,
+
+  /// A recording of the real app (a device clip) plays inside the phone's
+  /// screen from the anchor: what widgets can't draw, such as a share sheet.
+  clip,
+}
+
+/// How a line's words arrive as they are said: `spoken` (faint words light),
+/// `type` (typed behind a caret), `mask` (each rises from behind a line),
+/// `swap` (ink, the anchors turning to the accent).
+const lineReveals = ['spoken', 'type', 'mask', 'swap'];
+
+/// How a `go` can bring the next screen in: `push` (it slides in over the
+/// last), `morph` (the phone shrinks into a shape that opens out as the
+/// next), `zoomThrough` (the last grows past the camera), `cut`, `fly` (the
+/// camera flies to the next, which waits along a path in space).
+const screenTransitions = ['push', 'morph', 'zoomThrough', 'cut', 'fly'];
+
+/// The icons an orbit's chips can carry.
+const orbitIcons = [
+  'dot',
+  'card',
+  'coin',
+  'bank',
+  'cloud',
+  'shield',
+  'wallet',
+  'chart',
+  'lock',
+  'bell',
+];
+
+/// One chip of an orbit: its words and an optional icon from [orbitIcons].
+class OrbitItem {
+  /// What the chip says.
+  final String text;
+
+  /// Its icon, or null for none.
+  final String? icon;
+
+  /// A chip.
+  const OrbitItem(this.text, {this.icon});
+
+  /// Reads `"Cash"` or `{"text": "Card", "icon": "card"}`.
+  factory OrbitItem.fromJson(Object? j) => j is Map
+      ? OrbitItem('${j['text'] ?? ''}', icon: j['icon'] as String?)
+      : OrbitItem('$j');
+
+  /// As a spec writes it.
+  Object toJson() => icon == null ? text : {'text': text, 'icon': icon};
 }
 
 /// One action on an anchor: what happens, and to what.
@@ -77,8 +133,26 @@ class NarrationAction {
   /// Settings beyond the target, as written: a focus's `style`; a count's
   /// `to`, `from`, `prefix`, `suffix`, `decimals`, `group`, `point`, `bg`,
   /// `color` and `hold`; a pill's `tick`, `glow`, `hold` and `place`; a
-  /// diagram's form and pieces, as [DiagramSpec.toOptions] writes them.
+  /// tip's `hold` and `place`, or `off` when it is written `false`; a clip's
+  /// settings; a diagram's form and pieces, as [DiagramSpec.toOptions]
+  /// writes them.
   final Map<String, Object?> options;
+
+  /// For [ActionKind.go]: how the next screen arrives, one of
+  /// [screenTransitions], or null for the look's.
+  final String? via;
+
+  /// For [ActionKind.orbit]: the chips. Its hub is [part], or the point
+  /// [box], or the phone when both are null.
+  final List<OrbitItem> items;
+
+  /// For [ActionKind.orbit]: the lines from the hub to the chips, `dashed`,
+  /// `solid` or `none`.
+  final String lines;
+
+  /// For [ActionKind.orbit]: how long it holds, in seconds, before the chips
+  /// fold back; null holds until the line ends and a moment more.
+  final double? hold;
 
   /// An action.
   const NarrationAction(
@@ -90,6 +164,10 @@ class NarrationAction {
     this.to,
     this.press = false,
     this.options = const {},
+    this.via,
+    this.items = const [],
+    this.lines = 'dashed',
+    this.hold,
   });
 
   /// The settings a count keeps beside its target.
@@ -109,10 +187,30 @@ class NarrationAction {
   /// The settings a pill keeps beside its text and place.
   static const pillKeys = ['tick', 'glow', 'hold', 'place'];
 
+  /// The settings a tip keeps beside its text and place.
+  static const tipKeys = ['hold', 'place'];
+
   /// The settings a hero clip keeps: its `scene`, `box` (`"full"` or
   /// `[left, top, width, height]` in fractions of the frame) and `behind`,
   /// and, once the clip is found, its `frames`, `fps` and `length`.
   static const heroKeys = ['scene', 'box', 'behind', 'frames', 'fps', 'length'];
+
+  /// The settings a device clip keeps: its `flow` (or a `file` recorded by
+  /// hand), `fit` (`screen` or `frame`), `speed` (`fit` or a rate), `from`
+  /// and `to` (seconds into the clip) and `hold`, and, once the clip is
+  /// found, its `frames`, `fps` and `length`.
+  static const clipKeys = [
+    'flow',
+    'file',
+    'fit',
+    'speed',
+    'from',
+    'to',
+    'hold',
+    'frames',
+    'fps',
+    'length',
+  ];
 
   /// Reads one entry of an anchor's `do` map: `"tap": [0.64, 0.95]`,
   /// `"tap": {"type": "MicButton", "press": true}`, `"type": "R760"`,
@@ -121,7 +219,12 @@ class NarrationAction {
   /// `"scroll": 240`, `"focus": {"box": [..], "style": "brackets"}`,
   /// `"count": {"to": 18240.5, "box": [..], "prefix": "R"}`,
   /// `"pill": {"text": "Saved", "at": [0.5, 0.8], "tick": true}`,
+  /// `"tip": true`, `"tip": "Save"`, `"tip": {"text": "Save", "at": [..]}`,
+  /// `"tip": false` (no tip, where the look would add one),
+  /// `"go": {"screen": "say", "via": "morph"}`,
+  /// `"orbit": {"items": ["Cash", "Card"], "lines": true, "around": "phone"}`,
   /// `"hero": "orbit"`, `"hero": {"scene": "orbit", "box": "full"}`,
+  /// `"clip": "share"`, `"clip": {"flow": "share", "speed": "fit"}`,
   /// `"diagram": {"flow": ["say/MicButton", "Check it", "Save it"]}`.
   ///
   /// A diagram that is not written as one throws a [FormatException]
@@ -142,7 +245,33 @@ class NarrationAction {
     final m = v is Map ? v.cast<String, Object?>() : const <String, Object?>{};
     switch (k) {
       case ActionKind.go:
+        if (v is Map) {
+          return NarrationAction(
+            k,
+            screen: '${v['screen'] ?? v['to'] ?? ''}',
+            via: v['via'] as String?,
+          );
+        }
         return NarrationAction(k, screen: '$v');
+      case ActionKind.orbit:
+        final o = v is List ? {'items': v} : m;
+        final around = o['around'];
+        final lines = o['lines'];
+        return NarrationAction(
+          k,
+          items: [
+            for (final i in (o['items'] as List?) ?? const <Object?>[])
+              OrbitItem.fromJson(i),
+          ],
+          lines: switch (lines) {
+            false || 'none' => 'none',
+            'solid' => 'solid',
+            _ => 'dashed',
+          },
+          part: partOf(around),
+          box: nums(around),
+          hold: (o['hold'] as num?)?.toDouble(),
+        );
       case ActionKind.scroll:
         final to = v is num ? v : (v is Map ? v['to'] : null);
         return NarrationAction(k, to: to is num ? to.toDouble() : 0);
@@ -192,6 +321,15 @@ class NarrationAction {
         );
       case ActionKind.diagram:
         return NarrationAction(k, options: DiagramSpec.fromJson(v).toOptions());
+      case ActionKind.clip:
+        return NarrationAction(
+          k,
+          options: {
+            if (v is String) 'flow': v,
+            for (final key in clipKeys)
+              if (m[key] != null) key: m[key],
+          },
+        );
       case ActionKind.pill:
         if (v is String) return NarrationAction(k, text: v);
         return NarrationAction(
@@ -204,12 +342,33 @@ class NarrationAction {
               if (m[key] != null) key: m[key],
           },
         );
+      case ActionKind.tip:
+        if (v == false) {
+          return NarrationAction(k, options: const {'off': true});
+        }
+        if (v is String) return NarrationAction(k, text: v);
+        return NarrationAction(
+          k,
+          text: m['text'] is String ? m['text'] as String : null,
+          box: nums(m['at']),
+          part: partOf(m['at']),
+          options: {
+            for (final key in tipKeys)
+              if (m[key] != null) key: m[key],
+          },
+        );
     }
   }
 
   /// This action as a spec writes it, keyed by [kind]'s name.
   Object? toJson() => switch (kind) {
-    ActionKind.go => screen,
+    ActionKind.go => via == null ? screen : {'screen': screen, 'via': via},
+    ActionKind.orbit => {
+      'items': [for (final i in items) i.toJson()],
+      'lines': lines,
+      'around': box ?? part ?? 'phone',
+      'hold': ?hold,
+    },
     ActionKind.scroll => to,
     ActionKind.type =>
       box == null && part == null ? text : {'text': text, 'into': box ?? part},
@@ -223,10 +382,17 @@ class NarrationAction {
     ActionKind.hero =>
       options.keys.every((k) => k == 'scene') ? options['scene'] : options,
     ActionKind.diagram => DiagramSpec.fromOptions(options).toJson(),
+    ActionKind.clip =>
+      options.keys.every((k) => k == 'flow') ? options['flow'] : options,
     ActionKind.pill =>
       box == null && part == null && options.isEmpty
           ? text
           : {'text': text, 'at': ?(box ?? part), ...options},
+    ActionKind.tip when options['off'] == true => false,
+    ActionKind.tip =>
+      box == null && part == null && options.isEmpty
+          ? (text ?? true)
+          : {'text': ?text, 'at': ?(box ?? part), ...options},
     _ => box ?? {...?part, if (press) 'press': true},
   };
 }
@@ -267,6 +433,10 @@ class NarratedLine {
   /// The look this line switches to, if it changes look (mix and match).
   final String? look;
 
+  /// How its words arrive as they are said, one of [lineReveals]; null for
+  /// the reel's.
+  final String? reveal;
+
   /// The anchors, in order.
   final List<Anchor> anchors;
 
@@ -277,6 +447,7 @@ class NarratedLine {
     this.hold = 0,
     this.chapter,
     this.look,
+    this.reveal,
     this.anchors = const [],
   });
 
@@ -297,6 +468,7 @@ class NarratedLine {
       hold: (j['hold'] as num?)?.toDouble() ?? 0,
       chapter: j['chapter'] as String?,
       look: j['look'] as String?,
+      reveal: j['reveal'] as String?,
       anchors: parseAnchors(say, doMap),
     );
   }
@@ -308,6 +480,7 @@ class NarratedLine {
     if (hold != 0) 'hold': hold,
     if (chapter != null) 'chapter': chapter,
     if (look != null) 'look': look,
+    if (reveal != null) 'reveal': reveal,
     if (anchors.any((a) => a.actions.isNotEmpty))
       'do': {
         for (final a in anchors)
@@ -356,6 +529,13 @@ List<Anchor> parseAnchors(String say, Map<String, Object?> doMap) {
             ? {...f, 'style': acts['style']}
             : {'box': f, 'style': acts['style']},
       }..remove('style');
+    }
+    // So does a "via" beside "go".
+    if (acts is Map && acts['via'] != null && acts['go'] is String) {
+      acts = {
+        ...acts,
+        'go': {'screen': acts['go'], 'via': acts['via']},
+      }..remove('via');
     }
     out.add(
       Anchor(label, first, last, [

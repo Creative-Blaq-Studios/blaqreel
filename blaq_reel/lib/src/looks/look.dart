@@ -8,7 +8,10 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../backdrop.dart';
+import '../camera.dart';
 import '../format.dart';
+import '../motion.dart';
+import '../moves/morph.dart';
 import '../packs/brand.dart';
 import '../scene.dart';
 import 'beats.dart';
@@ -32,6 +35,19 @@ Backdrop withLight(Backdrop b, bool light) => Backdrop(
   image: b.image,
   imageDim: b.imageDim,
 );
+
+/// The brand's ink or paper, whichever reads better on [bg]: for the words
+/// on an accent pill or card.
+Color inkOn(Color bg, Brand brand) {
+  double contrast(Color a, Color b) {
+    final x = a.computeLuminance(), y = b.computeLuminance();
+    return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+  }
+
+  return contrast(brand.ink, bg) >= contrast(brand.paper, bg)
+      ? brand.ink
+      : brand.paper;
+}
 
 /// The brand's accent as a flat field the type reads on, and the type's
 /// colour: the brand's ink or its paper, whichever holds 4.5:1 on the
@@ -72,8 +88,12 @@ class LookContext {
   /// The spec's own ground, set over the reel's look; null for none.
   final Backdrop? ground;
 
+  /// The app's name, for a look that stamps its mark on something (a coin);
+  /// null when it is not known.
+  final String? app;
+
   /// A context.
-  const LookContext({required this.format, this.ground});
+  const LookContext({required this.format, this.ground, this.app});
 
   /// Whether the frame is taller than it is wide (9:16, 4:5).
   bool get tall => format.isTall;
@@ -181,6 +201,40 @@ class LookSizes {
   }
 }
 
+/// Where the spoken line sits when a look puts it somewhere other than its
+/// caption move does (Clean Studio's: beside the phone a third of the way
+/// down in wide frames, on a plate at the foot in tall ones; a pill's: under
+/// the phone).
+class LookPlace {
+  /// Where it sits in the frame's safe area; null keeps the caption move's
+  /// own.
+  final Alignment? align;
+
+  /// How far it is moved, as fractions of the frame: from [align] when that
+  /// is given, else from where the caption move puts it.
+  final Offset offset;
+
+  /// How wide it runs, as a fraction of the safe area's width; null keeps
+  /// the layout's.
+  final double? width;
+
+  /// Whether it sits on a plate; null keeps the layout's (a plate in tall
+  /// frames).
+  final bool? plate;
+
+  /// How its rows line up.
+  final TextAlign textAlign;
+
+  /// A place.
+  const LookPlace({
+    this.align,
+    this.offset = Offset.zero,
+    this.width,
+    this.plate,
+    this.textAlign = TextAlign.left,
+  });
+}
+
 /// A look's type: its faces, weight, case, tracking and sizes.
 class LookType {
   /// The display face; null uses the brand's.
@@ -213,6 +267,9 @@ class LookType {
   /// A soft glow behind the type, in this colour; null for none.
   final Color? glow;
 
+  /// Where the spoken line sits, when not where the layout puts it.
+  final LookPlace? place;
+
   /// A look's type.
   const LookType({
     this.display,
@@ -225,6 +282,7 @@ class LookType {
     this.labelWeight = 700,
     this.label = true,
     this.glow,
+    this.place,
   });
 
   /// The spoken line's style at [size] in [color], from [brand]'s faces
@@ -287,6 +345,14 @@ class LookDevice {
   /// How far it sways about that pose, in degrees, and seconds per sway.
   final double sway, period;
 
+  /// Where its centre sits in the frame, as fractions of it (0.5, 0.5 is the
+  /// middle); null keeps the layout's: right of centre in wide frames, high
+  /// in tall ones.
+  final Offset? at;
+
+  /// The shape it passes through when a screen arrives by morph.
+  final MorphForm morph;
+
   /// The screen's corner radius; null is the phone's own (55).
   final double? radius;
 
@@ -312,17 +378,75 @@ class LookDevice {
     this.shadow = 1,
     this.glow,
     this.scale = 1,
+    this.at,
     this.tilt = 0,
     this.turn = 0,
     this.roll = 0,
     this.sway = 0,
     this.period = 9,
+    this.morph = MorphForm.circle,
     this.radius,
     this.bare = false,
     this.fill = false,
     this.fillAlign = 0,
     this.arrive = LookArrival.always,
   });
+}
+
+/// How a lifted part leaves its screen.
+enum LiftStyle {
+  /// It rises toward the camera where it sits.
+  rise,
+
+  /// It flies out of the phone to the spot beside the spoken line, a
+  /// callout for what the line is saying.
+  fly,
+
+  /// It fans out beside the phone, tilted, as one card of a hand.
+  fan,
+}
+
+/// How a one-take camera ([TransitionMove.fly]) lays the screens out and
+/// flies between them: each screen sits one step from the one before, and
+/// the camera travels the steps.
+class LookPath {
+  /// The step from one screen to the next in world units: across, down, and
+  /// away from the camera.
+  final double across, down, depth;
+
+  /// Whether the steps zig and zag about the way through (the first goes one
+  /// side, the next back) instead of running on to one side.
+  final bool wind;
+
+  /// How many screens ahead stay in sight, dim and soft in the distance.
+  final double ahead;
+
+  /// How long a flight takes, in seconds, and how much of it comes before
+  /// the next screen is due (0 to 1).
+  final double flight, lead;
+
+  /// How far the camera banks into a turn, in degrees, how much it surges
+  /// in (as a fraction of zoom), and how much the screens blur at the
+  /// height of a flight, as a sigma.
+  final double bank, surge, speedBlur;
+
+  /// A path.
+  const LookPath({
+    this.across = 90,
+    this.down = 0,
+    this.depth = 620,
+    this.wind = true,
+    this.ahead = 2,
+    this.flight = 1.2,
+    this.lead = 0.3,
+    this.bank = 2,
+    this.surge = 0.06,
+    this.speedBlur = 2.5,
+  });
+
+  /// A straight way through, the screens one behind the other and a little
+  /// to alternate sides.
+  static const corridor = LookPath();
 }
 
 /// The camera's habits: how it drifts, how far it closes in on an action,
@@ -341,9 +465,33 @@ class LookCamera {
   /// How dark the rest goes under a focus, 0 to 1.
   final double dim;
 
+  /// The colour the rest of the screen goes under a focus, a lift or a tip's
+  /// spotlight; null is the look's ink (a pale wash in a dark look).
+  final Color? scrim;
+
   /// Depth blur: how soft things go outside the sharp band (0 none), and
   /// the band's half-depth. A close look's screen softens under a lift.
   final double aperture, depth;
+
+  /// Depth of field over the whole frame, worked as it is drawn: the part
+  /// of the screen near its focus sharp and the rest soft (null for none).
+  /// See [Lens].
+  final Lens? lens;
+
+  /// Where the camera is over the reel, as it glides across the phone: from
+  /// and to, away from where the phone sits, in fractions of the stage's
+  /// shorter side. A close camera that never rests.
+  final Offset skimFrom, skimTo;
+
+  /// How screens are laid out and flown between by [TransitionMove.fly].
+  final LookPath path;
+
+  /// How a lifted part leaves its screen.
+  final LiftStyle lift;
+
+  /// The colour of a lifted part's glowing edge, a slab of light under it
+  /// as it turns; null for none.
+  final Color? liftEdge;
 
   /// How far a focus or lift pulls its part toward the middle, 0 to 1 (1
   /// centres it, even with no zoom); null pulls by the zoom, as Clean Studio
@@ -370,12 +518,114 @@ class LookCamera {
     this.liftZoom = 1.28,
     this.liftHeight = 60,
     this.dim = 0.26,
+    this.scrim,
     this.aperture = 0,
     this.depth = 0,
+    this.lens,
+    this.skimFrom = Offset.zero,
+    this.skimTo = Offset.zero,
+    this.path = LookPath.corridor,
+    this.lift = LiftStyle.rise,
+    this.liftEdge,
     this.pull,
     this.rest = Offset.zero,
     this.distance,
     this.kick = 0,
+  });
+}
+
+/// A grid of phones around the reel's own, showing the reel's screens: the
+/// camera starts pulled back on it when the look comes in, and pulls back
+/// to it again as each chapter starts, then closes in on the phone.
+class LookGrid {
+  /// Phones across and down, the reel's own in the middle (odd numbers
+  /// keep it there).
+  final int columns, rows;
+
+  /// The space between phones, as a part of a phone's width.
+  final double gap;
+
+  /// How far the camera pulls back: its zoom against the frame's.
+  final double zoom;
+
+  /// How long it holds pulled back, and how long each way takes, in
+  /// seconds.
+  final double hold, travel;
+
+  /// How dark the other phones' screens are, 0 to 1.
+  final double dim;
+
+  /// A grid.
+  const LookGrid({
+    this.columns = 5,
+    this.rows = 3,
+    this.gap = 0.16,
+    this.zoom = 0.4,
+    this.hold = 0.5,
+    this.travel = 0.9,
+    this.dim = 0.3,
+  });
+}
+
+/// A control a line names: an anchor whose words make something happen on
+/// the screen (a tap, a focus, a lift, typing, a tip), as a look's props
+/// see it.
+class ScriptControl {
+  /// The anchor's words, as written between the brackets.
+  final String label;
+
+  /// When they are said, on the reel's clock.
+  final double s, e;
+
+  /// A control.
+  const ScriptControl(this.label, this.s, this.e);
+}
+
+/// One line of a narrated script as a look's props see it: when it is on
+/// screen, what it says, the step it belongs to and the controls it names.
+/// Every time is in seconds on the reel's clock.
+class ScriptLine {
+  /// Its place in the script.
+  final int i;
+
+  /// When it comes on screen and when the next takes its place.
+  final double s, e;
+
+  /// When its first word is said.
+  final double said;
+
+  /// What it says, without brackets.
+  final String text;
+
+  /// The number of the chapter it belongs to, from 1; 0 for the lines
+  /// before the first chapter.
+  final int step;
+
+  /// That chapter's name; null when there is none.
+  final String? chapter;
+
+  /// Whether a chapter starts with this line.
+  final bool opens;
+
+  /// The controls it names, in the order they are said.
+  final List<ScriptControl> controls;
+
+  /// When its first tap or typing begins (a fingertip shows 0.45 s before
+  /// it); null when it has none.
+  final double? tap;
+
+  /// A line.
+  const ScriptLine({
+    required this.i,
+    required this.s,
+    required this.e,
+    required this.said,
+    required this.text,
+    this.step = 0,
+    this.chapter,
+    this.opens = false,
+    this.controls = const [],
+    this.tap,
   });
 }
 
@@ -393,6 +643,38 @@ class LookFrame {
   /// Where the phone is in the frame, at rest.
   final Rect phone;
 
+  /// Where the camera is: how it turns and leans, its zoom, and where it has
+  /// panned. [project] uses it to put a point in the world on the frame.
+  final CameraPose pose;
+
+  /// How far along its path a one-take camera is, in screens: 0 at the
+  /// first, 1 once it has flown to the second. 0 without a flight.
+  final double travel;
+
+  /// How fast it is flying, in screens a second (0 at rest).
+  final double speed;
+
+  /// When each chapter starts, in seconds on the reel's clock: for props
+  /// that change as the story turns.
+  final List<double> chapters;
+
+  /// Where the middle of the lens's sharp zone is in the frame, in stage
+  /// units; null when the look has no lens.
+  final Offset? lensAt;
+
+  /// The script's lines, for props that draw what is said (a step card, a
+  /// title card): empty when the reel has none.
+  final List<ScriptLine> lines;
+
+  /// The spoken line on screen, as said (no brackets); empty between lines.
+  final String line;
+
+  /// Its anchors' words, in order: what a prop may echo.
+  final List<String> anchors;
+
+  /// When [line] came on screen, in seconds on the reel's clock.
+  final double lineStart;
+
   /// The moments of the reel: chapters, cuts, lines, words and anchors, for
   /// props that move with the script.
   final LookBeats beats;
@@ -408,9 +690,90 @@ class LookFrame {
     required this.t,
     required this.strength,
     required this.phone,
+    this.pose = const CameraPose(),
+    this.travel = 0,
+    this.speed = 0,
+    this.chapters = const [],
+    this.lensAt,
+    this.lines = const [],
+    this.line = '',
+    this.anchors = const [],
+    this.lineStart = 0,
     this.beats = LookBeats.none,
     this.lineBoxes = const [],
   });
+
+  /// Which chapter [t] is in, counting from 0 (0 before the first starts).
+  int get chapter {
+    var n = 0;
+    for (var i = 0; i < chapters.length; i++) {
+      if (t >= chapters[i] - 1e-6) n = i;
+    }
+    return n;
+  }
+
+  /// The matrix that draws a flat box of [size] lying in the world through
+  /// the camera: its middle [across] and [down] from the phone's centre (in
+  /// the screen's own units, where the phone is 393 wide) and [toward] the
+  /// camera, turned by [tilt], [turn] and [roll] degrees about its middle.
+  /// Paint it from 0, 0 to [size] after `canvas.transform(m.storage)`; it
+  /// lies as the screen does, so a panel behind the phone turns with it.
+  Matrix4 plane(
+    Size size, {
+    double across = 0,
+    double down = 0,
+    double toward = 0,
+    double tilt = 0,
+    double turn = 0,
+    double roll = 0,
+    required Size stage,
+  }) => Camera(const []).project(
+    pose: pose,
+    stage: stage,
+    size: size,
+    position: Offset(across, down),
+    motion: MotionPose(z: toward, tilt: tilt, turn: turn, roll: roll),
+  );
+
+  /// A point in the world, [across] and [down] from the phone's centre and
+  /// [toward] the camera, as the camera sees it on a frame of [stage]: where
+  /// it lands, and how large things there are drawn against the phone at
+  /// rest (above 1 is nearer than the screen, below 1 further).
+  (Offset, double) project(
+    double across,
+    double down, {
+    double toward = 0,
+    required Size stage,
+  }) {
+    final m = Camera(const []).project(
+      pose: pose,
+      stage: stage,
+      size: Size.zero,
+      position: Offset(across, down),
+      motion: MotionPose(z: toward),
+    );
+    final at = MatrixUtils.transformPoint(m, Offset.zero);
+    // The scale at that depth: the length of a unit step across.
+    final next = MatrixUtils.transformPoint(
+      m.clone()..multiply(Matrix4.translationValues(1, 0, 0)),
+      Offset.zero,
+    );
+    return (at, (next - at).distance / math.max(pose.zoom, 1e-6));
+  }
+
+  /// The script line on screen at [t]: the last whose turn has come, so
+  /// before the first and after the last it is the nearest; null when [lines]
+  /// is empty.
+  ScriptLine? get current {
+    ScriptLine? at;
+    for (final l in lines) {
+      if (l.s <= t + 1e-6) at = l;
+    }
+    return at ?? (lines.isEmpty ? null : lines.first);
+  }
+
+  /// How many chapters the script has.
+  int get steps => lines.fold(0, (n, l) => math.max(n, l.step));
 }
 
 /// Paints a look's props onto the whole frame.
@@ -473,6 +836,10 @@ class LookEndCard {
   /// Drawn over the top of each screen.
   final Widget? statusBar;
 
+  /// How far up the logo and line move to make room for a button under
+  /// them, as a fraction of the frame's height (0 without one).
+  final double lift;
+
   /// The card's own scene as another look (Glass Layers) would draw it,
   /// for looks that use that card.
   final Scene Function() glass;
@@ -492,7 +859,33 @@ class LookEndCard {
     this.logoScale = 1,
     this.logoOffset = Offset.zero,
     this.statusBar,
+    this.lift = 0,
   });
+
+  /// The offset that puts words aligned [Alignment.topCenter] [gap] (a
+  /// part of the frame's height) under [box] (in the frame's units),
+  /// centred on the frame rather than on its safe area.
+  Offset under(Rect box, {double gap = 0.03}) {
+    final stage = format.logical, safe = format.safe;
+    return Offset(
+      0.5 - (safe.left + (1 - safe.left - safe.right) / 2),
+      box.bottom / stage.height + gap - safe.top,
+    );
+  }
+
+  /// Where the logo sits in the frame, its centre [y] (a part of the
+  /// frame's height) from the middle, moved by [logoOffset].
+  Rect logoBox(double y) {
+    final stage = format.logical;
+    return Rect.fromCenter(
+      center: Offset(
+        stage.width * (0.5 + logoOffset.dx),
+        stage.height * (0.5 + logoOffset.dy + y),
+      ),
+      width: logoSize.width * logoScale,
+      height: logoSize.height * logoScale,
+    );
+  }
 }
 
 /// Draws a look's end card as a scene. The plan's chime plays as it comes,
@@ -531,6 +924,14 @@ class Look {
   /// Its end card.
   final LookEnd end;
 
+  /// Its colours under its end card, when they differ from [tokens]: a
+  /// dark look that ends on white. The ground hands over to them as the
+  /// card comes.
+  final LookTokens? endTokens;
+
+  /// A grid of phones around the reel's own; null for none.
+  final LookGrid? grid;
+
   /// A look; its [moves] are its entry's unless given.
   Look({
     required this.info,
@@ -541,6 +942,8 @@ class Look {
     LookMoves? moves,
     this.props = LookProps.none,
     this.end = glassEndCard,
+    this.endTokens,
+    this.grid,
   }) : moves = moves ?? info.moves;
 
   /// Its id.
@@ -548,6 +951,22 @@ class Look {
 
   /// Whether its type is dark on a light ground.
   bool get light => tokens.light;
+
+  /// This look as its end card wears it: on its [endTokens], when it has
+  /// them.
+  Look get ending => endTokens == null
+      ? this
+      : Look(
+          info: info,
+          tokens: endTokens!,
+          type: type,
+          device: device,
+          camera: camera,
+          moves: moves,
+          props: props,
+          end: end,
+          grid: grid,
+        );
 
   /// This look with some parts changed.
   Look copyWith({
@@ -558,6 +977,8 @@ class Look {
     LookMoves? moves,
     LookProps? props,
     LookEnd? end,
+    LookTokens? endTokens,
+    LookGrid? grid,
   }) => Look(
     info: info,
     tokens: tokens ?? this.tokens,
@@ -567,6 +988,29 @@ class Look {
     moves: moves ?? this.moves,
     props: props ?? this.props,
     end: end ?? this.end,
+    endTokens: endTokens ?? this.endTokens,
+    grid: grid ?? this.grid,
+  );
+
+  /// This look with [device], [grid], [tokens], [props] or [endTokens]
+  /// replaced, a null [grid] or [endTokens] included.
+  Look _parts({
+    LookDevice? device,
+    LookGrid? grid,
+    LookTokens? tokens,
+    LookProps? props,
+    LookTokens? endTokens,
+  }) => Look(
+    info: info,
+    tokens: tokens ?? this.tokens,
+    type: type,
+    device: device ?? this.device,
+    camera: camera,
+    moves: moves,
+    props: props ?? this.props,
+    end: end,
+    endTokens: tokens != null ? endTokens : this.endTokens,
+    grid: device != null ? grid : this.grid,
   );
 
   /// This look with [slot] (one of `lookSlots`) taken from [from].
@@ -577,23 +1021,31 @@ class Look {
       RevealMove? reveal,
       TransitionMove? transition,
       CaptionMove? captions,
+      bool? tips,
     }) => LookMoves(
       hand: hand ?? moves.hand,
       focus: focus ?? moves.focus,
       reveal: reveal ?? moves.reveal,
       transition: transition ?? moves.transition,
       captions: captions ?? moves.captions,
+      tips: tips ?? moves.tips,
     );
     return switch (slot) {
       'camera' => copyWith(camera: from.camera),
       'reveal' => copyWith(moves: moved(reveal: from.moves.reveal)),
       'transition' => copyWith(moves: moved(transition: from.moves.transition)),
       'focus' => copyWith(moves: moved(focus: from.moves.focus)),
-      'hand' => copyWith(moves: moved(hand: from.moves.hand)),
+      'hand' => copyWith(
+        moves: moved(hand: from.moves.hand, tips: from.moves.tips),
+      ),
       'captions' => copyWith(moves: moved(captions: from.moves.captions)),
-      'ground' => copyWith(tokens: from.tokens, props: from.props),
+      'ground' => _parts(
+        tokens: from.tokens,
+        props: from.props,
+        endTokens: from.endTokens,
+      ),
       'type' => copyWith(type: from.type),
-      'device' => copyWith(device: from.device),
+      'device' => _parts(device: from.device, grid: from.grid),
       _ => throw ArgumentError.value(slot, 'slot', 'not one of $lookSlots'),
     };
   }

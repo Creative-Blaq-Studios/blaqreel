@@ -13,6 +13,7 @@ import '../looks/catalogue.dart';
 import '../looks/mix.dart';
 import '../beats/plan_beats.dart';
 import '../moves/diagram_spec.dart';
+import '../clips/fit.dart';
 import 'model.dart';
 
 /// How far an action leads its word, in seconds: viewers notice a sound
@@ -64,6 +65,14 @@ const countMin = 0.8;
 /// How long a pill stays past the end of its line, when no `hold` is given.
 const pillHold = 0.6;
 
+/// How early a tip arrives before its anchor's word: with the fingertip,
+/// which first shows 0.45 s before it presses.
+const tipLead = 0.45;
+
+/// How long a tip stays past the end of its line, when no `hold` is given
+/// and no later tip in the line takes its place.
+const tipHold = 0.5;
+
 /// How long a hero clip is taken to run before its length is known: a
 /// preset's default.
 const heroLength = 4.0;
@@ -92,6 +101,29 @@ String formatFigure(
   final frac = dot < 0 ? '' : '$point${fixed.substring(dot + 1)}';
   return '$sign$prefix$buf$frac$suffix';
 }
+
+/// How long a `go` by morph takes: the phone shrinks into a shape and
+/// opens out again as the next screen.
+const morphLength = 0.7;
+
+/// How long the phone takes to fold into the end card's logo, for an
+/// `"end": {"morph": true}`.
+const endMorphLength = 0.75;
+
+/// How far into that fold the end card's own clock starts (its logo, line
+/// and address come that much later than without the morph).
+const endMorphCard = 0.33;
+
+/// When an end card's button (`end.cta`) rises in, and when it is pressed,
+/// on the card's own clock.
+const ctaRise = 2.0, ctaPress = 3.1;
+
+/// The shortest an end card with a button is on screen: long enough for
+/// the press to land and settle.
+const endCardCta = 4.4;
+
+/// How long an orbit holds past the end of its line.
+const orbitHold = 0.8;
 
 double _r(double x) => (x * 1000).roundToDouble() / 1000;
 
@@ -286,6 +318,20 @@ String _move(LookPick pick, String slot) {
   return moves[slot]!;
 }
 
+/// Whether taps are named by tooltips: the spec's `tips` when it says,
+/// else whether the look [pick]'s hand comes from does.
+bool _tipsOn(Map<String, Object?> spec, LookPick pick) {
+  final t = spec['tips'];
+  if (t is bool) return t;
+  return (lookInfo(pick.of('hand')) ?? lookInfo(defaultLook)!).moves.tips;
+}
+
+/// [label] as a tooltip says it: capitalised, without a trailing comma.
+String _tipText(String label) {
+  final s = label.trim().replaceAll(RegExp(r'[,;:]+$'), '');
+  return s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+}
+
 String _title(String id) => id.isEmpty
     ? id
     : id[0].toUpperCase() + id.substring(1).replaceAll('-', ' ');
@@ -313,8 +359,20 @@ String _title(String id) => id.isEmpty
 /// (when it lands, at least [countMin] after it starts) and its `from`,
 /// `to`, `prefix`, `suffix`, `decimals`, `group` and `point`; a `pill`
 /// carries `e`, `text`, `at` or `part`, `tick`, `glow` and `place`, and
-/// sounds a `pop`. `pointer` says what taps: `finger`, `cursor` (`"hand":
-/// "cursor"`) or `hand` (a picture).
+/// sounds a `pop`; a `tip` carries `text` (the anchor's words unless it
+/// gives its own), `at` or `part` (its tap's, focus's or lift's unless it
+/// names one), `place`, `hold` when given, `e`, and `implicit` when a look's
+/// tips (or the spec's `tips`) added it, arriving [tipLead] before its tap.
+/// `pointer` says what taps: `finger`, `cursor` (`"hand": "cursor"`) or `hand`
+/// (a picture).
+///
+/// Each line carries `reveal`, how its words arrive (the line's, else the
+/// spec's `reveal`, else the look in force's). A `go` and the scene it
+/// brings carry `via`, how it arrives (the go's own, else the transition of
+/// the look in force at its line), when that is not the push; an `orbit`
+/// action carries its `items`, `lines`, `around` and `e`. With an end card, `end` says when it comes (`s`),
+/// when its own clock starts (`card`: later by [endMorphCard] when it
+/// arrives by morph), and its button: `cta`, `{text, url, at, press}`.
 ///
 /// The beats: given the music's beats in the spec (`beatGrid`, see
 /// `withBeatGrid`) and a spec that asks for them (`beats`, `music.endOnBeat`,
@@ -332,6 +390,13 @@ String _title(String id) => id.isEmpty
 /// (see [diagramPlan]), and `e`, when it has gone (before the next diagram
 /// and the end card); it sounds a `pop` as it comes, and a collapse a
 /// `whoosh` as it merges.
+/// A `clip` action (a recording of the real app, played in the phone)
+/// carries its `flow` or `file`, `fit` (`screen` or `frame`), `from` and
+/// `to` (seconds into the clip), `speed` (the rate it plays at: `"speed":
+/// "fit"` fills the rest of its line, within 0.75–1.5×, with a `note` when
+/// that is not enough), `e` (when it stops: its played length, or with
+/// `hold` the next screen change, and never past it), and once recorded
+/// its `frames` and `fps`. Before then it is timed as [clipLength] seconds.
 Map<String, Object?> narrationPlan(
   Map<String, Object?> spec,
   Timing? timing, {
@@ -376,6 +441,7 @@ Map<String, Object?> narrationPlan(
       'hold': line.hold,
       'chapter': line.chapter,
       if (line.look != null) 'look': line.look,
+      'reveal': revealOf(line, spec, look: _move(mix.lines[l], 'reveal')),
       'words': [
         for (final w in t.line(l))
           {
@@ -483,8 +549,50 @@ Map<String, Object?> narrationPlan(
                 ],
               ),
             });
+          case ActionKind.clip:
+            final c = x.options;
+            final full = (c['length'] as num?)?.toDouble() ?? clipLength;
+            final from = ((c['from'] as num?)?.toDouble() ?? 0)
+                .clamp(0.0, full)
+                .toDouble();
+            final to = ((c['to'] as num?)?.toDouble() ?? full)
+                .clamp(from, full)
+                .toDouble();
+            final fit = clipSpeed(
+              c['speed'],
+              length: to - from,
+              span: spans[l].e - when,
+            );
+            actions.add({
+              ...base,
+              if (c['flow'] != null) 'flow': '${c['flow']}',
+              if (c['file'] != null) 'file': '${c['file']}',
+              'fit': c['fit'] == 'frame' ? 'frame' : 'screen',
+              'from': _r(from),
+              'to': _r(to),
+              'speed': fit.speed,
+              'e': _r(when + (to - from) / fit.speed),
+              if (c['hold'] == true) 'hold': true,
+              if (c['frames'] != null) 'frames': c['frames'],
+              if (c['fps'] != null) 'fps': c['fps'],
+              'note': ?fit.note,
+            });
           case ActionKind.go:
-            actions.add({...base, 'screen': x.screen});
+            actions.add({
+              ...base,
+              'screen': x.screen,
+              if (x.via != null) 'via': x.via,
+            });
+          case ActionKind.orbit:
+            actions.add({
+              ...base,
+              'items': [
+                for (final i in x.items) {'text': i.text, 'icon': i.icon},
+              ],
+              'lines': x.lines,
+              'around': x.box ?? x.part ?? 'phone',
+              if (x.hold != null) 'hold': x.hold,
+            });
           case ActionKind.type:
             final spoken = [
               for (final w in t.line(l))
@@ -502,6 +610,59 @@ Map<String, Object?> narrationPlan(
             });
           case ActionKind.scroll:
             actions.add({...base, 'to': x.to});
+          case ActionKind.tip:
+            break;
+        }
+      }
+      // A tip names a control in the anchor's own words, over its tap (or
+      // its focus, lift or typing) unless it says where. A look whose taps
+      // are named (or a spec's `tips`) adds one to every tap that has none;
+      // `"tip": false` keeps it off.
+      final own = a.actions.where((x) => x.kind == ActionKind.tip).firstOrNull;
+      final wanted = own != null
+          ? own.options['off'] != true
+          : tapped && _tipsOn(spec, mix.lines[l]);
+      if (wanted) {
+        NarrationAction? from =
+            own != null && (own.box != null || own.part != null) ? own : null;
+        for (final kind in const [
+          ActionKind.tap,
+          ActionKind.focus,
+          ActionKind.lift,
+          ActionKind.type,
+          ActionKind.count,
+          ActionKind.pill,
+        ]) {
+          if (from != null) break;
+          for (final x in a.actions) {
+            if (x.kind == kind && (x.box != null || x.part != null)) {
+              from = x;
+              break;
+            }
+          }
+        }
+        final text = own?.text ?? _tipText(a.label);
+        final hold = own?.options['hold'];
+        if (text.isNotEmpty) {
+          actions.add({
+            't': _r(
+              math.min(
+                at,
+                math.max(math.max(o, spans[l].s - lineLead), at - tipLead),
+              ),
+            ),
+            'kind': 'tip',
+            'line': l,
+            'anchor': a.label,
+            'text': text,
+            if (from?.box != null) 'at': from!.box,
+            if (from?.part != null) 'part': {...from!.part!}..remove('press'),
+            'place': '${own?.options['place'] ?? 'auto'}',
+            if (hold is num) 'hold': hold.toDouble(),
+            if (own == null) 'implicit': true,
+            // The tap, press or word it is for: the screen it belongs on.
+            'for': _r(at),
+          });
         }
       }
     }
@@ -570,10 +731,39 @@ Map<String, Object?> narrationPlan(
       return c != 0 ? c : order[x]!.compareTo(order[y]!);
     });
   }
-  final cuts = <({double s, String screen})>[
-    (s: o, screen: lines.first.screen),
+  // A look that morphs between screens folds into its end card too, unless
+  // the card says `"morph": false`.
+  final endMorph =
+      hasEndCard &&
+      (endRaw['morph'] is bool
+          ? endRaw['morph'] == true
+          : _move(
+                  mix.lines.isEmpty ? mix.reel : mix.lines.last,
+                  'transition',
+                ) ==
+                'morph');
+  final cta = hasEndCard ? ctaOf(endRaw.cast<String, Object?>()) : null;
+  // The end card's own clock starts this long after it is cut to, and it
+  // holds at least this long from there.
+  final cardDelay = endMorph ? endMorphCard : 0.0;
+  final cuts = <({double s, String screen, String? via})>[
+    (s: o, screen: lines.first.screen, via: null),
   ];
   final sfx = <Map<String, Object?>>[];
+  void endSounds(double at) {
+    final beat = beats?.cutMove(_r(at));
+    if (endMorph) {
+      sfx
+        ..add({'t': _r(at), 'sound': 'whoosh', 'beat': ?beat})
+        ..add({'t': _r(at + endMorphLength), 'sound': 'chime'});
+    } else {
+      sfx.add({'t': _r(at), 'sound': 'chime', 'beat': ?beat});
+    }
+    if (cta != null) {
+      sfx.add({'t': _r(at + cardDelay + ctaPress), 'sound': 'tap'});
+    }
+  }
+
   for (final a in actions) {
     if (a['kind'] == 'tap') sfx.add({'t': a['t'], 'sound': 'tap'});
     if (a['kind'] == 'pill') sfx.add({'t': a['t'], 'sound': 'pop'});
@@ -585,22 +775,43 @@ Map<String, Object?> narrationPlan(
     final to = '${a['screen']}';
     if (cuts.last.screen == 'end' || to == cuts.last.screen) continue;
     final at = math.max(tOf(a), cuts.last.s + 0.01);
-    cuts.add((s: at, screen: to));
-    sfx.add({
-      't': _r(at),
-      'sound': to == 'end' ? 'chime' : 'whoosh',
-      'beat': ?beats?.cutMove(_r(at)),
-    });
+    String? via;
+    if (to == 'end') {
+      via = endMorph ? 'morph' : null;
+    } else {
+      final move = viaOf(
+        a['via'],
+        look: _move(mix.lines[a['line']! as int], 'transition'),
+      );
+      via = move == 'push' ? null : move;
+      if (via == null) {
+        a.remove('via');
+      } else {
+        a['via'] = via;
+      }
+    }
+    cuts.add((s: at, screen: to, via: via));
+    if (to == 'end') {
+      endSounds(at);
+    } else {
+      sfx.add({
+        't': _r(at),
+        'sound': 'whoosh',
+        'beat': ?beats?.cutMove(_r(at)),
+      });
+    }
   }
   double length;
   if (cuts.last.screen == 'end') {
-    length = math.max(voiceEnd, cuts.last.s + endCardMin);
+    final hold = math.max(endCardMin, cta == null ? 0.0 : endCardCta);
+    length = math.max(voiceEnd, cuts.last.s + cardDelay + hold);
   } else if (hasEndCard) {
     final held = lastWord + lines.last.hold;
     final at = beats?.end(held + 0.4, after: held + 0.2) ?? held + 0.4;
-    cuts.add((s: at, screen: 'end'));
-    sfx.add({'t': _r(at), 'sound': 'chime', 'beat': ?beats?.cutMove(_r(at))});
-    length = at + endCardAfter;
+    cuts.add((s: at, screen: 'end', via: endMorph ? 'morph' : null));
+    endSounds(at);
+    final hold = math.max(endCardAfter, cta == null ? 0.0 : endCardCta);
+    length = at + cardDelay + hold;
   } else {
     length = voiceEnd;
   }
@@ -614,6 +825,7 @@ Map<String, Object?> narrationPlan(
         'label':
             labels[cuts[i].screen] ??
             (cuts[i].screen == 'end' ? 'End card' : _title(cuts[i].screen)),
+        if (cuts[i].via != null) 'via': cuts[i].via,
         'beat': ?beats?.cutMove(_r(cuts[i].s)),
       },
   ];
@@ -648,13 +860,69 @@ Map<String, Object?> narrationPlan(
     drawn[i]['e'] = _r(math.max(at + 0.8, math.min(e, cardAt - diagramLeave)));
   }
 
+  // A tip arrives with its tap's finger, but never before the screen its
+  // anchor is on, and stays until the next tip in its line arrives, else
+  // until the line ends.
+  var tipped = false;
+  for (final a in actions) {
+    if (a['kind'] != 'tip') continue;
+    tipped = true;
+    final forT = (a['for']! as num).toDouble();
+    var screenAt = o;
+    for (final c in cuts) {
+      if (c.s <= forT + 0.01) screenAt = c.s;
+    }
+    a['t'] = _r(math.min(forT, math.max(tOf(a), screenAt + 0.05)));
+    a.remove('for');
+  }
+  if (tipped) {
+    final was = {for (final (i, a) in actions.indexed) a: i};
+    actions.sort((x, y) {
+      final c = tOf(x).compareTo(tOf(y));
+      return c != 0 ? c : was[x]!.compareTo(was[y]!);
+    });
+    for (final a in actions) {
+      if (a['kind'] != 'tip') continue;
+      final at = tOf(a), l = a['line']! as int;
+      final hold = a['hold'] as double?;
+      Map<String, Object?>? next;
+      for (final b in actions) {
+        if (b['kind'] == 'tip' && b['line'] == l && tOf(b) > at + 0.01) {
+          next = b;
+          break;
+        }
+      }
+      final e = hold != null
+          ? at + hold
+          : next != null
+          ? tOf(next)
+          : spans[l].e + tipHold;
+      a['e'] = _r(math.max(at + 0.6, math.min(e, nextCut(at))));
+    }
+  }
+
+  // A clip plays in its screen: it stops as the screen changes, and with
+  // `hold` keeps its last frame until then.
+  for (final a in actions) {
+    if (a['kind'] != 'clip') continue;
+    final at = tOf(a), cut = nextCut(at);
+    final e = a['hold'] == true ? cut : math.min(tOf({'t': a['e']}), cut);
+    a['e'] = _r(math.max(at + 0.1, e));
+  }
+
   for (var i = 0; i < actions.length; i++) {
     final a = actions[i];
     final kind = a['kind'];
-    if (kind != 'focus' && kind != 'lift') continue;
+    if (kind != 'focus' && kind != 'lift' && kind != 'orbit') continue;
     final l = a['line']! as int;
     final at = tOf(a);
     double e;
+    if (kind == 'orbit') {
+      final hold = a['hold'];
+      e = hold is num ? at + hold : spans[l].e + orbitHold;
+      a['e'] = _r(math.max(at + 1.0, math.min(e, nextCut(at))));
+      continue;
+    }
     if (kind == 'focus') {
       Map<String, Object?>? next;
       for (var k = i + 1; k < actions.length; k++) {
@@ -799,6 +1067,56 @@ Map<String, Object?> narrationPlan(
     ],
     'sfx': sfx,
     'chapters': chapters,
+    if (hasEndCard)
+      'end': {
+        's': _r(endStart),
+        'card': _r(endStart + cardDelay),
+        'morph': endMorph,
+        if (cta != null)
+          'cta': {
+            'text': cta.text,
+            if (cta.url != null) 'url': cta.url,
+            'at': _r(endStart + cardDelay + ctaRise),
+            'press': _r(endStart + cardDelay + ctaPress),
+          },
+      },
     'beats': ?beats?.report(),
   };
+}
+
+/// How [line]'s words arrive: its own `reveal`, else [spec]'s, else
+/// [look]'s (the look in force, borrows included); a value not in
+/// [lineReveals] is passed over.
+String revealOf(
+  NarratedLine line,
+  Map<String, Object?> spec, {
+  String look = 'spoken',
+}) {
+  for (final r in [line.reveal, spec['reveal']]) {
+    if (lineReveals.contains(r)) return r! as String;
+  }
+  return lineReveals.contains(look) ? look : 'spoken';
+}
+
+/// How a screen arrives by a `go`: the go's own [via] when it is one of
+/// [screenTransitions], else [look]'s transition (the look in force at the
+/// go's line, borrows included).
+String viaOf(Object? via, {String look = 'push'}) {
+  if (screenTransitions.contains(via)) return via! as String;
+  return screenTransitions.contains(look) ? look : 'push';
+}
+
+/// The button an end card asks for: `"cta": "Get the app"`, or
+/// `"cta": {"text": "Get the app", "url": "example.com"}`; null for none.
+({String text, String? url})? ctaOf(Map<String, Object?> end) {
+  final c = end['cta'];
+  if (c is String && c.trim().isNotEmpty) return (text: c.trim(), url: null);
+  if (c is Map && '${c['text'] ?? ''}'.trim().isNotEmpty) {
+    final url = c['url'];
+    return (
+      text: '${c['text']}'.trim(),
+      url: url is String && url.trim().isNotEmpty ? url.trim() : null,
+    );
+  }
+  return null;
 }
