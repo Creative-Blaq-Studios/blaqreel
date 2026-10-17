@@ -72,6 +72,10 @@ enum CaptionMove {
 
   /// A few words at a time, large, each run on a card of its own.
   cards,
+
+  /// Large over the foot of the frame, on no plate: the look paints its own
+  /// scrim under the words, because the screen fills the frame behind them.
+  over,
 }
 
 /// The moves a look makes unless a spec says otherwise: `borrow` takes one
@@ -327,6 +331,96 @@ const lookCatalogue = <LookInfo>[
     ),
   ),
   LookInfo(
+    id: 'bleed',
+    name: 'Full-bleed UI',
+    about:
+        'The screen fills the frame and cuts hard from one to the next, '
+        'the camera kicking in on each cut; one big phrase over the foot on '
+        'a dark scrim.',
+    suits: ['vertical', 'portrait', 'wide'],
+    preview: LookPreview(
+      ground: 'linear-gradient(#2A2B30,#0B0B0C)',
+      ink: '#FFFFFF',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'zoom',
+    ),
+    moves: LookMoves(
+      focus: FocusMove.brackets,
+      transition: TransitionMove.cut,
+      captions: CaptionMove.over,
+    ),
+  ),
+  LookInfo(
+    id: 'saas',
+    name: 'SaaS Motion',
+    about:
+        'An airy gradient, frosted panels floating in slight 3D, a pointer '
+        'doing the work, words rising into place, one long glide of a '
+        'camera; room for chips to orbit and a button on the end card.',
+    suits: ['wide', 'square', 'vertical'],
+    preview: LookPreview(
+      ground: 'linear-gradient(135deg,#E9EDFF,#F7F3FF 55%,#FFEFE6)',
+      ink: '#17181A',
+      accent: '#FFD97A',
+      move: 'drift',
+    ),
+    moves: LookMoves(
+      hand: HandMove.cursor,
+      focus: FocusMove.brackets,
+      reveal: RevealMove.mask,
+    ),
+  ),
+  LookInfo(
+    id: 'violet',
+    name: 'Violet Glow',
+    about:
+        'Dark violet with a low glow, each line typed behind a caret, '
+        'glowing type and pills, screens passing through a star, and a '
+        'switch to white for the end card.',
+    suits: ['vertical', 'wide'],
+    preview: LookPreview(
+      ground: 'radial-gradient(ellipse at 50% 100%,#4A2A8A,#150C2A 62%)',
+      ink: '#F5F1FF',
+      accent: '#C4B5FD',
+      dark: true,
+      move: 'type',
+    ),
+    moves: LookMoves(reveal: RevealMove.type, transition: TransitionMove.morph),
+  ),
+  LookInfo(
+    id: 'blocks',
+    name: 'Colour Blocks',
+    about:
+        'Bold flat colour, a new one to each chapter, with blobs that melt '
+        'slowly, phone-shaped blocks behind the phone and the line in heavy '
+        'condensed capitals. Made for mobile apps.',
+    suits: ['vertical', 'portrait', 'wide'],
+    preview: LookPreview(
+      ground: '#FFD97A',
+      ink: '#17181A',
+      accent: '#17181A',
+      move: 'sweep',
+    ),
+  ),
+  LookInfo(
+    id: 'wall',
+    name: 'Type Wall',
+    about:
+        'Walls of the line\'s key words repeated in giant type, the line in '
+        'capitals rising through masks, screens cutting, the camera pulling '
+        'back on a grid of the app\'s phones at each chapter.',
+    suits: ['vertical', 'square', 'wide'],
+    preview: LookPreview(
+      ground: '#111214',
+      ink: '#F5ECD9',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'sweep',
+    ),
+    moves: LookMoves(reveal: RevealMove.mask, transition: TransitionMove.cut),
+  ),
+  LookInfo(
     id: 'spot',
     name: 'Spotlight Guide',
     about:
@@ -340,6 +434,21 @@ const lookCatalogue = <LookInfo>[
       dark: true,
     ),
     moves: LookMoves(focus: FocusMove.spot, tips: true),
+  ),
+  LookInfo(
+    id: 'tilt',
+    name: 'Brand Tilt',
+    about:
+        'The phone leaning in deep perspective on a flat field of the brand '
+        'colour, its steps numbered beside it, a coin or a card sliding past '
+        'between them.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: '#FFD97A',
+      ink: '#17181A',
+      accent: '#FFFFFF',
+      move: 'lift',
+    ),
   ),
   LookInfo(
     id: 'pills',
@@ -369,6 +478,52 @@ const lookCatalogue = <LookInfo>[
       accent: '#FFD97A',
       move: 'type',
     ),
+  ),
+  LookInfo(
+    id: 'shapes',
+    name: 'Shape System',
+    about:
+        'Dots, rings and rounded squares in the brand colours gather, split '
+        'and bounce with the voice; the phone arrives only at the payoff.',
+    suits: ['wide', 'vertical', 'square'],
+    preview: LookPreview(
+      ground: 'linear-gradient(#FBF8F1,#EFE9DA)',
+      ink: '#17181A',
+      accent: '#FFD97A',
+      move: 'drift',
+    ),
+  ),
+  LookInfo(
+    id: 'drawn',
+    name: 'Drawn World',
+    about:
+        'The real app standing in an illustrated country: a sun crossing '
+        'the sky, clouds, hills, swaying plants and a signpost naming each '
+        'chapter, in one hand-drawn line. No characters.',
+    suits: ['wide', 'vertical', 'square'],
+    preview: LookPreview(
+      ground: 'linear-gradient(#DDF3E8,#FBF8F1)',
+      ink: '#17181A',
+      accent: '#FFD97A',
+      move: 'drift',
+    ),
+  ),
+  LookInfo(
+    id: 'hero',
+    name: 'Hero 3D',
+    about:
+        'The world of the 3D hero clips between them: near black with a '
+        'low wash of the accent, the phone in a dark glossy body, a thin '
+        'ring of the accent orbiting behind it.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'radial-gradient(circle at 70% 80%,#4A3D17,#0A0A0B 60%)',
+      ink: '#F5ECD9',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'drift',
+    ),
+    moves: LookMoves(focus: FocusMove.spot),
   ),
 ];
 

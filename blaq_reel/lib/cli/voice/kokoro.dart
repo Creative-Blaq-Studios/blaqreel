@@ -62,9 +62,21 @@ if __name__ == '__main__':
     sys.exit(main(sys.argv[1]))
 ''';
 
-/// The language Kokoro should phonemise [voice] in: British voices start with
-/// `b`, everything else is American English.
-String kokoroLang(String voice) => voice.startsWith('b') ? 'en-gb' : 'en-us';
+/// The language Kokoro should phonemise [voice] in, from the first letter of
+/// its name: `a` American English, `b` British, `e` Spanish, `f` French,
+/// `h` Hindi, `i` Italian, `j` Japanese, `p` Brazilian Portuguese, `z`
+/// Mandarin; anything else American English.
+String kokoroLang(String voice) => switch (voice.isEmpty ? '' : voice[0]) {
+  'b' => 'en-gb',
+  'e' => 'es',
+  'f' => 'fr-fr',
+  'h' => 'hi',
+  'i' => 'it',
+  'j' => 'ja',
+  'p' => 'pt-br',
+  'z' => 'cmn',
+  _ => 'en-us',
+};
 
 /// The job file for `synth.py`.
 Map<String, Object?> kokoroJob(

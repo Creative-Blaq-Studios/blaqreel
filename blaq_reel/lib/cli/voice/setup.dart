@@ -11,6 +11,7 @@ import 'azure.dart';
 import 'home.dart';
 import 'kokoro.dart';
 import 'providers.dart';
+import 'sha1.dart';
 import 'voice.dart';
 import 'wav.dart';
 
@@ -33,6 +34,18 @@ const kokoroRelease =
 /// Where whisper.cpp's English base model is published.
 const whisperModelUrl =
     'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin';
+
+/// Where its multilingual base model is published, beside it: the one that
+/// listens to a reel in French, Portuguese or any language but English.
+const whisperMultilingualUrl =
+    'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin';
+
+/// The SHA-1 of each whisper.cpp model, as whisper.cpp lists them
+/// (`models/README.md`), so a download that arrived broken is not kept.
+const whisperModelSha1 = {
+  'ggml-base.en.bin': '137c40403d78fd54d454da0f9bd998f78703390c',
+  'ggml-base.bin': '465707469ff3a37a2b9b8d8f89f2f99de7299dac',
+};
 
 /// Smallest believable sizes, to catch a download that stopped early or an
 /// error page saved as a model.
@@ -147,6 +160,15 @@ Future<void> runVoiceSetup({
     _minWhisperModel,
     'whisper model',
     say,
+    sha1: whisperModelSha1['ggml-base.en.bin'],
+  );
+  await _fetch(
+    whisperMultilingualUrl,
+    h.whisperMultilingualModel,
+    _minWhisperModel,
+    'multilingual whisper model (for reels in other languages)',
+    say,
+    sha1: whisperModelSha1['ggml-base.bin'],
   );
 
   // 7. A word through Kokoro, to know it works.
@@ -242,8 +264,9 @@ Future<void> _fetch(
   String dest,
   int minBytes,
   String what,
-  void Function(String) say,
-) async {
+  void Function(String) say, {
+  String? sha1,
+}) async {
   final file = File(dest);
   if (file.existsSync() && file.lengthSync() >= minBytes) {
     say('✓ $what ${tilde(dest)}');
@@ -254,21 +277,24 @@ Future<void> _fetch(
     url,
     dest,
     minBytes: minBytes,
+    sha1: sha1,
     onPercent: (p) {
       say('    $p%');
     },
   );
-  say('✓ $what ${tilde(dest)}');
+  say('✓ $what ${tilde(dest)}${sha1 == null ? '' : ' (checksum matches)'}');
 }
 
 /// Downloads [url] to [dest] (through redirects), via a `.part` file so a
 /// stopped download is never taken for a model. Throws a [CliError] when the
-/// server refuses, the connection drops, or the file is smaller than
-/// [minBytes] or than the server said. [onPercent] hears every 25 percent.
+/// server refuses, the connection drops, the file is smaller than
+/// [minBytes] or than the server said, or its SHA-1 is not [sha1] (when
+/// given). [onPercent] hears every 25 percent.
 Future<void> downloadFile(
   String url,
   String dest, {
   required int minBytes,
+  String? sha1,
   void Function(int percent)? onPercent,
 }) async {
   Directory(File(dest).parent.path).createSync(recursive: true);
@@ -304,6 +330,16 @@ Future<void> downloadFile(
         'again.',
       );
     }
+    if (sha1 != null) {
+      final got = await sha1OfFile(part.path);
+      if (got != sha1.toLowerCase()) {
+        part.deleteSync();
+        throw CliError(
+          'Download of $url arrived broken: its SHA-1 is $got, not $sha1. '
+          'Run `voice setup` again.',
+        );
+      }
+    }
     part.renameSync(dest);
   } on SocketException catch (e) {
     if (part.existsSync()) part.deleteSync();
@@ -338,6 +374,12 @@ List<VoiceCheck> checkVoiceTools({BlaqHome? home, Map<String, String>? env}) {
       'whisper model ${tilde(h.whisperModel)}',
       File(h.whisperModel).existsSync(),
       'dart run blaq_reel voice setup',
+    ),
+    VoiceCheck(
+      'multilingual whisper model ${tilde(h.whisperMultilingualModel)}',
+      File(h.whisperMultilingualModel).existsSync(),
+      'optional: only for reels in other languages; '
+          'dart run blaq_reel voice setup',
     ),
     VoiceCheck(
       py == null ? 'Python 3.10 to 3.13' : 'Python ${py.version}',

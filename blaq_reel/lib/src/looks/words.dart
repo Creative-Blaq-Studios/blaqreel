@@ -36,7 +36,7 @@ Look wordsLook(Brand brand, LookContext ctx) {
       typeBox: brand.ink,
       typeInk: mix(brand.paper, white, 0.7),
       marker: brand.accent.withValues(alpha: 0.85),
-      onAccent: readableOn(brand.accent, brand),
+      onAccent: inkOn(brand.accent, brand),
     ),
     type: LookType(
       weight: 800,
@@ -90,7 +90,7 @@ class _Cards {
 
   /// The card up at [f]'s moment, if one is: its chapter's line, and how
   /// long it has been up.
-  ({LookLine line, double since})? _at(LookFrame f) {
+  ({ScriptLine line, double since})? _at(LookFrame f) {
     for (final l in f.lines) {
       if (!l.opens || l.chapter == null || f.t < l.s) continue;
       var end = math.min(l.s + _cardLength, l.e);

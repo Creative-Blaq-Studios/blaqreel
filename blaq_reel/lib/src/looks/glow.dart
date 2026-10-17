@@ -71,7 +71,7 @@ Scene glowEndCard(LookEndCard c) {
           size: c.logoSize * c.logoScale,
           position: Offset(
             stage.width * c.logoOffset.dx,
-            stage.height * (c.logoOffset.dy - 0.05),
+            stage.height * (c.logoOffset.dy - 0.05 - c.lift),
           ),
           motion: Motion(
             blur: Track.from(10).to(900.ms, 0, Ease.out),
@@ -89,6 +89,7 @@ Scene glowEndCard(LookEndCard c) {
           align: Alignment(0, wide ? 0.3 : 0.28),
           textAlign: TextAlign.center,
           maxWidth: 0.9,
+          offset: Offset(0, -c.lift),
           accent: c.look.tokens.accent,
           style: c.look.type.line(c.brand, wide ? 30 : 28, c.look.tokens.ink),
         ),

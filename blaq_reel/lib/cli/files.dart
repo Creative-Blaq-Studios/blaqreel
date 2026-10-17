@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../src/narration/variants.dart';
 import 'project.dart';
 
 /// Opens [path] in its app: a video in the player, a folder in Finder.
@@ -30,17 +31,71 @@ String fileLink(String path) => Uri.file(File(path).absolute.path).toString();
 /// The formats a reel renders in, as they appear in file names.
 const reelFormats = ['vertical', 'wide', 'square', 'portrait'];
 
+/// A final video and the captions written beside it.
+const renderExts = ['mp4', 'srt', 'vtt'];
+
+/// What a render also makes beside a final: the poster image, the YouTube
+/// chapters, and the loop (`-loop.webp`, `-loop.gif`, `-loop.mp4`).
+const deliverExts = ['jpg', 'chapters.txt', 'webp', 'gif'];
+
+/// The language tag in a file name, before its extension: `.fr`, `.pt-br`.
+const _langPart = r'\.[a-z]{2,3}(?:-[a-z0-9]{2,8})?';
+
 /// Whether [name] is a final of [reel]: `<reel>.mp4` in the app's own format,
 /// `<reel>-<format>.mp4` in another, either with `-4k` before the extension,
-/// and the captions written beside them (with [exts] `mp4`, `srt`, `vtt`).
+/// and the files written beside them (with [exts] such as `srt`, `vtt`,
+/// `jpg`, `chapters.txt`). With [loops], the loop of a final too:
+/// `<reel>-<format>-loop.gif`, and `-loop.mp4` (a silent clip, not a final).
+///
+/// [reel] may name a variant (`promo.fr`, `promo.hook2`, `promo.fr.hook2`):
+/// its files carry the hook after the format and the language last,
+/// `promo-wide-hook2-4k.fr.mp4` (`ReelVariant.stem`). A reel's own name
+/// matches only its own files; with [variants], every language and hook of
+/// it too.
 bool isRenderOf(
   String name,
   String reel, {
   List<String> exts = const ['mp4'],
-}) => RegExp(
-  '^${RegExp.escape(reel)}(-(${reelFormats.join('|')}))?(-4k)?'
-  '\\.(${exts.join('|')})\$',
-).hasMatch(name);
+  bool loops = false,
+  bool variants = false,
+}) {
+  final v = ReelVariant.parse(reel);
+  final hook = variants
+      ? '(-hook\\d+)?'
+      : v.hook == null
+      ? ''
+      : '-hook${v.hook}';
+  final lang = variants
+      ? '($_langPart)?'
+      : v.lang == null
+      ? ''
+      : RegExp.escape('.${v.lang}');
+  return RegExp(
+    '^${RegExp.escape(v.reel)}(-(${reelFormats.join('|')}))?$hook(-4k)?'
+    '${loops ? '(-loop)?' : ''}$lang'
+    '\\.(${exts.map(RegExp.escape).join('|')})\$',
+  ).hasMatch(name);
+}
+
+/// Orders the files of one reel's renders: each final, then what sits beside
+/// it (captions, chapters, the poster image), then its loops.
+int compareOutputs(String a, String b) {
+  // What the file belongs to, and where it comes among its neighbours. A
+  // language's files belong to its own final (`promo-wide.fr`).
+  (String, int) key(String name) {
+    final loop = RegExp('^(.*)-loop($_langPart)?\\.\\w+\$').firstMatch(name);
+    if (loop != null) return ('${loop[1]}${loop[2] ?? ''}', 5);
+    final m = RegExp('^(.*?)((?:$_langPart)?)\\.(.+)\$').firstMatch(name);
+    if (m == null) return (name, 4);
+    final rank = const {'mp4': 0, 'srt': 1, 'vtt': 2, 'chapters.txt': 3};
+    return ('${m[1]}${m[2]}', rank[m[3]] ?? 4);
+  }
+
+  final x = key(a), y = key(b);
+  final c = x.$1.compareTo(y.$1);
+  if (c != 0) return c;
+  return x.$2 != y.$2 ? x.$2.compareTo(y.$2) : a.compareTo(b);
+}
 
 /// One thing a cleanup would remove: a file or folder in the output folder,
 /// its size, and why it can go.
@@ -93,7 +148,7 @@ List<CleanItem> cleanPlan(
     'storyboard': 'the storyboard',
   };
   final videos = <File>[];
-  final captions = <File>[];
+  final beside = <File>[];
   for (final e in out.listSync()) {
     final name = e.uri.pathSegments.where((s) => s.isNotEmpty).last;
     if (e is Directory && pages.containsKey(name)) {
@@ -101,10 +156,11 @@ List<CleanItem> cleanPlan(
     } else if (e is File) {
       if (name.endsWith('.silent.mp4')) {
         add(e, 'left over from mixing the sound');
+      } else if (_besideStem(name) != null &&
+          (!_loopMp4.hasMatch(name) || isLoopClip(out.path, name))) {
+        beside.add(e);
       } else if (name.endsWith('.mp4')) {
         videos.add(e);
-      } else if (name.endsWith('.srt') || name.endsWith('.vtt')) {
-        captions.add(e);
       } else if (name != 'last.log') {
         add(e, 'a loose file');
       }
@@ -132,16 +188,63 @@ List<CleanItem> cleanPlan(
       dropped.add(v.path.substring(0, v.path.length - '.mp4'.length));
     }
   }
-  // Captions stay with their video and go with it.
-  for (final c in captions) {
-    final stem = c.path.substring(0, c.path.length - '.srt'.length);
-    if (dropped.contains(stem)) {
-      add(c, 'the captions of an older final');
-    } else if (!File('$stem.mp4').existsSync()) {
-      add(c, 'captions whose video is gone');
+  // What a render writes beside a video (captions, chapters, the poster
+  // image) stays with it and goes with it. A loop belongs to the video at
+  // either size.
+  for (final c in beside) {
+    final name = c.uri.pathSegments.last;
+    final stem = '${c.parent.path}/${_besideStem(name)}';
+    final loop = _loopName.firstMatch(name);
+    final what = loop != null
+        ? 'the loop'
+        : name.endsWith('.jpg')
+        ? 'the poster image'
+        : name.endsWith('.chapters.txt')
+        ? 'the chapters'
+        : 'the captions';
+    // A loop belongs to its final at either size: `promo-wide-loop.fr.gif`
+    // to `promo-wide.fr.mp4` and `promo-wide-4k.fr.mp4`.
+    final lang = loop?[2] ?? '';
+    final finals = [
+      for (final s in loop != null ? [stem, '$stem-4k'] : [stem])
+        if (File('$s$lang.mp4').existsSync()) '$s$lang',
+    ];
+    if (finals.isEmpty) {
+      add(c, '$what, whose video is gone');
+    } else if (finals.every(dropped.contains)) {
+      add(c, '$what of an older final');
     }
   }
   return items;
+}
+
+/// Whether [name], an MP4 in [dir], is a loop's silent clip
+/// (`<final>-loop.mp4`) rather than a final of its own. It is when the video
+/// it would be the loop of is there: a reel that happens to be named so,
+/// with no such video, is a final.
+bool isLoopClip(String dir, String name) {
+  final m = _loopMp4.firstMatch(name);
+  final lang = m?[2] ?? '';
+  return m != null &&
+      (File('$dir/${m[1]}$lang.mp4').existsSync() ||
+          File('$dir/${m[1]}-4k$lang.mp4').existsSync());
+}
+
+/// A loop: `<final>-loop.<ext>`, a language before the extension.
+final _loopName = RegExp('^(.*)-loop($_langPart)?\\.(?:webp|gif|mp4)\$');
+
+/// A loop's silent clip, or a final whose reel's name ends in `-loop`.
+final _loopMp4 = RegExp('^(.*)-loop($_langPart)?\\.mp4\$');
+
+/// What a file written beside a final belongs to: the name of its video
+/// without `.mp4`, and without any `-4k` or language for a loop, or null for
+/// a file that is not one of those (captions `.srt` `.vtt`, the poster
+/// `.jpg`, `.chapters.txt`, and a loop's `-loop.webp`, `.gif` and `.mp4`).
+String? _besideStem(String name) {
+  final loop = _loopName.firstMatch(name);
+  if (loop != null) return loop[1];
+  final m = RegExp(r'^(.*?)\.(?:srt|vtt|jpg|chapters\.txt)$').firstMatch(name);
+  return m?[1];
 }
 
 /// Removes everything in [items]; returns the bytes freed.

@@ -36,7 +36,7 @@ Look typeLook(Brand brand, LookContext ctx) {
       typeBox: brand.ink,
       typeInk: mix(brand.paper, white, 0.7),
       marker: brand.accent.withValues(alpha: 0.9),
-      onAccent: readableOn(brand.accent, brand),
+      onAccent: inkOn(brand.accent, brand),
     ),
     type: LookType(
       weight: 900,
@@ -102,7 +102,7 @@ class _Page {
     final right = stage.width * (1 - safe.right);
     final unit = (tall ? stage.width : stage.height) / 360;
     final ink = brand.ink;
-    final line = f.line;
+    final line = f.current;
     Paint rule(double o) => Paint()
       ..strokeWidth = math.max(1, unit * 1.1)
       ..color = ink.withValues(alpha: o * k);
@@ -143,7 +143,7 @@ class _Page {
     if (tall) return;
     final foot = stage.height * 0.915;
     canvas.drawLine(Offset(left, foot), Offset(right, foot), rule(0.22));
-    final names = <LookControl>[for (final l in f.lines) ...l.controls];
+    final names = <ScriptControl>[for (final l in f.lines) ...l.controls];
     if (names.isEmpty) return;
     var now = -1;
     for (var i = 0; i < names.length; i++) {

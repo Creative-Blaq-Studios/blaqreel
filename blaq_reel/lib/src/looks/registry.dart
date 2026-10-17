@@ -3,16 +3,25 @@
 library;
 
 import '../packs/brand.dart';
+import 'bleed.dart';
+import 'blocks.dart';
 import 'clean.dart';
+import 'drawn.dart';
 import 'glass.dart';
 import 'glow.dart';
+import 'hero.dart';
 import 'kinetic.dart';
 import 'look.dart';
 import 'pills.dart';
+import 'saas.dart';
+import 'shapes.dart';
 import 'spot.dart';
 import 'steps.dart';
 import 'story.dart';
+import 'tilt.dart';
 import 'type.dart';
+import 'violet.dart';
+import 'wall.dart';
 import 'words.dart';
 
 /// Builds a look for a brand and a frame.
@@ -28,9 +37,18 @@ const Map<String, LookBuilder> lookRegistry = {
   'story': storyLook,
   'steps': stepsLook,
   'type': typeLook,
+  'bleed': bleedLook,
+  'saas': saasLook,
+  'violet': violetLook,
+  'blocks': blocksLook,
+  'wall': wallLook,
   'spot': spotLook,
+  'tilt': tiltLook,
   'pills': pillsLook,
   'words': wordsLook,
+  'shapes': shapesLook,
+  'drawn': drawnLook,
+  'hero': heroLook,
 };
 
 /// The look [id] for [brand] in [ctx]; an unknown id fails, naming the

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show ImageByteFormat, PictureRecorder;
 
@@ -66,8 +67,8 @@ Future<Color Function(int, int)> _paint(
 }
 
 /// Three lines: a chapter that opens on a tap, and two that open later.
-List<LookLine> _script({double? firstTap}) => [
-  LookLine(
+List<ScriptLine> _script({double? firstTap}) => [
+  ScriptLine(
     i: 0,
     s: 0.5,
     e: 4,
@@ -76,10 +77,10 @@ List<LookLine> _script({double? firstTap}) => [
     step: 1,
     chapter: 'Add it',
     opens: true,
-    controls: const [LookControl('plus', 1, 1.4)],
+    controls: const [ScriptControl('plus', 1, 1.4)],
     tap: firstTap,
   ),
-  const LookLine(
+  const ScriptLine(
     i: 1,
     s: 4,
     e: 8,
@@ -87,9 +88,9 @@ List<LookLine> _script({double? firstTap}) => [
     text: 'Check the shop.',
     step: 1,
     chapter: 'Add it',
-    controls: [LookControl('shop', 4.6, 5)],
+    controls: [ScriptControl('shop', 4.6, 5)],
   ),
-  const LookLine(
+  const ScriptLine(
     i: 2,
     s: 8,
     e: 12,
@@ -107,7 +108,7 @@ Future<Color Function(int, int)> _props(
   Look look,
   double t, {
   required bool front,
-  required List<LookLine> lines,
+  required List<ScriptLine> lines,
   Size stage = const Size(640, 360),
 }) => _paint(tester, stage, (canvas) {
   final painter = front ? look.props.front : look.props.behind;
@@ -215,8 +216,10 @@ void main() {
         return [for (final l in reel.scenes.first.layers) ...l.spotlights];
       }
 
-      // Then the tip's spotlight keeps the camera still and goes dark
-      final lit = spots('spot').where((s) => s.zoom == 1);
+      // Then the tip's spotlight keeps the camera still and goes dark (the
+      // screen's own dim, as the next pushes in, does not light a part)
+      bool lights(Spotlight s) => s.zoom == 1 && s.cut;
+      final lit = spots('spot').where(lights);
       expect(lit, hasLength(1));
       final scrim = buildLook(
         'spot',
@@ -228,9 +231,12 @@ void main() {
       expect(lit.single.color, scrim);
       expect(lit.single.ring, 0);
       // Its focus and lift go dark too
-      expect(spots('spot').every((s) => s.color == scrim), isTrue);
+      expect(
+        spots('spot').where((s) => s.zoom > 1).every((s) => s.color == scrim),
+        isTrue,
+      );
       // A look that does not spot its focus adds none
-      expect(spots('clean').where((s) => s.zoom == 1), isEmpty);
+      expect(spots('clean').where(lights), isEmpty);
     });
 
     test('does not dim twice where an anchor focuses and tips', () {
@@ -271,18 +277,18 @@ void main() {
   group('the script in a look\'s props', () {
     test('the line on screen is the last whose turn has come', () {
       final look = buildLook('clean', _brand, LookContext(format: Format.wide));
-      LookFrame at(double t, [List<LookLine>? lines]) => LookFrame(
+      LookFrame at(double t, [List<ScriptLine>? lines]) => LookFrame(
         look: look,
         t: t,
         strength: 1,
         phone: Rect.zero,
         lines: lines ?? _script(),
       );
-      expect(at(0).line!.i, 0, reason: 'before the first, the first');
-      expect(at(4).line!.i, 1);
-      expect(at(7.9).line!.i, 1);
-      expect(at(30).line!.i, 2, reason: 'after the last, the last');
-      expect(at(0, const []).line, isNull);
+      expect(at(0).current!.i, 0, reason: 'before the first, the first');
+      expect(at(4).current!.i, 1);
+      expect(at(7.9).current!.i, 1);
+      expect(at(30).current!.i, 2, reason: 'after the last, the last');
+      expect(at(0, const []).current, isNull);
       expect(at(0).steps, 2);
     });
 
@@ -419,8 +425,10 @@ void main() {
 
     testWidgets('a chapter\'s name fills the frame as it starts, and gives '
         'way', (tester) async {
-      Future<Color Function(int, int)> at(double t, [List<LookLine>? lines]) =>
-          _props(tester, look, t, front: true, lines: lines ?? _script());
+      Future<Color Function(int, int)> at(
+        double t, [
+        List<ScriptLine>? lines,
+      ]) => _props(tester, look, t, front: true, lines: lines ?? _script());
       // At a chapter's start the frame is covered, over the phone too
       final up = await at(1.0);
       expect(up(5, 5).a, 1);
@@ -488,6 +496,28 @@ void main() {
         }
       }
       expect(lower, 0);
+    });
+  });
+
+  group('what is drawn over a screen', () {
+    double contrast(Color a, Color b) {
+      final x = a.computeLuminance(), y = b.computeLuminance();
+      return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+    }
+
+    test('reads in every look: a pill\'s or a tip\'s words on their box', () {
+      // The `pill` action and the `tip` set their words in the look's type
+      // ink on its type box, light on dark or dark on light, never both light
+      for (final id in lookRegistry.keys) {
+        for (final format in [Format.wide, Format.vertical]) {
+          final t = buildLook(id, _brand, LookContext(format: format)).tokens;
+          expect(
+            contrast(t.typeInk, Color.alphaBlend(t.typeBox, t.ground.bottom)),
+            greaterThanOrEqualTo(4.5),
+            reason: '$id, ${format.name}',
+          );
+        }
+      }
     });
   });
 

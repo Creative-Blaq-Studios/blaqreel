@@ -37,7 +37,7 @@ Look stepsLook(Brand brand, LookContext ctx) {
       typeBox: brand.ink,
       typeInk: mix(brand.paper, white, 0.7),
       marker: brand.accent.withValues(alpha: 0.85),
-      onAccent: readableOn(brand.accent, brand),
+      onAccent: inkOn(brand.accent, brand),
     ),
     type: LookType(
       weight: 700,
@@ -80,7 +80,7 @@ class _Beat {
 /// The card's beats: it changes with each line, and with each control said
 /// in a line (a quarter second before its words, so it can be read as they
 /// come). A reel with no chapters counts the lines that name a control.
-List<_Beat> _beats(List<LookLine> lines) {
+List<_Beat> _beats(List<ScriptLine> lines) {
   final chapters = lines.any((l) => l.step > 0);
   final out = <_Beat>[];
   var counted = 0;

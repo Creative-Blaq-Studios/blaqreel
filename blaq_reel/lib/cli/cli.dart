@@ -8,18 +8,25 @@ import 'package:yaml/yaml.dart';
 
 import '../src/looks/catalogue.dart';
 import '../src/loudness.dart';
+import '../src/narration/deliver.dart';
+import '../src/narration/deliver_ffmpeg.dart';
 import '../src/narration/model.dart';
 import '../src/narration/outputs.dart';
+import '../src/narration/variants.dart';
 import '../src/sfx.dart';
 import 'ai.dart';
+import 'beats_command.dart';
 import 'claude_run.dart';
 import 'cutout_swift.dart';
 import 'files.dart';
+import 'hero.dart';
 import 'init.dart';
 import 'narration_draft.dart';
 import 'pages.dart';
 import 'project.dart';
 import 'studio.dart';
+import 'variants_cli.dart';
+import 'voice/hooks.dart';
 import 'voice/take.dart';
 import 'voice/voice.dart';
 
@@ -40,13 +47,16 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(_Voice())
         ..addCommand(_Script())
         ..addCommand(_Draft())
+        ..addCommand(TranslateCommand())
         ..addCommand(_Align())
+        ..addCommand(BeatsCommand())
         ..addCommand(_Map())
         ..addCommand(_Looks())
         ..addCommand(_Storyboard())
         ..addCommand(_Inventory())
         ..addCommand(_Clean())
-        ..addCommand(_Media());
+        ..addCommand(_Media())
+        ..addCommand(HeroCommand());
   try {
     return await runner.run(args) ?? 0;
   } on UsageException catch (e) {
@@ -173,6 +183,25 @@ class _Doctor extends Command<int> {
       stdout.writeln('  ${c.ok ? '✓' : '✗'} ${c.name}');
       if (!c.ok && c.fix != null) stdout.writeln('      ${c.fix}');
     }
+    // A loop is a GIF, an MP4 and an animated WebP: the first two need
+    // nothing more, the WebP needs libwebp, which not every FFmpeg has.
+    final webp = await webpEncoder(ffmpeg);
+    stdout.writeln('Loops (optional):');
+    stdout.writeln(
+      '  ${webp == null ? '✗' : '✓'} animated WebP'
+      '${webp == null ? '' : ' (with $webp)'}',
+    );
+    if (webp == null) {
+      stdout.writeln(
+        '      brew install webp (for img2webp), or an FFmpeg with libwebp',
+      );
+    }
+    // 3D hero clips are optional too.
+    stdout.writeln('Hero clips (optional):');
+    for (final c in heroDoctor()) {
+      stdout.writeln('  ${c.ok ? '✓' : '✗'} ${c.name}');
+      if (!c.ok && c.fix != null) stdout.writeln('      ${c.fix}');
+    }
     return ok ? 0 : 1;
   }
 }
@@ -213,6 +242,29 @@ class _List extends Command<int> {
     }
     return 0;
   }
+}
+
+/// What a render made beside the video at [video] since [since], as lines
+/// to print: `chapters: promo-wide.chapters.txt (1 KB)`.
+List<String> deliveredLines(String video, {required DateTime since}) {
+  String name(String path) =>
+      '${path.split('/').last} (${readableSize(File(path).lengthSync())})';
+  bool fresh(String path) =>
+      File(path).existsSync() && !File(path).lastModifiedSync().isBefore(since);
+  return [
+    for (final (label, files) in [
+      ('chapters', [chaptersPath(video)]),
+      ('poster image', [thumbnailPath(video)]),
+      (
+        'loop',
+        [
+          for (final e in ['webp', 'gif', 'mp4']) loopPath(video, e),
+        ],
+      ),
+    ])
+      if (files.where(fresh).isNotEmpty)
+        '$label: ${files.where(fresh).map(name).join(', ')}',
+  ];
 }
 
 abstract class _ReelCommand extends Command<int> {
@@ -271,6 +323,54 @@ class _Render extends _ReelCommand {
         'reveal',
         negatable: false,
         help: 'Show the video in Finder (or Explorer) when it is done.',
+      )
+      ..addFlag(
+        'chapters',
+        defaultsTo: true,
+        help:
+            'A narrated reel: write <video>.chapters.txt for YouTube (when '
+            'it would show them) and put the chapters in the MP4.',
+      )
+      ..addFlag(
+        'thumbnail',
+        defaultsTo: true,
+        help:
+            'Write <video>.jpg, a sharp poster image (the spec\'s thumbnail).',
+      )
+      ..addOption(
+        'loop',
+        valueHelp: 'FROM-TO|off',
+        help:
+            'Cut seconds FROM to TO of the video as a silent, seamless loop: '
+            '<reel>-loop.webp, .gif and .mp4. The spec\'s "loop" is made '
+            'without this; "off" makes none.',
+      )
+      ..addOption(
+        'loop-width',
+        valueHelp: 'PIXELS',
+        defaultsTo: '${DeliverOptions.defaultLoopWidth}',
+        help: 'A loop\'s size on the long side.',
+      )
+      ..addOption(
+        'loop-fps',
+        valueHelp: 'N',
+        defaultsTo: '${DeliverOptions.defaultLoopFps}',
+        help: 'A loop\'s frames a second.',
+      )
+      ..addOption(
+        'lang',
+        valueHelp: 'fr|fr,pt|all',
+        help:
+            'Render the reel in these languages (translated with '
+            '`translate`), or all of them and the reel\'s own: '
+            '<reel>[-<format>].fr.mp4.',
+      )
+      ..addFlag(
+        'hooks',
+        negatable: false,
+        help:
+            'One video per hook (the spec\'s "hooks"), named -hook1, -hook2…; '
+            'only the hooks\' own lines are voiced.',
       );
   }
 
@@ -302,12 +402,42 @@ class _Render extends _ReelCommand {
         throw UsageException('--loudness: ${e.message}', usage);
       }
     }
+    int number(String flag) =>
+        int.tryParse(r[flag] as String) ??
+        (throw UsageException('--$flag takes a whole number.', usage));
+    final deliver = DeliverOptions(
+      chapters: r['chapters'] as bool,
+      thumbnail: r['thumbnail'] as bool,
+      loop: r['loop'] as String?,
+      loopWidth: number('loop-width'),
+      loopFps: number('loop-fps'),
+    );
+    try {
+      deliver.validate();
+    } on FormatException catch (e) {
+      throw UsageException(e.message, usage);
+    }
     final project = Project.find();
-    stdout.writeln('Rendering $reel${fourK ? ' in 4K' : ''}…');
+    // A reel's languages and hooks are reels of their own to the renderer.
+    final hooks = r['hooks'] as bool;
+    final names = variantNames(
+      project,
+      reel,
+      lang: r['lang'] as String?,
+      hooks: hooks,
+    );
+    if (hooks) {
+      for (final base in {
+        for (final n in names) ReelVariant.parse(n).withoutHook.id,
+      }) {
+        await voiceHooks(project, base, log: (m) => stdout.writeln('  $m'));
+      }
+    }
+    stdout.writeln('Rendering ${names.join(', ')}${fourK ? ' in 4K' : ''}…');
     final started = DateTime.now();
     final code = await project.renderTest({
       'BLAQ_REEL_TASK': 'video',
-      'BLAQ_REEL_NAME': reel,
+      'BLAQ_REEL_NAME': names.join(','),
       if (_formats(r).isNotEmpty) 'BLAQ_REEL_FORMATS': _formats(r),
       if (r['fps'] != null) 'BLAQ_REEL_FPS': r['fps'] as String,
       if (!(r['audio'] as bool)) 'BLAQ_REEL_AUDIO': 'off',
@@ -315,15 +445,16 @@ class _Render extends _ReelCommand {
       if (half) 'BLAQ_REEL_HALF': 'true',
       if (r['quick'] as bool) 'BLAQ_REEL_QUICK': 'true',
       if (loudness != null) 'BLAQ_REEL_LOUDNESS': '$loudness',
+      ...deliver.toDefines(),
     });
     if (code != 0) return code;
     // Where each video landed: its path, and a link most terminals open.
     final made = [
       for (final f in Directory(project.out).listSync().whereType<File>())
-        if (isRenderOf(f.uri.pathSegments.last, reel) &&
+        if (names.any((n) => isRenderOf(f.uri.pathSegments.last, n)) &&
             !f.lastModifiedSync().isBefore(started))
           f,
-    ];
+    ]..sort((a, b) => a.path.compareTo(b.path));
     for (final f in made) {
       stdout
         ..writeln('  ✓ ${f.absolute.path}  (${readableSize(f.lengthSync())})')
@@ -339,6 +470,9 @@ class _Render extends _ReelCommand {
       if (captions.isNotEmpty) {
         stdout.writeln('    captions: ${captions.join(', ')}');
       }
+      for (final line in deliveredLines(f.path, since: started)) {
+        stdout.writeln('    $line');
+      }
     }
     if (made.isNotEmpty) {
       if (r['open'] as bool) await _open(made.first.path);
@@ -350,11 +484,18 @@ class _Render extends _ReelCommand {
 
 class _Stills extends _ReelCommand {
   _Stills() {
-    argParser.addOption(
-      'at',
-      defaultsTo: '0.5',
-      help: 'Seconds, comma-separated.',
-    );
+    argParser
+      ..addOption('at', defaultsTo: '0.5', help: 'Seconds, comma-separated.')
+      ..addOption(
+        'lang',
+        valueHelp: 'fr|fr,pt|all',
+        help: 'Stills of the reel in these languages.',
+      )
+      ..addFlag(
+        'hooks',
+        negatable: false,
+        help: 'Stills of the reel opened with each of its hooks.',
+      );
   }
 
   @override
@@ -373,7 +514,12 @@ class _Stills extends _ReelCommand {
     final r = argResults!;
     final code = await project.renderTest({
       'BLAQ_REEL_TASK': 'stills',
-      'BLAQ_REEL_NAME': reel,
+      'BLAQ_REEL_NAME': variantNames(
+        project,
+        reel,
+        lang: r['lang'] as String?,
+        hooks: r['hooks'] as bool,
+      ).join(','),
       'BLAQ_REEL_AT': r['at'] as String,
       if (_formats(r).isNotEmpty) 'BLAQ_REEL_FORMATS': _formats(r),
     });
@@ -532,6 +678,20 @@ class _Voice extends Command<int> {
       )
       ..addOption('audio', help: 'For --provider file: the recording.')
       ..addOption(
+        'lang',
+        valueHelp: 'fr|fr,pt|all',
+        help:
+            'Voice the reel in these languages (translated with '
+            '`translate`), or all of them and the reel\'s own.',
+      )
+      ..addFlag(
+        'hooks',
+        negatable: false,
+        help:
+            'Voice the spec\'s hooks too: only their own lines, the rest of '
+            'the reel kept as it was heard.',
+      )
+      ..addOption(
         'text',
         help: 'Placeholder use: one line to speak with a macOS voice.',
       )
@@ -582,7 +742,17 @@ class _Voice extends Command<int> {
       );
     }
     final project = Project.find();
-    final reel = rest.first;
+    final names = variantNames(project, rest.first, lang: r['lang'] as String?);
+    for (final reel in names) {
+      await _voiceOne(project, reel, r);
+      if (r['hooks'] as bool) {
+        await voiceHooks(project, reel, log: stdout.writeln);
+      }
+    }
+    return 0;
+  }
+
+  Future<void> _voiceOne(Project project, String reel, ArgResults r) async {
     final spec = specVoiceOptions(project, reel);
     final speed = r['speed'] as String?;
     if (speed != null && double.tryParse(speed) == null) {
@@ -621,7 +791,6 @@ class _Voice extends Command<int> {
       '${t.matched} of ${t.words.length} words matched  (${t.source})',
     );
     stdout.writeln('Times: app_reels/voice/$reel/timing.json');
-    return 0;
   }
 
   Future<int> _placeholder(ArgResults r) async {
@@ -695,6 +864,11 @@ class _Script extends Command<int> {
         help:
             'In tts.txt, pauses as [short pause] tags (ElevenLabs v3) '
             'instead of <break> (v2).',
+      )
+      ..addOption(
+        'lang',
+        valueHelp: 'fr',
+        help: 'The script of the reel in this language.',
       );
   }
 
@@ -714,7 +888,11 @@ class _Script extends Command<int> {
     final r = argResults!;
     if (r.rest.isEmpty) throw UsageException('Name a reel.', usage);
     final project = Project.find();
-    final reel = r.rest.first;
+    final reel = variantNames(
+      project,
+      r.rest.first,
+      lang: r['lang'] as String?,
+    ).first;
     final files = VoiceFiles(project, reel);
     final script = files.readScript();
     final pace = r['pace'] == null
@@ -804,6 +982,13 @@ class _Draft extends Command<int> {
         'force',
         negatable: false,
         help: 'Replace the reel if it is already there.',
+      )
+      ..addOption(
+        'hooks',
+        valueHelp: 'N',
+        help:
+            'Also draft N alternative openings to test (1 to 5), written as '
+            'the spec\'s "hooks".',
       );
   }
 
@@ -859,6 +1044,7 @@ class _Draft extends Command<int> {
           (start?['format'] is String ? start!['format']! as String : 'wide'),
       start: start,
       revise: start != null,
+      hooks: number('hooks')?.toInt() ?? 0,
     );
     try {
       brief.validate();
@@ -913,12 +1099,20 @@ class _Draft extends Command<int> {
 
 class _Align extends Command<int> {
   _Align() {
-    argParser.addOption(
-      'audio',
-      help:
-          'A recording to time, relative to the app\'s folder. Without it: '
-          'the spec\'s voice.audio, else the take already made.',
-    );
+    argParser
+      ..addOption(
+        'audio',
+        help:
+            'A recording to time, relative to the app\'s folder. Without it: '
+            'the spec\'s voice.audio, else the take already made.',
+      )
+      ..addOption(
+        'lang',
+        valueHelp: 'fr',
+        help:
+            'Time the reel in this language (its script, and the '
+            'multilingual listening model).',
+      );
   }
 
   @override
@@ -937,7 +1131,11 @@ class _Align extends Command<int> {
     final r = argResults!;
     if (r.rest.isEmpty) throw UsageException('Name a reel.', usage);
     final project = Project.find();
-    final reel = r.rest.first;
+    final reel = variantNames(
+      project,
+      r.rest.first,
+      lang: r['lang'] as String?,
+    ).first;
     final t = await alignReel(
       project,
       reel,

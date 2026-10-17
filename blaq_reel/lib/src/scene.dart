@@ -63,6 +63,19 @@ class Scene {
 
   /// The scene's own time, [t] after it starts on screen.
   Duration local(Duration t) => speed?.map(t) ?? t;
+
+  /// This scene [length] long: the same camera, layers, words and cues.
+  Scene withLength(Duration length) => Scene(
+    name: name,
+    length: length,
+    camera: camera,
+    layers: layers,
+    words: words,
+    backdrop: backdrop,
+    cues: cues,
+    media: media,
+    speed: speed?.speed,
+  );
 }
 
 /// Painting flat in a scene's frame: rings, blobs, panels, a glow. [paint]
@@ -391,6 +404,7 @@ class Reel {
   /// This reel with some of its settings changed.
   Reel copyWith({
     Backdrop? backdrop,
+    List<Scene>? scenes,
     Soundtrack? soundtrack,
     double? pace,
     Set<String>? steady,
@@ -400,7 +414,7 @@ class Reel {
   }) => Reel(
     name: name,
     backdrop: backdrop ?? this.backdrop,
-    scenes: scenes,
+    scenes: scenes ?? this.scenes,
     format: format,
     fps: fps,
     transitions: transitions,

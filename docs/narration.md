@@ -91,6 +91,26 @@ else the look's); `count` has `e` and its settings;
 `pointer` (`finger`, `cursor`, `hand`; else the reel look's hand). Details:
 [`fragments/moves-a.md`](fragments/moves-a.md).
 
+## Moves (reveals, morphs, CTA, orbits)
+
+What the spec can add beyond the actions above. Details and timings:
+[`fragments/moves-b.md`](fragments/moves-b.md).
+
+| Key | Where | Values | |
+| --- | --- | --- | --- |
+| `reveal` | spec, or a line | `spoken`, `type`, `mask`, `swap` | how the spoken line's words arrive as they are said; a line's wins over the spec's, which wins over the look's (default `spoken`) |
+| `via` | a `go`: `{"screen", "via"}`, or beside `go` | `push`, `morph`, `zoomThrough`, `cut` | how the next screen arrives, over the look's transition (default `push`); `morph`: the phone floods with the accent, shrinks through a rounded square into a circle (or the look's star) and opens out as the next screen (0.7 s) |
+| `end.morph` | `end` | `true`, `false` | the phone folds into the logo's box and flies to the end card's logo, which crossfades in from under it (0.75 s); the card starts 0.33 s later. Unset, a reel whose last line's look morphs between screens folds |
+| `end.cta` | `end` | text, or `{"text", "url"}` | a button under the card's line that rises in (card 2.0 s) and is pressed (3.1 s, a `tap` cue); `url` replaces the card's address, drawn once under it |
+| `orbit` | an action | `{"items": [text or {"text", "icon"}], "lines": true\|"solid"\|false, "around": "phone"\|part\|[x, y], "hold"}` | chips come out of the hub one by one, orbit it, joined by flowing lines, and fold back at the line's end + 0.8 s |
+
+The plan adds: `reveal` on each line, resolved; `via` on a `go` and on the
+scene it brings, resolved, when it is not the push; on an `orbit` action
+its `items`, `lines`, `around` and `e`; and `end`: `{s, card, morph, cta?:
+{text, url?, at, press}}`. Sounds:
+a morph's `go` whooshes; an end card by morph whooshes as it folds and
+chimes as it lands; a CTA's press taps.
+
 ## Timing: `app_reels/voice/<reel>/timing.json`
 
 Written by the command line, read by the engine and the studio. Model:
@@ -143,8 +163,8 @@ draws and the studio shows, from one function. Example (the Say it test run):
 `lib/src/narration/narrated.dart` builds a `Reel` from a narrated spec: the
 plan, the kit and the look. `ReelSpec.build` sends specs with `lines` there.
 
-- **Scenes** are the plan's scenes: the kit's screen on a device, changing by
-  a push (0.42 s) on `go`.
+- **Scenes** are the plan's scenes: the kit's screen on a device, changing on
+  `go` by the scene's `via` (a push, 0.42 s, when it names none).
 - **Wide** (16:9): the phone right of centre, the spoken line large on the
   left with its words lighting as they are said (anchor words marked in the
   accent), a step label above it from the line's chapter. **Vertical**
@@ -229,12 +249,14 @@ shown, how a focus marks a part, how words arrive, how screens hand over,
 where the spoken line sits) and the end card. Any look plays any arc.
 
 Looks today: `clean` (Clean Studio, the default), `glass` (Glass Layers),
-`kinetic` (Kinetic Launch), `glow` (Dark Glow), `story` (Story Ad).
-`blaq_reel looks --narrated` lists them (`--json` for the full entries);
-the studio reads them from `GET /api/n/looks`. The other planned ids are
-`steps`, `type`, `bleed`, `saas`, `violet`, `blocks`, `wall`, `spot`,
-`tilt`, `pills`, `macro`, `words`, `shapes`, `neon`, `data`, `tunnel`,
-`drawn`, `orbit`, `hero`; until each is built, naming it fails. How to add
+`kinetic` (Kinetic Launch), `glow` (Dark Glow), `story` (Story Ad), `bleed`
+(Full-bleed UI), `saas` (SaaS Motion), `violet` (Violet Glow), `blocks`
+(Colour Blocks), `wall` (Type Wall), `tilt` (Brand Tilt), `shapes` (Shape
+System), `drawn` (Drawn World), `hero` (Hero 3D). `blaq_reel looks
+--narrated` lists them (`--json` for the full entries); the studio reads
+them from `GET /api/n/looks`. The other
+planned ids are `steps`, `type`, `spot`, `pills`, `macro`, `words`, `neon`,
+`data`, `tunnel`, `orbit`; until each is built, naming it fails. How to add
 one: [`fragments/looks-arch.md`](fragments/looks-arch.md).
 
 ```json
@@ -272,14 +294,21 @@ adds `end.borrow`, the intro `chapters.intro.borrow`.
 | `device` | the phone's body, shadow, size, pose and sway |
 | `hand` | `finger` or `cursor` (a spec's `hand` still wins) |
 | `focus` | `ring`, `brackets` or `spot` (`focusStyle` and an action's `style` still win) |
-| `reveal` | `spoken`, `type`, `mask` or `swap` (a line's own `reveal` wins once it lands) |
-| `transition` | `push`, `morph`, `zoomThrough` or `cut` (a `go`'s own `via` wins once it lands) |
+| `reveal` | `spoken`, `type`, `mask` or `swap` (a line's own `reveal`, then the spec's, still win) |
+| `transition` | `push`, `morph`, `zoomThrough` or `cut` (a `go`'s own `via` still wins) |
 | `captions` | `beside` (beside the phone, on a plate in tall frames), `plate`, `pill`, `cards` |
 
 **Changing look.** The ground, the phone's body and the camera blend over
 0.5 s centred on the band's start (when its first line comes on screen); the
 type, the captions and the moves change with that line, never mid-word. A
-screen arrives by the transition of the look in force at its `go`.
+light ground and a dark one (middles 3:1 apart) never crossfade, which
+would pass through grey: the new ground wipes in from the phone in a
+soft-edged circle over 0.64 s, and the props of the one look leave before
+the other's come. A look may end on other colours (Violet Glow's white end
+card), handed over the same way as the card comes. A screen arrives by the
+transition of the look in force at its `go`'s line, unless the `go` names
+its own `via`; a line's words arrive by its own `reveal`, else the spec's,
+else the look's. See [`fragments/looks-g2.md`](fragments/looks-g2.md).
 
 **Unknown ids fail**: the render refuses a spec naming a look that does not
 exist, saying where and listing the looks there are; the studio's plan

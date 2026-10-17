@@ -5,24 +5,37 @@ import 'dart:typed_data';
 
 import '../src/looks/catalogue.dart';
 import '../src/looks/mix.dart';
+import '../src/hero/clip.dart';
 import '../src/loudness.dart';
+import '../src/narration/deliver.dart';
 import '../src/narration/model.dart';
 import '../src/narration/outputs.dart';
 import '../src/narration/plan.dart';
+import '../src/narration/variant_files.dart';
+import '../src/narration/variants.dart';
 import 'ai.dart';
+import 'beats_command.dart';
 import 'claude_run.dart';
 import 'editor_page.dart';
 import 'files.dart';
+import 'hero.dart';
 import 'narration_check.dart';
 import 'narration_draft.dart';
 import 'narration_inventory.dart';
 import 'project.dart';
 import 'studio_page.dart';
+import 'translate.dart';
+import 'variants_studio.dart';
 import 'voice/voice.dart';
 import 'worker.dart';
 
 /// What a job does, for saying that it is not built yet.
-const _jobVerb = {'voice': 'Voicing', 'align': 'Aligning', 'draft': 'Drafting'};
+const _jobVerb = {
+  'voice': 'Voicing',
+  'align': 'Aligning',
+  'draft': 'Drafting',
+  'translate': 'Translating',
+};
 
 /// The formats a rendered file's name can end in.
 const _formats = reelFormats;
@@ -94,6 +107,18 @@ class Studio {
   })
   scripter;
 
+  /// Translates a reel for `POST /api/n/translate`: [translateReel] with
+  /// the person's Claude Code, or a stand-in in tests.
+  final Future<List<TranslateOutcome>> Function(
+    Project project,
+    String reel,
+    List<String> langs, {
+    bool force,
+    void Function(ClaudeRun run)? onUpdate,
+    void Function(String message)? log,
+  })
+  translator;
+
   HttpServer? _server;
 
   /// The reel being worked on.
@@ -125,6 +150,32 @@ class Studio {
   /// The renderer, kept running so renders skip compiling the app.
   late final RenderWorker _worker = RenderWorker(project);
 
+  /// The 3D hero clips' endpoints.
+  late final HeroStudio _hero = HeroStudio(project);
+
+  /// [spec] with its hero clips' lengths for [format], so the plan times
+  /// them: the rendered clip's, or before then its scene's `length`.
+  Map<String, Object?> _heroTimes(Map<String, Object?> spec, String format) {
+    if (!usesHeroes(spec)) return spec;
+    return resolveHeroes(
+      spec,
+      format: format,
+      clip: (name) {
+        try {
+          return findHeroClip(
+            root: project.root.path,
+            out: project.out,
+            name: name,
+            format: format,
+          );
+        } on HeroClipError {
+          final s = heroLengths(spec, project.root.path)[name] ?? heroLength;
+          return HeroClip('', 30, (s * 30).round());
+        }
+      },
+    );
+  }
+
   /// The last beat rendered on its own: which, in what frame, and whether it
   /// is rendering, rendered or failed.
   Map<String, Object?>? _beat;
@@ -141,7 +192,24 @@ class Studio {
     this.voicer = voiceReel,
     this.aligner = alignReel,
     this.scripter = draftNarration,
+    this.translator = _translate,
   });
+
+  static Future<List<TranslateOutcome>> _translate(
+    Project project,
+    String reel,
+    List<String> langs, {
+    bool force = false,
+    void Function(ClaudeRun run)? onUpdate,
+    void Function(String message)? log,
+  }) => translateReel(
+    project,
+    reel,
+    langs,
+    force: force,
+    translator: Translator(project, onUpdate: onUpdate),
+    log: log,
+  );
 
   String get _dir => '${project.out}/studio';
 
@@ -381,6 +449,15 @@ class Studio {
             'scene': defines['BLAQ_REEL_SCENE'],
           if (defines['BLAQ_REEL_FPS'] != null)
             'fps': int.parse(defines['BLAQ_REEL_FPS']!),
+          if (task == 'video')
+            ...DeliverOptions.fromDefines(
+              chapters: defines['BLAQ_REEL_CHAPTERS'] ?? '',
+              thumbnail: defines['BLAQ_REEL_THUMBNAIL'] ?? '',
+              loop: defines['BLAQ_REEL_LOOP'] ?? '',
+              loopWidth:
+                  int.tryParse(defines['BLAQ_REEL_LOOP_WIDTH'] ?? '') ?? 0,
+              loopFps: int.tryParse(defines['BLAQ_REEL_LOOP_FPS'] ?? '') ?? 0,
+            ).toJob(),
         }, onLine: onLine);
         if (c == null) {
           taken = false;
@@ -522,13 +599,15 @@ class Studio {
 
   /// Renders the finished video of the reel being worked on: quick, full
   /// (1080p on the long side) or [fourK], its sound mastered to [loudness]
-  /// (LUFS, or `social`) when given.
+  /// (LUFS, or `social`) when given, with what [deliver] asks for beside it
+  /// (chapters, a poster image, a loop).
   Future<void> finalRender({
     String? name,
     String? at,
     bool quick = false,
     bool fourK = false,
     String? loudness,
+    DeliverOptions deliver = const DeliverOptions(),
   }) {
     final r = name ?? reel, f = at ?? format;
     final size = fourK ? ' in 4K' : '';
@@ -543,6 +622,7 @@ class Studio {
         if (quick) 'BLAQ_REEL_QUICK': 'true',
         if (fourK && !quick) 'BLAQ_REEL_4K': 'true',
         'BLAQ_REEL_LOUDNESS': ?loudness,
+        ...deliver.toDefines(),
       });
       _status = code == 0
           ? 'Final $r · $f rendered in ${watch.elapsed.inSeconds}s'
@@ -654,7 +734,9 @@ class Studio {
     final files =
         dir.listSync().whereType<File>().where((f) {
           final name = f.uri.pathSegments.last;
-          return name.endsWith('.mp4') && !name.contains('.silent.');
+          return name.endsWith('.mp4') &&
+              !name.contains('.silent.') &&
+              !isLoopClip(project.out, name);
         }).toList()..sort(
           (a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()),
         );
@@ -718,15 +800,40 @@ class Studio {
                     (a, b) =>
                         b.lastModifiedSync().compareTo(a.lastModifiedSync()),
                   ))
+                // A reel's languages are listed with it (`/api/n/variants`).
                 if (f.path.endsWith('.json') &&
-                    !f.uri.pathSegments.last.startsWith('_'))
+                    !f.uri.pathSegments.last.startsWith('_') &&
+                    !f.uri.pathSegments.last
+                        .replaceAll('.json', '')
+                        .contains('.'))
                   {
                     'name': f.uri.pathSegments.last.replaceAll('.json', ''),
                     'spec': _json(f.path),
                   },
           ]);
         case '/api/spec' when req.method == 'GET':
-          _sendJson(req, _json('$_specs/${_safe(q['name'])}.json'));
+          final name = _safe(q['name']);
+          _sendJson(
+            req,
+            ReelVariant.parse(name).isVariant
+                ? _variantSpec(name)
+                : _json('$_specs/$name.json'),
+          );
+        case '/api/spec'
+            when req.method == 'PUT' &&
+                ReelVariant.parse(q['name'] ?? '').isVariant:
+          // A language saves only what it changes from its reel.
+          final spec = jsonDecode(await utf8.decodeStream(req));
+          final why = spec is Map
+              ? saveVariant(_specs, _safe(q['name']), spec.cast())
+              : 'Not a spec.';
+          if (why != null) {
+            req.response.statusCode = HttpStatus.conflict;
+            req.response.write(why);
+            await req.response.close();
+            return;
+          }
+          _sendJson(req, {'ok': true});
         case '/api/spec' when req.method == 'PUT':
           final body = await utf8.decodeStream(req);
           final spec = jsonDecode(body);
@@ -953,6 +1060,16 @@ class Studio {
               return;
             }
           }
+          // Beside each video: `chapters=0`, `thumbnail=0` to leave them
+          // out, `loop=4.5-9.2` (or `off`), `loopWidth`, `loopFps`.
+          final deliver = DeliverOptions.fromQuery(q);
+          try {
+            deliver.validate();
+          } on FormatException catch (e) {
+            req.response.statusCode = HttpStatus.badRequest;
+            _sendJson(req, {'ok': false, 'error': e.message});
+            return;
+          }
           for (final f in (q['formats'] ?? format).split(',')) {
             unawaited(
               finalRender(
@@ -961,6 +1078,7 @@ class Studio {
                 quick: q['quality'] == 'quick',
                 fourK: q['quality'] == '4k',
                 loudness: level,
+                deliver: deliver,
               ),
             );
           }
@@ -985,7 +1103,9 @@ class Studio {
             'path': '${project.out}/stills/$name',
           });
         default:
-          if (path.startsWith('/api/n/')) {
+          if (path.startsWith('/api/hero') && await _hero.handle(req)) {
+            // Answered.
+          } else if (path.startsWith('/api/n/')) {
             try {
               await _narration(req, path.substring(7), q);
             } on FormatException catch (e) {
@@ -1026,6 +1146,8 @@ class Studio {
     'wav': 'audio/wav',
     'mp3': 'audio/mpeg',
     'm4a': 'audio/mp4',
+    'webp': 'image/webp',
+    'gif': 'image/gif',
     'srt': 'text/plain; charset=utf-8',
     'vtt': 'text/vtt; charset=utf-8',
     'txt': 'text/plain; charset=utf-8',
@@ -1119,12 +1241,23 @@ class Studio {
 
   String _voiceDir(String reel) => '${project.reels}/voice/$reel';
 
+  /// The spec of the variant [name] (`promo.fr`, `promo.hook2`), or null.
+  Map<String, Object?>? _variantSpec(String name) {
+    try {
+      return readVariantSpec(_specs, name);
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// The spec of [reel] and its script, or an answer saying why not.
   ({Map<String, Object?> spec, NarrationScript script})? _narrated(
     HttpRequest req,
     String reel,
   ) {
-    final spec = _json('$_specs/$reel.json');
+    final spec = ReelVariant.parse(reel).isVariant
+        ? _variantSpec(reel)
+        : _json('$_specs/$reel.json');
     if (spec == null) {
       _error(req, HttpStatus.notFound, 'No reel called "$reel".');
       return null;
@@ -1265,7 +1398,10 @@ class Studio {
           'preview': _previewState(reel, format),
         };
         try {
-          final plan = planner(n.spec, t.timing, format: format);
+          // With the music's beats in it, when the spec syncs to them, and
+          // the hero clips' lengths.
+          final spec = await specWithBeats(project, _heroTimes(n.spec, format));
+          final plan = planner(spec, t.timing, format: format);
           // Where the take starts on the video's clock: after any intro.
           final lines = (plan['lines'] as List?) ?? const [];
           final firstWord = lines.isEmpty
@@ -1299,6 +1435,11 @@ class Studio {
             'timing': t.timing.toJson(),
           });
         }
+      case 'beats' when req.method == 'GET':
+        final reel = _safe(q['reel']);
+        final n = _narrated(req, reel);
+        if (n == null) return;
+        _sendJson(req, await beatsAnswer(project, n.spec));
       case 'script' when req.method == 'POST':
         final reel = _safe('${(await _body(req))['reel'] ?? q['reel']}');
         final n = _narrated(req, reel);
@@ -1481,14 +1622,71 @@ class Studio {
           'url': '/files/$r-$f.mp4',
           ..._previewState(r, f),
         });
+      case 'variants' when req.method == 'GET':
+        _sendJson(req, variantsOf(project, _safe(q['reel'])));
+      case 'translate' when req.method == 'POST':
+        final body = await _body(req);
+        final reel = ReelVariant.parse(
+          _safe('${body['reel'] ?? q['reel']}'),
+        ).reel;
+        if (_narrated(req, reel) == null) return;
+        final List<String> langs;
+        try {
+          langs = parseLanguages(
+            body['to'] is List
+                ? (body['to']! as List).join(',')
+                : '${body['to'] ?? ''}',
+          );
+        } on FormatException catch (e) {
+          _error(req, 422, e.message);
+          return;
+        }
+        if (_jobs.values.any(
+          (j) => j.kind == 'translate' && !j.finished.isCompleted,
+        )) {
+          _error(req, HttpStatus.conflict, 'Claude is already translating.');
+          return;
+        }
+        final job = _startJob('translate', reel, (log) async {
+          final done = await translator(
+            project,
+            reel,
+            langs,
+            force: body['force'] == true,
+            onUpdate: (run) => _agent = run,
+            log: log,
+          );
+          return {
+            'translations': [
+              for (final o in done)
+                {
+                  'lang': o.lang,
+                  'file': o.file,
+                  'skipped': o.skipped,
+                  ...?o.translation?.toJson(),
+                },
+            ],
+          };
+        }, queued: false);
+        _sendJson(req, {'ok': true, 'id': job.id, 'state': job.state});
       case 'outputs' when req.method == 'GET':
         final reel = _safe(q['reel']);
         final dir = Directory(project.out);
         final files = dir.existsSync()
             ? (dir.listSync().whereType<File>().where((f) {
                 final n = f.uri.pathSegments.last;
-                return isRenderOf(n, reel, exts: const ['mp4', 'srt', 'vtt']);
-              }).toList()..sort((a, b) => a.path.compareTo(b.path)))
+                return isRenderOf(
+                  n,
+                  reel,
+                  exts: const [...renderExts, ...deliverExts],
+                  loops: true,
+                );
+              }).toList()..sort(
+                (a, b) => compareOutputs(
+                  a.uri.pathSegments.last,
+                  b.uri.pathSegments.last,
+                ),
+              ))
             : <File>[];
         _sendJson(req, [
           for (final f in files)
@@ -1586,7 +1784,11 @@ class Studio {
   /// A name safe to use as a file name.
   static String _safe(String? name) {
     final n = (name ?? '').trim();
-    if (!RegExp(r'^[a-z0-9][a-z0-9_-]{0,60}$').hasMatch(n)) {
+    // A reel, or one of its languages and hooks: `promo.fr.hook2`.
+    if (!RegExp(
+      r'^[a-z0-9][a-z0-9_-]{0,60}(\.[a-z]{2,3}(-[a-z0-9]{2,8})?)?'
+      r'(\.hook[1-9][0-9]?)?$',
+    ).hasMatch(n)) {
       throw FormatException(
         'A reel name is lowercase letters, digits, - and _.',
       );

@@ -50,7 +50,7 @@ Look pillsLook(Brand brand, LookContext ctx) {
       plate: white.withValues(alpha: 0.9),
       typeBox: brand.ink,
       typeInk: mix(brand.paper, white, 0.7),
-      onAccent: readableOn(brand.accent, brand),
+      onAccent: inkOn(brand.accent, brand),
     ),
     type: LookType(
       weight: 700,

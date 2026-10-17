@@ -399,6 +399,264 @@ void main() {
       await r.close();
     });
 
+    testWidgets('pushes the next screen in whole, the bar held still', (
+      tester,
+    ) async {
+      // Given the parts spec on a kit with a status bar
+      final base = narratedKit(TextEditingController());
+      final kit = ReelKit(
+        screens: base.screens,
+        logos: base.logos,
+        logoSizes: base.logoSizes,
+        url: base.url,
+        statusBar: const Text('9:41'),
+      );
+      final narrated = NarratedReel(
+        spec: partsSpec(),
+        kit: kit,
+        brand: Brand.from(narratedConfig),
+        format: Format.vertical,
+      );
+      final reel = narrated.build('parts');
+      final go = (narrated.plan('parts')['actions']! as List)
+          .cast<Map<String, Object?>>()
+          .firstWhere((a) => a['kind'] == 'go');
+      final at = ((go['t']! as num).toDouble() + pushLength / 2).s;
+      // When it is halfway through the push
+      final voice = reel.scenes.first;
+      final screens = [
+        for (final l in voice.layers)
+          if (l.isScreen) l,
+      ];
+      // Then both screens are wholly opaque: no crossfade
+      expect(screens[0].motion.at(at).opacity, 1);
+      expect(screens[1].motion.at(at).opacity, 1);
+      // And the next comes in from the right as the last moves left
+      expect(screens[1].slide!.at(at), inExclusiveRange(0, 1));
+      expect(screens[0].slide!.at(at), inExclusiveRange(-0.3, 0));
+      // And the last is dimmed beneath it
+      expect(
+        screens[0].spotlights.where((s) => s.zoom == 1).single.shownAt(at),
+        greaterThan(0),
+      );
+      // And no screen draws its own status bar: one is drawn over them all
+      expect(screens.every((l) => l.statusBar == null), isTrue);
+      final r = ReelRenderer(tester, reel, host: narratedHost);
+      await r.mount();
+      await r.seek(at);
+      expect(find.text('9:41'), findsOneWidget);
+      await r.close();
+    });
+
+    test('draws each line in its reveal, a swap in a readable accent', () {
+      // Given the parts spec, typed by default, its second line swapped
+      final spec = partsSpec()..['reveal'] = 'type';
+      final lines = (spec['lines']! as List).cast<Map<String, Object?>>();
+      spec['lines'] = [
+        lines[0],
+        {...lines[1], 'reveal': 'swap'},
+      ];
+      // When it is built
+      final reel = _build(spec, Format.wide);
+      final spoken = [
+        for (final w in reel.scenes.first.words)
+          if (w.reveal == Reveal.spoken) w,
+      ];
+      // Then each line arrives its own way
+      expect(spoken.map((w) => w.spokenReveal), [
+        SpokenReveal.type,
+        SpokenReveal.swap,
+      ]);
+      // And the swapped anchors turn to the accent, darkened to read
+      final accent = Brand.from(narratedConfig).accent;
+      expect(spoken.last.accent, isNot(accent));
+      expect(spoken.first.accent, _ink);
+    });
+
+    testWidgets('morphs between screens and folds into the end card', (
+      tester,
+    ) async {
+      // Given the parts spec going to the wallets by morph, and an end
+      // card the phone folds into
+      final spec = partsSpec();
+      final lines = (spec['lines']! as List).cast<Map<String, Object?>>();
+      final save = ((lines[0]['do']! as Map)['save']! as Map)
+          .cast<String, Object?>();
+      spec['lines'] = [
+        {
+          ...lines[0],
+          'do': {
+            ...(lines[0]['do']! as Map).cast<String, Object?>(),
+            'save': {
+              ...save,
+              'go': {'screen': 'wallet', 'via': 'morph'},
+            },
+          },
+        },
+        {
+          ...lines[1],
+          'do': {
+            ...(lines[1]['do']! as Map).cast<String, Object?>(),
+            'moves on': {'scroll': 240, 'go': 'end'},
+          },
+        },
+      ];
+      spec['end'] = {'line': 'Spend, say it, done.', 'morph': true};
+      final narrated = NarratedReel(
+        spec: spec,
+        kit: narratedKit(TextEditingController()),
+        brand: Brand.from(narratedConfig),
+        format: Format.wide,
+        end: GlassEnd(
+          logo: (t) => const Text('Khumio'),
+          logoSize: const Size(340, 110),
+          line: 'Spend, say it, done.',
+        ),
+      );
+      final plan = narrated.plan('m');
+      final reel = narrated.build('m');
+      final scenes = (plan['scenes']! as List).cast<Map<String, Object?>>();
+      final cut = (scenes[1]['s']! as num).toDouble();
+      final end = (scenes.last['s']! as num).toDouble();
+      // Then the reel runs as long as the plan says
+      expect(_sec(reel.length), closeTo((plan['length']! as num), 1e-3));
+      // And mid-morph neither screen shows: the shape covers the phone
+      final voice = reel.scenes.first;
+      final screens = [
+        for (final l in voice.layers)
+          if (l.isScreen) l,
+      ];
+      final mid = (cut + morphLength / 2).s;
+      expect(screens[0].motion.at(mid).opacity, 0);
+      expect(screens[1].motion.at(mid).opacity, 0);
+      expect(screens[1].slide!.at(mid), 0);
+      expect(screens[1].motion.at((cut + morphLength).s).opacity, 1);
+      // And the shape the phone folds into is carried through the fade into
+      // the end card, where its logo waits under the same shape
+      expect(voice.layers.last.carry, isTrue);
+      expect(screens.any((l) => l.carry), isFalse);
+      expect(_sec(voice.length), closeTo(end + endMorphLength, 1e-3));
+      final card = reel.scenes.last;
+      expect(card.layers.last.builder, isNotNull);
+      // And every moment draws
+      final r = ReelRenderer(tester, reel, host: narratedHost);
+      await r.mount();
+      for (var t = cut - 0.1; t < cut + 0.8; t += 0.1) {
+        await r.seek(t.s);
+      }
+      for (var t = end - 0.1; t < end + 1.4; t += 0.1) {
+        await r.seek(t.s);
+      }
+      await r.close();
+    });
+
+    testWidgets('gives the end card a button, the address under it', (
+      tester,
+    ) async {
+      // Given an end card with a button and its own address
+      final spec = partsSpec()
+        ..['end'] = {
+          'line': 'Spend, say it, done.',
+          'cta': {'text': 'Get Khumio', 'url': 'example.com/get'},
+        };
+      final narrated = NarratedReel(
+        spec: spec,
+        kit: narratedKit(TextEditingController()),
+        brand: Brand.from(narratedConfig),
+        format: Format.vertical,
+        end: GlassEnd(
+          logo: (t) => const Text('Khumio'),
+          logoSize: const Size(340, 110),
+          line: 'Spend, say it, done.',
+          url: 'example.com',
+        ),
+      );
+      final plan = narrated.plan('c');
+      final reel = narrated.build('c');
+      // Then it runs as long as the plan says, long enough for the press
+      expect(_sec(reel.length), closeTo((plan['length']! as num), 1e-3));
+      // And the card draws the button, and the button's address once,
+      // after the button rises
+      final card = reel.scenes.last;
+      final urls = [
+        for (final w in card.words)
+          if (w.plain.startsWith('example.com')) w,
+      ];
+      expect(urls.single.plain, 'example.com/get');
+      expect(_sec(urls.single.at), greaterThan(ctaRise));
+      // And the press taps
+      final cta = ((plan['end']! as Map)['cta']! as Map);
+      final press = (cta['press']! as num).toDouble();
+      expect(
+        reel.cues.any(
+          (c) => c.sound == 'tap' && (_sec(c.at) - press).abs() < 1e-3,
+        ),
+        isTrue,
+      );
+      // And every moment of it draws
+      final r = ReelRenderer(tester, reel, host: narratedHost);
+      await r.mount();
+      final s = (plan['end']! as Map)['card']! as num;
+      for (var t = s + 1.8; t < _sec(reel.length); t += 0.15) {
+        await r.seek(t.s);
+      }
+      await r.close();
+    });
+
+    testWidgets('sets chips orbiting the phone and a part, found on screen', (
+      tester,
+    ) async {
+      // Given a line whose anchors orbit the phone and a row of the draft
+      final spec = {
+        'format': 'wide',
+        'lines': [
+          {
+            'screen': 'draft',
+            'say': 'Cash, cards and [banks], all in [one draft].',
+            'do': {
+              'banks': {
+                'orbit': {
+                  'items': [
+                    'Cash',
+                    {'text': 'Card', 'icon': 'card'},
+                    {'text': 'Bank', 'icon': 'bank'},
+                  ],
+                },
+              },
+              'one draft': {
+                'orbit': {
+                  'items': ['Shop', 'Date'],
+                  'lines': 'solid',
+                  'around': {'type': 'DraftRow', 'text': 'Shop'},
+                  'hold': 1.5,
+                },
+              },
+            },
+          },
+        ],
+      };
+      final reel = _build(spec, Format.wide);
+      final orbits = [
+        for (final l in reel.scenes.first.layers)
+          if (l.builder?.call(Duration.zero) is OrbitView) l,
+      ];
+      // Then each orbit is a layer over the phone
+      expect(orbits, hasLength(2));
+      // And it draws through its whole life, the row found on screen
+      final r = ReelRenderer(tester, reel, host: narratedHost);
+      await r.mount();
+      for (var t = 0.0; t < _sec(reel.length); t += 0.2) {
+        await r.seek(t.s);
+      }
+      final views = tester.widgetList<OrbitView>(
+        find.byType(OrbitView, skipOffstage: false),
+      );
+      final row = views.map((v) => v.orbit).where((o) => o.around != null);
+      expect(row.single.found, isNotNull);
+      expect(row.single.found!.width, greaterThan(300));
+      await r.close();
+    });
+
     test('reads its times from app_reels/voice/<reel>/timing.json', () {
       final dir = Directory.systemTemp.createTempSync('blaq_reel_timing');
       addTearDown(() => dir.deleteSync(recursive: true));

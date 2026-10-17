@@ -110,20 +110,25 @@ All additive; every look reads them and none branches on an id.
   (right of centre in wide frames, high in tall ones). It moves the camera's
   pan, blends with the look it hands over to, and moves `LookFrame.phone`.
   Absolute, so a look need not know the layout's own place for the phone.
-- **Read the script in the props.** `LookFrame.lines`, a `List<LookLine>`
+- **Read the script in the props.** `LookFrame.lines`, a `List<ScriptLine>`
   (`i`, `s`, `e` when the line is on screen, `said`, `text`, `step`,
-  `chapter`, `opens`, `controls` as `LookControl(label, s, e)` for anchors
+  `chapter`, `opens`, `controls` as `ScriptControl(label, s, e)` for anchors
   that make something happen on screen, and `tap`, when the first tap or
-  typing begins), plus `LookFrame.line` (the one on screen) and
-  `LookFrame.steps`. `steps`, `type` and `words` draw from it.
+  typing begins), plus `LookFrame.current` (the one on screen) and
+  `LookFrame.steps`. `steps`, `type` and `words` draw from it. It sits beside
+  the moments `LookFrame.beats` gives (`LookBeats`: cuts, words, anchors,
+  `LookLine`), which a look can use as well; the script lines add what the
+  beats do not carry: the chapter a line belongs to, the controls it names
+  and when its first tap begins.
 - **A scrim.** `LookCamera.scrim`: the colour the rest of the screen goes
   under a focus, a lift, or (under a look whose focus is `spot`) a tip;
   null is the look's ink, as before (a pale wash in a dark look). Spotlight
   Guide's is dark.
 - **Pills under the phone.** `CaptionMove.pill` is now centred under the
   phone, in wide frames too, wherever the look puts the phone.
-- `readableOn(bg, brand)`: the brand's ink or paper, whichever reads on
-  `bg`, for words on an accent.
+- `inkOn(bg, brand)`: the brand's ink or paper, whichever reads on `bg`, for
+  words on an accent (a cheaper cousin of `readableField(brand)`, which also
+  nudges a mid-tone accent until one of them holds 4.5:1).
 - `LookMoves.tips` (and `"tips"` in the studio's moves, `on`/`off`).
 
 ## Decisions made
@@ -153,10 +158,6 @@ All additive; every look reads them and none branches on an id.
 
 ## Known and open
 
-- The `pill` action (not the caption pill) sets its words in `typeInk` on
-  `ink`, which is light on light in dark looks (`glass`, `glow`, `story`,
-  `spot`). A tip uses `typeBox`/`typeInk`, which read in every look; the pill
-  action could do the same.
 - Props still do not follow a focus zoom: Step Cards' field and Spotlight
   Guide's pool of light are soft and wide so that it does not show.
 - Word Cards' figure and title use the brand's display face at weight 900;
