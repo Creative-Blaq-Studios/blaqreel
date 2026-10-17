@@ -322,8 +322,12 @@ String _title(String id) => id.isEmpty
 /// (when it lands, at least [countMin] after it starts) and its `from`,
 /// `to`, `prefix`, `suffix`, `decimals`, `group` and `point`; a `pill`
 /// carries `e`, `text`, `at` or `part`, `tick`, `glow` and `place`, and
-/// sounds a `pop`. `pointer` says what taps: `finger`, `cursor` (`"hand":
-/// "cursor"`) or `hand` (a picture).
+/// sounds a `pop`; a `tip` carries `text` (the anchor's words unless it
+/// gives its own), `at` or `part` (its tap's, focus's or lift's unless it
+/// names one), `place`, `hold` when given, `e`, and `implicit` when a look's
+/// tips (or the spec's `tips`) added it, arriving [tipLead] before its tap.
+/// `pointer` says what taps: `finger`, `cursor` (`"hand": "cursor"`) or `hand`
+/// (a picture).
 Map<String, Object?> narrationPlan(
   Map<String, Object?> spec,
   Timing? timing, {

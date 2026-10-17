@@ -307,7 +307,7 @@ void main() {
       expect(pills.dy, closeTo(-360 * 0.075, 0.5));
       // Tall frames: Step Cards lowers it to make room above
       final tall = pose('steps', Format.vertical).pan;
-      expect(tall.dy, closeTo(-0.128 * 640 + 0.085 * 640, 0.5));
+      expect(tall.dy, closeTo((0.468 - 0.5) * 640, 0.5));
     });
 
     test('a caption pill sits under the phone, centred on it', () {

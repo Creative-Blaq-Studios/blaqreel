@@ -707,22 +707,25 @@ class NarratedReel {
           case 'tip':
             final spot = a['at'];
             final side = TipPlace.values.where((p) => p.name == a['place']);
-            // In the colours of what the look draws over a screen (the box
-            // typed words appear in).
             final until = local(n(a['e'] ?? t + 2));
-            // A look that lights what it focuses lights the control a tip
-            // names too, and dims the rest of the screen round it.
-            final lit = part != null
+            // What it points at: a part, a box, a point, else the middle of
+            // the screen.
+            final target = part != null
                 ? null
                 : spot is List && spot.length == 4
                 ? rectOf(spot)
-                : null;
+                : spot is List && spot.length == 2
+                ? Rect.fromLTWH(n(spot[0]), n(spot[1]), 0, 0)
+                : const Rect.fromLTWH(0.5, 0.45, 0, 0);
+            // A look that lights what it focuses lights the control a tip
+            // names too (a part or a box, not a point), and dims the rest of
+            // the screen round it.
             if (look.moves.focus == FocusMove.spot &&
-                (part != null || lit != null)) {
+                (part != null || (target != null && target.width > 0))) {
               spots.add(
                 Spotlight(
                   where: part == null ? null : pick(part),
-                  box: lit,
+                  box: target,
                   at: at,
                   until: until,
                   zoom: 1,
@@ -734,16 +737,12 @@ class NarratedReel {
                 ),
               );
             }
+            // In the colours of what the look draws over a screen (the box
+            // typed words appear in).
             moves.add(
               TipPop(
                 where: part == null ? null : pick(part),
-                box: part != null
-                    ? null
-                    : spot is List && spot.length == 4
-                    ? rectOf(spot)
-                    : spot is List && spot.length == 2
-                    ? Rect.fromLTWH(n(spot[0]), n(spot[1]), 0, 0)
-                    : const Rect.fromLTWH(0.5, 0.45, 0, 0),
+                box: target,
                 at: at,
                 until: until,
                 text: '${a['text'] ?? ''}',

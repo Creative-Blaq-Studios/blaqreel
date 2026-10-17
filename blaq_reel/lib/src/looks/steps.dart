@@ -52,10 +52,10 @@ Look stepsLook(Brand brand, LookContext ctx) {
     ),
     device: LookDevice(
       shadow: 1.1,
-      scale: tall ? 0.82 : 0.98,
+      scale: tall ? 0.8 : 0.98,
       // Down in tall frames to leave the strip above it; further right in
       // wide ones to leave the card room.
-      at: tall ? const Offset(0.5, 0.457) : const Offset(0.746, 0.5),
+      at: tall ? const Offset(0.5, 0.468) : const Offset(0.746, 0.5),
     ),
     camera: const LookCamera(
       driftFrom: 0.99,
