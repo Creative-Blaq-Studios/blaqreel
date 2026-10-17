@@ -13,6 +13,7 @@ import '../src/sfx.dart';
 import 'ai.dart';
 import 'cutout_swift.dart';
 import 'files.dart';
+import 'hero.dart';
 import 'init.dart';
 import 'pages.dart';
 import 'project.dart';
@@ -42,7 +43,8 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(_Storyboard())
         ..addCommand(_Inventory())
         ..addCommand(_Clean())
-        ..addCommand(_Media());
+        ..addCommand(_Media())
+        ..addCommand(HeroCommand());
   try {
     return await runner.run(args) ?? 0;
   } on UsageException catch (e) {
@@ -166,6 +168,12 @@ class _Doctor extends Command<int> {
     // of it), so what is missing here never fails the check.
     stdout.writeln('Narration (optional):');
     for (final c in voiceDoctor()) {
+      stdout.writeln('  ${c.ok ? '✓' : '✗'} ${c.name}');
+      if (!c.ok && c.fix != null) stdout.writeln('      ${c.fix}');
+    }
+    // 3D hero clips are optional too.
+    stdout.writeln('Hero clips (optional):');
+    for (final c in heroDoctor()) {
       stdout.writeln('  ${c.ok ? '✓' : '✗'} ${c.name}');
       if (!c.ok && c.fix != null) stdout.writeln('      ${c.fix}');
     }
