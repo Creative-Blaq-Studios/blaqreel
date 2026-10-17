@@ -412,6 +412,7 @@ class NarratedReel {
     final layout = poster?.titled == true
         ? _posterLayout(format)
         : _Layout.of(format);
+    final beats = LookBeats.fromPlan(p);
     double n(Object? x) => (x! as num).toDouble();
     List<Map<String, Object?>> list(String key) =>
         (p[key]! as List).cast<Map<String, Object?>>();
@@ -461,6 +462,68 @@ class NarratedReel {
     final introLook = looks.at(0);
     final endLook = looks.at(length - 1e-3);
 
+    // ── Where each look puts the phone ───────────────────────────────────
+    // A look that fills the frame scales the screen until it covers it, and
+    // rests it on a part of the screen; the rest are the format's.
+    final stageSize = format.logical;
+    final phoneSize = Device.iphone.size;
+    final cover = math.max(
+      stageSize.width / phoneSize.width,
+      stageSize.height / phoneSize.height,
+    );
+    double zoomOf(Look l) =>
+        (l.device.fill ? cover : layout.zoom) * l.device.scale;
+    Offset panOf(Look l) {
+      if (!l.device.fill) return layout.pan;
+      final slack = math.max(
+        0.0,
+        (phoneSize.height * zoomOf(l) - stageSize.height) / 2,
+      );
+      return Offset(0, -l.device.fillAlign * slack);
+    }
+
+    // ── Looks that hold the phone back until the payoff ──────────────────
+    // The stretches of the voice in which the product is out of the frame.
+    final holds = <(double, double)>[];
+    for (final b in bands) {
+      if (b.part == 'Intro' || b.part == 'End card') continue;
+      if (b.look!.device.arrive != LookArrival.payoff) continue;
+      final to = math.min(b.e, math.max(beats.payoff, b.s));
+      if (to - b.s < 0.05) continue;
+      if (holds.isNotEmpty && b.s - holds.last.$2 < 0.01) {
+        holds.last = (holds.last.$1, to);
+      } else {
+        holds.add((b.s, to));
+      }
+    }
+    bool held(double t) => holds.any((h) => t >= h.$1 - 0.25 && t < h.$2);
+
+    // The phone's presence over the voice's clock: out as a look that holds
+    // it back takes over, back with a pop when the payoff comes.
+    Track? presence, pop;
+    if (holds.isNotEmpty) {
+      Track chain(double rest, double away, Curve into) {
+        var t = holds.first.$1 - intro < 0.3
+            ? Track.from(away)
+            : Track.from(rest);
+        for (final (from, to) in holds) {
+          var a = local(from);
+          if (a < t.end) a = t.end;
+          final b = local(to);
+          if (t.end >= a - 250.ms) {
+            t = t.hold(a);
+          } else {
+            t = t.hold(a - 250.ms).to(a + 250.ms, away, Ease.inOut);
+          }
+          t = t.hold(b).to(b + 650.ms, rest, into);
+        }
+        return t;
+      }
+
+      presence = chain(1, 0, Ease.out);
+      pop = chain(1, 0.8, Ease.pop);
+    }
+
     // ── The screens, one layer each, taking turns in one phone ───────────
     final screens = [
       for (final s in planScenes)
@@ -495,22 +558,33 @@ class NarratedReel {
       return Pointer(outline: look.tokens.ink, ripple: look.tokens.ink);
     }
 
+    // A screen's corners and edge are the look's in force as it arrives.
+    Device deviceOf(Look l) =>
+        device.shaped(radius: l.device.radius, edge: !l.device.bare);
     final layers = <Layer>[
       // The phone's body and shadow, drawn once under every screen, in the
-      // colours of the look in force.
-      Layer.timed((t) {
-        final (a, b, f) = looks.blend(reelTime(t));
-        LookDevice d(Look l) => l.device;
-        Color body(Look l) => d(l).body ?? l.tokens.ink;
-        final glowA = d(a).glow, glowB = d(b).glow;
-        return _PhoneBody(
-          color: f >= 1 ? body(b) : Color.lerp(body(a), body(b), f)!,
-          radius: device.radius + 8.6,
-          shadow: f >= 1 ? d(b).shadow : _lerp(d(a).shadow, d(b).shadow, f),
-          glow: glowB ?? glowA,
-          glowStrength: (glowA == null ? 0 : 1 - f) + (glowB == null ? 0 : f),
-        );
-      }, size: device.size + const Offset(17.2, 17.2)),
+      // colours of the look in force. A look that shows the screen alone
+      // draws none.
+      Layer.timed(
+        (t) {
+          final (a, b, f) = looks.blend(reelTime(t));
+          LookDevice d(Look l) => l.device;
+          Color body(Look l) => d(l).body ?? l.tokens.ink;
+          double drawn(Look l) => d(l).bare ? 0 : 1;
+          double radius(Look l) => (d(l).radius ?? device.radius) + 8.6;
+          final glowA = d(a).glow, glowB = d(b).glow;
+          return _PhoneBody(
+            color: f >= 1 ? body(b) : Color.lerp(body(a), body(b), f)!,
+            radius: f >= 1 ? radius(b) : _lerp(radius(a), radius(b), f),
+            shadow: f >= 1 ? d(b).shadow : _lerp(d(a).shadow, d(b).shadow, f),
+            glow: glowB ?? glowA,
+            glowStrength: (glowA == null ? 0 : 1 - f) + (glowB == null ? 0 : f),
+            visible: f >= 1 ? drawn(b) : _lerp(drawn(a), drawn(b), f),
+          );
+        },
+        size: device.size + const Offset(17.2, 17.2),
+        motion: presence == null ? null : Motion(opacity: presence, scale: pop),
+      ),
     ];
     final usedScreens = <ReelScreen>[];
     // How each screen arrives: the move of the look in force as it does.
@@ -550,6 +624,14 @@ class NarratedReel {
         final kind = a['kind'];
         final t = n(a['t']);
         if (kind == 'go' || sceneAt(t) != k) continue;
+        // With the product out of the frame, what would play on it is
+        // left out; the screen still scrolls and is typed into, so it is
+        // as it should be when it arrives.
+        if (held(t) &&
+            kind != 'scroll' &&
+            !(kind == 'type' && a['into'] is! List)) {
+          continue;
+        }
         final look = looks.at(t);
         final tk = look.tokens;
         final face = TextStyle(
@@ -647,6 +729,9 @@ class NarratedReel {
                 ring: spot ? 0 : 4.5,
                 color: tk.ink,
                 brackets: style == FocusMove.brackets ? tk.accent : null,
+                pull: look.camera.pull,
+                keepCovered: look.device.fill,
+                rest: look.camera.rest,
               ),
             );
           case 'lift':
@@ -694,6 +779,9 @@ class NarratedReel {
                 color: tk.ink,
                 fadeIn: 450.ms,
                 fadeOut: 300.ms,
+                pull: look.camera.pull,
+                keepCovered: look.device.fill,
+                rest: look.camera.rest,
               ),
             );
           case 'scroll':
@@ -750,14 +838,18 @@ class NarratedReel {
             );
         }
       }
+      final shown = presence == null ? opacity : opacity.times(presence);
+      final popped = pop == null
+          ? scale
+          : (scale == null ? pop : scale.times(pop));
       layers.add(
         Layer.screen(
           rs.widget,
-          device: device,
+          device: deviceOf(looks.at(n(sc['s']))),
           statusBar: kit.statusBar,
-          motion: scale == null
-              ? Motion(opacity: opacity)
-              : Motion(opacity: opacity, scale: scale),
+          motion: popped == null
+              ? Motion(opacity: shown)
+              : Motion(opacity: shown, scale: popped),
           slide: slide,
           taps: taps,
           typing: typing,
@@ -780,6 +872,8 @@ class NarratedReel {
         ? list('lines')
         : const <Map<String, Object?>>[];
     final words = <Words>[];
+    // Where each line sits, for the looks' props.
+    final lineBoxes = <Rect>[];
     for (var l = 0; l < lines.length; l++) {
       final line = lines[l];
       final ws = (line['words']! as List).cast<Map<String, Object?>>();
@@ -787,19 +881,22 @@ class NarratedReel {
       // On screen for the plan's window, leaving in the last 0.15 s of it.
       final show = (line['show']! as Map).cast<String, Object?>();
       final at = n(show['s']);
-      if (at >= endAt) continue;
+      if (at >= endAt) {
+        lineBoxes.add(Rect.zero);
+        continue;
+      }
       final turn = n(show['e']);
       final until = turn >= endAt - 1e-3 ? null : turn - 0.15;
-      words.addAll(
-        _spoken(
-          looks.at(at),
-          layout,
-          _marked(script.lines[l], [for (final w in ws) '${w['w']}']),
-          [for (final w in ws) local(n(w['s']))],
-          at: local(at),
-          until: until == null ? null : local(until),
-        ),
+      final spoken = _spoken(
+        looks.at(at),
+        layout,
+        _marked(script.lines[l], [for (final w in ws) '${w['w']}']),
+        [for (final w in ws) local(n(w['s']))],
+        at: local(at),
+        until: until == null ? null : local(until),
       );
+      words.addAll(spoken);
+      lineBoxes.add(_boxOf(spoken.first));
     }
     // (A poster image with a title has no step label either.)
     final chapters = poster?.titled == true
@@ -842,11 +939,9 @@ class NarratedReel {
     // ── The camera: each look's drift, pose and depth, blended ───────────
     final drift = {
       for (final l in bodyLooks)
-        l: Track.from(layout.zoom * l.device.scale * l.camera.driftFrom).to(
-          bodyLength,
-          layout.zoom * l.device.scale * l.camera.driftTo,
-          Ease.linear,
-        ),
+        l: Track.from(
+          zoomOf(l) * l.camera.driftFrom,
+        ).to(bodyLength, zoomOf(l) * l.camera.driftTo, Ease.linear),
     };
     // Lifted parts are where the focus goes, on looks with depth blur.
     var focus = Track.from(0);
@@ -865,15 +960,25 @@ class NarratedReel {
           ? 0.0
           : 2 * math.pi * (t.inMicroseconds / 1e6) / d.period;
       final f = liftedAny ? focus.at(t) : 0.0;
+      // A look that punches in as the screen changes: out over a third of a
+      // second after each cut.
+      final punch = c.kick == 0
+          ? 0.0
+          : c.kick *
+                (1 -
+                    Ease.out.transform(
+                      (beats.sinceCut(reelTime(t)) / 0.34).clamp(0.0, 1.0),
+                    ));
       return CameraPose(
         tilt: d.tilt + d.sway * 0.5 * math.sin(w * 0.7),
         turn: d.turn + d.sway * math.sin(w),
         roll: d.roll,
-        zoom: (drift[l] ?? drift.values.first).at(t),
-        pan: layout.pan,
+        zoom: (drift[l] ?? drift.values.first).at(t) * (1 + punch),
+        pan: panOf(l),
         focus: c.liftHeight * f,
         aperture: c.aperture,
         depth: c.depth,
+        distance: c.distance,
       );
     }
 
@@ -889,10 +994,13 @@ class NarratedReel {
           turn: _lerp(pa.turn, pb.turn, f),
           roll: _lerp(pa.roll, pb.roll, f),
           zoom: _lerp(pa.zoom, pb.zoom, f),
-          pan: layout.pan,
+          pan: Offset.lerp(pa.pan, pb.pan, f)!,
           focus: _lerp(pa.focus, pb.focus, f),
           aperture: _lerp(pa.aperture, pb.aperture, f),
           depth: _lerp(pa.depth, pb.depth, f),
+          distance: pa.distance == null && pb.distance == null
+              ? null
+              : _lerp(pa.distance ?? 1100, pb.distance ?? 1100, f),
         );
       }),
       layers: layers,
@@ -908,7 +1016,7 @@ class NarratedReel {
                 final rt = reelTime(t);
                 final strength = looks.presence(l, rt);
                 if (strength <= 0) return;
-                final zoom = poseOf(l, t).zoom;
+                final pose = poseOf(l, t);
                 painter(
                   canvas,
                   stage,
@@ -917,10 +1025,12 @@ class NarratedReel {
                     t: rt,
                     strength: strength,
                     phone: Rect.fromCenter(
-                      center: stage.center(Offset.zero) + layout.pan,
-                      width: device.size.width * zoom,
-                      height: device.size.height * zoom,
+                      center: stage.center(Offset.zero) + pose.pan,
+                      width: device.size.width * pose.zoom,
+                      height: device.size.height * pose.zoom,
                     ),
+                    beats: beats,
+                    lineBoxes: lineBoxes,
                   ),
                 );
               }, front: front),
@@ -1024,6 +1134,7 @@ class NarratedReel {
           layers: drawn.layers,
           words: drawn.words,
           media: drawn.media.isEmpty ? card.media : drawn.media,
+          art: drawn.art,
         );
       } else {
         endScene = Scene(
@@ -1154,6 +1265,24 @@ class NarratedReel {
             plateRadius: 0.7,
           ),
         ];
+      case CaptionMove.over:
+        // Large over the foot of the frame, on the look's own scrim: no
+        // plate, and the key words in the accent.
+        return [
+          Words(
+            cased,
+            at: at,
+            until: until,
+            reveal: Reveal.spoken,
+            times: times,
+            unspoken: 0.3,
+            style: look.type.line(brand, size, tk.ink),
+            accent: tk.accent,
+            align: Alignment.bottomLeft,
+            textAlign: TextAlign.left,
+            maxWidth: layout.plate ? layout.lineWidth : 0.9,
+          ),
+        ];
       case CaptionMove.cards:
         // A few words at a time: a card ends at a comma or full stop, or
         // after three words; anchor words keep their braces.
@@ -1208,6 +1337,28 @@ class NarratedReel {
         }
         return out;
     }
+  }
+
+  /// Where [w] sits in the frame as the stage lays it out: aligned inside
+  /// the safe area, moved by its offset, with its plate's padding.
+  Rect _boxOf(Words w) {
+    final stage = format.logical, safe = format.safe;
+    final area = Rect.fromLTRB(
+      stage.width * safe.left,
+      stage.height * safe.top,
+      stage.width * (1 - safe.right),
+      stage.height * (1 - safe.bottom),
+    );
+    final fitted = w.fitted(area.width * w.maxWidth);
+    var size = WordsPainter.layout(fitted, area.width * w.maxWidth).size;
+    if (w.plate != null) {
+      final em = w.style.fontSize ?? 40;
+      size += Offset(em * 0.56, em * 0.3);
+    }
+    final at = w.align.inscribe(size, area).topLeft;
+    return (at +
+            Offset(w.offset.dx * stage.width, w.offset.dy * stage.height)) &
+        size;
   }
 
   /// The brand's ink or paper, whichever reads better on [bg] (laid over
@@ -1398,6 +1549,7 @@ class _PhoneBody extends StatelessWidget {
   final double shadow;
   final Color? glow;
   final double glowStrength;
+  final double visible;
 
   const _PhoneBody({
     required this.color,
@@ -1405,11 +1557,12 @@ class _PhoneBody extends StatelessWidget {
     this.shadow = 1,
     this.glow,
     this.glowStrength = 0,
+    this.visible = 1,
   });
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    painter: _BodyPainter(color, radius, shadow, glow, glowStrength),
+    painter: _BodyPainter(color, radius, shadow, glow, glowStrength, visible),
   );
 }
 
@@ -1419,6 +1572,7 @@ class _BodyPainter extends CustomPainter {
   final double shadow;
   final Color? glow;
   final double glowStrength;
+  final double visible;
 
   const _BodyPainter(
     this.color,
@@ -1426,10 +1580,25 @@ class _BodyPainter extends CustomPainter {
     this.shadow,
     this.glow,
     this.glowStrength,
+    this.visible,
   );
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (visible <= 0) return;
+    if (visible < 1) {
+      canvas.saveLayer(
+        Offset.zero & size,
+        Paint()..color = Color.fromRGBO(0, 0, 0, visible),
+      );
+      _paintBody(canvas, size);
+      canvas.restore();
+    } else {
+      _paintBody(canvas, size);
+    }
+  }
+
+  void _paintBody(Canvas canvas, Size size) {
     final body = RSuperellipse.fromRectAndRadius(
       Offset.zero & size,
       Radius.circular(radius),
@@ -1478,5 +1647,6 @@ class _BodyPainter extends CustomPainter {
       old.radius != radius ||
       old.shadow != shadow ||
       old.glow != glow ||
-      old.glowStrength != glowStrength;
+      old.glowStrength != glowStrength ||
+      old.visible != visible;
 }

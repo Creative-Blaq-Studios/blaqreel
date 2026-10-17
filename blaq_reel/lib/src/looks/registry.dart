@@ -3,13 +3,18 @@
 library;
 
 import '../packs/brand.dart';
+import 'bleed.dart';
+import 'blocks.dart';
 import 'clean.dart';
+import 'drawn.dart';
 import 'glass.dart';
 import 'glow.dart';
 import 'hero.dart';
 import 'kinetic.dart';
 import 'look.dart';
+import 'shapes.dart';
 import 'story.dart';
+import 'tilt.dart';
 
 /// Builds a look for a brand and a frame.
 typedef LookBuilder = Look Function(Brand brand, LookContext ctx);
@@ -22,6 +27,11 @@ const Map<String, LookBuilder> lookRegistry = {
   'kinetic': kineticLook,
   'glow': glowLook,
   'story': storyLook,
+  'bleed': bleedLook,
+  'blocks': blocksLook,
+  'tilt': tiltLook,
+  'shapes': shapesLook,
+  'drawn': drawnLook,
   'hero': heroLook,
 };
 

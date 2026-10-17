@@ -645,14 +645,25 @@ class ReelStageState extends State<ReelStage> {
   CameraPose _spotlit(SceneSpan span, CameraPose pose, Duration t) {
     final scene = span.scene;
     final events =
-        <({Duration at, Duration until, double z, Offset d, Offset p})>[];
+        <
+          ({
+            Duration at,
+            Duration until,
+            double z,
+            Offset d,
+            Offset p,
+            double? pull,
+            Size? cover,
+            Offset rest,
+          })
+        >[];
     for (var j = 0; j < scene.layers.length; j++) {
       final layer = scene.layers[j];
       if (layer.spotlights.isEmpty) continue;
       final m = layer.motion.at(t);
       for (var k = 0; k < layer.spotlights.length; k++) {
         final spot = layer.spotlights[k];
-        if (spot.zoom == 1) continue;
+        if (spot.zoom == 1 && spot.pull == null) continue;
         final rect = _spotRect(span.index, j, layer, k);
         if (rect == null) continue;
         events.add((
@@ -661,6 +672,12 @@ class ReelStageState extends State<ReelStage> {
           z: spot.zoom,
           d: rect.center - layer.size.center(Offset.zero),
           p: layer.position + Offset(m.x, m.y),
+          pull: spot.pull,
+          cover: spot.keepCovered ? layer.size : null,
+          rest: Offset(
+            spot.rest.dx * _stage.width,
+            spot.rest.dy * _stage.height,
+          ),
         ));
       }
     }
@@ -676,8 +693,9 @@ class ReelStageState extends State<ReelStage> {
         }
       }
     }
-    double z;
+    double z, restK;
     Offset d, p;
+    final held = cur >= 0 ? events[cur] : (prev >= 0 ? events[prev] : null);
     if (cur >= 0) {
       final c = events[cur];
       final b = cur > 0 ? events[cur - 1] : null;
@@ -686,28 +704,51 @@ class ReelStageState extends State<ReelStage> {
       z = (chained ? b.z : 1) + (c.z - (chained ? b.z : 1)) * e;
       d = Offset.lerp(chained ? b.d : Offset.zero, c.d, e)!;
       p = c.p;
+      restK = chained ? 1 : e;
     } else if (prev >= 0) {
       final c = events[prev];
       final e = progress(t, c.until, c.until + 450.ms, curve: Ease.inOut);
       z = c.z + (1 - c.z) * e;
       d = Offset.lerp(c.d, Offset.zero, e)!;
       p = c.p;
+      restK = 1 - e;
     } else {
       return pose;
     }
-    if (z == 1) return pose;
-    final k = ((z - 1) / 0.55).clamp(0.0, 1.0) * 0.72;
+    if (z == 1 && held?.pull == null) return pose;
+    final k = held?.pull ?? ((z - 1) / 0.55).clamp(0.0, 1.0) * 0.72;
     final z0 = pose.zoom;
+    var pan =
+        pose.pan +
+        p * z0 -
+        p * (z0 * z) -
+        d * (z0 * z * k) +
+        (held?.rest ?? Offset.zero) * restK;
+    // A screen that fills the frame keeps filling it: the pull stops at its
+    // edge.
+    final cover = held?.cover;
+    if (cover != null) {
+      final stage = _stage;
+      final slack = Offset(
+        math.max(0, (cover.width * z0 * z - stage.width) / 2),
+        math.max(0, (cover.height * z0 * z - stage.height) / 2),
+      );
+      pan = Offset(
+        pan.dx.clamp(-slack.dx, slack.dx),
+        pan.dy.clamp(-slack.dy, slack.dy),
+      );
+    }
     return CameraPose(
       tilt: pose.tilt,
       turn: pose.turn,
       roll: pose.roll,
       zoom: z0 * z,
-      pan: pose.pan + p * z0 - p * (z0 * z) - d * (z0 * z * k),
+      pan: pan,
       focus: pose.focus,
       aperture: pose.aperture,
       depth: pose.depth,
       blur: pose.blur,
+      distance: pose.distance,
     );
   }
 
@@ -1792,7 +1833,7 @@ class ReelStageState extends State<ReelStage> {
           ),
         ),
 
-        if (frame)
+        if (frame && device.edge)
           Positioned.fill(
             child: IgnorePointer(
               child: DecoratedBox(

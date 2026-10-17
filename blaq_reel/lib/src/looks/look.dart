@@ -3,15 +3,19 @@
 /// else about a look, so a new look is a new file, not a new branch there.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../backdrop.dart';
 import '../format.dart';
 import '../packs/brand.dart';
 import '../scene.dart';
+import 'beats.dart';
 import 'catalogue.dart';
 import 'mix.dart';
 
+export 'beats.dart';
 export 'catalogue.dart';
 export 'mix.dart';
 
@@ -28,6 +32,36 @@ Backdrop withLight(Backdrop b, bool light) => Backdrop(
   image: b.image,
   imageDim: b.imageDim,
 );
+
+/// The brand's accent as a flat field the type reads on, and the type's
+/// colour: the brand's ink or its paper, whichever holds 4.5:1 on the
+/// accent. A mid-tone accent neither holds on is nudged lighter or darker
+/// (its hue kept) until one does; a field of the brand colour is then only
+/// near it.
+({Color field, Color fg}) readableField(Brand brand) {
+  double contrast(Color a, Color b) {
+    final x = a.computeLuminance(), y = b.computeLuminance();
+    return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+  }
+
+  ({Color field, Color fg}) best(Color field) {
+    final dark = contrast(brand.ink, field) >= contrast(brand.paper, field);
+    return (field: field, fg: dark ? brand.ink : brand.paper);
+  }
+
+  var pick = best(brand.accent);
+  if (contrast(pick.fg, pick.field) >= 4.6) return pick;
+  final hsl = HSLColor.fromColor(brand.accent);
+  // Toward the side the better of the two already leans.
+  final lighten = pick.fg == brand.ink;
+  var l = hsl.lightness;
+  while (contrast(pick.fg, pick.field) < 4.6 && l > 0.03 && l < 0.97) {
+    l += lighten ? 0.01 : -0.01;
+    pick = best(hsl.withLightness(l.clamp(0.0, 1.0)).toColor());
+    if (pick.fg != (lighten ? brand.ink : brand.paper)) break;
+  }
+  return pick;
+}
 
 /// What a look's builder is given besides the brand: the frame, and the
 /// spec's own `ground` when this look is the reel's.
@@ -223,6 +257,16 @@ class LookType {
   String cased(String s) => upper ? s.toUpperCase() : s;
 }
 
+/// When the phone is in the frame.
+enum LookArrival {
+  /// From the start: the phone is always there.
+  always,
+
+  /// Held back until the payoff (`LookBeats.payoff`), then it arrives with a
+  /// pop: the look tells the story without the product first.
+  payoff,
+}
+
 /// The phone: its body, shadow, size and pose, and how the pose drifts.
 class LookDevice {
   /// The body's colour; null is the look's ink.
@@ -243,6 +287,25 @@ class LookDevice {
   /// How far it sways about that pose, in degrees, and seconds per sway.
   final double sway, period;
 
+  /// The screen's corner radius; null is the phone's own (55).
+  final double? radius;
+
+  /// Draws the screen alone, with no body, shadow or lit edge round it.
+  final bool bare;
+
+  /// Fills the frame: the screen is scaled until it covers it, and the
+  /// camera follows the part being talked about, the rest of the screen
+  /// cropped. [scale] then grows it from there; [fillAlign] says which part
+  /// of the screen it rests on.
+  final bool fill;
+
+  /// Where a screen that fills the frame rests: -1 on its top edge, 0 on
+  /// its middle, 1 on its foot.
+  final double fillAlign;
+
+  /// When the phone is in the frame.
+  final LookArrival arrive;
+
   /// The phone.
   const LookDevice({
     this.body,
@@ -254,6 +317,11 @@ class LookDevice {
     this.roll = 0,
     this.sway = 0,
     this.period = 9,
+    this.radius,
+    this.bare = false,
+    this.fill = false,
+    this.fillAlign = 0,
+    this.arrive = LookArrival.always,
   });
 }
 
@@ -277,6 +345,23 @@ class LookCamera {
   /// the band's half-depth. A close look's screen softens under a lift.
   final double aperture, depth;
 
+  /// How far a focus or lift pulls its part toward the middle, 0 to 1 (1
+  /// centres it, even with no zoom); null pulls by the zoom, as Clean Studio
+  /// does.
+  final double? pull;
+
+  /// Where a pulled part comes to rest, as fractions of the frame from its
+  /// middle.
+  final Offset rest;
+
+  /// The eye's distance from the phone, in stage units (1100 by default);
+  /// nearer is a deeper perspective. Null keeps the default.
+  final double? distance;
+
+  /// How much the camera punches in (a fraction of the zoom) as the screen
+  /// changes, settling over a third of a second: a cut that lands.
+  final double kick;
+
   /// A camera.
   const LookCamera({
     this.driftFrom = 0.995,
@@ -287,6 +372,10 @@ class LookCamera {
     this.dim = 0.26,
     this.aperture = 0,
     this.depth = 0,
+    this.pull,
+    this.rest = Offset.zero,
+    this.distance,
+    this.kick = 0,
   });
 }
 
@@ -304,12 +393,23 @@ class LookFrame {
   /// Where the phone is in the frame, at rest.
   final Rect phone;
 
+  /// The moments of the reel: chapters, cuts, lines, words and anchors, for
+  /// props that move with the script.
+  final LookBeats beats;
+
+  /// Where each of the [beats]' lines sits in the frame, in the same order:
+  /// the laid-out words with their plate, for props that sit under or
+  /// round the spoken line.
+  final List<Rect> lineBoxes;
+
   /// A frame.
   const LookFrame({
     required this.look,
     required this.t,
     required this.strength,
     required this.phone,
+    this.beats = LookBeats.none,
+    this.lineBoxes = const [],
   });
 }
 
