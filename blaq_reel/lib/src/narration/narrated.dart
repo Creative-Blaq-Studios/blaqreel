@@ -578,6 +578,18 @@ class NarratedReel {
       final moves = <ScreenMove>[];
       var scroll = Track.from(0);
       var scrolled = false;
+      // When the camera sets off for the next screen, if it flies there: a
+      // focus lets go and a lifted part comes down a moment before.
+      final departs = journey?.flights
+          .where((f) => f.to == k + 1)
+          .map((f) => f.start)
+          .firstOrNull;
+      Duration before(Duration until, Duration at, Duration lead) =>
+          departs != null &&
+              departs - lead > at + 350.ms &&
+              departs - lead < until
+          ? departs - lead
+          : until;
       // A part leaving the screen for a place in the frame (a callout, a
       // card in a fan) lets the camera go: a focus still closed in would
       // carry where it lands off the frame.
@@ -681,7 +693,7 @@ class NarratedReel {
                 until: leavers
                     .where((c) => c > at)
                     .fold(
-                      local(n(a['e'] ?? t + 1)),
+                      before(local(n(a['e'] ?? t + 1)), at, 50.ms),
                       (u, c) => c - 20.ms < u ? c - 20.ms : u,
                     ),
                 zoom: damp(look.camera.focusZoom),
@@ -692,7 +704,7 @@ class NarratedReel {
               ),
             );
           case 'lift':
-            final until = local(n(a['e'] ?? t + 1.5));
+            final until = before(local(n(a['e'] ?? t + 1.5)), at, 100.ms);
             final height = look.camera.liftHeight;
             lifted.add((at, until));
             // It rises where it sits; or flies out to the callout spot by the

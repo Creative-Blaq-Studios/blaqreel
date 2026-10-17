@@ -218,6 +218,52 @@ void main() {
       expect(reel.scenes.first.layers.where((l) => !l.isScreen), hasLength(1));
     });
 
+    test('a focus lets go and a lifted part comes down before the camera '
+        'flies on', () {
+      Map<String, Object?> leaving() => {
+        'format': 'wide',
+        'lines': [
+          {
+            'screen': 'wallet',
+            'say':
+                'See the [groceries], and look closely at the [rent] '
+                'before you [go on].',
+            'do': {
+              'rent': {
+                'focus': {'type': 'WalletRow', 'text': 'Rent'},
+              },
+              'groceries': {
+                'lift': {'type': 'WalletRow', 'text': 'Groceries'},
+              },
+              'go on': {'go': 'home'},
+            },
+          },
+          {'screen': 'home', 'say': 'Here we are.'},
+        ],
+      };
+      final scenes = (narrationPlan(leaving(), null)['scenes']! as List)
+          .cast<Map<String, Object?>>();
+      final arrives = (scenes[1]['s']! as num).toDouble().s;
+      // Flying: let go before the camera sets off (a third of the 1.25 s
+      // flight before the screen is due)
+      final tunnel = _screens(_wear('tunnel', Format.wide, spec: leaving()));
+      final spots = tunnel.first.spotlights;
+      expect(
+        spots.firstWhere((s) => s.zoom > 1.4).until,
+        lessThan(arrives - 300.ms),
+      );
+      expect(
+        spots.firstWhere((s) => s.zoom < 1.4).until,
+        lessThan(arrives - 400.ms),
+      );
+      // Pushing: held until the next screen, as before
+      final clean = _screens(_wear('clean', Format.wide, spec: leaving()));
+      expect(
+        clean.first.spotlights.firstWhere((s) => s.zoom > 1.4).until,
+        greaterThanOrEqualTo(arrives - 10.ms),
+      );
+    });
+
     testWidgets('a screen waiting out of sight is not drawn before the fonts '
         'are in', (tester) async {
       // Given a second screen that overflows until the host has loaded
