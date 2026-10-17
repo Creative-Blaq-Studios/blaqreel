@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:blaq_reel/blaq_reel.dart';
@@ -477,6 +479,43 @@ void main() {
           'hand': {'image': 'app_reels/media/hand.png'},
         }),
         'hand',
+      );
+    });
+  });
+
+  group('comparing looks', () {
+    test('a spec worn in one look names no other', () {
+      final spec = exampleSpec()
+        ..['borrow'] = {'camera': 'glass'}
+        ..['chapters'] = {
+          'hook': {'look': 'kinetic'},
+        }
+        ..['formats'] = {
+          'vertical': {'look': 'story', 'format': 'x'},
+        };
+      final worn = NarratedReel.wearing(spec, 'glow');
+      final m = LookMix.of(worn, format: 'vertical');
+      expect(m.named.map((n) => n.id), ['glow']);
+      expect([for (final p in m.lines) p.key], everyElement('glow'));
+      expect(m.end.look, 'glow');
+      // Everything else stays
+      expect(worn['lines'], hasLength((spec['lines']! as List).length));
+      expect((worn['formats']! as Map)['vertical'], {'format': 'x'});
+    });
+
+    test('blaq_reel looks --narrated --json lists the catalogue', () async {
+      final r = await Process.run('dart', [
+        'run',
+        'bin/blaq_reel.dart',
+        'looks',
+        '--narrated',
+        '--json',
+      ]);
+      expect(r.exitCode, 0, reason: '${r.stderr}');
+      final list = jsonDecode('${r.stdout}') as List;
+      expect(
+        [for (final l in list) (l as Map)['id']],
+        [for (final l in lookCatalogue) l.id],
       );
     });
   });

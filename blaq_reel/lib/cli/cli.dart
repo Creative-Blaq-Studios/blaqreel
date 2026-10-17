@@ -6,6 +6,7 @@ import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 import 'package:yaml/yaml.dart';
 
+import '../src/looks/catalogue.dart';
 import '../src/loudness.dart';
 import '../src/narration/model.dart';
 import '../src/narration/outputs.dart';
@@ -853,8 +854,22 @@ class _Looks extends _ReelCommand {
       )
       ..addOption(
         'looks',
-        defaultsTo: _lookBlurbs.keys.join(','),
-        help: 'Which grounds to compare.',
+        help:
+            'Which to compare, comma-separated: Glass Layers grounds '
+            '(${_lookBlurbs.keys.join(', ')}), or with --narrated the looks '
+            'of a narrated reel. Every one by default.',
+      )
+      ..addFlag(
+        'narrated',
+        negatable: false,
+        help:
+            "A narrated reel's looks (clean, glass, kinetic, …) rather than "
+            'Glass Layers grounds. With no reel, lists them.',
+      )
+      ..addFlag(
+        'json',
+        negatable: false,
+        help: 'With --narrated and no reel: the list as JSON.',
       );
   }
 
@@ -863,19 +878,42 @@ class _Looks extends _ReelCommand {
 
   @override
   String get description =>
-      "Render a reel's moments on each Glass Layers ground, side by side, "
-      'to choose one.';
+      "Render a reel's moments on each Glass Layers ground (or, with "
+      "--narrated, in each of a narrated reel's looks), side by side, to "
+      'choose one. `looks --narrated` alone lists the narrated looks.';
 
   @override
-  String get invocation => 'blaq_reel looks <reel> --at 4.2';
+  String get invocation => 'blaq_reel looks <reel> --at 4.2 [--narrated]';
 
   @override
   Future<int> run() async {
+    final r = argResults!;
+    final narrated = r['narrated'] == true;
+    if (narrated && r.rest.isEmpty) {
+      if (r['json'] == true) {
+        stdout.writeln(
+          const JsonEncoder.withIndent(
+            '  ',
+          ).convert([for (final l in lookCatalogue) l.toJson()]),
+        );
+        return 0;
+      }
+      for (final l in lookCatalogue) {
+        stdout
+          ..writeln('${l.id.padRight(10)}${l.name}  (${l.suits.join(', ')})')
+          ..writeln('${' ' * 10}${l.about}');
+      }
+      return 0;
+    }
     final project = Project.find();
     final reel = reelName();
-    final r = argResults!;
     final format = _formats(r).isEmpty ? project.format : _formats(r);
-    final looks = (r['looks'] as String).split(',');
+    final blurbs = narrated
+        ? {for (final l in lookCatalogue) l.id: '${l.name}: ${l.about}'}
+        : _lookBlurbs;
+    final looks = r['looks'] == null
+        ? blurbs.keys.toList()
+        : (r['looks'] as String).split(',');
     final times = [
       for (final t in (r['at'] as String).split(',')) double.parse(t.trim()),
     ];
@@ -907,7 +945,7 @@ class _Looks extends _ReelCommand {
           app: project.name,
           looks: looks,
           times: times,
-          blurbs: _lookBlurbs,
+          blurbs: blurbs,
         ),
       );
     stdout.writeln('Looks: ${page.path}');

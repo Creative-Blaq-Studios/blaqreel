@@ -292,8 +292,74 @@ class NarratedReel {
     labels: {for (final e in kit.screens.entries) e.key: e.value.label},
   );
 
+  /// A render's choice of one look for the whole reel, over the spec's:
+  /// `--dart-define=BLAQ_REEL_LOOK=` and the look's id (`blaq_reel looks
+  /// --narrated` sets it, to compare looks). Empty for none.
+  static const _override = String.fromEnvironment('BLAQ_REEL_LOOK');
+
+  /// [spec] in the look [id] alone: every other choice of look left out.
+  static Map<String, Object?> wearing(Map<String, Object?> spec, String id) => {
+    for (final e in spec.entries)
+      if (!const {'look', 'chapters', 'borrow'}.contains(e.key))
+        e.key: switch (e.key) {
+          'lines' => [
+            for (final l in (e.value as List? ?? const []))
+              if (l is Map)
+                ({...l}
+                  ..remove('look')
+                  ..remove('borrow'))
+              else
+                l,
+          ],
+          'end' when e.value is Map => {...(e.value! as Map)}..remove('look'),
+          'formats' when e.value is Map => {
+            for (final f in (e.value! as Map).entries)
+              f.key: f.value is Map
+                  ? ({...(f.value as Map)}
+                      ..remove('look')
+                      ..remove('borrow'))
+                  : f.value,
+          },
+          _ => e.value,
+        },
+    'look': id,
+  };
+
   /// The reel.
   Reel build(String name) {
+    // A comparison render wears one look throughout; a Glass Layers ground's
+    // name (the same define) is not a look and is left to the packs.
+    if (_override.isNotEmpty &&
+        lookRegistry.containsKey(_override) &&
+        (spec['look'] != _override ||
+            LookMix.of(spec).named.any((n) => n.id != _override))) {
+      return NarratedReel(
+        spec: wearing(spec, _override),
+        kit: kit,
+        brand: brand,
+        format: format,
+        timing: timing,
+        fps: fps,
+        motionBlur: motionBlur,
+        ground: ground,
+        music: music,
+        sound: sound,
+        media: media,
+        hand: hand,
+        open: open,
+        openSize: openSize,
+        openLines: openLines,
+        openReveal: openReveal,
+        openWords: openWords,
+        openLogoOffset: openLogoOffset,
+        openLogoScale: openLogoScale,
+        openLogoZoom: openLogoZoom,
+        openMedia: openMedia,
+        end: end,
+        openLogo: openLogo,
+        endLogo: endLogo,
+      ).build(name);
+    }
     final script = NarrationScript.fromSpec(spec)!;
     final used = usableTiming(script, timing);
     final p = plan(name);
