@@ -81,6 +81,10 @@ class Words {
   /// Keeps them on one line: the type shrinks until they fit the width.
   final bool fit;
 
+  /// How much of the frame's foot they keep clear of, as a fraction of its
+  /// height: a long line shrinks to stay above it (see [fitted]).
+  final double floor;
+
   /// Moved from where [align] puts it, as fractions of the frame: `0.1`
   /// across is a tenth of the frame's width.
   final Offset offset;
@@ -134,6 +138,7 @@ class Words {
     this.rise = const Duration(milliseconds: 700),
     this.sound,
     this.fit = false,
+    this.floor = 0,
     this.offset = Offset.zero,
     this.plate,
     this.plateBlur = 0,
@@ -210,6 +215,7 @@ class Words {
       unspoken: unspoken,
       markerBox: markerBox,
       spokenReveal: spokenReveal,
+      floor: floor,
     );
   }
 

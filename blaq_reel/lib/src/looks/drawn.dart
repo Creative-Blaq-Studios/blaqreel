@@ -49,6 +49,8 @@ Look drawnLook(Brand brand, LookContext ctx) {
       tracking: -0.035,
       height: 1.03,
       size: LookSizes(wide: 1.1, vertical: 1.06, square: 1.08, portrait: 1.06),
+      // Clear of the hills: their nearest crests rise to about 70% down.
+      floor: 0.3,
     ),
     device: LookDevice(
       body: mix(brand.ink, const Color(0xFF000000), 0.15),

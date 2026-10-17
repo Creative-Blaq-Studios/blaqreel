@@ -270,6 +270,12 @@ class LookType {
   /// Where the spoken line sits, when not where the layout puts it.
   final LookPlace? place;
 
+  /// How much of the frame's foot the spoken line keeps clear of when it
+  /// has no plate, as a fraction of the frame's height: room for a look's
+  /// own scenery along the bottom (Drawn World's hills). A long line
+  /// shrinks to stay above it.
+  final double floor;
+
   /// A look's type.
   const LookType({
     this.display,
@@ -283,6 +289,7 @@ class LookType {
     this.label = true,
     this.glow,
     this.place,
+    this.floor = 0,
   });
 
   /// The spoken line's style at [size] in [color], from [brand]'s faces

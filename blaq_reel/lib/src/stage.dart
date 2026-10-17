@@ -1362,8 +1362,13 @@ class ReelStageState extends State<ReelStage> {
     // alignment and offset put them (less a plate's padding).
     double room(Words w) {
       final ay = w.align.y, dy = w.offset.dy * stage.height;
+      // The lowest they may reach: the safe area's foot, or above a floor.
+      final limit =
+          safeHeight - math.max(0.0, (w.floor - safe.bottom) * stage.height);
       var h = safeHeight;
-      if (ay < 1) h = math.min(h, safeHeight - 2 * dy / (1 - ay));
+      if (ay < 1) {
+        h = math.min(h, (2 * (limit - dy) - safeHeight * (ay + 1)) / (1 - ay));
+      }
       if (ay > -1) h = math.min(h, safeHeight + 2 * dy / (1 + ay));
       final pad = w.plate == null ? 0.0 : (w.style.fontSize ?? 40) * 0.3;
       return h - pad;

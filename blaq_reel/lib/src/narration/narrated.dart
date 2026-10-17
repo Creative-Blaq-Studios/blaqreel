@@ -2092,6 +2092,7 @@ class NarratedReel {
             plate: plate ? tk.plate : null,
             plateBlur: plate ? tk.plateBlur : 0,
             plateRadius: plate ? tk.plateRadius : 0,
+            floor: plate ? 0 : look.type.floor,
           ),
         ];
       case CaptionMove.pill:
