@@ -75,7 +75,8 @@ Look blocksLook(Brand brand, LookContext ctx) {
       dim: 0.2,
     ),
     props: LookProps(
-      behind: (canvas, stage, f) => _blocks(canvas, stage, f, palette),
+      behind: (canvas, stage, f) =>
+          _blocks(canvas, stage, f, palette, fill: ctx.ground == null),
     ),
     end: (c) => blocksEndCard(c, palette),
   );
@@ -158,14 +159,25 @@ Path _blob(Offset c, double r, double t, int seed) {
 }
 
 /// The ground, the blobs, the phone-shaped blocks and the giant number.
-void _blocks(Canvas canvas, Size stage, LookFrame f, List<Color> palette) {
+///
+/// With [fill] off (a spec gave its own ground) the colour field is left to
+/// that ground and only the shapes are drawn.
+void _blocks(
+  Canvas canvas,
+  Size stage,
+  LookFrame f,
+  List<Color> palette, {
+  required bool fill,
+}) {
   final t = f.t, a = f.strength;
   final tk = f.look.tokens;
   final (ground, from, to, u) = _ground(palette, f.beats, t);
-  canvas.drawRect(
-    Offset.zero & stage,
-    Paint()..color = ground.withValues(alpha: a),
-  );
+  if (fill) {
+    canvas.drawRect(
+      Offset.zero & stage,
+      Paint()..color = ground.withValues(alpha: a),
+    );
+  }
   final tall = stage.height > stage.width;
   final phone = f.phone;
   // Two grounds of the palette are not the one in force: those are blobs,

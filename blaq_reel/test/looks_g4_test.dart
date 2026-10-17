@@ -534,6 +534,45 @@ void main() {
       final later = await frame(beats.steps[0].s + 2 + 4);
       expect(later, isNot(first));
     });
+
+    testWidgets("leaves the colour field to a spec's own ground", (
+      tester,
+    ) async {
+      // Given Colour Blocks on a ground the spec gave
+      final own = buildLook(
+        'blocks',
+        _brand,
+        LookContext(
+          format: Format.wide,
+          ground: const Backdrop(
+            top: Color(0xFF101010),
+            bottom: Color(0xFF101010),
+            light: false,
+          ),
+        ),
+      );
+      final size = Format.wide.logical;
+      final beats = _beats(Format.wide);
+      final px = await _painted(
+        tester,
+        own.props.behind!,
+        size,
+        LookFrame(
+          look: own,
+          t: beats.steps[0].s + 2,
+          strength: 1,
+          phone: Rect.fromCenter(
+            center: Offset(size.width * 0.67, size.height / 2),
+            width: 140,
+            height: 300,
+          ),
+          beats: beats,
+        ),
+      );
+      // Then the corner is not painted over: the spec's ground shows
+      expect(px[3], 0);
+      expect(own.tokens.ground.top, const Color(0xFF101010));
+    });
   });
 
   group('a flat field of the accent', () {
