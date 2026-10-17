@@ -233,6 +233,32 @@ void main() {
       expect(spots('clean').where((s) => s.zoom == 1), isEmpty);
     });
 
+    test('does not dim twice where an anchor focuses and tips', () {
+      final reel = NarratedReel(
+        spec: {
+          'look': 'spot',
+          'lines': [
+            {
+              'screen': 'draft',
+              'say': 'Check the [shop].',
+              'do': {
+                'shop': {
+                  'focus': {'type': 'DraftRow', 'text': 'Shop'},
+                  'tip': true,
+                },
+              },
+            },
+          ],
+        },
+        kit: narratedKit(TextEditingController()),
+        brand: _brand,
+        format: Format.wide,
+      ).build('twice');
+      final spots = [for (final l in reel.scenes.first.layers) ...l.spotlights];
+      expect(spots, hasLength(1));
+      expect(spots.single.zoom, greaterThan(1));
+    });
+
     test('lights only the part a focus names', () {
       final plan = narrationPlan(_taps({'look': 'spot'}), null);
       final focus = (plan['actions']! as List)

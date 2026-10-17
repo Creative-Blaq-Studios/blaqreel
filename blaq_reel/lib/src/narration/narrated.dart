@@ -719,8 +719,15 @@ class NarratedReel {
                 : const Rect.fromLTWH(0.5, 0.45, 0, 0);
             // A look that lights what it focuses lights the control a tip
             // names too (a part or a box, not a point), and dims the rest of
-            // the screen round it.
+            // the screen round it; not where the anchor's own focus does.
+            final focused = actions.any(
+              (x) =>
+                  x['kind'] == 'focus' &&
+                  x['line'] == a['line'] &&
+                  x['anchor'] == a['anchor'],
+            );
             if (look.moves.focus == FocusMove.spot &&
+                !focused &&
                 (part != null || (target != null && target.width > 0))) {
               spots.add(
                 Spotlight(
