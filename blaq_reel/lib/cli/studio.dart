@@ -8,6 +8,7 @@ import '../src/narration/model.dart';
 import '../src/narration/outputs.dart';
 import '../src/narration/plan.dart';
 import 'ai.dart';
+import 'beats_command.dart';
 import 'claude_run.dart';
 import 'editor_page.dart';
 import 'files.dart';
@@ -1230,7 +1231,9 @@ class Studio {
           'preview': _previewState(reel, format),
         };
         try {
-          final plan = planner(n.spec, t.timing, format: format);
+          // With the music's beats in it, when the spec syncs to them.
+          final spec = await specWithBeats(project, n.spec);
+          final plan = planner(spec, t.timing, format: format);
           // Where the take starts on the video's clock: after any intro.
           final lines = (plan['lines'] as List?) ?? const [];
           final firstWord = lines.isEmpty
@@ -1255,6 +1258,11 @@ class Studio {
             'timing': t.timing.toJson(),
           });
         }
+      case 'beats' when req.method == 'GET':
+        final reel = _safe(q['reel']);
+        final n = _narrated(req, reel);
+        if (n == null) return;
+        _sendJson(req, await beatsAnswer(project, n.spec));
       case 'script' when req.method == 'POST':
         final reel = _safe('${(await _body(req))['reel'] ?? q['reel']}');
         final n = _narrated(req, reel);
