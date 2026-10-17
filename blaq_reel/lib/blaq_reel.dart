@@ -22,6 +22,7 @@ export 'src/narration/narrated.dart';
 export 'src/narration/outputs.dart';
 export 'src/narration/plan.dart';
 export 'src/motion.dart';
+export 'src/moves/moves.dart';
 export 'src/reel.dart';
 export 'src/render.dart';
 export 'src/runner.dart';

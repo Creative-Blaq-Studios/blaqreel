@@ -473,6 +473,83 @@ void main() {
       expect(spoken.first.accent, _ink);
     });
 
+    testWidgets('morphs between screens and folds into the end card', (
+      tester,
+    ) async {
+      // Given the parts spec going to the wallets by morph, and an end
+      // card the phone folds into
+      final spec = partsSpec();
+      final lines = (spec['lines']! as List).cast<Map<String, Object?>>();
+      final save = ((lines[0]['do']! as Map)['save']! as Map)
+          .cast<String, Object?>();
+      spec['lines'] = [
+        {
+          ...lines[0],
+          'do': {
+            ...(lines[0]['do']! as Map).cast<String, Object?>(),
+            'save': {
+              ...save,
+              'go': {'screen': 'wallet', 'via': 'morph'},
+            },
+          },
+        },
+        {
+          ...lines[1],
+          'do': {
+            ...(lines[1]['do']! as Map).cast<String, Object?>(),
+            'moves on': {'scroll': 240, 'go': 'end'},
+          },
+        },
+      ];
+      spec['end'] = {'line': 'Spend, say it, done.', 'morph': true};
+      final narrated = NarratedReel(
+        spec: spec,
+        kit: narratedKit(TextEditingController()),
+        brand: Brand.from(narratedConfig),
+        format: Format.wide,
+        end: GlassEnd(
+          logo: (t) => const Text('Khumio'),
+          logoSize: const Size(340, 110),
+          line: 'Spend, say it, done.',
+        ),
+      );
+      final plan = narrated.plan('m');
+      final reel = narrated.build('m');
+      final scenes = (plan['scenes']! as List).cast<Map<String, Object?>>();
+      final cut = (scenes[1]['s']! as num).toDouble();
+      final end = (scenes.last['s']! as num).toDouble();
+      // Then the reel runs as long as the plan says
+      expect(_sec(reel.length), closeTo((plan['length']! as num), 1e-3));
+      // And mid-morph neither screen shows: the shape covers the phone
+      final voice = reel.scenes.first;
+      final screens = [
+        for (final l in voice.layers)
+          if (l.isScreen) l,
+      ];
+      final mid = (cut + morphLength / 2).s;
+      expect(screens[0].motion.at(mid).opacity, 0);
+      expect(screens[1].motion.at(mid).opacity, 0);
+      expect(screens[1].slide!.at(mid), 0);
+      expect(screens[1].motion.at((cut + morphLength).s).opacity, 1);
+      // And the shape the phone folds into is carried through the fade into
+      // the end card, where its logo waits under the same shape
+      expect(voice.layers.last.carry, isTrue);
+      expect(screens.any((l) => l.carry), isFalse);
+      expect(_sec(voice.length), closeTo(end + endMorphLength, 1e-3));
+      final card = reel.scenes.last;
+      expect(card.layers.last.builder, isNotNull);
+      // And every moment draws
+      final r = ReelRenderer(tester, reel, host: narratedHost);
+      await r.mount();
+      for (var t = cut - 0.1; t < cut + 0.8; t += 0.1) {
+        await r.seek(t.s);
+      }
+      for (var t = end - 0.1; t < end + 1.4; t += 0.1) {
+        await r.seek(t.s);
+      }
+      await r.close();
+    });
+
     test('reads its times from app_reels/voice/<reel>/timing.json', () {
       final dir = Directory.systemTemp.createTempSync('blaq_reel_timing');
       addTearDown(() => dir.deleteSync(recursive: true));

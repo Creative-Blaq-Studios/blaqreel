@@ -78,4 +78,67 @@ void main() {
       expect(readableOn(_ink, paper), _ink);
     });
   });
+
+  group('morphs', () {
+    final go = PhoneMorph(at: 1.s, length: 0.7.s);
+    final fold = PhoneMorph(
+      at: 3.s,
+      length: 0.75.s,
+      end: true,
+      to: const Offset(-300, -80),
+      scale: 0.5,
+      aspect: 0.3,
+    );
+    final moves = PhoneMoves([go, fold]);
+
+    test('the phone shrinks and comes back, then folds away', () {
+      // Given a go by morph and the fold into the end card
+      final m = moves.motion();
+      // Then it is whole before, smaller under the accent, whole after
+      expect(m.scale.at(0.9.s), 1);
+      expect(m.scale.at(1.35.s), lessThan(0.95));
+      expect(m.scale.at(2.s), 1);
+      // And at the end it has flown to the logo at the logo's size
+      expect(m.scale.at(3.75.s), closeTo(0.5, 1e-9));
+      expect(m.x.at(3.75.s), closeTo(-300, 1e-9));
+      expect(m.y.at(4.s), closeTo(-80, 1e-9));
+    });
+
+    test('the screens hide only while the accent covers the phone', () {
+      final shown = moves.shown();
+      expect(shown.at(1.1.s), 1);
+      expect(shown.at(1.35.s), 0);
+      expect(shown.at(1.7.s), 1);
+      expect(shown.at(3.1.s), 1);
+      expect(shown.at(3.5.s), 0);
+      expect(shown.at(10.s), 0);
+    });
+
+    test('a part above the centre scales about the phone, not itself', () {
+      // Given the status bar, 400 above the phone's centre
+      final bar = moves.motion(at: const Offset(0, -400));
+      // Then at half size it sits 200 above the centre: moved down by 200
+      final s = bar.scale.at(3.75.s);
+      expect(bar.y.at(3.75.s), closeTo(-400 * (s - 1) - 80, 1e-9));
+    });
+
+    test('the shape paints through every moment of both', () {
+      for (var t = 0.8; t < 4.2; t += 0.05) {
+        _paint(
+          MorphPainter([go, fold], t.s, const Color(0xFF6D5DFC), 63),
+          const Size(410, 869),
+        );
+      }
+      // And paints nothing between them
+      final none = _paint(
+        MorphPainter([go, fold], 2.5.s, const Color(0xFF6D5DFC), 63),
+        const Size(410, 869),
+      );
+      final some = _paint(
+        MorphPainter([go, fold], 1.35.s, const Color(0xFF6D5DFC), 63),
+        const Size(410, 869),
+      );
+      expect(none, lessThan(some));
+    });
+  });
 }

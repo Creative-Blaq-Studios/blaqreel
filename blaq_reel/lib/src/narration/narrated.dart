@@ -20,6 +20,7 @@ import '../format.dart';
 import '../layer.dart';
 import '../media.dart';
 import '../motion.dart';
+import '../moves/morph.dart';
 import '../packs/brand.dart';
 import '../packs/glass_layers.dart';
 import '../scene.dart';
@@ -375,7 +376,34 @@ class NarratedReel {
     // The voice's stretch runs from the intro's end; its clock is the
     // video's less the intro.
     Duration local(double t) => (t - intro).s;
-    final bodyLength = local(endAt) + (endIndex < 0 ? Duration.zero : _endFade);
+    // Folding into the end card's logo, the voice's stretch runs on while
+    // the phone folds, and the card's own clock starts that much later.
+    final endMorph = endIndex >= 0 && planScenes[endIndex]['via'] == 'morph';
+    final cardDelay = endMorph ? endMorphCard.s : Duration.zero;
+    final bodyLength =
+        local(endAt) + (endIndex < 0 ? Duration.zero : _endFade) + cardDelay;
+    final bodyZoom = Track.from(
+      layout.zoom * 0.995,
+    ).to(bodyLength, layout.zoom * 1.015, Ease.linear);
+    final endLength = (length - endAt).s - cardDelay;
+    final card = end;
+    final fitted = card == null
+        ? null
+        : GlassEnd(
+            logo: card.logo,
+            logoSize: card.logoSize,
+            line: card.line,
+            url: card.url,
+            fan: card.fan,
+            length: endLength,
+            lineWords: card.lineWords,
+            urlWords: card.urlWords,
+            logoOffset: card.logoOffset,
+            logoScale: card.logoScale,
+            blur: card.blur,
+            logoZoom: card.logoZoom,
+            media: card.media,
+          );
 
     // ── The screens, one layer each, taking turns in one phone ───────────
     final screens = [
@@ -403,11 +431,43 @@ class NarratedReel {
     // A phone's navigation push: under way at once, a long settle.
     const pushEase = Cubic(0.32, 0.72, 0, 1);
 
+    // ── Morphs: a go by morph, and the fold into the end card ────────────
+    final bodySize = device.size + const Offset(17.2, 17.2);
+    final morphs = <PhoneMorph>[
+      for (final sc in screens.skip(1))
+        if (sc['via'] == 'morph')
+          PhoneMorph(at: local(n(sc['s'])), length: morphLength.s),
+      if (endMorph)
+        foldInto(
+          GlassLayers(
+            brand: brand,
+            format: format,
+            beats: const [],
+            end: fitted,
+          ).endScene(
+            fitted ??
+                GlassEnd(logo: (t) => const SizedBox(), logoSize: Size.zero),
+          ),
+          at: local(endAt),
+          length: endMorphLength.s,
+          settle: _endFade,
+          body: CameraPose(
+            zoom: bodyZoom.at(local(endAt) + endMorphLength.s),
+            pan: layout.pan,
+          ),
+          phone: bodySize,
+          stage: format.logical,
+        ),
+    ];
+    final moves = PhoneMoves(morphs);
+    final shown = moves.shown();
+
     final layers = <Layer>[
       // The phone's body and shadow, drawn once under every screen.
       Layer(
         _PhoneBody(color: look.ink, radius: device.radius + 8.6),
-        size: device.size + const Offset(17.2, 17.2),
+        size: bodySize,
+        motion: moves.motion(opacity: shown),
       ),
     ];
     final usedScreens = <ReelScreen>[];
@@ -420,27 +480,39 @@ class NarratedReel {
       if (!usedScreens.contains(rs)) usedScreens.add(rs);
       final s = local(n(sc['s'])), e = local(n(sc['e']));
       final first = k == 0, last = k == screens.length - 1;
+      PhoneMorph? morphAt(Duration at) {
+        for (final m in morphs) {
+          if ((m.at - at).abs() < 2.ms) return m;
+        }
+        return null;
+      }
+
+      // A morph brings it in, or takes it away, under the accent.
+      final into = first ? null : morphAt(s);
+      final away = morphAt(last ? local(endAt) : e);
       // Pushed in whole from the right edge over the one before, which
       // moves a third of the way left and dims beneath it, and is gone
       // once covered. Never a crossfade: both stay opaque.
+      final shows = into?.opened ?? s;
+      final hides = away?.covered ?? e + push;
       final opacity = Track([
         Keyframe(Duration.zero, first ? 1 : 0, ease: Ease.linear),
         if (!first) ...[
-          Keyframe(s - 1.ms, 0, ease: Ease.linear),
-          Keyframe(s, 1, ease: Ease.linear),
+          Keyframe(shows - 1.ms, 0, ease: Ease.linear),
+          Keyframe(shows, 1, ease: Ease.linear),
         ],
-        if (!last) ...[
-          Keyframe(e + push, 1, ease: Ease.linear),
-          Keyframe(e + push + 1.ms, 0, ease: Ease.linear),
+        if (!last || away != null) ...[
+          Keyframe(hides - 1.ms, 1, ease: Ease.linear),
+          Keyframe(hides, 0, ease: Ease.linear),
         ],
       ]);
       final slide = Track([
-        Keyframe(Duration.zero, first ? 0 : 1, ease: Ease.linear),
-        if (!first) ...[
+        Keyframe(Duration.zero, first || into != null ? 0 : 1),
+        if (!first && into == null) ...[
           Keyframe(s, 1, ease: Ease.linear),
           Keyframe(s + push, 0, ease: pushEase),
         ],
-        if (!last) ...[
+        if (!last && away == null) ...[
           Keyframe(e, 0, ease: Ease.linear),
           Keyframe(e + push, -0.3, ease: pushEase),
         ],
@@ -451,7 +523,7 @@ class NarratedReel {
       final lifts = <Lift>[];
       final spots = <Spotlight>[];
       final boxes = <TypeBox>[];
-      if (!last) {
+      if (!last && away == null) {
         // Dimmed a little as the next covers it.
         spots.add(
           Spotlight(
@@ -604,7 +676,7 @@ class NarratedReel {
           device: device,
           // Drawn once over every screen (below), so it holds still.
           statusBar: null,
-          motion: Motion(opacity: opacity),
+          motion: moves.motion(opacity: opacity),
           slide: slide,
           taps: taps,
           typing: typing,
@@ -622,11 +694,31 @@ class NarratedReel {
     // The status bar, once over all the screens: it stays put as they push.
     final bar = kit.statusBar;
     if (bar != null) {
+      final at = Offset(0, (device.padding.top - device.size.height) / 2);
       layers.add(
         Layer(
           bar,
           size: Size(device.size.width, device.padding.top),
-          position: Offset(0, (device.padding.top - device.size.height) / 2),
+          position: at,
+          motion: moves.motion(at: at, opacity: shown),
+        ),
+      );
+    }
+    // The shape the phone morphs through, over it.
+    if (morphs.isNotEmpty) {
+      layers.add(
+        Layer.timed(
+          (t) => MorphShape(
+            morphs: morphs,
+            t: t,
+            color: look.accent,
+            radius: device.radius + 8.6,
+          ),
+          size: bodySize,
+          motion: moves.motion(),
+          // Folding into the end card, it stays whole through the fade
+          // (the phone itself is hidden under it by then).
+          carry: endMorph,
         ),
       );
     }
@@ -658,7 +750,10 @@ class NarratedReel {
       final at = n(show['s']);
       if (at >= endAt) continue;
       final turn = n(show['e']);
-      final until = turn >= endAt - 1e-3 ? null : turn - 0.15;
+      // Folding into the end card, the last line clears the way first.
+      final until = turn >= endAt - 1e-3
+          ? (endMorph ? endAt : null)
+          : turn - 0.15;
       words.add(
         Words(
           _marked(script.lines[l], [for (final w in ws) '${w['w']}']),
@@ -690,7 +785,9 @@ class NarratedReel {
           '${'${chapters[c]['name']}'.toUpperCase()}',
           at: local(math.max(intro, at)),
           // Gone (it leaves over 450 ms) before the next label rises in.
-          until: next == null || next >= endAt ? null : local(next - 0.5),
+          until: next == null || next >= endAt
+              ? (endMorph ? local(endAt) : null)
+              : local(next - 0.5),
           reveal: Reveal.fade,
           rise: 300.ms,
           style: brand
@@ -714,9 +811,7 @@ class NarratedReel {
       length: bodyLength,
       camera: Camera.tracks(
         // A slow drift, so a held shot is never quite still.
-        zoom: Track.from(
-          layout.zoom * 0.995,
-        ).to(bodyLength, layout.zoom * 1.015, Ease.linear),
+        zoom: bodyZoom,
         panX: Track.constant(layout.pan.dx),
         panY: Track.constant(layout.pan.dy),
       ),
@@ -763,26 +858,12 @@ class NarratedReel {
     }
     scenes.add(body);
     if (endIndex >= 0) {
-      final endLength = (length - endAt).s;
-      final card = end;
       Scene endScene;
-      if (card != null) {
-        final fitted = GlassEnd(
-          logo: card.logo,
-          logoSize: card.logoSize,
-          line: card.line,
-          url: card.url,
-          fan: card.fan,
-          length: endLength,
-          lineWords: card.lineWords,
-          urlWords: card.urlWords,
-          logoOffset: card.logoOffset,
-          logoScale: card.logoScale,
-          blur: card.blur,
-          logoZoom: card.logoZoom,
-          media: card.media,
-        );
-        final drawn = pack(end: fitted).endScene(fitted);
+      if (fitted != null) {
+        var drawn = pack(end: fitted).endScene(fitted);
+        if (endMorph) {
+          drawn = foldedCard(drawn, settle: _endFade, color: look.accent);
+        }
         // The plan's chime plays as the card comes; not the pack's own.
         endScene = Scene(
           name: 'end',
