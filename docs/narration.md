@@ -249,12 +249,12 @@ shown, how a focus marks a part, how words arrive, how screens hand over,
 where the spoken line sits) and the end card. Any look plays any arc.
 
 Looks today: `clean` (Clean Studio, the default), `glass` (Glass Layers),
-`kinetic` (Kinetic Launch), `glow` (Dark Glow), `story` (Story Ad).
+`kinetic` (Kinetic Launch), `glow` (Dark Glow), `story` (Story Ad), `saas`
+(SaaS Motion), `violet` (Violet Glow), `wall` (Type Wall).
 `blaq_reel looks --narrated` lists them (`--json` for the full entries);
 the studio reads them from `GET /api/n/looks`. The other planned ids are
-`steps`, `type`, `bleed`, `saas`, `violet`, `blocks`, `wall`, `spot`,
-`tilt`, `pills`, `macro`, `words`, `shapes`, `neon`, `data`, `tunnel`,
-`drawn`, `orbit`, `hero`; until each is built, naming it fails. How to add
+`steps`, `type`, `bleed`, `blocks`, `spot`, `tilt`, `pills`, `macro`,
+`words`, `shapes`, `neon`, `data`, `tunnel`, `drawn`, `orbit`, `hero`; until each is built, naming it fails. How to add
 one: [`fragments/looks-arch.md`](fragments/looks-arch.md).
 
 ```json
@@ -299,7 +299,14 @@ adds `end.borrow`, the intro `chapters.intro.borrow`.
 **Changing look.** The ground, the phone's body and the camera blend over
 0.5 s centred on the band's start (when its first line comes on screen); the
 type, the captions and the moves change with that line, never mid-word. A
-screen arrives by the transition of the look in force at its `go`.
+light ground and a dark one (middles 3:1 apart) never crossfade, which
+would pass through grey: the new ground wipes in from the phone in a
+soft-edged circle over 0.64 s, and the props of the one look leave before
+the other's come. A look may end on other colours (Violet Glow's white end
+card), handed over the same way as the card comes. A screen arrives by the
+transition of the look in force at its `go`'s line, unless the `go` names
+its own `via`; a line's words arrive by its own `reveal`, else the spec's,
+else the look's. See [`fragments/looks-g2.md`](fragments/looks-g2.md).
 
 **Unknown ids fail**: the render refuses a spec naming a look that does not
 exist, saying where and listing the looks there are; the studio's plan

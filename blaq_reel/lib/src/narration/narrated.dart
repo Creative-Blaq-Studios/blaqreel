@@ -198,8 +198,8 @@ _Layout _posterLayout(Format format) {
 /// has no look of its own.
 ///
 /// - The plan's scenes are the kit's screens on one phone, each arriving
-///   on its `go` by the look's transition (a push over 0.42 s, a zoom
-///   through, a cut).
+///   on its `go` by the scene's `via` (the go's own, else the look's): a
+///   push over 0.42 s, a morph through a shape, a zoom through, a cut.
 /// - `tap` presses a part or a point, `type` types into a real field (a
 ///   part) or draws the words into a box as they are said, `focus` closes
 ///   the camera in (the look's zoom, ×1.55 in Clean Studio) with the rest
@@ -211,10 +211,13 @@ _Layout _posterLayout(Format format) {
 ///   lighting as it is said, anchors marked in the accent; a step label
 ///   above it from the line's chapter.
 /// - When the look changes, the ground, the phone's body and the camera
-///   blend over 0.5 s centred on the line that brings it, and the type and
-///   moves change with that line.
-/// - The end card is the spec's `end`, drawn by the end look's card, faded
-///   in on `go: "end"`.
+///   blend over 0.5 s centred on the line that brings it (a light ground
+///   and a dark one by a wipe from the phone), and the type and moves
+///   change with that line. A look with a grid pulls the camera back on
+///   it as it comes in and at each chapter.
+/// - The end card is the spec's `end`, drawn by the end look's card (on
+///   its end colours), faded in on `go: "end"`, or folded into from the
+///   phone; with `end.cta`, a button rises under its line.
 /// - The take plays as one [VoiceLine]; the music ducks under the plan's
 ///   `speech`; the plan's `sfx` are the cues; [Reel.captions] are the
 ///   plan's captions.
