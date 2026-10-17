@@ -1,0 +1,41 @@
+{
+  "note": "Desk, from above: the phone lies on a desk tinted with the accent beside a card and a coin, while frosted glass notifications float over it, rising slowly, as the camera eases down.",
+  "length": 4,
+  "world": { "kind": "desk", "color": "mix(accent, paper, 0.5)" },
+  "camera": {
+    "aspect": 1.7778,
+    "keys": [
+      { "at": 0, "pos": [0.15, 7.2, 2.6], "look": [0, 0, 0.05], "fov": 26 },
+      { "at": 4, "pos": [0.05, 6.5, 2.1], "look": [0, 0, 0], "fov": 26, "ease": "inOut" }
+    ]
+  },
+  "focus": { "target": "phone", "aperture": 0.04 },
+  "objects": [
+    { "id": "phone", "kind": "phone", "size": 1.56, "material": { "color": "ink-soft", "metalness": 0.8, "roughness": 0.3, "glow": 0.42 },
+      "keys": [ { "at": 0, "pos": [0.2, 0.051, 0.1], "rot": [-90, 0, 10] }, { "at": 4, "pos": [0.2, 0.051, 0.1], "rot": [-90, 0, 12], "ease": "linear" } ] },
+    { "id": "card", "kind": "card", "size": 1.22, "material": { "edge": ["accent", "accent-deep"], "glow": 0.12 },
+      "keys": [ { "at": 0, "pos": [-1.08, 0.05, 0.55], "rot": [-90, 0, -16] } ] },
+    { "id": "note", "kind": "glass", "size": 1.3, "material": { "tint": "#ffffff", "frost": 0.25, "thickness": 0.3, "glow": 0.95 },
+      "keys": [ { "at": 0, "pos": [1.15, 0.5, -0.6], "rot": [-80, 0, 8] }, { "at": 4, "pos": [1.15, 0.72, -0.62], "rot": [-79, 0, 6], "ease": "out" } ] },
+    { "id": "note2", "kind": "glass", "size": 1.25, "material": { "tint": "#ffffff", "frost": 0.25, "thickness": 0.3, "glow": 0.95 },
+      "keys": [ { "at": 0, "pos": [-1.0, 0.32, -0.8], "rot": [-84, 0, -6] }, { "at": 4, "pos": [-1.0, 0.5, -0.82], "rot": [-83, 0, -4], "ease": "out" } ] },
+    { "id": "coin", "kind": "coin", "size": 0.55, "material": { "color": "accent", "metalness": 1, "roughness": 0.3 },
+      "keys": [ { "at": 0, "pos": [1.4, 0.033, 0.85], "rot": [-90, 0, 0] } ] }
+  ],
+  "tall": {
+    "camera": {
+      "aspect": 0.5625,
+      "keys": [
+        { "at": 0, "pos": [0.1, 8.4, 2.4], "look": [0, 0, 0.05], "fov": 32 },
+        { "at": 4, "pos": [0.05, 7.7, 2.0], "look": [0, 0, 0], "fov": 32, "ease": "inOut" }
+      ]
+    },
+    "objects": [
+      { "id": "phone", "keys": [ { "at": 0, "pos": [0.12, 0.051, 0.15], "rot": [-90, 0, 6] }, { "at": 4, "pos": [0.12, 0.051, 0.15], "rot": [-90, 0, 8], "ease": "linear" } ] },
+      { "id": "card", "keys": [ { "at": 0, "pos": [-0.35, 0.05, 1.8], "rot": [-90, 0, -12] } ] },
+      { "id": "note", "keys": [ { "at": 0, "pos": [0.3, 0.5, -1.55], "rot": [-80, 0, 6] }, { "at": 4, "pos": [0.3, 0.72, -1.57], "rot": [-79, 0, 4], "ease": "out" } ] },
+      { "id": "note2", "keys": [ { "at": 0, "pos": [0.45, 0.35, 1.05], "rot": [-84, 0, 5] }, { "at": 4, "pos": [0.45, 0.52, 1.03], "rot": [-83, 0, 3], "ease": "out" } ] },
+      { "id": "coin", "keys": [ { "at": 0, "pos": [-0.75, 0.033, -0.95], "rot": [-90, 0, 0] } ] }
+    ]
+  }
+}

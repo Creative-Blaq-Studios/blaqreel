@@ -1,0 +1,53 @@
+{
+  "note": "Pale studio: the phone turned to camera on a warm paper sweep; the hero card lifts out of its screen toward the lens while two more fan out from behind it; a coin and two frosted cubes float in the light.",
+  "length": 4,
+  "world": { "kind": "sweep", "color": "paper-deep" },
+  "camera": {
+    "aspect": 1.7778,
+    "keys": [
+      { "at": 0, "pos": [-1.05, 0.38, 6.0], "look": [-0.02, 0.02, 0], "fov": 22 },
+      { "at": 4, "pos": [0.72, 0.1, 5.3], "look": [0.08, -0.05, 0], "fov": 22, "ease": "inOut" }
+    ]
+  },
+  "focus": { "target": "card", "aperture": 0.1 },
+  "objects": [
+    { "id": "phone", "kind": "phone", "size": 1.56, "material": { "color": "mix(paper-deep, accent, 0.25)", "metalness": 0.55, "roughness": 0.32, "glow": 0.4 },
+      "float": { "amp": 0.02, "speed": 0.18 },
+      "keys": [ { "at": 0, "pos": [0.4, 0.04, 0], "rot": [-4, -22, -3] }, { "at": 4, "pos": [0.4, 0.04, 0], "rot": [-4, -19.5, -3], "ease": "linear" } ] },
+    { "id": "card", "kind": "card", "size": 1.22, "material": { "edge": ["accent", "accent-deep"], "glow": 0.14 },
+      "float": { "amp": 0.015, "speed": 0.27 },
+      "keys": [ { "at": 0, "pos": [0.32, 0.2, 0.1], "rot": [-3, -22, -3] }, { "at": 2.7, "pos": [-0.42, -0.08, 0.8], "rot": [-9, 16, 4], "ease": "inOut" }, { "at": 4, "pos": [-0.46, -0.06, 0.84], "rot": [-9, 18, 4], "ease": "linear" } ] },
+    { "id": "card2", "kind": "card", "size": 1.25, "material": { "edge": ["white", "paper-deep"], "glow": 0.14 },
+      "float": { "amp": 0.02, "speed": 0.2 },
+      "keys": [ { "at": 0, "pos": [0.25, 0.25, -0.35], "rot": [0, -18, 0], "scale": 0.85 }, { "at": 2.2, "pos": [-1.18, 0.64, -0.6], "rot": [4, 24, 7], "scale": 1, "ease": "out" }, { "at": 4, "pos": [-1.2, 0.66, -0.6], "rot": [4, 22, 7], "ease": "linear" } ] },
+    { "id": "card3", "kind": "card", "size": 1.25, "material": { "edge": ["paper-deep", "white"], "glow": 0.14 },
+      "float": { "amp": 0.02, "speed": 0.19 },
+      "keys": [ { "at": 0.3, "pos": [0.5, -0.2, -0.3], "rot": [0, -22, 0], "scale": 0.85 }, { "at": 2.5, "pos": [1.22, -0.64, 0.25], "rot": [-8, -30, -5], "scale": 1, "ease": "out" }, { "at": 4, "pos": [1.24, -0.62, 0.25], "rot": [-8, -27.5, -5], "ease": "linear" } ] },
+    { "id": "coin", "kind": "coin", "size": 0.6, "material": { "color": "accent", "metalness": 1, "roughness": 0.3, "relief": 2.5 },
+      "float": { "amp": 0.03, "speed": 0.22 },
+      "keys": [ { "at": 0, "pos": [1.8, 0.82, -0.8], "rot": [-15, -35, 8] }, { "at": 4, "pos": [1.8, 0.82, -0.8], "rot": [-15, -18, 8], "ease": "linear" } ] },
+    { "id": "cube", "kind": "glass", "size": 0.6, "material": { "shape": "cube", "tint": "accent-soft", "attenuation": "accent", "frost": 0.5, "thickness": 1.2, "attenuationDistance": 2.2 },
+      "float": { "amp": 0.03, "speed": 0.16 },
+      "keys": [ { "at": 0, "pos": [1.42, -0.98, 1.55], "rot": [20, 35, 8] }, { "at": 4, "pos": [1.42, -0.98, 1.55], "rot": [25, 43, 8], "ease": "linear" } ] },
+    { "id": "cube2", "kind": "glass", "size": 0.85, "material": { "shape": "cube", "tint": "mix(accent-soft, white, 0.4)", "attenuation": "accent", "frost": 0.5, "thickness": 1.2, "attenuationDistance": 2.2 },
+      "keys": [ { "at": 0, "pos": [-2.0, 1.0, -1.8], "rot": [15, 25, -12] }, { "at": 4, "pos": [-2.0, 1.0, -1.8], "rot": [15, 18.5, -12], "ease": "linear" } ] }
+  ],
+  "tall": {
+    "camera": {
+      "aspect": 0.5625,
+      "keys": [
+        { "at": 0, "pos": [-0.5, 0.5, 6.4], "look": [0, 0.05, 0], "fov": 34 },
+        { "at": 4, "pos": [0.45, 0.2, 5.8], "look": [0.05, -0.05, 0], "fov": 34, "ease": "inOut" }
+      ]
+    },
+    "objects": [
+      { "id": "phone", "keys": [ { "at": 0, "pos": [0.1, 0.45, 0], "rot": [-4, -18, -3] }, { "at": 4, "pos": [0.1, 0.45, 0], "rot": [-4, -15, -3], "ease": "linear" } ] },
+      { "id": "card", "keys": [ { "at": 0, "pos": [0.05, 0.6, 0.1], "rot": [-3, -18, -3] }, { "at": 2.7, "pos": [-0.15, -0.75, 0.9], "rot": [-10, 12, 3], "ease": "inOut" }, { "at": 4, "pos": [-0.17, -0.74, 0.92], "rot": [-10, 14, 3], "ease": "linear" } ] },
+      { "id": "card2", "keys": [ { "at": 0, "pos": [0, 0.6, -0.35], "rot": [0, -14, 0], "scale": 0.85 }, { "at": 2.2, "pos": [-0.45, 1.75, -0.7], "rot": [4, 20, 7], "scale": 1, "ease": "out" }, { "at": 4, "pos": [-0.47, 1.77, -0.7], "rot": [4, 18, 7], "ease": "linear" } ] },
+      { "id": "card3", "keys": [ { "at": 0.3, "pos": [0.2, 0.2, -0.3], "rot": [0, -18, 0], "scale": 0.85 }, { "at": 2.5, "pos": [0.5, -1.85, 0.0], "rot": [-8, -26, -5], "scale": 1, "ease": "out" }, { "at": 4, "pos": [0.52, -1.83, 0.0], "rot": [-8, -24, -5], "ease": "linear" } ] },
+      { "id": "coin", "keys": [ { "at": 0, "pos": [0.95, 1.35, -0.6], "rot": [-15, -35, 8] }, { "at": 4, "pos": [0.95, 1.35, -0.6], "rot": [-15, -18, 8], "ease": "linear" } ] },
+      { "id": "cube", "keys": [ { "at": 0, "pos": [0.9, -0.9, 1.4], "rot": [20, 35, 8] }, { "at": 4, "pos": [0.9, -0.9, 1.4], "rot": [25, 43, 8], "ease": "linear" } ] },
+      { "id": "cube2", "keys": [ { "at": 0, "pos": [-1.0, -1.7, -1.6], "rot": [15, 25, -12] }, { "at": 4, "pos": [-1.0, -1.7, -1.6], "rot": [15, 18.5, -12], "ease": "linear" } ] }
+    ]
+  }
+}
