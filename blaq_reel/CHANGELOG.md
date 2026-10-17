@@ -56,6 +56,9 @@
   film grain are drawn from a hash of each pixel and the moment, so a still
   matches its frame in the video (the encoder adds noise only when the
   shader cannot load).
+- **3D worlds in the app's palette.** Hero scenes can name the palette's
+  roles (`base`, `base-deep`, `tint`, `glow`, `companion`…), and a world's
+  floor is the palette's deep base, not the page pushed toward the accent.
 - `test/grounds_test.dart`: every look's ground, for a butter, a teal and
   a red app, must keep its coloured pixels within 35° of the accent or its
   companions, and sit at least 3 tones off the screens' page.

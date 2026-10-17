@@ -868,7 +868,10 @@ Node, no npm, no network); `doctor` says whether Chrome is found
 A face is a screen id (`home`), a part (`home/BalanceCard`, `#2` for the
 second), a component id, or `logo/mark`. Colours are `#rrggbb`, the brand's
 `accent`, `ink`, `paper`, their shades (`accent-deep`, `accent-soft`,
-`ink-soft`, `paper-deep`), `white`, `black` or `mix(a, b, t)`. Eases: `out`,
+`ink-soft`, `paper-deep`), the app's palette (`base`, `base-deep`,
+`surface`, `tint`, `glow`, `companion`, `companion2`; `paper-deep`, a
+world's floor, is the palette's `base-deep`), `white`, `black` or
+`mix(a, b, t)`. Eases: `out`,
 `arrive`, `inOut`, `leave`, `linear`, `drift`, `pop`.
 
 Placing one:
