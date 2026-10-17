@@ -127,7 +127,9 @@ From an app that uses BlaqReel: `dart run blaq_reel <command>`; see
   Dart: which look is in force, the script's moments for props),
   `look.dart` (what a look can set), `registry.dart` (ids to builders).
 - `lib/src/moves/`: what is drawn over a screen: the push, morph, cursor,
-  brackets, counts, pills, tips, orbits, the end card's button.
+  brackets, counts, pills, tips, orbits, the end card's button; and product
+  diagrams (`diagram*.dart`), whose model and plan maths
+  (`diagram_spec.dart`) are pure Dart and exported by `narration.dart`.
 - `lib/src/beats/`: finding a track's beats and snapping a reel to them.
 - `lib/src/hero/` + `lib/hero/`: 3D hero clips: scenes and their cache in
   Dart, the three.js renderer page and the mood presets.
@@ -164,7 +166,8 @@ From an app that uses BlaqReel: `dart run blaq_reel <command>`; see
 
 - **Pure Dart where the CLI reads it.** `narration/model.dart`,
   `narration/plan.dart`, `narration/outputs.dart` and `looks/catalogue.dart`
-  (and `mix.dart`, `looks/beats.dart`, the delivery maths) never import
+  (and `mix.dart`, `looks/beats.dart`, `moves/diagram_spec.dart`, the
+  delivery maths) never import
   Flutter, directly or through another file. `package:blaq_reel/narration.dart`
   exports them; the command line, the studio and the engine all use the same
   functions, so a moment means the same thing everywhere.

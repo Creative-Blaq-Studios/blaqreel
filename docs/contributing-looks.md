@@ -153,7 +153,9 @@ And its registry line, `'mint': mintLook,`, plus an export in
    on every frame of the voice's stretch. Use `frame.strength` for every
    alpha (it is how props fade when the look changes), `frame.phone` to
    place things round the phone, `frame.t` to animate. Keep them a function
-   of time only. To follow the script: `frame.beats` (`LookBeats`: steps,
+   of time only. If the props set words of their own (a step card, a
+   column of steps), declare where with `keep: (stage, phone) => [rects]`,
+   so a product diagram keeps clear of them. To follow the script: `frame.beats` (`LookBeats`: steps,
    cuts, words, anchors, the payoff), `frame.lines`, `frame.current`,
    `frame.line`, `frame.anchors`, `frame.lineBoxes`; for a camera that
    moves through space, `frame.pose`, `project`, `plane`, `travel`, `speed`.
