@@ -68,7 +68,8 @@ Look pillsLook(Brand brand, LookContext ctx) {
     device: LookDevice(
       shadow: 0.9,
       scale: tall ? 0.9 : 0.8,
-      shift: tall ? Offset.zero : const Offset(-0.1713, -0.075),
+      // Centred over its pill: the layout's own place in tall frames.
+      at: tall ? null : Offset(0.5, ctx.format.isWide ? 0.425 : 0.4),
     ),
     camera: const LookCamera(
       driftFrom: 0.99,

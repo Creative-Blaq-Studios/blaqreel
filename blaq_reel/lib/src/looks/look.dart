@@ -296,10 +296,10 @@ class LookDevice {
   /// How far it sways about that pose, in degrees, and seconds per sway.
   final double sway, period;
 
-  /// Moved from where the layout puts it, as fractions of the frame: right
-  /// and down are positive (the phone sits right of centre in wide frames,
-  /// high in tall ones).
-  final Offset shift;
+  /// Where its centre sits in the frame, as fractions of it (0.5, 0.5 is the
+  /// middle); null keeps the layout's: right of centre in wide frames, high
+  /// in tall ones.
+  final Offset? at;
 
   /// The phone.
   const LookDevice({
@@ -307,7 +307,7 @@ class LookDevice {
     this.shadow = 1,
     this.glow,
     this.scale = 1,
-    this.shift = Offset.zero,
+    this.at,
     this.tilt = 0,
     this.turn = 0,
     this.roll = 0,

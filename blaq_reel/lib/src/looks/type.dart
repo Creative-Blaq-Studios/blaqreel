@@ -62,7 +62,9 @@ Look typeLook(Brand brand, LookContext ctx) {
     device: LookDevice(
       shadow: 1.2,
       scale: tall ? 0.66 : 0.62,
-      shift: tall ? const Offset(0.09, 0.215) : const Offset(0.145, 0.095),
+      // Small, to the right and low: under the line's last rows in tall
+      // frames.
+      at: tall ? const Offset(0.59, 0.587) : const Offset(0.816, 0.595),
       tilt: 3,
       turn: -8,
       sway: 1.5,

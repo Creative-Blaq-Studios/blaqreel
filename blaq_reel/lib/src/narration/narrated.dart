@@ -84,6 +84,15 @@ class _Layout {
     required this.damp,
   });
 
+  /// Where the phone sits for [look]: the layout's, or where the look says
+  /// its centre goes, as a pan from the middle of the stage.
+  Offset panFor(Look look, Format format) {
+    final at = look.device.at;
+    if (at == null) return pan;
+    final stage = format.logical;
+    return Offset((at.dx - 0.5) * stage.width, (at.dy - 0.5) * stage.height);
+  }
+
   factory _Layout.of(Format format) {
     final stage = format.logical;
     final aspect = stage.height / stage.width;
@@ -872,14 +881,7 @@ class NarratedReel {
           .to(until + 300.ms, 0);
       liftedAny = true;
     }
-    // Where the phone sits for a look: the layout's, moved by the look.
-    final stageSize = format.logical;
-    Offset panOf(Look l) =>
-        layout.pan +
-        Offset(
-          l.device.shift.dx * stageSize.width,
-          l.device.shift.dy * stageSize.height,
-        );
+    Offset panOf(Look l) => layout.panFor(l, format);
     CameraPose poseOf(Look l, Duration t) {
       final d = l.device, c = l.camera;
       final w = d.period <= 0
@@ -1135,7 +1137,7 @@ class NarratedReel {
         final place = look.type.place;
         final stage = format.logical, safe = format.safe;
         final under =
-            (layout.pan.dx + look.device.shift.dx * stage.width) / stage.width -
+            layout.panFor(look, format).dx / stage.width -
             (safe.left - safe.right) / 2;
         final where = _placed(place, Alignment.bottomCenter, Offset(under, 0));
         return [

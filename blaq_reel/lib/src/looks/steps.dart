@@ -53,7 +53,9 @@ Look stepsLook(Brand brand, LookContext ctx) {
     device: LookDevice(
       shadow: 1.1,
       scale: tall ? 0.82 : 0.98,
-      shift: tall ? const Offset(0, 0.085) : const Offset(0.075, 0),
+      // Down in tall frames to leave the strip above it; further right in
+      // wide ones to leave the card room.
+      at: tall ? const Offset(0.5, 0.457) : const Offset(0.746, 0.5),
     ),
     camera: const LookCamera(
       driftFrom: 0.99,
@@ -331,9 +333,13 @@ class _Card {
     }
 
     // Beside the phone, on the paper side of the field.
-    final w = (f.phone.left - f.phone.width * _slab - left - unit * 24)
-        .clamp(unit * 230, stage.width * 0.5)
-        .toDouble();
+    final w = math.max(
+      unit * 150,
+      math.min(
+        f.phone.left - f.phone.width * _slab - left - unit * 24,
+        stage.width * 0.5,
+      ),
+    );
     final headH = unit * 70, controlH = unit * 46, pad = unit * 16;
     // The control's row opens and closes as a beat has a control or not.
     final had = out?.control != null ? 1.0 : 0.0;
