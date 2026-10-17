@@ -673,4 +673,95 @@ void main() {
       expect(px[sky + 3], 0);
     });
   });
+
+  group('the new looks together', () {
+    const ids = ['bleed', 'shapes', 'drawn', 'tilt', 'blocks'];
+
+    for (final id in ids) {
+      testWidgets('$id draws square and portrait at every kind of moment', (
+        tester,
+      ) async {
+        for (final format in [Format.square, Format.portrait]) {
+          final reel = _reel(id, format);
+          final r = ReelRenderer(tester, reel, host: narratedHost);
+          await r.mount();
+          // The first line, a tap, a change of screen, typing, focus, a lift,
+          // the payoff and the end card
+          for (final t in [0.5, 3.6, 6.1, 6.55, 10.6, 16.3, 23.9, 28.4]) {
+            await r.seek(t.s);
+          }
+          final image = await r.capture(scale: 0.1);
+          expect(image.width, closeTo(format.pixels.width * 0.1, 1));
+          image.dispose();
+          await r.close();
+        }
+      });
+    }
+
+    testWidgets('hand over smoothly in a mix, the phone coming in as the look '
+        'that held it back gives way', (tester) async {
+      // Given the Say it reel, a look for each chapter
+      final extra = {
+        'look': 'clean',
+        'chapters': {
+          'say it': {'look': 'shapes'},
+          'check it': {'look': 'blocks'},
+          'share it': {
+            'look': 'drawn',
+            'borrow': {'captions': 'bleed'},
+          },
+        },
+      };
+      for (final format in [Format.wide, Format.vertical]) {
+        final reel = _reel('clean', format, extra: extra);
+        final beats = _beats(format);
+        final voice = reel.scenes.first;
+        final body = voice.layers.first;
+        // Then the phone is out through the first chapter and in for the
+        // second, which is blocks'
+        expect(body.motion.opacity.at((beats.steps[0].s + 3).s), 0);
+        expect(body.motion.opacity.at((beats.steps[1].s + 1).s), 1);
+        expect(body.motion.opacity.at((beats.steps[2].s + 1).s), 1);
+        final r = ReelRenderer(tester, reel, host: narratedHost);
+        await r.mount();
+        // When it is drawn across each change of look
+        for (final change in [beats.steps[1].s, beats.steps[2].s]) {
+          for (var t = change - 0.5; t < change + 0.8; t += 0.1) {
+            await r.seek(t.s);
+          }
+        }
+        await r.close();
+      }
+    });
+
+    testWidgets('a borrow brings one slot of a new look into another', (
+      tester,
+    ) async {
+      final ctx = LookContext(format: Format.vertical);
+      final clean = buildLook('clean', _brand, ctx);
+      final bleed = buildLook('bleed', _brand, ctx);
+      final shapes = buildLook('shapes', _brand, ctx);
+      final blocks = buildLook('blocks', _brand, ctx);
+      // The screen alone, the held-back phone and the face come across
+      expect(clean.borrow('device', bleed).device.fill, isTrue);
+      expect(clean.borrow('device', shapes).device.arrive, LookArrival.payoff);
+      expect(clean.borrow('type', blocks).type.display, antonFamily);
+      expect(clean.borrow('captions', bleed).moves.captions, CaptionMove.over);
+      expect(clean.borrow('camera', bleed).camera.kick, greaterThan(0));
+      // And the ground brings its props
+      expect(clean.borrow('ground', blocks).props.behind, isNotNull);
+    });
+
+    test('are in the catalogue, each with a name, what it looks like and a '
+        'thumbnail', () {
+      for (final id in ids) {
+        final info = lookInfo(id)!;
+        expect(info.name, isNotEmpty);
+        expect(info.about.length, greaterThan(40));
+        expect(info.origin, 'new');
+        expect(info.preview.ground, isNotEmpty);
+        expect(lookRegistry.containsKey(id), isTrue);
+      }
+    });
+  });
 }
