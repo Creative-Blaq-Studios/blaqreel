@@ -287,6 +287,73 @@ void main() {
     });
   });
 
+  group('Given a reel mixed with FFmpeg, heard', () {
+    late Directory dir;
+
+    setUp(() => dir = Directory.systemTemp.createTempSync('blaq_reel_heard'));
+
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    test('when the music is placed and the scene changes snapped, then the '
+        'mix has a bar on the first change and a beat on the next', () {
+      // Given a track with an accented kick, bars 2 s apart from 0.337 s
+      final track = '${dir.path}/bed.wav';
+      final kit = kitTrack(120, 60, start: 0.337, accent: true);
+      File(track).writeAsBytesSync(wavBytes(kit.samples));
+      final heard = loadBeatsSync(track);
+      expect(heard.barsTrusted, isTrue);
+      // And a reel of four 8 s scenes: its changes at 8.0, 15.1 and 22.2 s
+      final reel = Reel(
+        name: 'r',
+        backdrop: _backdrop,
+        scenes: [for (var i = 0; i < 4; i++) _scene('s$i', 8)],
+        transitions: const [Transition.swing()],
+        soundtrack: Soundtrack(
+          music: Music(track, gain: 0, fadeIn: Duration.zero),
+          cues: false,
+        ),
+      );
+      // When the first is put on a bar and the rest snapped to the beat
+      final out = beatSynced(
+        reel,
+        const BeatSetup(snap: BeatUnit.beat, autoOffset: true),
+        heard,
+      );
+      expect(out.soundtrack.music!.offset, const Duration(milliseconds: 337));
+      // And mixed, as the renderer does, over a silent picture
+      final video = '${dir.path}/v.mp4';
+      expect(
+        Process.runSync('ffmpeg', [
+          '-y', '-loglevel', 'error', //
+          '-f', 'lavfi', '-i', 'color=c=black:s=64x64:d=30:r=10',
+          '-pix_fmt', 'yuv420p', video,
+        ]).exitCode,
+        0,
+      );
+      final mix = '${dir.path}/mix.mp4';
+      final args = mixArgs(
+        video: video,
+        out: mix,
+        length: out.playedLength,
+        soundtrack: out.soundtrack,
+        cues: const [],
+        resolve: (s) => s,
+      )!;
+      expect(Process.runSync('ffmpeg', args).exitCode, 0);
+      // Then what is heard in the mix: a bar of the music at 8.0 s, a beat
+      // at 15.0 s (moved from 15.1), and 22.2 s where it was (0.2 s off)
+      final mixed = loadBeatsSync(mix, cacheDir: '${dir.path}/out');
+      bool near(List<double> ts, double t) =>
+          ts.any((x) => (x - t).abs() < 0.03);
+      expect(near(mixed.downbeats, 8.0), isTrue, reason: 'a bar at 8.0 s');
+      expect(near(mixed.beats, 15.0), isTrue, reason: 'a beat at 15.0 s');
+      final at = _changes(out);
+      expect(at[0], closeTo(8.0, 1e-3));
+      expect(at[1], closeTo(15.0, 1e-3));
+      expect(at[2], closeTo(22.2, 1e-3));
+    }, skip: hasFfmpeg ? false : 'FFmpeg is not installed');
+  });
+
   group('Given a spec that syncs to its music', () {
     late Directory dir;
     late String track;
