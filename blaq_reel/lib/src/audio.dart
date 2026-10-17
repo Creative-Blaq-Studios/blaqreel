@@ -57,13 +57,8 @@ class Music {
   });
 
   /// This music starting [offset] into the file.
-  Music withOffset(Duration offset) => Music(
-    path,
-    gain: gain,
-    fadeIn: fadeIn,
-    fadeOut: fadeOut,
-    offset: offset,
-  );
+  Music withOffset(Duration offset) =>
+      Music(path, gain: gain, fadeIn: fadeIn, fadeOut: fadeOut, offset: offset);
 }
 
 /// One line of voice-over, as a recorded file, from [at]. [text] is what it

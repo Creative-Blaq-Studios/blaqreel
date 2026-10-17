@@ -292,6 +292,13 @@ String _title(String id) => id.isEmpty
 /// carries `e`, `text`, `at` or `part`, `tick`, `glow` and `place`, and
 /// sounds a `pop`. `pointer` says what taps: `finger`, `cursor` (`"hand":
 /// "cursor"`) or `hand` (a picture).
+///
+/// The beats: given the music's beats in the spec (`beatGrid`, see
+/// `withBeatGrid`) and a spec that asks for them (`beats`, `music.endOnBeat`,
+/// `music.offset: "auto"`), screen changes, look changes and the end card
+/// move onto the nearest beat where that keeps every action before its word.
+/// What moved carries a `beat` (`{was, n, bar}`), and the plan carries `beats`
+/// (what was asked, the music, where in its file it starts, how much moved).
 Map<String, Object?> narrationPlan(
   Map<String, Object?> spec,
   Timing? timing, {
