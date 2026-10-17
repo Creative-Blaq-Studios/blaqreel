@@ -17,6 +17,7 @@ import '../src/sfx.dart';
 import 'ai.dart';
 import 'beats_command.dart';
 import 'claude_run.dart';
+import 'clips.dart';
 import 'cutout_swift.dart';
 import 'files.dart';
 import 'hero.dart';
@@ -56,7 +57,8 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(_Inventory())
         ..addCommand(_Clean())
         ..addCommand(_Media())
-        ..addCommand(HeroCommand());
+        ..addCommand(HeroCommand())
+        ..addCommand(ClipCommand());
   try {
     return await runner.run(args) ?? 0;
   } on UsageException catch (e) {
@@ -199,6 +201,12 @@ class _Doctor extends Command<int> {
     // 3D hero clips are optional too.
     stdout.writeln('Hero clips (optional):');
     for (final c in heroDoctor()) {
+      stdout.writeln('  ${c.ok ? '✓' : '✗'} ${c.name}');
+      if (!c.ok && c.fix != null) stdout.writeln('      ${c.fix}');
+    }
+    // So are device clips.
+    stdout.writeln('Device clips (optional):');
+    for (final c in clipDoctor()) {
       stdout.writeln('  ${c.ok ? '✓' : '✗'} ${c.name}');
       if (!c.ok && c.fix != null) stdout.writeln('      ${c.fix}');
     }
