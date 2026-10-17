@@ -1834,8 +1834,9 @@ class NarratedReel {
 
     // Hero clips on their words: once, from the anchor for their length,
     // full frame or in a box, in front of the reel or behind it. One that
-    // plays within the voice's stretch is that scene's own, so the spoken
-    // line stays over it; one that runs past it lies over the whole reel.
+    // starts within the voice's stretch is that scene's own, so the spoken
+    // line stays over it, and it ends where the voice does; one that opens
+    // before the voice lies over the whole reel.
     Media heroOf(Map<String, Object?> a, {required bool inVoice}) => Media(
       frames: a['frames']! as String,
       fps: n(a['fps'] ?? 30),
@@ -1843,13 +1844,13 @@ class NarratedReel {
           ? rectOf(a['box'])
           : const Rect.fromLTWH(0, 0, 1, 1),
       at: inVoice ? local(n(a['t'])) : n(a['t']).s,
-      until: inVoice ? local(n(a['e'])) : n(a['e']).s,
+      until: inVoice ? local(math.min(n(a['e']), endAt)) : n(a['e']).s,
       behind: a['behind'] == true,
       fit: a['box'] is List ? BoxFit.contain : BoxFit.cover,
       loop: false,
     );
     bool heroInVoice(Map<String, Object?> a) =>
-        n(a['t']) >= intro && n(a['e']) <= endAt;
+        n(a['t']) >= intro && n(a['t']) < endAt;
     final heroActions = [
       for (final a in actions)
         if (a['kind'] == 'hero' && a['frames'] is String) a,
