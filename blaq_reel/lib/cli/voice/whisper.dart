@@ -58,7 +58,8 @@ String? dtwPreset(String modelPath) {
   return id != null && known.contains(id) ? id.replaceAll('-', '.') : null;
 }
 
-/// The arguments for `whisper-cli`: English, no console chatter, and the full
+/// The arguments for `whisper-cli`: the [language] (whisper's code, `en`,
+/// `fr`, `pt`), no console chatter, and the full
 /// JSON (`-ojf`) written to `<outBase>.json`, with each token's time worked
 /// out by dynamic time warping over the model's attention (`-dtw`, which
 /// needs flash attention off). Those times are far steadier than the default
@@ -68,6 +69,7 @@ List<String> whisperArgs({
   required String input,
   required String outBase,
   String prompt = '',
+  String language = 'en',
 }) {
   final dtw = dtwPreset(model);
   return [
@@ -76,7 +78,7 @@ List<String> whisperArgs({
     '-f',
     input,
     '-l',
-    'en',
+    language.split('-').first,
     if (dtw != null) ...['-dtw', dtw, '-nfa'],
     '-ojf',
     '-of',
@@ -185,28 +187,48 @@ class Whisper {
   /// FFmpeg, to make the 16 kHz mono copy whisper reads.
   final String ffmpeg;
 
-  /// A listener.
-  const Whisper(this.cli, this.model, this.ffmpeg);
+  /// The language it listens for: `en`, `fr`, `pt-br`.
+  final String language;
 
-  /// What is missing for listening: empty when ready.
-  static List<String> missing(BlaqHome home, {Map<String, String>? env}) => [
+  /// A listener.
+  const Whisper(this.cli, this.model, this.ffmpeg, {this.language = 'en'});
+
+  /// What is missing for listening to [language]: empty when ready.
+  static List<String> missing(
+    BlaqHome home, {
+    Map<String, String>? env,
+    String language = 'en',
+  }) => [
     if (findWhisperCli(home, env: env) == null)
       'whisper.cpp (`brew install whisper-cpp`)',
-    if (!File(home.whisperModel).existsSync())
-      'the whisper model (`dart run blaq_reel voice setup`)',
+    if (!File(home.whisperModelFor(language)).existsSync())
+      language.split('-').first == 'en'
+          ? 'the whisper model (`dart run blaq_reel voice setup`)'
+          : 'the multilingual whisper model, which listens to languages '
+                'other than English (`dart run blaq_reel voice setup`)',
   ];
 
-  /// A listener from what is installed, or a [CliError] that says what to
-  /// install.
-  static Whisper locate(BlaqHome home, String ffmpeg) {
-    final gone = missing(home);
+  /// A listener for [language] from what is installed (the English model
+  /// for English, the multilingual one for the rest), or a [CliError] that
+  /// says what to install.
+  static Whisper locate(
+    BlaqHome home,
+    String ffmpeg, {
+    String language = 'en',
+  }) {
+    final gone = missing(home, language: language);
     if (gone.isNotEmpty) {
       throw CliError(
         'Listening needs ${gone.join(' and ')}. '
         '`dart run blaq_reel doctor` shows what is ready.',
       );
     }
-    return Whisper(findWhisperCli(home)!, home.whisperModel, ffmpeg);
+    return Whisper(
+      findWhisperCli(home)!,
+      home.whisperModelFor(language),
+      ffmpeg,
+      language: language,
+    );
   }
 
   /// The words in [audio] (any sound FFmpeg reads), with their times.
@@ -228,6 +250,7 @@ class Whisper {
           input: wav,
           outBase: '${work.path}/out',
           prompt: whisperPrompt(names),
+          language: language,
         ),
       );
       final json = File('${work.path}/out.json');
@@ -242,6 +265,7 @@ class Whisper {
         snap
             ? snapToSound(heard, Pcm.parse(File(wav).readAsBytesSync()))
             : heard,
+        language: language,
       );
     } finally {
       work.deleteSync(recursive: true);

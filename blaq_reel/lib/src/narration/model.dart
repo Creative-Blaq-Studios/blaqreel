@@ -551,9 +551,25 @@ class Timing {
   }
 }
 
-/// A word reduced for matching: lower case, letters, digits and apostrophes.
-String normWord(String w) =>
-    w.toLowerCase().replaceAll(RegExp(r"[^a-z0-9']"), '');
+/// A word reduced for matching: lower case, letters, digits and apostrophes,
+/// with accents taken off Latin letters (`café` and `cafe` match), so a
+/// script in French or Portuguese matches what was heard as English does.
+String normWord(String w) {
+  final folded = StringBuffer();
+  for (final r in w.toLowerCase().runes) {
+    final c = String.fromCharCode(r);
+    final k = _accented.indexOf(c);
+    folded.write(k >= 0 ? _plain[k] : (_ligatures[c] ?? c));
+  }
+  return folded.toString().replaceAll(_notWord, '');
+}
+
+final _notWord = RegExp(r"[^\p{L}\p{N}']", unicode: true);
+
+/// Accented Latin letters, and each one's letter without the accent.
+const _accented = 'àáâãäåçèéêëìíîïñòóôõöøùúûüýÿ';
+const _plain = 'aaaaaaceeeeiiiinoooooouuuuyy';
+const _ligatures = {'æ': 'ae', 'œ': 'oe', 'ß': 'ss'};
 
 /// Times for [script] before any voice exists: each word at [wpm] words a
 /// minute (by its length), a pause after commas and full stops, and each

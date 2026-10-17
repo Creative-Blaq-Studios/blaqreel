@@ -11,6 +11,8 @@ import '../src/narration/deliver.dart';
 import '../src/narration/model.dart';
 import '../src/narration/outputs.dart';
 import '../src/narration/plan.dart';
+import '../src/narration/variant_files.dart';
+import '../src/narration/variants.dart';
 import 'ai.dart';
 import 'beats_command.dart';
 import 'claude_run.dart';
@@ -22,11 +24,18 @@ import 'narration_draft.dart';
 import 'narration_inventory.dart';
 import 'project.dart';
 import 'studio_page.dart';
+import 'translate.dart';
+import 'variants_studio.dart';
 import 'voice/voice.dart';
 import 'worker.dart';
 
 /// What a job does, for saying that it is not built yet.
-const _jobVerb = {'voice': 'Voicing', 'align': 'Aligning', 'draft': 'Drafting'};
+const _jobVerb = {
+  'voice': 'Voicing',
+  'align': 'Aligning',
+  'draft': 'Drafting',
+  'translate': 'Translating',
+};
 
 /// The formats a rendered file's name can end in.
 const _formats = reelFormats;
@@ -97,6 +106,18 @@ class Studio {
     void Function(String message)? log,
   })
   scripter;
+
+  /// Translates a reel for `POST /api/n/translate`: [translateReel] with
+  /// the person's Claude Code, or a stand-in in tests.
+  final Future<List<TranslateOutcome>> Function(
+    Project project,
+    String reel,
+    List<String> langs, {
+    bool force,
+    void Function(ClaudeRun run)? onUpdate,
+    void Function(String message)? log,
+  })
+  translator;
 
   HttpServer? _server;
 
@@ -171,7 +192,24 @@ class Studio {
     this.voicer = voiceReel,
     this.aligner = alignReel,
     this.scripter = draftNarration,
+    this.translator = _translate,
   });
+
+  static Future<List<TranslateOutcome>> _translate(
+    Project project,
+    String reel,
+    List<String> langs, {
+    bool force = false,
+    void Function(ClaudeRun run)? onUpdate,
+    void Function(String message)? log,
+  }) => translateReel(
+    project,
+    reel,
+    langs,
+    force: force,
+    translator: Translator(project, onUpdate: onUpdate),
+    log: log,
+  );
 
   String get _dir => '${project.out}/studio';
 
@@ -762,15 +800,40 @@ class Studio {
                     (a, b) =>
                         b.lastModifiedSync().compareTo(a.lastModifiedSync()),
                   ))
+                // A reel's languages are listed with it (`/api/n/variants`).
                 if (f.path.endsWith('.json') &&
-                    !f.uri.pathSegments.last.startsWith('_'))
+                    !f.uri.pathSegments.last.startsWith('_') &&
+                    !f.uri.pathSegments.last
+                        .replaceAll('.json', '')
+                        .contains('.'))
                   {
                     'name': f.uri.pathSegments.last.replaceAll('.json', ''),
                     'spec': _json(f.path),
                   },
           ]);
         case '/api/spec' when req.method == 'GET':
-          _sendJson(req, _json('$_specs/${_safe(q['name'])}.json'));
+          final name = _safe(q['name']);
+          _sendJson(
+            req,
+            ReelVariant.parse(name).isVariant
+                ? _variantSpec(name)
+                : _json('$_specs/$name.json'),
+          );
+        case '/api/spec'
+            when req.method == 'PUT' &&
+                ReelVariant.parse(q['name'] ?? '').isVariant:
+          // A language saves only what it changes from its reel.
+          final spec = jsonDecode(await utf8.decodeStream(req));
+          final why = spec is Map
+              ? saveVariant(_specs, _safe(q['name']), spec.cast())
+              : 'Not a spec.';
+          if (why != null) {
+            req.response.statusCode = HttpStatus.conflict;
+            req.response.write(why);
+            await req.response.close();
+            return;
+          }
+          _sendJson(req, {'ok': true});
         case '/api/spec' when req.method == 'PUT':
           final body = await utf8.decodeStream(req);
           final spec = jsonDecode(body);
@@ -1178,12 +1241,23 @@ class Studio {
 
   String _voiceDir(String reel) => '${project.reels}/voice/$reel';
 
+  /// The spec of the variant [name] (`promo.fr`, `promo.hook2`), or null.
+  Map<String, Object?>? _variantSpec(String name) {
+    try {
+      return readVariantSpec(_specs, name);
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// The spec of [reel] and its script, or an answer saying why not.
   ({Map<String, Object?> spec, NarrationScript script})? _narrated(
     HttpRequest req,
     String reel,
   ) {
-    final spec = _json('$_specs/$reel.json');
+    final spec = ReelVariant.parse(reel).isVariant
+        ? _variantSpec(reel)
+        : _json('$_specs/$reel.json');
     if (spec == null) {
       _error(req, HttpStatus.notFound, 'No reel called "$reel".');
       return null;
@@ -1548,6 +1622,53 @@ class Studio {
           'url': '/files/$r-$f.mp4',
           ..._previewState(r, f),
         });
+      case 'variants' when req.method == 'GET':
+        _sendJson(req, variantsOf(project, _safe(q['reel'])));
+      case 'translate' when req.method == 'POST':
+        final body = await _body(req);
+        final reel = ReelVariant.parse(
+          _safe('${body['reel'] ?? q['reel']}'),
+        ).reel;
+        if (_narrated(req, reel) == null) return;
+        final List<String> langs;
+        try {
+          langs = parseLanguages(
+            body['to'] is List
+                ? (body['to']! as List).join(',')
+                : '${body['to'] ?? ''}',
+          );
+        } on FormatException catch (e) {
+          _error(req, 422, e.message);
+          return;
+        }
+        if (_jobs.values.any(
+          (j) => j.kind == 'translate' && !j.finished.isCompleted,
+        )) {
+          _error(req, HttpStatus.conflict, 'Claude is already translating.');
+          return;
+        }
+        final job = _startJob('translate', reel, (log) async {
+          final done = await translator(
+            project,
+            reel,
+            langs,
+            force: body['force'] == true,
+            onUpdate: (run) => _agent = run,
+            log: log,
+          );
+          return {
+            'translations': [
+              for (final o in done)
+                {
+                  'lang': o.lang,
+                  'file': o.file,
+                  'skipped': o.skipped,
+                  ...?o.translation?.toJson(),
+                },
+            ],
+          };
+        }, queued: false);
+        _sendJson(req, {'ok': true, 'id': job.id, 'state': job.state});
       case 'outputs' when req.method == 'GET':
         final reel = _safe(q['reel']);
         final dir = Directory(project.out);
@@ -1663,7 +1784,11 @@ class Studio {
   /// A name safe to use as a file name.
   static String _safe(String? name) {
     final n = (name ?? '').trim();
-    if (!RegExp(r'^[a-z0-9][a-z0-9_-]{0,60}$').hasMatch(n)) {
+    // A reel, or one of its languages and hooks: `promo.fr.hook2`.
+    if (!RegExp(
+      r'^[a-z0-9][a-z0-9_-]{0,60}(\.[a-z]{2,3}(-[a-z0-9]{2,8})?)?'
+      r'(\.hook[1-9][0-9]?)?$',
+    ).hasMatch(n)) {
       throw FormatException(
         'A reel name is lowercase letters, digits, - and _.',
       );

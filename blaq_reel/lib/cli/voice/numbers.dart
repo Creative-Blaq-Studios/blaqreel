@@ -3,6 +3,9 @@
 library;
 
 import '../../src/narration/model.dart';
+import 'numbers_more.dart';
+
+export 'numbers_more.dart' show numberWordsIn, spokenNumberLanguages;
 
 const _ones = [
   'zero',
@@ -72,19 +75,36 @@ List<String> numberWords(int n) {
 }
 
 /// [words] with each whole number written in digits (`760`, `12,480`) spoken
-/// out: it becomes the words of [numberWords], sharing the number's time
-/// between them by length. Anything else stays as heard.
-List<HeardWord> spellOutNumbers(List<HeardWord> words) {
+/// out: it becomes the words of [numberWords] (or, for another [language],
+/// of [numberWordsIn]), sharing the number's time between them by length.
+/// Anything else stays as heard, and so does a number in a language BlaqReel
+/// cannot spell out: alignment then spreads the script's words for it
+/// between their neighbours.
+List<HeardWord> spellOutNumbers(
+  List<HeardWord> words, {
+  String language = 'en',
+}) {
   final out = <HeardWord>[];
+  final lang = language.split('-').first;
+  // Thousands are grouped with a comma in English, a point or a space in
+  // most of Europe.
+  final digits = lang == 'en'
+      ? RegExp(r'^(\d{1,3}(?:,\d{3})+|\d{1,9})([.,;:!?]*)$')
+      : RegExp(r'^(\d{1,3}(?:[.\u00a0\u202f ]\d{3})+|\d{1,9})([.,;:!?]*)$');
   for (final w in words) {
-    final m = RegExp(
-      r'^(\d{1,3}(?:,\d{3})+|\d{1,9})([.,;:!?]*)$',
-    ).firstMatch(w.w);
-    if (m == null) {
+    final m = digits.firstMatch(w.w);
+    final n = m == null
+        ? null
+        : int.parse(m.group(1)!.replaceAll(RegExp(r'[^0-9]'), ''));
+    final spoken = n == null
+        ? null
+        : lang == 'en'
+        ? numberWords(n)
+        : numberWordsIn(lang, n);
+    if (spoken == null) {
       out.add(w);
       continue;
     }
-    final spoken = numberWords(int.parse(m.group(1)!.replaceAll(',', '')));
     final total = spoken.fold<int>(0, (n, s) => n + s.length + 1);
     var at = w.s;
     for (final s in spoken) {

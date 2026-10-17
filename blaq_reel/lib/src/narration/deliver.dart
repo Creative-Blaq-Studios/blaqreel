@@ -23,9 +23,14 @@ String thumbnailPath(String video) => '${videoStem(video)}.jpg';
 
 /// Where the loop of the final at [video] is written, as `webp`, `gif` or
 /// `mp4`. A loop is the same at any size of final, so `promo-wide-4k.mp4`
-/// shares `promo-wide-loop.gif` with `promo-wide.mp4`.
-String loopPath(String video, String ext) =>
-    '${videoStem(video).replaceFirst(RegExp(r'-4k$'), '')}-loop.$ext';
+/// shares `promo-wide-loop.gif` with `promo-wide.mp4`. A language stays
+/// last: `promo-wide-4k.fr.mp4` has `promo-wide-loop.fr.gif`.
+String loopPath(String video, String ext) {
+  final m = RegExp(
+    r'^(.*?)(-4k)?(\.[a-z]{2,3}(?:-[a-z0-9]{2,8})?)?$',
+  ).firstMatch(videoStem(video))!;
+  return '${m[1]}-loop${m[3] ?? ''}.$ext';
+}
 
 // ── Chapters ─────────────────────────────────────────────────────────────
 

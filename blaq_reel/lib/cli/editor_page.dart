@@ -111,6 +111,9 @@ a { color: inherit; }
 .menu button:hover, .menu a:hover { background: var(--panel3); }
 .menu .on { color: var(--accent2); }
 .menu span { color: var(--text3); font: 400 11px var(--mono); }
+.menu span.warn { color: var(--warn); }
+.chip.variant b { color: var(--text); font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.vlangs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 
 /* Middle row */
 .mid { display: grid; grid-template-columns: 58px 300px minmax(0, 1fr) 300px; gap: 10px; min-height: 0; }
@@ -531,6 +534,7 @@ button.pill:hover { background: rgba(255,107,0,.3); }
   <header class="panel top">
     <div class="logo"><i></i><div>Blaq<span>Reel</span> Studio<small id="appName">app_reels</small></div></div>
     <button class="project" id="projBtn" title="Every reel" aria-haspopup="menu"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/></svg><span>Reel /</span><b id="reelName">…</b><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+    <button class="chip variant" id="varBtn" title="Languages and hooks" aria-haspopup="menu" hidden><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><b id="varText">EN</b></button>
     <span class="chip status" id="statusChip" title="What the studio is doing"><span class="dot" id="statusDot"></span><span id="statusText">Starting</span></span>
     <button class="chip claude" id="claudeBtn" title="The Claude Code panel"><span class="dot" id="claudeDot"></span><span id="claudeText">Claude Code</span></button>
     <a class="chip classic" href="/classic" title="The Library and builder, as before"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Classic studio</span></a>
@@ -856,6 +860,8 @@ async function init() {
   const pick = narrated.find((x) => x.name === want) || narrated.find((x) => S.state && x.name === S.state.reel) || narrated[0];
   pollState();
   if (!pick) { showEmpty(); openFromUrl(); return; }
+  // A language or a hook of a reel (promo.fr, promo.hook2) opens as itself.
+  if (want && want.includes('.') && narrated.some((x) => x.name === want.split('.')[0])) { await loadReel(want); openFromUrl(); return; }
   await loadReel(pick.name);
   openFromUrl();
 }
@@ -882,6 +888,7 @@ async function loadReel(name) {
   S.spec = r.body; delete S.spec.name;
   S.format = FORMATS.includes(S.spec.format) ? S.spec.format : 'wide';
   $('#appName').textContent = 'app_reels/specs/' + name + '.json';
+  if (!FIX) loadVariants();
   await loadPlan();
   afterLoad();
   seek(0);
@@ -912,6 +919,7 @@ async function loadPlan() {
 function setPlan(p) { S.plan = p; D = derive(p); shownLine = -1; shownLook = null; }
 function afterLoad() {
   $('#reelName').textContent = S.reel || '…';
+  drawVariantChip();
   $$('#fmtSeg button').forEach((b) => b.classList.toggle('on', b.dataset.f === S.format));
   $('#emptyStage').hidden = true; $('#stage').hidden = false;
   if (S.preview && S.preview.exists && !S.preview.stale && !FIX) S.mode = 'render';
@@ -959,6 +967,7 @@ function scheduleSave() {
     if (!fixtureNoted) toast('Fixture: edits stay in this page; the plan is the saved example');
     fixtureNoted = true; return;
   }
+  if (/\.hook\d+$/.test(S.reel || '')) { toast('A hook is previewed here, not saved: change it in the reel’s hooks'); return; }
   clearTimeout(saveTimer);
   saveTimer = setTimeout(save, 450);
 }
@@ -2215,6 +2224,89 @@ $('#projBtn').addEventListener('click', async () => {
   const r = $('#projBtn').getBoundingClientRect(); reelMenu.style.left = Math.max(8, Math.min(innerWidth - reelMenu.offsetWidth - 8, r.left)) + 'px'; reelMenu.style.top = r.bottom + 6 + 'px';
   reelMenu.addEventListener('click', (e) => { const b = e.target.closest('[data-reel]'); if (b) { closeReelMenu(); loadReel(b.dataset.reel); } if (e.target.closest('[data-new]')) { closeReelMenu(); newReel(); } });
 });
+
+/* ---------- Languages and hooks ---------- */
+// The reel's own language, its translations (app_reels/specs/<reel>.<lang>.json) and its hooks, from GET /api/n/variants. Choosing one opens it as a reel of its own: promo.fr, promo.hook2.
+let varMenu = null;
+const reelOf = (id) => String(id || '').split('.')[0];
+const langOf = (id) => { const p = String(id || '').split('.'); return p.length > 1 && !/^hook\d+$/.test(p[1]) ? p[1] : null; };
+const hookOf = (id) => { const m = /\.hook(\d+)$/.exec(String(id || '')); return m ? +m[1] : null; };
+function closeVarMenu() { if (varMenu) { varMenu.remove(); varMenu = null; } }
+function drawVariantChip() {
+  const b = $('#varBtn'); b.hidden = FIX || !S.reel;
+  const l = langOf(S.reel), h = hookOf(S.reel);
+  $('#varText').textContent = (l || (S.variants && S.variants.own) || 'en') + (h ? ' · hook ' + h : '');
+}
+async function loadVariants() {
+  const r = await getJson('/api/n/variants?reel=' + encodeURIComponent(S.reel));
+  S.variants = r.ok ? r.body : { languages: [], hooks: [] };
+  drawVariantChip();
+  return S.variants;
+}
+$('#varBtn').addEventListener('click', async () => {
+  if (varMenu) return closeVarMenu();
+  const v = await loadVariants(), base = reelOf(S.reel), lang = langOf(S.reel), hook = hookOf(S.reel);
+  const at = lang ? base + '.' + lang : base;
+  varMenu = document.createElement('div'); varMenu.className = 'menu'; varMenu.setAttribute('role', 'menu');
+  const tag = (x) => [x.take ? 'voiced' : 'not voiced', x.current ? '' : '<span class="warn">reel changed</span>', (x.problems || []).length ? `<span class="warn">${x.problems.length} to fix</span>` : '', x.appHasIt ? '' : 'screens stay ' + esc(v.own || 'en')].filter(Boolean).join(' · ');
+  varMenu.innerHTML = `<h4>Language</h4>
+    <button data-v="${esc(base)}" class="${!lang ? 'on' : ''}">${esc(v.ownName || 'English')}<span>the reel’s own</span></button>
+    ${(v.languages || []).map((x) => `<button data-v="${esc(x.id)}" class="${x.lang === lang ? 'on' : ''}">${esc(x.own)} <small style="color:var(--text3)">${esc(x.lang)}</small><span>${tag(x)}</span></button>`).join('')}
+    <button data-tr>Translate…<span>with Claude Code</span></button>
+    <h4>Opening</h4>
+    <button data-v="${esc(at)}" class="${!hook ? 'on' : ''}">As written<span>line 1</span></button>
+    ${(v.hooks || []).map((x) => `<button data-v="${esc(x.id)}" class="${x.n === hook ? 'on' : ''}" title="${esc(x.say)}">Hook ${x.n}<span>${esc(x.say.length > 34 ? x.say.slice(0, 33) + '…' : x.say)}</span></button>`).join('') || '<p class="note" style="margin:4px 10px">No hooks: add "hooks" to the spec, or draft them (draft --hooks 3).</p>'}
+    <p class="note" style="margin:6px 10px 2px">A hook is previewed, not edited; render them all with <code>render ${esc(base)} --hooks</code>.</p>`;
+  document.body.appendChild(varMenu);
+  const r = $('#varBtn').getBoundingClientRect(); varMenu.style.left = Math.max(8, Math.min(innerWidth - varMenu.offsetWidth - 8, r.left)) + 'px'; varMenu.style.top = r.bottom + 6 + 'px';
+  varMenu.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-v]'); if (b) { closeVarMenu(); if (b.dataset.v !== S.reel) loadReel(b.dataset.v); }
+    if (e.target.closest('[data-tr]')) { closeVarMenu(); translateDialog(); }
+  });
+});
+addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu') && !e.target.closest('#varBtn')) closeVarMenu(); });
+let translating = false;
+function translateDialog() {
+  if (translating) { toast('Claude Code is already translating'); return; }
+  const v = S.variants || {}, base = reelOf(S.reel), have = new Set((v.languages || []).map((x) => x.lang));
+  const bg = modal(`<h3>Translate ${esc(base)}<button aria-label="Close" data-x style="color:var(--text3)">✕</button></h3>
+    <span class="note">Claude Code translates each line for speech and moves every anchor onto the words its action lands on in that language; the text the screens show is put as the app shows it there. Each language is a file beside the reel: app_reels/specs/${esc(base)}.&lt;lang&gt;.json.</span>
+    <div class="vlangs">${(v.suggest || []).map((x) => `<label class="chk" title="${x.kokoro ? 'Kokoro voices it, free' : 'Kokoro cannot voice it: Azure does (a key)'}"><input type="checkbox" value="${esc(x.lang)}"${have.has(x.lang) ? ' data-have' : ''}>${esc(x.name)}${x.kokoro ? '' : ' <small style="color:var(--warn)">Azure</small>'}${have.has(x.lang) ? ' <small style="color:var(--text3)">has it</small>' : ''}</label>`).join('')}</div>
+    ${textF('tOther', 'Other languages', '', 'tags, comma between: ko, sv')}
+    <label class="chk"><input type="checkbox" id="tForce">Translate again the languages it already has</label>
+    <div id="tRun" hidden><div class="lab note" id="tStatus"></div><div class="pbar" style="margin:8px 0"><i style="width:100%;animation:pulse 1.2s ease-in-out infinite"></i></div><ol class="dlog" id="tLog"></ol></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn2" data-x id="tCancel">Cancel</button><button class="btn2 pri" id="tGo">Translate</button></div>`);
+  const go = $('#tGo', bg);
+  go.onclick = async () => {
+    const to = [...$$('.vlangs input:checked', bg).map((x) => x.value), ...$('#tOther', bg).value.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)];
+    if (!to.length) { toast('Pick a language'); return; }
+    translating = true; go.disabled = true; go.textContent = 'Translating…'; $('#tCancel', bg).textContent = 'Hide'; $('#tRun', bg).hidden = false;
+    const show = (t, log) => { if (!bg.isConnected) return; $('#tStatus', bg).textContent = t; $('#tLog', bg).innerHTML = (log || []).slice(-8).map((x) => `<li>${esc(x)}</li>`).join(''); };
+    try {
+      const r = await getJson('/api/n/translate', { method: 'POST', body: JSON.stringify({ reel: base, to, force: $('#tForce', bg).checked }) });
+      if (!r.ok || !r.body || !r.body.id) throw new Error((r.body && r.body.error) || 'The studio could not start the translation');
+      openClaude(); show('Asking Claude Code…');
+      let res = null;
+      for (;;) {
+        await sleep(1000);
+        const j = await getJson('/api/n/job?id=' + encodeURIComponent(r.body.id));
+        if (!j.ok || !j.body) throw new Error('The studio lost the translation');
+        show('Claude Code is translating…', j.body.log);
+        if (j.body.state === 'done') { res = j.body.result; break; }
+        if (j.body.state === 'failed') throw new Error(j.body.error || 'The translation failed');
+      }
+      const made = (res.translations || []).filter((x) => !x.skipped);
+      const fix = made.reduce((n, x) => n + (x.problems || []).length, 0);
+      await loadVariants();
+      toast(made.length ? `Translated into ${made.map((x) => x.name).join(', ')}${fix ? ` · ${fix} to fix` : ''}` : 'Nothing new to translate');
+      if (bg.isConnected) bg.remove();
+      if (made.length) loadReel(base + '.' + made[0].lang);
+    } catch (e) {
+      if (bg.isConnected) { $('#tStatus', bg).textContent = e.message; go.disabled = false; go.textContent = 'Try again'; $('#tCancel', bg).textContent = 'Close'; }
+      else toast('The translation did not work: ' + e.message);
+    } finally { translating = false; }
+  };
+}
 
 /* ---------- The render dialog ---------- */
 function modal(html, after) {

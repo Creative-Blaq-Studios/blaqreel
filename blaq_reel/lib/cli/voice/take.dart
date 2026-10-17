@@ -7,6 +7,8 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import '../../src/narration/model.dart';
+import '../../src/narration/variant_files.dart';
+import '../../src/narration/variants.dart';
 import '../project.dart';
 import 'wav.dart';
 
@@ -33,8 +35,10 @@ class VoiceFiles {
   /// When every word is spoken.
   String get timing => '$dir/timing.json';
 
-  /// Cached lines.
-  String get lines => '$dir/lines';
+  /// Cached lines: the reel's own, shared by its variants (a hook voices
+  /// only its own lines; the rest are the reel's, already voiced).
+  String get lines =>
+      '${project.reels}/voice/${ReelVariant.parse(reel).reel}/lines';
 
   /// The script for a person or a voice model.
   String get voiceScript => '$dir/voice-script.txt';
@@ -48,9 +52,11 @@ class VoiceFiles {
     return path.startsWith('$root/') ? path.substring(root.length + 1) : path;
   }
 
-  /// The reel's spec as a map. Throws a [CliError] saying what to do when
-  /// there is none.
+  /// The reel's spec as a map: for a variant (`promo.fr`, `promo.hook2`),
+  /// the reel's spec with its language laid over it and its hook in place.
+  /// Throws a [CliError] saying what to do when there is none.
   Map<String, Object?> readSpec() {
+    if (ReelVariant.parse(reel).isVariant) return _readVariant();
     final file = File(spec);
     if (!file.existsSync()) {
       throw CliError(
@@ -67,6 +73,23 @@ class VoiceFiles {
     if (doc is! Map) throw CliError('${relative(spec)} is not a JSON object.');
     return doc.cast<String, Object?>();
   }
+
+  Map<String, Object?> _readVariant() {
+    final v = ReelVariant.parse(reel);
+    try {
+      final spec = readVariantSpec('${project.reels}/specs', reel);
+      if (spec != null) return spec;
+    } on FormatException catch (e) {
+      throw CliError(e.message);
+    }
+    throw CliError(
+      'No reel "${v.reel}": app_reels/specs/${v.reel}.json does not exist. '
+      '`dart run blaq_reel list` shows the reels.',
+    );
+  }
+
+  /// The language the reel is spoken in: its `language`, else English.
+  String get language => specLanguage(readSpec());
 
   /// The reel's script. Throws a [CliError] when the spec is not narrated.
   NarrationScript readScript() {
