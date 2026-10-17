@@ -1107,6 +1107,7 @@ class NarratedReel {
         final plate =
             place?.plate ??
             (layout.plate || look.moves.captions == CaptionMove.plate);
+        final where = _placed(place, layout.lineAlign, layout.lineOffset);
         return [
           Words(
             cased,
@@ -1118,10 +1119,10 @@ class NarratedReel {
             accent: tk.ink,
             marker: true,
             markerColor: tk.marker ?? tk.accent,
-            align: place?.align ?? layout.lineAlign,
+            align: where.$1,
             textAlign: place?.textAlign ?? TextAlign.left,
             maxWidth: place?.width ?? layout.lineWidth,
-            offset: place?.offset ?? layout.lineOffset,
+            offset: where.$2,
             plate: plate ? tk.plate : null,
             plateBlur: plate ? tk.plateBlur : 0,
             plateRadius: plate ? tk.plateRadius : 0,
@@ -1136,6 +1137,7 @@ class NarratedReel {
         final under =
             (layout.pan.dx + look.device.shift.dx * stage.width) / stage.width -
             (safe.left - safe.right) / 2;
+        final where = _placed(place, Alignment.bottomCenter, Offset(under, 0));
         return [
           Words(
             cased,
@@ -1146,10 +1148,10 @@ class NarratedReel {
             unspoken: 0.35,
             style: look.type.line(brand, size * 0.8, ink),
             accent: ink,
-            align: place?.align ?? Alignment.bottomCenter,
+            align: where.$1,
             textAlign: place?.textAlign ?? TextAlign.center,
             maxWidth: place?.width ?? (layout.plate ? layout.lineWidth : 0.5),
-            offset: place?.offset ?? Offset(under, 0),
+            offset: where.$2,
             plate: bg,
             plateRadius: 0.7,
           ),
@@ -1208,6 +1210,18 @@ class NarratedReel {
         }
         return out;
     }
+  }
+
+  /// Where [place] puts the line: its own alignment with its offset from it,
+  /// else the caption move's [align] moved by its offset from [offset].
+  static (Alignment, Offset) _placed(
+    LookPlace? place,
+    Alignment align,
+    Offset offset,
+  ) {
+    if (place == null) return (align, offset);
+    final own = place.align;
+    return own == null ? (align, offset + place.offset) : (own, place.offset);
   }
 
   /// The brand's ink or paper, whichever reads better on [bg] (laid over

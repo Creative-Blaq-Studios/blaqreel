@@ -31,6 +31,19 @@ Backdrop withLight(Backdrop b, bool light) => Backdrop(
   imageDim: b.imageDim,
 );
 
+/// The brand's ink or paper, whichever reads better on [bg]: for the words
+/// on an accent pill or card.
+Color readableOn(Color bg, Brand brand) {
+  double contrast(Color a, Color b) {
+    final x = a.computeLuminance(), y = b.computeLuminance();
+    return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+  }
+
+  return contrast(brand.ink, bg) >= contrast(brand.paper, bg)
+      ? brand.ink
+      : brand.paper;
+}
+
 /// What a look's builder is given besides the brand: the frame, and the
 /// spec's own `ground` when this look is the reel's.
 class LookContext {
@@ -149,14 +162,17 @@ class LookSizes {
   }
 }
 
-/// Where the spoken line sits when a look puts it somewhere other than
-/// Clean Studio's: beside the phone a third of the way down in wide frames,
-/// on a plate at the foot in tall ones.
+/// Where the spoken line sits when a look puts it somewhere other than its
+/// caption move does (Clean Studio's: beside the phone a third of the way
+/// down in wide frames, on a plate at the foot in tall ones; a pill's: under
+/// the phone).
 class LookPlace {
-  /// Where it sits in the frame's safe area.
-  final Alignment align;
+  /// Where it sits in the frame's safe area; null keeps the caption move's
+  /// own.
+  final Alignment? align;
 
-  /// How far it is moved from there, as fractions of the frame.
+  /// How far it is moved, as fractions of the frame: from [align] when that
+  /// is given, else from where the caption move puts it.
   final Offset offset;
 
   /// How wide it runs, as a fraction of the safe area's width; null keeps
@@ -172,7 +188,7 @@ class LookPlace {
 
   /// A place.
   const LookPlace({
-    this.align = Alignment.topLeft,
+    this.align,
     this.offset = Offset.zero,
     this.width,
     this.plate,
