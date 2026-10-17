@@ -394,6 +394,14 @@ void main() {
       expect(localeParts('zh-hant').script, 'Hant');
     });
 
+    test('Given a language, then the step label is in it', () {
+      expect(stepWord('en'), 'STEP');
+      expect(stepWord('fr'), 'ÉTAPE');
+      expect(stepWord('pt-br'), 'PASSO');
+      expect(stepWord('de'), 'SCHRITT');
+      expect(stepWord('xx'), 'STEP');
+    });
+
     test('Given accented words, then they match as the model hears them', () {
       expect(normWord('Créez'), 'creez');
       expect(normWord('à'), 'a');

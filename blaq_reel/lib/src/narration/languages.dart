@@ -24,6 +24,9 @@ class ReelLanguage {
   /// A macOS voice for drafts.
   final String? say;
 
+  /// The word on a chapter's step label (`STEP 02`): `Étape`.
+  final String step;
+
   /// A language.
   const ReelLanguage(
     this.tag,
@@ -32,6 +35,7 @@ class ReelLanguage {
     this.kokoro,
     this.azure,
     this.say,
+    this.step = 'Step',
   });
 }
 
@@ -63,6 +67,7 @@ const reelLanguages = <String, ReelLanguage>{
     kokoro: 'ef_dora',
     azure: 'es-ES-ElviraNeural',
     say: 'Mónica',
+    step: 'Paso',
   ),
   'fr': ReelLanguage(
     'fr',
@@ -71,6 +76,7 @@ const reelLanguages = <String, ReelLanguage>{
     kokoro: 'ff_siwis',
     azure: 'fr-FR-DeniseNeural',
     say: 'Thomas',
+    step: 'Étape',
   ),
   'hi': ReelLanguage(
     'hi',
@@ -79,6 +85,7 @@ const reelLanguages = <String, ReelLanguage>{
     kokoro: 'hf_alpha',
     azure: 'hi-IN-SwaraNeural',
     say: 'Lekha',
+    step: 'चरण',
   ),
   'it': ReelLanguage(
     'it',
@@ -87,6 +94,7 @@ const reelLanguages = <String, ReelLanguage>{
     kokoro: 'if_sara',
     azure: 'it-IT-ElsaNeural',
     say: 'Alice',
+    step: 'Passo',
   ),
   'ja': ReelLanguage(
     'ja',
@@ -95,6 +103,7 @@ const reelLanguages = <String, ReelLanguage>{
     kokoro: 'jf_alpha',
     azure: 'ja-JP-NanamiNeural',
     say: 'Kyoko',
+    step: 'ステップ',
   ),
   'pt': ReelLanguage(
     'pt',
@@ -103,6 +112,7 @@ const reelLanguages = <String, ReelLanguage>{
     kokoro: 'pf_dora',
     azure: 'pt-BR-FranciscaNeural',
     say: 'Luciana',
+    step: 'Passo',
   ),
   'pt-br': ReelLanguage(
     'pt-br',
@@ -111,6 +121,7 @@ const reelLanguages = <String, ReelLanguage>{
     kokoro: 'pf_dora',
     azure: 'pt-BR-FranciscaNeural',
     say: 'Luciana',
+    step: 'Passo',
   ),
   'pt-pt': ReelLanguage(
     'pt-pt',
@@ -118,6 +129,7 @@ const reelLanguages = <String, ReelLanguage>{
     'Português (Portugal)',
     azure: 'pt-PT-RaquelNeural',
     say: 'Joana',
+    step: 'Passo',
   ),
   'zh': ReelLanguage(
     'zh',
@@ -126,6 +138,7 @@ const reelLanguages = <String, ReelLanguage>{
     kokoro: 'zf_xiaobei',
     azure: 'zh-CN-XiaoxiaoNeural',
     say: 'Tingting',
+    step: '步骤',
   ),
   'de': ReelLanguage(
     'de',
@@ -133,6 +146,7 @@ const reelLanguages = <String, ReelLanguage>{
     'Deutsch',
     azure: 'de-DE-KatjaNeural',
     say: 'Anna',
+    step: 'Schritt',
   ),
   'nl': ReelLanguage(
     'nl',
@@ -140,6 +154,7 @@ const reelLanguages = <String, ReelLanguage>{
     'Nederlands',
     azure: 'nl-NL-ColetteNeural',
     say: 'Xander',
+    step: 'Stap',
   ),
   'sv': ReelLanguage(
     'sv',
@@ -147,6 +162,7 @@ const reelLanguages = <String, ReelLanguage>{
     'Svenska',
     azure: 'sv-SE-SofieNeural',
     say: 'Alva',
+    step: 'Steg',
   ),
   'pl': ReelLanguage(
     'pl',
@@ -154,6 +170,7 @@ const reelLanguages = <String, ReelLanguage>{
     'Polski',
     azure: 'pl-PL-ZofiaNeural',
     say: 'Zosia',
+    step: 'Krok',
   ),
   'tr': ReelLanguage(
     'tr',
@@ -161,6 +178,7 @@ const reelLanguages = <String, ReelLanguage>{
     'Türkçe',
     azure: 'tr-TR-EmelNeural',
     say: 'Yelda',
+    step: 'Adım',
   ),
   'ko': ReelLanguage(
     'ko',
@@ -168,6 +186,7 @@ const reelLanguages = <String, ReelLanguage>{
     '한국어',
     azure: 'ko-KR-SunHiNeural',
     say: 'Yuna',
+    step: '단계',
   ),
   'ru': ReelLanguage(
     'ru',
@@ -175,6 +194,7 @@ const reelLanguages = <String, ReelLanguage>{
     'Русский',
     azure: 'ru-RU-SvetlanaNeural',
     say: 'Milena',
+    step: 'Шаг',
   ),
   'ar': ReelLanguage(
     'ar',
@@ -182,10 +202,29 @@ const reelLanguages = <String, ReelLanguage>{
     'العربية',
     azure: 'ar-SA-ZariyahNeural',
     say: 'Majed',
+    step: 'خطوة',
   ),
-  'af': ReelLanguage('af', 'Afrikaans', 'Afrikaans', azure: 'af-ZA-AdriNeural'),
-  'zu': ReelLanguage('zu', 'Zulu', 'isiZulu', azure: 'zu-ZA-ThandoNeural'),
-  'sw': ReelLanguage('sw', 'Swahili', 'Kiswahili', azure: 'sw-KE-ZuriNeural'),
+  'af': ReelLanguage(
+    'af',
+    'Afrikaans',
+    'Afrikaans',
+    azure: 'af-ZA-AdriNeural',
+    step: 'Stap',
+  ),
+  'zu': ReelLanguage(
+    'zu',
+    'Zulu',
+    'isiZulu',
+    azure: 'zu-ZA-ThandoNeural',
+    step: 'Isinyathelo',
+  ),
+  'sw': ReelLanguage(
+    'sw',
+    'Swahili',
+    'Kiswahili',
+    azure: 'sw-KE-ZuriNeural',
+    step: 'Hatua',
+  ),
 };
 
 /// What BlaqReel knows of [tag], or of its language alone (`fr` for
@@ -195,6 +234,12 @@ ReelLanguage? reelLanguage(String tag) =>
 
 /// [tag]'s name for people: `French`, else the tag.
 String languageName(String tag) => reelLanguage(tag)?.name ?? tag;
+
+/// The word a step label opens with in [lang] (`STEP 02` in English,
+/// `ÉTAPE 02` in French), in capitals; `STEP` for a language BlaqReel does
+/// not know.
+String stepWord(String lang) =>
+    (reelLanguage(lang)?.step ?? 'Step').toUpperCase();
 
 /// The languages Kokoro speaks, by name.
 List<String> get kokoroLanguages => [

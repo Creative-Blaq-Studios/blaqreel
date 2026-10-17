@@ -33,8 +33,10 @@ import '../words.dart';
 import '../looks/look.dart';
 import '../looks/registry.dart';
 import 'deliver.dart';
+import 'languages.dart';
 import 'model.dart';
 import 'plan.dart';
+import 'variants.dart';
 
 /// Where the command line keeps a narrated reel's word times, relative to
 /// the app's folder: `app_reels/voice/<reel>/timing.json`.
@@ -818,7 +820,9 @@ class NarratedReel {
           : tk.ink;
       words.add(
         Words(
-          '{STEP ${'${chapters[c]['n']}'.padLeft(2, '0')}}   '
+          // In the reel's language: `ÉTAPE 02` in French.
+          '{${stepWord(specLanguage(spec))} '
+          '${'${chapters[c]['n']}'.padLeft(2, '0')}}   '
           '${'${chapters[c]['name']}'.toUpperCase()}',
           at: local(math.max(intro, at)),
           // Gone (it leaves over 450 ms) before the next label rises in.
