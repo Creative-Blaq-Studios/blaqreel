@@ -298,6 +298,21 @@ const lookCatalogue = <LookInfo>[
       transition: TransitionMove.cut,
     ),
   ),
+  LookInfo(
+    id: 'spot',
+    name: 'Spotlight Guide',
+    about:
+        'Everything dims but the phone, and a tooltip names each tap: a calm '
+        'how-to.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'radial-gradient(circle at 68% 50%,#2C323A,#0B0C0E 64%)',
+      ink: '#F5ECD9',
+      accent: '#FFD97A',
+      dark: true,
+    ),
+    moves: LookMoves(focus: FocusMove.spot, tips: true),
+  ),
 ];
 
 /// The entry for [id], or null when there is no such look.
