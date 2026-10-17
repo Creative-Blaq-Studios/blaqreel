@@ -109,6 +109,20 @@ class KineticLaunch {
 
   Size get _stage => format.logical;
 
+  /// The ground Kinetic Launch sets [brand] on: slow blobs of the accent on
+  /// the paper, or on the ink when [dark]. Narrated reels' `kinetic` look
+  /// wears it too.
+  static Backdrop groundOf(Brand brand, {bool dark = false}) => dark
+      ? blobs(brand.ink, [
+          brand.accent.withValues(alpha: 0.5),
+          brand.paper.withValues(alpha: 0.12),
+        ], strength: 0.35)
+      : blobs(brand.paper, [
+          brand.accent,
+          Color.lerp(brand.accent, const Color(0xFFFFFFFF), 0.5)!,
+          brand.accent.withValues(alpha: 0.6),
+        ], strength: 0.5);
+
   Color get _ink => dark ? brand.paper : brand.ink;
 
   /// The reel.
@@ -122,16 +136,7 @@ class KineticLaunch {
       format: format,
       fps: fps,
       motionBlur: motionBlur,
-      backdrop: dark
-          ? blobs(brand.ink, [
-              brand.accent.withValues(alpha: 0.5),
-              brand.paper.withValues(alpha: 0.12),
-            ], strength: 0.35)
-          : blobs(brand.paper, [
-              brand.accent,
-              Color.lerp(brand.accent, const Color(0xFFFFFFFF), 0.5)!,
-              brand.accent.withValues(alpha: 0.6),
-            ], strength: 0.5),
+      backdrop: groundOf(brand, dark: dark),
       scenes: scenes,
       transitions: const [Transition.rise(length: Duration(milliseconds: 750))],
       soundtrack: Soundtrack(music: music, cueGain: -9),

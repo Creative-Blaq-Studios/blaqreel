@@ -503,6 +503,9 @@ class ReelSpec {
       media: _media(json['media']),
       hand: _hand(json['hand']),
       open: logo(_openLogo),
+      // Drawn in the type's colour on the intro's and end card's looks.
+      openLogo: _openLogo == null ? null : kit.logos['$_openLogo'],
+      endLogo: end == null ? null : kit.logos['${_endLogo(end)}'],
       openSize: kit.logoSizes['$_openLogo'] ?? const Size(220, 220),
       openLines: _openLines,
       openReveal: _openReveal,

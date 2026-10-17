@@ -69,6 +69,11 @@ class Backdrop {
   /// 0 to 1, so screens and words stand clear of it.
   final double imageDim;
 
+  /// Grounds this one hands over to later, in time order, each crossfading
+  /// in: a narrated reel changing look. Their own [changes] and [image] are
+  /// not drawn.
+  final List<GroundChange> changes;
+
   /// A backdrop.
   const Backdrop({
     required this.top,
@@ -80,7 +85,31 @@ class Backdrop {
     this.light,
     this.image,
     this.imageDim = 0,
+    this.changes = const [],
   });
+
+  /// [first], handing over to each later ground in [then] at its time, over
+  /// [fade] centred on it. With nothing in [then], [first] itself.
+  factory Backdrop.sequence(
+    Backdrop first,
+    List<(Duration, Backdrop)> then, {
+    Duration fade = const Duration(milliseconds: 500),
+  }) => then.isEmpty
+      ? first
+      : Backdrop(
+          top: first.top,
+          bottom: first.bottom,
+          glows: first.glows,
+          vignette: first.vignette,
+          floor: first.floor,
+          motion: first.motion,
+          light: first.light,
+          image: first.image,
+          imageDim: first.imageDim,
+          changes: [
+            for (final (at, b) in then) GroundChange(at, b, fade: fade),
+          ],
+        );
 
   /// A plain [base] with one [glow] of light behind the middle.
   factory Backdrop.glow(Color base, Color glow, {double strength = 0.35}) =>
@@ -95,6 +124,26 @@ class Backdrop {
           ),
         ],
       );
+}
+
+/// A ground a [Backdrop] hands over to at [at], crossfading over [fade]
+/// centred on it.
+class GroundChange {
+  /// When the new ground is half in, on the reel's clock.
+  final Duration at;
+
+  /// The new ground.
+  final Backdrop to;
+
+  /// How long the crossfade takes.
+  final Duration fade;
+
+  /// A change of ground.
+  const GroundChange(
+    this.at,
+    this.to, {
+    this.fade = const Duration(milliseconds: 500),
+  });
 }
 
 /// Slow coloured blobs drifting over [base]: the Kinetic Launch look on a
@@ -136,6 +185,31 @@ class BackdropPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final changes = backdrop.changes;
+    if (changes.isEmpty) return _paint(canvas, size, backdrop);
+    // The ground in force and the one before it, crossfading.
+    var from = backdrop;
+    for (final c in changes) {
+      final half = c.fade ~/ 2;
+      if (t < c.at - half) break;
+      final p = progress(t, c.at - half, c.at + half, curve: Ease.inOut);
+      if (p >= 1) {
+        from = c.to;
+        continue;
+      }
+      _paint(canvas, size, from);
+      canvas.saveLayer(
+        Offset.zero & size,
+        Paint()..color = Color.fromRGBO(0, 0, 0, p),
+      );
+      _paint(canvas, size, c.to);
+      canvas.restore();
+      return;
+    }
+    _paint(canvas, size, from);
+  }
+
+  void _paint(Canvas canvas, Size size, Backdrop backdrop) {
     final rect = Offset.zero & size;
     canvas.drawRect(
       rect,

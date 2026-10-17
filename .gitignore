@@ -36,3 +36,6 @@ migrate_working_dir/
 
 # ── Local-only / private (kept out of public history) ─────────────
 /blaq_reel/docs/
+
+# What a failed golden test leaves to look at
+blaq_reel/test/failures/

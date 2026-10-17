@@ -36,12 +36,13 @@ A spec is narrated when it has `lines`. Full example:
 | `arc` | `walkthrough`, `tutorial`, `explainer`, `feature`, `launch` | structure hints for the AI and the studio; layout defaults |
 | `timing` | `voice` (default), `audio`, `read`, `music` | where the times come from |
 | `voice` | `{provider, voice, speed, pace, tone, audio, gain}` | `provider`: `kokoro` (default), `elevenlabs`, `say` (drafts only), `file`; `pace` words a minute (150); `audio` a recording for `timing: audio` |
-| `look` | a look id | the reel's look (see Looks) |
-| `borrow` | `{camera, reveal, type, transition}` look ids | one move taken from another look |
-| `formats` | `{"vertical": {"look": "wall"}}` | a look per format |
+| `look` | a look id | the reel's look (`clean` when none); see Looks and mixing |
+| `borrow` | `{slot: look id}` | one slot taken from another look: `camera`, `reveal`, `transition`, `focus`, `hand`, `captions`, `ground`, `type`, `device` |
+| `formats` | `{"vertical": {"look": "story", "borrow": {…}}}` | a look (and borrows) per format |
+| `chapters` | `{"<chapter or part>": {"look", "borrow"}}` | a look per chapter: by its name, or by `intro`, `hook`, `steps`, `payoff`, `end` |
 | `format`, `music`, `sound`, `ground`, `media`, `hand`, `fps`, `motionBlur` | as today | |
 | `open` | as today | an intro before the voice; the voice starts after it |
-| `end` | as today, plus `look` | the end card; a `go: "end"` action brings it in |
+| `end` | as today, plus `look` and `borrow` | the end card, drawn by its look's card; a `go: "end"` action brings it in |
 
 ### A line
 
@@ -52,7 +53,8 @@ A spec is narrated when it has `lines`. Full example:
 | `do` | `{anchor label: {action: target}}` | what each anchor does |
 | `hold` | seconds | silence after the line |
 | `chapter` | text | a chapter starts here: a step label, a YouTube chapter |
-| `look` | look id | the look changes from this line (mix and match) |
+| `look` | look id | the look changes from this line until another line sets one or the next chapter starts |
+| `borrow` | `{slot: look id}` | slots borrowed from this line, held the same way; `{}` clears the line borrows carried |
 
 ### Actions (`do`)
 
@@ -74,7 +76,8 @@ Every action fires **`actionLead` (0.08 s) before** its anchor's first word.
 ## Moves (cursor, brackets, counters, pills)
 
 Reel-wide: `"hand": "cursor"` (a desktop pointer clicks and types instead
-of the fingertip) and `"focusStyle": "ring" | "brackets"`.
+of the fingertip) and `"focusStyle": "ring" | "brackets" | "spot"`. Without
+them, each comes from the look in force (its `hand` and `focus` moves).
 
 | Action | Target | What happens |
 | --- | --- | --- |
@@ -82,9 +85,10 @@ of the fingertip) and `"focusStyle": "ring" | "brackets"`.
 | `count` | `{"to", "from", "box" or "part", "prefix", "suffix", "decimals", "group", "point", "bg", "color", "hold"}` | a patch in the colour behind the figure covers it, and the number counts up over the anchor (at least 0.8 s), easing out, in the figure's own type |
 | `pill` | `"text"`, or `{"text", "at": part, [x, y] or box, "tick", "glow", "place", "hold"}` | a pill pops beside the target with a glow, a tick drawing itself if asked; holds to the line's end + 0.6 s |
 
-In the plan: every `focus` has `style`; `count` has `e` and its settings;
+In the plan: every `focus` has `style` (the action's, else `focusStyle`,
+else the look's); `count` has `e` and its settings;
 `pill` has `e` and its settings, and a `pop` in `sfx`; the plan has
-`pointer` (`finger`, `cursor`, `hand`). Details:
+`pointer` (`finger`, `cursor`, `hand`; else the reel look's hand). Details:
 [`fragments/moves-a.md`](fragments/moves-a.md).
 
 ## Timing: `app_reels/voice/<reel>/timing.json`
@@ -128,7 +132,7 @@ draws and the studio shows, from one function. Example (the Say it test run):
 | `lines` | `{i, s, e, screen, say, text, hold, chapter, words: [{w, s, e, anchor}], anchors: [{label, s, e}]}` |
 | `scenes` | `{i, s, e, screen, label}`: a run on one screen, split by `go` |
 | `actions` | `{t, kind, line, anchor, box?, part?, text?, into?, screen?, to?, press?}` |
-| `looks` | `{s, e, look, part}`: bands, from `look`, line `look`s and `end.look` |
+| `looks` | `{s, e, look, part, borrow?}`: a band per run of lines in one look with the same borrows, starting when its first line comes on screen (its `show.s`); the intro's and end card's apart. `part`: `Intro`, `Hook`, `Steps`, `Payoff`, `End card` |
 | `captions` | `{s, e, text}`: at most two rows of 42 characters, breaking at full stops |
 | `speech` | `{s, e}`: when someone is speaking (word gaps under 0.6 s merged), for ducking |
 | `sfx` | `{t, sound}`: `tap` on taps, `whoosh` on screen changes, `chime` on the end card |
@@ -154,8 +158,8 @@ plan, the kit and the look. `ReelSpec.build` sends specs with `lines` there.
 - **Sound**: the take as one `VoiceLine`; `Soundtrack.speech` from the plan's
   `speech` (music ducks under exactly those); the plan's `sfx` as cues;
   `Reel.captions` from the plan's captions.
-- The look decides colours, type and camera (wave 4). Until then every
-  narrated reel uses one default look, close to Clean Studio.
+- The plan's `looks` bands decide colours, type, the phone, the camera,
+  the moves and the end card (see Looks and mixing).
 
 ## The command line
 
@@ -216,14 +220,79 @@ The preview plays the rendered preview video in step with the timeline;
 editing marks it stale and offers **Render preview** (and re-renders on save
 while watching).
 
-## Looks (wave 4)
+## Looks and mixing
 
-Ids: `glass`, `kinetic`, `glow`, `story`, `clean`, `steps`, `type`, `bleed`,
-`saas`, `violet`, `blocks`, `wall`, `spot`, `tilt`, `pills`, `macro`,
-`words`, `shapes`, `neon`, `data`, `tunnel`, `drawn`, `orbit`, `hero`. A look
-sets the ground, the type, how the words arrive, the camera's habits and the
-transitions. Mixing: `look` for the reel, a line's `look` from that line on,
-`end.look`, `formats.<f>.look`, and `borrow` for one move.
+A look decides everything about how a narrated reel looks: the ground and
+its colours, the type, the phone (body, shadow, size, pose), the camera's
+habits (drift, how far it closes in, depth blur), its moves (how taps are
+shown, how a focus marks a part, how words arrive, how screens hand over,
+where the spoken line sits) and the end card. Any look plays any arc.
+
+Looks today: `clean` (Clean Studio, the default), `glass` (Glass Layers),
+`kinetic` (Kinetic Launch), `glow` (Dark Glow), `story` (Story Ad).
+`blaq_reel looks --narrated` lists them (`--json` for the full entries);
+the studio reads them from `GET /api/n/looks`. The other planned ids are
+`steps`, `type`, `bleed`, `saas`, `violet`, `blocks`, `wall`, `spot`,
+`tilt`, `pills`, `macro`, `words`, `shapes`, `neon`, `data`, `tunnel`,
+`drawn`, `orbit`, `hero`; until each is built, naming it fails. How to add
+one: [`fragments/looks-arch.md`](fragments/looks-arch.md).
+
+```json
+"look": "clean",
+"borrow": {"camera": "glass"},
+"formats": {"vertical": {"look": "story"}},
+"chapters": {"hook": {"look": "kinetic"}, "payoff": {"look": "glass"}, "end": {"look": "glow"}},
+"lines": [{"say": "…", "look": "kinetic", "borrow": {"focus": "glow"}}],
+"end": {"logo": "wordmark", "look": "glow"}
+```
+
+**Which look is in force** for a line, first match wins:
+
+1. the line's `look`, or the last line `look` before it in its chapter;
+2. `chapters.<its chapter's name>.look` (any case; spaces, `-` and `_` alike);
+3. `chapters.<its part>.look`: `hook` is the first chapter when there are
+   two or more, `payoff` the last when there are three or more, `steps`
+   the rest (lines before the first `chapter` are a chapter of their own);
+4. `formats.<format>.look`;
+5. `look`, else `clean`.
+
+The intro (`open`) takes `chapters.intro.look`, else 4–5. The end card takes
+`end.look`, else `chapters.end.look`, else 4–5 (not the last line's).
+
+**Borrow** replaces one slot of whichever look is in force with another
+look's. Slot by slot, a line's `borrow` (held like its `look`) wins over the
+chapter's (name over part), over the format's, over the reel's; the end card
+adds `end.borrow`, the intro `chapters.intro.borrow`.
+
+| Slot | Brings |
+| --- | --- |
+| `camera` | drift, zoom onto a focus and a lift, lift height, dim, depth blur |
+| `ground` | the ground, the type's colours and plate, the props |
+| `type` | faces, weight, case, tracking, sizes |
+| `device` | the phone's body, shadow, size, pose and sway |
+| `hand` | `finger` or `cursor` (a spec's `hand` still wins) |
+| `focus` | `ring`, `brackets` or `spot` (`focusStyle` and an action's `style` still win) |
+| `reveal` | `spoken`, `type`, `mask` or `swap` (a line's own `reveal` wins once it lands) |
+| `transition` | `push`, `morph`, `zoomThrough` or `cut` (a `go`'s own `via` wins once it lands) |
+| `captions` | `beside` (beside the phone, on a plate in tall frames), `plate`, `pill`, `cards` |
+
+**Changing look.** The ground, the phone's body and the camera blend over
+0.5 s centred on the band's start (when its first line comes on screen); the
+type, the captions and the moves change with that line, never mid-word. A
+screen arrives by the transition of the look in force at its `go`.
+
+**Unknown ids fail**: the render refuses a spec naming a look that does not
+exist, saying where and listing the looks there are; the studio's plan
+lists them as `studio.unknownLooks`. An unknown slot fails the same way.
+
+**The studio** lists the looks from `GET /api/n/looks` (`{default, looks:
+[{id, name, about, suits, origin, preview, moves}], slots, parts, moves}`).
+A scene's look, camera and transition are written on its lines (`look` and
+`borrow` on the first, the line after keeping what it had); a line's text
+style and type on that line; with nothing selected, borrows are the reel's.
+
+**Comparing**: `blaq_reel looks <reel> --narrated` renders the reel in each
+look (`BLAQ_REEL_LOOK`), every other choice of look left out.
 
 ## Who owns what (parallel build)
 
