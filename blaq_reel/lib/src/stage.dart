@@ -1256,8 +1256,21 @@ class ReelStageState extends State<ReelStage> {
     final safe = widget.reel.format.safe;
     final stage = _stage;
     final safeWidth = stage.width * (1 - safe.left - safe.right);
+    final safeHeight = stage.height * (1 - safe.top - safe.bottom);
+    // How tall words may be and stay in the safe area, where their
+    // alignment and offset put them (less a plate's padding).
+    double room(Words w) {
+      final ay = w.align.y, dy = w.offset.dy * stage.height;
+      var h = safeHeight;
+      if (ay < 1) h = math.min(h, safeHeight - 2 * dy / (1 - ay));
+      if (ay > -1) h = math.min(h, safeHeight + 2 * dy / (1 + ay));
+      final pad = w.plate == null ? 0.0 : (w.style.fontSize ?? 40) * 0.3;
+      return h - pad;
+    }
+
     final fitted = [
-      for (final w in scene.words) w.fitted(safeWidth * w.maxWidth),
+      for (final w in scene.words)
+        w.fitted(safeWidth * w.maxWidth, maxHeight: room(w)),
     ];
     // Pictures and words set behind the layers, then the layers, then the
     // rest. Through a lens, the world (all of it but the words laid over

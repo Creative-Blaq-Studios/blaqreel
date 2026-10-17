@@ -147,8 +147,10 @@ class Words {
 
   /// These words sized for a line of [maxWidth]: with [fit], shrunk to
   /// sit on one line; otherwise shrunk only if a single word is longer than
-  /// a line, so that no word is ever broken in two.
-  Words fitted(double maxWidth) {
+  /// a line, so that no word is ever broken in two. With [maxHeight], also
+  /// shrunk until all their lines fit that tall (a long line in large type
+  /// never runs off the frame), to no less than 40% of their size.
+  Words fitted(double maxWidth, {double? maxHeight}) {
     double widthOf(String text) => (TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
@@ -157,8 +159,27 @@ class Words {
     final widest = fit
         ? widthOf(plain)
         : plain.split(RegExp(r'\s+')).map(widthOf).fold(0.0, math.max);
-    if (widest <= maxWidth) return this;
-    final size = (style.fontSize ?? 14) * maxWidth / widest * 0.98;
+    final wide = widest <= maxWidth
+        ? this
+        : _sized((style.fontSize ?? 14) * maxWidth / widest * 0.98);
+    if (maxHeight == null || maxHeight <= 0) return wide;
+    final from = wide.style.fontSize ?? 14;
+    var out = wide;
+    for (var i = 0; i < 10; i++) {
+      final h = WordsPainter.layout(out, maxWidth).height;
+      if (h <= maxHeight) break;
+      final size = math.max(
+        from * 0.4,
+        (out.style.fontSize ?? 14) * math.max(0.8, maxHeight / h) * 0.98,
+      );
+      if (size >= (out.style.fontSize ?? 14)) break;
+      out = out._sized(size);
+    }
+    return out;
+  }
+
+  /// These words with their type at [size], tracking scaled with it.
+  Words _sized(double size) {
     return Words(
       text,
       at: at,
@@ -175,7 +196,7 @@ class Words {
       markerColor: markerColor,
       align: align,
       textAlign: textAlign,
-      maxWidth: this.maxWidth,
+      maxWidth: maxWidth,
       reveal: reveal,
       stagger: stagger,
       rise: rise,
