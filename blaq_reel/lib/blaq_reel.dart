@@ -21,6 +21,7 @@ export 'src/looks/glass.dart';
 export 'src/looks/glow.dart';
 export 'src/looks/kinetic.dart';
 export 'src/looks/look.dart';
+export 'src/looks/pills.dart';
 export 'src/looks/registry.dart';
 export 'src/looks/spot.dart';
 export 'src/looks/story.dart';

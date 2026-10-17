@@ -8,6 +8,7 @@ import 'glass.dart';
 import 'glow.dart';
 import 'kinetic.dart';
 import 'look.dart';
+import 'pills.dart';
 import 'spot.dart';
 import 'story.dart';
 
@@ -23,6 +24,7 @@ const Map<String, LookBuilder> lookRegistry = {
   'glow': glowLook,
   'story': storyLook,
   'spot': spotLook,
+  'pills': pillsLook,
 };
 
 /// The look [id] for [brand] in [ctx]; an unknown id fails, naming the

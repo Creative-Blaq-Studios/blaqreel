@@ -313,6 +313,21 @@ const lookCatalogue = <LookInfo>[
     ),
     moves: LookMoves(focus: FocusMove.spot, tips: true),
   ),
+  LookInfo(
+    id: 'pills',
+    name: 'Caption Pills',
+    about:
+        'Screens slide over a soft gradient; a coloured pill under the phone '
+        'carries each line of the voice.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'linear-gradient(160deg,#FFE3C9,#FFF6EC 60%)',
+      ink: '#17181A',
+      accent: '#FFD97A',
+      move: 'drift',
+    ),
+    moves: LookMoves(captions: CaptionMove.pill),
+  ),
 ];
 
 /// The entry for [id], or null when there is no such look.
