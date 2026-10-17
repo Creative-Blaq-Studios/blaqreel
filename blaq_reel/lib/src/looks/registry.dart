@@ -12,6 +12,7 @@ import 'look.dart';
 import 'macro.dart';
 import 'neon.dart';
 import 'story.dart';
+import 'tunnel.dart';
 
 /// Builds a look for a brand and a frame.
 typedef LookBuilder = Look Function(Brand brand, LookContext ctx);
@@ -27,6 +28,7 @@ const Map<String, LookBuilder> lookRegistry = {
   'macro': macroLook,
   'neon': neonLook,
   'data': dataLook,
+  'tunnel': tunnelLook,
 };
 
 /// The look [id] for [brand] in [ctx]; an unknown id fails, naming the

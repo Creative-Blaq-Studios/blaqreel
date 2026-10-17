@@ -344,6 +344,22 @@ const lookCatalogue = <LookInfo>[
     ),
     moves: LookMoves(captions: CaptionMove.plate),
   ),
+  LookInfo(
+    id: 'tunnel',
+    name: 'UI Tunnel',
+    about:
+        'One continuous camera flies down a corridor of screens to the '
+        'next scene.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'radial-gradient(circle at 60% 45%,#3B2E8F,#04030F 65%)',
+      ink: '#F3F1FF',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'zoom',
+    ),
+    moves: LookMoves(focus: FocusMove.brackets, transition: TransitionMove.fly),
+  ),
 ];
 
 /// The entry for [id], or null when there is no such look.
