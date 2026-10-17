@@ -42,6 +42,9 @@ class LensPainter extends SnapshotPainter {
   /// How many stops a blend's mask has: more is a smooth fall-off.
   static const _stops = 24;
 
+  /// How many times smaller each way the soft part is worked.
+  static const _soft = 4;
+
   /// What was made for the last frame, let go when the next is drawn.
   final _scratch = <ui.Image>[];
 
@@ -113,13 +116,18 @@ class LensPainter extends SnapshotPainter {
     final src = Offset.zero & sourceSize;
     final sharp = Paint()..filterQuality = FilterQuality.low;
     final lens = this.lens;
-    if (lens == null || !lens.active) {
+    final strengths = lens == null
+        ? const <double>[]
+        : [
+            for (final k in levels)
+              if (lens.blur * k * pixelRatio >= _least) lens.blur * k,
+          ];
+    if (lens == null || strengths.isEmpty) {
       canvas.drawImageRect(image, src, dst, sharp);
       return;
     }
 
     final short = math.min(size.width, size.height);
-    final focus = offset + center + lens.focus * short;
     final band = lens.band * short;
     final reach = math.max(lens.reach * short, band + 1);
     // The blur wanted at a distance from the focus, across the zone.
@@ -128,9 +136,8 @@ class LensPainter extends SnapshotPainter {
       return lens.blur * math.pow(t, 1.15);
     }
 
-    // The ellipse the distances are measured in.
-    final ellipse = lensEllipse(lens, focus);
-    ui.Shader mask(double Function(double d) alpha) {
+    // A mask in the lens's ellipse about [at], its alpha from the distance.
+    ui.Shader mask(Offset at, double Function(double d) alpha) {
       final colors = <Color>[], stops = <double>[];
       for (var i = 0; i < _stops + 1; i++) {
         final u = i / _stops;
@@ -138,29 +145,40 @@ class LensPainter extends SnapshotPainter {
         stops.add(u);
       }
       return ui.Gradient.radial(
-        focus,
+        at,
         reach,
         colors,
         stops,
         TileMode.clamp,
-        ellipse,
+        lensEllipse(lens, at),
       );
     }
 
+    // How much of each level is wanted: level k blends in over level k - 1.
+    double over(int k, double d) {
+      final lo = k == 0 ? 0.0 : strengths[k - 1], hi = strengths[k];
+      return (sigmaAt(d) - lo) / (hi - lo);
+    }
+
+    // The soft part of the picture, in a picture of its own at a fraction of
+    // the size: every blurred level, each blended over the one before, and
+    // the bloom. A blur hides the detail a smaller picture drops, so it is
+    // worked on a sixteenth of the pixels, the sharp part alone at full size.
+    final w = (sourceSize.width / _soft).ceil();
+    final h = (sourceSize.height / _soft).ceil();
+    final local = Offset.zero & size;
+    final here = center + lens.focus * short;
+    final recorder = ui.PictureRecorder();
+    final c = Canvas(recorder)..scale(w / size.width, h / size.height);
     // A blur is in stage units, as every filter on the stage is; the picture
-    // is in pixels. A wide one is worked small.
-    final strengths = [
-      for (final k in levels)
-        if (lens.blur * k * pixelRatio >= _least) lens.blur * k,
-    ];
-    void drawBlurred(double sigma, {ColorFilter? colorFilter}) {
+    // is in pixels.
+    void blurred(double sigma, {ColorFilter? colorFilter}) {
       final px = sigma * pixelRatio;
-      final by = px >= 22 ? 4 : (px >= 9 ? 2 : 1);
-      if (by == 1) {
-        canvas.drawImageRect(
+      if (px < 12) {
+        c.drawImageRect(
           image,
           src,
-          dst,
+          local,
           Paint()
             ..filterQuality = FilterQuality.low
             ..colorFilter = colorFilter
@@ -172,44 +190,46 @@ class LensPainter extends SnapshotPainter {
         );
         return;
       }
-      final small = _small(image, sourceSize, by, px, colorFilter: colorFilter);
-      canvas.drawImageRect(
+      final small = _small(
+        image,
+        sourceSize,
+        _soft,
+        px,
+        colorFilter: colorFilter,
+      );
+      c.drawImageRect(
         small,
         Rect.fromLTWH(0, 0, small.width.toDouble(), small.height.toDouble()),
-        dst,
+        local,
         Paint()..filterQuality = FilterQuality.medium,
       );
     }
 
-    // Premultiplied blends, one level at a time: what is there is cut back
-    // by the level's mask, and the blurred picture added through the same
-    // mask, so the world's own edges soften as much as its insides.
-    canvas.saveLayer(dst, Paint());
-    canvas.drawImageRect(image, src, dst, sharp);
     for (var k = 0; k < strengths.length; k++) {
-      final lo = k == 0 ? 0.0 : strengths[k - 1], hi = strengths[k];
-      final shader = mask((d) => (sigmaAt(d) - lo) / (hi - lo));
-      canvas.drawRect(
-        dst,
-        Paint()
-          ..blendMode = BlendMode.dstOut
-          ..shader = shader,
-      );
-      canvas.saveLayer(dst, Paint()..blendMode = BlendMode.plus);
-      drawBlurred(hi);
-      canvas.drawRect(
-        dst,
+      final shader = mask(here, (d) => over(k, d));
+      if (k > 0) {
+        c.drawRect(
+          local,
+          Paint()
+            ..blendMode = BlendMode.dstOut
+            ..shader = shader,
+        );
+      }
+      c.saveLayer(local, Paint()..blendMode = BlendMode.plus);
+      blurred(strengths[k]);
+      c.drawRect(
+        local,
         Paint()
           ..blendMode = BlendMode.dstIn
           ..shader = shader,
       );
-      canvas.restore();
+      c.restore();
     }
-    if (lens.bloom > 0 && strengths.isNotEmpty) {
+    if (lens.bloom > 0) {
       // Only the brightest parts, spread wide, where the picture is soft.
       const gain = 3.2, floor = 0.72;
-      canvas.saveLayer(dst, Paint()..blendMode = BlendMode.plus);
-      drawBlurred(
+      c.saveLayer(local, Paint()..blendMode = BlendMode.plus);
+      blurred(
         strengths.last * 0.9,
         colorFilter: const ColorFilter.matrix(<double>[
           gain, 0, 0, 0, -floor * gain * 255, //
@@ -218,14 +238,41 @@ class LensPainter extends SnapshotPainter {
           0, 0, 0, 1, 0, //
         ]),
       );
-      canvas.drawRect(
-        dst,
+      c.drawRect(
+        local,
         Paint()
           ..blendMode = BlendMode.dstIn
-          ..shader = mask((d) => sigmaAt(d) / lens.blur * lens.bloom),
+          ..shader = mask(here, (d) => sigmaAt(d) / lens.blur * lens.bloom),
       );
-      canvas.restore();
+      c.restore();
     }
+    final picture = recorder.endRecording();
+    final soft = picture.toImageSync(w, h);
+    picture.dispose();
+    _scratch.add(soft);
+
+    // The sharp picture, as much of it as the lens leaves, and the soft part
+    // added: premultiplied, so the world's own edges soften as much as its
+    // insides.
+    canvas.saveLayer(dst, Paint());
+    canvas.drawImageRect(image, src, dst, sharp);
+    canvas.drawRect(
+      dst,
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = mask(
+          offset + center + lens.focus * short,
+          (d) => 1 - over(0, d),
+        ),
+    );
+    canvas.drawImageRect(
+      soft,
+      Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+      dst,
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..filterQuality = FilterQuality.low,
+    );
     canvas.restore();
   }
 
