@@ -279,7 +279,58 @@ void main() {
       );
     });
 
-    for (final id in ['tunnel', 'macro']) {
+    test('a go can name the fly itself, whatever the look, in either form', () {
+      Map<String, Object?> spec(Object? go, [String? via]) => {
+        'format': 'wide',
+        'look': 'clean',
+        'lines': [
+          {
+            'screen': 'home',
+            'say': 'Go to the [wallets], then on to the [draft].',
+            'do': {
+              'wallets': {'go': go, 'via': ?via},
+              'draft': {'go': 'draft'},
+            },
+          },
+          {'screen': 'wallet', 'say': 'Here.'},
+          {'screen': 'draft', 'say': 'And here.'},
+        ],
+      };
+      List<Object?> vias(Map<String, Object?> s) => [
+        for (final sc
+            in (narrationPlan(s, null)['scenes']! as List)
+                .cast<Map<String, Object?>>())
+          sc['via'],
+      ];
+      // In the go's own map, and beside it: only that go flies
+      expect(vias(spec({'screen': 'wallet', 'via': 'fly'})).take(3), [
+        null,
+        'fly',
+        null,
+      ]);
+      expect(vias(spec('wallet', 'fly')).take(3), [null, 'fly', null]);
+      expect(vias(spec('wallet')).take(3), [null, null, null]);
+      // The camera flies to the second screen and the third is brought as the
+      // look brings screens: a body under each spot, the third sharing the
+      // second's
+      final reel = _wear(
+        'clean',
+        Format.wide,
+        spec: spec({'screen': 'wallet', 'via': 'fly'}),
+      );
+      final screens = _screens(reel).toList();
+      expect(reel.scenes.first.layers.where((l) => !l.isScreen), hasLength(2));
+      expect(screens[1].motion.z.at(Duration.zero), lessThan(-300));
+      expect(
+        screens[2].motion.z.at(Duration.zero),
+        screens[1].motion.z.at(Duration.zero),
+      );
+      // Without it, nothing flies
+      final plain = _wear('clean', Format.wide, spec: spec('wallet'));
+      expect(plain.scenes.first.layers.where((l) => !l.isScreen), hasLength(1));
+    });
+
+    for (final id in ['tunnel', 'macro', 'clean']) {
       testWidgets('a real press lands on its own screen in $id', (
         tester,
       ) async {

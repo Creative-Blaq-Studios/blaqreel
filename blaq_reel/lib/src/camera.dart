@@ -191,6 +191,10 @@ class CameraPose {
   /// The lens over the whole world, if the camera has one.
   final Lens? lens;
 
+  /// The eye's distance from depth 0 at this moment, overriding the
+  /// camera's own; null keeps it. Nearer is a deeper perspective.
+  final double? distance;
+
   /// A pose.
   const CameraPose({
     this.tilt = 0,
@@ -203,6 +207,7 @@ class CameraPose {
     this.depth = 0,
     this.blur = 0,
     this.lens,
+    this.distance,
   });
 
   /// How soft a layer at depth [z] is from this pose: nothing inside the
@@ -232,6 +237,7 @@ class CameraPose {
     depth: depth,
     blur: this.blur + blur,
     lens: lens,
+    distance: distance,
   );
 }
 
@@ -360,7 +366,8 @@ class Camera {
     const rad = math.pi / 180;
     // Flutter's z points into the screen, so toward the camera is negative,
     // and a perspective entry of 1/distance makes nearer things bigger.
-    final perspective = Matrix4.identity()..setEntry(3, 2, 1 / distance);
+    final perspective = Matrix4.identity()
+      ..setEntry(3, 2, 1 / (pose.distance ?? distance));
     final m =
         Matrix4.translationValues(
             stage.width / 2 + pose.pan.dx,

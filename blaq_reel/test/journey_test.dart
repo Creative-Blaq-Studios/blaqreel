@@ -114,14 +114,5 @@ void main() {
       expect(second.blur.at(j.flights.first.middle), greaterThan(0));
       expect(second.blur.at(done), 0);
     });
-
-    test('two tracks multiplied are sampled, not eased', () {
-      final a = Track.from(1).hold(2.s).to(4.s, 0);
-      final b = Track.from(0.5);
-      final p = product(a, b, 4.s);
-      expect(p.at(1.s), closeTo(0.5, 1e-9));
-      expect(p.at(4.s), closeTo(0, 1e-9));
-      expect(p.at(3.s), closeTo(a.at(3.s) * 0.5, 0.02));
-    });
   });
 }

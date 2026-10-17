@@ -4,6 +4,7 @@ import 'dart:io';
 import '../src/narration/model.dart';
 import 'ai.dart';
 import 'claude_run.dart';
+import 'hook_draft.dart';
 import 'narration_check.dart';
 import 'narration_inventory.dart';
 import 'project.dart';
@@ -44,6 +45,10 @@ class NarrationBrief {
   /// Whether to revise [start]'s lines instead of writing new ones.
   final bool revise;
 
+  /// How many alternative openings to draft beside the script, as the
+  /// spec's `hooks` (0 for none).
+  final int hooks;
+
   /// A request.
   const NarrationBrief({
     required this.brief,
@@ -54,6 +59,7 @@ class NarrationBrief {
     this.format = 'wide',
     this.start,
     this.revise = false,
+    this.hooks = 0,
   });
 
   /// Reads a studio request: `brief`, `arc`, `seconds`, `pace`, `tone`,
@@ -73,6 +79,7 @@ class NarrationBrief {
       format: '${j['format'] ?? 'wide'}',
       start: start,
       revise: j['revise'] == true,
+      hooks: (j['hooks'] as num?)?.toInt() ?? 0,
     )..validate();
     return brief;
   }
@@ -105,6 +112,9 @@ class NarrationBrief {
     if (revise &&
         (start?['lines'] is! List || (start!['lines']! as List).isEmpty)) {
       throw const FormatException('There is no script to revise yet.');
+    }
+    if (hooks < 0 || hooks > maxDraftHooks) {
+      throw const FormatException('Draft 1 to $maxDraftHooks hooks.');
     }
   }
 }
@@ -294,12 +304,12 @@ Anchors and actions.
 
 What to claim. Say only what the app's copy and screens support. Product only: no people, characters or testimonials, no quotes from users, no numbers about users or results (no "thousands of", "twice as fast", percentages), no comparison with other apps, nothing about price, security or availability beyond the copy. Say who does what: the person taps, speaks or checks; the app listens, shows or saves. Do not skip a step the person takes (a check, a confirmation, a save) and do not add one the screens do not show. Where you cannot tell from the titles and parts where a tap leads, use focus or lift instead of a tap. Names and figures on the screens are demo data: you may type them, but do not talk about them as real people.
 
-${_revise(lines)}${_fix(fix, last)}Reply with one JSON object and nothing else: no code fence, no commentary.
+${hooksPrompt(brief.hooks)}${_revise(lines)}${_fix(fix, last)}Reply with one JSON object and nothing else: no code fence, no commentary.
 {
   "lines": [
     {"screen": "…", "say": "…", "do": {"…": {"tap": {"type": "…", "text": "…"}, "go": "…"}}, "hold": 0.3, "chapter": "…"}
   ],
-  "end": {"line": "the closing line on the end card, at most six words"},
+  "end": {"line": "the closing line on the end card, at most six words"},${brief.hooks > 0 ? '\n  "hooks": [{"screen": "…", "say": "…"}],' : ''}
   "names": ["names the voice says that a listener could mishear: the app, brands, places"],
   "note": "one sentence on what the draft shows"
 }
@@ -485,7 +495,10 @@ Answer again with the whole script, every problem put right and nothing else cha
         ),
       ]);
     }
-    final problems = checkNarration(spec, inventory, target: brief.target);
+    final problems = [
+      ...checkNarration(spec, inventory, target: brief.target),
+      if (brief.hooks > 0) ...checkHooks(spec, inventory, count: brief.hooks),
+    ];
     final n = problems.length;
     done(
       problems.isEmpty
@@ -545,6 +558,7 @@ Answer again with the whole script, every problem put right and nothing else cha
       if (names.isNotEmpty) 'names': names,
     };
     final endLine = _text(map(answer['end'])['line']);
+    final hooks = hooksFromAnswer(answer, brief.hooks);
     final logo = inventory.logos.contains('wordmark')
         ? 'wordmark'
         : inventory.logos.contains('mark')
@@ -562,6 +576,10 @@ Answer again with the whole script, every problem put right and nothing else cha
       'timing': start['timing'] ?? 'voice',
       'voice': voice,
       'lines': lines,
+      if (hooks.isNotEmpty)
+        'hooks': [for (final h in hooks) _withoutPress(h)]
+      else if (start['hooks'] != null)
+        'hooks': start['hooks'],
       if (end.isNotEmpty) 'end': end,
       for (final e in start.entries)
         if (!const {
@@ -573,6 +591,7 @@ Answer again with the whole script, every problem put right and nothing else cha
           'lines',
           'end',
           'name',
+          'hooks',
         }.contains(e.key))
           e.key: e.value,
     };

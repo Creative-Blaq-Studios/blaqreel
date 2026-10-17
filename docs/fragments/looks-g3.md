@@ -59,8 +59,11 @@ next at each `go`. Any look can borrow it:
 The first borrows only the transition: the reel keeps its look and flies on
 that look's own path (a `LookPath`, below; Clean Studio's is the default
 corridor). The second flies only where the look in force flies; a screen a
-push brings shares the spot of the one before it. A `go` that names its own
-`via` (Moves B) can name `"via": "fly"`, since `via` names a transition move.
+push brings shares the spot of the one before it. A `go` can name it itself,
+in its own map or beside it, whatever the look: `"go": {"screen": "x",
+"via": "fly"}` or `"go": "x", "via": "fly"` (`fly` is one of the model's
+`screenTransitions`, so the plan carries it as the scene's `via` like `morph`).
+Only that go flies; the others arrive as the look brings screens.
 
 What it does:
 
@@ -91,7 +94,7 @@ What it does:
 between neighbours, `depth` away from the camera), `wind` (zigzag about the
 way through), `ahead`, `flight` (s), `lead`, `bank`, `surge`, `speedBlur`.
 The geometry lives in `lib/src/narration/journey.dart` (`Journey.plan`,
-`Flight`, `product`).
+`Flight`). A screen's opacity beside its flight is `Track.times`.
 
 ## The lens
 
@@ -209,21 +212,42 @@ the fonts are in, lifts in each style, the frame helpers). The looks tests
 pick the five up automatically. The one test that used a look not yet built
 (`macro`) as its unknown example uses `nowhere`.
 
+## Merged with `narration`
+
+The third set was merged into `narration` (the guide looks, Moves A and B,
+beat sync, the hero, the variants). What changed where the two met:
+
+- **The push is Moves B's.** The looks of this set that push (`neon`, `data`,
+  `orbit`) now hand screens over by the corrected phone push (the next slides
+  in whole over a dimmed one) instead of the fade they had; the flying looks
+  are untouched. Their step label's number is drawn in the ground's colour on
+  an accent box that cannot carry it (aqua on aqua), where it used to vanish.
+- **One status bar per spot.** Moves B draws the kit's status bar once over the
+  screens so it holds still through a push; on a flight the screens move, so
+  the bar goes with each spot's screens (a bar for each).
+- **`via: fly`, and `fly` in `borrow.transition`**, both reach the journey: the
+  plan names the scene's `via`, the engine reads it.
+- **Your `Track.times` and my product.** Both sides made a product of two
+  tracks; mine (`product`, a sampled track) is gone for theirs (`Track.times`).
+- **A button on the end card lifts the logo and line** of the five end cards
+  too (`LookEndCard.lift`), and the art behind them with it; Moves B's fold into
+  the logo works on them (their logo is the card's last timed layer, and the only one).
+- **A real press now reaches its own screen in every look**, Clean Studio
+  included (the push look's hidden screens no longer take it), and a test keeps
+  it so for the flying looks and Clean Studio.
+- Names: the only duplicate was the product of two tracks (above). Both sides
+  also added a field to `CameraPose` and to `LookCamera`: narration's
+  `distance` (the eye's distance), this set's `lens`; they sit side by side,
+  and `LookFrame.project` and `plane` honour a pose's `distance`.
+  `LookFrame.chapters` and `chapter` are kept beside `LookFrame.beats`, which
+  also knows the chapters.
+
 ## Open
 
-- **A real press (`"press": true`) lands on the wrong screen in the push
-  looks.** Seen while testing the one-take looks: with three screens that log
-  their taps, a press made on the first and second screens of a Clean Studio
-  reel reaches the *last* screen both times, because every screen stays in
-  the tree at the same place, invisible but hit-testable, and the last drawn
-  is hit first. The flying looks are not affected (the screens are at
-  different depths and the camera has them out of the way; a test covers it).
-  Not changed here; an `IgnorePointer` on a layer that is not showing would
-  mend it.
-
-- A `go`'s own `via: "fly"` waits for Moves B to be merged (the transition
-  enum is shared, so it should only need the name).
 - The preview thumbnails' `move` for these looks reuses the studio's six
   (`drift`, `glow`, `lift`, `zoom`); none loops a flight yet.
 - A one-take camera does not yet fly *to a part* (a focus still zooms about
   the screen it is on).
+- A morph and a flight in one reel work side by side, but a morph's shift
+  (the end fold's) does not follow a screen that is flying; only its scale
+  does.

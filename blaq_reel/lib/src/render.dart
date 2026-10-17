@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'audio.dart';
+import 'fonts.dart';
 import 'narration/model.dart';
 import 'narration/outputs.dart';
 import 'reel.dart';
@@ -85,9 +86,11 @@ class ReelRenderer {
     await tester.pump(const Duration(minutes: 1));
   }
 
-  /// Sizes the test view to the format, pumps the stage, lets the host get
-  /// ready, and waits until every lifted widget has been found.
+  /// Sizes the test view to the format, loads the faces BlaqReel bundles
+  /// (once per process), pumps the stage, lets the host get ready, and waits
+  /// until every lifted widget has been found.
   Future<void> mount() async {
+    await tester.runAsync(loadBundledFonts);
     tester.view.physicalSize = reel.format.pixels;
     tester.view.devicePixelRatio = reel.format.pixelRatio;
     addTearDown(tester.view.reset);

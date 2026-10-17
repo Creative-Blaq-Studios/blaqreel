@@ -215,7 +215,7 @@ Scene orbitEndCard(LookEndCard c, String mark) {
           phone: Rect.fromCenter(
             center: Offset(
               stage.width * (0.5 + c.logoOffset.dx),
-              stage.height * (0.5 + c.logoOffset.dy - 0.05),
+              stage.height * (0.5 + c.logoOffset.dy - 0.05 - c.lift),
             ),
             width: stage.height * 0.3,
             height: stage.height * (tall ? 0.36 : 0.66),

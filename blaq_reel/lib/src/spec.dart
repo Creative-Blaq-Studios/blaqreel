@@ -5,12 +5,18 @@ import 'package:flutter/widgets.dart';
 
 import 'audio.dart';
 import 'backdrop.dart';
+import 'beats/reel_beats.dart';
+import 'beats/setup.dart';
 import 'format.dart';
 import 'ground.dart';
+import 'hero/clip.dart';
 import 'layer.dart';
 import 'media.dart';
+import 'narration/deliver.dart';
 import 'narration/model.dart';
 import 'narration/narrated.dart';
+import 'narration/variant_files.dart';
+import 'narration/variants.dart';
 import 'packs/brand.dart';
 import 'packs/dark_glow.dart';
 import 'packs/glass_layers.dart';
@@ -119,17 +125,31 @@ class ReelSpec {
     jsonDecode(File(path).readAsStringSync()) as Map<String, Object?>,
   );
 
-  /// Every spec in [dir], by file name.
+  /// Every spec in [dir], by file name. A reel's language files beside it
+  /// (`promo.fr.json`) are not reels of their own: `ReelSpec.variant` reads
+  /// them.
   static Map<String, ReelSpec> all(String dir) {
     final d = Directory(dir);
     if (!d.existsSync()) return const {};
     return {
       for (final f in d.listSync().whereType<File>())
-        if (f.path.endsWith('.json'))
+        if (f.path.endsWith('.json') &&
+            !f.uri.pathSegments.last.replaceAll('.json', '').contains('.'))
           f.uri.pathSegments.last.replaceAll('.json', ''): ReelSpec.load(
             f.path,
           ),
     };
+  }
+
+  /// The variant [id] of a reel in [dir] (`promo.fr`, `promo.hook2`,
+  /// `promo.fr.hook2`): its spec with the language laid over it and the hook
+  /// in place (`readVariantSpec`). Null for a name that is not a variant or
+  /// a reel with no spec; a [FormatException] when the language or the hook
+  /// is not there.
+  static ReelSpec? variant(String dir, String id) {
+    if (!ReelVariant.parse(id).isVariant) return null;
+    final json = readVariantSpec(dir, id);
+    return json == null ? null : ReelSpec(json);
   }
 
   String get _pack => '${json['pack'] ?? 'glass'}';
@@ -164,7 +184,8 @@ class ReelSpec {
   /// (or "frames": a folder, "fps"), "box": [left, top, width, height] in
   /// percent of the frame, "at", "until" (seconds), "behind", "fit":
   /// contain|cover|fill, "move": none|float|rise|drift|zoom|spin|pop,
-  /// "opacity"}]`.
+  /// "opacity", "loop"}]`; or `{"hero": "orbit", ...}` for a rendered hero
+  /// clip, which plays once (see `resolveHeroes`).
   static List<Media> _media(Object? v) {
     if (v is! List) return const [];
     double? n(Object? x) => x is num ? x.toDouble() : null;
@@ -197,6 +218,7 @@ class ReelSpec {
                 orElse: () => MediaMove.none,
               ),
               opacity: (n(m['opacity']) ?? 1).clamp(0, 1),
+              loop: m['loop'] != false,
             );
           }(),
     ];
@@ -427,13 +449,18 @@ class ReelSpec {
           orElse: () => throw FormatException('Unknown look "$v"'),
         );
 
-  /// The music a spec asks for: its own, none for `"none"`, else the
-  /// app's bed from reel.yaml.
-  Music? _music(ReelConfig config) => switch (json['music']) {
-    null => config.music == null ? null : Music(config.music!, gain: -8),
-    'none' => null,
-    final m => Music('$m', gain: -8),
-  };
+  /// The music a spec asks for: its own (`"music": "path"`, or `{"file":
+  /// "path", "offset": seconds}`), none for `"none"`, else the app's bed from
+  /// reel.yaml. Its other keys, `offset: "auto"` and `endOnBeat`, are worked
+  /// out against the reel's scene changes: see `beats/`.
+  Music? _music(ReelConfig config) {
+    if (specMusicOff(json)) return null;
+    final file = specMusicFile(json) ?? config.music;
+    if (file == null) return null;
+    final m = json['music'];
+    final offset = m is Map && m['offset'] is num ? m['offset']! as num : 0;
+    return Music(file, gain: -8, offset: offset.s);
+  }
 
   /// The end card a spec's `end` describes, with [logo] drawn at
   /// [logoSize].
@@ -467,6 +494,7 @@ class ReelSpec {
     required ReelKit kit,
     required ReelConfig config,
     required Format format,
+    PosterStyle? poster,
   }) {
     final brand = Brand.from(config);
     final ground = _ground(json['ground']);
@@ -485,8 +513,13 @@ class ReelSpec {
     final open = json['open'] is Map
         ? (json['open']! as Map).cast<String, Object?>()
         : null;
+    // The music's beats, if the spec syncs to them: the plan snaps to them.
+    final music = _music(config);
+    final grid = BeatSetup.fromSpec(json, narrated: true).wantsGrid
+        ? beatGridFor(music, config)
+        : null;
     return NarratedReel(
-      spec: json,
+      spec: grid == null ? json : withBeatGrid(json, grid),
       kit: kit,
       brand: brand,
       format: format,
@@ -495,7 +528,7 @@ class ReelSpec {
       motionBlur: (json['motionBlur'] as int?) ?? 1,
       ground: ground,
       app: config.name,
-      music: _music(config),
+      music: music,
       sound: switch (json['sound']) {
         'effects' => 'effects',
         'silent' => 'silent',
@@ -503,6 +536,7 @@ class ReelSpec {
       },
       media: _media(json['media']),
       hand: _hand(json['hand']),
+      poster: poster,
       open: logo(_openLogo),
       // Drawn in the type's colour on the intro's and end card's looks.
       openLogo: _openLogo == null ? null : kit.logos['$_openLogo'],
@@ -528,15 +562,61 @@ class ReelSpec {
   }
 
   /// The reel, for [format], drawn with [kit]. A narrated spec (one with
-  /// `lines`) is built by [NarratedReel].
+  /// `lines`) is built by [NarratedReel], and with [poster] as the frame of
+  /// a poster image (see [PosterStyle]); any other reel is the same. With
+  /// `beatSync` or `music.offset: "auto"`, a pack's scene changes are moved
+  /// onto the music's beats.
   Reel build({
     required String name,
     required ReelKit kit,
     required ReelConfig config,
     required Format format,
+    PosterStyle? poster,
+  }) {
+    // Hero clips are found (or the command to render them named) first.
+    final spec = usesHeroes(json)
+        ? ReelSpec(
+            resolveHeroes(
+              json,
+              format: format.name,
+              clip: (scene) => findHeroClip(
+                root: Directory.current.path,
+                out: config.out,
+                name: scene,
+                format: format.name,
+              ),
+            ),
+          )
+        : this;
+    final reel = spec._build(
+      name: name,
+      kit: kit,
+      config: config,
+      format: format,
+      poster: poster,
+    );
+    if (NarrationScript.fromSpec(json) != null) return reel;
+    final setup = BeatSetup.fromSpec(json);
+    if (setup.snap == null && !setup.autoOffset) return reel;
+    final grid = beatGridFor(reel.soundtrack.music, config);
+    return grid == null ? reel : beatSynced(reel, setup, grid);
+  }
+
+  Reel _build({
+    required String name,
+    required ReelKit kit,
+    required ReelConfig config,
+    required Format format,
+    PosterStyle? poster,
   }) {
     if (NarrationScript.fromSpec(json) != null) {
-      return _narrated(name: name, kit: kit, config: config, format: format);
+      return _narrated(
+        name: name,
+        kit: kit,
+        config: config,
+        format: format,
+        poster: poster,
+      );
     }
     final brand = Brand.from(config);
     final look = _look(json['look']) ?? GlassLook.ink;

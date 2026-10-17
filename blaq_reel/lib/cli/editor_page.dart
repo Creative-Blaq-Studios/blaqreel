@@ -25,12 +25,22 @@ final editorPage = _editorBase
     .replaceFirst(
       '/*FIXTURE*/',
       '{"plan":$editorFixturePlan,"spec":$editorFixtureSpec,'
-          '"draft":$editorFixtureDraft}',
+          '"draft":$editorFixtureDraft,'
+          '"beats":$_fixtureBeats}',
     )
     .replaceFirst(
       '/*LOOKS*/',
       jsonEncode([for (final l in lookCatalogue) l.toJson()]),
     );
+
+/// The beats the fixture's music has, as `GET /api/n/beats` answers: 120 BPM
+/// from 0.3 s, a bar every fourth beat.
+final _fixtureBeats = () {
+  final beats = [for (var i = 0; i < 60; i++) 0.3 + i * 0.5];
+  final bars = [for (var i = 0; i < beats.length; i += 4) beats[i]];
+  return '{"available":true,"bpm":120.0,"confidence":0.9,"beatsPerBar":4,'
+      '"barConfidence":0.8,"beats":$beats,"downbeats":$bars}';
+}();
 
 const _editorBase = r'''<!doctype html>
 <html lang="en">
@@ -101,6 +111,9 @@ a { color: inherit; }
 .menu button:hover, .menu a:hover { background: var(--panel3); }
 .menu .on { color: var(--accent2); }
 .menu span { color: var(--text3); font: 400 11px var(--mono); }
+.menu span.warn { color: var(--warn); }
+.chip.variant b { color: var(--text); font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.vlangs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 
 /* Middle row */
 .mid { display: grid; grid-template-columns: 58px 300px minmax(0, 1fr) 300px; gap: 10px; min-height: 0; }
@@ -338,6 +351,9 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 .clip.music { background: rgba(232,69,124,.16); border-color: rgba(232,69,124,.45); color: #ffd1e1; }
 .clip.music svg.wave { position: absolute; inset: 0; width: 100%; height: 100%; }
 .clip.music span { position: relative; z-index: 1; }
+.clip.music svg line.bt { stroke: rgba(255,255,255,.38); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.clip.music svg line.bar { stroke: rgba(255,255,255,.92); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.act.onbeat i { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--c-music); }
 .clip.sfx { background: rgba(245,184,61,.18); border-color: rgba(245,184,61,.55); color: #ffe4ad; padding: 0 5px; font-size: 9.5px; justify-content: flex-start; border-radius: 5px; }
 .clip.sfx.r1 { top: 2px; bottom: 52%; } .clip.sfx.r2 { top: 52%; bottom: 2px; }
 .act { position: absolute; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; z-index: 2; }
@@ -372,6 +388,12 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 .out > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .out .bts { display: flex; gap: 4px; }
 .out em { font: 400 11px var(--mono); color: var(--text3); font-style: normal; }
+.out img { height: 26px; width: 46px; object-fit: cover; border-radius: 5px; vertical-align: middle; margin-right: 8px; }
+.dopts { display: grid; gap: 6px; }
+.dopts .irow { cursor: pointer; }
+.dopts input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.drange { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 2px 0 28px; }
+.drange .inp { width: 124px; }
 .pbar { height: 5px; border-radius: 3px; background: var(--panel3); overflow: hidden; }
 .pbar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .3s linear; }
 .irow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 9px; background: var(--panel2); font-size: 13px; }
@@ -512,6 +534,7 @@ button.pill:hover { background: rgba(255,107,0,.3); }
   <header class="panel top">
     <div class="logo"><i></i><div>Blaq<span>Reel</span> Studio<small id="appName">app_reels</small></div></div>
     <button class="project" id="projBtn" title="Every reel" aria-haspopup="menu"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/></svg><span>Reel /</span><b id="reelName">…</b><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+    <button class="chip variant" id="varBtn" title="Languages and hooks" aria-haspopup="menu" hidden><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><b id="varText">EN</b></button>
     <span class="chip status" id="statusChip" title="What the studio is doing"><span class="dot" id="statusDot"></span><span id="statusText">Starting</span></span>
     <button class="chip claude" id="claudeBtn" title="The Claude Code panel"><span class="dot" id="claudeDot"></span><span id="claudeText">Claude Code</span></button>
     <a class="chip classic" href="/classic" title="The Library and builder, as before"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Classic studio</span></a>
@@ -673,6 +696,7 @@ const KINDS = {
   lift: ['Lift', 'The part lifts toward the camera'],
   go: ['Go to screen', 'The next screen arrives'],
   scroll: ['Scroll', "The screen's list scrolls"],
+  hero: ['3D hero clip', 'A rendered hero clip plays from the word'],
 };
 const ARCS = [['walkthrough', 'Walkthrough'], ['tutorial', 'Tutorial'], ['explainer', 'Explainer'], ['feature', 'Feature drop'], ['launch', 'Launch film']];
 const TIMINGS = [['voice', 'Voice-led'], ['audio', 'Your audio'], ['read', 'No voice'], ['music', 'Music-led']];
@@ -813,6 +837,7 @@ async function init() {
     S.format = FIXTURE.plan.format || S.spec.format || 'wide';
     setPlan(clone(FIXTURE.plan));
     S.peaks = { peaks: FIXTURE.plan.peaks || [], length: FIXTURE.plan.length };
+    S.beats = FIXTURE.beats || null;
     S.catalogue = { screens: [] };
     setStatus('Fixture: the Say it test plan, placeholder screens');
     $('#appName').textContent = 'fixture · docs/narration-plan.example.json';
@@ -835,6 +860,8 @@ async function init() {
   const pick = narrated.find((x) => x.name === want) || narrated.find((x) => S.state && x.name === S.state.reel) || narrated[0];
   pollState();
   if (!pick) { showEmpty(); openFromUrl(); return; }
+  // A language or a hook of a reel (promo.fr, promo.hook2) opens as itself.
+  if (want && want.includes('.') && narrated.some((x) => x.name === want.split('.')[0])) { await loadReel(want); openFromUrl(); return; }
   await loadReel(pick.name);
   openFromUrl();
 }
@@ -861,6 +888,7 @@ async function loadReel(name) {
   S.spec = r.body; delete S.spec.name;
   S.format = FORMATS.includes(S.spec.format) ? S.spec.format : 'wide';
   $('#appName').textContent = 'app_reels/specs/' + name + '.json';
+  if (!FIX) loadVariants();
   await loadPlan();
   afterLoad();
   seek(0);
@@ -886,10 +914,12 @@ async function loadPlan() {
       S.peaks = pk.ok ? pk.body : null;
     } else S.take = { ...S.take, ...take };
   } else { S.take = null; S.peaks = null; audio.removeAttribute('src'); }
+  await loadBeats();
 }
 function setPlan(p) { S.plan = p; D = derive(p); shownLine = -1; shownLook = null; }
 function afterLoad() {
   $('#reelName').textContent = S.reel || '…';
+  drawVariantChip();
   $$('#fmtSeg button').forEach((b) => b.classList.toggle('on', b.dataset.f === S.format));
   $('#emptyStage').hidden = true; $('#stage').hidden = false;
   if (S.preview && S.preview.exists && !S.preview.stale && !FIX) S.mode = 'render';
@@ -937,6 +967,7 @@ function scheduleSave() {
     if (!fixtureNoted) toast('Fixture: edits stay in this page; the plan is the saved example');
     fixtureNoted = true; return;
   }
+  if (/\.hook\d+$/.test(S.reel || '')) { toast('A hook is previewed here, not saved: change it in the reel’s hooks'); return; }
   clearTimeout(saveTimer);
   saveTimer = setTimeout(save, 450);
 }
@@ -1222,6 +1253,35 @@ let PX = 44;
 const hidden = new Set(), locked = new Set();
 $('#heads').innerHTML = '<div class="rh"></div>' + TRACKS.map((tr) => `<div class="th" style="--h:${tr.h}px" data-k="${tr.k}"><b><i style="background:${tr.c}"></i>${tr.n}</b><button title="Show or hide" data-act="eye" aria-label="Show or hide ${tr.n}">${ICON.eye}</button><button title="Lock: clicks pass through" data-act="lock" aria-label="Lock ${tr.n}">${ICON.lock}</button></div>`).join('');
 const head = document.createElement('div'); head.className = 'head';
+// The music's file, whether the spec writes `music` as a path or a map.
+function musicFile() { const m = (S.spec || {}).music; return m && typeof m === 'object' ? (m.file || '') : (m && m !== 'none' ? m : ''); }
+function setMusicFile(v) { edit((s) => { const m = s.music; if (m && typeof m === 'object') { if (v) m.file = v; else delete m.file; } else if (v) s.music = v; else delete s.music; }); }
+// Where the plan starts the music into its file (the offset it chose, or the spec's).
+function musicOffset() { const b = S.plan && S.plan.beats; if (b && typeof b.offset === 'number') return b.offset; const m = (S.spec || {}).music; return m && typeof m.offset === 'number' ? m.offset : 0; }
+// The beats under the music, listened to once by the studio.
+async function loadBeats() {
+  if (FIX) return;
+  if (!musicOn()) { S.beats = null; S.beatsKey = null; return; }
+  const key = S.reel + '|' + JSON.stringify((S.spec || {}).music || null);
+  if (S.beatsKey === key && S.beats) return;
+  S.beatsKey = key; S.beats = null;
+  const r = await getJson(`/api/n/beats?reel=${encodeURIComponent(S.reel)}`);
+  S.beats = r.ok ? r.body : null;
+}
+// Beat and bar ticks for the music clip, on the video's clock; with the beats
+// too close to tell apart, the bars alone.
+function beatTicks(len, x) {
+  const b = S.beats; if (!b || !b.available || !(b.beats || []).length) return '';
+  const off = musicOffset(), bars = new Set((b.downbeats || []).map((t) => t.toFixed(3))), dense = x(60 / b.bpm) < 7;
+  let out = '';
+  for (const t of b.beats) {
+    const v = t - off; if (v < 0) continue; if (v > len) break;
+    const bar = bars.has(t.toFixed(3));
+    if (!bar && dense) continue;
+    out += `<line class="${bar ? 'bar' : 'bt'}" x1="${x(v)}" x2="${x(v)}" y1="${bar ? 12 : 24}" y2="34"/>`;
+  }
+  return out;
+}
 function musicOn() { const s = S.spec || {}; return s.music !== 'none' && s.sound !== 'effects' && s.sound !== 'silent'; }
 function drawTimeline() {
   const lanes = $('#lanes'), p = S.plan;
@@ -1242,11 +1302,11 @@ function drawTimeline() {
   const stale = !S.take || (S.take && S.take.stale);
   out.push(lane(TRACKS[2], lines().map((ln, i) => clip('voice' + (stale ? ' stale' : ''), ln.s, Math.max(ln.e, ln.s + .2), `<canvas data-i="${i}"></canvas><span>Line ${i + 1}</span>`, `data-type="voice" data-i="${i}" title="${stale ? 'Not voiced yet, or the words changed: re-voice it' : 'Line ' + (i + 1)}"`)).join('')));
   out.push(lane(TRACKS[3], lines().map((ln, i) => clip('words', ln.s, Math.max(ln.e, ln.s + .2), `<span class="ti">T</span>${esc(ln.text)}`, `data-type="words" data-i="${i}"`)).join('')));
-  out.push(lane(TRACKS[4], (p.actions || []).map((a, i) => `<div class="act${i % 2 ? ' l2' : ''}" style="left:${x(a.t)}px" data-type="act" data-i="${i}" title="${esc(a.kind)} on “${esc(a.anchor)}”"><i></i><span>${esc(a.kind === 'go' ? 'go ' + a.screen : a.kind)}</span></div>`).join('')));
+  out.push(lane(TRACKS[4], (p.actions || []).map((a, i) => `<div class="act${i % 2 ? ' l2' : ''}${a.beat ? ' onbeat' : ''}" style="left:${x(a.t)}px" data-type="act" data-i="${i}" title="${esc(a.kind)} on “${esc(a.anchor)}”${a.beat ? ` · on the beat (was ${a.beat.was.toFixed(2)} s)` : ''}"><i></i><span>${esc(a.kind === 'go' ? 'go ' + a.screen : a.kind)}</span></div>`).join('')));
   if (musicOn()) {
     const duck = (p.speech || []).map((sp) => `L${x(sp.s - .2)},24 L${x(sp.s)},31 L${x(sp.e)},31 L${x(sp.e + .6)},24`).join(' ');
-    const name = S.spec.music ? String(S.spec.music).split('/').pop() : "The app's music";
-    out.push(lane(TRACKS[5], clip('music', 0, len, `<svg class="wave" preserveAspectRatio="none" viewBox="0 0 ${x(len)} 34">${Array.from({ length: Math.floor(x(len) / 4) }, (_, j) => { const h = 4 + 9 * Math.abs(Math.sin(j * .37) * Math.cos(j * .11)); return `<rect x="${j * 4}" y="${17 - h / 2}" width="2" height="${h}" fill="rgba(232,69,124,.55)"/>`; }).join('')}<path d="M0,24 ${duck} L${x(len)},24" fill="none" stroke="#fff" stroke-width="1.2" stroke-opacity=".7" vector-effect="non-scaling-stroke"/></svg><span>${esc(name)} · ducks under the voice</span>`, 'data-type="music" data-i="0"')));
+    const name = musicFile() ? musicFile().split('/').pop() : "The app's music", bpm = S.beats && S.beats.available && S.beats.bpm ? ` · ${S.beats.bpm.toFixed(0)} BPM` : '';
+    out.push(lane(TRACKS[5], clip('music', 0, len, `<svg class="wave" preserveAspectRatio="none" viewBox="0 0 ${x(len)} 34">${Array.from({ length: Math.floor(x(len) / 4) }, (_, j) => { const h = 4 + 9 * Math.abs(Math.sin(j * .37) * Math.cos(j * .11)); return `<rect x="${j * 4}" y="${17 - h / 2}" width="2" height="${h}" fill="rgba(232,69,124,.55)"/>`; }).join('')}${beatTicks(len, x)}<path d="M0,24 ${duck} L${x(len)},24" fill="none" stroke="#fff" stroke-width="1.2" stroke-opacity=".7" vector-effect="non-scaling-stroke"/></svg><span>${esc(name)}${bpm} · ducks under the voice</span>`, 'data-type="music" data-i="0"')));
   } else out.push(lane(TRACKS[5], `<span class="note" style="position:absolute;left:10px;top:50%;transform:translateY(-50%)">No music${S.spec && S.spec.sound === 'silent' ? ': silent' : ''}</span>`));
   out.push(lane(TRACKS[6], S.spec && S.spec.sound === 'silent' ? '' : (p.sfx || []).map((f, i) => clip(`sfx ${f.sound === 'tap' ? 'r1' : 'r2'}`, f.t, f.t + .9, esc(f.sound), `data-type="sfx" data-i="${i}" title="${esc(f.sound)}"`)).join('')));
   lanes.innerHTML = r + out.join('');
@@ -1413,7 +1473,7 @@ function defaultFor(kind, a) {
   const box = old && old.length === 4 ? old : [0.05, 0.4, 0.9, 0.08];
   const here = a ? (scenesList()[sceneIndexAt(a.t + .01)] || {}).screen : null;
   const ids = ((S.catalogue && S.catalogue.screens) || []).map((x) => x.id).concat(scenesList().map((x) => x.screen));
-  return { tap: centre, focus: box, lift: box, type: { text: a ? a.anchor : '', into: old && old.length === 4 ? old : [0.05, 0.1, 0.9, 0.1] }, go: ids.find((x) => x && x !== here && x !== 'end') || 'end', scroll: 240 }[kind];
+  return { tap: centre, focus: box, lift: box, type: { text: a ? a.anchor : '', into: old && old.length === 4 ? old : [0.05, 0.1, 0.9, 0.1] }, go: ids.find((x) => x && x !== here && x !== 'end') || 'end', scroll: 240, hero: ((S.heroes && S.heroes.scenes[0]) || { name: 'orbit' }).name }[kind];
 }
 function setActionKind(a, kind) {
   if (kind === a.kind) return;
@@ -1780,10 +1840,18 @@ function lookInspector(b, i) {
 function musicInspector(b) {
   const s = S.spec;
   hdr('var(--c-music)', 'Music', 'whole reel');
-  b.innerHTML = `${textF('musicI', 'Track', s.music && s.music !== 'none' ? s.music : '', "the app's music (reel.yaml)")}
+  const mm = s.music && typeof s.music === 'object' ? s.music : {}, bt = S.beats, pb = S.plan && S.plan.beats;
+  const heard = !bt ? '' : bt.available ? `${bt.bpm.toFixed(1)} BPM, ${bt.beatsPerBar}/4: tempo ${bt.confidence >= .5 ? 'sure' : 'unsure'}, bars ${bt.barConfidence >= .35 ? 'sure' : 'a guess'}${pb ? `; ${pb.moved} moved, music starts ${pb.offset.toFixed(2)} s in` : ''}` : (bt.reason || 'No beats to show.');
+  b.innerHTML = `${textF('musicI', 'Track', musicFile(), "the app's music (reel.yaml)")}
     <div class="field"><div class="lab">Sound</div>${optsRow('soundO', SOUNDS, s.sound || 'all')}</div>
-    <div class="field"><button class="btn2" id="noMusicB">No music</button><span class="note">It ducks under exactly the stretches someone is speaking (the plan's <b>speech</b>), drawn on the track.</span></div>`;
-  on('musicI', 'change', (e) => { setReel('music', e.target.value.trim() || null); drawTimeline(); });
+    <div class="field"><div class="lab">Beats</div>
+      <button class="toggle${s.beats ? ' on' : ''}" id="snapT"><span class="sw"></span>Snap screen changes to the beat</button>
+      <button class="toggle${mm.endOnBeat ? ' on' : ''}" id="endBeatT" style="margin-top:6px"><span class="sw"></span>A bar lands on the end card</button>
+      <span class="note">${heard ? `<b>${esc(heard)}</b><br>` : ''}Screen changes, look changes and the end card move onto a beat when one is within ${(pb && pb.within) || 0.12} s and the move keeps every tap before its word; the spoken words never move. A moved action wears a ring on the Actions track. A bar on the end card starts the music a little into the track instead.</span></div>
+    <div class="field"><button class="btn2" id="noMusicB">No music</button><span class="note">It ducks under exactly the stretches someone is speaking (the plan's <b>speech</b>), drawn on the track with its beats and bars.</span></div>`;
+  on('musicI', 'change', (e) => { setMusicFile(e.target.value.trim()); drawTimeline(); });
+  on('snapT', 'click', () => setReel('beats', s.beats ? null : true));
+  on('endBeatT', 'click', () => edit((sp) => { const m = sp.music && typeof sp.music === 'object' ? sp.music : { ...(sp.music && sp.music !== 'none' ? { file: sp.music } : {}) }; if (m.endOnBeat) delete m.endOnBeat; else m.endOnBeat = true; if (Object.keys(m).length) sp.music = m; else delete sp.music; }));
   onOpts('soundO', (x) => { setReel('sound', x === 'all' ? null : x); drawTimeline(); });
   on('noMusicB', 'click', () => { setReel('music', 'none'); S.sel = null; drawTimeline(); drawInspector(); });
 }
@@ -1848,7 +1916,7 @@ function drawLib() {
       ${S.take ? `<div class="sec-t">The take</div><button class="btn2" id="playTakeB">Play the take</button><p class="note">${esc(S.take.source || '')}${S.take.length ? ' · ' + S.take.length.toFixed(1) + ' s' : ''}${S.take.stale ? ' · <span style="color:var(--warn)">stale</span>' : ''}</p>` : '<p class="note">No take yet: voice the reel from the inspector (nothing selected).</p>'}`;
   } else if (k === 'audio') {
     const s = S.spec || {};
-    B.innerHTML = `<div class="sec-t" style="margin-top:4px">Music</div>${[['', "The app's music", 'From reel.yaml'], ['none', 'No music', 'Voice and effects only']].map(([v, n, d]) => `<button class="row-item${(s.music || '') === v ? ' on' : ''}" data-music="${v}"><span class="ic">${ICON.audio}</span><span><b>${n}</b><small>${d}</small></span><span></span></button>`).join('')}${s.music && s.music !== 'none' ? `<div class="row-item on"><span class="ic">${ICON.audio}</span><span><b>${esc(String(s.music).split('/').pop())}</b><small>${esc(s.music)}</small></span><span></span></div>` : ''}
+    B.innerHTML = `<div class="sec-t" style="margin-top:4px">Music</div>${[['', "The app's music", 'From reel.yaml'], ['none', 'No music', 'Voice and effects only']].map(([v, n, d]) => `<button class="row-item${(s.music === 'none' ? 'none' : musicFile()) === v ? ' on' : ''}" data-music="${v}"><span class="ic">${ICON.audio}</span><span><b>${n}</b><small>${d}</small></span><span></span></button>`).join('')}${musicFile() ? `<div class="row-item on"><span class="ic">${ICON.audio}</span><span><b>${esc(String(musicFile()).split('/').pop())}</b><small>${esc(musicFile())}</small></span><span></span></div>` : ''}
       <button class="lib-cta" id="musicFileB">${ICON.plus}Use a track file</button>
       <div class="sec-t">Sound</div>${optsRow('soundL', SOUNDS, s.sound || 'all')}
       <div class="sec-t">Effects</div><div class="lib-tabs">${['tap', 'whoosh', 'chime'].map((x) => `<button>${x}</button>`).join('')}</div><p class="note">They follow the actions: taps, screen changes and the end card.</p>`;
@@ -1856,7 +1924,10 @@ function drawLib() {
     const s = S.spec || {}, media = Array.isArray(s.media) ? s.media : s.media ? [s.media] : [];
     B.innerHTML = `<div class="sec-t" style="margin-top:4px">Over the reel</div>${media.length ? media.map((m) => `<div class="row-item"><span class="ic">${ICON.media}</span><span><b>${esc(m.file || m.path || m.type || 'media')}</b><small>${esc(JSON.stringify(m).slice(0, 80))}</small></span><span></span></div>`).join('') : '<p class="note">No pictures or clips over the reel.</p>'}
       <div class="sec-t">Hand</div><p class="note">${s.hand ? esc(JSON.stringify(s.hand)) : 'A fingertip draws the taps.'}</p>
-      <a class="lib-cta" href="/classic#build-${encodeURIComponent(S.reel || '')}" style="text-decoration:none">${ICON.plus}Add media in the classic studio</a>`;
+      <a class="lib-cta" href="/classic#build-${encodeURIComponent(S.reel || '')}" style="text-decoration:none">${ICON.plus}Add media in the classic studio</a>
+      <div class="sec-t">3D hero clips</div><div id="heroList"><p class="note">${FIX ? 'Hero scenes are listed in the studio.' : 'Reading app_reels/hero/…'}</p></div>
+      <p class="note">Rendered in Chrome from <span class="mono">app_reels/hero/</span>; a draft takes seconds. Place one with <span class="mono">"open": {"hero": …}</span> or the <b>3D hero clip</b> action on a word.</p>`;
+    if (!FIX) loadHeroes();
   } else if (k === 'ai') {
     B.innerHTML = [['intro', 'Write the intro', 'Up to three hook lines before the voice'], ['find', 'Find a screen in the app', 'Describe it; Claude looks and adds it to the inventory'], ['scan', 'Read the app again', 'List every screen, sheet and dialog'], ['draft', 'Draft the script', 'Lines, screens and actions from a brief']].map(([kk, n, d]) => `<button class="row-item" data-ai="${kk}"><span class="ic">${ICON.ai}</span><span><b>${n}</b><small>${d}</small></span><span></span></button>`).join('') + `<p class="note" style="margin-top:6px">Runs on your own Claude Code in the app’s folder; each step shows live in the Claude Code panel.</p>`;
   }
@@ -1892,8 +1963,8 @@ $('#libBody').addEventListener('click', (e) => {
   if (el('#noRevealB')) { borrowHere('reveal', ''); borrowHere('captions', ''); drawLib(); return; }
   if (el('[data-prov]')) { const p = el('[data-prov]').dataset.prov; edit((s) => { s.voice = { ...(s.voice || {}), provider: p }; const P = PROVIDERS.find((x) => x.p === p); if (P.voices.length && !P.voices.includes(s.voice.voice)) s.voice.voice = P.voices[0]; if (!P.voices.length && p !== 'elevenlabs') delete s.voice.voice; }); drawLib(); return; }
   if (el('#playTakeB')) { if (audio.paused) { audio.currentTime = 0; audio.muted = false; audio.play(); } else audio.pause(); return; }
-  if (el('[data-music]')) { setReel('music', el('[data-music]').dataset.music || null); drawTimeline(); drawLib(); return; }
-  if (el('#musicFileB')) { const f = prompt('The track, relative to the app (an MP3 or WAV):', (S.spec.music && S.spec.music !== 'none') ? S.spec.music : 'app_reels/sound/'); if (f) { setReel('music', f.trim()); drawTimeline(); drawLib(); } return; }
+  if (el('[data-music]')) { const v = el('[data-music]').dataset.music; if (v === 'none') setReel('music', 'none'); else setMusicFile(''); drawTimeline(); drawLib(); return; }
+  if (el('#musicFileB')) { const f = prompt('The track, relative to the app (an MP3 or WAV):', musicFile() || 'app_reels/sound/'); if (f) { setMusicFile(f.trim()); drawTimeline(); drawLib(); } return; }
   if (el('[data-ai]')) { aiAction(el('[data-ai]').dataset.ai); return; }
 });
 $('#libBody').addEventListener('click', (e) => { const b = e.target.closest('#soundL button'); if (b) { setReel('sound', b.dataset.v === 'all' ? null : b.dataset.v); drawTimeline(); drawLib(); } });
@@ -1901,6 +1972,37 @@ $('#libBody').addEventListener('change', (e) => { if (e.target.id === 'paceL') s
 $('#libBody').addEventListener('input', (e) => { if (e.target.id === 'paceL') $('#paceN').textContent = e.target.value; });
 const mio = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('play', e.isIntersecting)), { rootMargin: '40px' });
 function observeMinis() { $$('#libBody .asset.look').forEach((el) => mio.observe(el)); }
+
+/* ---------- Hero clips ---------- */
+let heroT = null;
+async function loadHeroes() {
+  const r = await getJson(`/api/hero?format=${encodeURIComponent(S.format)}`);
+  S.heroes = (r.ok && r.body) || { scenes: [], jobs: {} };
+  drawHeroes();
+}
+function drawHeroes() {
+  const el = $('#heroList'), h = S.heroes || { scenes: [], jobs: {} };
+  if (!el) return;
+  el.innerHTML = h.scenes.length ? h.scenes.map((x) => {
+    const j = h.jobs[x.name], busy = j && j.state === 'rendering', clip = x.video || x.draftVideo;
+    const note = busy ? `drawing ${j.done || 0}/${j.total || '…'}` : j && j.state === 'failed' ? j.error : x.status;
+    return `<div class="row-item"><span class="ic">${ICON.media}</span><span><b>${esc(x.name)}</b><small${j && j.state === 'failed' ? ' style="color:var(--bad)"' : ''}>${esc(x.mood || '')} · ${esc(x.format)} · ${esc(note || '')}</small></span><span style="display:flex;gap:6px">${clip ? `<button class="btn2 sm" data-hplay="${esc(clip)}">Play</button>` : ''}<button class="btn2 sm" data-hdraft="${esc(x.name)}"${busy ? ' disabled' : ''}>Draft</button></span></div>`;
+  }).join('') : '<p class="note">No hero scenes yet: <span class="mono">dart run blaq_reel hero new orbit --mood orbit</span></p>';
+}
+function pollHeroes() {
+  clearTimeout(heroT);
+  heroT = setTimeout(async () => { await loadHeroes(); if (Object.values((S.heroes || {}).jobs || {}).some((j) => j.state === 'rendering')) pollHeroes(); }, 1200);
+}
+$('#libBody').addEventListener('click', async (e) => {
+  const d = e.target.closest('[data-hdraft]'), p = e.target.closest('[data-hplay]');
+  if (d) {
+    const r = await getJson('/api/hero/render', { method: 'POST', body: JSON.stringify({ name: d.dataset.hdraft, format: S.format, draft: true }) });
+    if (!r.ok) toast((r.body && r.body.error) || 'Could not start it');
+    pollHeroes();
+  } else if (p) {
+    modal(`<h3>${esc(p.dataset.hplay.split('/').pop())}<button aria-label="Close" data-x style="color:var(--text3)">✕</button></h3><video src="/out/${esc(p.dataset.hplay)}" controls autoplay loop muted playsinline style="width:100%;border-radius:var(--r-md);background:#000"></video>`);
+  }
+});
 
 /* ---------- Screens from the app ---------- */
 async function addScreens() {
@@ -2123,6 +2225,89 @@ $('#projBtn').addEventListener('click', async () => {
   reelMenu.addEventListener('click', (e) => { const b = e.target.closest('[data-reel]'); if (b) { closeReelMenu(); loadReel(b.dataset.reel); } if (e.target.closest('[data-new]')) { closeReelMenu(); newReel(); } });
 });
 
+/* ---------- Languages and hooks ---------- */
+// The reel's own language, its translations (app_reels/specs/<reel>.<lang>.json) and its hooks, from GET /api/n/variants. Choosing one opens it as a reel of its own: promo.fr, promo.hook2.
+let varMenu = null;
+const reelOf = (id) => String(id || '').split('.')[0];
+const langOf = (id) => { const p = String(id || '').split('.'); return p.length > 1 && !/^hook\d+$/.test(p[1]) ? p[1] : null; };
+const hookOf = (id) => { const m = /\.hook(\d+)$/.exec(String(id || '')); return m ? +m[1] : null; };
+function closeVarMenu() { if (varMenu) { varMenu.remove(); varMenu = null; } }
+function drawVariantChip() {
+  const b = $('#varBtn'); b.hidden = FIX || !S.reel;
+  const l = langOf(S.reel), h = hookOf(S.reel);
+  $('#varText').textContent = (l || (S.variants && S.variants.own) || 'en') + (h ? ' · hook ' + h : '');
+}
+async function loadVariants() {
+  const r = await getJson('/api/n/variants?reel=' + encodeURIComponent(S.reel));
+  S.variants = r.ok ? r.body : { languages: [], hooks: [] };
+  drawVariantChip();
+  return S.variants;
+}
+$('#varBtn').addEventListener('click', async () => {
+  if (varMenu) return closeVarMenu();
+  const v = await loadVariants(), base = reelOf(S.reel), lang = langOf(S.reel), hook = hookOf(S.reel);
+  const at = lang ? base + '.' + lang : base;
+  varMenu = document.createElement('div'); varMenu.className = 'menu'; varMenu.setAttribute('role', 'menu');
+  const tag = (x) => [x.take ? 'voiced' : 'not voiced', x.current ? '' : '<span class="warn">reel changed</span>', (x.problems || []).length ? `<span class="warn">${x.problems.length} to fix</span>` : '', x.appHasIt ? '' : 'screens stay ' + esc(v.own || 'en')].filter(Boolean).join(' · ');
+  varMenu.innerHTML = `<h4>Language</h4>
+    <button data-v="${esc(base)}" class="${!lang ? 'on' : ''}">${esc(v.ownName || 'English')}<span>the reel’s own</span></button>
+    ${(v.languages || []).map((x) => `<button data-v="${esc(x.id)}" class="${x.lang === lang ? 'on' : ''}">${esc(x.own)} <small style="color:var(--text3)">${esc(x.lang)}</small><span>${tag(x)}</span></button>`).join('')}
+    <button data-tr>Translate…<span>with Claude Code</span></button>
+    <h4>Opening</h4>
+    <button data-v="${esc(at)}" class="${!hook ? 'on' : ''}">As written<span>line 1</span></button>
+    ${(v.hooks || []).map((x) => `<button data-v="${esc(x.id)}" class="${x.n === hook ? 'on' : ''}" title="${esc(x.say)}">Hook ${x.n}<span>${esc(x.say.length > 34 ? x.say.slice(0, 33) + '…' : x.say)}</span></button>`).join('') || '<p class="note" style="margin:4px 10px">No hooks: add "hooks" to the spec, or draft them (draft --hooks 3).</p>'}
+    <p class="note" style="margin:6px 10px 2px">A hook is previewed, not edited; render them all with <code>render ${esc(base)} --hooks</code>.</p>`;
+  document.body.appendChild(varMenu);
+  const r = $('#varBtn').getBoundingClientRect(); varMenu.style.left = Math.max(8, Math.min(innerWidth - varMenu.offsetWidth - 8, r.left)) + 'px'; varMenu.style.top = r.bottom + 6 + 'px';
+  varMenu.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-v]'); if (b) { closeVarMenu(); if (b.dataset.v !== S.reel) loadReel(b.dataset.v); }
+    if (e.target.closest('[data-tr]')) { closeVarMenu(); translateDialog(); }
+  });
+});
+addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu') && !e.target.closest('#varBtn')) closeVarMenu(); });
+let translating = false;
+function translateDialog() {
+  if (translating) { toast('Claude Code is already translating'); return; }
+  const v = S.variants || {}, base = reelOf(S.reel), have = new Set((v.languages || []).map((x) => x.lang));
+  const bg = modal(`<h3>Translate ${esc(base)}<button aria-label="Close" data-x style="color:var(--text3)">✕</button></h3>
+    <span class="note">Claude Code translates each line for speech and moves every anchor onto the words its action lands on in that language; the text the screens show is put as the app shows it there. Each language is a file beside the reel: app_reels/specs/${esc(base)}.&lt;lang&gt;.json.</span>
+    <div class="vlangs">${(v.suggest || []).map((x) => `<label class="chk" title="${x.kokoro ? 'Kokoro voices it, free' : 'Kokoro cannot voice it: Azure does (a key)'}"><input type="checkbox" value="${esc(x.lang)}"${have.has(x.lang) ? ' data-have' : ''}>${esc(x.name)}${x.kokoro ? '' : ' <small style="color:var(--warn)">Azure</small>'}${have.has(x.lang) ? ' <small style="color:var(--text3)">has it</small>' : ''}</label>`).join('')}</div>
+    ${textF('tOther', 'Other languages', '', 'tags, comma between: ko, sv')}
+    <label class="chk"><input type="checkbox" id="tForce">Translate again the languages it already has</label>
+    <div id="tRun" hidden><div class="lab note" id="tStatus"></div><div class="pbar" style="margin:8px 0"><i style="width:100%;animation:pulse 1.2s ease-in-out infinite"></i></div><ol class="dlog" id="tLog"></ol></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn2" data-x id="tCancel">Cancel</button><button class="btn2 pri" id="tGo">Translate</button></div>`);
+  const go = $('#tGo', bg);
+  go.onclick = async () => {
+    const to = [...$$('.vlangs input:checked', bg).map((x) => x.value), ...$('#tOther', bg).value.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)];
+    if (!to.length) { toast('Pick a language'); return; }
+    translating = true; go.disabled = true; go.textContent = 'Translating…'; $('#tCancel', bg).textContent = 'Hide'; $('#tRun', bg).hidden = false;
+    const show = (t, log) => { if (!bg.isConnected) return; $('#tStatus', bg).textContent = t; $('#tLog', bg).innerHTML = (log || []).slice(-8).map((x) => `<li>${esc(x)}</li>`).join(''); };
+    try {
+      const r = await getJson('/api/n/translate', { method: 'POST', body: JSON.stringify({ reel: base, to, force: $('#tForce', bg).checked }) });
+      if (!r.ok || !r.body || !r.body.id) throw new Error((r.body && r.body.error) || 'The studio could not start the translation');
+      openClaude(); show('Asking Claude Code…');
+      let res = null;
+      for (;;) {
+        await sleep(1000);
+        const j = await getJson('/api/n/job?id=' + encodeURIComponent(r.body.id));
+        if (!j.ok || !j.body) throw new Error('The studio lost the translation');
+        show('Claude Code is translating…', j.body.log);
+        if (j.body.state === 'done') { res = j.body.result; break; }
+        if (j.body.state === 'failed') throw new Error(j.body.error || 'The translation failed');
+      }
+      const made = (res.translations || []).filter((x) => !x.skipped);
+      const fix = made.reduce((n, x) => n + (x.problems || []).length, 0);
+      await loadVariants();
+      toast(made.length ? `Translated into ${made.map((x) => x.name).join(', ')}${fix ? ` · ${fix} to fix` : ''}` : 'Nothing new to translate');
+      if (bg.isConnected) bg.remove();
+      if (made.length) loadReel(base + '.' + made[0].lang);
+    } catch (e) {
+      if (bg.isConnected) { $('#tStatus', bg).textContent = e.message; go.disabled = false; go.textContent = 'Try again'; $('#tCancel', bg).textContent = 'Close'; }
+      else toast('The translation did not work: ' + e.message);
+    } finally { translating = false; }
+  };
+}
+
 /* ---------- The render dialog ---------- */
 function modal(html, after) {
   const bg = document.createElement('div'); bg.className = 'modal-bg';
@@ -2142,22 +2327,69 @@ function openRender() {
     <div class="fmts">${FORMATS.map((f) => `<button class="fmt${chosen.has(f) ? ' on' : ''}" data-f="${f}" aria-pressed="${chosen.has(f)}"><i style="width:${FMT_BOX[f][0]}px;height:${FMT_BOX[f][1]}px"></i>${FMT_NAME[f]}</button>`).join('')}</div>
     <div class="seg" id="qSeg" style="justify-self:start"><button data-q="quick">Quick</button><button class="on" data-q="full">Full 1080p</button><button data-q="4k" title="3840×2160 on the long side: about 3× the time, 4× the file">4K</button></div>
     <div class="seg" id="lSeg" style="justify-self:start" aria-label="Loudness"><button class="on" data-l="standard" title="-16 LUFS: full on a phone">Standard −16</button><button data-l="social" title="-14 LUFS: where YouTube, Instagram and TikTok play">Social −14</button></div>
+    <div class="dopts" id="dOpts" aria-label="Beside each video">
+      <label class="irow"><input type="checkbox" id="dChap" checked><span><b>Chapters</b><small>a 0:00 list for YouTube, and in the MP4 for players</small></span></label>
+      <label class="irow"><input type="checkbox" id="dThumb" checked><span><b>Poster image</b><small>a sharp JPG from the thumbnail frame, 1280×720 for wide</small></span></label>
+      <label class="irow"><input type="checkbox" id="dLoop"><span><b>Loop</b><small>a short silent clip that repeats: WebP, GIF and MP4</small></span></label>
+      <div class="drange" id="dRange" hidden>
+        <span class="inp"><span class="note">From</span><input type="number" id="dFrom" min="0" step="0.1" aria-label="Loop from, in seconds"><em>s</em></span>
+        <span class="inp"><span class="note">to</span><input type="number" id="dTo" min="0" step="0.1" aria-label="Loop to, in seconds"><em>s</em></span>
+        <button class="btn2 sm" data-span="sel">Selection</button><button class="btn2 sm" data-span="chapter">First chapter</button>
+        <span class="note" id="dMsg"></span>
+      </div>
+    </div>
     <div><div class="lab note" id="rStatus">${FIX ? 'Fixture: renders run in the studio.' : 'Each format is a job on the render worker, one after another.'}</div><div class="pbar" style="margin-top:8px"><i id="rBar"></i></div></div>
     <div class="sec-t" style="margin:0">Files</div><div class="outs" id="rOuts"><p class="note">Loading…</p></div>
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn2" data-x>Close</button><button class="btn2 pri" id="rGo" ${FIX ? 'disabled' : ''}>Render 1 video</button></div>
-    <p class="note">A narrated reel also writes captions (.srt and .vtt) beside each video. A 4K render is named <code>-4k</code>, beside the 1080p one.</p>`);
+    <p class="note">A narrated reel also writes captions (.srt and .vtt) beside each video, and with the boxes above its chapters (.chapters.txt, and in the MP4), a poster image (.jpg) and a loop (-loop.webp, .gif and .mp4). A 4K render is named <code>-4k</code>, beside the 1080p one.</p>`);
   const go = $('#rGo', bg);
-  const label = () => { go.textContent = `Render ${chosen.size} video${chosen.size === 1 ? '' : 's'}`; go.disabled = FIX || !chosen.size; };
+  const loopSpan = () => ({ from: parseFloat($('#dFrom', bg).value), to: parseFloat($('#dTo', bg).value) });
+  const loopBad = () => {
+    if (!$('#dLoop', bg).checked) return '';
+    const { from, to } = loopSpan();
+    if (!(from >= 0) || !(to > from)) return 'Give a start and an end in seconds';
+    if (to - from < 1) return 'A loop needs at least 1 s';
+    if (to > L() + 0.001) return `The video is ${L().toFixed(1)} s long`;
+    return '';
+  };
+  const label = () => {
+    go.textContent = `Render ${chosen.size} video${chosen.size === 1 ? '' : 's'}`;
+    const bad = loopBad(); $('#dMsg', bg).textContent = bad; $('#dMsg', bg).classList.toggle('bad', !!bad);
+    go.disabled = FIX || !chosen.size || !!bad;
+  };
+  // The loop's range starts as the spec's, else the selection, else the first chapter.
+  const roundTenth = (x) => Math.round(x * 10) / 10;
+  const setSpan = (a, b) => {
+    let from = Math.max(0, roundTenth(a)), to = Math.min(L(), roundTenth(b));
+    if (to - from < 1) { to = Math.min(L(), from + 1); from = Math.max(0, to - 1); }
+    $('#dFrom', bg).value = from; $('#dTo', bg).value = to; label();
+  };
+  const selectionSpan = () => {
+    const s = S.sel, p = S.plan || {};
+    if (!s) return null;
+    const o = { voice: () => lines()[s.i], words: () => lines()[s.i], scene: () => scenesList()[s.i], look: () => (p.looks || [])[s.i] }[s.type];
+    const item = o && o();
+    if (item) return [item.s, item.e];
+    const a = s.type === 'act' ? (p.actions || [])[s.i] : null;
+    return a ? [a.t, a.e || a.t + 3] : null;
+  };
+  const chapterSpan = () => { const ch = (S.plan && S.plan.chapters) || []; return [0, ch.length > 1 ? ch[1].t : Math.min(L(), 5)]; };
+  const specLoop = S.spec && S.spec.loop && typeof S.spec.loop === 'object' ? S.spec.loop : null;
+  if (specLoop) { $('#dLoop', bg).checked = true; $('#dRange', bg).hidden = false; setSpan(+specLoop.from, +specLoop.to); }
+  else setSpan(...(selectionSpan() || chapterSpan()));
   bg.addEventListener('click', (e) => {
     const f = e.target.closest('.fmt'); if (f) { const k = f.dataset.f; if (chosen.has(k)) chosen.delete(k); else chosen.add(k); f.classList.toggle('on', chosen.has(k)); f.setAttribute('aria-pressed', chosen.has(k)); label(); }
     const q = e.target.closest('#qSeg button'); if (q && !q.disabled) { quality = q.dataset.q; $$('#qSeg button', bg).forEach((x) => x.classList.toggle('on', x === q)); }
     const l = e.target.closest('#lSeg button'); if (l) { level = l.dataset.l; $$('#lSeg button', bg).forEach((x) => x.classList.toggle('on', x === l)); }
+    const sp = e.target.closest('[data-span]'); if (sp) { setSpan(...((sp.dataset.span === 'sel' && selectionSpan()) || chapterSpan())); if (sp.dataset.span === 'sel' && !selectionSpan()) toast('Nothing is selected: the first chapter is used'); }
   });
+  $('#dLoop', bg).addEventListener('change', () => { $('#dRange', bg).hidden = !$('#dLoop', bg).checked; label(); });
+  ['dFrom', 'dTo'].forEach((id) => $('#' + id, bg).addEventListener('input', label));
   const outs = async () => {
-    if (FIX) { $('#rOuts', bg).innerHTML = ['say-it-wide.mp4', 'say-it-wide.srt', 'say-it-wide.vtt'].map((n) => `<div class="out"><span>${n}</span><em>in the studio</em></div>`).join(''); return; }
+    if (FIX) { $('#rOuts', bg).innerHTML = ['say-it-wide.mp4', 'say-it-wide.srt', 'say-it-wide.vtt', 'say-it-wide.chapters.txt', 'say-it-wide.jpg', 'say-it-wide-loop.gif'].map((n) => `<div class="out"><span>${n}</span><em>in the studio</em></div>`).join(''); return; }
     const r = await getJson('/api/n/outputs?reel=' + encodeURIComponent(S.reel));
     const list = (r.body || []);
-    $('#rOuts', bg).innerHTML = list.length ? list.map((o) => `<div class="out"><span title="${esc(o.file)}">${esc(o.file)} <em>${(o.bytes / 1048576).toFixed(1)} MB · ${new Date(o.modified).toLocaleString()}</em></span><span class="bts"><a class="btn2 sm" href="${o.url}" target="_blank" rel="noopener">View</a><button class="btn2 sm" data-open="${esc(o.file)}">Open</button><button class="btn2 sm" data-reveal="${esc(o.file)}">Reveal</button></span></div>`).join('') : '<p class="note">Nothing rendered yet.</p>';
+    $('#rOuts', bg).innerHTML = list.length ? list.map((o) => `<div class="out"><span title="${esc(o.file)}">${/\.jpg$/.test(o.file) ? `<img src="${o.url}?v=${encodeURIComponent(o.modified)}" alt="">` : ''}${esc(o.file)} <em>${o.bytes < 1048576 ? Math.max(1, Math.round(o.bytes / 1024)) + ' KB' : (o.bytes / 1048576).toFixed(1) + ' MB'} · ${new Date(o.modified).toLocaleString()}</em></span><span class="bts"><a class="btn2 sm" href="${o.url}" target="_blank" rel="noopener">View</a><button class="btn2 sm" data-open="${esc(o.file)}">Open</button><button class="btn2 sm" data-reveal="${esc(o.file)}">Reveal</button></span></div>`).join('') : '<p class="note">Nothing rendered yet.</p>';
     $$('[data-open]', bg).forEach((b) => (b.onclick = () => fetch('/api/openfile?file=' + encodeURIComponent(b.dataset.open), { method: 'POST' })));
     $$('[data-reveal]', bg).forEach((b) => (b.onclick = () => fetch('/api/reveal?file=' + encodeURIComponent(b.dataset.reveal), { method: 'POST' })));
   };
@@ -2165,7 +2397,9 @@ function openRender() {
   let started = false;
   go.onclick = async () => {
     started = true;
-    await fetch(`/api/final?reel=${encodeURIComponent(S.reel)}&formats=${[...chosen].join(',')}&quality=${quality}&loudness=${level}`, { method: 'POST' });
+    const beside = `&chapters=${$('#dChap', bg).checked ? 1 : 0}&thumbnail=${$('#dThumb', bg).checked ? 1 : 0}&loop=${$('#dLoop', bg).checked ? loopSpan().from + '-' + loopSpan().to : 'off'}`;
+    const res = await fetch(`/api/final?reel=${encodeURIComponent(S.reel)}&formats=${[...chosen].join(',')}&quality=${quality}&loudness=${level}${beside}`, { method: 'POST' });
+    if (!res.ok) { started = false; const why = await res.json().catch(() => ({})); $('#rStatus', bg).textContent = why.error || 'The studio refused the render'; return; }
     $('#rStatus', bg).textContent = `Queued ${chosen.size} render${chosen.size === 1 ? '' : 's'}`; toast('Rendering: you can close this');
   };
   renderDialog = { update(st) { if (!bg.isConnected) { renderDialog = null; return; } if (!started) return; $('#rStatus', bg).textContent = st.job || st.status; $('#rBar', bg).style.width = st.job ? ((st.progress || 0) * 100) + '%' : '100%'; if (!st.job) { started = false; outs(); } } };

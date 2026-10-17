@@ -263,17 +263,3 @@ class Journey {
     );
   }
 }
-
-/// [a] times [b] over [length], as one track: sampled, since two eased
-/// tracks multiplied are not one eased track.
-Track product(Track a, Track b, Duration length, {int perSecond = 20}) {
-  final n = math.max(2, (secondsOf(length) * perSecond).ceil());
-  return Track([
-    for (var i = 0; i <= n; i++)
-      Keyframe(
-        length * (i / n),
-        a.at(length * (i / n)) * b.at(length * (i / n)),
-        ease: Curves.linear,
-      ),
-  ]);
-}

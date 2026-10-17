@@ -128,7 +128,8 @@ And its registry line, `'mint': mintLook,`, plus an export in
 3. **Device.** A dark look must set `device.body` (it defaults to `ink`,
    which on a dark look is the paper colour). `glow` paints an edge glow;
    `tilt`/`turn`/`roll` pose it; `sway` and `period` drift it; `scale`
-   sizes it in the frame.
+   sizes it in the frame; `morph` is the shape a morph passes through
+   (`MorphForm.circle`, `star`).
 4. **Camera.** `driftFrom`/`driftTo` (zoom over the reel), `focusZoom`,
    `liftZoom`, `liftHeight`, `dim`, and depth blur `aperture`/`depth` (the
    focus follows lifted parts, so the screen softens under a lift).
@@ -143,18 +144,27 @@ And its registry line, `'mint': mintLook,`, plus an export in
    fade when the look changes), `frame.phone` to place things around the
    phone, `frame.t` (seconds) to animate. Keep them a function of time
    only.
-7. **End card.** `end:` is a `LookEnd` (`Scene Function(LookEndCard)`):
+7. **End colours, grid.** `endTokens` gives the end card other colours
+   (Violet Glow ends on white); the ground hands over to them, by a wipe
+   when one is light and the other dark. `grid: LookGrid()` puts a grid
+   of the reel's phones round the phone, the camera pulling back on it as
+   the look comes in and at each chapter (Type Wall). Props that echo the
+   words read `frame.line`, `frame.anchors` and `frame.lineStart`.
+8. **End card.** `end:` is a `LookEnd` (`Scene Function(LookEndCard)`):
    `glassEndCard` (the default: Glass Layers' card with the screens fanned
    behind the logo), `kineticEndCard`, `glowEndCard`, or your own. Put no
    cues in it; the plan's chime plays. Check tall frames: the logo box is
-   large there.
-8. **Catalogue entry** (id, name, `about`, `suits`, `origin: 'new'`,
+   large there; `card.logoBox(y)` and `card.under(box)` lay words out
+   under the logo's real box. Keep the logo the last layer built from the
+   clock (a fold lands on it) and move it and the line up by `card.lift`
+   (a button comes under them).
+9. **Catalogue entry** (id, name, `about`, `suits`, `origin: 'new'`,
    `preview` colours and `move`, `moves`) and **registry entry**.
-9. **Tests.** `test/looks_test.dart` already builds and paints every
-   registered look at eight moments in wide and vertical, checks the line
-   reads at 4.5:1, and checks catalogue and registry agree; run it. Add a
-   test for anything your look adds to the engine.
-10. **Stills, wide and vertical.** In an app with BlaqReel set up, a spec
+10. **Tests.** `test/looks_test.dart` already builds and paints every
+    registered look at eight moments in wide and vertical, checks the line
+    reads at 4.5:1, and checks catalogue and registry agree; run it. Add a
+    test for anything your look adds to the engine.
+11. **Stills, wide and vertical.** In an app with BlaqReel set up, a spec
     with `"look": "<id>"`, then `dart run blaq_reel stills <reel> -f wide
     --at 2,5,9,13` and `-f vertical`. Look at every frame: the line, the
     step label, a focus, a lift, the end card. Then a mixed spec (a chapter
@@ -214,13 +224,11 @@ And its registry line, `'mint': mintLook,`, plus an export in
 
 ## What falls back today
 
-- `reveal`: `type`, `mask`, `swap` draw as `spoken` until Moves B's line
-  reveals are merged; then a look's default reveal must feed them (a line's
-  own `reveal` still wins).
-- `transition`: `morph` draws as `push` until Moves B's morph is merged.
-  `push`, `zoomThrough` and `cut` are drawn now (screens inside one phone).
-- `hand: cursor` and `focus: brackets` are real (Moves A). `spot` is the
-  focus without a ring and with a heavy dim.
+Nothing: since Moves B was merged, every move value is drawn. A look's
+`reveal` feeds the plan's line reveal and its `transition` the plan's
+`via` (see [`looks-g2.md`](looks-g2.md) for the precedence). `hand:
+cursor` and `focus: brackets` are Moves A's. `spot` is the focus without a
+ring and with a heavy dim.
 
 ## Open
 
@@ -231,7 +239,4 @@ And its registry line, `'mint': mintLook,`, plus an export in
   the brand's faces with weight, case and tracking.
 - **The intro** is still Glass Layers' opening on the intro look's ground;
   a `LookOpen` like `LookEnd` would let a look open its own way.
-- **Light-to-dark crossfades** pass through grey for a moment; a look pair
-  that needs a hard switch (Violet Glow's dark-to-white payoff) may want a
-  wipe in `Backdrop.sequence` rather than a fade.
 - `LookFrame.phone` is the phone at rest: props do not follow a focus zoom.

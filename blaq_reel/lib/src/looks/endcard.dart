@@ -40,7 +40,7 @@ Scene artEndCard(
           size: c.logoSize * c.logoScale,
           position: Offset(
             stage.width * c.logoOffset.dx,
-            stage.height * (c.logoOffset.dy - 0.05),
+            stage.height * (c.logoOffset.dy - 0.05 - c.lift),
           ),
           motion: Motion(
             blur: Track.from(blur).to(900.ms, 0, Ease.out),
@@ -58,6 +58,7 @@ Scene artEndCard(
           align: Alignment(0, wide ? 0.3 : 0.28),
           textAlign: TextAlign.center,
           maxWidth: 0.9,
+          offset: Offset(0, -c.lift),
           accent: tk.accent,
           style: c.look.type.line(c.brand, wide ? 30 : 28, tk.ink),
         ),
