@@ -136,7 +136,7 @@ void _corridor(Canvas canvas, Size stage, LookFrame f, Brand brand) {
 
   // The gates, streaming toward the camera as it flies (and a little as it
   // rests).
-  const gap = 520.0, count = 14;
+  const gap = 520.0, count = 12;
   final shift = (f.travel * path.depth + f.t * 26) % gap;
   final size = const Size(w, h);
   for (var g = count; g >= 0; g--) {
@@ -154,14 +154,17 @@ void _corridor(Canvas canvas, Size stage, LookFrame f, Brand brand) {
       const Radius.circular(70),
     );
     final color = milestone ? brand.accent : _violet;
-    canvas.drawRRect(
-      gate,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 16
-        ..color = color.withValues(alpha: 0.28 * alpha)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
-    );
+    // The glow only on the gates near enough to show it.
+    if (alpha > 0.25) {
+      canvas.drawRRect(
+        gate,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 16
+          ..color = color.withValues(alpha: 0.28 * alpha)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
+      );
+    }
     canvas.drawRRect(
       gate,
       Paint()
