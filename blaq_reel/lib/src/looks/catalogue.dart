@@ -57,6 +57,11 @@ enum TransitionMove {
 
   /// Straight from one to the next.
   cut,
+
+  /// One take: the screens wait along a path in space and the camera flies
+  /// from one to the next (the look's `LookCamera.path` says how they are
+  /// laid out and how fast it goes).
+  fly,
 }
 
 /// Where the spoken line sits and what it sits on.

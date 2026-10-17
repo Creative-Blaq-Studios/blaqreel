@@ -3,10 +3,14 @@
 /// else about a look, so a new look is a new file, not a new branch there.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../backdrop.dart';
+import '../camera.dart';
 import '../format.dart';
+import '../motion.dart';
 import '../packs/brand.dart';
 import '../scene.dart';
 import 'catalogue.dart';
@@ -38,8 +42,12 @@ class LookContext {
   /// The spec's own ground, set over the reel's look; null for none.
   final Backdrop? ground;
 
+  /// The app's name, for a look that stamps its mark on something (a coin);
+  /// null when it is not known.
+  final String? app;
+
   /// A context.
-  const LookContext({required this.format, this.ground});
+  const LookContext({required this.format, this.ground, this.app});
 
   /// Whether the frame is taller than it is wide (9:16, 4:5).
   bool get tall => format.isTall;
@@ -257,6 +265,62 @@ class LookDevice {
   });
 }
 
+/// How a lifted part leaves its screen.
+enum LiftStyle {
+  /// It rises toward the camera where it sits.
+  rise,
+
+  /// It flies out of the phone to the spot beside the spoken line, a
+  /// callout for what the line is saying.
+  fly,
+
+  /// It fans out beside the phone, tilted, as one card of a hand.
+  fan,
+}
+
+/// How a one-take camera ([TransitionMove.fly]) lays the screens out and
+/// flies between them: each screen sits one step from the one before, and
+/// the camera travels the steps.
+class LookPath {
+  /// The step from one screen to the next in world units: across, down, and
+  /// away from the camera.
+  final double across, down, depth;
+
+  /// Whether the steps zig and zag about the way through (the first goes one
+  /// side, the next back) instead of running on to one side.
+  final bool wind;
+
+  /// How many screens ahead stay in sight, dim and soft in the distance.
+  final double ahead;
+
+  /// How long a flight takes, in seconds, and how much of it comes before
+  /// the next screen is due (0 to 1).
+  final double flight, lead;
+
+  /// How far the camera banks into a turn, in degrees, how much it surges
+  /// in (as a fraction of zoom), and how much the screens blur at the
+  /// height of a flight, as a sigma.
+  final double bank, surge, speedBlur;
+
+  /// A path.
+  const LookPath({
+    this.across = 90,
+    this.down = 0,
+    this.depth = 620,
+    this.wind = true,
+    this.ahead = 2,
+    this.flight = 1.2,
+    this.lead = 0.3,
+    this.bank = 2,
+    this.surge = 0.06,
+    this.speedBlur = 2.5,
+  });
+
+  /// A straight way through, the screens one behind the other and a little
+  /// to alternate sides.
+  static const corridor = LookPath();
+}
+
 /// The camera's habits: how it drifts, how far it closes in on an action,
 /// and how much it blurs what is out of focus.
 class LookCamera {
@@ -277,6 +341,26 @@ class LookCamera {
   /// the band's half-depth. A close look's screen softens under a lift.
   final double aperture, depth;
 
+  /// Depth of field over the whole frame, worked as it is drawn: the part
+  /// of the screen near its focus sharp and the rest soft (null for none).
+  /// See [Lens].
+  final Lens? lens;
+
+  /// Where the camera is over the reel, as it glides across the phone: from
+  /// and to, away from where the phone sits, in fractions of the stage's
+  /// shorter side. A close camera that never rests.
+  final Offset skimFrom, skimTo;
+
+  /// How screens are laid out and flown between by [TransitionMove.fly].
+  final LookPath path;
+
+  /// How a lifted part leaves its screen.
+  final LiftStyle lift;
+
+  /// The colour of a lifted part's glowing edge, a slab of light under it
+  /// as it turns; null for none.
+  final Color? liftEdge;
+
   /// A camera.
   const LookCamera({
     this.driftFrom = 0.995,
@@ -287,6 +371,12 @@ class LookCamera {
     this.dim = 0.26,
     this.aperture = 0,
     this.depth = 0,
+    this.lens,
+    this.skimFrom = Offset.zero,
+    this.skimTo = Offset.zero,
+    this.path = LookPath.corridor,
+    this.lift = LiftStyle.rise,
+    this.liftEdge,
   });
 }
 
@@ -304,13 +394,95 @@ class LookFrame {
   /// Where the phone is in the frame, at rest.
   final Rect phone;
 
+  /// Where the camera is: how it turns and leans, its zoom, and where it has
+  /// panned. [project] uses it to put a point in the world on the frame.
+  final CameraPose pose;
+
+  /// How far along its path a one-take camera is, in screens: 0 at the
+  /// first, 1 once it has flown to the second. 0 without a flight.
+  final double travel;
+
+  /// How fast it is flying, in screens a second (0 at rest).
+  final double speed;
+
+  /// When each chapter starts, in seconds on the reel's clock: for props
+  /// that change as the story turns.
+  final List<double> chapters;
+
+  /// Where the middle of the lens's sharp zone is in the frame, in stage
+  /// units; null when the look has no lens.
+  final Offset? lensAt;
+
   /// A frame.
   const LookFrame({
     required this.look,
     required this.t,
     required this.strength,
     required this.phone,
+    this.pose = const CameraPose(),
+    this.travel = 0,
+    this.speed = 0,
+    this.chapters = const [],
+    this.lensAt,
   });
+
+  /// Which chapter [t] is in, counting from 0 (0 before the first starts).
+  int get chapter {
+    var n = 0;
+    for (var i = 0; i < chapters.length; i++) {
+      if (t >= chapters[i] - 1e-6) n = i;
+    }
+    return n;
+  }
+
+  /// The matrix that draws a flat box of [size] lying in the world through
+  /// the camera: its middle [across] and [down] from the phone's centre (in
+  /// the screen's own units, where the phone is 393 wide) and [toward] the
+  /// camera, turned by [tilt], [turn] and [roll] degrees about its middle.
+  /// Paint it from 0, 0 to [size] after `canvas.transform(m.storage)`; it
+  /// lies as the screen does, so a panel behind the phone turns with it.
+  Matrix4 plane(
+    Size size, {
+    double across = 0,
+    double down = 0,
+    double toward = 0,
+    double tilt = 0,
+    double turn = 0,
+    double roll = 0,
+    required Size stage,
+  }) => Camera(const []).project(
+    pose: pose,
+    stage: stage,
+    size: size,
+    position: Offset(across, down),
+    motion: MotionPose(z: toward, tilt: tilt, turn: turn, roll: roll),
+  );
+
+  /// A point in the world, [across] and [down] from the phone's centre and
+  /// [toward] the camera, as the camera sees it on a frame of [stage]: where
+  /// it lands, and how large things there are drawn against the phone at
+  /// rest (above 1 is nearer than the screen, below 1 further).
+  (Offset, double) project(
+    double across,
+    double down, {
+    double toward = 0,
+    required Size stage,
+  }) {
+    final m = Camera(const []).project(
+      pose: pose,
+      stage: stage,
+      size: Size.zero,
+      position: Offset(across, down),
+      motion: MotionPose(z: toward),
+    );
+    final at = MatrixUtils.transformPoint(m, Offset.zero);
+    // The scale at that depth: the length of a unit step across.
+    final next = MatrixUtils.transformPoint(
+      m.clone()..multiply(Matrix4.translationValues(1, 0, 0)),
+      Offset.zero,
+    );
+    return (at, (next - at).distance / math.max(pose.zoom, 1e-6));
+  }
 }
 
 /// Paints a look's props onto the whole frame.

@@ -32,6 +32,7 @@ import '../time.dart';
 import '../words.dart';
 import '../looks/look.dart';
 import '../looks/registry.dart';
+import 'journey.dart';
 import 'model.dart';
 import 'plan.dart';
 
@@ -70,6 +71,11 @@ class _Layout {
   final double labelSize;
   final double damp;
 
+  /// Where a part flying out of the phone to the spoken line lands, and
+  /// where the cards of a fan settle (fractions of the stage).
+  final Offset callout;
+  final List<Offset> fan;
+
   const _Layout({
     required this.zoom,
     required this.pan,
@@ -81,6 +87,8 @@ class _Layout {
     required this.labelOffset,
     required this.labelSize,
     required this.damp,
+    required this.callout,
+    required this.fan,
   });
 
   factory _Layout.of(Format format) {
@@ -99,6 +107,8 @@ class _Layout {
         labelOffset: const Offset(0, -0.045),
         labelSize: stage.width * 0.029,
         damp: 0.45,
+        callout: const Offset(0.5, 0.66),
+        fan: const [Offset(0.76, 0.3), Offset(0.24, 0.5), Offset(0.76, 0.56)],
       );
     }
     // 4:5: the same, the phone a little smaller.
@@ -114,6 +124,8 @@ class _Layout {
         labelOffset: const Offset(0, -0.03),
         labelSize: stage.width * 0.025,
         damp: 0.6,
+        callout: const Offset(0.5, 0.72),
+        fan: const [Offset(0.76, 0.3), Offset(0.24, 0.5), Offset(0.76, 0.56)],
       );
     }
     // 1:1: the phone right, the line beside it.
@@ -129,6 +141,8 @@ class _Layout {
         labelOffset: const Offset(0, 0.25),
         labelSize: stage.width * 0.022,
         damp: 0.6,
+        callout: const Offset(0.28, 0.8),
+        fan: const [Offset(0.84, 0.3), Offset(0.88, 0.5), Offset(0.84, 0.7)],
       );
     }
     // 16:9: the phone right of centre, the line large on the left.
@@ -143,6 +157,8 @@ class _Layout {
       labelOffset: const Offset(0, 0.29),
       labelSize: stage.width * 0.0125,
       damp: 1,
+      callout: const Offset(0.28, 0.8),
+      fan: const [Offset(0.83, 0.3), Offset(0.86, 0.5), Offset(0.83, 0.7)],
     );
   }
 }
@@ -198,6 +214,9 @@ class NarratedReel {
 
   /// The spec's own ground, over the look's.
   final Backdrop? ground;
+
+  /// The app's name, for a look that stamps its mark on something.
+  final String? app;
 
   /// A music bed.
   final Music? music;
@@ -259,6 +278,7 @@ class NarratedReel {
     this.fps = 30,
     this.motionBlur = 1,
     this.ground,
+    this.app,
     this.music,
     this.sound = 'all',
     this.media = const [],
@@ -342,6 +362,7 @@ class NarratedReel {
         fps: fps,
         motionBlur: motionBlur,
         ground: ground,
+        app: app,
         music: music,
         sound: sound,
         media: media,
@@ -370,7 +391,7 @@ class NarratedReel {
 
     // ── The looks, from the plan's bands ─────────────────────────────────
     final mix = LookMix.of(spec, format: format.name)..check(lookRegistry.keys);
-    final ctx = LookContext(format: format, ground: ground);
+    final ctx = LookContext(format: format, ground: ground, app: app);
     final parts = <String, Look>{}, built = <String, Look>{};
     Look lookOf(LookPick pick) => built[pick.key] ??= buildPick(
       pick,
@@ -405,7 +426,12 @@ class NarratedReel {
     // video's less the intro.
     Duration local(double t) => (t - intro).s;
     double reelTime(Duration t) => t.inMicroseconds / 1e6 + intro;
-    final bodyLength = local(endAt) + (endIndex < 0 ? Duration.zero : _endFade);
+    // The end card comes by a fade, or, when its look flies, by the camera
+    // pushing on through the last screen.
+    final endFlies = bands.last.look!.moves.transition == TransitionMove.fly;
+    final endOverlap = endFlies ? _introOverlap : _endFade;
+    final bodyLength =
+        local(endAt) + (endIndex < 0 ? Duration.zero : endOverlap);
     final bodyLooks = {
       for (final b in bands)
         if (b.part != 'Intro' && b.part != 'End card') b.look!,
@@ -447,10 +473,32 @@ class NarratedReel {
       return Pointer(outline: look.tokens.ink, ripple: look.tokens.ink);
     }
 
-    final layers = <Layer>[
-      // The phone's body and shadow, drawn once under every screen, in the
-      // colours of the look in force.
-      Layer.timed((t) {
+    // How each screen arrives: the move of the look in force as it does.
+    TransitionMove arrival(int k) =>
+        looks.at(n(screens[k]['s'])).moves.transition;
+
+    // One take: where a look flies, the screens wait along its path and the
+    // camera travels to each, so the body is laid out by a journey.
+    final journey = Journey.plan(
+      [for (final s in screens) local(n(s['s']))],
+      [
+        for (var k = 0; k < screens.length; k++)
+          k > 0 && arrival(k) == TransitionMove.fly
+              ? looks.at(n(screens[k]['s'])).camera.path
+              : null,
+      ],
+    );
+    // Whether the look in force flies at a moment of the body.
+    bool flyingAt(Duration t) =>
+        looks.at(reelTime(t)).moves.transition == TransitionMove.fly;
+    final flyingEverywhere = bands.every(
+      (b) => b.look!.moves.transition == TransitionMove.fly,
+    );
+    // The phone's body and shadow, drawn under the screens, in the colours
+    // of the look in force. One for all the screens, or, on a journey, one
+    // for each spot on the path.
+    Layer bodyLayer([Motion? motion]) => Layer.timed(
+      (t) {
         final (a, b, f) = looks.blend(reelTime(t));
         LookDevice d(Look l) => l.device;
         Color body(Look l) => d(l).body ?? l.tokens.ink;
@@ -462,13 +510,15 @@ class NarratedReel {
           glow: glowB ?? glowA,
           glowStrength: (glowA == null ? 0 : 1 - f) + (glowB == null ? 0 : f),
         );
-      }, size: device.size + const Offset(17.2, 17.2)),
-    ];
+      },
+      size: device.size + const Offset(17.2, 17.2),
+      motion: motion,
+    );
+    final layers = <Layer>[if (journey == null) bodyLayer()];
     final usedScreens = <ReelScreen>[];
-    // How each screen arrives: the move of the look in force as it does.
-    TransitionMove arrival(int k) =>
-        looks.at(n(screens[k]['s'])).moves.transition;
     final lifted = <(Duration, Duration)>[];
+    var fanned = 0;
+    final stage = format.logical;
     for (var k = 0; k < screens.length; k++) {
       final sc = screens[k];
       final id = '${sc['screen']}';
@@ -480,15 +530,45 @@ class NarratedReel {
       final first = k == 0, last = k == screens.length - 1;
       final inMove = first ? TransitionMove.push : arrival(k);
       final outMove = last ? TransitionMove.push : arrival(k + 1);
-      final (opacity, slide, scale) = _turns(
+      // A screen the camera flies to or from takes no part in a push.
+      final inFly = journey?.arrivesFlying(k) ?? false;
+      final outFly = journey?.leavesFlying(k) ?? false;
+      final (turned, slide, scale) = _turns(
         s: s,
         e: e,
-        first: first,
-        last: last,
+        first: first || inFly,
+        last: last || outFly,
         inMove: inMove,
         outMove: outMove,
         push: push,
       );
+      // Its place on the path, and how much of it shows from afar.
+      Motion? flown;
+      if (journey != null) {
+        final path = journey.motion(
+          journey.spot[k],
+          seen: flyingEverywhere ? null : flyingAt,
+          length: bodyLength,
+        );
+        final plain = turned.keys.every((key) => key.value == 1);
+        flown = Motion(
+          x: path.x,
+          y: path.y,
+          z: path.z,
+          blur: path.blur,
+          opacity: plain
+              ? path.opacity
+              : product(turned, path.opacity, bodyLength),
+          scale: scale,
+        );
+        if (k == 0 || journey.spot[k] != journey.spot[k - 1]) {
+          layers.add(bodyLayer(path));
+        }
+      }
+      final opacity = turned;
+      // A lifted part fades with its screen when the camera flies off.
+      Track onShow(Track own) =>
+          flown == null ? own : product(own, flown.opacity, bodyLength);
 
       final taps = <Tap>[];
       final typing = <TypeText>[];
@@ -498,6 +578,17 @@ class NarratedReel {
       final moves = <ScreenMove>[];
       var scroll = Track.from(0);
       var scrolled = false;
+      // A part leaving the screen for a place in the frame (a callout, a
+      // card in a fan) lets the camera go: a focus still closed in would
+      // carry where it lands off the frame.
+      final leavers = [
+        for (final a in actions)
+          if (a['kind'] == 'lift' &&
+              a['part'] != null &&
+              sceneAt(n(a['t'])) == k &&
+              looks.at(n(a['t'])).camera.lift != LiftStyle.rise)
+            local(n(a['t'])),
+      ];
       for (final a in actions) {
         final kind = a['kind'];
         final t = n(a['t']);
@@ -587,7 +678,12 @@ class NarratedReel {
                 where: part == null ? null : pick(part),
                 box: box is List && box.length == 4 ? rectOf(box) : null,
                 at: at,
-                until: local(n(a['e'] ?? t + 1)),
+                until: leavers
+                    .where((c) => c > at)
+                    .fold(
+                      local(n(a['e'] ?? t + 1)),
+                      (u, c) => c - 20.ms < u ? c - 20.ms : u,
+                    ),
                 zoom: damp(look.camera.focusZoom),
                 dim: spot ? math.max(0.55, look.camera.dim) : look.camera.dim,
                 ring: spot ? 0 : 4.5,
@@ -599,33 +695,71 @@ class NarratedReel {
             final until = local(n(a['e'] ?? t + 1.5));
             final height = look.camera.liftHeight;
             lifted.add((at, until));
+            // It rises where it sits; or flies out to the callout spot by the
+            // spoken line; or fans out beside the phone, one card of a hand.
+            final style = look.camera.lift;
+            final fan = style == LiftStyle.fan;
+            final spot = switch (style) {
+              LiftStyle.rise => null,
+              LiftStyle.fly => layout.callout,
+              LiftStyle.fan => layout.fan[fanned++ % layout.fan.length],
+            };
+            final sign = spot != null && spot.dx < 0.5 ? -1.0 : 1.0;
+            final over = style == LiftStyle.rise ? 450.ms : 620.ms;
+            final back = style == LiftStyle.rise ? 300.ms : 350.ms;
+            Track around(double to, [double rest = 0]) => Track.from(rest)
+                .hold(at)
+                .to(at + over, to, Ease.out)
+                .hold(until)
+                .to(until + back, rest);
             final rise = Motion(
-              z: Track.from(0)
-                  .hold(at)
-                  .to(at + 450.ms, height)
-                  .hold(until)
-                  .to(until + 300.ms, 0),
+              z: Track.from(
+                0,
+              ).hold(at).to(at + over, height).hold(until).to(until + back, 0),
               y: Track.from(
                 0,
-              ).hold(at).to(at + 450.ms, -10).hold(until).to(until + 300.ms, 0),
+              ).hold(at).to(at + over, -10).hold(until).to(until + back, 0),
+              scale: style == LiftStyle.rise
+                  ? null
+                  : around(fan ? 1.06 : 1.14, 1),
+              roll: fan ? around(sign * 9) : null,
+              turn: spot == null ? null : around(sign * (fan ? 12 : 8)),
               // Only while it is up: the copy sits exactly on the screen.
-              opacity: Track([
-                const Keyframe(Duration.zero, 0, ease: Ease.linear),
-                Keyframe(at - 1.ms, 0, ease: Ease.linear),
-                Keyframe(at, 1, ease: Ease.linear),
-                Keyframe(until + 300.ms, 1, ease: Ease.linear),
-                Keyframe(until + 301.ms, 0, ease: Ease.linear),
-              ]),
+              opacity: onShow(
+                Track([
+                  const Keyframe(Duration.zero, 0, ease: Ease.linear),
+                  Keyframe(at - 1.ms, 0, ease: Ease.linear),
+                  Keyframe(at, 1, ease: Ease.linear),
+                  Keyframe(until + back, 1, ease: Ease.linear),
+                  Keyframe(until + back + 1.ms, 0, ease: Ease.linear),
+                ]),
+              ),
+              // On a flight it softens with the screen it left.
+              blur: flown?.blur,
             );
+            final edge = look.camera.liftEdge;
+            final glass = edge == null
+                ? null
+                : Glass(depth: 7, color: edge, slices: 4);
             final cut = box is List && box.length == 4 ? rectOf(box) : null;
+            // Where, in the screen's own units from its centre.
+            final to = spot == null
+                ? null
+                : (Offset(stage.width * spot.dx, stage.height * spot.dy) -
+                          stage.center(Offset.zero) -
+                          layout.pan) /
+                      (layout.zoom * look.device.scale);
             lifts.add(
               cut != null
-                  ? Lift.box(cut, motion: rise, shadow: 0.3)
+                  ? Lift.box(cut, motion: rise, shadow: 0.3, glass: glass)
                   : Lift(
                       where: pick(part),
                       motion: rise,
                       radius: kit.liftRadius,
                       shadow: 0.3,
+                      glass: glass,
+                      to: to,
+                      travel: to == null ? null : around(1),
                     ),
             );
             spots.add(
@@ -701,9 +835,11 @@ class NarratedReel {
           rs.widget,
           device: device,
           statusBar: kit.statusBar,
-          motion: scale == null
-              ? Motion(opacity: opacity)
-              : Motion(opacity: opacity, scale: scale),
+          motion:
+              flown ??
+              (scale == null
+                  ? Motion(opacity: opacity)
+                  : Motion(opacity: opacity, scale: scale)),
           slide: slide,
           taps: taps,
           typing: typing,
@@ -799,21 +935,37 @@ class NarratedReel {
           .to(until + 300.ms, 0);
       liftedAny = true;
     }
+    final short = math.min(stage.width, stage.height);
     CameraPose poseOf(Look l, Duration t) {
       final d = l.device, c = l.camera;
       final w = d.period <= 0
           ? 0.0
           : 2 * math.pi * (t.inMicroseconds / 1e6) / d.period;
       final f = liftedAny ? focus.at(t) : 0.0;
+      // A close camera never rests: it glides across the phone over the
+      // reel, and on a flight it banks and surges.
+      final glide =
+          Offset.lerp(
+            c.skimFrom,
+            c.skimTo,
+            (t.inMicroseconds / math.max(1, bodyLength.inMicroseconds)).clamp(
+              0.0,
+              1.0,
+            ),
+          )! *
+          short;
       return CameraPose(
         tilt: d.tilt + d.sway * 0.5 * math.sin(w * 0.7),
         turn: d.turn + d.sway * math.sin(w),
-        roll: d.roll,
-        zoom: (drift[l] ?? drift.values.first).at(t),
-        pan: layout.pan,
+        roll: d.roll + (journey?.bank(t) ?? 0),
+        zoom: (drift[l] ?? drift.values.first).at(t) * (journey?.surge(t) ?? 1),
+        pan: layout.pan + glide,
         focus: c.liftHeight * f,
         aperture: c.aperture,
         depth: c.depth,
+        // The lens stays where the camera is, not where the phone is: what
+        // glides past it comes into focus and goes out again.
+        lens: c.lens?.moved(-glide / short),
       );
     }
 
@@ -829,12 +981,13 @@ class NarratedReel {
           turn: _lerp(pa.turn, pb.turn, f),
           roll: _lerp(pa.roll, pb.roll, f),
           zoom: _lerp(pa.zoom, pb.zoom, f),
-          pan: layout.pan,
+          pan: Offset.lerp(pa.pan, pb.pan, f)!,
           focus: _lerp(pa.focus, pb.focus, f),
           aperture: _lerp(pa.aperture, pb.aperture, f),
           depth: _lerp(pa.depth, pb.depth, f),
+          lens: Lens.lerp(pa.lens, pb.lens, f),
         );
-      }),
+      }, lensed: bands.any((b) => b.look!.camera.lens != null)),
       layers: layers,
       words: words,
       art: [
@@ -848,7 +1001,7 @@ class NarratedReel {
                 final rt = reelTime(t);
                 final strength = looks.presence(l, rt);
                 if (strength <= 0) return;
-                final zoom = poseOf(l, t).zoom;
+                final pose = poseOf(l, t);
                 painter(
                   canvas,
                   stage,
@@ -857,10 +1010,23 @@ class NarratedReel {
                     t: rt,
                     strength: strength,
                     phone: Rect.fromCenter(
-                      center: stage.center(Offset.zero) + layout.pan,
-                      width: device.size.width * zoom,
-                      height: device.size.height * zoom,
+                      center: stage.center(Offset.zero) + pose.pan,
+                      width: device.size.width * pose.zoom,
+                      height: device.size.height * pose.zoom,
                     ),
+                    pose: pose,
+                    travel: journey?.travel(t) ?? 0,
+                    speed: journey == null
+                        ? 0
+                        : (journey.travel(t + 25.ms) -
+                                  journey.travel(t - 25.ms)) /
+                              0.05,
+                    chapters: [for (final c in chapters) n(c['t'])],
+                    lensAt: l.camera.lens == null
+                        ? null
+                        : stage.center(Offset.zero) +
+                              layout.pan +
+                              l.camera.lens!.focus * short,
                   ),
                 );
               }, front: front),
@@ -964,6 +1130,7 @@ class NarratedReel {
           layers: drawn.layers,
           words: drawn.words,
           media: drawn.media.isEmpty ? card.media : drawn.media,
+          art: drawn.art,
         );
       } else {
         endScene = Scene(
@@ -973,7 +1140,11 @@ class NarratedReel {
         );
       }
       scenes.add(endScene);
-      transitions.add(const Transition.fade(length: _endFade));
+      transitions.add(
+        endFlies
+            ? Transition.zoomThrough(length: endOverlap, sound: null)
+            : const Transition.fade(length: _endFade),
+      );
     }
 
     final take = used.timing.audio;
