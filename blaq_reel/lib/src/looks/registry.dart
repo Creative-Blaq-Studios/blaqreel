@@ -5,6 +5,7 @@ library;
 import '../packs/brand.dart';
 import 'clean.dart';
 import 'glass.dart';
+import 'data.dart';
 import 'glow.dart';
 import 'kinetic.dart';
 import 'look.dart';
@@ -25,6 +26,7 @@ const Map<String, LookBuilder> lookRegistry = {
   'story': storyLook,
   'macro': macroLook,
   'neon': neonLook,
+  'data': dataLook,
 };
 
 /// The look [id] for [brand] in [ctx]; an unknown id fails, naming the

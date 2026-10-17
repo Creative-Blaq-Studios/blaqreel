@@ -328,6 +328,22 @@ const lookCatalogue = <LookInfo>[
     ),
     moves: LookMoves(focus: FocusMove.brackets),
   ),
+  LookInfo(
+    id: 'data',
+    name: 'Data Panels',
+    about:
+        'Dashboards float and stack on alternating dark and light grounds; '
+        'parts and figures fly out as callouts on the words.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'linear-gradient(135deg,#111629 0%,#111629 50%,#EEF1F7 50%)',
+      ink: '#16181D',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'lift',
+    ),
+    moves: LookMoves(captions: CaptionMove.plate),
+  ),
 ];
 
 /// The entry for [id], or null when there is no such look.

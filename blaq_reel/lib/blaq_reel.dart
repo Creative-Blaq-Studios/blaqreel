@@ -17,6 +17,7 @@ export 'src/format.dart';
 export 'src/ground.dart';
 export 'src/layer.dart';
 export 'src/looks/clean.dart';
+export 'src/looks/data.dart';
 export 'src/looks/glass.dart';
 export 'src/looks/glow.dart';
 export 'src/looks/kinetic.dart';
