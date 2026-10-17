@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../src/clips/clip.dart';
 import '../src/looks/catalogue.dart';
 import '../src/looks/mix.dart';
 import '../src/hero/clip.dart';
@@ -16,6 +17,7 @@ import '../src/narration/variants.dart';
 import 'ai.dart';
 import 'beats_command.dart';
 import 'claude_run.dart';
+import 'clips.dart';
 import 'editor_page.dart';
 import 'files.dart';
 import 'hero.dart';
@@ -152,6 +154,29 @@ class Studio {
 
   /// The 3D hero clips' endpoints.
   late final HeroStudio _hero = HeroStudio(project);
+
+  /// The device clips' endpoints.
+  late final ClipStudio _clips = ClipStudio(project);
+
+  /// [spec] with its device clips' lengths, so the plan times them: the
+  /// recorded clip's, or before then [clipLength].
+  Map<String, Object?> _clipTimes(Map<String, Object?> spec) {
+    if (!usesClips(spec)) return spec;
+    return resolveClips(
+      spec,
+      clip: (settings) {
+        try {
+          return findClip(
+            root: project.root.path,
+            out: project.out,
+            settings: settings,
+          );
+        } on ClipError {
+          return const DeviceClip('', clipFps, clipLength * clipFps ~/ 1);
+        }
+      },
+    );
+  }
 
   /// [spec] with its hero clips' lengths for [format], so the plan times
   /// them: the rendered clip's, or before then its scene's `length`.
@@ -1105,6 +1130,9 @@ class Studio {
         default:
           if (path.startsWith('/api/hero') && await _hero.handle(req)) {
             // Answered.
+          } else if (path.startsWith('/api/clips') &&
+              await _clips.handle(req)) {
+            // Answered.
           } else if (path.startsWith('/api/n/')) {
             try {
               await _narration(req, path.substring(7), q);
@@ -1400,7 +1428,10 @@ class Studio {
         try {
           // With the music's beats in it, when the spec syncs to them, and
           // the hero clips' lengths.
-          final spec = await specWithBeats(project, _heroTimes(n.spec, format));
+          final spec = await specWithBeats(
+            project,
+            _clipTimes(_heroTimes(n.spec, format)),
+          );
           final plan = planner(spec, t.timing, format: format);
           // Where the take starts on the video's clock: after any intro.
           final lines = (plan['lines'] as List?) ?? const [];
