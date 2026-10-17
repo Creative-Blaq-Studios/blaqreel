@@ -603,6 +603,60 @@ void main() {
       await r.close();
     });
 
+    testWidgets('sets chips orbiting the phone and a part, found on screen', (
+      tester,
+    ) async {
+      // Given a line whose anchors orbit the phone and a row of the draft
+      final spec = {
+        'format': 'wide',
+        'lines': [
+          {
+            'screen': 'draft',
+            'say': 'Cash, cards and [banks], all in [one draft].',
+            'do': {
+              'banks': {
+                'orbit': {
+                  'items': [
+                    'Cash',
+                    {'text': 'Card', 'icon': 'card'},
+                    {'text': 'Bank', 'icon': 'bank'},
+                  ],
+                },
+              },
+              'one draft': {
+                'orbit': {
+                  'items': ['Shop', 'Date'],
+                  'lines': 'solid',
+                  'around': {'type': 'DraftRow', 'text': 'Shop'},
+                  'hold': 1.5,
+                },
+              },
+            },
+          },
+        ],
+      };
+      final reel = _build(spec, Format.wide);
+      final orbits = [
+        for (final l in reel.scenes.first.layers)
+          if (l.builder != null) l,
+      ];
+      // Then each orbit is a layer over the phone
+      expect(orbits, hasLength(2));
+      // And it draws through its whole life, the row found on screen
+      final r = ReelRenderer(tester, reel, host: narratedHost);
+      await r.mount();
+      for (var t = 0.0; t < _sec(reel.length); t += 0.2) {
+        await r.seek(t.s);
+      }
+      final views = tester.widgetList<OrbitView>(
+        find.byType(OrbitView, skipOffstage: false),
+      );
+      final row = views.map((v) => v.orbit).where((o) => o.around != null);
+      expect(row.single.found, isNotNull);
+      expect(row.single.found!.width, greaterThan(300));
+      await r.close();
+    });
+
     test('reads its times from app_reels/voice/<reel>/timing.json', () {
       final dir = Directory.systemTemp.createTempSync('blaq_reel_timing');
       addTearDown(() => dir.deleteSync(recursive: true));

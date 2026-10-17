@@ -22,6 +22,7 @@ import '../media.dart';
 import '../motion.dart';
 import '../moves/cta.dart';
 import '../moves/morph.dart';
+import '../moves/orbit.dart';
 import '../packs/brand.dart';
 import '../packs/glass_layers.dart';
 import '../scene.dart';
@@ -477,6 +478,13 @@ class NarratedReel {
       ),
     ];
     final usedScreens = <ReelScreen>[];
+    // Orbits, drawn over the phone once its screens are in.
+    final orbits = <Layer>[];
+    final chipSize = format.isTall
+        ? 25.0
+        : format.logical.aspectRatio > 1.2
+        ? 26.0
+        : 24.0;
     for (var k = 0; k < screens.length; k++) {
       final sc = screens[k];
       final id = '${sc['screen']}';
@@ -674,6 +682,48 @@ class NarratedReel {
           case 'scroll':
             scroll = scroll.hold(at).to(at + 800.ms, n(a['to'] ?? 0));
             scrolled = true;
+          case 'orbit':
+            final around = a['around'];
+            final orbit = Orbit(
+              items: [
+                for (final i
+                    in (a['items'] as List? ?? const [])
+                        .cast<Map<String, Object?>>())
+                  (text: '${i['text']}', icon: i['icon'] as String?),
+              ],
+              lines: '${a['lines'] ?? 'dashed'}',
+              at: at,
+              until: local(n(a['e'] ?? t + 2)),
+              around: around is Map ? pick(around) : null,
+              point: around is List && around.length >= 2
+                  ? Offset(
+                      (around[0] as num).toDouble(),
+                      (around[1] as num).toDouble(),
+                    )
+                  : null,
+              size: chipSize,
+              reach: format.isTall ? 0.84 : 0.95,
+              accent: look.accent,
+              ink: brand.ink,
+              wire: look.ink,
+              style: TextStyle(
+                fontFamily: brand.text,
+                fontWeight: FontWeight.w600,
+                fontVariations: const [FontVariation('wght', 600)],
+              ),
+            );
+            orbits.add(
+              Layer.timed(
+                (t) => OrbitView(
+                  orbit: orbit,
+                  t: t,
+                  screen: rs.widget,
+                  device: device.size,
+                ),
+                size: device.size,
+                motion: moves.motion(),
+              ),
+            );
         }
       }
       layers.add(
@@ -710,6 +760,7 @@ class NarratedReel {
         ),
       );
     }
+    layers.addAll(orbits);
     // The shape the phone morphs through, over it.
     if (morphs.isNotEmpty) {
       layers.add(

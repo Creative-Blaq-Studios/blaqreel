@@ -182,4 +182,77 @@ void main() {
       },
     );
   });
+
+  group('orbits', () {
+    Orbit orbit({Offset? point, String lines = 'dashed'}) => Orbit(
+      items: const [
+        (text: 'Cash', icon: 'coin'),
+        (text: 'Card', icon: 'card'),
+        (text: 'Bank', icon: null),
+        (text: 'Savings', icon: 'shield'),
+      ],
+      at: 1.s,
+      until: 3.s,
+      lines: lines,
+      point: point,
+    );
+
+    test(
+      'chips come out, orbit and fold back, around the phone or a point',
+      () {
+        for (final o in [
+          orbit(),
+          orbit(point: const Offset(0.5, 0.6), lines: 'solid'),
+          orbit(lines: 'none'),
+        ]) {
+          final hub = OrbitView.hubOf(o, const Size(393, 852));
+          for (var t = 0.8; t < 4.2; t += 0.1) {
+            _paint(OrbitPainter(o, t.s, hub: hub), const Size(393, 852));
+          }
+        }
+        // Nothing before it, chips while it holds, nothing once folded
+        final o = orbit();
+        final hub = OrbitView.hubOf(o, const Size(393, 852));
+        int at(double t) =>
+            _paint(OrbitPainter(o, t.s, hub: hub), const Size(393, 852));
+        expect(at(0.9), lessThan(at(2)));
+        expect(at(4.1), lessThan(at(2)));
+        expect(o.showsAt(4.5.s), isFalse);
+      },
+    );
+
+    test('a part it circles is found only once laid out; until then, none', () {
+      final o = Orbit(
+        items: const [(text: 'A', icon: null)],
+        at: Duration.zero,
+        until: 1.s,
+        around: Pick.text('nothing'),
+      );
+      expect(OrbitView.hubOf(o, const Size(393, 852)), isNull);
+      expect(o.found, isNull);
+    });
+
+    test('every icon draws, and an unknown one draws a dot', () {
+      for (final name in [...orbitIcons, 'nonsense']) {
+        _paint(_Icon(name), const Size(24, 24));
+      }
+    });
+  });
+}
+
+class _Icon extends CustomPainter {
+  final String name;
+
+  _Icon(this.name);
+
+  @override
+  void paint(Canvas canvas, Size size) => OrbitIcon.paint(
+    canvas,
+    name,
+    Offset.zero & size,
+    const Color(0xFF6D5DFC),
+  );
+
+  @override
+  bool shouldRepaint(_Icon old) => false;
 }
