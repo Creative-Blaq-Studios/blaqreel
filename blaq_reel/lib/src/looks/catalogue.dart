@@ -360,6 +360,21 @@ const lookCatalogue = <LookInfo>[
       move: 'sweep',
     ),
   ),
+  LookInfo(
+    id: 'drawn',
+    name: 'Drawn World',
+    about:
+        'The real app standing in an illustrated country: a sun crossing '
+        'the sky, clouds, hills, swaying plants and a signpost naming each '
+        'chapter, in one hand-drawn line. No characters.',
+    suits: ['wide', 'vertical', 'square'],
+    preview: LookPreview(
+      ground: 'linear-gradient(#DDF3E8,#FBF8F1)',
+      ink: '#17181A',
+      accent: '#FFD97A',
+      move: 'drift',
+    ),
+  ),
 ];
 
 /// The entry for [id], or null when there is no such look.

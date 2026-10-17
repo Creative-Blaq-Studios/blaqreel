@@ -20,6 +20,7 @@ export 'src/layer.dart';
 export 'src/looks/bleed.dart';
 export 'src/looks/blocks.dart';
 export 'src/looks/clean.dart';
+export 'src/looks/drawn.dart';
 export 'src/looks/glass.dart';
 export 'src/looks/glow.dart';
 export 'src/looks/kinetic.dart';

@@ -571,4 +571,106 @@ void main() {
       );
     });
   });
+
+  group('Drawn World', () {
+    test('is a light day whose type reads on its sky', () {
+      final look = buildLook('drawn', _brand, LookContext(format: Format.wide));
+      final t = look.tokens;
+      expect(look.light, isTrue);
+      expect(_contrast(t.ink, t.ground.top), greaterThanOrEqualTo(4.5));
+      expect(_contrast(t.ink, t.ground.bottom), greaterThanOrEqualTo(4.5));
+      expect(look.props.behind, isNotNull);
+      expect(look.props.front, isNotNull);
+    });
+
+    Future<List<int>> world(
+      WidgetTester tester,
+      double t, {
+      LookBeats? beats,
+      Format format = Format.wide,
+    }) {
+      final look = buildLook('drawn', _brand, LookContext(format: format));
+      final size = format.logical;
+      final tall = format.isTall;
+      return _painted(
+        tester,
+        look.props.behind!,
+        size,
+        LookFrame(
+          look: look,
+          t: t,
+          strength: 1,
+          phone: Rect.fromCenter(
+            center: tall
+                ? Offset(size.width / 2, size.height * 0.37)
+                : Offset(size.width * 0.67, size.height / 2),
+            width: tall ? 170 : 140,
+            height: tall ? 370 : 300,
+          ),
+          beats: beats ?? _beats(format),
+        ),
+      );
+    }
+
+    testWidgets('draws the same world at the same moment, and a different one '
+        'a moment on', (tester) async {
+      final beats = _beats(Format.wide);
+      final a = await world(tester, beats.steps[1].s + 3);
+      expect(await world(tester, beats.steps[1].s + 3), a);
+      // The sun has moved, the clouds have drifted
+      expect(await world(tester, beats.steps[1].s + 6), isNot(a));
+    });
+
+    testWidgets('pops a star in the sky at each anchor', (tester) async {
+      final beats = _beats(Format.wide);
+      final at = beats.anchors[2] + 0.5;
+      // With the anchors, and with the same reel having none
+      final starred = await world(tester, at);
+      final bare = await world(
+        tester,
+        at,
+        beats: LookBeats(
+          intro: beats.intro,
+          end: beats.end,
+          length: beats.length,
+          payoff: beats.payoff,
+          steps: beats.steps,
+          cuts: beats.cuts,
+          lines: beats.lines,
+        ),
+      );
+      expect(starred, isNot(bare));
+    });
+
+    testWidgets('the signpost flips as the chapter turns', (tester) async {
+      final beats = _beats(Format.wide);
+      final turn = beats.steps[1].s;
+      // Just before, half-way through and after the flip, the board is
+      // different: the old name, folded flat, the new one
+      final before = await world(tester, turn - 0.2);
+      final folding = await world(tester, turn + 0.27);
+      final after = await world(tester, turn + 0.9);
+      expect(folding, isNot(before));
+      expect(folding, isNot(after));
+    });
+
+    testWidgets('has a tall frame too, with the hills under the plate', (
+      tester,
+    ) async {
+      final beats = _beats(Format.vertical);
+      final px = await world(
+        tester,
+        beats.steps[0].s + 2,
+        format: Format.vertical,
+        beats: beats,
+      );
+      // The foot of the frame is hill, drawn solid; the sky above is the
+      // ground's own gradient, left bare
+      final size = Format.vertical.logical;
+      int at(int x, int y) => (y * size.width.round() + x) * 4;
+      final foot = at(20, size.height.round() - 3), sky = at(20, 3);
+      expect(px[foot + 3], 255);
+      expect(px[sky + 3], 0);
+    });
+  });
 }
