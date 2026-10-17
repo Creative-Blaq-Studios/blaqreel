@@ -128,4 +128,51 @@ void main() {
       contains('tpad=stop_mode=clone:stop_duration=3.000'),
     );
   }, skip: skip);
+
+  group('Given a recording with the device\'s own status bar', () {
+    late Directory dir;
+    setUp(() => dir = Directory.systemTemp.createTempSync('blaq_band'));
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    Future<String> frame(String name, String draw) async {
+      final path = '${dir.path}/$name.mp4';
+      final r = await Process.run('ffmpeg', [
+        '-hide_banner',
+        '-y',
+        '-f',
+        'lavfi',
+        '-i',
+        'color=c=0xF3EFE8:s=400x900:r=30:d=0.2,$draw',
+        '-c:v',
+        'libx264',
+        '-pix_fmt',
+        'yuv420p',
+        path,
+      ]);
+      expect(r.exitCode, 0, reason: '${r.stderr}');
+      return path;
+    }
+
+    test('when it is measured, then the band ends between the bar and the '
+        'app', () async {
+      // Given an island at the top (rows 14 to 48) and the app's title at 120
+      final video = await frame(
+        'bar',
+        'drawbox=x=140:y=14:w=120:h=34:color=black:t=fill,'
+            'drawbox=x=24:y=120:w=200:h=40:color=0x1E2B24:t=fill',
+      );
+      final band = await statusBand('ffmpeg', video);
+      expect(band, greaterThan(48));
+      expect(band, lessThan(120));
+    }, skip: _has('ffmpeg') ? false : 'FFmpeg is not installed');
+
+    test('when the screen has no bar, only a header lower down, then nothing '
+        'is masked', () async {
+      final video = await frame(
+        'header',
+        'drawbox=x=24:y=60:w=200:h=40:color=0x1E2B24:t=fill',
+      );
+      expect(await statusBand('ffmpeg', video), 0);
+    }, skip: _has('ffmpeg') ? false : 'FFmpeg is not installed');
+  });
 }

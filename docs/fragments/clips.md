@@ -61,12 +61,16 @@ Add `hold`, record a longer flow, or cut it with `from`/`to`.
   under the fingertip, the spotlights, typed boxes and the moves. A `focus`
   on the same line closes in on the recording.
 - It plays in the screen showing at its anchor.
-- **It covers the status bar.** The recording has its own, set to 9:41 with
-  full battery and signal by `clip record` (see Status bars), so the phone
-  shows one status bar, the device's, while the clip plays. BlaqReel's drawn
-  one comes back when it ends.
-- It fades in and out over 0.16 s, so the drawn screen and the recording
-  cross rather than cut.
+- **It plays under BlaqReel's own status bar.** When a clip is cut, the
+  device's bar (its clock, island or notch, icons) is found at the top of the
+  first frame (`statusBand`: the marks within the top 3%, down to halfway
+  through the plain strip under them) and filled with a stretched sliver of
+  the app's background from just below it. The reel's single drawn bar then
+  sits over the clip as over any screen: one time, and no island on a phone
+  drawn without one. A screen with no bar (marks lower down, or busy all the
+  way up) is left alone.
+- It fades in and out over two frames (66 ms), so the drawn screen and the
+  recording never show through each other.
 - A `tap` on the same anchor still draws the fingertip pressing (the
   simulator does not show touches); with no `"press": true` the drawn
   screen does not react underneath.
@@ -286,9 +290,11 @@ recording at a time.
 
 ## Decisions
 
-- **The clip covers the status bar** rather than sitting under BlaqReel's:
-  a drawn bar over a recording shows two sets of icons where they differ;
-  the device's own, cleaned, is the one that matches what it draws.
+- **The clip sits under BlaqReel's status bar**, with the device's own
+  filled in when it is cut: since narrated reels draw one bar over every
+  screen, a recording that kept its own showed two (and an island the drawn
+  phone does not have). The device's bar is still set clean while recording,
+  so a band that is not found still looks right.
 - **Drawn in the screen** (a new `Layer.clips` list the stage draws after
   the status bar), not as reel media over the frame, so the mask, the
   camera, focus and the fingertip all apply.

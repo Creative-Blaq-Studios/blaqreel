@@ -8,8 +8,8 @@ import '../time.dart';
 ///
 /// It is drawn in the screen itself, so it is masked to the screen's
 /// corners, moves with the phone and the camera, and lies under the
-/// fingertips and spotlights. It covers the status bar too: the recording
-/// has its own (set to 9:41 by `clip record`), so the phone shows one.
+/// fingertips and spotlights, and under the reel's own status bar: the
+/// recording's bar was filled in when it was cut (`statusBand`).
 class ScreenClip {
   /// The folder of frames.
   final String frames;
@@ -38,7 +38,8 @@ class ScreenClip {
   /// What shows round a contained recording.
   final Color backing;
 
-  /// How long it fades in and out over the drawn screen.
+  /// How long it fades in and out over the drawn screen: two frames, so
+  /// the drawn screen and the recording never show through each other.
   final Duration fade;
 
   /// A clip in a screen.
@@ -51,7 +52,7 @@ class ScreenClip {
     this.speed = 1,
     this.fit = BoxFit.cover,
     this.backing = const Color(0xFF000000),
-    this.fade = const Duration(milliseconds: 160),
+    this.fade = const Duration(milliseconds: 66),
   });
 
   /// The frame shown [t] after it started.

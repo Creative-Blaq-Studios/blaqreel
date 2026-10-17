@@ -15,6 +15,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:args/command_runner.dart';
 
@@ -633,13 +634,27 @@ Future<int> cutClip(
   final dir = Directory(frames);
   if (dir.existsSync()) dir.deleteSync(recursive: true);
   dir.createSync(recursive: true);
+  // The device's own status bar (its clock, island or notch, icons) is
+  // filled with the app's background from just under it, so the reel's
+  // drawn bar is the only one: the same time and no island on a phone
+  // drawn without one.
+  final band = await statusBand(ffmpeg, video);
+  final size = "scale=-2:'min($clipFrameHeight,ih)'";
+  final slice = math.max(2, (band * 0.06).round());
   await _run(ffmpeg, [
     '-hide_banner',
     '-y',
     '-i',
     video,
-    '-vf',
-    "scale=-2:'min($clipFrameHeight,ih)'",
+    if (band > 0) ...[
+      '-filter_complex',
+      '[0:v]split[a][b];'
+          '[b]crop=iw:$slice:0:$band,scale=iw:$band,setsar=1[top];'
+          '[a][top]overlay=0:0,$size',
+    ] else ...[
+      '-vf',
+      size,
+    ],
     '-q:v',
     '3',
     '$frames/frame-%04d.jpg',
@@ -649,6 +664,62 @@ Future<int> cutClip(
       .whereType<File>()
       .where((f) => f.path.endsWith('.jpg'))
       .length;
+}
+
+/// How many rows of [video] the device's own status bar takes: from the
+/// top, past the time, the island or notch and the icons, to halfway down
+/// the plain strip under them. Read from the first frame's top seventh; 0
+/// when nothing there looks like a bar (a recording that starts below it,
+/// or a screen dark all the way up).
+Future<int> statusBand(String ffmpeg, String video) async {
+  const w = 160;
+  final r = await Process.run(ffmpeg, [
+    '-hide_banner',
+    '-v',
+    'error',
+    '-i',
+    video,
+    '-frames:v',
+    '1',
+    '-vf',
+    'crop=iw:ih/7:0:0,scale=$w:ih,format=gray',
+    '-f',
+    'rawvideo',
+    '-',
+  ], stdoutEncoding: null);
+  if (r.exitCode != 0) return 0;
+  final bytes = r.stdout as List<int>;
+  final rows = bytes.length ~/ w;
+  if (rows < 8) return 0;
+  // How much of each row stands out from its own middle grey.
+  final busy = [
+    for (var y = 0; y < rows; y++)
+      () {
+        final row = bytes.sublist(y * w, y * w + w)..sort();
+        final mid = row[w ~/ 2];
+        return row.where((v) => (v - mid).abs() > 24).length / w;
+      }(),
+  ];
+  bool quiet(int y) => busy[y] < 0.01;
+  // The bar's marks start right at the top (within 3% of the frame, a
+  // fifth of the rows read), so a header lower down is never taken for one…
+  final start = [
+    for (var y = 0; y < rows * 0.21; y++) y,
+  ].firstWhere((y) => !quiet(y), orElse: () => -1);
+  if (start < 0) return 0;
+  // …and end where four quiet rows follow.
+  var end = start;
+  while (end < rows - 4 &&
+      !(quiet(end) && quiet(end + 1) && quiet(end + 2) && quiet(end + 3))) {
+    end++;
+  }
+  if (end >= rows - 4) return 0;
+  // The app starts after the quiet strip, or below the seventh read.
+  var next = end;
+  while (next < rows && quiet(next)) {
+    next++;
+  }
+  return (end + (next - end) / 2).round();
 }
 
 /// What a recording left.
