@@ -208,6 +208,16 @@ pick the five up automatically. The one test that used a look not yet built
 
 ## Open
 
+- **A real press (`"press": true`) lands on the wrong screen in the push
+  looks.** Seen while testing the one-take looks: with three screens that log
+  their taps, a press made on the first and second screens of a Clean Studio
+  reel reaches the *last* screen both times, because every screen stays in
+  the tree at the same place, invisible but hit-testable, and the last drawn
+  is hit first. The flying looks are not affected (the screens are at
+  different depths and the camera has them out of the way; a test covers it).
+  Not changed here; an `IgnorePointer` on a layer that is not showing would
+  mend it.
+
 - A `go`'s own `via: "fly"` waits for Moves B to be merged (the transition
   enum is shared, so it should only need the name).
 - The preview thumbnails' `move` for these looks reuses the studio's six
