@@ -94,8 +94,8 @@ Synth clickTrack(double bpm, double seconds, {double start = 0.3}) {
 }
 
 /// A kick on every beat of [bpm]; with [accent] the first beat of every bar
-/// louder and lower; with [hats] hi-hats between the beats; with [snare] a
-/// snare on the second and fourth.
+/// of [perBar] louder and lower; with [hats] hi-hats between the beats; with
+/// [snare] a snare on the second and fourth.
 Synth kitTrack(
   double bpm,
   double seconds, {
@@ -103,6 +103,7 @@ Synth kitTrack(
   bool accent = false,
   bool hats = false,
   bool snare = false,
+  int perBar = 4,
 }) {
   final x = silence(seconds);
   final beats = <double>[], bars = <double>[];
@@ -110,7 +111,7 @@ Synth kitTrack(
   final period = 60 / bpm;
   var i = 0;
   for (var t = start; t < seconds - 0.1; t += period, i++) {
-    final down = i % 4 == 0;
+    final down = i % perBar == 0;
     if (down) bars.add(t);
     addKick(
       x,

@@ -142,10 +142,19 @@ BeatGrid loadBeatsSync(
   }
   log?.call('Listening to $name…');
   final samples = (decode ?? (t) => decodeTrack(t, ffmpeg: ffmpeg))(track);
-  final grid = analyzeBeats(samples).forFile(name, hash);
+  // As the cache will give it back, to the millisecond: the first render and
+  // the hundredth see the same beats.
+  final grid = BeatGrid.fromJson(
+    analyzeBeats(samples).forFile(name, hash).toJson(),
+  );
   try {
     cache.parent.createSync(recursive: true);
-    cache.writeAsStringSync(_pretty(grid.toJson()));
+    // Written whole, then put in place: a render and the studio listening to
+    // the same track at once never read half a file.
+    final part = File(
+      '${cache.path}.${DateTime.now().microsecondsSinceEpoch}.part',
+    )..writeAsStringSync(_pretty(grid.toJson()));
+    part.renameSync(cache.path);
   } on FileSystemException {
     // Nowhere to keep it: it is heard again next time.
   }

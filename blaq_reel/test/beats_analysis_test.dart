@@ -217,6 +217,21 @@ void main() {
       }
     });
 
+    test('when the accent comes every third beat, then the bars are in '
+        'three', () {
+      // Given a waltz: a louder, lower kick on one in three
+      final track = kitTrack(108, 40, accent: true, perBar: 3);
+      // When analysed
+      final grid = analyzeBeats(track.samples);
+      // Then the bars are three beats long and start on the accents
+      expect(grid.beatsPerBar, 3);
+      expect(grid.barsTrusted, isTrue);
+      for (final d in grid.downbeats) {
+        expect(track.bars.any((b) => (b - d).abs() < 0.03), isTrue);
+      }
+      expect(grid.downbeats.length, greaterThan(track.bars.length - 3));
+    });
+
     test('when every beat is the same, then it says bar starts are a '
         'guess', () {
       // Given an even kick
