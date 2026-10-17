@@ -1,41 +1,58 @@
 ---
 name: blaq-reel
-description: Use when someone wants a promo video, reel, Short, launch film, ad or product walkthrough made from a Flutter app's real screens (social, YouTube, website — not App Store previews). Sets BlaqReel up in the app if needed, then guides the person step by step — the brief, which screens and parts to feature, the ground, the intro and end card, the length and sound, optional AI-generated media — writing the reel as a spec the BlaqReel studio can open, checking it with stills, and rendering MP4s in every format. Also for editing an existing reel, cleaning up renders, or answering how BlaqReel works.
+description: Use when someone wants a promo video, reel, Short, launch film, ad, narrated walkthrough, tutorial or explainer made from a Flutter app's real screens (social, YouTube, website — not App Store previews). Sets BlaqReel up in the app if needed, then guides the person step by step. For a promo — the brief, the screens and parts, the ground, the intro and end card, length and sound. For a narrated reel — how it will be voiced (a generated voice, their own recording, or silent), the script with actions on its words, the look, voicing and aligning, captions, chapters, a poster and a loop. Writes the reel as a spec the BlaqReel studio can open, checks it with stills, and renders MP4s in every format. Also for editing an existing reel, translating one, cleaning up renders, or answering how BlaqReel works.
 ---
 
-# BlaqReel: promo videos from a Flutter app's real screens
+# BlaqReel: videos from a Flutter app's real screens
 
-BlaqReel draws an app's real widgets in 3D inside `flutter test`, one frame
-at a time on a fixed clock, and encodes them with FFmpeg. A reel lives in
-the app's `app_reels/` folder; nothing ships in the app and the app's own
-code (`lib/`) is never changed.
+BlaqReel draws an app's real widgets inside `flutter test`, one frame at a
+time on a fixed clock, and encodes them with FFmpeg. A reel lives in the
+app's `app_reels/` folder; nothing ships in the app and the app's own code
+(`lib/`) is never changed.
 
 This file is for any AI agent (Claude Code, Codex, Cursor, or another) that
 can read files, write files and run shell commands in the app's folder.
-`reference.md`, beside this file, has the spec format, the Dart API and
-every command. Read it before writing a reel.
+`reference.md`, beside this file, has the spec formats, every command, the
+looks and the Dart API. Read it before writing a reel.
 
 ## How you work
 
 - **The person decides; you do the work.** Ask about what only they can
-  know (what the video is for, what it should say, how it should feel).
-  Infer the rest from the app and say what you assumed.
+  know (what the video is for, what it should say, how it should sound and
+  feel). Infer the rest from the app and say what you assumed.
 - **One decision at a time.** End each step with a clear question and stop.
   Don't stack decisions, and don't choose for them unless they say "you
-  pick". Say which step you are on ("Step 3 of 6: the ground").
+  pick". Say which step you are on ("Step N3 of 7: the look").
 - **Look before you show.** Render stills and look at them yourself before
   asking the person to look. Fix what reads badly first.
-- **Write the reel as a spec,** `app_reels/specs/<name>.json`. A spec is the
-  same file the studio's builder writes, so the person can open your reel
-  in the studio later and fine-tune it by hand (`dart run blaq_reel studio`,
-  then Build). Write Dart (`app_reels/cuts/`) only for what specs can't do
-  yet, and say so.
+- **Write the reel as a spec,** `app_reels/specs/<name>.json`, the file the
+  studio opens, so the person can fine-tune it later by hand
+  (`dart run blaq_reel studio`). Write Dart (`app_reels/cuts/`) only for
+  what specs can't do yet, and say so.
 - **Never touch `lib/`.** Everything goes in `app_reels/`.
-- **Only true claims.** Words on screen come from what the app really does:
-  `app_reels/copy.md`, its store listing, its screens. No invented numbers,
-  testimonials or awards.
+- **Only true claims.** Words on screen and in the voice come from what the
+  app really does: `app_reels/copy.md`, its store listing, its screens. No
+  invented numbers, testimonials or awards.
 
 Commands run from the app's folder as `dart run blaq_reel <command>`.
+
+## Rules that are never bent
+
+- **Pure product.** Reels show the app: its screens, type, shapes and
+  light. No people, presenters, faces, hands or characters, in generated
+  media or anywhere else.
+- **API keys come from the environment only.** Never write a key into a
+  spec, reel.yaml, a script, a `.env` or a commit, and never print one. If a
+  hosted voice needs a key, ask the person to export it in their shell.
+- **Apple `say` voices are for drafts only.** Apple's licence for its
+  system voices is personal and non-commercial. Never deliver a final
+  voiced with `say`; say so whenever you use it.
+- **OpenAI voices must be disclosed.** OpenAI's usage policies require
+  telling viewers the voice is AI-generated. If the final uses OpenAI, tell
+  the person to say so in the video's description or on its end card
+  (`end.line` or the description they post).
+- **ElevenLabs' free plan is not for commercial use.** Say so if they pick
+  it.
 
 ## Step 0: is BlaqReel set up?
 
@@ -53,9 +70,25 @@ Check, in order, and fix what's missing (see `reference.md` → Setting up):
    `blaqReelMain(kit: kit, ...)`. `init` does not write this file: write it.
 5. `app_reels/copy.md` says what the app does, in its own words.
 
-Prove it works with one still of one screen before going on.
+Prove it works with one still of one screen before going on. For a voiced
+narrated reel, `doctor`'s "Narration (optional)" section must also show
+whisper.cpp, its models and (for Kokoro) the Kokoro voice: if not, run
+`dart run blaq_reel voice setup` and ask before `brew install whisper-cpp`.
 
-## Step 1: the brief
+## Step 1: what kind of video
+
+Ask what the video is for, then recommend one kind:
+
+| Choose | When |
+| --- | --- |
+| **A promo** (a style pack) | a short ad, a launch, a feed post: the feeling of the app, a word or a line per beat, music. 10–60 s |
+| **A narrated reel** | showing how something is done (a walkthrough, a tutorial), or explaining one idea (an explainer): a spoken script, each tap and screen landing on its word, captions. Length set by the script |
+
+Then follow **Making a promo** or **Making a narrated reel** below.
+
+## Making a promo
+
+### Step P1: the brief
 
 Ask, in one short message, only what you can't find out yourself:
 
@@ -73,7 +106,7 @@ Ask, in one short message, only what you can't find out yourself:
   below). Ask whether they'd like any; otherwise ask whether they have
   pictures or clips of their own to use.
 
-## Step 2: the screens and what each beat features
+### Step P2: the screens and what each beat features
 
 Draft the spec: one beat per feature, each on a screen from the kit (its id
 in `kit.dart`). Then run `dart run blaq_reel map <reel>`: it draws every
@@ -94,7 +127,7 @@ the app formats it, so "5000" in a money field shows R5,000.00. A beat can
 also be one piece of the app on its own (a button and its loading state) if
 the kit offers it as a component.
 
-## Step 3: the ground and the media
+### Step P3: the ground and the media
 
 Run `dart run blaq_reel looks <reel> --at <a telling second>`: the same
 moment on every ground, side by side. Recommend one with a reason; let them
@@ -105,16 +138,17 @@ or theirs). Any beat can have its own.
 If they want generated media, make it now (below), put it in
 `app_reels/media/`, wire it into the spec, and show stills with it in.
 
-## Step 4: the words, the intro and the end card
+### Step P4: the words, the intro and the end card
 
 Write each beat's words (Glass Layers: one or two words ending in a full
 stop, a verb the person does: "Share.", "Add it."). Offer an intro: up to
 three short hook lines before the logo, a question or a feeling the viewer
 recognises ("Who paid for {groceries}?"; braces take the accent colour), or
 just the logo. Write the end card's closing line. The app's logos play their
-own animation.
+own animation. If they have a music track, offer `"beatSync": true` so the
+scene changes land on its beats.
 
-## Step 5: check it
+### Step P5: check it
 
 Run `dart run blaq_reel storyboard <reel>`: a frame per scene with its
 timing, words and sounds, and a notes box under each. Before showing it,
@@ -123,16 +157,153 @@ and fix: words over busy screens, lifted cards out of place or covered,
 something cut off, a part showing twice, text that doesn't fit. Then ask
 the person for changes and repeat until they say it reads right.
 
-## Step 6: render and hand over
+### Step P6: render and hand over
 
-`dart run blaq_reel render <reel> --format all` (or the formats they need).
-It prints where each video went with a link; add `--reveal` to show it in
-Finder. Check each file (`ffprobe`: size, duration, an audio stream unless
-silent) and look at one frame a second as a grid
-(`ffmpeg -i <video> -vf fps=1,scale=240:-1,tile=10x3 grid.png`). Tell the
-person exactly where the videos are, what is a placeholder (the
-synthesized music pad, macOS voice-over), and that they can open the reel in
-the studio to adjust anything by hand.
+Go to **Rendering and handing over** below.
+
+## Making a narrated reel
+
+### Step N1: how it will be voiced (ask this first)
+
+Ask which of three ways they want, in one message:
+
+1. **A generated voice.** BlaqReel voices the script and times every word.
+   Recommend **Kokoro**: free, runs on their machine, fine to publish
+   (Apache-2.0). Hosted options: **OpenAI** (needs `OPENAI_API_KEY`; must
+   be disclosed to viewers as AI), **Azure AI Speech** (`AZURE_SPEECH_KEY`
+   and `AZURE_SPEECH_REGION`), **ElevenLabs** (`ELEVENLABS_API_KEY`; the
+   free plan is not for commercial use). Apple's `say` voices only for a
+   quick draft.
+2. **Script only.** They record it themselves, or use their own voice tool.
+   You write the voice script with target times; BlaqReel listens to their
+   recording later and aligns the script to it.
+3. **A silent click-through,** paced for reading, captions on screen.
+
+Also ask where it will be posted (the format: `wide` for YouTube and
+websites, `vertical` for Shorts and Reels), how long (30–60 s is typical),
+and, for a walkthrough, the one task it shows; for an explainer, the one
+idea. Write their choice into the spec: `voice.provider` (`kokoro`,
+`openai`, `azure`, `elevenlabs`), `voice.audio` for a recording, or
+`"timing": "read"` for silent.
+
+### Step N2: the script
+
+Draft it with BlaqReel's drafter, which uses the person's own Claude Code
+and checks the draft against the app:
+
+```bash
+dart run blaq_reel draft add-expense "How to add an expense in ten seconds, for new users" \
+  --length 40 --arc walkthrough --format wide
+```
+
+It prints the voice script and any problems left (`Line 3: …`). If the
+drafter is not available (no Claude Code), write the lines by hand
+(`reference.md` → Narrated reels). Either way, read it and fix it:
+
+- **One idea a line**, at most about 22 words; a hook first, a short end
+  line on the screen `end` whose last words carry `"go": "end"`.
+- **Write `say` for the ear:** no digits or symbols ("eight forty-two");
+  typed text is as the app shows it (`"R842"`).
+- **Brackets mark anchors**; every `do` key is a bracketed phrase of that
+  line, letter for letter. A `chapter` on each line that starts a step.
+- **Say only what the screens show**, in the order it happens; "saved" only
+  after the line where it is saved.
+
+Show the person the script as it will be heard (`dart run blaq_reel script
+<reel>` writes `app_reels/voice/<reel>/voice-script.txt`) and ask for
+changes.
+
+### Step N3: check every anchor's target
+
+For each action, the target must exist on the screen showing at that word:
+
+- Run `dart run blaq_reel map <reel>` (or open the studio) to see each
+  screen's parts with their type and text. A part target copies them
+  (`{"type": "SaveButton"}`, `{"type": "AppBtn", "text": "Save"}`).
+- Where there is nothing to name, use a point `[x, y]` or a box `[l, t, w,
+  h]` in fractions of the screen, on what it points at.
+- Every `screen` and `go` is a kit screen id or `end`. A line starts on the
+  screen the one before left on.
+- Render a still at each action's moment and look: is the fingertip on the
+  button, the focus round the part, the typed text in its box?
+
+### Step N4: the look
+
+Recommend a look for the brief and the frame, with a reason, and show it:
+
+```bash
+dart run blaq_reel looks --narrated                    # the 24, one line each
+dart run blaq_reel stills <reel> -f wide --at 4,9      # with "look" set in the spec
+```
+
+Good first picks: `clean` (calm, the default), `spot` (a how-to: tooltips
+name each tap), `steps` (numbered steps), `saas` (a desktop-feeling
+product), `glass` or `violet` (polished), `type` or `wall` (an explainer
+carried by its words), `drawn` (friendly). Offer **mixing** when it helps:
+a look per chapter (`"chapters": {"payoff": {"look": "glass"}}`), a look per
+format, or one slot borrowed (`"borrow": {"camera": "macro"}`). The full
+list and rules are in `reference.md` → Looks.
+
+### Step N5: voice it and align it, then look
+
+- **A generated voice:** `dart run blaq_reel voice <reel>` (with
+  `--provider` and `--voice` if not the spec's). Read the log's "N of M
+  words matched"; if low, add misheard names to `voice.names` and voice
+  again. `--line N` voices one line again.
+- **Script only:** give the person `app_reels/voice/<reel>/voice-script.txt`
+  (or `tts.txt` for a voice tool). When they bring the recording:
+  `dart run blaq_reel align <reel> --audio <their file>`.
+- **Silent:** nothing to voice; the reel paces itself.
+
+Then render stills and **look at them yourself** before showing anyone:
+
+```bash
+dart run blaq_reel stills <reel> -f wide --at 2,6,11,17
+```
+
+Check that each tap, focus and screen change lands on its word (compare
+the times in `app_reels/voice/<reel>/timing.json`), the spoken line reads,
+nothing covers what is being named, and the end card is whole. Fix and
+repeat. A quick moving check: `dart run blaq_reel render <reel> --quick`.
+
+### Step N6: extras, only if wanted
+
+Offer, one at a time and only where they fit: an end card button
+(`"end": {"cta": "Get the app"}`) and the fold into the logo
+(`"morph": true`); a figure counting up (`count`), a pill (`pill`), a
+tooltip (`tip`), chips orbiting (`orbit`), a product diagram (`diagram`);
+music synced to its beats (`"beats": true`); other languages (`dart run
+blaq_reel translate <reel> --to fr,pt`) and alternative openings (`hooks`);
+a 3D hero clip (needs Chrome) or a device clip of the real app (needs
+Maestro and a simulator). `reference.md` has each.
+
+### Step N7: render and hand over
+
+Go to **Rendering and handing over**. For a narrated reel, also offer:
+
+- a **poster image** moment and title (`"thumbnail": {"line": 3, "title":
+  "…"}`);
+- a **loop** for a website or a README (`--loop 4.2-10.6`);
+- **chapters** for YouTube (each line with a `chapter`; YouTube needs three,
+  each at least 10 s, and the render says when it won't show them).
+
+## Rendering and handing over
+
+```bash
+dart run blaq_reel render <reel> --format all          # or the formats they need
+dart run blaq_reel render <reel> -f wide --loop 4.2-10.6 --loudness social
+```
+
+`render` prints each video and what it wrote beside it: captions (`.srt`,
+`.vtt`), chapters, the poster image (`.jpg`) and any loop. Add `--4k` for
+2160p, `--reveal` to show it in Finder. Check each file (`ffprobe`: size,
+duration, an audio stream unless silent) and look at one frame a second as
+a grid (`ffmpeg -i <video> -vf fps=1,scale=240:-1,tile=10x3 grid.png`).
+
+Tell the person exactly where the videos are, what is a placeholder (the
+synthesized music pad, a `say` draft voice), any licence duty (OpenAI:
+disclose the AI voice), and that they can open the reel in the studio
+(`dart run blaq_reel studio`) to adjust anything by hand.
 
 When renders pile up: `dart run blaq_reel clean` (add `--finals` to remove
 older videos too; `--dry-run` first to see what would go).
@@ -144,50 +315,28 @@ tool, a video tool, an API you have been given). Ask first; never generate
 without a yes. If you can't generate, offer to use pictures or clips the
 person provides instead.
 
-**What helps a reel:**
-
 | Media | Make it | Use it |
 | --- | --- | --- |
-| A background | The frame's shape (1080×1920 for vertical, 1920×1080 wide), calm, no text, soft detail, the brand's colours, a quiet middle where the phone sits | `"ground": {"image": "app_reels/media/bg.png", "dim": 0.2}` on the reel or a beat |
-| A hand for taps | A transparent PNG of a hand pointing one finger, about 800 px wide; note where the fingertip is as fractions of the picture | `"hand": {"image": "app_reels/media/hand.png", "tip": [0.32, 0.04], "width": 200}` |
-| Stickers, shapes, textures | Transparent PNGs, simple, in the brand's colours | a beat's `"media"`, with a box, timing and a move |
+| A background | The frame's shape (1080×1920 vertical, 1920×1080 wide), calm, no text, soft detail, the brand's colours, a quiet middle where the phone sits | `"ground": {"image": "app_reels/media/bg.png", "dim": 0.2}` |
+| Stickers, shapes, textures | Transparent PNGs, simple, in the brand's colours | `"media"`, with a box, timing and a move |
 | A short clip (waves, light, particles) | A few seconds, loopable, no text | `dart run blaq_reel media frames clip.mp4 --name waves`, then `"media": [{"frames": "app_reels/media/waves", "fps": 30, "behind": true}]` |
 
-**How to animate it:** pictures in a beat's or the reel's `"media"` take a
-`box` (left, top, width, height in percent of the frame), `at` and `until`
-(seconds), `behind` (behind the screens), and a `move`: `float`, `rise`,
-`drift`, `zoom`, `spin` or `pop`. A ground picture breathes slowly on its
-own. Use motion sparingly: one moving thing at a time reads better.
+Pictures in `"media"` take a `box` (left, top, width, height in percent of
+the frame), `at` and `until` (seconds), `behind`, and a `move`: `float`,
+`rise`, `drift`, `zoom`, `spin` or `pop`. One moving thing at a time reads
+better.
 
-**Free media instead.** If no model is available, or the person prefers
-real photos, search Openverse (`https://api.openverse.org/v1/images/?q=...&license=cc0,pdm`,
-no key needed) for CC0 or public-domain pictures. Open each one and look
-for watermarks or signatures before using it: a "public domain" label can
-be wrong, and a `©` in the corner means don't. Keep a note of each
-picture's source in `app_reels/media/CREDITS.md`.
+**Free media instead.** Search Openverse
+(`https://api.openverse.org/v1/images/?q=...&license=cc0,pdm`, no key) for
+CC0 or public-domain pictures. Open each one and look for watermarks or
+signatures before using it. Note each source in
+`app_reels/media/CREDITS.md`.
 
-**Cutting out a hand (or any subject).** `dart run blaq_reel media cutout
-photo.jpg --name hand --region "x,y x,y …" --fade rb --tip left --credit
-"…"`: on macOS it uses Vision (no downloads), elsewhere `rembg`. `--region`
-keeps only the hand you want (a polygon in fractions of the photo: look at
-the photo and trace around that hand, leaving out any other); the inside is
-made solid; `--fade` softens the edges where the photo cuts the wrist off;
-`--drop-dark` removes a phone's dark frame; `--tip` prints the fingertip
-for `"hand"`. Look at the result before using it.
-Make the hand large enough (`"width"` around 350–450 on a vertical reel)
-that its cut wrist sits past the phone's edge, as a real hand reaching in.
-
-**Use a real image or video model.** If your environment has no generation
-tool (or it fails), say so and offer to use the person's own pictures; don't
-draw pictures with code and pass them off as generated, as they read as
-crude next to real screens. After making a hand, find its fingertip by
-looking at the picture (fractions from the top-left), not from memory: a
-wrong `tip` puts the hand's wrist on the button.
-
-**Rules:** no text inside generated pictures (the reel sets its own words);
-no real people's faces or other companies' logos; keep the app's screens
-the hero. Save everything in `app_reels/media/` so it is versioned with the
-reel. Look at stills with the media in before showing the person.
+**Rules:** use a real image or video model, never pictures drawn with code
+passed off as generated; no text inside generated pictures; no people,
+faces, hands or characters, and no other companies' logos; keep the app's
+screens the hero. Save everything in `app_reels/media/`. Look at stills
+with the media in before showing the person.
 
 ## What goes wrong
 
@@ -197,13 +346,23 @@ reel. Look at stills with the media in before showing the person.
   screens on `Material(type: MaterialType.transparency)`.
 - **Every letter is a box.** The host isn't loading the app's fonts.
 - **A part shows twice.** It sits inside another lifted part; lift one.
-- **Words over a busy screen.** Move the words onto the ground, give them a
-  plate, or put them behind the phone.
+- **Words over a busy screen.** Move the words, give them a plate, or (in a
+  narrated reel) choose a look whose line sits on a plate.
 - **A render hangs with no error.** Something in a scene waits on real I/O
   inside the test's clock: wrap it in `tester.runAsync`.
 - **A screen throws or draws blank.** It needs a provider, theme or demo
   data the host's wrap doesn't give it. The full error is in
   `app_reels/out/last.log`.
-- **Taps that navigate.** A real press runs the app's code; anything routed
-  through a router the host doesn't have will throw. Show navigation as
-  separate beats.
+- **Taps that navigate.** A real press (`"press": true`) runs the app's
+  code; a router the host doesn't have will throw. Show navigation with
+  `go` instead.
+- **A tap lands early or late.** The take was misheard: compare `heard`
+  with the script in `timing.json`, add names to `voice.names`, voice again.
+  If the words changed since voicing, the reel runs on an estimate until
+  voiced again.
+- **"Kokoro is not set up" / "Listening needs whisper.cpp".** `voice setup`;
+  `brew install whisper-cpp`.
+- **"… is not set".** A hosted voice's key is missing from the environment:
+  ask the person to export it; never write it anywhere.
+- **"The hero clip … cannot play" / "The device clip … cannot play".** Run
+  the command the message names.

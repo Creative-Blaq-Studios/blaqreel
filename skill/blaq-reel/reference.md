@@ -4,11 +4,16 @@ Everything an agent needs to write and render a reel. Paths are relative
 to the app's folder; commands run there as `dart run blaq_reel <command>`.
 
 - [Setting up](#setting-up)
-- [The spec](#the-spec): a reel as data, `app_reels/specs/<name>.json`
+- [The spec](#the-spec): a promo as data, `app_reels/specs/<name>.json`
+- [Narrated reels](#narrated-reels): `lines`, anchors, actions, voices, looks
 - [Media](#media)
 - [The command line](#the-command-line)
 - [Output](#output)
 - [Reels in Dart](#reels-in-dart)
+
+The full reference for narrated reels, with every key and the plan they
+make, is `docs/narration.md` in the BlaqReel repository (two folders up
+from this file in a clone); the looks are in `docs/looks.md`.
 
 ## Setting up
 
@@ -77,6 +82,17 @@ void main() {
 Every spec in `app_reels/specs/` is then a reel, by its file name. Names
 starting with `_` are the studio's scratch files.
 
+For narrated reels, once per machine: `dart run blaq_reel voice setup`
+(Kokoro and the listening models in `~/.blaqreel`; Python 3.10 to 3.13) and
+`brew install whisper-cpp` (or a built `whisper-cli` in `~/.blaqreel/bin`).
+`doctor` shows them under "Narration (optional)". Hosted voices read
+`OPENAI_API_KEY`, `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION`, or
+`ELEVENLABS_API_KEY` from the environment only. Hero clips need Chrome;
+device clips need Maestro and an iOS simulator or a running Android
+emulator. An app that should render in other languages gives its host
+`locale: reelLocale` (or follows the device) and its own
+`localizationsDelegates` and `supportedLocales`.
+
 ## The spec
 
 ```json
@@ -109,8 +125,11 @@ starting with `_` are the studio's scratch files.
 | `length` | seconds the video runs; the beats speed up or slow down to fit, the intro and end card keep their own |
 | `pace` | how fast the beats play, when no `length` |
 | `sound` | `all` (music and effects), `effects`, `silent` (no audio track) |
-| `music` | `none`, or a path |
-| `open` | the [intro](#the-intro-and-the-end-card), a logo's name, or `false` |
+| `music` | `none`, a path, or `{"file", "offset"}` (`offset` in seconds or `"auto"`) |
+| `beatSync` | `true`, or `{"snap": "beat"\|"bar", "within": 0.15, "at": "start"\|"middle"\|"end"}`: scene changes move onto the music's beats; the reel keeps its length |
+| `thumbnail` | the poster image's moment: seconds, `{"at", "title"}`, or `false` |
+| `loop` | `{"from", "to"}`: a silent loop made with every render |
+| `open` | the [intro](#the-intro-and-the-end-card), a logo's name, `{"hero": "<scene>"}`, or `false` |
 | `end` | the [end card](#the-intro-and-the-end-card) |
 | `media` | [pictures and clips](#media) over the whole reel, on its clock as made |
 | `hand` | a [hand](#media) for every tap |
@@ -193,6 +212,189 @@ dark words.
 
 A picture: `{"image": "app_reels/media/bg.png", "dim": 0.2, "light": false}`.
 
+## Narrated reels
+
+A spec with `lines` is narrated. The script is the timeline: each line
+names its screen, words in `[brackets]` are anchors, and `do` says what
+happens on each. Every action fires 0.08 s before its anchor's first word.
+
+```json
+{
+  "format": "wide",
+  "look": "clean",
+  "voice": {"provider": "kokoro", "voice": "af_heart", "pace": 150,
+            "tone": "warm, unhurried", "names": ["Khumio"]},
+  "lines": [
+    {"screen": "home", "say": "Paid for the groceries again? Don't type it in.",
+     "hold": 0.3, "chapter": "Say it"},
+    {"screen": "home", "say": "Tap the [mic],",
+     "do": {"mic": {"tap": [0.645, 0.954], "go": "say-it"}}},
+    {"screen": "say-it", "say": "and just say it: [Fynbos Market, eight forty-two.]",
+     "do": {"Fynbos Market, eight forty-two.": {
+       "type": {"text": "Fynbos Market R842", "into": [0.05, 0.2, 0.9, 0.08]}}}},
+    {"screen": "say-it", "say": "Each one becomes [its own record].", "chapter": "Check it",
+     "do": {"its own record": {"focus": [0.037, 0.297, 0.923, 0.267], "style": "brackets"}}},
+    {"screen": "end", "say": "Khumio. [Spend, say it, done.]",
+     "do": {"Spend, say it, done.": {"go": "end"}}}
+  ],
+  "end": {"logo": "wordmark", "line": "Spend, say it, done.", "cta": "Get Khumio", "morph": true}
+}
+```
+
+### The reel
+
+| Key | |
+| --- | --- |
+| `lines` | the script (below) |
+| `timing` | `voice` (default), `audio` (a recording, `voice.audio`), `read` (silent, paced for reading) |
+| `voice` | `provider` (`kokoro` default, `openai`, `azure`, `elevenlabs`, `say` drafts only, `file`), `voice`, `model` (OpenAI: `gpt-4o-mini-tts`, `tts-1-hd`, `tts-1`), `speed`, `pace` (words a minute, 150), `tone`, `names` (names and brands the listener must spell right), `audio` |
+| `arc` | `walkthrough`, `tutorial`, `explainer`, `feature`, `launch` |
+| `look`, `borrow`, `formats`, `chapters` | the [look](#looks) and how it mixes |
+| `reveal` | how every line's words arrive: `spoken`, `type`, `mask`, `swap` |
+| `hand` | `"cursor"` for a desktop pointer instead of the fingertip |
+| `focusStyle` | `ring`, `brackets`, `spot` |
+| `tips` | `true`/`false`: a tooltip on every tap |
+| `open` | an intro before the voice (as a promo's), or `{"hero": "<scene>"}` |
+| `end` | `logo`, `line`, `url`, `look`, `borrow`, `morph` (fold the phone into the logo), `cta` (text, or `{"text", "url"}`: a button that rises and is pressed) |
+| `thumbnail` | the poster: seconds, `{"line": 3}` (from 1), `{"at", "title"}`, `{"title"}`, `false` |
+| `loop` | `{"from", "to"}` |
+| `beats` | `true`, or `{"snap": "beat"\|"bar", "within": 0.12}`: screen and look changes and the end card snap to the music's beats (never a word or a tap) |
+| `music` | a path, `"none"`, or `{"file", "offset": seconds or "auto", "endOnBeat": true}` |
+| `language`, `hooks` | the reel's own language; [alternative openings](#languages-and-hooks) |
+| `format`, `ground`, `sound`, `media`, `fps`, `motionBlur` | as for a promo |
+
+`length` and `pace` are not read: the voice sets the length.
+
+### A line
+
+| Key | |
+| --- | --- |
+| `screen` | a kit screen id, or `end`; a line starts on the screen the one before left on |
+| `say` | what is said. No digits or symbols: numbers and money are words ("eight forty-two") |
+| `do` | `{anchor: {action: target, …}}`; each key a bracketed phrase of `say`, letter for letter |
+| `hold` | seconds of silence after it (0–3) |
+| `chapter` | a step starts here: the step label, a YouTube chapter |
+| `look`, `borrow`, `reveal` | this line's look (held to the next chapter), borrowed slots, how its words arrive |
+
+### Actions
+
+Targets: a part (`{"type", "text", "nth"}`, as the map or catalogue lists
+it), or in fractions of the screen a point `[x, y]` or a box `[l, t, w, h]`.
+
+| Action | Target | |
+| --- | --- | --- |
+| `tap` | part or point; `"press": true` presses the real button | fingertip (or cursor) presses and ripples |
+| `type` | `"text"`, `{"text", "into": part}` (the real field, key by key), `{"text", "into": box}` (drawn over the screen as said). Typed as the app writes it (`R842`) | |
+| `focus` | part or box; `"style": "ring"\|"brackets"\|"spot"` beside it or inside | camera closes in ×1.55, the rest dimmed; held to the next focus, the line's end + 0.7 s, or the next screen |
+| `lift` | part or box | rises toward the camera; held to the line's end + 1 s |
+| `go` | screen id or `end`; `"via": "push"\|"morph"\|"zoomThrough"\|"cut"\|"fly"` | the next screen (0.34 s after a tap on the same anchor) |
+| `scroll` | offset, or `{"to"}` | the screen's first list scrolls |
+| `count` | `{"to", "from", "box" or "part", "prefix", "suffix", "decimals", "group", "point", "bg", "color", "hold"}` | the figure counts up over the anchor; no currency assumed |
+| `pill` | `"Saved"`, or `{"text", "at", "tick", "glow", "place": "above"\|"below"\|"left"\|"right"\|"center", "hold"}` | a pill pops beside its target |
+| `tip` | `true` (the anchor's words), `"text"`, `{"text", "at", "place": "above"\|"below"\|"auto", "hold"}`, `false` | a tooltip names a control |
+| `orbit` | `["Cash", "Card"]`, or `{"items": [text or {"text", "icon"}], "lines": true\|"solid"\|false, "around": "phone"\|part\|[x, y], "hold"}`; icons `dot`, `card`, `coin`, `bank`, `cloud`, `shield`, `wallet`, `chart`, `lock`, `bell` | chips orbit a hub, joined by lines |
+| `hero` | `"scene"`, or `{"scene", "box": "full"\|[l, t, w, h], "behind"}` | a rendered 3D hero clip plays |
+| `clip` | `"flow"`, or `{"flow" or "file", "fit": "screen"\|"frame", "speed": "fit"\|rate, "from", "to", "hold"}` | a device recording plays in the phone's screen until the next screen change |
+| `diagram` | `{"collapse": {"from", "to", "label", "merge"}}`, `{"flow": [pieces]}` (or `{"nodes", "direction"}`), `{"total": {"rows", "label", "to", …}}`, `{"compare": {"before", "after", "labels", "style": "side"\|"wipe"}}`; every form takes `hold` | copies of the app's parts explain what it does, beside the phone |
+
+A diagram **piece** is `"screen/Type"` (every match), `{"part":
+"screen/Type", "nth": 2}` or `{"screen", "type", "text"}` (one),
+`{"screen": "id"}` (the whole screen), or words, a number, or `{"text",
+"amount"}` (a chip); any may add `"label"` and `"amount"`.
+
+**Words arrive** (`reveal`): `spoken` (faint, lighting as said), `type`
+(typed behind a caret), `mask` (rising from behind a line), `swap` (ink, the
+anchors turning to the accent). First match: the line's, the spec's, the
+look's.
+
+**Screens arrive** (`via`): `push` (the phone's own push), `morph` (through
+a shape), `zoomThrough`, `cut`, `fly` (one camera between screens in space).
+First match: the `go`'s, the look's.
+
+### Looks
+
+| Look | | Look | |
+| --- | --- | --- | --- |
+| `clean` | Clean Studio: pale studio, the default | `spot` | Spotlight Guide: all dims but the phone; tooltips |
+| `glass` | Glass Layers: line on frosted glass | `tilt` | Brand Tilt: phone leaning on a brand field, steps |
+| `kinetic` | Kinetic Launch: bold words, slow colour | `pills` | Caption Pills: each line on a pill |
+| `glow` | Dark Glow: near black, glowing phone | `macro` | Macro Dark: close camera, deep blur, no cuts |
+| `story` | Story Ad: big words on cards | `words` | Word Cards: a card names each chapter |
+| `steps` | Step Cards: numbered steps, control in bold | `shapes` | Shape System: shapes move with the voice |
+| `type` | Type-led: huge words, small phone | `neon` | Neon Tech: dark teal, neon dashboards |
+| `bleed` | Full-bleed UI: the screen fills the frame | `data` | Data Panels: stacked dashboards, callouts |
+| `saas` | SaaS Motion: airy panels, a pointer | `tunnel` | UI Tunnel: a corridor of screens |
+| `violet` | Violet Glow: typed lines, a white end | `drawn` | Drawn World: a hand-drawn country |
+| `blocks` | Colour Blocks: flat colour per chapter | `orbit` | Orbit Rings: cards, rings and coins |
+| `wall` | Type Wall: walls of giant words | `hero` | Hero 3D: between 3D hero clips |
+
+```json
+"look": "clean",
+"borrow": {"camera": "glass"},
+"formats": {"vertical": {"look": "story"}},
+"chapters": {"hook": {"look": "kinetic"}, "payoff": {"look": "glass"}},
+"end": {"look": "glow"}
+```
+
+Which look a line wears, first match: the line's `look` (held to the next
+chapter), `chapters.<chapter name>`, `chapters.<part>` (`intro`, `hook`,
+`steps`, `payoff`, `end`), `formats.<format>`, `look`, `clean`. `borrow`
+replaces one slot with another look's: `camera`, `ground`, `type`, `device`,
+`hand`, `focus`, `reveal`, `transition`, `captions`. An unknown id fails the
+render, naming it. Steps, Word Cards, Type Wall, Colour Blocks and Shape
+System draw from chapters: give lines a `chapter`.
+
+### Voices and timing
+
+| Provider | Key | Note |
+| --- | --- | --- |
+| `kokoro` | none | free, local, publishable; `af_heart` default, British `bf_emma`; Spanish, French, Hindi, Italian, Japanese, Brazilian Portuguese, Mandarin voices too |
+| `openai` | `OPENAI_API_KEY` | `alloy` default (`marin`, `cedar`, `nova`…); disclose the AI voice to viewers |
+| `azure` | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` | `en-US-AvaMultilingualNeural` default; any neural voice in the region |
+| `elevenlabs` | `ELEVENLABS_API_KEY` | a voice id; the free plan is not for commercial use |
+| `say` | none | macOS: drafts only |
+| `file` | none | a recording: `align` |
+
+Keys are read from the environment only and never written anywhere. The
+take is listened to with whisper.cpp; `app_reels/voice/<reel>/timing.json`
+records every word (`source`, `matched` of `total`, `heard`). Lines are
+cached by their words, provider, voice and speed, so changing an action
+never voices a line again; changing a word does, and until then the reel
+runs on an estimate.
+
+### Languages and hooks
+
+`translate <reel> --to fr,pt` writes `app_reels/specs/<reel>.fr.json`
+beside the reel (only what the language changes: lines, voice, intro and
+end lines, poster title, hooks). `voice`, `align`, `script`, `stills`,
+`render` take `--lang fr|fr,pt|all`; a French render draws the screens in
+French and writes `<reel>-wide.fr.mp4`.
+
+```json
+"hooks": [
+  {"say": "Lost track of your spending again?"},
+  {"lines": [{"say": "Receipts pile up.", "screen": "add"}, {"say": "Not any more."}], "replaces": 1}
+]
+```
+
+A hook replaces the first line (or the first `replaces` lines). `render
+--hooks` makes one video per hook (`-hook1`, `-hook2`); `voice --hooks`
+voices only their own lines. Variants are named with dots: `say-it.fr`,
+`say-it.hook2`.
+
+### Hero scenes and device clips
+
+`app_reels/hero/<name>.json`: `{"mood": "studio"|"orbit"|"desk"|"macro",
+"objects": [{"id": "phone", "face": "home"}, {"id": "card", "face":
+"home/BalanceCard"}]}`, plus `length`, `fps`, `size`, `transparent`,
+`camera`, `focus`, `quality`, `world`, `tall`. Render with `hero render`
+before a reel plays it.
+
+`app_reels/clips/<name>.yaml` is a Maestro flow (`clip new` writes it from
+a line); `clip record` records it. reel.yaml: `clips: {device: ios, id:
+<bundle id>, ios: {app: <.app build>, simulator: "iPhone 17 Pro"}, android:
+{app: <.apk>, emulator: <serial>}}`.
+
 ## Media
 
 Pictures (PNG, JPEG, WebP) and clips live in `app_reels/media/`.
@@ -217,36 +419,65 @@ Pictures (PNG, JPEG, WebP) and clips live in `app_reels/media/`.
 | `fit` | `contain`, `cover`, `fill` |
 | `move` | `none`, `float`, `rise`, `drift`, `zoom`, `spin`, `pop` |
 | `opacity` | 0–1 |
+| `hero` | instead of `image`: a rendered 3D hero scene's name |
+| `loop` | `false`: a clip holds its last frame instead of looping |
 
 A hand's `tip` is where the fingertip is in its picture, as fractions:
-`[0.32, 0.04]` is a third of the way across, at the top.
+`[0.32, 0.04]` is a third of the way across, at the top. (Generated media
+never shows people: offer a hand only as the person's own picture, if they
+ask.)
 
 ## The command line
 
 | Command | |
 | --- | --- |
 | `init [--force] [--no-ai]` | write `app_reels/` |
-| `doctor` | check FFmpeg, Flutter, `app_reels/` |
+| `doctor` | check FFmpeg, Flutter, `app_reels/`, and the optional narration, loop, hero and device-clip tools |
 | `list` | reels, scenes, lengths |
 | `map <reel>` | every screen with its parts numbered, on a page |
-| `looks <reel> --at 4.2` | that moment on every ground |
+| `looks <reel> --at 4.2 [--looks ink,mesh]` | that moment on every Glass Layers ground |
+| `looks --narrated [--json]` | the 24 narrated looks |
+| `looks <reel> --narrated --at 4,9 [--looks clean,violet]` | a narrated reel's moments in each look |
 | `storyboard <reel>` | a frame per scene, with notes |
-| `stills <reel> --at 1,3.5 [-f wide]` | PNGs in `out/stills/` |
-| `render <reel> [-f vertical,wide \| all] [--fps 60] [--no-audio] [--open] [--reveal]` | MP4s; prints each path and link |
-| `studio [<reel>] [-f wide] [--port 4455] [--no-watch] [--no-open]` | the studio in the browser; it re-renders when files change unless `--no-watch` |
+| `stills <reel> --at 1,3.5 [-f wide] [--lang fr] [--hooks]` | PNGs in `out/stills/` |
+| `render <reel> [-f vertical,wide \| all] [--fps 60] [--no-audio] [--open] [--reveal]` | MP4s; prints each path and link, and what it wrote beside them |
+| `render … [--quick \| --half \| --4k] [--loudness -16\|social]` | a quick look, a quicker soft one, or 2160p; the master level |
+| `render … [--no-chapters] [--no-thumbnail] [--loop 4.2-10.6\|off] [--loop-width 800] [--loop-fps 20]` | chapters, the poster image, a silent loop |
+| `render … [--lang fr,pt\|all] [--hooks]` | languages; one video per hook |
+| `studio [<reel>] [-f wide] [--port 4455] [--no-watch] [--no-open]` | the studio in the browser (the editor at `/`, the Library and builder at `/classic`); it re-renders when files change unless `--no-watch` |
+| `draft <reel> "<brief>" [--arc walkthrough\|explainer] [--length 30] [--pace 150] [--tone "…"] [--format wide] [--from <reel>] [--force] [--hooks 3]` | a narrated script drafted with Claude Code and checked against the app; prints the voice script and the problems left. `--brief` instead of the positional brief |
+| `script <reel> [--pace 150] [--tags] [--lang fr]` | `voice-script.txt`, `tts.txt` and an estimated `timing.json` in `app_reels/voice/<reel>/` |
+| `voice <reel> [--provider kokoro\|openai\|azure\|elevenlabs\|say\|file] [--voice v] [--model m] [--speed 1] [--line N] [--audio f] [--lang fr] [--hooks]` | voice the script and time every word |
+| `voice setup` | install Kokoro and the listening models (once per machine) |
+| `align <reel> [--audio take.wav] [--lang fr]` | time a recording you bring |
+| `translate <reel> --to fr,de,pt [--force]` | translate a narrated reel with Claude Code |
+| `beats <track or reel> [--force] [--json]` | a track's tempo, beats and bars, cached |
+| `hero new <name> [--mood studio\|orbit\|desk\|macro] [--force]` | start a 3D hero scene |
+| `hero render <name> [--draft] [-f wide] [--spp 128] [--frames 0,60] [--catalogue dir] [--out dir] [--open]` | render it in headless Chrome |
+| `hero list [-f wide]` | the hero scenes and whether each is rendered |
+| `clip new <name> --from <reel> --line <n> [--app-id id] [--force]` | a device clip's Maestro flow from a line |
+| `clip record <name> [-d ios\|android] [--app build] [--on simulator] [--by-hand] [--force] [--keep-raw] [--open]` | record it on a simulator or emulator |
+| `clip import <video> [--no-trim]` | a recording made by hand |
+| `clip list` | the device clips and whether each is recorded |
 | `media frames <video> [--name x] [--fps 30] [--width 720]` | a clip as frames in `app_reels/media/<name>/` |
 | `media cutout <photo> [--name hand] [--subject person\|object] [--region "x,y x,y …"] [--no-solid] [--fade rb] [--drop-dark] [--tip left] [--credit "…"]` | a subject cut out of a photo into `app_reels/media/<name>.png`; prints its size and, with `--tip`, the fingertip for `"hand"`. macOS uses Vision; elsewhere `rembg` |
 | `clean [--finals] [--keep 1] [--dry-run]` | clear out `app_reels/out/` |
 | `inventory [--find "the settings sheet"]` | the app's screens worth showing, found with Claude Code |
 | `sfx [--pad 30]` | the built-in sounds and a placeholder pad |
-| `voice --script app_reels/voice/script.yaml [--voice Tessa]` | placeholder voice-over (macOS) |
+| `voice --script app_reels/voice/script.yaml [--voice Tessa] [--rate 172]`, `voice --text "…" --out line.m4a` | placeholder voice-over for promos (macOS) |
 
 ## Output
 
 `app_reels/out/`: `<reel>.mp4` in reel.yaml's format, `<reel>-<format>.mp4`
-in others, `stills/`, pages in `map/`, `looks/`, `storyboard/`, the studio's
-previews in `studio/`, the last run's full log in `last.log`. A new render
-of the same reel and format replaces the old file.
+in others (`-4k` for 4K, `.fr` for a language, `-hook1` for a hook), each
+with `.srt` and `.vtt` captions (narrated), `.chapters.txt` (when YouTube
+would show them), a `.jpg` poster and, when asked, `-loop.webp`, `.gif`
+and `.mp4`. Also `stills/`, pages in `map/`, `looks/`, `storyboard/`,
+`beats/`, `hero/`, `clips/`, the studio's previews in `studio/`, and the
+last run's full log in `last.log`. A narrated reel's voice is in
+`app_reels/voice/<reel>/` (`take.wav`, `timing.json`, `voice-script.txt`,
+`tts.txt`, `lines/`). A new render of the same reel and format replaces
+the old file.
 
 ## Reels in Dart
 
@@ -297,7 +528,8 @@ Scene(name: 'Share.', length: 5.s,
 | `Camera` | `tilt`, `turn`, `roll`, `zoom`, `panX`, `panY`, `focus`, `aperture`, `blur` |
 | `Transition` | `cut`, `fade`, `swing`, `zoomThrough`, `wipe`, `rise` |
 | `Backdrop` | `top`, `bottom`, `glows`, `vignette`, `motion` (a `GroundMotion`), `image`, `imageDim` |
-| `Reel` | `pace`, `steady`, `media`, `hand`, `copyWith(...)` |
+| `Reel` | `pace`, `steady`, `media`, `hand`, `captions`, `copyWith(...)` |
+| Narrated | `NarratedReel` builds a reel from a narrated spec; `Tap.onScreen`, `Spotlight`, `TypeBox` and `Words` with `Reveal.spoken` are what it uses; `package:blaq_reel/narration.dart` (no Flutter) has `narrationPlan`, `voiceScript`, `ttsText` and the timing model |
 
 Inside `flutter test`, real I/O only finishes in `tester.runAsync` or done
 synchronously; anything awaited on disk or a process outside it hangs
