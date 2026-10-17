@@ -179,6 +179,101 @@ void main() {
     );
   });
 
+  group('a title beside the phone', () {
+    /// The poster image of the moving reel at 2 s, as grey pixels.
+    Future<List<int>> shoot(
+      WidgetTester tester,
+      String dirPath,
+      Format format,
+      String name, {
+      String? title,
+      PosterSide? side,
+    }) async {
+      final r = ReelRenderer(tester, _moving(format), host: _host);
+      await r.mount();
+      await r.thumbnail('$dirPath/$name.jpg', at: 2, title: title, side: side);
+      await r.close();
+      final s = _video('$dirPath/$name.jpg');
+      return _grey(
+        '$dirPath/$name.jpg',
+        s['width']! as int,
+        s['height']! as int,
+      ).single;
+    }
+
+    double mean(List<int> px, int width, int x0, int x1, int y0, int y1) {
+      var sum = 0, n = 0;
+      for (var y = y0; y < y1; y++) {
+        for (var x = x0; x < x1; x++) {
+          sum += px[y * width + x];
+          n++;
+        }
+      }
+      return sum / n;
+    }
+
+    testWidgets(
+      'Given a title on the left, then the scrim is behind the title only, '
+      'and the right of the frame is left as it was',
+      (tester) async {
+        final bare = await shoot(tester, dir.path, _wide, 'bare');
+        final left = await shoot(
+          tester,
+          dir.path,
+          _wide,
+          'left',
+          title: 'Small habits, kept',
+          side: PosterSide.left,
+        );
+        // The edge the title leans on is dark, level with the title.
+        expect(
+          mean(left, 1280, 0, 40, 330, 390),
+          lessThan(mean(bare, 1280, 0, 40, 330, 390) * 0.5),
+        );
+        // Above and below the block, and on the right, nothing changed.
+        for (final (x0, x1, y0, y1) in [
+          (0, 1280, 0, 20),
+          (0, 1280, 700, 720),
+          (900, 1200, 300, 420),
+        ]) {
+          expect(
+            (mean(left, 1280, x0, x1, y0, y1) -
+                    mean(bare, 1280, x0, x1, y0, y1))
+                .abs(),
+            lessThan(3),
+            reason: '$x0-$x1 x $y0-$y1',
+          );
+        }
+      },
+      skip: !_installed,
+    );
+
+    testWidgets(
+      'Given a title on top, then the top is dark and the foot is as it was',
+      (tester) async {
+        final bare = await shoot(tester, dir.path, _tall, 'bare');
+        final top = await shoot(
+          tester,
+          dir.path,
+          _tall,
+          'top',
+          title: 'Small habits, kept',
+          side: PosterSide.top,
+        );
+        expect(
+          mean(top, 90, 60, 88, 1, 5),
+          lessThan(mean(bare, 90, 60, 88, 1, 5) * 0.5),
+        );
+        expect(
+          (mean(top, 90, 0, 90, 110, 158) - mean(bare, 90, 0, 90, 110, 158))
+              .abs(),
+          lessThan(3),
+        );
+      },
+      skip: !_installed,
+    );
+  });
+
   group('a loop', () {
     testWidgets(
       'Given a span, when the loop is made, then the three files have the '

@@ -49,12 +49,15 @@ extension ReelDelivery on ReelRenderer {
   /// Draws the frame at [at] seconds into the video and saves it as a JPEG
   /// at [jpg]: 1280x720 for a wide format, the format's own size for the
   /// others. With [title], it is set large over the frame in the brand's
-  /// type, on a soft dark scrim so it reads when the image is small.
+  /// type, on a soft dark scrim so it reads when the image is small: at the
+  /// foot of the frame, or on [side] of it when the reel was drawn to leave
+  /// that side free ([PosterStyle]).
   Future<void> thumbnail(
     String jpg, {
     required double at,
     String? title,
     Brand? brand,
+    PosterSide? side,
   }) async {
     final pixels = reel.format.pixels;
     final (w, h) = thumbnailSize(pixels.width.round(), pixels.height.round());
@@ -65,7 +68,7 @@ extension ReelDelivery on ReelRenderer {
       await tester.runAsync(() async {
         final shown = title == null
             ? image
-            : await _titled(image, title, brand);
+            : await _titled(image, title, brand, side: side);
         final png = await shown.toByteData(format: ui.ImageByteFormat.png);
         shown.dispose();
         if (!identical(shown, image)) image.dispose();
@@ -168,10 +171,22 @@ Future<ui.Image> _blend(ui.Image head, ui.Image tail, double headWeight) {
   return recorder.endRecording().toImage(tail.width, tail.height);
 }
 
-/// [base] with [title] set large at its foot, in the brand's display face
-/// and paper colour, over a scrim of the brand's ink that fades up from the
-/// bottom edge. The title shrinks until it fits in three rows.
-Future<ui.Image> _titled(ui.Image base, String title, Brand? brand) {
+/// [base] with [title] set large over it, in the brand's display face and
+/// paper colour, on a scrim of the brand's ink, with a short accent bar
+/// above it. The title shrinks until it fits.
+///
+/// With a [side], the title takes that side of the frame and the scrim is a
+/// soft panel only as large as the title block, bleeding off the edge the
+/// title sits against: the frame was laid out to leave the side free
+/// ([PosterStyle]). With none, the title is at the foot of the frame, over a
+/// scrim that fades up from the bottom edge and is dense enough that
+/// whatever the frame says there only ghosts through.
+Future<ui.Image> _titled(
+  ui.Image base,
+  String title,
+  Brand? brand, {
+  PosterSide? side,
+}) {
   final w = base.width.toDouble(), h = base.height.toDouble();
   final short = math.min(w, h);
   final ink = brand?.ink ?? const Color(0xFF0B0B10);
@@ -179,24 +194,7 @@ Future<ui.Image> _titled(ui.Image base, String title, Brand? brand) {
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder)..drawImage(base, Offset.zero, Paint());
 
-  // Dark enough behind the type that whatever the frame says there (the
-  // reel's own words, say) only ghosts through, and gone before the top.
-  final top = h * 0.3;
-  canvas.drawRect(
-    Rect.fromLTWH(0, top, w, h - top),
-    Paint()
-      ..shader = ui.Gradient.linear(
-        Offset(0, top),
-        Offset(0, h),
-        [
-          for (final a in const [0.0, 0.35, 0.8, 0.9, 0.94])
-            ink.withValues(alpha: a),
-        ],
-        const [0, 0.3, 0.55, 0.7, 1],
-      ),
-  );
-
-  TextPainter set(double size) => TextPainter(
+  TextPainter set(double size, double across, int rows) => TextPainter(
     text: TextSpan(
       text: title,
       style:
@@ -210,23 +208,84 @@ Future<ui.Image> _titled(ui.Image base, String title, Brand? brand) {
           ),
     ),
     textDirection: TextDirection.ltr,
-    maxLines: 3,
+    // As wide as its longest row, so the scrim fits the words.
+    textWidthBasis: TextWidthBasis.longestLine,
+    maxLines: rows,
     ellipsis: '…',
-  )..layout(maxWidth: w * 0.88);
+  )..layout(maxWidth: across);
 
-  var size = short * 0.13;
-  var painter = set(size);
-  while ((painter.didExceedMaxLines || painter.height > h * 0.4) &&
+  // The box the title is set in, how large it starts, and how tall it may be.
+  final across = side == PosterSide.left ? w * 0.42 : w * 0.88;
+  final rows = side == PosterSide.left ? 4 : 3;
+  final room = switch (side) {
+    PosterSide.left => h * 0.6,
+    PosterSide.top => h * 0.24,
+    null => h * 0.4,
+  };
+  var size = switch (side) {
+    PosterSide.left => short * 0.17,
+    PosterSide.top => w * 0.15,
+    null => short * 0.13,
+  };
+  var painter = set(size, across, rows);
+  while ((painter.didExceedMaxLines || painter.height > room) &&
       size > short * 0.05) {
     size *= 0.92;
-    painter = set(size);
+    painter = set(size, across, rows);
   }
   final left = w * 0.06;
-  final y = h - h * 0.08 - painter.height;
+  final bar = short * 0.04;
+  final y = switch (side) {
+    PosterSide.left => (h - painter.height) / 2 + bar / 2,
+    PosterSide.top => h * 0.05 + bar,
+    null => h - h * 0.08 - painter.height,
+  };
+
+  if (side == null) {
+    final top = h * 0.3;
+    canvas.drawRect(
+      Rect.fromLTWH(0, top, w, h - top),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(0, top),
+          Offset(0, h),
+          [
+            for (final a in const [0.0, 0.35, 0.8, 0.9, 0.94])
+              ink.withValues(alpha: a),
+          ],
+          const [0, 0.3, 0.55, 0.7, 1],
+        ),
+    );
+  } else {
+    // Only where the title sits: a dark panel round the block, blurred at
+    // its edges, running off the frame on the side the title leans on.
+    final pad = short * 0.08;
+    final block = Rect.fromLTWH(
+      left,
+      y - bar,
+      painter.width,
+      painter.height + bar,
+    );
+    final panel = side == PosterSide.left
+        ? Rect.fromLTRB(
+            -pad * 2,
+            block.top - pad,
+            block.right + pad * 1.2,
+            block.bottom + pad,
+          )
+        : Rect.fromLTRB(-pad * 2, -pad * 2, w + pad * 2, block.bottom + pad);
+    canvas.drawRect(
+      panel,
+      Paint()
+        ..color = ink.withValues(alpha: 0.88)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, pad * 0.6),
+    );
+  }
+
   painter.paint(canvas, Offset(left, y));
   if (brand != null) {
     canvas.drawRect(
-      Rect.fromLTWH(left, y - short * 0.04, short * 0.11, short * 0.014),
+      Rect.fromLTWH(left, y - bar, short * 0.11, short * 0.014),
       Paint()..color = brand.accent,
     );
   }
@@ -249,7 +308,10 @@ String _size(int bytes) => bytes < 1024 * 1024
 ///
 /// [reel] builds the reel afresh: the poster image and the loop each need a
 /// renderer of their own that has not played. [spec] is the reel's spec, if
-/// it has one. A failure here is reported, not thrown: the video is made.
+/// it has one. [poster] builds the reel drawn as a poster image's frame
+/// ([PosterStyle]), or returns null for a reel that is drawn the same
+/// (anything but a narrated one). A failure here is reported, not thrown:
+/// the video is made.
 Future<void> deliverBeside(
   WidgetTester tester,
   String video, {
@@ -258,6 +320,7 @@ Future<void> deliverBeside(
   required ReelConfig config,
   required DeliverOptions options,
   Map<String, Object?>? spec,
+  Reel? Function(PosterStyle style)? poster,
 }) async {
   final built = reel();
   final name = built.name;
@@ -283,10 +346,10 @@ Future<void> deliverBeside(
   } on ArgumentError {
     // No brand colours or faces in reel.yaml: the title is set plain.
   }
-  Future<ReelRenderer> fresh() async {
+  Future<ReelRenderer> fresh([Reel? drawn]) async {
     final r = ReelRenderer(
       tester,
-      reel(),
+      drawn ?? reel(),
       host: host,
       ffmpeg: config.ffmpeg,
       sfxDir: config.sound,
@@ -331,13 +394,21 @@ Future<void> deliverBeside(
         length: length,
       );
       if (pick != null) {
-        final r = await fresh();
+        // A narrated reel is drawn again for its poster: no spoken line, and
+        // with a title the phone leaves a side free for it.
+        final titled = pick.title != null;
+        final drawn = poster?.call(PosterStyle(titled: titled));
+        final pixels = built.format.pixels;
+        final r = await fresh(drawn);
         try {
           await r.thumbnail(
             thumbnailPath(video),
             at: pick.at,
             title: pick.title,
             brand: brand,
+            side: drawn != null && titled
+                ? posterSide(pixels.width.round(), pixels.height.round())
+                : null,
           );
         } finally {
           await r.close();

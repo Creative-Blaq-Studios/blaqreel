@@ -162,6 +162,33 @@ const thumbnailSettle = 0.6;
 (int, int) thumbnailSize(int width, int height) =>
     width * 9 == height * 16 ? (1280, 720) : (width, height);
 
+/// Which side of a poster image a title takes in a narrated reel, the
+/// phone taking the rest.
+enum PosterSide {
+  /// The title down the left, the phone on the right: wide and square.
+  left,
+
+  /// The title across the top, the phone below: tall and portrait.
+  top,
+}
+
+/// The side a title takes in a poster image of a format [width] x [height]
+/// pixels: the top of a tall frame, the left of any other.
+PosterSide posterSide(int width, int height) =>
+    height > width * 1.1 ? PosterSide.top : PosterSide.left;
+
+/// How a narrated reel is drawn as a poster image rather than as a video: the
+/// spoken line never (a frame caught mid-sentence reads as a caption), and,
+/// with a title, no step label either, and the phone laid out to leave one
+/// side to the title ([posterSide]) and drawn a little larger.
+class PosterStyle {
+  /// Whether a title is to be set over the frame.
+  final bool titled;
+
+  /// A style.
+  const PosterStyle({required this.titled});
+}
+
 double? _number(Object? v) => v is num ? v.toDouble() : double.tryParse('$v');
 
 /// The moment a `lines` action has landed, [offset] seconds after it

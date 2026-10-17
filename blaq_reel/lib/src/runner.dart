@@ -18,6 +18,7 @@ import 'deliver.dart';
 import 'layer.dart';
 import 'loudness.dart';
 import 'narration/deliver.dart';
+import 'narration/model.dart';
 import 'scene.dart';
 import 'spec.dart';
 import 'stage.dart';
@@ -104,6 +105,7 @@ void blaqReelMain({
         config: config,
         host: host,
         specs: specs,
+        kit: kit,
         reels: () => {
           ...inDart,
           if (kit != null)
@@ -185,6 +187,7 @@ void blaqReelMain({
             config: config,
             options: deliver,
             spec: _specJson(specs, n),
+            poster: _poster(kit, config, specs, n, f),
           );
         }, timeout: long);
       }
@@ -251,6 +254,7 @@ Future<void> _serve(
   required ReelConfig config,
   required ReelHost host,
   required String specs,
+  required ReelKit? kit,
   required Map<String, ReelBuilder> Function() reels,
 }) async {
   final dir = Directory('${config.out}/studio/jobs')
@@ -289,6 +293,7 @@ Future<void> _serve(
         config: config,
         host: host,
         specs: specs,
+        kit: kit,
         reels: reels(),
       );
     } catch (e, stack) {
@@ -316,6 +321,7 @@ Future<void> _job(
   required ReelConfig config,
   required ReelHost host,
   required String specs,
+  required ReelKit? kit,
   required Map<String, ReelBuilder> reels,
 }) async {
   final task = '${job['task']}', n = '${job['name']}';
@@ -382,6 +388,7 @@ Future<void> _job(
         config: config,
         options: DeliverOptions.fromJob(job),
         spec: _specJson(specs, n),
+        poster: _poster(kit, config, specs, n, f),
       );
     }
   }
@@ -398,6 +405,25 @@ Map<String, Object?>? _specJson(String dir, String name) {
   } on FormatException {
     return null;
   }
+}
+
+/// How reel [name] is drawn as a poster image's frame, for [format]: only a
+/// narrated spec is (see [PosterStyle]); anything else returns null from
+/// it, and is drawn as it is.
+Reel? Function(PosterStyle) _poster(
+  ReelKit? kit,
+  ReelConfig config,
+  String specs,
+  String name,
+  Format format,
+) {
+  final json = _specJson(specs, name);
+  if (kit == null || json == null || NarrationScript.fromSpec(json) == null) {
+    return (_) => null;
+  }
+  return (style) => ReelSpec(
+    json,
+  ).build(name: name, kit: kit, config: config, format: format, poster: style);
 }
 
 void _writeJson(String path, Object? data) {
