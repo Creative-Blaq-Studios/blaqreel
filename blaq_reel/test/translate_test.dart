@@ -291,10 +291,32 @@ void main() {
       return checkTranslation(english(), mergeVariant(english(), o));
     }
 
-    test('Given an anchor not bracketed, then its action has nowhere to '
+    test('Given an anchor forgotten in the line, then it is bracketed where '
+        'it stands; once only, and not when it is not there', () {
+      expect(
+        bracketAnchors('Touchez Ajouter, puis Ajouter.', ['Ajouter']),
+        'Touchez Ajouter, puis Ajouter.',
+      );
+      expect(
+        bracketAnchors('Tapez le montant, puis [Enregistrez].', [
+          'montant',
+          'Enregistrez',
+        ]),
+        'Tapez le [montant], puis [Enregistrez].',
+      );
+      expect(bracketAnchors('Un montantX.', ['montant']), 'Un montantX.');
+      expect(
+        check((a) {
+          ((a['lines']! as List)[1] as Map)['say'] = 'Touchez Ajouter,';
+        }),
+        isEmpty,
+      );
+    });
+
+    test('Given an anchor not in the line, then its action has nowhere to '
         'land', () {
       final p = check((a) {
-        ((a['lines']! as List)[1] as Map)['say'] = 'Touchez Ajouter,';
+        ((a['lines']! as List)[1] as Map)['say'] = 'Touchez le bouton,';
       });
       expect(p.map((x) => (x.line, x.rule)), [(1, 'anchor')]);
     });
@@ -357,7 +379,7 @@ void main() {
     test('Given a first answer that breaks a rule, then it is sent back once '
         'with its problems, and the better one is kept', () async {
       final bad = french();
-      ((bad['lines']! as List)[1] as Map)['say'] = 'Touchez Ajouter,';
+      ((bad['lines']! as List)[1] as Map)['say'] = 'Touchez le bouton,';
       final claude = FakeClaude([bad, french()]);
       final t = Translator(project, ask: claude.ask);
       final log = <String>[];
@@ -379,9 +401,9 @@ void main() {
     test('Given two answers that break rules, then the one with fewer is '
         'kept, its problems written into the file', () async {
       final bad = french();
-      ((bad['lines']! as List)[1] as Map)['say'] = 'Touchez Ajouter,';
+      ((bad['lines']! as List)[1] as Map)['say'] = 'Touchez le bouton,';
       final worse = french();
-      ((worse['lines']! as List)[1] as Map)['say'] = 'Touchez Ajouter, 12';
+      ((worse['lines']! as List)[1] as Map)['say'] = 'Touchez le bouton, 12';
       final claude = FakeClaude([bad, worse]);
       final tr = await Translator(
         project,

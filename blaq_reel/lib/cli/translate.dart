@@ -124,8 +124,8 @@ You are translating the script of a narrated video for the Flutter app "${projec
 Translate for speech: what a native speaker would say aloud in a product video, in the same tone ($tone), not word for word. Keep each line one breath, about as long as the original: the script has $words words, and yours should have about as many (up to a fifth more is fine).
 
 The rules.
-- One translation for each line, in order. Every bracketed phrase of a line becomes one bracketed phrase of yours, round the words the same action should land on in $to: the word for the thing tapped, typed or pointed at, said at the moment it happens. Keep the number of brackets; never nest them.
-- "anchors" maps each original bracketed phrase, letter for letter, to yours, letter for letter as it stands between your brackets.
+- One translation for each line, in order. Every bracketed phrase of a line becomes one bracketed phrase of yours, round the words the same action should land on in $to: the word for the thing tapped, typed or pointed at, said at the moment it happens. Write the brackets into your "say" itself, as the original does ("Tap [Save]." becomes, in French, "Touchez [Enregistrer]."). Keep the number of brackets; never nest them.
+- "anchors" maps each original bracketed phrase, letter for letter, to yours, letter for letter as it stands between your brackets. It does not replace the brackets in "say".
 - Numbers and money in "say" are words, as a $to voice says them: never digits, symbols or abbreviations.
 - "shown" maps each text the screen shows (typed into a field, or a label that pops up) to that text as the app shows it in $to: its own words for its labels (listed below), figures written the $to way (the decimal mark, how thousands are grouped, where the currency sign goes), the currency itself kept. Names of people, shops and places stay as they are.
 - "chapter" is a step's name: two to four words.
@@ -136,7 +136,7 @@ ${_lines((english['lines'] as List?) ?? const [])}
 ${hooks.isEmpty ? '' : '\nAlternative openings ("hooks"), each translated the same way:\n${[for (final (i, h) in hooks.indexed) 'Hook ${i + 1}:\n${_lines(h.lines)}'].join('\n')}\n'}${open is Map && open['lines'] is List ? '\nThe intro\'s lines, shown before the voice: ${jsonEncode(open['lines'])}\n' : ''}${end is Map && end['line'] is String ? '\nThe end card\'s line: ${jsonEncode(end['line'])}\n' : ''}${thumb is Map && thumb['title'] is String ? '\nThe poster image\'s title: ${jsonEncode(thumb['title'])}\n' : ''}
 ${_fix(fix, last)}Reply with one JSON object and nothing else: no code fence, no commentary.
 {
-  "lines": [{"say": "…", "anchors": {"original phrase": "your phrase"}, "shown": {"original text": "your text"}, "chapter": "…"}],
+  "lines": [{"say": "… [your phrase] …", "anchors": {"original phrase": "your phrase"}, "shown": {"original text": "your text"}, "chapter": "…"}],
 ${hooks.isEmpty ? '' : '  "hooks": [{"lines": [the same shape as "lines"]}],\n'}${open is Map && open['lines'] is List ? '  "open": ["…"],\n' : ''}${end is Map && end['line'] is String ? '  "end": "…",\n' : ''}${thumb is Map && thumb['title'] is String ? '  "title": "…",\n' : ''}  "names": ["names the voice says that a listener could mishear"]
 }
 "anchors", "shown" and "chapter" only where the original line has them.
@@ -457,19 +457,17 @@ Answer again with the whole translation, every problem put right and nothing els
     }
 
     final doMap = en['do'];
+    String label(Object? k) =>
+        text(anchors['$k']).isEmpty ? '$k' : text(anchors['$k']);
     return {
       for (final e in en.entries)
         if (!const {'say', 'do', 'chapter'}.contains(e.key)) e.key: e.value,
-      'say': text(got['say']),
+      'say': bracketAnchors(text(got['say']), [
+        if (doMap is Map)
+          for (final k in doMap.keys) label(k),
+      ]),
       if (doMap is Map && doMap.isNotEmpty)
-        'do': {
-          for (final e in doMap.entries)
-            (text(anchors['${e.key}']).isEmpty
-                ? '${e.key}'
-                : text(anchors['${e.key}'])): acts(
-              e.value,
-            ),
-        },
+        'do': {for (final e in doMap.entries) label(e.key): acts(e.value)},
       if (en['chapter'] != null)
         'chapter': text(got['chapter']).isEmpty
             ? en['chapter']
@@ -503,6 +501,31 @@ class _Attempt {
       voiceNote: voiceNote,
     );
   }
+}
+
+/// [say] with each of [labels] in brackets: one already bracketed stays as
+/// it is, and one written without brackets is bracketed where it stands,
+/// when it is there exactly once as whole words and outside any brackets.
+/// Claude sometimes maps an anchor and forgets to bracket it in the line; a
+/// label that is not there, or there twice, is left for the check to name.
+String bracketAnchors(String say, Iterable<String> labels) {
+  var out = say;
+  for (final l in labels) {
+    if (l.isEmpty || out.contains('[$l]')) continue;
+    final at = [
+      for (final m in RegExp(
+        '(?<![\\p{L}\\p{N}])${RegExp.escape(l)}(?![\\p{L}\\p{N}])',
+        unicode: true,
+      ).allMatches(out))
+        if ('['.allMatches(out.substring(0, m.start)).length ==
+            ']'.allMatches(out.substring(0, m.start)).length)
+          m,
+    ];
+    if (at.length != 1) continue;
+    final m = at.single;
+    out = '${out.substring(0, m.start)}[$l]${out.substring(m.end)}';
+  }
+  return out;
 }
 
 /// What is wrong with [translated] (a reel's spec with its language laid
