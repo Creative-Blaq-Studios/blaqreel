@@ -6,15 +6,20 @@ import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 import 'package:yaml/yaml.dart';
 
+import '../src/looks/catalogue.dart';
 import '../src/loudness.dart';
+import '../src/narration/deliver.dart';
+import '../src/narration/deliver_ffmpeg.dart';
 import '../src/narration/model.dart';
 import '../src/narration/outputs.dart';
 import '../src/sfx.dart';
 import 'ai.dart';
+import 'claude_run.dart';
 import 'cutout_swift.dart';
 import 'files.dart';
 import 'hero.dart';
 import 'init.dart';
+import 'narration_draft.dart';
 import 'pages.dart';
 import 'project.dart';
 import 'studio.dart';
@@ -37,6 +42,7 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(_Sfx())
         ..addCommand(_Voice())
         ..addCommand(_Script())
+        ..addCommand(_Draft())
         ..addCommand(_Align())
         ..addCommand(_Map())
         ..addCommand(_Looks())
@@ -171,6 +177,19 @@ class _Doctor extends Command<int> {
       stdout.writeln('  ${c.ok ? '✓' : '✗'} ${c.name}');
       if (!c.ok && c.fix != null) stdout.writeln('      ${c.fix}');
     }
+    // A loop is a GIF, an MP4 and an animated WebP: the first two need
+    // nothing more, the WebP needs libwebp, which not every FFmpeg has.
+    final webp = await webpEncoder(ffmpeg);
+    stdout.writeln('Loops (optional):');
+    stdout.writeln(
+      '  ${webp == null ? '✗' : '✓'} animated WebP'
+      '${webp == null ? '' : ' (with $webp)'}',
+    );
+    if (webp == null) {
+      stdout.writeln(
+        '      brew install webp (for img2webp), or an FFmpeg with libwebp',
+      );
+    }
     // 3D hero clips are optional too.
     stdout.writeln('Hero clips (optional):');
     for (final c in heroDoctor()) {
@@ -217,6 +236,29 @@ class _List extends Command<int> {
     }
     return 0;
   }
+}
+
+/// What a render made beside the video at [video] since [since], as lines
+/// to print: `chapters: promo-wide.chapters.txt (1 KB)`.
+List<String> deliveredLines(String video, {required DateTime since}) {
+  String name(String path) =>
+      '${path.split('/').last} (${readableSize(File(path).lengthSync())})';
+  bool fresh(String path) =>
+      File(path).existsSync() && !File(path).lastModifiedSync().isBefore(since);
+  return [
+    for (final (label, files) in [
+      ('chapters', [chaptersPath(video)]),
+      ('poster image', [thumbnailPath(video)]),
+      (
+        'loop',
+        [
+          for (final e in ['webp', 'gif', 'mp4']) loopPath(video, e),
+        ],
+      ),
+    ])
+      if (files.where(fresh).isNotEmpty)
+        '$label: ${files.where(fresh).map(name).join(', ')}',
+  ];
 }
 
 abstract class _ReelCommand extends Command<int> {
@@ -275,6 +317,39 @@ class _Render extends _ReelCommand {
         'reveal',
         negatable: false,
         help: 'Show the video in Finder (or Explorer) when it is done.',
+      )
+      ..addFlag(
+        'chapters',
+        defaultsTo: true,
+        help:
+            'A narrated reel: write <video>.chapters.txt for YouTube (when '
+            'it would show them) and put the chapters in the MP4.',
+      )
+      ..addFlag(
+        'thumbnail',
+        defaultsTo: true,
+        help:
+            'Write <video>.jpg, a sharp poster image (the spec\'s thumbnail).',
+      )
+      ..addOption(
+        'loop',
+        valueHelp: 'FROM-TO|off',
+        help:
+            'Cut seconds FROM to TO of the video as a silent, seamless loop: '
+            '<reel>-loop.webp, .gif and .mp4. The spec\'s "loop" is made '
+            'without this; "off" makes none.',
+      )
+      ..addOption(
+        'loop-width',
+        valueHelp: 'PIXELS',
+        defaultsTo: '${DeliverOptions.defaultLoopWidth}',
+        help: 'A loop\'s size on the long side.',
+      )
+      ..addOption(
+        'loop-fps',
+        valueHelp: 'N',
+        defaultsTo: '${DeliverOptions.defaultLoopFps}',
+        help: 'A loop\'s frames a second.',
       );
   }
 
@@ -306,6 +381,21 @@ class _Render extends _ReelCommand {
         throw UsageException('--loudness: ${e.message}', usage);
       }
     }
+    int number(String flag) =>
+        int.tryParse(r[flag] as String) ??
+        (throw UsageException('--$flag takes a whole number.', usage));
+    final deliver = DeliverOptions(
+      chapters: r['chapters'] as bool,
+      thumbnail: r['thumbnail'] as bool,
+      loop: r['loop'] as String?,
+      loopWidth: number('loop-width'),
+      loopFps: number('loop-fps'),
+    );
+    try {
+      deliver.validate();
+    } on FormatException catch (e) {
+      throw UsageException(e.message, usage);
+    }
     final project = Project.find();
     stdout.writeln('Rendering $reel${fourK ? ' in 4K' : ''}…');
     final started = DateTime.now();
@@ -319,6 +409,7 @@ class _Render extends _ReelCommand {
       if (half) 'BLAQ_REEL_HALF': 'true',
       if (r['quick'] as bool) 'BLAQ_REEL_QUICK': 'true',
       if (loudness != null) 'BLAQ_REEL_LOUDNESS': '$loudness',
+      ...deliver.toDefines(),
     });
     if (code != 0) return code;
     // Where each video landed: its path, and a link most terminals open.
@@ -342,6 +433,9 @@ class _Render extends _ReelCommand {
       ];
       if (captions.isNotEmpty) {
         stdout.writeln('    captions: ${captions.join(', ')}');
+      }
+      for (final line in deliveredLines(f.path, since: started)) {
+        stdout.writeln('    $line');
       }
     }
     if (made.isNotEmpty) {
@@ -761,6 +855,160 @@ class _Script extends Command<int> {
   }
 }
 
+class _Draft extends Command<int> {
+  _Draft() {
+    argParser
+      ..addOption(
+        'brief',
+        help:
+            'What the reel shows, who it is for, the one thing to remember '
+            '(or give it after the reel\'s name).',
+      )
+      ..addOption(
+        'arc',
+        allowed: NarrationBrief.arcs,
+        allowedHelp: {
+          'walkthrough': 'One task, step by step. The default.',
+          'explainer': 'One idea: the problem, how the app solves it.',
+        },
+        defaultsTo: 'walkthrough',
+        help: 'What kind of script.',
+      )
+      ..addOption(
+        'length',
+        valueHelp: 'seconds',
+        help: 'How long the reel should run (default 30).',
+      )
+      ..addOption(
+        'pace',
+        valueHelp: 'words a minute',
+        help:
+            'With the length, how many words (default: the spec\'s, else 150).',
+      )
+      ..addOption('tone', help: 'How the voice sounds.')
+      ..addOption(
+        'format',
+        allowed: NarrationBrief.formats,
+        help: 'The format it is for (default: the spec\'s, else wide).',
+      )
+      ..addOption(
+        'from',
+        valueHelp: 'reel',
+        help:
+            'Revise this reel\'s script (keeping its voice, look and end '
+            'card) instead of writing a new one.',
+      )
+      ..addFlag(
+        'force',
+        negatable: false,
+        help: 'Replace the reel if it is already there.',
+      );
+  }
+
+  @override
+  String get name => 'draft';
+
+  @override
+  String get description =>
+      'Draft a narrated reel from a brief with Claude Code: the lines, their '
+      'screens, and the actions on their words.';
+
+  @override
+  String get invocation =>
+      'blaq_reel draft <reel> "what it shows…" [--length 30] [--arc explainer]';
+
+  @override
+  Future<int> run() async {
+    final r = argResults!;
+    if (r.rest.isEmpty) throw UsageException('Name a reel.', usage);
+    final text = (r['brief'] as String? ?? r.rest.skip(1).join(' ')).trim();
+    if (text.isEmpty) {
+      throw UsageException(
+        'Say what the reel shows: `draft ${r.rest.first} "…"`.',
+        usage,
+      );
+    }
+    num? number(String key) {
+      final v = r[key] as String?;
+      if (v == null) return null;
+      return num.tryParse(v) ??
+          (throw UsageException('--$key is a number, not "$v".', usage));
+    }
+
+    final project = Project.find();
+    final reel = r.rest.first;
+    final from = r['from'] as String?;
+    final start = from == null ? null : VoiceFiles(project, from).readSpec();
+    final voice = start?['voice'];
+    final brief = NarrationBrief(
+      brief: text,
+      arc: r['arc'] as String,
+      seconds: number('length')?.toDouble() ?? 30,
+      pace:
+          number('pace')?.toDouble() ??
+          (voice is Map ? (voice['pace'] as num?)?.toDouble() : null) ??
+          150,
+      tone:
+          r['tone'] as String? ??
+          (voice is Map ? voice['tone'] as String? : null) ??
+          NarrationBrief.defaultTone,
+      format:
+          r['format'] as String? ??
+          (start?['format'] is String ? start!['format']! as String : 'wide'),
+      start: start,
+      revise: start != null,
+    );
+    try {
+      brief.validate();
+    } on FormatException catch (e) {
+      throw UsageException(e.message, usage);
+    }
+    stdout.writeln(
+      'Drafting $reel for ${project.name}: ${brief.arc}, about '
+      '${brief.seconds.round()} s, ${brief.format}'
+      '${from == null ? '' : ', revising $from'}',
+    );
+    final draft = await draftReel(
+      project,
+      reel,
+      brief,
+      force: r['force'] as bool,
+      drafter: NarrationDrafter(project, onUpdate: _printSteps()),
+      log: (m) => stdout.writeln('  $m'),
+    );
+    final script = draft.script;
+    stdout.writeln(
+      '  ✓ app_reels/specs/$reel.json  (${script.lines.length} lines, '
+      '${draft.words} words, about ${draft.seconds.round()} s of '
+      '${brief.seconds.round()})',
+    );
+    if (draft.note != null) stdout.writeln('  ${draft.note}');
+    stdout
+      ..writeln()
+      ..writeln(
+        voiceScript(
+          script,
+          estimateTiming(script, wpm: brief.pace),
+          title: reel,
+        ),
+      );
+    if (draft.problems.isNotEmpty) {
+      stdout.writeln(
+        'Still to put right (${draft.problems.length}), in '
+        'app_reels/specs/$reel.json or in the studio:',
+      );
+      for (final p in draft.problems) {
+        stdout.writeln('  - $p');
+      }
+    }
+    stdout.writeln(
+      'Next: `dart run blaq_reel studio` to see and edit it, then '
+      '`dart run blaq_reel voice $reel`.',
+    );
+    return 0;
+  }
+}
+
 class _Align extends Command<int> {
   _Align() {
     argParser.addOption(
@@ -861,8 +1109,22 @@ class _Looks extends _ReelCommand {
       )
       ..addOption(
         'looks',
-        defaultsTo: _lookBlurbs.keys.join(','),
-        help: 'Which grounds to compare.',
+        help:
+            'Which to compare, comma-separated: Glass Layers grounds '
+            '(${_lookBlurbs.keys.join(', ')}), or with --narrated the looks '
+            'of a narrated reel. Every one by default.',
+      )
+      ..addFlag(
+        'narrated',
+        negatable: false,
+        help:
+            "A narrated reel's looks (clean, glass, kinetic, …) rather than "
+            'Glass Layers grounds. With no reel, lists them.',
+      )
+      ..addFlag(
+        'json',
+        negatable: false,
+        help: 'With --narrated and no reel: the list as JSON.',
       );
   }
 
@@ -871,19 +1133,42 @@ class _Looks extends _ReelCommand {
 
   @override
   String get description =>
-      "Render a reel's moments on each Glass Layers ground, side by side, "
-      'to choose one.';
+      "Render a reel's moments on each Glass Layers ground (or, with "
+      "--narrated, in each of a narrated reel's looks), side by side, to "
+      'choose one. `looks --narrated` alone lists the narrated looks.';
 
   @override
-  String get invocation => 'blaq_reel looks <reel> --at 4.2';
+  String get invocation => 'blaq_reel looks <reel> --at 4.2 [--narrated]';
 
   @override
   Future<int> run() async {
+    final r = argResults!;
+    final narrated = r['narrated'] == true;
+    if (narrated && r.rest.isEmpty) {
+      if (r['json'] == true) {
+        stdout.writeln(
+          const JsonEncoder.withIndent(
+            '  ',
+          ).convert([for (final l in lookCatalogue) l.toJson()]),
+        );
+        return 0;
+      }
+      for (final l in lookCatalogue) {
+        stdout
+          ..writeln('${l.id.padRight(10)}${l.name}  (${l.suits.join(', ')})')
+          ..writeln('${' ' * 10}${l.about}');
+      }
+      return 0;
+    }
     final project = Project.find();
     final reel = reelName();
-    final r = argResults!;
     final format = _formats(r).isEmpty ? project.format : _formats(r);
-    final looks = (r['looks'] as String).split(',');
+    final blurbs = narrated
+        ? {for (final l in lookCatalogue) l.id: '${l.name}: ${l.about}'}
+        : _lookBlurbs;
+    final looks = r['looks'] == null
+        ? blurbs.keys.toList()
+        : (r['looks'] as String).split(',');
     final times = [
       for (final t in (r['at'] as String).split(',')) double.parse(t.trim()),
     ];
@@ -915,7 +1200,7 @@ class _Looks extends _ReelCommand {
           app: project.name,
           looks: looks,
           times: times,
-          blurbs: _lookBlurbs,
+          blurbs: blurbs,
         ),
       );
     stdout.writeln('Looks: ${page.path}');
@@ -999,6 +1284,17 @@ class _Storyboard extends _ReelCommand {
   }
 }
 
+/// Prints each step of a Claude run as it happens, once.
+void Function(ClaudeRun run) _printSteps() {
+  var shown = 0;
+  return (run) {
+    for (final step in run.steps.skip(shown)) {
+      stdout.writeln('  · ${step.text}');
+    }
+    shown = run.steps.length;
+  };
+}
+
 class _Inventory extends Command<int> {
   _Inventory() {
     argParser.addOption(
@@ -1020,19 +1316,9 @@ class _Inventory extends Command<int> {
     final project = Project.find();
     final find = argResults!['find'] as String?;
     stdout.writeln(find == null ? 'Reading the app…' : 'Looking for "$find"…');
-    var shown = 0;
     final found = await Drafter(
       project,
-      onUpdate: (run) {
-        // Claude's steps as they happen.
-        for (final step in run.steps.skip(shown)) {
-          stdout.writeln('  · ${step.text}');
-        }
-        shown = run.steps.length;
-        if (run.sessionId != null && shown == 0) {
-          stdout.writeln('  session ${run.sessionId}');
-        }
-      },
+      onUpdate: _printSteps(),
     ).inventory(lookFor: find);
     mergeInventory(project, found, replace: find == null);
     for (final i in found) {

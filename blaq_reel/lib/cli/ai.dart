@@ -37,7 +37,9 @@ class Drafter {
         'true from the copy below, key part in braces.',
   };
 
-  String _copy() {
+  /// What the app says about itself: `app_reels/copy.md`, else
+  /// `app_reels/REELS.md`, else nothing. The claims a draft may make.
+  String copy() {
     for (final f in ['app_reels/copy.md', 'app_reels/REELS.md']) {
       final file = File('${project.root.path}/$f');
       if (file.existsSync()) return file.readAsStringSync();
@@ -88,7 +90,7 @@ The person's brief:
 ${brief.isEmpty ? '(none given: make the strongest case for the app)' : brief}
 
 What the app really does, in its own words (use only claims found here):
-${_copy()}
+${copy()}
 
 ${all && chosen.isNotEmpty
         ? '''The person chose these screens, in this order. Keep every beat: the same screen, in the same order, one answer per beat. For each, pick 1 to 3 of that screen's parts to feature (keep the parts already chosen, if any), copying "type" and "text" exactly as listed; choose a "move"; and write its words. A "component" beat has no parts: leave "parts" empty.
@@ -181,7 +183,7 @@ The intro now: ${jsonEncode(spec['open'])}
 Logos the app has: ${logos.join(', ')}
 
 What the app really does, in its own words (use only claims found here):
-${_copy()}
+${copy()}
 
 An intro is up to three short lines, each shown large on its own, one after another, then optionally the logo. A line is at most six words; put its key word in {braces} for the accent colour. No lines and just the logo is fine if that is what is asked. A hook works best as a question or a feeling the viewer recognises, not a feature. No numbers or claims the copy does not make. Plain, warm, direct.
 

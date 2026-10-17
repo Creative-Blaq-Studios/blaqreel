@@ -1,8 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:blaq_reel/cli/claude_run.dart';
 import 'package:blaq_reel/cli/editor_page.dart';
+import 'package:blaq_reel/cli/narration_check.dart';
+import 'package:blaq_reel/cli/narration_draft.dart';
+import 'package:blaq_reel/cli/narration_inventory.dart';
 import 'package:blaq_reel/cli/project.dart';
 import 'package:blaq_reel/cli/studio.dart';
 import 'package:blaq_reel/cli/studio_page.dart';
@@ -121,6 +126,13 @@ void main() {
       void Function(String)? log,
     })?
     voicer,
+    Future<NarrationDraft> Function(
+      Project,
+      NarrationBrief, {
+      void Function(ClaudeRun)? onUpdate,
+      void Function(String)? log,
+    })?
+    scripter,
   }) async {
     studio = Studio(
       Project(app),
@@ -131,6 +143,7 @@ void main() {
       render: false,
       planner: planner ?? narrationPlan,
       voicer: voicer ?? voiceReel,
+      scripter: scripter ?? draftNarration,
     );
     base = await studio.serve();
   }
@@ -233,6 +246,39 @@ void main() {
     final st = (body['studio']! as Map).cast<String, Object?>();
     expect(st['voiceAt'], closeTo(1.5, 1e-9));
     expect((st['preview']! as Map)['exists'], false);
+  });
+
+  test('Given the looks, when the editor asks for them, then every look in '
+      'the catalogue comes with its slots, parts and moves', () async {
+    await start();
+    final (code, body) = await json('GET', '/api/n/looks');
+    expect(code, 200);
+    expect(body['default'], 'clean');
+    expect(
+      [for (final l in body['looks']! as List) (l as Map)['id']],
+      [for (final l in lookCatalogue) l.id],
+    );
+    expect(body['slots'], lookSlots);
+    expect(body['parts'], arcParts);
+    expect((body['moves']! as Map)['transition'], contains('zoomThrough'));
+    // And the page is served with the same list, for before it loads
+    expect(editorPage, contains('"id":"kinetic"'));
+  });
+
+  test('Given a spec that names a look there is not, when the plan is asked '
+      'for, then the studio says which and where', () async {
+    File('${app.path}/app_reels/specs/say-it.json').writeAsStringSync(
+      jsonEncode({
+        ..._spec,
+        'end': {'look': 'nowhere'},
+      }),
+    );
+    await start(
+      planner: (spec, timing, {format = 'vertical'}) => {'lines': []},
+    );
+    final (code, body) = await json('GET', '/api/n/plan?reel=say-it');
+    expect(code, 200);
+    expect((body['studio']! as Map)['unknownLooks'], ['"nowhere" (end.look)']);
   });
 
   test('Given a take whose words no longer fit the script, when the plan is '
@@ -429,6 +475,261 @@ void main() {
       for (final o in jsonDecode(text) as List) (o as Map)['file'],
     ];
     expect(files, ['say-it-wide.mp4', 'say-it-wide.srt', 'say-it-wide.vtt']);
+  });
+
+  /// Waits for the job [id] to end and returns it.
+  Future<Map<String, Object?>> finished(Object? id) async {
+    Map<String, Object?> job = {};
+    for (var i = 0; i < 100; i++) {
+      job = (await json('GET', '/api/n/job?id=$id')).$2;
+      if (job['state'] == 'done' || job['state'] == 'failed') break;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    return job;
+  }
+
+  NarrationDraft drafted(NarrationBrief b, {List<DraftProblem>? problems}) =>
+      NarrationDraft(
+        spec: {..._spec, 'arc': b.arc, 'format': b.format},
+        target: b.target,
+        problems:
+            problems ??
+            const [DraftProblem(1, 'chapter', 'Give it a chapter.')],
+        note: 'A canned draft.',
+      );
+
+  test(
+    'Given a brief, when a script is drafted, then the drafter is given '
+    "the reel's settings and the job reports the draft with its problems",
+    () async {
+      NarrationBrief? asked;
+      await start(
+        scripter: (project, brief, {onUpdate, log}) async {
+          asked = brief;
+          log!('Drafting from 3 screens');
+          onUpdate!(ClaudeRun('Drafting the script', project.root.path));
+          return drafted(brief);
+        },
+      );
+      final (code, body) = await json(
+        'POST',
+        '/api/n/draft',
+        body: {
+          'reel': 'say-it',
+          'brief': 'Show saying a purchase.',
+          'arc': 'explainer',
+          'seconds': 40,
+          'pace': 140,
+          'tone': 'dry',
+          'format': 'vertical',
+          'revise': true,
+        },
+      );
+      expect(code, 200);
+      final job = await finished(body['id']);
+      expect(job['kind'], 'draft');
+      expect(job['state'], 'done');
+      expect(job['log'], ['Drafting from 3 screens']);
+      final result = (job['result']! as Map).cast<String, Object?>();
+      expect((result['spec']! as Map)['arc'], 'explainer');
+      expect(result['problems'], [
+        {'line': 1, 'rule': 'chapter', 'message': 'Give it a chapter.'},
+      ]);
+      expect(result['words'], 7);
+      expect(result['note'], 'A canned draft.');
+      expect((result['target']! as Map)['seconds'], 40);
+      expect(asked!.brief, 'Show saying a purchase.');
+      expect(
+        [asked!.arc, asked!.seconds, asked!.pace, asked!.tone],
+        ['explainer', 40, 140, 'dry'],
+      );
+      expect(asked!.format, 'vertical');
+      expect(asked!.revise, isTrue);
+      expect((asked!.start!['voice']! as Map)['voice'], 'af_heart');
+      // The Claude panel followed the run.
+      final (_, state) = await json('GET', '/api/state');
+      expect((state['agent']! as Map)['task'], 'Drafting the script');
+    },
+  );
+
+  test('Given a name with no reel yet, when a script is drafted, then it '
+      'starts from nothing', () async {
+    NarrationBrief? asked;
+    await start(
+      scripter: (project, brief, {onUpdate, log}) async {
+        asked = brief;
+        return drafted(brief, problems: const []);
+      },
+    );
+    final (code, body) = await json(
+      'POST',
+      '/api/n/draft',
+      body: {'reel': 'fresh-one', 'brief': 'Show it.'},
+    );
+    expect(code, 200);
+    final job = await finished(body['id']);
+    expect(job['state'], 'done');
+    expect(asked!.start, isNull);
+    expect(asked!.arc, 'walkthrough');
+    expect(asked!.seconds, 30);
+    expect(asked!.pace, 150);
+    expect(asked!.tone, NarrationBrief.defaultTone);
+    // Drafting writes nothing: the editor saves what it loads.
+    expect(
+      File('${app.path}/app_reels/specs/fresh-one.json').existsSync(),
+      isFalse,
+    );
+  });
+
+  test('Given a request that cannot be drafted, then the studio says why '
+      'before anything runs', () async {
+    var calls = 0;
+    await start(
+      scripter: (project, brief, {onUpdate, log}) async {
+        calls++;
+        return drafted(brief);
+      },
+    );
+    Future<(int, Map<String, Object?>)> draft(Map<String, Object?> body) =>
+        json('POST', '/api/n/draft', body: {'reel': 'say-it', ...body});
+    var r = await draft({'brief': '  '});
+    expect(r.$1, 422);
+    expect('${r.$2['error']}', contains('Say what the reel shows'));
+    r = await draft({'brief': 'x', 'arc': 'film'});
+    expect(r.$1, 422);
+    r = await draft({'brief': 'x', 'seconds': 3});
+    expect(r.$1, 422);
+    r = await draft({'brief': 'x', 'format': 'tall'});
+    expect(r.$1, 422);
+    r = await json(
+      'POST',
+      '/api/n/draft',
+      body: {'reel': 'fresh-one', 'brief': 'x', 'revise': true},
+    );
+    expect(r.$1, 422);
+    expect('${r.$2['error']}', contains('no script to revise'));
+    r = await json('POST', '/api/n/draft', body: {'reel': 'old', 'brief': 'x'});
+    expect(r.$1, 400);
+    r = await json(
+      'POST',
+      '/api/n/draft',
+      body: {'reel': 'Bad Name', 'brief': 'x'},
+    );
+    expect(r.$1, 422);
+    expect(calls, 0);
+  });
+
+  test('Given a draft under way, when another is asked for, then it is '
+      'refused until the first ends', () async {
+    final release = Completer<void>();
+    await start(
+      scripter: (project, brief, {onUpdate, log}) async {
+        await release.future;
+        return drafted(brief);
+      },
+    );
+    final body = {'reel': 'say-it', 'brief': 'Show it.'};
+    final (code, first) = await json('POST', '/api/n/draft', body: body);
+    expect(code, 200);
+    final (code2, second) = await json('POST', '/api/n/draft', body: body);
+    expect(code2, 409);
+    expect('${second['error']}', contains('already drafting'));
+    release.complete();
+    expect((await finished(first['id']))['state'], 'done');
+    expect((await json('POST', '/api/n/draft', body: body)).$1, 200);
+  });
+
+  test('Given Claude failing, when a script is drafted, then the job fails '
+      'with what Claude said', () async {
+    await start(
+      scripter: (project, brief, {onUpdate, log}) =>
+          throw const CliError('Claude did not answer: timed out'),
+    );
+    final (_, body) = await json(
+      'POST',
+      '/api/n/draft',
+      body: {'reel': 'say-it', 'brief': 'Show it.'},
+    );
+    final job = await finished(body['id']);
+    expect(job['state'], 'failed');
+    expect(job['error'], 'Claude did not answer: timed out');
+  });
+
+  test('Given a saved script, when it is checked, then the drafter\'s rules '
+      'are applied to it, with the length when one is given', () async {
+    File('${app.path}/app_reels/kit.dart').writeAsStringSync("""
+  screens: {
+    'home': const ReelScreen(homeScreen, label: 'Home'),
+    'say': ReelScreen(sayScreen, label: 'Say it'),
+  },
+""");
+    await start();
+    var (code, body) = await json(
+      'POST',
+      '/api/n/check',
+      body: {'reel': 'say-it'},
+    );
+    expect(code, 200);
+    expect(body['problems'], isEmpty);
+    (_, body) = await json(
+      'POST',
+      '/api/n/check',
+      body: {'reel': 'say-it', 'seconds': 60, 'pace': 150},
+    );
+    expect([
+      for (final p in body['problems']! as List) (p as Map)['rule'],
+    ], containsAll(['budget']));
+    final bad = {
+      ..._spec,
+      'lines': [
+        {'screen': 'nowhere', 'say': 'Hello there.'},
+      ],
+    };
+    File(
+      '${app.path}/app_reels/specs/say-it.json',
+    ).writeAsStringSync(jsonEncode(bad));
+    (_, body) = await json('POST', '/api/n/check', body: {'reel': 'say-it'});
+    final first = ((body['problems']! as List).first as Map)
+        .cast<String, Object?>();
+    expect(first['rule'], 'screen');
+    expect(first['message'], contains('"nowhere" is not a screen'));
+    expect(((body['problems']! as List).first as Map)['line'], 0);
+    expect((await json('POST', '/api/n/check', body: {'reel': 'old'})).$1, 400);
+    expect(
+      (await json('POST', '/api/n/check', body: {'reel': 'nope'})).$1,
+      404,
+    );
+  });
+
+  test("Given the editor's fixture draft, then its spec reads and its "
+      "problems are the ones the drafter's rules find", () {
+    final fixture = jsonDecode(editorFixtureDraft) as Map<String, Object?>;
+    final spec = (fixture['spec']! as Map).cast<String, Object?>();
+    expect(NarrationScript.fromSpec(spec)!.lines, hasLength(7));
+    // Screens as the fixture world has them, each one big part.
+    const body = InventoryPart('ScreenBody', null, [0, 0, 1, 1]);
+    final inventory = NarrationInventory([
+      for (final id in ['home', 'say', 'draft', 'wallet'])
+        InventoryScreen(
+          id: id,
+          label: id,
+          picture: 'x.png',
+          parts: const [body],
+        ),
+    ]);
+    final target = fixture['target']! as Map;
+    final found = checkNarration(
+      spec,
+      inventory,
+      target: LengthTarget(
+        (target['seconds']! as num).toDouble(),
+        (target['pace']! as num).toDouble(),
+      ),
+    );
+    expect(fixture['problems'], [for (final p in found) p.toJson()]);
+    expect(found, isNotEmpty);
+    expect(fixture['words'], NarrationScript.fromSpec(spec)!.words.length);
+    expect(editorPage, contains('"draft":{"spec":'));
   });
 
   test("Given the editor's fixture, when compared with the contract's "

@@ -12,14 +12,24 @@
 /// placeholder screens, so the page can be worked on with no app.
 library;
 
+import 'dart:convert';
+
+import '../src/looks/catalogue.dart';
 import 'pages.dart' show scrollbarCss;
 
-/// The editor's page, with the slim scroll bars and the fixture spliced in.
+/// The editor's page, with the slim scroll bars, the fixture and the looks
+/// (`lookCatalogue`, refreshed from `/api/n/looks` once it loads) spliced
+/// in.
 final editorPage = _editorBase
     .replaceFirst('/*SCROLLBARS*/', scrollbarCss)
     .replaceFirst(
       '/*FIXTURE*/',
-      '{"plan":$editorFixturePlan,"spec":$editorFixtureSpec}',
+      '{"plan":$editorFixturePlan,"spec":$editorFixtureSpec,'
+          '"draft":$editorFixtureDraft}',
+    )
+    .replaceFirst(
+      '/*LOOKS*/',
+      jsonEncode([for (final l in lookCatalogue) l.toJson()]),
     );
 
 const _editorBase = r'''<!doctype html>
@@ -140,7 +150,15 @@ a { color: inherit; }
 .script-line:hover { border-color: var(--line2); }
 .script-line.cur { border-color: var(--c-words); }
 .script-line.on { border-color: var(--accent); }
-.script-line .meta { display: flex; justify-content: space-between; gap: 8px; font: 400 10.5px var(--mono); color: var(--text3); margin-bottom: 4px; }
+.script-line.flag { border-color: rgba(251,191,36,.4); }
+.script-line .why { display: block; margin-top: 6px; font-size: 11.5px; line-height: 1.4; color: var(--warn); }
+.script-line .why:first-of-type { padding-top: 6px; border-top: 1px dashed var(--line2); }
+.drafted { padding: 10px 11px; border-radius: 10px; background: rgba(251,191,36,.08); border: 1px solid rgba(251,191,36,.3); font-size: 12px; line-height: 1.45; color: var(--text2); margin-bottom: 10px; display: grid; gap: 4px; }
+.drafted b { color: var(--text); }
+.dlog { margin: 0; padding-left: 18px; color: var(--text2); display: grid; gap: 3px; font-size: 12px; max-height: 22vh; overflow: auto; }
+.chk { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text2); }
+.chk input { accent-color: var(--accent); }
+.script-line .meta { justify-content: space-between; gap: 8px; font: 400 10.5px var(--mono); color: var(--text3); margin-bottom: 4px; }
 mark { background: rgba(255,107,0,.18); color: var(--text); border-bottom: 1px solid var(--accent); padding: 0 2px; border-radius: 3px; }
 
 /* Preview */
@@ -343,6 +361,7 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); backdrop-filter: blur(6px); z-index: 70; display: grid; place-items: center; padding: 20px; }
 .modal { width: min(580px, 100%); background: #18181b; border: 1px solid var(--line2); border-radius: 20px; padding: 22px; display: grid; gap: 16px; box-shadow: 0 30px 80px rgba(0,0,0,.6); max-height: 100%; overflow: auto; }
 .modal h3 { margin: 0; font: 700 18px var(--ui); display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.modal .field { padding: 0; border-bottom: 0; }
 .modal pre { margin: 0; font: 400 12px/1.5 var(--mono); background: var(--panel2); border-radius: 10px; padding: 12px; max-height: 48vh; overflow: auto; white-space: pre-wrap; }
 .fmts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .fmt { border-radius: 12px; background: var(--panel2); padding: 12px 8px; display: grid; justify-items: center; gap: 8px; border: 1px solid transparent; font-size: 12px; color: var(--text2); }
@@ -353,6 +372,12 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 .out > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .out .bts { display: flex; gap: 4px; }
 .out em { font: 400 11px var(--mono); color: var(--text3); font-style: normal; }
+.out img { height: 26px; width: 46px; object-fit: cover; border-radius: 5px; vertical-align: middle; margin-right: 8px; }
+.dopts { display: grid; gap: 6px; }
+.dopts .irow { cursor: pointer; }
+.dopts input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.drange { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 2px 0 28px; }
+.drange .inp { width: 124px; }
 .pbar { height: 5px; border-radius: 3px; background: var(--panel3); overflow: hidden; }
 .pbar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .3s linear; }
 .irow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 9px; background: var(--panel2); font-size: 13px; }
@@ -566,7 +591,9 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 <script>
 const FIXTURE = /*FIXTURE*/;
 const CUR = `<svg viewBox="0 0 10 14"><path d="M0 0 L0 11 L3 8 L5 13 L7 12 L5 7 L9 7 Z" fill="#17181A" stroke="#fff" stroke-width=".8"/></svg>`;
-const LOOKS = [
+// Thumbnails for looks, by id: the looks the studio can draw come from
+// /api/n/looks (LOOKS); one with no thumbnail here gets one from its colours.
+const PREVIEWS = [
   { k: 'glass', n: 'Glass Layers', have: true, d: 'Cards lift off the screen as glass layers; focus follows them.', mini: `<div class="mf" style="background:linear-gradient(135deg,#F5ECD9,#E8E2F4)"><div class="ph a" style="left:52%;top:12%;width:18%;height:78%;transform:perspective(200px) rotateY(-14deg)"></div><div class="card b" style="left:44%;top:30%;width:26%;height:16%"></div><div class="tx c" style="left:9%;top:40%;font-size:22px">Share.</div></div>` },
   { k: 'kinetic', n: 'Kinetic Launch', have: true, d: 'Lines arrive word by word with the key part in the accent.', mini: `<div class="mf" style="background:#F1F1F3"><div class="tx" style="left:8%;top:30%;font-size:15px;width:46%;line-height:1.1"><span class="w w1">Spend,</span> <span class="w w2" style="background:#FFD97A">say it,</span> <span class="w w3">done.</span></div><div class="ph a" style="left:62%;top:14%;width:18%;height:76%;transform:rotate(8deg)"></div></div>` },
   { k: 'glow', n: 'Dark Glow', have: true, d: 'One unbroken camera past glowing screens on a dark ground.', mini: `<div class="mf" style="background:radial-gradient(60% 80% at 60% 50%,#3a2a10,#0b0b0b)"><div class="a" style="position:absolute;inset:0"><div class="ph" style="left:62%;top:12%;width:18%;height:78%;box-shadow:0 0 30px rgba(255,217,122,.6),0 0 0 2px #17181A"></div><div class="ph" style="left:112%;top:12%;width:18%;height:78%;box-shadow:0 0 30px rgba(255,217,122,.6),0 0 0 2px #17181A"></div></div><div class="tx c" style="left:8%;top:40%;font-size:13px;color:#fff">Shared money</div></div>` },
@@ -592,7 +619,25 @@ const LOOKS = [
   { k: 'orbit', n: 'Orbit Rings', d: 'Cards fanned beside a dark phone, glowing rings orbiting, a coin or two. Money-app hero shots.', mini: `<div class="mf" style="background:radial-gradient(60% 70% at 50% 50%,#1f2a12,#0a0c08)"><div class="ring" style="position:absolute;left:12%;top:37%;width:76%;height:30%;transform:rotate(-12deg);border-radius:50%;border:1.5px solid #c7f04a;box-shadow:0 0 10px rgba(199,240,74,.6)"></div><div class="ph" style="left:44%;top:12%;width:16%;height:76%"></div><div class="coin" style="position:absolute;left:24%;top:30%;width:9%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 35%,#e8ff8a,#7f9a1a)"></div></div>` },
   { k: 'hero', n: '3D Hero', d: 'Thick, bevelled cards under real light, soft shadows, shallow focus, translucent props.', mini: `<div class="mf" style="background:radial-gradient(60% 70% at 40% 40%,#e9ffd6,#bff27a)"><div class="ph a" style="left:30%;top:10%;width:18%;height:80%;transform:perspective(260px) rotateY(18deg)"></div><div class="b" style="position:absolute;left:44%;top:34%;width:30%;height:20%;border-radius:6px;background:linear-gradient(135deg,#7b61ff,#3ec6ff);box-shadow:3px 3px 0 #4a3bb0,6px 8px 14px rgba(0,0,0,.25)"></div><div class="cube" style="position:absolute;left:72%;top:58%;width:14%;aspect-ratio:1;border-radius:4px;background:rgba(120,255,90,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.6);transform:rotate(18deg)"></div></div>` },
 ];
-const DARK = ['glow', 'story', 'violet', 'wall', 'macro', 'neon', 'orbit', 'bleed', 'tilt', 'data'];
+let DARK = [];
+// The looks this BlaqReel draws, as the catalogue lists them (the page is
+// served with it; /api/n/looks refreshes it).
+let LOOKS = [];
+function miniOf(l) {
+  const p = PREVIEWS.find((x) => x.k === l.id); if (p) return p.mini;
+  const v = l.preview || {};
+  return `<div class="mf" style="background:${v.ground || '#F1F1F3'}"><div class="ph" style="left:58%;top:12%;width:18%;height:78%"></div><div class="tx" style="left:8%;top:38%;font-size:12px;width:44%;color:${v.ink || '#17181A'}">${String(l.name || '').replace(/[<>&]/g, '')}</div></div>`;
+}
+function setLooks(list) {
+  LOOKS = (list || []).map((l) => ({ k: l.id, n: l.name, d: l.about, have: l.origin === 'pack', suits: l.suits || [], moves: l.moves || {}, preview: l.preview || {}, dark: !!(l.preview || {}).dark, mini: miniOf(l) }));
+  DARK = LOOKS.filter((l) => l.dark).map((l) => l.k);
+  CAMERAS = [['', 'Its own'], ...LOOKS.map((l) => [l.k, `${l.n}'s camera`])];
+  TRANSITIONS = [['', 'Its own'], ...LOOKS.map((l) => [l.k, `${l.n}: ${MOVE_NAMES[l.moves.transition] || l.moves.transition}`])];
+  TYPES = [['', 'Its own'], ...LOOKS.map((l) => [l.k, `${l.n} type`])];
+  STYLES = LOOKS.map((l) => TEXT_STYLES.find((t) => t[0] === l.k) || [l.k, l.n, `${MOVE_NAMES[l.moves.captions] || ''}, ${MOVE_NAMES[l.moves.reveal] || ''}`, `background:${((l.preview || {}).ground) || '#F1F1F3'};color:${((l.preview || {}).ink) || '#17181A'}`, esc(l.n)]);
+  REVEALS = [['', 'Its own'], ...STYLES.map(([k, n]) => [k, n])];
+}
+const MOVE_NAMES = { push: 'push', morph: 'morph', zoomThrough: 'zoom through', cut: 'cut', spoken: 'words light as said', type: 'typed', mask: 'masked', swap: 'colour swap', beside: 'line beside the phone', plate: 'line on a plate', pill: 'caption pill', cards: 'word cards', ring: 'ring', brackets: 'brackets', spot: 'spotlight', finger: 'fingertip', cursor: 'cursor' };
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -656,10 +701,9 @@ const TEXT_STYLES = [
   ['violet', 'Typed headline', 'Typed with a caret, then glowing pills', 'background:#0e0718;color:#fff', 'Still typing<span style="color:#c084fc">|</span>'],
 ];
 // Camera habits and transitions, borrowed from a look for the whole reel.
-const CAMERAS = [['', 'Its own'], ['clean', 'Clean Studio crop-zoom'], ['macro', 'Macro Dark close camera'], ['tunnel', 'UI Tunnel fly-through'], ['glow', 'Dark Glow pan'], ['tilt', 'Brand Tilt 3D']];
-const TRANSITIONS = [['', 'Its own'], ['clean', 'Push'], ['bleed', 'Hard cut'], ['glass', 'Lift and settle'], ['tunnel', 'Zoom-through'], ['pills', 'Slide']];
-const REVEALS = [['', 'Its own'], ...TEXT_STYLES.map(([k, n]) => [k, n])];
-const TYPES = [['', 'Its own'], ['blocks', 'Colour Blocks condensed'], ['kinetic', 'Kinetic words'], ['type', 'Type-led display']];
+// Borrowable moves: each is a look's (borrow.<slot> names the look). Set by
+// setLooks from the looks this BlaqReel draws.
+let CAMERAS = [], TRANSITIONS = [], REVEALS = [], TYPES = [], STYLES = [];
 const TRACKS = [
   { k: 'look', n: 'Look', c: 'var(--c-look)', h: 32 },
   { k: 'scene', n: 'Scenes', c: 'var(--c-scene)', h: 46 },
@@ -673,7 +717,7 @@ const TABS = [
   { k: 'screens', n: 'Screens' }, { k: 'script', n: 'Script' }, { k: 'looks', n: 'Looks' }, { k: 'motion', n: 'Motion' },
   { k: 'text', n: 'Text styles' }, { k: 'voice', n: 'Voices' }, { k: 'audio', n: 'Audio' }, { k: 'media', n: 'Media' }, { k: 'ai', n: 'AI' },
 ];
-const lookOf = (k) => LOOKS.find((l) => l.k === k) || { k: k || '', n: k ? k : 'Default', d: k ? 'A look this studio has no preview of.' : 'The default look, close to Clean Studio.', mini: '<div class="mf" style="background:#F1F1F3"><div class="ph" style="left:58%;top:12%;width:18%;height:78%"></div></div>' };
+const lookOf = (k) => LOOKS.find((l) => l.k === k) || { k: k || '', n: k ? k : 'Default', d: k ? 'Not a look this BlaqReel draws: the render will refuse it. Pick one from the library.' : 'Clean Studio, the default.', mini: '<div class="mf" style="background:#F1F1F3"><div class="ph" style="left:58%;top:12%;width:18%;height:78%"></div></div>' };
 const lookBg = (k) => { const m = lookOf(k).mini.match(/class="mf[^"]*" style="background:([^"]+)"/); return m ? m[1] : '#F1F1F3'; };
 
 /* ---------- State ---------- */
@@ -682,6 +726,7 @@ const S = {
   format: 'wide', mode: 'sketch', peaks: null, take: null, voiceAt: 0, preview: null,
   sel: null, tab: 'script', lookFilter: 'All', search: '', undo: [], state: null, specs: [], videos: [],
   watch: true, loop: false, soundOn: true, safe: false, jobs: {}, pick: null,
+  problems: [], draftTarget: null, draftAt: 0,
 };
 let D = null; // what the plan works out to: taps, focus, lifts, typing, camera
 const L = () => (S.plan && S.plan.length) || 1;
@@ -767,6 +812,7 @@ async function getJson(url, opts) {
   return { ok: r.ok, status: r.status, body };
 }
 async function init() {
+  setLooks(/*LOOKS*/);
   drawRail();
   if (FIX) {
     S.spec = clone(FIXTURE.spec); S.reel = FIXTURE.plan.reel || 'fixture'; S.appName = 'fixture';
@@ -779,20 +825,31 @@ async function init() {
     afterLoad();
     seek(Q.has('t') ? +Q.get('t') : 14.6);
     if (Q.has('sel')) { const [ty, ix] = Q.get('sel').split(':'); select(ty, +ix || 0); }
+    openFromUrl();
     return;
   }
   const [brand, specs, state, cat] = await Promise.all([
     getJson('/api/brand'), getJson('/api/specs'), getJson('/api/state'), getJson('/api/catalogue'),
   ]);
   S.brand = brand.body; S.specs = specs.body || []; S.state = state.body; S.catalogue = cat.body;
+  const looks = await getJson('/api/n/looks');
+  if (looks.ok && looks.body && Array.isArray(looks.body.looks)) setLooks(looks.body.looks);
   applyBrand();
   const narrated = S.specs.filter((x) => x.spec && Array.isArray(x.spec.lines) && x.spec.lines.length);
   let want = Q.get('reel');
   try { want = want || localStorage.getItem('blaqreel-editor-reel'); } catch (e) {}
   const pick = narrated.find((x) => x.name === want) || narrated.find((x) => S.state && x.name === S.state.reel) || narrated[0];
   pollState();
-  if (!pick) { showEmpty(); return; }
+  if (!pick) { showEmpty(); openFromUrl(); return; }
   await loadReel(pick.name);
+  openFromUrl();
+}
+// ?tab=<screens|script|…> opens a library tab; ?draft=1 opens the script drafter, ?draft=run also asks it for a draft (try it with ?fixture=1).
+function openFromUrl() {
+  if (Q.has('tab')) setTab(Q.get('tab'));
+  if (!Q.has('draft')) return;
+  draftDialog();
+  if (Q.get('draft') === 'run') { $('#dBrief').value = 'Show saying a purchase to housemates.'; $('#dGo').click(); }
 }
 function applyBrand() {
   const b = S.brand || {}, root = document.documentElement.style;
@@ -802,7 +859,7 @@ function applyBrand() {
 }
 async function loadReel(name) {
   stop();
-  S.reel = name; S.sel = null; S.undo = []; S.peaks = null; S.take = null;
+  S.reel = name; S.sel = null; S.undo = []; S.peaks = null; S.take = null; S.problems = []; S.draftTarget = null;
   try { localStorage.setItem('blaqreel-editor-reel', name); } catch (e) {}
   history.replaceState(null, '', '?reel=' + encodeURIComponent(name));
   const r = await getJson('/api/spec?name=' + encodeURIComponent(name));
@@ -825,6 +882,8 @@ async function loadPlan() {
   } else { toast((r.body && r.body.error) || 'Could not read the plan'); return; }
   const st = S.plan.studio || {};
   S.voiceAt = st.voiceAt || 0; S.preview = st.preview || null;
+  // A look the render would refuse: say which, and where the spec names it.
+  if ((st.unknownLooks || []).length) toast(`Not a look: ${st.unknownLooks.join(', ')}. Pick one from Looks.`);
   const take = st.take || {};
   if (take.exists && take.url) {
     if (!S.take || S.take.url !== take.url) {
@@ -874,6 +933,7 @@ function edit(fn, opts = {}) {
 }
 function undo() {
   const prev = S.undo.pop(); if (!prev) { toast('Nothing to undo'); return; }
+  if (S.draftTarget && S.undo.length < S.draftAt) S.draftTarget = null; // back before the draft: its length no longer applies
   S.spec = JSON.parse(prev); drawInspector(); scheduleSave(); toast('Undone');
 }
 function scheduleSave() {
@@ -895,6 +955,7 @@ async function save() {
   drawTimeline(); drawLib(); renderAt(t); drawPreviewState();
   if (S.sel) { S.sel = fixSel(S.sel); drawInspector(); }
   setStatus('Saved');
+  if (S.problems.length) recheck();
   // Watching the render: render it again.
   if (S.watch && S.mode === 'render') renderPreview(true);
 }
@@ -1215,7 +1276,7 @@ function drawTimeline() {
   $$('#lanes .clip.look .lk').forEach((el) => el.classList.add('play'));
   markSel(); renderAt(now());
   $('#tlMsg').hidden = !S.rough;
-  if (S.rough) { $('#tlMsg').innerHTML = `<b>Rough timeline:</b> no narration plan yet (501). Lines use estimated times; actions and looks come with the plan.`; $('#tlMsg').title = S.planNote; }
+  if (S.rough) { $('#tlMsg').innerHTML = FIX ? `<b>Rough timeline:</b> the draft’s lines at the estimated pace. The studio works out the actions and looks.` : `<b>Rough timeline:</b> no narration plan yet (501). Lines use estimated times; actions and looks come with the plan.`; $('#tlMsg').title = S.planNote; }
 }
 $('#zoomR').addEventListener('input', (e) => { PX = +e.target.value; drawTimeline(); });
 const lanesWrap = $('#lanesWrap');
@@ -1426,6 +1487,65 @@ function wholeReelLook(i) {
   toast(`${lookOf(b.look).n} for the whole reel (the end card keeps its own)`);
 }
 function setBorrow(key, v) { edit((s) => { s.borrow = s.borrow || {}; if (v) s.borrow[key] = v; else delete s.borrow[key]; if (!Object.keys(s.borrow).length) delete s.borrow; }); }
+// Where a choice from the library goes: the lines of the selected scene, or
+// the selected line; null for the whole reel.
+function scope() {
+  const sel = S.sel;
+  if (sel && sel.type === 'scene') {
+    const sc = S.plan.scenes[sel.i], ks = sc && sc.screen !== 'end' ? linesOfScene(sc) : [];
+    if (ks.length) return { first: ks[0], last: ks[ks.length - 1], name: `scene ${sel.i + 1}` };
+  }
+  if (sel && (sel.type === 'voice' || sel.type === 'words')) return { first: sel.i, last: sel.i, name: `line ${sel.i + 1}` };
+  return null;
+}
+function linesOfScene(sc) { return lines().map((ln, k) => [ln, k]).filter(([ln]) => ln.s >= sc.s - .05 && ln.s < sc.e - .05).map(([, k]) => k); }
+// The line that is speaking as scene [sc] arrives: its look (and borrows)
+// decide how the screen comes in.
+function lineAtCut(sc) { let at = 0; lines().forEach((ln, k) => { const t = (ln.show && ln.show.s != null) ? ln.show.s : ln.s; if (t <= sc.s + .01) at = k; }); return at; }
+// The borrow a line carries from the lines before it in its chapter: a
+// line's `borrow` holds until the next line's, or the next chapter.
+function lineBorrowAt(s, k) {
+  for (let j = k; j >= 0; j--) { const l = s.lines[j] || {}; if (l.borrow) return { ...l.borrow }; if (j === 0 || l.chapter) return {}; }
+  return {};
+}
+const sameBorrow = (a, b) => JSON.stringify(Object.keys(a).sort().map((k) => [k, a[k]])) === JSON.stringify(Object.keys(b).sort().map((k) => [k, b[k]]));
+// borrow.<key> = v on lines first..last only: each gets its own borrow, the
+// line after keeps what it had, and borrows that repeat what is carried are
+// left out.
+function setLinesBorrow(first, last, key, v) {
+  edit((s) => {
+    const n = s.lines.length, after = last + 1;
+    const keep = after < n && !s.lines[after].borrow && !s.lines[after].chapter ? lineBorrowAt(s, after) : null;
+    const was = []; for (let k = first; k <= last; k++) was.push(lineBorrowAt(s, k));
+    was.forEach((b, x) => { if (v) b[key] = v; else delete b[key]; s.lines[first + x].borrow = b; });
+    if (keep) s.lines[after].borrow = keep;
+    for (let k = n - 1; k >= 0; k--) {
+      const l = s.lines[k]; if (!l.borrow) continue;
+      if (sameBorrow(l.borrow, k === 0 || l.chapter ? {} : lineBorrowAt(s, k - 1))) delete l.borrow;
+    }
+  });
+}
+// The look from line first to last only: the line after goes back to the
+// look it showed before.
+function setLinesLook(first, last, v) {
+  const next = lines()[last + 1], back = next ? bandAt(((next.show && next.show.s != null) ? next.show.s : next.s) + .001) : null;
+  edit((s) => {
+    if (v) s.lines[first].look = v; else delete s.lines[first].look;
+    for (let k = first + 1; k <= last; k++) delete s.lines[k].look;
+    const a = s.lines[last + 1];
+    if (a && !a.look && !a.chapter && back && back.look) a.look = back.look;
+  });
+}
+// A borrow from the library: on the scope (scene or line) if one is
+// selected, else for the whole reel.
+function borrowHere(key, v) {
+  const sc = scope();
+  if (!sc) { setBorrow(key, v); return 'the whole reel'; }
+  const at = key === 'transition' && S.sel.type === 'scene' ? lineAtCut(S.plan.scenes[S.sel.i]) : null;
+  if (at != null) setLinesBorrow(at, at, key, v); else setLinesBorrow(sc.first, sc.last, key, v);
+  return sc.name;
+}
+function borrowNow(key) { const sc = scope(); return sc ? lineBorrowAt(S.spec, key === 'transition' && S.sel.type === 'scene' ? lineAtCut(S.plan.scenes[S.sel.i]) : sc.first)[key] || '' : (S.spec.borrow || {})[key] || ''; }
 function setReel(key, v) { edit((s) => { if (v === '' || v == null) delete s[key]; else s[key] = v; }); }
 function setVoice(key, v) { edit((s) => { s.voice = s.voice || {}; if (v === '' || v == null) delete s.voice[key]; else s.voice[key] = v; }); }
 function setFormatLook(f, v) { edit((s) => { s.formats = s.formats || {}; if (v) s.formats[f] = { ...(s.formats[f] || {}), look: v }; else if (s.formats[f]) { delete s.formats[f].look; if (!Object.keys(s.formats[f]).length) delete s.formats[f]; } if (!Object.keys(s.formats).length) delete s.formats; }); }
@@ -1496,7 +1616,7 @@ function reelInspector(b) {
   const s = S.spec, v = s.voice || {}, tk = S.take, tm = (S.plan && S.plan.timing) || {};
   hdr('var(--accent)', 'Reel', S.reel);
   const prov = v.provider || (v.audio ? 'file' : 'kokoro'), P = PROVIDERS.find((x) => x.p === prov) || PROVIDERS[0];
-  b.innerHTML = `<div class="field"><div class="lab">Arc</div>${sel1('arcS', ARCS, s.arc || 'walkthrough', 'Arc')}</div>
+  b.innerHTML = `${drNotes(null)}<div class="field"><div class="lab">Arc</div>${sel1('arcS', ARCS, s.arc || 'walkthrough', 'Arc')}</div>
     <div class="field"><div class="lab">Timing <span>${esc(tm.source || '')}</span></div>${optsRow('timingO', TIMINGS, s.timing || 'voice')}</div>
     <div class="two"><div class="field"><div class="lab">Length</div><div class="inp mono">${L().toFixed(1)} s</div></div><div class="field"><div class="lab">Lines</div><div class="inp mono">${(s.lines || []).length}</div></div></div>
     <div class="field"><div class="lab">Voice</div>${sel1('provS', PROVIDERS.map((x) => [x.p, x.n + (x.warn ? ' · drafts only' : '')]), prov, 'Voice provider')}
@@ -1545,6 +1665,7 @@ function lineInspector(b, i) {
   hdr('var(--c-voice)', `Line ${i + 1}`, `${tc(ln.s)}–${tc(ln.e)} · ${(ln.e - ln.s).toFixed(1)} s`);
   const anchors = anchorsOf(sl.say), acts = S.plan.actions || [];
   b.innerHTML = `<div class="field"><label for="sayT">What it says</label><textarea class="textarea" id="sayT" spellcheck="true">${esc(sl.say)}</textarea><div class="marked">${marked(sl.say)}</div><span class="note">Words in [brackets] are anchors: actions fire on them, ${Math.round(80)} ms before the word.</span></div>
+    ${drNotes(i)}
     <div class="field"><div class="lab">Anchors <span>${anchors.length}</span></div>${anchors.length ? anchors.map((a) => {
       const mine = acts.map((x, k) => [x, k]).filter(([x]) => x.line === i && x.anchor === a);
       return `<div class="anc-row"><b title="${esc(a)}">${esc(a)}</b><span class="acts">${mine.map(([x, k]) => `<button class="pill" data-act="${k}">${esc(x.kind === 'go' ? 'go ' + x.screen : x.kind)}</button>`).join('')}<select class="addAct" data-anchor="${esc(a)}" aria-label="Add an action on ${esc(a)}"><option value="">＋</option>${Object.entries(KINDS).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></span></div>`;
@@ -1571,16 +1692,16 @@ function lineInspector(b, i) {
   on('downB', 'click', () => moveLine(i, 1));
 }
 function wordsInspector(b, i) {
-  const ln = lines()[i] || {}, sl = specLine(i) || {}, bo = S.spec.borrow || {};
+  const ln = lines()[i] || {}, sl = specLine(i) || {}, bo = S.spec.borrow || {}, lb = lineBorrowAt(S.spec, i);
   hdr('var(--c-words)', 'Words', `line ${i + 1}`);
   b.innerHTML = `<div class="field"><div class="lab">Line ${i + 1}</div><div class="marked">${marked(sl.say)}</div><button class="btn2" id="editLineB">Edit the line</button></div>
-    <div class="field"><div class="lab">Text style <span>whole reel</span></div>${optsRow('revealO', REVEALS, bo.reveal || '')}<span class="note">How the words arrive is the look's; this borrows another look's way for the whole reel (<b>borrow.reveal</b>).</span></div>
-    <div class="field"><div class="lab">Type <span>whole reel</span></div>${sel1('typeS', TYPES, bo.type || '', 'Type')}</div>
+    <div class="field"><div class="lab">Text style <span>this line</span></div>${optsRow('revealO', REVEALS, lb.reveal || '')}<span class="note">How the words arrive and sit is the look's; this borrows another look's for this line (<b>lines[${i}].borrow.reveal</b>, and <b>captions</b>)${bo.reveal ? `; the whole reel borrows ${esc(lookOf(bo.reveal).n)}'s` : ''}.</span></div>
+    <div class="field"><div class="lab">Type <span>this line</span></div>${sel1('typeS', TYPES, lb.type || '', 'Type')}</div>
     ${textF('chapI', 'Step label (chapter)', sl.chapter, 'none')}
     <div class="field"><div class="lab">Words <span>${(ln.words || []).length}</span></div><span class="note">${(ln.words || []).slice(0, 40).map((w) => `${w.anchor ? '<b>' : ''}${esc(w.w)}${w.anchor ? '</b>' : ''} <span class="mono" style="opacity:.6">${w.s.toFixed(2)}</span>`).join(' · ')}</span></div>`;
   on('editLineB', 'click', () => select('voice', i, { seek: false }));
-  onOpts('revealO', (x) => setBorrow('reveal', x));
-  on('typeS', 'change', (e) => setBorrow('type', e.target.value));
+  onOpts('revealO', (x) => { setLinesBorrow(i, i, 'reveal', x); setLinesBorrow(i, i, 'captions', x); });
+  on('typeS', 'change', (e) => setLinesBorrow(i, i, 'type', e.target.value));
   on('chapI', 'change', (e) => setLine(i, 'chapter', e.target.value.trim()));
 }
 function actionInspector(b, i) {
@@ -1625,6 +1746,7 @@ function sceneInspector(b, i) {
   const sc = S.plan.scenes[i], bo = S.spec.borrow || {};
   hdr('var(--c-scene)', sc.screen === 'end' ? 'End card' : sc.label || screenLabel(sc.screen), `${tc(sc.s)}–${tc(sc.e)}`);
   const inScene = lines().map((ln, k) => [ln, k]).filter(([ln]) => ln.s >= sc.s - .05 && ln.s < sc.e - .05);
+  const ks = sc.screen === 'end' ? [] : inScene.map(([, k]) => k), cut = lineAtCut(sc);
   const end = S.spec.end || {}, logos = Object.keys((S.catalogue && S.catalogue.logos) || {});
   b.innerHTML = (sc.screen === 'end' ? `${textF('endLineI', 'Closing line', end.line, 'Spend, say it, done.')}
       <div class="field"><div class="lab">Logo</div>${sel1('endLogoS', [['', 'None'], ...logos.map((x) => [x, x])].concat(end.logo && !logos.includes(end.logo) ? [[end.logo, end.logo]] : []), end.logo || '', 'Logo')}</div>
@@ -1632,16 +1754,18 @@ function sceneInspector(b, i) {
       <div class="field"><div class="lab">Look</div>${sel1('endLookS', lookOpts('Keep the look before'), end.look || '', 'End card look')}<span class="note">A <b>go: "end"</b> action on the last line brings it in.</span></div>` : `<div class="field"><img src="${screenImg(sc.screen)}" alt="" style="width:46%;justify-self:center;border-radius:12px"></div>
       <div class="field"><div class="lab">Screen</div>${sel1('scS', screenOpts(false), sc.screen, 'Screen')}<span class="note">Changes the lines on this scene and the go that brings it in.</span></div>`) + `
     <div class="field"><div class="lab">Lines <span>${inScene.length}</span></div>${inScene.map(([ln, k]) => `<button class="script-line" data-line="${k}"><div class="meta"><span>${String(k + 1).padStart(2, '0')}</span><span>${tc(ln.s)}</span></div>${marked(ln.say || ln.text)}</button>`).join('')}</div>
-    <div class="field"><div class="lab">Camera <span>whole reel</span></div>${sel1('camS', CAMERAS, bo.camera || '', 'Camera')}</div>
-    <div class="field"><div class="lab">Transition in <span>whole reel</span></div>${sel1('trS', TRANSITIONS, bo.transition || '', 'Transition')}<span class="note">The look moves the camera and changes screens (a push, 0.42 s, today); these borrow another look's habit (<b>borrow</b>).</span></div>`;
+    ${ks.length ? `<div class="field"><div class="lab">Look <span>this scene</span></div>${sel1('scLookS', lookOpts('Keep the look before'), (specLine(ks[0]) || {}).look || '', 'Look')}<span class="note">Set on line ${ks[0] + 1}; the line after the scene keeps the look it had.</span></div>
+    <div class="field"><div class="lab">Camera <span>this scene</span></div>${sel1('camS', CAMERAS, lineBorrowAt(S.spec, ks[0]).camera || '', 'Camera')}</div>
+    <div class="field"><div class="lab">Transition in <span>this scene</span></div>${sel1('trS', TRANSITIONS, lineBorrowAt(S.spec, cut).transition || '', 'Transition')}<span class="note">The look moves the camera and brings the screen in; these borrow another look's, here only (<b>lines[…].borrow</b>)${bo.camera || bo.transition ? '. The whole reel borrows too: see a band on the Look track' : ''}.</span></div>` : ''}`;
   on('scS', 'change', (e) => setSceneScreen(i, e.target.value));
   on('endLineI', 'change', (e) => edit((s) => { s.end = { ...(s.end || {}), line: e.target.value }; }));
   on('endUrlI', 'change', (e) => edit((s) => { s.end = { ...(s.end || {}) }; if (e.target.value.trim()) s.end.url = e.target.value.trim(); else delete s.end.url; }));
   on('endLogoS', 'change', (e) => edit((s) => { s.end = { ...(s.end || {}) }; if (e.target.value) s.end.logo = e.target.value; else delete s.end.logo; }));
   on('endLookS', 'change', (e) => edit((s) => { s.end = { ...(s.end || {}) }; if (e.target.value) s.end.look = e.target.value; else delete s.end.look; }));
   $$('[data-line]', b).forEach((el) => el.addEventListener('click', () => select('voice', +el.dataset.line)));
-  on('camS', 'change', (e) => setBorrow('camera', e.target.value));
-  on('trS', 'change', (e) => setBorrow('transition', e.target.value));
+  on('scLookS', 'change', (e) => setLinesLook(ks[0], ks[ks.length - 1], e.target.value));
+  on('camS', 'change', (e) => setLinesBorrow(ks[0], ks[ks.length - 1], 'camera', e.target.value));
+  on('trS', 'change', (e) => setLinesBorrow(cut, cut, 'transition', e.target.value));
 }
 function lookInspector(b, i) {
   const m = S.plan.looks[i], lk = lookOf(m.look), tg = lookTarget(i), bo = S.spec.borrow || {};
@@ -1692,9 +1816,9 @@ function setTab(k) { S.tab = k; S.search = ''; $$('#rail button').forEach((b) =>
 function drawLib() {
   const k = S.tab, t = TABS.find((x) => x.k === k), H = $('#libH'), B = $('#libBody');
   const screens = (S.catalogue && S.catalogue.screens) || [];
-  const counts = { screens: FIX ? 'placeholders' : `${screens.length}`, looks: `${LOOKS.length}`, motion: `${Object.keys(KINDS).length} actions`, text: `${TEXT_STYLES.length}`, voice: `${PROVIDERS.length} providers`, audio: '', media: '', script: `${((S.spec && S.spec.lines) || []).length} lines`, ai: 'Claude Code' };
+  const counts = { screens: FIX ? 'placeholders' : `${screens.length}`, looks: `${LOOKS.length}`, motion: `${Object.keys(KINDS).length} actions`, text: `${STYLES.length}`, voice: `${PROVIDERS.length} providers`, audio: '', media: '', script: `${((S.spec && S.spec.lines) || []).length} lines`, ai: 'Claude Code' };
   const searchable = ['screens', 'looks'].includes(k);
-  H.innerHTML = `<h2>${t.n}<small>${counts[k]}</small></h2>${searchable ? `<label class="search">${ICON.search}<input type="search" id="libSearch" placeholder="Search ${t.n.toLowerCase()}" value="${esc(S.search)}" aria-label="Search ${t.n.toLowerCase()}"></label>` : ''}${k === 'looks' ? `<div class="lib-tabs" id="lookTabs">${['All', 'Today', 'New', 'Light', 'Dark'].map((f) => `<button class="${f === S.lookFilter ? 'on' : ''}">${f}</button>`).join('')}</div>` : ''}`;
+  H.innerHTML = `<h2>${t.n}<small>${counts[k]}</small></h2>${searchable ? `<label class="search">${ICON.search}<input type="search" id="libSearch" placeholder="Search ${t.n.toLowerCase()}" value="${esc(S.search)}" aria-label="Search ${t.n.toLowerCase()}"></label>` : ''}${k === 'looks' ? `<div class="lib-tabs" id="lookTabs">${['All', 'Packs', 'New', 'Light', 'Dark'].map((f) => `<button class="${f === S.lookFilter ? 'on' : ''}">${f}</button>`).join('')}</div>` : ''}`;
   const sq = S.search.toLowerCase();
   if (k === 'screens') {
     const ids = FIX ? [...new Set(scenesList().map((s) => s.screen).filter((x) => x !== 'end'))].map((id) => ({ id, label: screenLabel(id), kind: 'screen' })) : screens;
@@ -1705,23 +1829,24 @@ function drawLib() {
       `<button class="lib-cta" id="addScreenB">${ICON.plus}Add from the app</button><p class="note" style="margin-top:10px">Drawn from the live widgets by the app's kit. Click one in the reel to jump to it; with a line selected, click another to put that line on it.</p>`;
   } else if (k === 'script') {
     const sl = (S.spec && S.spec.lines) || [];
-    B.innerHTML = sl.map((ln, i) => { const p = lines()[i]; return `<button class="script-line${S.sel && (S.sel.type === 'voice' || S.sel.type === 'words') && S.sel.i === i ? ' on' : ''}" data-i="${i}"><div class="meta"><span>${String(i + 1).padStart(2, '0')} · ${esc(ln.screen)}${ln.chapter ? ' · ' + esc(ln.chapter) : ''}</span><span>${p ? tc(p.s) : ''}</span></div>${marked(ln.say)}</button>`; }).join('') +
+    B.innerHTML = (S.problems.length ? `<div class="drafted"><span><b>${S.problems.length} to put right</b> from the drafter. Each sits on its line and clears when you fix it.</span>${probs(null).map((x) => `<span>${esc(x.message)}</span>`).join('')}</div>` : '') + sl.map((ln, i) => { const p = lines()[i], ps = probs(i); return `<button class="script-line${S.sel && (S.sel.type === 'voice' || S.sel.type === 'words') && S.sel.i === i ? ' on' : ''}${ps.length ? ' flag' : ''}" data-i="${i}"><div class="meta"><span>${String(i + 1).padStart(2, '0')} · ${esc(ln.screen)}${ln.chapter ? ' · ' + esc(ln.chapter) : ''}</span><span>${p ? tc(p.s) : ''}</span></div>${marked(ln.say)}${ps.map((x) => `<span class="why">${esc(x.message)}</span>`).join('')}</button>`; }).join('') +
       `<button class="lib-cta" id="addLineL">${ICON.plus}Add a line</button><button class="lib-cta" id="scriptL">${small(ICON.script)}Write the voice script</button>`;
   } else if (k === 'looks') {
-    const list = LOOKS.filter((l) => (S.lookFilter === 'All' || (S.lookFilter === 'Today' && l.have) || (S.lookFilter === 'New' && !l.have) || (S.lookFilter === 'Dark' && DARK.includes(l.k)) || (S.lookFilter === 'Light' && !DARK.includes(l.k))) && (!sq || `${l.n} ${l.d}`.toLowerCase().includes(sq)));
+    const list = LOOKS.filter((l) => (S.lookFilter === 'All' || (S.lookFilter === 'Packs' && l.have) || (S.lookFilter === 'New' && !l.have) || (S.lookFilter === 'Dark' && DARK.includes(l.k)) || (S.lookFilter === 'Light' && !DARK.includes(l.k))) && (!sq || `${l.n} ${l.d}`.toLowerCase().includes(sq)));
     const band = S.sel && S.sel.type === 'look' ? S.plan.looks[S.sel.i] : null, tg = band ? lookTarget(S.sel.i) : null;
     const lineSel = S.sel && (S.sel.type === 'voice' || S.sel.type === 'words') ? S.sel.i : null;
     const cur = band ? band.look : lineSel != null ? (specLine(lineSel) || {}).look : null;
-    B.innerHTML = `<p class="note" style="margin:0 0 10px">${band ? `Applies to <b>${esc(targetName(tg))}</b> (${esc(band.part || '')}).` : lineSel != null ? `Applies from <b>line ${lineSel + 1}</b> on.` : 'Select a band on the Look track (or a line) to choose where a look goes; otherwise it goes on the band at the playhead.'}</p><div class="grid2">${list.map((l) => `<button class="asset look${cur === l.k ? ' on' : ''}" data-look="${l.k}" title="${esc(l.d)}"><div class="thumb wide"><div class="mini" data-k="${l.k}" style="position:absolute;inset:0">${l.mini}</div></div><div class="cap"><b>${esc(l.n)}</b>${l.have ? '' : '<span class="badge new">new</span>'}</div></button>`).join('')}</div><p class="note" style="margin-top:10px">Every narrated reel draws one default look until the looks land (wave 4); choosing one now is saved in the spec.</p>`;
+    B.innerHTML = `<p class="note" style="margin:0 0 10px">${band ? `Applies to <b>${esc(targetName(tg))}</b> (${esc(band.part || '')}).` : lineSel != null ? `Applies from <b>line ${lineSel + 1}</b> on.` : 'Select a band on the Look track (or a line) to choose where a look goes; otherwise it goes on the band at the playhead.'}</p><div class="grid2">${list.map((l) => `<button class="asset look${cur === l.k ? ' on' : ''}" data-look="${l.k}" title="${esc(l.d)}"><div class="thumb wide"><div class="mini" data-k="${l.k}" style="position:absolute;inset:0">${l.mini}</div></div><div class="cap"><b>${esc(l.n)}</b>${l.have ? '' : '<span class="badge new">new</span>'}</div></button>`).join('')}</div><p class="note" style="margin-top:10px">Looks mix: a line's look holds until its chapter ends; a scene's look and borrows are set on its lines. Chapters, formats and borrows are in the reel's inspector and docs/narration.md.</p>`;
     observeMinis();
   } else if (k === 'motion') {
     B.innerHTML = `<div class="sec-t" style="margin-top:4px">Actions on a word</div>${Object.entries(KINDS).map(([kk, [n, d]]) => `<button class="row-item" data-kind="${kk}"><span class="ic">${ICON.motion}</span><span><b>${n}</b><small>${d}</small></span><span class="badge">add</span></button>`).join('')}
       <p class="note">With a line selected, adds the action on the anchor at the playhead (or its first). Then place it on the phone.</p>
-      <div class="sec-t">Camera, from a look</div>${CAMERAS.slice(1).map(([kk, n]) => `<button class="row-item${(S.spec && S.spec.borrow || {}).camera === kk ? ' on' : ''}" data-cam="${kk}"><span class="ic">${ICON.motion}</span><span><b>${n}</b><small>borrow.camera</small></span><span></span></button>`).join('')}
-      <div class="sec-t">Transitions, from a look</div>${TRANSITIONS.slice(1).map(([kk, n]) => `<button class="row-item${(S.spec && S.spec.borrow || {}).transition === kk ? ' on' : ''}" data-tr="${kk}"><span class="ic">${ICON.trans}</span><span><b>${n}</b><small>between scenes · borrow.transition</small></span><span></span></button>`).join('')}`;
+      <div class="sec-t">Camera, from a look <span style="opacity:.6">· ${esc(scope() ? scope().name : 'whole reel')}</span></div>${CAMERAS.slice(1).map(([kk, n]) => `<button class="row-item${S.spec && borrowNow('camera') === kk ? ' on' : ''}" data-cam="${kk}"><span class="ic">${ICON.motion}</span><span><b>${n}</b><small>borrow.camera</small></span><span></span></button>`).join('')}
+      <div class="sec-t">Transitions, from a look</div>${TRANSITIONS.slice(1).map(([kk, n]) => `<button class="row-item${S.spec && borrowNow('transition') === kk ? ' on' : ''}" data-tr="${kk}"><span class="ic">${ICON.trans}</span><span><b>${n}</b><small>between scenes · borrow.transition</small></span><span></span></button>`).join('')}
+      <p class="note">Select a scene or a line to borrow for it alone; with nothing selected it is for the whole reel.</p>`;
   } else if (k === 'text') {
-    const cur = ((S.spec && S.spec.borrow) || {}).reveal;
-    B.innerHTML = TEXT_STYLES.map(([kk, n, d, bg, s]) => `<button class="row-item${cur === kk ? ' on' : ''}" data-reveal="${kk}" style="grid-template-columns:86px minmax(0,1fr)"><span style="${bg};height:54px;border-radius:8px;display:grid;place-items:center;font:700 13px/1.2 var(--k-display);text-align:center;padding:4px">${s}</span><span><b>${n}</b><small>${d}</small></span></button>`).join('') + `<p class="note">Borrows that look's way of bringing words in for the whole reel. ${cur ? '<button class="btn2 sm" id="noRevealB">Use the look\'s own</button>' : ''}</p>`;
+    const cur = S.spec ? borrowNow('reveal') : '';
+    B.innerHTML = STYLES.map(([kk, n, d, bg, s]) => `<button class="row-item${cur === kk ? ' on' : ''}" data-reveal="${kk}" style="grid-template-columns:86px minmax(0,1fr)"><span style="${bg};height:54px;border-radius:8px;display:grid;place-items:center;font:700 13px/1.2 var(--k-display);text-align:center;padding:4px">${s}</span><span><b>${n}</b><small>${d}</small></span></button>`).join('') + `<p class="note">Borrows that look's way of bringing words in and setting them, for ${esc(scope() ? scope().name : 'the whole reel')}. ${cur ? '<button class="btn2 sm" id="noRevealB">Use the look\'s own</button>' : ''}</p>`;
   } else if (k === 'voice') {
     const v = (S.spec && S.spec.voice) || {}, cur = v.provider || (v.audio ? 'file' : 'kokoro');
     B.innerHTML = PROVIDERS.map((x) => `<div class="row-item${cur === x.p ? ' on' : ''}"><span class="ic">${ICON.voice}</span><span><b>${x.n}</b><small${x.warn ? ' style="color:var(--warn)"' : ''}>${x.d}</small></span><button class="btn2 sm" data-prov="${x.p}">${cur === x.p ? 'In use' : 'Use'}</button></div>`).join('') +
@@ -1739,7 +1864,7 @@ function drawLib() {
       <div class="sec-t">Hand</div><p class="note">${s.hand ? esc(JSON.stringify(s.hand)) : 'A fingertip draws the taps.'}</p>
       <a class="lib-cta" href="/classic#build-${encodeURIComponent(S.reel || '')}" style="text-decoration:none">${ICON.plus}Add media in the classic studio</a>`;
   } else if (k === 'ai') {
-    B.innerHTML = [['intro', 'Write the intro', 'Up to three hook lines before the voice'], ['find', 'Find a screen in the app', 'Describe it; Claude looks and adds it to the inventory'], ['scan', 'Read the app again', 'List every screen, sheet and dialog'], ['draft', 'Draft the script', 'Lines and anchors from the brief (with the narration drafter)']].map(([kk, n, d]) => `<button class="row-item" data-ai="${kk}" ${kk === 'draft' ? 'disabled' : ''}><span class="ic">${ICON.ai}</span><span><b>${n}</b><small>${d}</small></span><span></span></button>`).join('') + `<p class="note" style="margin-top:6px">Runs on your own Claude Code in the app’s folder; each step shows live in the Claude Code panel.</p>`;
+    B.innerHTML = [['intro', 'Write the intro', 'Up to three hook lines before the voice'], ['find', 'Find a screen in the app', 'Describe it; Claude looks and adds it to the inventory'], ['scan', 'Read the app again', 'List every screen, sheet and dialog'], ['draft', 'Draft the script', 'Lines, screens and actions from a brief']].map(([kk, n, d]) => `<button class="row-item" data-ai="${kk}"><span class="ic">${ICON.ai}</span><span><b>${n}</b><small>${d}</small></span><span></span></button>`).join('') + `<p class="note" style="margin-top:6px">Runs on your own Claude Code in the app’s folder; each step shows live in the Claude Code panel.</p>`;
   }
   const si = $('#libSearch'); if (si) si.addEventListener('input', () => { S.search = si.value; const pos = si.selectionStart; drawLib(); const n = $('#libSearch'); n.focus(); n.setSelectionRange(pos, pos); });
   renderAt(now());
@@ -1767,10 +1892,10 @@ $('#libBody').addEventListener('click', (e) => {
     const pl = lines()[li], at = (pl && (pl.anchors || []).find((x) => now() >= x.s - .1 && now() <= x.e + .1)) || null;
     addAction(li, at ? at.label : an[0], kind); return;
   }
-  if (el('[data-cam]')) { const v = el('[data-cam]').dataset.cam; setBorrow('camera', (S.spec.borrow || {}).camera === v ? '' : v); drawLib(); return; }
-  if (el('[data-tr]')) { const v = el('[data-tr]').dataset.tr; setBorrow('transition', (S.spec.borrow || {}).transition === v ? '' : v); drawLib(); return; }
-  if (el('[data-reveal]')) { const v = el('[data-reveal]').dataset.reveal; setBorrow('reveal', v); toast(`Words: ${TEXT_STYLES.find((x) => x[0] === v)[1]} (whole reel)`); drawLib(); return; }
-  if (el('#noRevealB')) { setBorrow('reveal', ''); drawLib(); return; }
+  if (el('[data-cam]')) { const v = el('[data-cam]').dataset.cam; const w = borrowHere('camera', borrowNow('camera') === v ? '' : v); toast(`Camera: ${w}`); drawLib(); return; }
+  if (el('[data-tr]')) { const v = el('[data-tr]').dataset.tr; const w = borrowHere('transition', borrowNow('transition') === v ? '' : v); toast(`Transition: ${w}`); drawLib(); return; }
+  if (el('[data-reveal]')) { const v = el('[data-reveal]').dataset.reveal; borrowHere('reveal', v); const w = borrowHere('captions', v); toast(`Words: ${(STYLES.find((x) => x[0] === v) || [, v])[1]} (${w})`); drawLib(); return; }
+  if (el('#noRevealB')) { borrowHere('reveal', ''); borrowHere('captions', ''); drawLib(); return; }
   if (el('[data-prov]')) { const p = el('[data-prov]').dataset.prov; edit((s) => { s.voice = { ...(s.voice || {}), provider: p }; const P = PROVIDERS.find((x) => x.p === p); if (P.voices.length && !P.voices.includes(s.voice.voice)) s.voice.voice = P.voices[0]; if (!P.voices.length && p !== 'elevenlabs') delete s.voice.voice; }); drawLib(); return; }
   if (el('#playTakeB')) { if (audio.paused) { audio.currentTime = 0; audio.muted = false; audio.play(); } else audio.pause(); return; }
   if (el('[data-music]')) { setReel('music', el('[data-music]').dataset.music || null); drawTimeline(); drawLib(); return; }
@@ -1807,6 +1932,7 @@ async function addScreens() {
 
 /* ---------- AI ---------- */
 async function aiAction(kind) {
+  if (kind === 'draft') { draftDialog(); return; }
   if (FIX) { toast('Fixture: Claude Code runs in the studio'); return; }
   if (kind === 'find' || kind === 'scan') { addScreens(); return; }
   if (kind === 'intro') {
@@ -1840,6 +1966,124 @@ function drawClaude() {
   const code = claudeEl.querySelector('code'); if (code) code.onclick = () => navigator.clipboard.writeText(a.resume).then(() => toast('Copied'));
 }
 $('#claudeBtn').addEventListener('click', () => { claudeWanted = !claudeWanted; drawClaude(); });
+
+/* ---------- The script drafter ---------- */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const DRAFT_ARCS = [['walkthrough', 'Walkthrough'], ['explainer', 'Explainer']];
+const probs = (line) => S.problems.filter((p) => p.line === line);
+// The drafter's notes on a line (null: on the whole script). The box is always there, so a check can fill it in.
+function drNotes(line) {
+  const ps = probs(line);
+  return `<div class="field" id="drNotes" data-line="${line == null ? '' : line}"${ps.length ? '' : ' hidden'}><div class="lab">The drafter’s notes <span>${ps.length}</span></div>${ps.map((p) => `<p class="note warn">${esc(p.message)}</p>`).join('')}</div>`;
+}
+// After a save the notes are worked out again, so they clear as the script is put right.
+async function recheck() {
+  if (FIX || !S.reel) return;
+  const reel = S.reel;
+  const r = await getJson('/api/n/check', { method: 'POST', body: JSON.stringify({ reel, ...(S.draftTarget || {}) }) });
+  if (reel !== S.reel || !r.ok || !r.body || !r.body.problems) return;
+  S.problems = r.body.problems;
+  if (S.tab === 'script') drawLib();
+  const box = $('#drNotes'); if (box) box.outerHTML = drNotes(box.dataset.line === '' ? null : +box.dataset.line);
+}
+// The estimated pace of a spec, as narration's estimateTiming works it out, to draw a draft in the fixture.
+function estimateWords(spec, wpm = 150) {
+  const cps = wpm * 6.8 / 60, words = []; let t = .4;
+  (spec.lines || []).forEach((l, i) => {
+    String(l.say || '').replace(/[[\]]/g, '').split(/\s+/).filter(Boolean).forEach((w, k) => {
+      const d = (w.length + 1) / cps; words.push({ w, l: i, i: k, s: t, e: t + d }); t += d;
+      const c = w[w.length - 1]; if (',:;'.includes(c)) t += .25; if ('.?!'.includes(c)) t += .45;
+    });
+    t += l.hold || 0;
+  });
+  return { source: 'estimate', length: t + .6, words };
+}
+let drafting = false;
+function draftDialog() {
+  if (drafting) { toast('A script is already being drafted'); return; }
+  const sp = S.spec, v = (sp && sp.voice) || {}, pace = v.pace || 150, fresh = !sp;
+  const taken = S.specs.map((x) => x.name); let n = 1; while (taken.includes('draft-' + n)) n++;
+  let arc = sp && DRAFT_ARCS.some((a) => a[0] === sp.arc) ? sp.arc : 'walkthrough';
+  const bg = modal(`<h3>Draft the script<button aria-label="Close" data-x style="color:var(--text3)">✕</button></h3>
+    <span class="note">Claude Code writes the lines, the screen each one plays on and the actions on their words, from your brief. ${fresh ? 'It makes a new reel.' : 'It replaces this reel’s script; ⌘Z brings the old one back.'}</span>
+    <div class="field"><label for="dBrief">The brief</label><textarea class="textarea" id="dBrief" placeholder="What the reel shows, who it is for, and the one thing to remember."></textarea></div>
+    ${fresh ? textF('dName', 'Reel name', 'draft-' + n) : ''}
+    <div class="field"><div class="lab">Arc</div>${optsRow('dArc', DRAFT_ARCS, arc)}</div>
+    ${rangeF('dLen', 'Length', 30, ' s', 10, 90, 5)}
+    <span class="note" id="dWords"></span>
+    ${textF('dTone', 'Tone', v.tone, 'warm, plain, unhurried, like showing a friend')}
+    ${!fresh && (sp.lines || []).length > 1 ? '<label class="chk"><input type="checkbox" id="dRevise">Start from the current script and revise it</label>' : ''}
+    <div id="dRun" hidden><div class="lab note" id="dStatus"></div><div class="pbar" style="margin:8px 0"><i style="width:100%;animation:pulse 1.2s ease-in-out infinite"></i></div><ol class="dlog" id="dLog"></ol></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn2" data-x id="dCancel">Cancel</button><button class="btn2 pri" id="dGo">Draft the script</button></div>`);
+  const words = () => { const sec = +$('#dLen', bg).value, w = sec * pace / 60; $('#dWords', bg).textContent = `About ${Math.round(w)} words at ${pace} a minute (${Math.ceil(w * .9)} to ${Math.floor(w * 1.1)}), in ${Math.max(3, Math.round(sec / 12))} to ${Math.max(7, Math.round(sec / 6))} lines.`; };
+  words(); rangeLive('dLen', () => {}); $('#dLen', bg).addEventListener('input', words);
+  $('#dArc', bg).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; arc = b.dataset.v; $$('#dArc button', bg).forEach((x) => x.classList.toggle('on', x === b)); });
+  $('#dBrief', bg).focus();
+  const go = $('#dGo', bg), locks = () => $$('input, textarea, #dArc button', bg);
+  go.onclick = async () => {
+    const brief = $('#dBrief', bg).value.trim();
+    if (!brief) { toast('Say what the reel shows'); $('#dBrief', bg).focus(); return; }
+    const name = fresh ? $('#dName', bg).value.trim() : S.reel;
+    if (fresh && !/^[a-z0-9][a-z0-9_-]{0,60}$/.test(name)) { toast('A reel name is lowercase letters, digits, - and _'); return; }
+    const rev = $('#dRevise', bg);
+    const ask = { reel: name, brief, arc, seconds: +$('#dLen', bg).value, pace, tone: $('#dTone', bg).value.trim(), format: S.format, revise: !!(rev && rev.checked) };
+    drafting = true; go.disabled = true; go.textContent = 'Drafting…'; $('#dCancel', bg).textContent = 'Hide';
+    locks().forEach((x) => { x.disabled = true; }); $('#dRun', bg).hidden = false; $('#dStatus', bg).classList.remove('bad');
+    try {
+      const res = await runDraft(ask, bg);
+      await applyDraft(res, name);
+      if (bg.isConnected) bg.remove();
+    } catch (e) {
+      if (bg.isConnected) { $('#dStatus', bg).textContent = e.message; $('#dStatus', bg).classList.add('bad'); locks().forEach((x) => { x.disabled = false; }); go.disabled = false; go.textContent = 'Try again'; $('#dCancel', bg).textContent = 'Close'; }
+      else toast('The draft did not work: ' + e.message);
+    } finally { drafting = false; }
+  };
+}
+// Asks the studio for a draft and waits for the job; the dialog shows what Claude Code is doing.
+async function runDraft(ask, bg) {
+  const show = (status, log) => { if (!bg.isConnected) return; $('#dStatus', bg).textContent = status; $('#dLog', bg).innerHTML = (log || []).slice(-8).map((x) => `<li>${esc(x)}</li>`).join(''); };
+  show('Asking Claude Code…');
+  if (FIX) {
+    await sleep(900);
+    show('Fixture: a canned draft stands in for Claude Code', ['Drafting from 4 screens', '1 problem in the first draft; sending it back', 'The second draft keeps 1 problem for you']);
+    await sleep(800);
+    return clone(FIXTURE.draft);
+  }
+  const r = await getJson('/api/n/draft', { method: 'POST', body: JSON.stringify(ask) });
+  if (!r.ok || !r.body || !r.body.id) throw new Error((r.body && r.body.error) || 'The studio could not start the draft');
+  openClaude();
+  for (;;) {
+    await sleep(1000);
+    const j = await getJson('/api/n/job?id=' + encodeURIComponent(r.body.id));
+    if (!j.ok || !j.body) throw new Error('The studio lost the draft');
+    const a = S.state && S.state.agent, step = a && !a.done && (a.steps || []).slice(-1)[0];
+    show(step && step.kind === 'read' ? step.text : 'Claude Code is writing the script…', j.body.log);
+    if (j.body.state === 'done') return j.body.result;
+    if (j.body.state === 'failed') throw new Error(j.body.error || 'The draft failed');
+  }
+}
+// Puts a draft in the reel as one change that ⌘Z undoes (a new reel is saved as it is).
+async function applyDraft(res, name) {
+  const spec = clone(res.spec), n = (spec.lines || []).length;
+  S.problems = [];
+  if (!S.spec) {
+    const r = await fetch('/api/spec?name=' + encodeURIComponent(name), { method: 'PUT', body: JSON.stringify(spec) });
+    if (!r.ok) throw new Error('Could not save the draft: ' + (await r.text()));
+    S.specs = (await getJson('/api/specs')).body || [];
+    await loadReel(name);
+  } else {
+    edit((s) => { Object.keys(s).forEach((k) => delete s[k]); Object.assign(s, spec); });
+    S.draftAt = S.undo.length; S.sel = null;
+    clearTimeout(saveTimer);
+    if (FIX) { S.rough = true; setPlan(roughPlan(S.spec, estimateWords(S.spec))); } else await save();
+    afterLoad(); seek(0);
+  }
+  S.problems = res.problems || [];
+  S.draftTarget = res.target ? { seconds: res.target.seconds, pace: res.target.pace } : null;
+  setTab('script'); drawInspector();
+  const left = S.problems.length;
+  toast(`Drafted ${n} lines, ${res.words} words, about ${Math.round(res.seconds)} s${left ? ` · ${left} to put right, shown on their lines` : ''}${S.undo.length ? ' (⌘Z undoes)' : ''}`);
+}
 
 /* ---------- The studio's state: jobs, renders, Claude ---------- */
 function setStatus(text, busy, bad) { $('#statusText').textContent = text; $('#statusDot').className = 'dot' + (busy ? ' busy' : bad ? ' bad' : ''); }
@@ -1904,22 +2148,69 @@ function openRender() {
     <div class="fmts">${FORMATS.map((f) => `<button class="fmt${chosen.has(f) ? ' on' : ''}" data-f="${f}" aria-pressed="${chosen.has(f)}"><i style="width:${FMT_BOX[f][0]}px;height:${FMT_BOX[f][1]}px"></i>${FMT_NAME[f]}</button>`).join('')}</div>
     <div class="seg" id="qSeg" style="justify-self:start"><button data-q="quick">Quick</button><button class="on" data-q="full">Full 1080p</button><button data-q="4k" title="3840×2160 on the long side: about 3× the time, 4× the file">4K</button></div>
     <div class="seg" id="lSeg" style="justify-self:start" aria-label="Loudness"><button class="on" data-l="standard" title="-16 LUFS: full on a phone">Standard −16</button><button data-l="social" title="-14 LUFS: where YouTube, Instagram and TikTok play">Social −14</button></div>
+    <div class="dopts" id="dOpts" aria-label="Beside each video">
+      <label class="irow"><input type="checkbox" id="dChap" checked><span><b>Chapters</b><small>a 0:00 list for YouTube, and in the MP4 for players</small></span></label>
+      <label class="irow"><input type="checkbox" id="dThumb" checked><span><b>Poster image</b><small>a sharp JPG from the thumbnail frame, 1280×720 for wide</small></span></label>
+      <label class="irow"><input type="checkbox" id="dLoop"><span><b>Loop</b><small>a short silent clip that repeats: WebP, GIF and MP4</small></span></label>
+      <div class="drange" id="dRange" hidden>
+        <span class="inp"><span class="note">From</span><input type="number" id="dFrom" min="0" step="0.1" aria-label="Loop from, in seconds"><em>s</em></span>
+        <span class="inp"><span class="note">to</span><input type="number" id="dTo" min="0" step="0.1" aria-label="Loop to, in seconds"><em>s</em></span>
+        <button class="btn2 sm" data-span="sel">Selection</button><button class="btn2 sm" data-span="chapter">First chapter</button>
+        <span class="note" id="dMsg"></span>
+      </div>
+    </div>
     <div><div class="lab note" id="rStatus">${FIX ? 'Fixture: renders run in the studio.' : 'Each format is a job on the render worker, one after another.'}</div><div class="pbar" style="margin-top:8px"><i id="rBar"></i></div></div>
     <div class="sec-t" style="margin:0">Files</div><div class="outs" id="rOuts"><p class="note">Loading…</p></div>
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn2" data-x>Close</button><button class="btn2 pri" id="rGo" ${FIX ? 'disabled' : ''}>Render 1 video</button></div>
-    <p class="note">A narrated reel also writes captions (.srt and .vtt) beside each video. A 4K render is named <code>-4k</code>, beside the 1080p one.</p>`);
+    <p class="note">A narrated reel also writes captions (.srt and .vtt) beside each video, and with the boxes above its chapters (.chapters.txt, and in the MP4), a poster image (.jpg) and a loop (-loop.webp, .gif and .mp4). A 4K render is named <code>-4k</code>, beside the 1080p one.</p>`);
   const go = $('#rGo', bg);
-  const label = () => { go.textContent = `Render ${chosen.size} video${chosen.size === 1 ? '' : 's'}`; go.disabled = FIX || !chosen.size; };
+  const loopSpan = () => ({ from: parseFloat($('#dFrom', bg).value), to: parseFloat($('#dTo', bg).value) });
+  const loopBad = () => {
+    if (!$('#dLoop', bg).checked) return '';
+    const { from, to } = loopSpan();
+    if (!(from >= 0) || !(to > from)) return 'Give a start and an end in seconds';
+    if (to - from < 1) return 'A loop needs at least 1 s';
+    if (to > L() + 0.001) return `The video is ${L().toFixed(1)} s long`;
+    return '';
+  };
+  const label = () => {
+    go.textContent = `Render ${chosen.size} video${chosen.size === 1 ? '' : 's'}`;
+    const bad = loopBad(); $('#dMsg', bg).textContent = bad; $('#dMsg', bg).classList.toggle('bad', !!bad);
+    go.disabled = FIX || !chosen.size || !!bad;
+  };
+  // The loop's range starts as the spec's, else the selection, else the first chapter.
+  const roundTenth = (x) => Math.round(x * 10) / 10;
+  const setSpan = (a, b) => {
+    let from = Math.max(0, roundTenth(a)), to = Math.min(L(), roundTenth(b));
+    if (to - from < 1) { to = Math.min(L(), from + 1); from = Math.max(0, to - 1); }
+    $('#dFrom', bg).value = from; $('#dTo', bg).value = to; label();
+  };
+  const selectionSpan = () => {
+    const s = S.sel, p = S.plan || {};
+    if (!s) return null;
+    const o = { voice: () => lines()[s.i], words: () => lines()[s.i], scene: () => scenesList()[s.i], look: () => (p.looks || [])[s.i] }[s.type];
+    const item = o && o();
+    if (item) return [item.s, item.e];
+    const a = s.type === 'act' ? (p.actions || [])[s.i] : null;
+    return a ? [a.t, a.e || a.t + 3] : null;
+  };
+  const chapterSpan = () => { const ch = (S.plan && S.plan.chapters) || []; return [0, ch.length > 1 ? ch[1].t : Math.min(L(), 5)]; };
+  const specLoop = S.spec && S.spec.loop && typeof S.spec.loop === 'object' ? S.spec.loop : null;
+  if (specLoop) { $('#dLoop', bg).checked = true; $('#dRange', bg).hidden = false; setSpan(+specLoop.from, +specLoop.to); }
+  else setSpan(...(selectionSpan() || chapterSpan()));
   bg.addEventListener('click', (e) => {
     const f = e.target.closest('.fmt'); if (f) { const k = f.dataset.f; if (chosen.has(k)) chosen.delete(k); else chosen.add(k); f.classList.toggle('on', chosen.has(k)); f.setAttribute('aria-pressed', chosen.has(k)); label(); }
     const q = e.target.closest('#qSeg button'); if (q && !q.disabled) { quality = q.dataset.q; $$('#qSeg button', bg).forEach((x) => x.classList.toggle('on', x === q)); }
     const l = e.target.closest('#lSeg button'); if (l) { level = l.dataset.l; $$('#lSeg button', bg).forEach((x) => x.classList.toggle('on', x === l)); }
+    const sp = e.target.closest('[data-span]'); if (sp) { setSpan(...((sp.dataset.span === 'sel' && selectionSpan()) || chapterSpan())); if (sp.dataset.span === 'sel' && !selectionSpan()) toast('Nothing is selected: the first chapter is used'); }
   });
+  $('#dLoop', bg).addEventListener('change', () => { $('#dRange', bg).hidden = !$('#dLoop', bg).checked; label(); });
+  ['dFrom', 'dTo'].forEach((id) => $('#' + id, bg).addEventListener('input', label));
   const outs = async () => {
-    if (FIX) { $('#rOuts', bg).innerHTML = ['say-it-wide.mp4', 'say-it-wide.srt', 'say-it-wide.vtt'].map((n) => `<div class="out"><span>${n}</span><em>in the studio</em></div>`).join(''); return; }
+    if (FIX) { $('#rOuts', bg).innerHTML = ['say-it-wide.mp4', 'say-it-wide.srt', 'say-it-wide.vtt', 'say-it-wide.chapters.txt', 'say-it-wide.jpg', 'say-it-wide-loop.gif'].map((n) => `<div class="out"><span>${n}</span><em>in the studio</em></div>`).join(''); return; }
     const r = await getJson('/api/n/outputs?reel=' + encodeURIComponent(S.reel));
     const list = (r.body || []);
-    $('#rOuts', bg).innerHTML = list.length ? list.map((o) => `<div class="out"><span title="${esc(o.file)}">${esc(o.file)} <em>${(o.bytes / 1048576).toFixed(1)} MB · ${new Date(o.modified).toLocaleString()}</em></span><span class="bts"><a class="btn2 sm" href="${o.url}" target="_blank" rel="noopener">View</a><button class="btn2 sm" data-open="${esc(o.file)}">Open</button><button class="btn2 sm" data-reveal="${esc(o.file)}">Reveal</button></span></div>`).join('') : '<p class="note">Nothing rendered yet.</p>';
+    $('#rOuts', bg).innerHTML = list.length ? list.map((o) => `<div class="out"><span title="${esc(o.file)}">${/\.jpg$/.test(o.file) ? `<img src="${o.url}?v=${encodeURIComponent(o.modified)}" alt="">` : ''}${esc(o.file)} <em>${o.bytes < 1048576 ? Math.max(1, Math.round(o.bytes / 1024)) + ' KB' : (o.bytes / 1048576).toFixed(1) + ' MB'} · ${new Date(o.modified).toLocaleString()}</em></span><span class="bts"><a class="btn2 sm" href="${o.url}" target="_blank" rel="noopener">View</a><button class="btn2 sm" data-open="${esc(o.file)}">Open</button><button class="btn2 sm" data-reveal="${esc(o.file)}">Reveal</button></span></div>`).join('') : '<p class="note">Nothing rendered yet.</p>';
     $$('[data-open]', bg).forEach((b) => (b.onclick = () => fetch('/api/openfile?file=' + encodeURIComponent(b.dataset.open), { method: 'POST' })));
     $$('[data-reveal]', bg).forEach((b) => (b.onclick = () => fetch('/api/reveal?file=' + encodeURIComponent(b.dataset.reveal), { method: 'POST' })));
   };
@@ -1927,7 +2218,9 @@ function openRender() {
   let started = false;
   go.onclick = async () => {
     started = true;
-    await fetch(`/api/final?reel=${encodeURIComponent(S.reel)}&formats=${[...chosen].join(',')}&quality=${quality}&loudness=${level}`, { method: 'POST' });
+    const beside = `&chapters=${$('#dChap', bg).checked ? 1 : 0}&thumbnail=${$('#dThumb', bg).checked ? 1 : 0}&loop=${$('#dLoop', bg).checked ? loopSpan().from + '-' + loopSpan().to : 'off'}`;
+    const res = await fetch(`/api/final?reel=${encodeURIComponent(S.reel)}&formats=${[...chosen].join(',')}&quality=${quality}&loudness=${level}${beside}`, { method: 'POST' });
+    if (!res.ok) { started = false; const why = await res.json().catch(() => ({})); $('#rStatus', bg).textContent = why.error || 'The studio refused the render'; return; }
     $('#rStatus', bg).textContent = `Queued ${chosen.size} render${chosen.size === 1 ? '' : 's'}`; toast('Rendering: you can close this');
   };
   renderDialog = { update(st) { if (!bg.isConnected) { renderDialog = null; return; } if (!started) return; $('#rStatus', bg).textContent = st.job || st.status; $('#rBar', bg).style.width = st.job ? ((st.progress || 0) * 100) + '%' : '100%'; if (!st.job) { started = false; outs(); } } };
@@ -1977,9 +2270,16 @@ init().catch((e) => { console.error(e); toast('The editor could not start: ' + e
 /// of `docs/narration-plan.example.json` for the editor's fixture mode (a
 /// test keeps the two the same).
 const editorFixturePlan =
-    r'''{"reel":"say-it","format":"wide","length":27.3,"timing":{"source":"kokoro:af_heart","audio":"app_reels/voice/say-it/take.wav","matched":61,"total":67,"stale":false},"lines":[{"i":0,"s":0.0,"e":3.32,"screen":"home","say":"Paid for the groceries again? Don't type it in.","text":"Paid for the groceries again? Don't type it in.","hold":0.3,"chapter":"Say it","words":[{"w":"Paid","s":0.0,"e":0.56,"anchor":null},{"w":"for","s":0.56,"e":0.82,"anchor":null},{"w":"the","s":0.82,"e":0.92,"anchor":null},{"w":"groceries","s":0.92,"e":1.18,"anchor":null},{"w":"again?","s":1.18,"e":1.72,"anchor":null},{"w":"Don't","s":2.48,"e":2.58,"anchor":null},{"w":"type","s":2.58,"e":2.82,"anchor":null},{"w":"it","s":2.82,"e":3.06,"anchor":null},{"w":"in.","s":3.06,"e":3.32,"anchor":null}],"anchors":[]},{"i":1,"s":4.02,"e":4.78,"screen":"home","say":"Tap the [mic],","text":"Tap the mic,","hold":0,"chapter":null,"words":[{"w":"Tap","s":4.02,"e":4.28,"anchor":null},{"w":"the","s":4.28,"e":4.54,"anchor":null},{"w":"mic,","s":4.54,"e":4.78,"anchor":"mic"}],"anchors":[{"label":"mic","s":4.54,"e":4.78}]},{"i":2,"s":4.78,"e":11.7,"screen":"say","say":"and just say it: [I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet.]","text":"and just say it: I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet.","hold":0.4,"chapter":null,"words":[{"w":"and","s":4.78,"e":5.42,"anchor":null},{"w":"just","s":5.42,"e":5.66,"anchor":null},{"w":"say","s":5.66,"e":5.92,"anchor":null},{"w":"it:","s":5.92,"e":6.16,"anchor":null},{"w":"I","s":6.8,"e":6.86,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"spent","s":6.86,"e":7.12,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"seven","s":7.12,"e":7.28,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"hundred","s":7.28,"e":7.493,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"and","s":7.493,"e":7.6,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"sixty","s":7.6,"e":7.76,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"rand","s":7.76,"e":8.86,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"at","s":8.86,"e":9.2,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"Checkers","s":9.2,"e":9.68,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"yesterday,","s":9.68,"e":10.0,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"from","s":10.0,"e":10.9,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"our","s":10.9,"e":11.04,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"shared","s":11.04,"e":11.34,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"wallet.","s":11.34,"e":11.7,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."}],"anchors":[{"label":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet.","s":6.8,"e":11.7}]},{"i":3,"s":12.62,"e":16.1,"screen":"say","say":"Khumio [writes it down]: the [amount], the [shop], the [wallet].","text":"Khumio writes it down: the amount, the shop, the wallet.","hold":0.3,"chapter":"Check it","words":[{"w":"Khumio","s":12.62,"e":13.08,"anchor":null},{"w":"writes","s":13.08,"e":13.34,"anchor":"writes it down"},{"w":"it","s":13.34,"e":13.58,"anchor":"writes it down"},{"w":"down:","s":13.58,"e":13.8,"anchor":"writes it down"},{"w":"the","s":14.52,"e":14.56,"anchor":null},{"w":"amount,","s":14.56,"e":14.82,"anchor":"amount"},{"w":"the","s":15.18,"e":15.32,"anchor":null},{"w":"shop,","s":15.32,"e":15.52,"anchor":"shop"},{"w":"the","s":15.82,"e":15.88,"anchor":null},{"w":"wallet.","s":15.88,"e":16.1,"anchor":"wallet"}],"anchors":[{"label":"writes it down","s":13.08,"e":13.8},{"label":"amount","s":14.56,"e":14.82},{"label":"shop","s":15.32,"e":15.52},{"label":"wallet","s":15.88,"e":16.1}]},{"i":4,"s":16.94,"e":20.0,"screen":"draft","say":"Nothing is saved until you check it and tap [save].","text":"Nothing is saved until you check it and tap save.","hold":0.3,"chapter":null,"words":[{"w":"Nothing","s":16.94,"e":17.46,"anchor":null},{"w":"is","s":17.46,"e":17.68,"anchor":null},{"w":"saved","s":17.68,"e":18.08,"anchor":null},{"w":"until","s":18.08,"e":18.56,"anchor":null},{"w":"you","s":18.56,"e":18.86,"anchor":null},{"w":"check","s":18.86,"e":19.06,"anchor":null},{"w":"it","s":19.06,"e":19.3,"anchor":null},{"w":"and","s":19.3,"e":19.42,"anchor":null},{"w":"tap","s":19.42,"e":19.62,"anchor":null},{"w":"save.","s":19.62,"e":20.0,"anchor":"save"}],"anchors":[{"label":"save","s":19.62,"e":20.0}]},{"i":5,"s":20.96,"e":24.06,"screen":"wallet","say":"Now it's in your [shared wallet], for everyone in it to see.","text":"Now it's in your shared wallet, for everyone in it to see.","hold":0.5,"chapter":"Share it","words":[{"w":"Now","s":20.96,"e":21.08,"anchor":null},{"w":"it's","s":21.08,"e":21.5,"anchor":null},{"w":"in","s":21.5,"e":21.58,"anchor":null},{"w":"your","s":21.58,"e":21.7,"anchor":null},{"w":"shared","s":21.7,"e":21.96,"anchor":"shared wallet"},{"w":"wallet,","s":21.96,"e":22.36,"anchor":"shared wallet"},{"w":"for","s":22.36,"e":23.0,"anchor":null},{"w":"everyone","s":23.0,"e":23.44,"anchor":null},{"w":"in","s":23.44,"e":23.64,"anchor":null},{"w":"it","s":23.64,"e":23.72,"anchor":null},{"w":"to","s":23.72,"e":23.86,"anchor":null},{"w":"see.","s":23.86,"e":24.06,"anchor":null}],"anchors":[{"label":"shared wallet","s":21.7,"e":22.36}]},{"i":6,"s":24.06,"e":26.84,"screen":"end","say":"Khumio. [Spend, say it, done.]","text":"Khumio. Spend, say it, done.","hold":0,"chapter":null,"words":[{"w":"Khumio.","s":24.06,"e":25.169,"anchor":null},{"w":"Spend,","s":25.169,"e":26.14,"anchor":"Spend, say it, done."},{"w":"say","s":26.14,"e":26.36,"anchor":"Spend, say it, done."},{"w":"it,","s":26.36,"e":26.56,"anchor":"Spend, say it, done."},{"w":"done.","s":26.56,"e":26.84,"anchor":"Spend, say it, done."}],"anchors":[{"label":"Spend, say it, done.","s":25.169,"e":26.84}]}],"scenes":[{"i":0,"s":0,"e":4.8,"screen":"home","label":"Home"},{"i":1,"s":4.8,"e":13.34,"screen":"say","label":"Say it"},{"i":2,"s":13.34,"e":19.88,"screen":"draft","label":"Check before saving"},{"i":3,"s":19.88,"e":25.089,"screen":"wallet","label":"Our money"},{"i":4,"s":25.089,"e":27.3,"screen":"end","label":"End card"}],"actions":[{"t":4.46,"kind":"tap","line":1,"anchor":"mic","box":[0.645,0.954]},{"t":4.8,"kind":"go","line":1,"anchor":"mic","screen":"say"},{"t":6.72,"kind":"type","line":2,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet.","text":"I spent R760 at Checkers yesterday, from our shared wallet","into":[0.044,0.093,0.913,0.104]},{"t":13.0,"kind":"tap","line":3,"anchor":"writes it down","box":[0.807,0.94]},{"t":13.34,"kind":"go","line":3,"anchor":"writes it down","screen":"draft"},{"t":14.48,"kind":"focus","line":3,"anchor":"amount","box":[0.045,0.267,0.91,0.054]},{"t":15.24,"kind":"focus","line":3,"anchor":"shop","box":[0.045,0.321,0.91,0.055]},{"t":15.8,"kind":"focus","line":3,"anchor":"wallet","box":[0.045,0.433,0.91,0.054]},{"t":19.54,"kind":"tap","line":4,"anchor":"save","box":[0.59,0.955]},{"t":19.88,"kind":"go","line":4,"anchor":"save","screen":"wallet"},{"t":21.62,"kind":"lift","line":5,"anchor":"shared wallet","box":[0.045,0.787,0.91,0.063]},{"t":25.089,"kind":"go","line":6,"anchor":"Spend, say it, done.","screen":"end"}],"looks":[{"s":0,"e":4.02,"look":"kinetic","part":"Hook"},{"s":4.02,"e":20.96,"look":"clean","part":"Steps"},{"s":20.96,"e":25.089,"look":"glass","part":"Payoff"},{"s":25.089,"e":27.3,"look":"violet","part":"End card"}],"captions":[{"s":0.0,"e":1.87,"text":"Paid for the groceries again?"},{"s":2.48,"e":3.47,"text":"Don't type it in."},{"s":4.02,"e":4.76,"text":"Tap the mic,"},{"s":4.78,"e":10.88,"text":"and just say it: I spent seven hundred and sixty rand at Checkers yesterday, from"},{"s":10.9,"e":11.85,"text":"our shared wallet."},{"s":12.62,"e":16.25,"text":"Khumio writes it down: the amount, the shop, the wallet."},{"s":16.94,"e":20.15,"text":"Nothing is saved until you check it and tap save."},{"s":20.96,"e":24.04,"text":"Now it's in your shared wallet, for everyone in it to see."},{"s":24.06,"e":26.99,"text":"Khumio. Spend, say it, done."}],"speech":[{"s":0.0,"e":1.72},{"s":2.48,"e":3.32},{"s":4.02,"e":6.16},{"s":6.8,"e":11.7},{"s":12.62,"e":13.8},{"s":14.52,"e":16.1},{"s":16.94,"e":20.0},{"s":20.96,"e":26.84}],"sfx":[{"t":4.46,"sound":"tap"},{"t":4.8,"sound":"whoosh"},{"t":13.0,"sound":"tap"},{"t":13.34,"sound":"whoosh"},{"t":19.54,"sound":"tap"},{"t":19.88,"sound":"whoosh"},{"t":25.089,"sound":"chime"}],"chapters":[{"t":-0.25,"n":1,"name":"Say it"},{"t":12.37,"n":2,"name":"Check it"},{"t":20.71,"n":3,"name":"Share it"}],"peaks":[0.0,0.0,0.0,0.0,0.0,0.0,0.117,0.097,0.421,0.455,0.311,0.397,0.161,0.091,0.455,0.427,0.501,0.092,0.733,0.682,0.381,0.35,0.407,0.302,0.274,0.262,0.231,0.517,0.362,0.209,0.29,0.289,0.198,0.15,0.133,0.08,0.003,0.003,0.002,0.001,0.001,0.001,0.464,0.698,0.433,0.165,0.345,0.189,0.651,0.583,0.323,0.055,0.178,0.344,0.292,0.311,0.401,0.341,0.256,0.125,0.134,0.027,0.003,0.001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.032,0.288,0.48,0.314,0.491,0.545,0.587,0.158,0.628,0.421,0.552,0.366,0.361,0.297,0.3,0.072,0.222,0.061,0.022,0.002,0.0,0.0,0.0,0.654,0.54,0.598,0.474,0.591,0.487,0.243,0.304,0.282,0.422,0.328,0.327,0.333,0.29,0.198,0.108,0.015,0.001,0.001,0.001,0.0,0.0,0.0,0.0,0.001,0.829,0.475,0.387,0.253,0.127,0.463,0.492,0.476,0.107,0.252,0.229,0.444,0.497,0.411,0.619,0.452,0.309,0.389,0.389,0.334,0.255,0.382,0.391,0.357,0.323,0.267,0.259,0.44,0.127,0.132,0.142,0.28,0.252,0.24,0.365,0.372,0.295,0.296,0.268,0.266,0.205,0.38,0.473,0.013,0.206,0.225,0.154,0.36,0.151,0.179,0.308,0.302,0.254,0.213,0.312,0.358,0.25,0.206,0.163,0.259,0.182,0.262,0.232,0.239,0.182,0.133,0.005,0.006,0.005,0.003,0.002,0.022,0.723,0.506,0.725,0.682,0.232,0.225,0.38,0.339,0.303,0.353,0.336,0.171,0.327,0.342,0.376,0.326,0.308,0.214,0.159,0.154,0.089,0.003,0.001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.09,0.178,0.151,0.517,0.487,0.393,0.431,0.471,0.46,0.425,0.617,0.552,0.359,0.479,0.527,0.282,0.325,0.367,0.264,0.201,0.185,0.182,0.122,0.1,0.004,0.003,0.002,0.002,0.001,0.001,0.001,0.009,0.407,0.553,0.581,0.402,0.464,0.361,0.447,0.508,0.34,0.162,0.235,0.065,0.002,0.136,0.379,0.361,0.271,0.471,0.634,0.297,0.299,0.26,0.101,0.117,0.549,0.166,0.323,0.286,0.385,0.225,0.275,0.269,0.146,0.278,0.219,0.024,0.001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.331,0.447,0.704,0.737,0.524,0.117,0.147,0.47,0.475,0.323,0.415,0.295,0.356,0.254,0.401,0.341,0.3,0.256,0.207,0.209,0.167,0.037,0.084,0.001,0.001,0.382,0.457,0.44,0.306,0.495,0.3,0.316,0.079,0.302,0.507,0.573,0.238,0.208,0.393,0.3,0.278,0.192,0.298,0.121,0.416,0.399,0.309,0.15,0.24,0.284,0.325,0.207,0.203,0.212,0.146,0.118,0.028,0.024,0.001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.273,0.363,0.498,0.408,0.399,0.339,0.352,0.386,0.3,0.479,0.394,0.313,0.338,0.265,0.225,0.227,0.289,0.239,0.339,0.302,0.304,0.297,0.125,0.276,0.335,0.369,0.282,0.237,0.276,0.14,0.206,0.098,0.003,0.004,0.002,0.002,0.052,0.64,0.469,0.003,0.89,0.592,0.396,0.422,0.361,0.441,0.487,0.328,0.306,0.32,0.025,0.269,0.319,0.397,0.348,0.207,0.16,0.138,0.104,0.072,0.012,0.001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.042,0.225,0.141,0.53,0.531,0.46,0.443,0.453,0.373,0.393,0.358,0.276,0.081,0.004,0.056,0.259,0.26,0.889,0.851,0.386,0.314,0.384,0.538,0.477,0.329,0.362,0.381,0.019,0.011,0.597,0.571,0.303,0.214,0.133,0.118,0.031,0.001,0.0,0.0,0.0]}''';
+    r'''{"reel":"say-it","format":"wide","length":27.3,"timing":{"source":"kokoro:af_heart","audio":"app_reels/voice/say-it/take.wav","matched":61,"total":67,"stale":false},"lines":[{"i":0,"s":0.0,"e":3.32,"screen":"home","say":"Paid for the groceries again? Don't type it in.","text":"Paid for the groceries again? Don't type it in.","hold":0.3,"chapter":"Say it","words":[{"w":"Paid","s":0.0,"e":0.56,"anchor":null},{"w":"for","s":0.56,"e":0.82,"anchor":null},{"w":"the","s":0.82,"e":0.92,"anchor":null},{"w":"groceries","s":0.92,"e":1.18,"anchor":null},{"w":"again?","s":1.18,"e":1.72,"anchor":null},{"w":"Don't","s":2.48,"e":2.58,"anchor":null},{"w":"type","s":2.58,"e":2.82,"anchor":null},{"w":"it","s":2.82,"e":3.06,"anchor":null},{"w":"in.","s":3.06,"e":3.32,"anchor":null}],"anchors":[]},{"i":1,"s":4.02,"e":4.78,"screen":"home","say":"Tap the [mic],","text":"Tap the mic,","hold":0,"chapter":null,"words":[{"w":"Tap","s":4.02,"e":4.28,"anchor":null},{"w":"the","s":4.28,"e":4.54,"anchor":null},{"w":"mic,","s":4.54,"e":4.78,"anchor":"mic"}],"anchors":[{"label":"mic","s":4.54,"e":4.78}]},{"i":2,"s":4.78,"e":11.7,"screen":"say","say":"and just say it: [I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet.]","text":"and just say it: I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet.","hold":0.4,"chapter":null,"words":[{"w":"and","s":4.78,"e":5.42,"anchor":null},{"w":"just","s":5.42,"e":5.66,"anchor":null},{"w":"say","s":5.66,"e":5.92,"anchor":null},{"w":"it:","s":5.92,"e":6.16,"anchor":null},{"w":"I","s":6.8,"e":6.86,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"spent","s":6.86,"e":7.12,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"seven","s":7.12,"e":7.28,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"hundred","s":7.28,"e":7.493,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"and","s":7.493,"e":7.6,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"sixty","s":7.6,"e":7.76,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"rand","s":7.76,"e":8.86,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"at","s":8.86,"e":9.2,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"Checkers","s":9.2,"e":9.68,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"yesterday,","s":9.68,"e":10.0,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"from","s":10.0,"e":10.9,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"our","s":10.9,"e":11.04,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"shared","s":11.04,"e":11.34,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."},{"w":"wallet.","s":11.34,"e":11.7,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet."}],"anchors":[{"label":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet.","s":6.8,"e":11.7}]},{"i":3,"s":12.62,"e":16.1,"screen":"say","say":"Khumio [writes it down]: the [amount], the [shop], the [wallet].","text":"Khumio writes it down: the amount, the shop, the wallet.","hold":0.3,"chapter":"Check it","words":[{"w":"Khumio","s":12.62,"e":13.08,"anchor":null},{"w":"writes","s":13.08,"e":13.34,"anchor":"writes it down"},{"w":"it","s":13.34,"e":13.58,"anchor":"writes it down"},{"w":"down:","s":13.58,"e":13.8,"anchor":"writes it down"},{"w":"the","s":14.52,"e":14.56,"anchor":null},{"w":"amount,","s":14.56,"e":14.82,"anchor":"amount"},{"w":"the","s":15.18,"e":15.32,"anchor":null},{"w":"shop,","s":15.32,"e":15.52,"anchor":"shop"},{"w":"the","s":15.82,"e":15.88,"anchor":null},{"w":"wallet.","s":15.88,"e":16.1,"anchor":"wallet"}],"anchors":[{"label":"writes it down","s":13.08,"e":13.8},{"label":"amount","s":14.56,"e":14.82},{"label":"shop","s":15.32,"e":15.52},{"label":"wallet","s":15.88,"e":16.1}]},{"i":4,"s":16.94,"e":20.0,"screen":"draft","say":"Nothing is saved until you check it and tap [save].","text":"Nothing is saved until you check it and tap save.","hold":0.3,"chapter":null,"words":[{"w":"Nothing","s":16.94,"e":17.46,"anchor":null},{"w":"is","s":17.46,"e":17.68,"anchor":null},{"w":"saved","s":17.68,"e":18.08,"anchor":null},{"w":"until","s":18.08,"e":18.56,"anchor":null},{"w":"you","s":18.56,"e":18.86,"anchor":null},{"w":"check","s":18.86,"e":19.06,"anchor":null},{"w":"it","s":19.06,"e":19.3,"anchor":null},{"w":"and","s":19.3,"e":19.42,"anchor":null},{"w":"tap","s":19.42,"e":19.62,"anchor":null},{"w":"save.","s":19.62,"e":20.0,"anchor":"save"}],"anchors":[{"label":"save","s":19.62,"e":20.0}]},{"i":5,"s":20.96,"e":24.06,"screen":"wallet","say":"Now it's in your [shared wallet], for everyone in it to see.","text":"Now it's in your shared wallet, for everyone in it to see.","hold":0.5,"chapter":"Share it","words":[{"w":"Now","s":20.96,"e":21.08,"anchor":null},{"w":"it's","s":21.08,"e":21.5,"anchor":null},{"w":"in","s":21.5,"e":21.58,"anchor":null},{"w":"your","s":21.58,"e":21.7,"anchor":null},{"w":"shared","s":21.7,"e":21.96,"anchor":"shared wallet"},{"w":"wallet,","s":21.96,"e":22.36,"anchor":"shared wallet"},{"w":"for","s":22.36,"e":23.0,"anchor":null},{"w":"everyone","s":23.0,"e":23.44,"anchor":null},{"w":"in","s":23.44,"e":23.64,"anchor":null},{"w":"it","s":23.64,"e":23.72,"anchor":null},{"w":"to","s":23.72,"e":23.86,"anchor":null},{"w":"see.","s":23.86,"e":24.06,"anchor":null}],"anchors":[{"label":"shared wallet","s":21.7,"e":22.36}]},{"i":6,"s":24.06,"e":26.84,"screen":"end","say":"Khumio. [Spend, say it, done.]","text":"Khumio. Spend, say it, done.","hold":0,"chapter":null,"words":[{"w":"Khumio.","s":24.06,"e":25.169,"anchor":null},{"w":"Spend,","s":25.169,"e":26.14,"anchor":"Spend, say it, done."},{"w":"say","s":26.14,"e":26.36,"anchor":"Spend, say it, done."},{"w":"it,","s":26.36,"e":26.56,"anchor":"Spend, say it, done."},{"w":"done.","s":26.56,"e":26.84,"anchor":"Spend, say it, done."}],"anchors":[{"label":"Spend, say it, done.","s":25.169,"e":26.84}]}],"scenes":[{"i":0,"s":0,"e":4.8,"screen":"home","label":"Home"},{"i":1,"s":4.8,"e":13.34,"screen":"say","label":"Say it"},{"i":2,"s":13.34,"e":19.88,"screen":"draft","label":"Check before saving"},{"i":3,"s":19.88,"e":25.089,"screen":"wallet","label":"Our money"},{"i":4,"s":25.089,"e":27.3,"screen":"end","label":"End card"}],"actions":[{"t":4.46,"kind":"tap","line":1,"anchor":"mic","box":[0.645,0.954]},{"t":4.8,"kind":"go","line":1,"anchor":"mic","screen":"say"},{"t":6.72,"kind":"type","line":2,"anchor":"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet.","text":"I spent R760 at Checkers yesterday, from our shared wallet","into":[0.044,0.093,0.913,0.104]},{"t":13.0,"kind":"tap","line":3,"anchor":"writes it down","box":[0.807,0.94]},{"t":13.34,"kind":"go","line":3,"anchor":"writes it down","screen":"draft"},{"t":14.48,"kind":"focus","line":3,"anchor":"amount","box":[0.045,0.267,0.91,0.054]},{"t":15.24,"kind":"focus","line":3,"anchor":"shop","box":[0.045,0.321,0.91,0.055]},{"t":15.8,"kind":"focus","line":3,"anchor":"wallet","box":[0.045,0.433,0.91,0.054]},{"t":19.54,"kind":"tap","line":4,"anchor":"save","box":[0.59,0.955]},{"t":19.88,"kind":"go","line":4,"anchor":"save","screen":"wallet"},{"t":21.62,"kind":"lift","line":5,"anchor":"shared wallet","box":[0.045,0.787,0.91,0.063]},{"t":25.089,"kind":"go","line":6,"anchor":"Spend, say it, done.","screen":"end"}],"looks":[{"s":0,"e":3.72,"look":"kinetic","part":"Hook"},{"s":3.72,"e":20.66,"look":"clean","part":"Steps"},{"s":20.66,"e":25.089,"look":"glass","part":"Payoff"},{"s":25.089,"e":27.3,"look":"glow","part":"End card"}],"captions":[{"s":0.0,"e":1.87,"text":"Paid for the groceries again?"},{"s":2.48,"e":3.47,"text":"Don't type it in."},{"s":4.02,"e":4.76,"text":"Tap the mic,"},{"s":4.78,"e":10.88,"text":"and just say it: I spent seven hundred and sixty rand at Checkers yesterday, from"},{"s":10.9,"e":11.85,"text":"our shared wallet."},{"s":12.62,"e":16.25,"text":"Khumio writes it down: the amount, the shop, the wallet."},{"s":16.94,"e":20.15,"text":"Nothing is saved until you check it and tap save."},{"s":20.96,"e":24.04,"text":"Now it's in your shared wallet, for everyone in it to see."},{"s":24.06,"e":26.99,"text":"Khumio. Spend, say it, done."}],"speech":[{"s":0.0,"e":1.72},{"s":2.48,"e":3.32},{"s":4.02,"e":6.16},{"s":6.8,"e":11.7},{"s":12.62,"e":13.8},{"s":14.52,"e":16.1},{"s":16.94,"e":20.0},{"s":20.96,"e":26.84}],"sfx":[{"t":4.46,"sound":"tap"},{"t":4.8,"sound":"whoosh"},{"t":13.0,"sound":"tap"},{"t":13.34,"sound":"whoosh"},{"t":19.54,"sound":"tap"},{"t":19.88,"sound":"whoosh"},{"t":25.089,"sound":"chime"}],"chapters":[{"t":-0.25,"n":1,"name":"Say it"},{"t":12.37,"n":2,"name":"Check it"},{"t":20.71,"n":3,"name":"Share it"}],"peaks":[0.0,0.0,0.0,0.0,0.0,0.0,0.117,0.097,0.421,0.455,0.311,0.397,0.161,0.091,0.455,0.427,0.501,0.092,0.733,0.682,0.381,0.35,0.407,0.302,0.274,0.262,0.231,0.517,0.362,0.209,0.29,0.289,0.198,0.15,0.133,0.08,0.003,0.003,0.002,0.001,0.001,0.001,0.464,0.698,0.433,0.165,0.345,0.189,0.651,0.583,0.323,0.055,0.178,0.344,0.292,0.311,0.401,0.341,0.256,0.125,0.134,0.027,0.003,0.001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.032,0.288,0.48,0.314,0.491,0.545,0.587,0.158,0.628,0.421,0.552,0.366,0.361,0.297,0.3,0.072,0.222,0.061,0.022,0.002,0.0,0.0,0.0,0.654,0.54,0.598,0.474,0.591,0.487,0.243,0.304,0.282,0.422,0.328,0.327,0.333,0.29,0.198,0.108,0.015,0.001,0.001,0.001,0.0,0.0,0.0,0.0,0.001,0.829,0.475,0.387,0.253,0.127,0.463,0.492,0.476,0.107,0.252,0.229,0.444,0.497,0.411,0.619,0.452,0.309,0.389,0.389,0.334,0.255,0.382,0.391,0.357,0.323,0.267,0.259,0.44,0.127,0.132,0.142,0.28,0.252,0.24,0.365,0.372,0.295,0.296,0.268,0.266,0.205,0.38,0.473,0.013,0.206,0.225,0.154,0.36,0.151,0.179,0.308,0.302,0.254,0.213,0.312,0.358,0.25,0.206,0.163,0.259,0.182,0.262,0.232,0.239,0.182,0.133,0.005,0.006,0.005,0.003,0.002,0.022,0.723,0.506,0.725,0.682,0.232,0.225,0.38,0.339,0.303,0.353,0.336,0.171,0.327,0.342,0.376,0.326,0.308,0.214,0.159,0.154,0.089,0.003,0.001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.09,0.178,0.151,0.517,0.487,0.393,0.431,0.471,0.46,0.425,0.617,0.552,0.359,0.479,0.527,0.282,0.325,0.367,0.264,0.201,0.185,0.182,0.122,0.1,0.004,0.003,0.002,0.002,0.001,0.001,0.001,0.009,0.407,0.553,0.581,0.402,0.464,0.361,0.447,0.508,0.34,0.162,0.235,0.065,0.002,0.136,0.379,0.361,0.271,0.471,0.634,0.297,0.299,0.26,0.101,0.117,0.549,0.166,0.323,0.286,0.385,0.225,0.275,0.269,0.146,0.278,0.219,0.024,0.001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.331,0.447,0.704,0.737,0.524,0.117,0.147,0.47,0.475,0.323,0.415,0.295,0.356,0.254,0.401,0.341,0.3,0.256,0.207,0.209,0.167,0.037,0.084,0.001,0.001,0.382,0.457,0.44,0.306,0.495,0.3,0.316,0.079,0.302,0.507,0.573,0.238,0.208,0.393,0.3,0.278,0.192,0.298,0.121,0.416,0.399,0.309,0.15,0.24,0.284,0.325,0.207,0.203,0.212,0.146,0.118,0.028,0.024,0.001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.273,0.363,0.498,0.408,0.399,0.339,0.352,0.386,0.3,0.479,0.394,0.313,0.338,0.265,0.225,0.227,0.289,0.239,0.339,0.302,0.304,0.297,0.125,0.276,0.335,0.369,0.282,0.237,0.276,0.14,0.206,0.098,0.003,0.004,0.002,0.002,0.052,0.64,0.469,0.003,0.89,0.592,0.396,0.422,0.361,0.441,0.487,0.328,0.306,0.32,0.025,0.269,0.319,0.397,0.348,0.207,0.16,0.138,0.104,0.072,0.012,0.001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.042,0.225,0.141,0.53,0.531,0.46,0.443,0.453,0.373,0.393,0.358,0.276,0.081,0.004,0.056,0.259,0.26,0.889,0.851,0.386,0.314,0.384,0.538,0.477,0.329,0.362,0.381,0.019,0.011,0.597,0.571,0.303,0.214,0.133,0.118,0.031,0.001,0.0,0.0,0.0]}''';
 
 /// The narrated spec the fixture plan was made from: a copy of
 /// `docs/narration-spec.example.json`.
 const editorFixtureSpec =
-    r'''{"arc":"walkthrough","format":"wide","look":"clean","timing":"voice","voice":{"provider":"kokoro","voice":"af_heart","pace":150,"tone":"warm, unhurried, like showing a friend"},"lines":[{"screen":"home","say":"Paid for the groceries again? Don't type it in.","hold":0.3,"chapter":"Say it","look":"kinetic"},{"screen":"home","say":"Tap the [mic],","do":{"mic":{"tap":[0.645,0.954],"go":"say"}},"look":"clean"},{"screen":"say","say":"and just say it: [I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet.]","hold":0.4,"do":{"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet.":{"type":{"text":"I spent R760 at Checkers yesterday, from our shared wallet","into":[0.044,0.093,0.913,0.104]}}}},{"screen":"say","say":"Khumio [writes it down]: the [amount], the [shop], the [wallet].","hold":0.3,"chapter":"Check it","do":{"writes it down":{"tap":[0.807,0.94],"go":"draft"},"amount":{"focus":[0.045,0.267,0.91,0.054]},"shop":{"focus":[0.045,0.321,0.91,0.055]},"wallet":{"focus":[0.045,0.433,0.91,0.054]}}},{"screen":"draft","say":"Nothing is saved until you check it and tap [save].","hold":0.3,"do":{"save":{"tap":[0.59,0.955],"go":"wallet"}}},{"screen":"wallet","say":"Now it's in your [shared wallet], for everyone in it to see.","hold":0.5,"chapter":"Share it","do":{"shared wallet":{"lift":[0.045,0.787,0.91,0.063]}},"look":"glass"},{"screen":"end","say":"Khumio. [Spend, say it, done.]","do":{"Spend, say it, done.":{"go":"end"}}}],"end":{"logo":"wordmark","line":"Spend, say it, done.","look":"violet"}}''';
+    r'''{"arc":"walkthrough","format":"wide","look":"clean","timing":"voice","voice":{"provider":"kokoro","voice":"af_heart","pace":150,"tone":"warm, unhurried, like showing a friend"},"lines":[{"screen":"home","say":"Paid for the groceries again? Don't type it in.","hold":0.3,"chapter":"Say it","look":"kinetic"},{"screen":"home","say":"Tap the [mic],","do":{"mic":{"tap":[0.645,0.954],"go":"say"}},"look":"clean"},{"screen":"say","say":"and just say it: [I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet.]","hold":0.4,"do":{"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet.":{"type":{"text":"I spent R760 at Checkers yesterday, from our shared wallet","into":[0.044,0.093,0.913,0.104]}}}},{"screen":"say","say":"Khumio [writes it down]: the [amount], the [shop], the [wallet].","hold":0.3,"chapter":"Check it","do":{"writes it down":{"tap":[0.807,0.94],"go":"draft"},"amount":{"focus":[0.045,0.267,0.91,0.054]},"shop":{"focus":[0.045,0.321,0.91,0.055]},"wallet":{"focus":[0.045,0.433,0.91,0.054]}}},{"screen":"draft","say":"Nothing is saved until you check it and tap [save].","hold":0.3,"do":{"save":{"tap":[0.59,0.955],"go":"wallet"}}},{"screen":"wallet","say":"Now it's in your [shared wallet], for everyone in it to see.","hold":0.5,"chapter":"Share it","do":{"shared wallet":{"lift":[0.045,0.787,0.91,0.063]}},"look":"glass"},{"screen":"end","say":"Khumio. [Spend, say it, done.]","do":{"Spend, say it, done.":{"go":"end"}}}],"end":{"logo":"wordmark","line":"Spend, say it, done.","look":"glow"}}''';
+
+/// What `POST /api/n/draft` answers, canned: the fixture's "Draft the script"
+/// gives this after a pause, so the dialog and a draft with a problem on its
+/// line can be tried with no Claude Code. A test keeps its problems the ones
+/// the drafter's rules find.
+const editorFixtureDraft =
+    r'''{"spec":{"arc":"walkthrough","format":"wide","look":"clean","timing":"voice","voice":{"provider":"kokoro","voice":"af_heart","pace":150,"tone":"warm, plain, unhurried, like showing a friend","names":["Khumio"]},"lines":[{"screen":"home","say":"Splitting the shopping with housemates? Don't type it in.","hold":0.3,"chapter":"Say it"},{"screen":"home","say":"Tap the [mic] and say what you spent.","do":{"mic":{"tap":[0.645,0.954],"go":"say"}}},{"screen":"say","say":"[Corner shop, one hundred and twenty rand, from our shared wallet.]","hold":0.4,"do":{"Corner shop, one hundred and twenty rand, from our shared wallet.":{"type":{"text":"Corner shop one hundred and twenty rand, from our shared wallet","into":[0.044,0.093,0.913,0.104]}}}},{"screen":"say","say":"Khumio [writes it down] as a record you can check, with the [amount], the [shop] and the [wallet].","chapter":"Check it","do":{"writes it down":{"tap":[0.807,0.94],"go":"draft"},"amount":{"focus":[0.045,0.267,0.91,0.054]},"shop":{"focus":[0.045,0.321,0.91,0.055]},"wallet":{"focus":[0.045,0.433,0.91,0.054]}}},{"screen":"draft","say":"Nothing is saved until you tap [save]. Take your time.","hold":0.3,"do":{"save":{"tap":[0.59,0.955],"go":"wallet"}}},{"screen":"wallet","say":"Now it's in your [shared wallet], and everyone in it can see.","chapter":"Share it","do":{"shared wallet":{"lift":[0.045,0.787,0.91,0.063]}}},{"screen":"end","say":"Khumio. [Spend, say it, done.]","do":{"Spend, say it, done.":{"go":"end"}}}],"end":{"logo":"wordmark","line":"Spend, say it, done."}},"problems":[{"line":2,"rule":"typed","message":"type on \"Corner shop, one hundred and twenty r…\" spells a number out. Type it as the app writes it (\"R842\"); only the voice says it in words."}],"retried":false,"note":"A canned draft: the studio writes a real one with Claude Code.","words":73,"seconds":31.4,"target":{"seconds":30,"pace":150,"words":75,"minWords":68,"maxWords":82}}''';

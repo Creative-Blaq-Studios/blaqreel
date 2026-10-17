@@ -10,6 +10,7 @@ import 'ground.dart';
 import 'hero/clip.dart';
 import 'layer.dart';
 import 'media.dart';
+import 'narration/deliver.dart';
 import 'narration/model.dart';
 import 'narration/narrated.dart';
 import 'packs/brand.dart';
@@ -470,6 +471,7 @@ class ReelSpec {
     required ReelKit kit,
     required ReelConfig config,
     required Format format,
+    PosterStyle? poster,
   }) {
     final brand = Brand.from(config);
     final ground = _ground(json['ground']);
@@ -505,7 +507,11 @@ class ReelSpec {
       },
       media: _media(json['media']),
       hand: _hand(json['hand']),
+      poster: poster,
       open: logo(_openLogo),
+      // Drawn in the type's colour on the intro's and end card's looks.
+      openLogo: _openLogo == null ? null : kit.logos['$_openLogo'],
+      endLogo: end == null ? null : kit.logos['${_endLogo(end)}'],
       openSize: kit.logoSizes['$_openLogo'] ?? const Size(220, 220),
       openLines: _openLines,
       openReveal: _openReveal,
@@ -527,12 +533,14 @@ class ReelSpec {
   }
 
   /// The reel, for [format], drawn with [kit]. A narrated spec (one with
-  /// `lines`) is built by [NarratedReel].
+  /// `lines`) is built by [NarratedReel], and with [poster] as the frame of
+  /// a poster image (see [PosterStyle]); any other reel is the same.
   Reel build({
     required String name,
     required ReelKit kit,
     required ReelConfig config,
     required Format format,
+    PosterStyle? poster,
   }) {
     // Hero clips are found (or the command to render them named) first.
     if (usesHeroes(json)) {
@@ -547,9 +555,21 @@ class ReelSpec {
             format: format.name,
           ),
         ),
-      )._build(name: name, kit: kit, config: config, format: format);
+      )._build(
+        name: name,
+        kit: kit,
+        config: config,
+        format: format,
+        poster: poster,
+      );
     }
-    return _build(name: name, kit: kit, config: config, format: format);
+    return _build(
+      name: name,
+      kit: kit,
+      config: config,
+      format: format,
+      poster: poster,
+    );
   }
 
   Reel _build({
@@ -557,9 +577,16 @@ class ReelSpec {
     required ReelKit kit,
     required ReelConfig config,
     required Format format,
+    PosterStyle? poster,
   }) {
     if (NarrationScript.fromSpec(json) != null) {
-      return _narrated(name: name, kit: kit, config: config, format: format);
+      return _narrated(
+        name: name,
+        kit: kit,
+        config: config,
+        format: format,
+        poster: poster,
+      );
     }
     final brand = Brand.from(config);
     final look = _look(json['look']) ?? GlassLook.ink;

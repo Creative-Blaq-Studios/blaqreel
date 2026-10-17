@@ -196,6 +196,14 @@ class Camera {
   factory Camera.still(CameraPose pose, {double distance = 1100}) =>
       Camera._(distance, (_) => pose);
 
+  /// A camera whose pose is worked out afresh for each moment by [at]: for
+  /// moves no set of tracks describes, a narrated reel blending one look's
+  /// camera into the next.
+  factory Camera.of(
+    CameraPose Function(Duration t) at, {
+    double distance = 1100,
+  }) => Camera._(distance, at);
+
   Camera._(this.distance, this._at);
 
   /// The pose at [t].

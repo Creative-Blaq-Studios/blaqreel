@@ -43,6 +43,10 @@ class Scene {
   /// Playback speed over time on screen: below 1 is slow motion.
   final TimeWarp? speed;
 
+  /// Painting flat in the frame, behind the world's layers or in front of
+  /// them, on the scene's clock: a look's props.
+  final List<FrameArt> art;
+
   /// A scene.
   Scene({
     required this.name,
@@ -53,11 +57,26 @@ class Scene {
     this.backdrop,
     this.cues = const [],
     this.media = const [],
+    this.art = const [],
     Track? speed,
   }) : speed = speed == null ? null : TimeWarp(speed);
 
   /// The scene's own time, [t] after it starts on screen.
   Duration local(Duration t) => speed?.map(t) ?? t;
+}
+
+/// Painting flat in a scene's frame: rings, blobs, panels, a glow. [paint]
+/// draws onto the whole stage at the scene's own time, behind the scene's
+/// layers, or in front of them (under its words) with [front].
+class FrameArt {
+  /// Paints the frame at a moment.
+  final void Function(Canvas canvas, Size stage, Duration t) paint;
+
+  /// Drawn over the layers rather than behind them.
+  final bool front;
+
+  /// Frame art.
+  const FrameArt(this.paint, {this.front = false});
 }
 
 /// What a transition does to a scene's camera, opacity and outline at one

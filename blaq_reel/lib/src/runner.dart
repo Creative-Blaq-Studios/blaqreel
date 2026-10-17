@@ -14,8 +14,11 @@ import 'packs/brand.dart';
 import 'reel.dart';
 import 'render.dart';
 import 'camera.dart';
+import 'deliver.dart';
 import 'layer.dart';
 import 'loudness.dart';
+import 'narration/deliver.dart';
+import 'narration/model.dart';
 import 'scene.dart';
 import 'spec.dart';
 import 'stage.dart';
@@ -40,8 +43,11 @@ typedef ReelBuilder = Reel Function(Format format);
 /// `BLAQ_REEL_AT` (seconds, comma-separated), `BLAQ_REEL_FPS`,
 /// `BLAQ_REEL_AUDIO` (`off` for none), `BLAQ_REEL_4K` (`true` for 2160p
 /// finals), `BLAQ_REEL_HALF` (`true` for half-size quick renders),
-/// `BLAQ_REEL_LOUDNESS` (LUFS, or `social`). Run by hand with no task, it
-/// registers a video and a stills test per reel, to pick with
+/// `BLAQ_REEL_LOUDNESS` (LUFS, or `social`). A video also makes what sits
+/// beside it: `BLAQ_REEL_CHAPTERS` and `BLAQ_REEL_THUMBNAIL` (`off` for
+/// none), `BLAQ_REEL_LOOP` (`4.5-9.2`, or `off`; the spec's `loop` when
+/// empty), `BLAQ_REEL_LOOP_WIDTH` and `BLAQ_REEL_LOOP_FPS`. Run by hand with
+/// no task, it registers a video and a stills test per reel, to pick with
 /// `--plain-name`.
 void blaqReelMain({
   required ReelConfig config,
@@ -79,6 +85,14 @@ void blaqReelMain({
   final loudness = loudnessDefine.isEmpty
       ? null
       : parseLoudness(loudnessDefine);
+  // What sits beside a final: chapters, a poster image, a loop.
+  final deliver = DeliverOptions.fromDefines(
+    chapters: const String.fromEnvironment('BLAQ_REEL_CHAPTERS'),
+    thumbnail: const String.fromEnvironment('BLAQ_REEL_THUMBNAIL'),
+    loop: const String.fromEnvironment('BLAQ_REEL_LOOP'),
+    loopWidth: const int.fromEnvironment('BLAQ_REEL_LOOP_WIDTH'),
+    loopFps: const int.fromEnvironment('BLAQ_REEL_LOOP_FPS'),
+  );
   // One scene of the reel, by name: the studio's look at the opening or end.
   const scene = String.fromEnvironment('BLAQ_REEL_SCENE');
   const long = Timeout(Duration(minutes: 60));
@@ -90,6 +104,8 @@ void blaqReelMain({
         tester,
         config: config,
         host: host,
+        specs: specs,
+        kit: kit,
         reels: () => {
           ...inDart,
           if (kit != null)
@@ -154,16 +170,25 @@ void blaqReelMain({
         testWidgets('$label video', (tester) async {
           final r = renderer(tester, reels[n]!(f));
           await r.mount();
+          final video = quick || half
+              ? file(n, f, 'mp4')
+              : file(n, f, 'mp4', suffix: fourK ? '-4k' : '');
           if (quick || half) {
-            await r.preview(file(n, f, 'mp4'), half: half, captions: true);
+            await r.preview(video, half: half, captions: true);
           } else {
-            await r.video(
-              file(n, f, 'mp4', suffix: fourK ? '-4k' : ''),
-              audio: audio != 'off',
-              fourK: fourK,
-            );
+            await r.video(video, audio: audio != 'off', fourK: fourK);
           }
           await r.close();
+          await deliverBeside(
+            tester,
+            video,
+            reel: () => reels[n]!(f),
+            host: host,
+            config: config,
+            options: deliver,
+            spec: _specJson(specs, n),
+            poster: _poster(kit, config, specs, n, f),
+          );
         }, timeout: long);
       }
       if (task.isEmpty || task == 'stills') {
@@ -219,7 +244,8 @@ void blaqReelMain({
 /// the app: `<id>.job` holds `{"task": "preview" | "video" | "stills",
 /// "name", "formats": [...], "quick", "audio", "at": [...], "fps"}` and,
 /// optionally, `"half"` (quick renders at half size), `"fourK"` (finals at
-/// 2160p) and `"loudness"` (LUFS, or `"social"`).
+/// 2160p), `"loudness"` (LUFS, or `"social"`) and, for a video, what sits
+/// beside it (`DeliverOptions.toJob`).
 /// Answers each with `<id>.done` (its exit code) and the line
 /// `blaq_reel: job <id> done <code>`. Stops when the studio stops touching
 /// `alive`, or after a few dozen jobs, for a fresh start.
@@ -227,6 +253,8 @@ Future<void> _serve(
   WidgetTester tester, {
   required ReelConfig config,
   required ReelHost host,
+  required String specs,
+  required ReelKit? kit,
   required Map<String, ReelBuilder> Function() reels,
 }) async {
   final dir = Directory('${config.out}/studio/jobs')
@@ -259,7 +287,15 @@ Future<void> _serve(
     next.deleteSync();
     var code = 0;
     try {
-      await _job(tester, job, config: config, host: host, reels: reels());
+      await _job(
+        tester,
+        job,
+        config: config,
+        host: host,
+        specs: specs,
+        kit: kit,
+        reels: reels(),
+      );
     } catch (e, stack) {
       // Synchronously: a throttled print waits on a timer this test's clock
       // never runs, and the lines after it with it.
@@ -284,6 +320,8 @@ Future<void> _job(
   Map<String, Object?> job, {
   required ReelConfig config,
   required ReelHost host,
+  required String specs,
+  required ReelKit? kit,
   required Map<String, ReelBuilder> reels,
 }) async {
   final task = '${job['task']}', n = '${job['name']}';
@@ -310,6 +348,9 @@ Future<void> _job(
     );
     await r.mount();
     final stem = f == config.format ? n : '$n-${f.name}';
+    // A quick or half-size render is a preview of the final, not a 4K one.
+    final video =
+        '${config.out}/$stem${fourK && job['quick'] != true && !half ? '-4k' : ''}.mp4';
     switch (task) {
       case 'preview':
         final dir = '${config.out}/studio';
@@ -325,17 +366,9 @@ Future<void> _job(
         });
       case 'video':
         if (job['quick'] == true || half) {
-          await r.preview(
-            '${config.out}/$stem.mp4',
-            half: half,
-            captions: true,
-          );
+          await r.preview(video, half: half, captions: true);
         } else {
-          await r.video(
-            '${config.out}/$stem${fourK ? '-4k' : ''}.mp4',
-            audio: job['audio'] != false,
-            fourK: fourK,
-          );
+          await r.video(video, audio: job['audio'] != false, fourK: fourK);
         }
       case 'stills':
         for (final s in (job['at'] as List? ?? const [0.5])) {
@@ -346,7 +379,51 @@ Future<void> _job(
         throw ArgumentError.value(task, 'task');
     }
     await r.close();
+    if (task == 'video') {
+      await deliverBeside(
+        tester,
+        video,
+        reel: () => build(f),
+        host: host,
+        config: config,
+        options: DeliverOptions.fromJob(job),
+        spec: _specJson(specs, n),
+        poster: _poster(kit, config, specs, n, f),
+      );
+    }
   }
+}
+
+/// The spec of reel [name] in [dir], as data, or null when it has none (a
+/// reel written in Dart) or it does not read.
+Map<String, Object?>? _specJson(String dir, String name) {
+  final file = File('$dir/$name.json');
+  if (!file.existsSync()) return null;
+  try {
+    final json = jsonDecode(file.readAsStringSync());
+    return json is Map ? json.cast<String, Object?>() : null;
+  } on FormatException {
+    return null;
+  }
+}
+
+/// How reel [name] is drawn as a poster image's frame, for [format]: only a
+/// narrated spec is (see [PosterStyle]); anything else returns null from
+/// it, and is drawn as it is.
+Reel? Function(PosterStyle) _poster(
+  ReelKit? kit,
+  ReelConfig config,
+  String specs,
+  String name,
+  Format format,
+) {
+  final json = _specJson(specs, name);
+  if (kit == null || json == null || NarrationScript.fromSpec(json) == null) {
+    return (_) => null;
+  }
+  return (style) => ReelSpec(
+    json,
+  ).build(name: name, kit: kit, config: config, format: format, poster: style);
 }
 
 void _writeJson(String path, Object? data) {

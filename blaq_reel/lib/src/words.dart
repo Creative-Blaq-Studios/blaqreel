@@ -89,6 +89,10 @@ class Words {
   /// Blurs what is behind the plate, as frosted glass, by this sigma.
   final double plateBlur;
 
+  /// The plate's corner radius, as a fraction of the type's size: 0 square,
+  /// 0.6 or more a pill.
+  final double plateRadius;
+
   /// Drawn behind the scene's layers (the phone, its parts) rather than in
   /// front of them.
   final bool behind;
@@ -126,6 +130,7 @@ class Words {
     this.offset = Offset.zero,
     this.plate,
     this.plateBlur = 0,
+    this.plateRadius = 0,
     this.behind = false,
     this.times,
     this.unspoken = 0.2,
@@ -170,6 +175,7 @@ class Words {
       offset: offset,
       plate: plate,
       plateBlur: plateBlur,
+      plateRadius: plateRadius,
       behind: behind,
       times: times,
       unspoken: unspoken,
