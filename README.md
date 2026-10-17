@@ -452,7 +452,7 @@ by slot (`"borrow": {"camera": "macro"}`). A light look handing to a dark
 one wipes in from the phone rather than fading through grey.
 
 <p align="center">
-  <img src="docs/media/narrated-looks.jpg" width="100%" alt="The same moment of Khumio's narrated walkthrough in six looks: Clean Studio, Violet Glow, Neon Tech, Drawn World, Step Cards and Type Wall">
+  <img src="docs/media/narrated-looks.jpg" width="100%" alt="The same moment of Khumio's narrated walkthrough in eight looks: Clean Studio, Violet Glow, Neon Tech, Drawn World, Colour Blocks, Type Wall, Step Cards and SaaS Motion">
 </p>
 
 | Look | | Look | |

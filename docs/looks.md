@@ -20,7 +20,7 @@ dart run blaq_reel looks <reel> --narrated --at 4,9 --looks clean,violet,neon
 ```
 
 <p align="center">
-  <img src="media/narrated-looks.jpg" width="100%" alt="The same moment of Khumio's narrated walkthrough in six looks: Clean Studio, Violet Glow, Neon Tech, Drawn World, Step Cards and Type Wall">
+  <img src="media/narrated-looks.jpg" width="100%" alt="The same moment of Khumio's narrated walkthrough in eight looks: Clean Studio, Violet Glow, Neon Tech, Drawn World, Colour Blocks, Type Wall, Step Cards and SaaS Motion">
 </p>
 
 ## The 24
