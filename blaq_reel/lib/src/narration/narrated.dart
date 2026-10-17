@@ -27,6 +27,7 @@ import '../moves/morph.dart';
 import '../moves/move.dart';
 import '../moves/orbit.dart';
 import '../moves/pill.dart';
+import '../moves/tip.dart';
 import '../packs/brand.dart';
 import '../packs/glass_layers.dart';
 import '../scene.dart';
@@ -88,6 +89,15 @@ class _Layout {
     required this.labelSize,
     required this.damp,
   });
+
+  /// Where the phone sits for [look]: the layout's, or where the look says
+  /// its centre goes, as a pan from the middle of the stage.
+  Offset panFor(Look look, Format format) {
+    final at = look.device.at;
+    if (at == null) return pan;
+    final stage = format.logical;
+    return Offset((at.dx - 0.5) * stage.width, (at.dy - 0.5) * stage.height);
+  }
 
   factory _Layout.of(Format format) {
     final stage = format.logical;
@@ -488,7 +498,7 @@ class NarratedReel {
     double zoomOf(Look l) =>
         (l.device.fill ? cover : layout.zoom) * l.device.scale;
     Offset panOf(Look l) {
-      if (!l.device.fill) return layout.pan;
+      if (!l.device.fill) return layout.panFor(l, format);
       final slack = math.max(
         0.0,
         (phoneSize.height * zoomOf(l) - stageSize.height) / 2,
@@ -924,7 +934,7 @@ class NarratedReel {
                     ? math.max(0.55, look.camera.dim)
                     : look.camera.dim,
                 ring: spot ? 0 : 4.5,
-                color: tk.ink,
+                color: look.camera.scrim ?? tk.ink,
                 brackets: style == FocusMove.brackets ? tk.accent : null,
                 pull: look.camera.pull,
                 keepCovered: look.device.fill,
@@ -973,7 +983,7 @@ class NarratedReel {
                 zoom: damp(look.camera.liftZoom),
                 dim: poster != null ? 0 : 0.32,
                 cut: false,
-                color: tk.ink,
+                color: look.camera.scrim ?? tk.ink,
                 fadeIn: 450.ms,
                 fadeOut: 300.ms,
                 pull: look.camera.pull,
@@ -1032,6 +1042,61 @@ class NarratedReel {
                 fill: tk.typeBox,
                 ink: tk.typeInk,
                 accent: tk.accent,
+                style: face,
+              ),
+            );
+          case 'tip':
+            final spot = a['at'];
+            final side = TipPlace.values.where((p) => p.name == a['place']);
+            final until = local(n(a['e'] ?? t + 2));
+            // What it points at: a part, a box, a point, else the middle of
+            // the screen.
+            final target = part != null
+                ? null
+                : spot is List && spot.length == 4
+                ? rectOf(spot)
+                : spot is List && spot.length == 2
+                ? Rect.fromLTWH(n(spot[0]), n(spot[1]), 0, 0)
+                : const Rect.fromLTWH(0.5, 0.45, 0, 0);
+            // A look that lights what it focuses lights the control a tip
+            // names too (a part or a box, not a point), and dims the rest of
+            // the screen round it; not where the anchor's own focus does.
+            final focused = actions.any(
+              (x) =>
+                  x['kind'] == 'focus' &&
+                  x['line'] == a['line'] &&
+                  x['anchor'] == a['anchor'],
+            );
+            if (look.moves.focus == FocusMove.spot &&
+                !focused &&
+                (part != null || (target != null && target.width > 0))) {
+              spots.add(
+                Spotlight(
+                  where: part == null ? null : pick(part),
+                  box: target,
+                  at: at,
+                  until: until,
+                  zoom: 1,
+                  dim: math.max(0.5, look.camera.dim),
+                  ring: 0,
+                  color: look.camera.scrim ?? tk.ink,
+                  fadeIn: 250.ms,
+                  fadeOut: 250.ms,
+                ),
+              );
+            }
+            // In the colours of what the look draws over a screen (the box
+            // typed words appear in).
+            moves.add(
+              TipPop(
+                where: part == null ? null : pick(part),
+                box: target,
+                at: at,
+                until: until,
+                text: '${a['text'] ?? ''}',
+                place: side.isEmpty ? TipPlace.auto : side.first,
+                fill: tk.typeBox,
+                ink: tk.typeInk,
                 style: face,
               ),
             );
@@ -1228,6 +1293,54 @@ class NarratedReel {
           offset: layout.labelOffset,
           // Over the phone when the camera closes in, in tall frames.
           plate: layout.plate ? tk.plate : null,
+        ),
+      );
+    }
+
+    // ── What the script says, for the looks' props ───────────────────────
+    // Each line's window, its chapter and the controls it names (anchors
+    // that make something happen on the screen).
+    final lookLines = <ScriptLine>[];
+    var step = 0;
+    String? chapterName;
+    for (var l = 0; l < lines.length; l++) {
+      final line = lines[l];
+      final opens = line['chapter'] != null;
+      if (opens) {
+        step++;
+        chapterName = '${line['chapter']}';
+      }
+      final ws = (line['words']! as List).cast<Map<String, Object?>>();
+      if (ws.isEmpty) continue;
+      final show = (line['show']! as Map).cast<String, Object?>();
+      final mine = [
+        for (final a in actions)
+          if (a['line'] == l) a,
+      ];
+      double? tap;
+      for (final a in mine) {
+        if (a['kind'] != 'tap' && a['kind'] != 'type') continue;
+        tap = tap == null ? n(a['t']) : math.min(tap, n(a['t']));
+      }
+      lookLines.add(
+        ScriptLine(
+          i: l,
+          s: n(show['s']),
+          e: n(show['e']),
+          said: n(ws.first['s']),
+          text: '${line['text']}',
+          step: step,
+          chapter: chapterName,
+          opens: opens,
+          controls: [
+            for (final a
+                in (line['anchors']! as List).cast<Map<String, Object?>>())
+              if (mine.any(
+                (x) => x['anchor'] == a['label'] && x['kind'] != 'go',
+              ))
+                ScriptControl('${a['label']}', n(a['s']), n(a['e'])),
+          ],
+          tap: tap,
         ),
       );
     }
@@ -1448,6 +1561,7 @@ class NarratedReel {
                       width: device.size.width * pose.zoom,
                       height: device.size.height * pose.zoom,
                     ),
+                    lines: lookLines,
                     line: said?.text ?? '',
                     anchors: said?.anchors ?? const [],
                     lineStart: said?.s ?? 0,
@@ -1560,6 +1674,12 @@ class NarratedReel {
         'screen changes; the music starts ${synced['offset']} s in',
       );
     }
+    // The wipe leaves from the phone, where the first look in the body puts
+    // it.
+    final wipePan = layout.panFor(
+      bands.firstWhere((b) => b.part != 'Intro' && b.part != 'End card').look!,
+      format,
+    );
     return Reel(
       name: name,
       format: format,
@@ -1567,8 +1687,8 @@ class NarratedReel {
       // A light ground and a dark one hand over by a wipe from the phone.
       backdrop: looks.ground(
         wipeFrom: Offset(
-          0.5 + layout.pan.dx / format.logical.width,
-          0.5 + layout.pan.dy / format.logical.height,
+          0.5 + wipePan.dx / format.logical.width,
+          0.5 + wipePan.dy / format.logical.height,
         ),
       ),
       scenes: scenes,
@@ -1616,7 +1736,11 @@ class NarratedReel {
     switch (look.moves.captions) {
       case CaptionMove.beside:
       case CaptionMove.plate:
-        final plate = layout.plate || look.moves.captions == CaptionMove.plate;
+        final place = look.type.place;
+        final plate =
+            place?.plate ??
+            (layout.plate || look.moves.captions == CaptionMove.plate);
+        final where = _placed(place, layout.lineAlign, layout.lineOffset);
         return [
           Words(
             cased,
@@ -1631,10 +1755,10 @@ class NarratedReel {
                 : tk.ink,
             marker: true,
             markerColor: tk.marker ?? tk.accent,
-            align: layout.lineAlign,
-            textAlign: TextAlign.left,
-            maxWidth: layout.lineWidth,
-            offset: layout.lineOffset,
+            align: where.$1,
+            textAlign: place?.textAlign ?? TextAlign.left,
+            maxWidth: place?.width ?? layout.lineWidth,
+            offset: where.$2,
             plate: plate ? tk.plate : null,
             plateBlur: plate ? tk.plateBlur : 0,
             plateRadius: plate ? tk.plateRadius : 0,
@@ -1643,6 +1767,13 @@ class NarratedReel {
       case CaptionMove.pill:
         final bg = tk.accent;
         final ink = tk.onAccent ?? _readableOn(bg);
+        // Under the phone, centred on it, unless the look puts it elsewhere.
+        final place = look.type.place;
+        final stage = format.logical, safe = format.safe;
+        final under =
+            layout.panFor(look, format).dx / stage.width -
+            (safe.left - safe.right) / 2;
+        final where = _placed(place, Alignment.bottomCenter, Offset(under, 0));
         return [
           Words(
             cased,
@@ -1654,10 +1785,10 @@ class NarratedReel {
             unspoken: 0.35,
             style: look.type.line(brand, size * 0.8, ink),
             accent: ink,
-            align: layout.plate ? Alignment.bottomCenter : layout.lineAlign,
-            textAlign: layout.plate ? TextAlign.center : TextAlign.left,
-            maxWidth: layout.lineWidth,
-            offset: layout.plate ? Offset.zero : layout.lineOffset,
+            align: where.$1,
+            textAlign: place?.textAlign ?? TextAlign.center,
+            maxWidth: place?.width ?? (layout.plate ? layout.lineWidth : 0.5),
+            offset: where.$2,
             plate: bg,
             plateRadius: 0.7,
           ),
@@ -1735,6 +1866,18 @@ class NarratedReel {
         }
         return out;
     }
+  }
+
+  /// Where [place] puts the line: its own alignment with its offset from it,
+  /// else the caption move's [align] moved by its offset from [offset].
+  static (Alignment, Offset) _placed(
+    LookPlace? place,
+    Alignment align,
+    Offset offset,
+  ) {
+    if (place == null) return (align, offset);
+    final own = place.align;
+    return own == null ? (align, offset + place.offset) : (own, place.offset);
   }
 
   /// Where [w] sits in the frame as the stage lays it out: aligned inside

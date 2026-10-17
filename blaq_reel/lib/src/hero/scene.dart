@@ -365,11 +365,10 @@ class HeroScene {
         !ownTarget &&
         leftOut.contains(target) &&
         objects.isNotEmpty) {
-      target = objects
-          .firstWhere(
-            (o) => o['kind'] == 'phone',
-            orElse: () => objects.first,
-          )['id'];
+      target = objects.firstWhere(
+        (o) => o['kind'] == 'phone',
+        orElse: () => objects.first,
+      )['id'];
       focus['target'] = target;
       merged['focus'] = focus;
     }

@@ -96,6 +96,11 @@ class LookMoves {
   /// Where the spoken line sits.
   final CaptionMove captions;
 
+  /// Whether every tap is named by a tooltip with an arrow (a `tip`),
+  /// written from its anchor's words. A spec's `tips` still wins. It goes
+  /// with `hand`: borrowing a look's hand brings its tips.
+  final bool tips;
+
   /// A look's moves.
   const LookMoves({
     this.hand = HandMove.finger,
@@ -103,6 +108,7 @@ class LookMoves {
     this.reveal = RevealMove.spoken,
     this.transition = TransitionMove.push,
     this.captions = CaptionMove.beside,
+    this.tips = false,
   });
 
   /// As the studio reads them.
@@ -112,6 +118,7 @@ class LookMoves {
     'reveal': reveal.name,
     'transition': transition.name,
     'captions': captions.name,
+    'tips': tips ? 'on' : 'off',
   };
 }
 
@@ -296,6 +303,34 @@ const lookCatalogue = <LookInfo>[
     ),
   ),
   LookInfo(
+    id: 'steps',
+    name: 'Step Cards',
+    about:
+        'Big numbered steps beside the phone, the control named in bold: a '
+        'card that changes as each step and control is said.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'linear-gradient(90deg,#ECE9E2 58%,#FFEFC2 58%)',
+      ink: '#17181A',
+      accent: '#FFD97A',
+      move: 'sweep',
+    ),
+  ),
+  LookInfo(
+    id: 'type',
+    name: 'Type-led',
+    about:
+        'Huge, heavy words carry the idea; the phone stands small to one side '
+        'and comes forward as proof when a part is lifted.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'linear-gradient(#F6F3EC,#EFEBE2)',
+      ink: '#17181A',
+      accent: '#FFD97A',
+      move: 'lift',
+    ),
+  ),
+  LookInfo(
     id: 'bleed',
     name: 'Full-bleed UI',
     about:
@@ -386,6 +421,21 @@ const lookCatalogue = <LookInfo>[
     moves: LookMoves(reveal: RevealMove.mask, transition: TransitionMove.cut),
   ),
   LookInfo(
+    id: 'spot',
+    name: 'Spotlight Guide',
+    about:
+        'Everything dims but the phone, and a tooltip names each tap: a calm '
+        'how-to.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'radial-gradient(circle at 68% 50%,#2C323A,#0B0C0E 64%)',
+      ink: '#F5ECD9',
+      accent: '#FFD97A',
+      dark: true,
+    ),
+    moves: LookMoves(focus: FocusMove.spot, tips: true),
+  ),
+  LookInfo(
     id: 'tilt',
     name: 'Brand Tilt',
     about:
@@ -398,6 +448,35 @@ const lookCatalogue = <LookInfo>[
       ink: '#17181A',
       accent: '#FFFFFF',
       move: 'lift',
+    ),
+  ),
+  LookInfo(
+    id: 'pills',
+    name: 'Caption Pills',
+    about:
+        'Screens slide over a soft gradient; a coloured pill under the phone '
+        'carries each line of the voice.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'linear-gradient(160deg,#FFE3C9,#FFF6EC 60%)',
+      ink: '#17181A',
+      accent: '#FFD97A',
+      move: 'drift',
+    ),
+    moves: LookMoves(captions: CaptionMove.pill),
+  ),
+  LookInfo(
+    id: 'words',
+    name: 'Word Cards',
+    about:
+        'White, the phone leaning a little, bold words beside it, and a '
+        'full-frame word card naming each chapter before the shot cuts back.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: '#FFFFFF',
+      ink: '#111111',
+      accent: '#FFD97A',
+      move: 'type',
     ),
   ),
   LookInfo(

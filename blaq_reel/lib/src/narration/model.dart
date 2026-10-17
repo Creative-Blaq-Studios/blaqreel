@@ -34,6 +34,9 @@ enum ActionKind {
   /// A pill pops up beside a part (`Saved`), with a tick that draws itself.
   pill,
 
+  /// A tooltip with a small arrow names a control (`Save`).
+  tip,
+
   /// Chips settle on an ellipse around the phone, a part or a point, joined
   /// to it by flowing lines, and slowly orbit it.
   orbit,
@@ -118,7 +121,8 @@ class NarrationAction {
 
   /// Settings beyond the target, as written: a focus's `style`; a count's
   /// `to`, `from`, `prefix`, `suffix`, `decimals`, `group`, `point`, `bg`,
-  /// `color` and `hold`; a pill's `tick`, `glow`, `hold` and `place`.
+  /// `color` and `hold`; a pill's `tick`, `glow`, `hold` and `place`; a
+  /// tip's `hold` and `place`, or `off` when it is written `false`.
   final Map<String, Object?> options;
 
   /// For [ActionKind.go]: how the next screen arrives, one of
@@ -170,6 +174,9 @@ class NarrationAction {
   /// The settings a pill keeps beside its text and place.
   static const pillKeys = ['tick', 'glow', 'hold', 'place'];
 
+  /// The settings a tip keeps beside its text and place.
+  static const tipKeys = ['hold', 'place'];
+
   /// The settings a hero clip keeps: its `scene`, `box` (`"full"` or
   /// `[left, top, width, height]` in fractions of the frame) and `behind`,
   /// and, once the clip is found, its `frames`, `fps` and `length`.
@@ -182,6 +189,8 @@ class NarrationAction {
   /// `"scroll": 240`, `"focus": {"box": [..], "style": "brackets"}`,
   /// `"count": {"to": 18240.5, "box": [..], "prefix": "R"}`,
   /// `"pill": {"text": "Saved", "at": [0.5, 0.8], "tick": true}`,
+  /// `"tip": true`, `"tip": "Save"`, `"tip": {"text": "Save", "at": [..]}`,
+  /// `"tip": false` (no tip, where the look would add one),
   /// `"go": {"screen": "say", "via": "morph"}`,
   /// `"orbit": {"items": ["Cash", "Card"], "lines": true, "around": "phone"}`,
   /// `"hero": "orbit"`, `"hero": {"scene": "orbit", "box": "full"}`.
@@ -287,6 +296,21 @@ class NarrationAction {
               if (m[key] != null) key: m[key],
           },
         );
+      case ActionKind.tip:
+        if (v == false) {
+          return NarrationAction(k, options: const {'off': true});
+        }
+        if (v is String) return NarrationAction(k, text: v);
+        return NarrationAction(
+          k,
+          text: m['text'] is String ? m['text'] as String : null,
+          box: nums(m['at']),
+          part: partOf(m['at']),
+          options: {
+            for (final key in tipKeys)
+              if (m[key] != null) key: m[key],
+          },
+        );
     }
   }
 
@@ -315,6 +339,11 @@ class NarrationAction {
       box == null && part == null && options.isEmpty
           ? text
           : {'text': text, 'at': ?(box ?? part), ...options},
+    ActionKind.tip when options['off'] == true => false,
+    ActionKind.tip =>
+      box == null && part == null && options.isEmpty
+          ? (text ?? true)
+          : {'text': ?text, 'at': ?(box ?? part), ...options},
     _ => box ?? {...?part, if (press) 'press': true},
   };
 }
