@@ -1,6 +1,145 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 — 2026-10-17
+
+Narrated walkthroughs and explainers: the script is the timeline.
+
+### Added
+
+- **Narrated reels.** A spec with `lines` is narrated: each line names its
+  screen and what is said, words in `[brackets]` are anchors, and `do` says
+  what happens on each. Every action fires 0.08 s before its word. The
+  spoken line is on screen, each word lighting as it is said, with a step
+  label from each line's `chapter`; wide frames put the phone beside the
+  line, tall frames put the line on a plate under it. A spec without
+  `lines` builds as before. The contract, every key and the plan are in
+  `docs/narration.md`; the pure-Dart core is `package:blaq_reel/narration.dart`
+  (`narrationPlan`, the script and timing model, `voiceScript`, `ttsText`).
+- **Actions:** `tap` (on a part or a point; `press` for a real press),
+  `type` (into the real field key by key, or drawn into a box as said),
+  `focus` (with `ring`, `brackets` or `spot`), `lift` (a part or a cut of
+  the screen), `go`, `scroll`, `count` (a figure counting up in its own
+  type), `pill` (with a tick that draws itself), `tip` (a tooltip naming a
+  control; `"tips": true` for every tap), `orbit` (chips orbiting the
+  phone, a part or a point), `hero` and `clip` (below). `"hand": "cursor"`
+  turns the fingertip into a desktop pointer that glides, clicks and turns
+  into an I-beam over typing.
+- **Line reveals:** `reveal` on the reel or a line: `spoken`, `type`
+  (typed behind a caret), `mask` (each word rising from behind its line),
+  `swap` (ink, the key words turning to the accent as said).
+- **Screen transitions:** a `go`'s `via`: `push`, `morph` (the phone
+  folds through a shape into the next screen), `zoomThrough`, `cut`, `fly`
+  (one camera flying between screens waiting in space).
+- **The end card:** `end.morph` folds the phone into the logo's own shape
+  and flies it to where the logo lands; `end.cta` adds a button under the
+  line that rises in and is pressed, its address under it.
+- **24 looks.** A look decides the ground, type, phone, camera, moves,
+  props and end card: Clean Studio (the default), Glass Layers, Kinetic
+  Launch, Dark Glow, Story Ad, Step Cards, Type-led, Full-bleed UI, SaaS
+  Motion, Violet Glow, Colour Blocks, Type Wall, Spotlight Guide, Brand
+  Tilt, Caption Pills, Macro Dark, Word Cards, Shape System, Neon Tech, Data
+  Panels, UI Tunnel, Drawn World, Orbit Rings and Hero 3D. Mix them by
+  chapter (by name, or `hook`, `steps`, `payoff`, `intro`, `end`), by line,
+  by format, and slot by slot with `borrow` (`camera`, `ground`, `type`,
+  `device`, `hand`, `focus`, `reveal`, `transition`, `captions`). A light
+  ground handing to a dark one wipes in from the phone. Unknown ids fail,
+  naming where. `looks --narrated` lists them; `looks <reel> --narrated`
+  compares a reel in each. `docs/looks.md` shows them;
+  `docs/contributing-looks.md` says how to add one.
+- **The engine for looks:** a lens (depth of field over the whole frame,
+  with bloom), a one-take camera (`fly`) along a look's path, lifts that
+  fly out as callouts or fan out as cards, a grid of the reel's phones, a
+  phone held back until the payoff, a screen filling the frame, props that
+  read the script's moments, end colours, and bundled fonts (Anton, SIL OFL
+  1.1, loaded for every render).
+- **Voices.** `voice <reel>` voices the script, joins the lines with their
+  pauses into one take (`app_reels/voice/<reel>/take.wav`) and finds when
+  every word is spoken (`timing.json`): with **Kokoro** (free, local,
+  Apache-2.0; the default), **OpenAI** (`gpt-4o-mini-tts` reads `voice.tone`
+  as instructions; `tts-1-hd`, `tts-1`), **Azure AI Speech**, **ElevenLabs**
+  or the macOS voices (drafts only). Keys come from the environment only
+  and are never written to a file, log or error. Lines are cached by their
+  words; `--line N` voices one again. `voice.names` helps the listener
+  spell names.
+- **Script only:** `script <reel>` writes a voice script for a person or
+  any voice tool (target times, the screen, anchors in capitals, pauses),
+  `tts.txt` for pasting into a voice tool, and an estimated timing;
+  `align <reel> --audio take.wav` listens to the recording and times the
+  script in it.
+- **Silent click-throughs:** `"timing": "read"` paces each line for
+  reading.
+- `voice setup` installs the free local tools once per machine: a Python
+  environment for Kokoro and its models, and whisper.cpp's English and
+  multilingual models (checked against their SHA-1), in `~/.blaqreel`.
+  whisper.cpp itself comes from Homebrew or a build. `doctor` reports all of
+  it, and whether each API key is set, under "Narration (optional)".
+- **Draft the script:** `draft <reel> "<brief>"` and the editor's **Draft
+  the script** ask your own Claude Code for a narrated script from the
+  app's screens and copy (`--arc walkthrough|explainer`, `--length`,
+  `--pace`, `--tone`, `--format`, `--from` to revise), check it against the
+  app (screens, parts, anchors, words for numbers, length), send it back
+  once with its problems, and write it with what is still wrong.
+- **The editor:** `studio` opens on a new editor for narrated reels, where
+  the script is the timeline: a library (screens, script, the looks as
+  moving previews, motion, text styles, voices, audio, media, AI), the
+  preview (a live sketch, or the rendered preview in step with the
+  timeline), an inspector, and tracks for the look, scenes, voice (with
+  the take's waveform), words, actions, music and effects. The Library and
+  builder moved to `/classic`. Endpoints under `/api/n/`.
+- **Sound:** the music ducks 14 dB under exactly the words (0.2 s ahead,
+  0.6 s back); the master lands within a quarter of a LU of its level,
+  -16 LUFS or `loudness: social` (-14) in reel.yaml or `render --loudness`.
+- **Beats:** `beats <track or reel>` finds a track's tempo, beats and bars
+  (cached in `app_reels/out/beats/`). `"beats": true` (narrated) or
+  `"beatSync": true` (packs) snaps screen changes, look changes and the end
+  card to them without moving a word or a tap; `music` takes a map with
+  `offset` (seconds or `"auto"`) and `endOnBeat`. The editor's music track
+  shows the beats and bars.
+- **Delivery:** every render writes `.srt` and `.vtt` captions (narrated),
+  a `.chapters.txt` for YouTube when YouTube would show the chapters (and
+  the chapters into the MP4), and a `.jpg` poster image drawn by the engine
+  (`thumbnail` picks the moment and a title; narrated posters never show
+  the spoken line). `--loop FROM-TO` (or `loop` in the spec) cuts a
+  seamless silent loop as WebP, GIF and MP4. `--4k` renders 2160p,
+  `--quick` a fast look, `--half` a quicker soft one.
+- **Languages:** `translate <reel> --to fr,de,pt` translates a narrated
+  reel with Claude Code into `<reel>.<lang>.json` beside it: lines for
+  speech, anchors on the words the actions land on, typed text and labels
+  as the app shows them (from its ARB files). `voice`, `align`, `script`,
+  `stills` and `render` take `--lang`; a render in French draws the app in
+  French and writes `.fr` files. Kokoro speaks eight languages; others go to
+  Azure. The studio's switcher lists and translates languages.
+- **Hooks:** `hooks` in a spec are alternative openings; `render --hooks`
+  makes one video per hook, voicing only its own lines; `draft --hooks N`
+  drafts some to test.
+- **3D hero clips:** `hero new`, `hero render` and `hero list` make a few
+  seconds of the app's screens and parts on 3D objects (a phone, cards,
+  coins, glass, rings), with real depth of field, soft shadows and motion
+  blur, rendered in headless Chrome with vendored three.js. Moods `studio`,
+  `orbit`, `desk`, `macro`. Played on a word (`hero`), as the opening
+  (`"open": {"hero"}`) or as media in any spec.
+- **Device clips:** `clip new`, `clip record`, `clip import` and `clip
+  list` record the real app on an iOS simulator or Android emulator, driven
+  by a Maestro flow written from the script, trimmed to what moved, with a
+  clean status bar; the `clip` action plays it inside the phone's screen on
+  its word, fading in and out over two frames.
+- **Product diagrams:** a `diagram` action explains what the product does
+  with copies of the app's own parts beside the phone, timed to the words:
+  `collapse` (many rows gather into fewer), `flow` (steps light as they are
+  said), `total` (rows stack and a figure counts up from what they show)
+  and `compare` (before and after, side by side or wiped). Pieces name every
+  match of a part on a kit screen, one part, a whole screen, or a chip. The
+  phone makes room, the diagram keeps clear of the spoken line and of words
+  a look's props set (`LookProps.keep`, declared by Step Cards and Brand
+  Tilt), and it wears the look's colours and type. The editor's action
+  picker has **Product diagram**.
+- `voice.gain` is applied: the take is mixed at that many dB.
+- `doctor` gains optional sections for narration, loops (animated WebP),
+  hero clips (Chrome) and device clips (Maestro, simulators).
+- The README shows a narrated walkthrough and the looks, with a full
+  narrated video in `docs/media/`; INSTALL.md sets up narration, Chrome and
+  Maestro; the skill asks how a narrated reel will be voiced and makes it
+  end to end.
 
 ### Changed
 
@@ -11,6 +150,39 @@
   pack and the studio's builder. The media lives in `docs/media/`.
 - AGENTS.md and the README no longer point at Khumio's own `app_reels/`
   folder, which readers of this repository can't see.
+- Studio previews are full size (they were half), at a quicker encode.
+- A narrated screen change pushes as a phone's navigation does: the next
+  screen slides in whole over the last, under one status bar, instead of
+  fading over it.
+- The screen catalogue and settled logos are captured at 4×.
+- A spec's `music` may be a map; `music.offset` starts the track that far in.
+- A pill is drawn in the look's type-box colours, so it reads on dark looks.
+- `blaq_reel clean` keeps a final's captions, chapters, poster and loops
+  with it, and removes them with it.
+
+### Fixed
+
+- Every pack's first scene drew the phone's shadow as a solid block: shadows
+  are soft from the first frame.
+- `init`'s first cut did not compile: a `// TODO` note swallowed a comma.
+- The first frame is held until the host's fonts are in, so a screen waiting
+  out of sight no longer overflows in the test font.
+- A real press reaches its own screen in every look.
+- A line keeps its own look when the look change it brings snaps to a later
+  beat.
+- The step label is written in the reel's language, and a language is set
+  before the host's own pumps.
+- Dark Glow's end line keeps clear of its logo in tall frames.
+- A device clip's own status bar is filled in when it is cut, so the reel's
+  is the only one.
+- `looks <reel> --narrated` failed on any look whose end card is Glass
+  Layers': narrated looks now have their own define,
+  `BLAQ_REEL_NARRATED_LOOK`, which the end card does not read.
+- Words are shrunk until they fit the room their alignment and offset
+  leave, so a long line no longer runs off the foot of the frame (Colour
+  Blocks in wide).
+- A hero preset's focus moves to the phone when the object it was on has no
+  picture.
 
 ## 0.5.0 — 2026-10-11
 

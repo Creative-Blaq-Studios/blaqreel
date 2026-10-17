@@ -1,6 +1,6 @@
 # BlaqReel
 
-**Promo videos made from a Flutter app's real screens.**
+**Promo videos and narrated walkthroughs made from a Flutter app's real screens.**
 
 <p align="center">
   <img src="docs/media/demo.webp" width="100%" alt="The opening of a BlaqReel promo: the Khumio mark, then the app's Home screen tilting in while its shared-wallet card lifts off as a glass layer beside the word Share, then Say it and Scan">
@@ -12,17 +12,38 @@
   <a href="docs/media/promo-vertical.mp4">vertical (9:16)</a>
 </p>
 
-BlaqReel turns the screens you already built into short videos for social
-media, YouTube and websites: real widgets floating in 3D, a moving camera,
-words that arrive on the beat, typing, taps and sound. It is not a screen
-recorder and not a mock-up tool. Every frame is your app's own widget tree,
-drawn by Flutter inside `flutter test` on a fixed clock and encoded by
-FFmpeg. Change the app, render again, and the video follows.
+<p align="center">
+  <img src="docs/media/narrated-loop.webp" width="100%" alt="A narrated Khumio walkthrough: the spoken line lights word by word on the left while a fingertip taps the mic, the Say it screen pushes in, and the sentence being said is typed into the app as it is spoken">
+</p>
+
+<p align="center">
+  A narrated walkthrough of the same app: the script is the timeline. The tap lands on "mic",
+  the next screen pushes in, and the sentence is typed as the voice says it.
+  A silent loop cut by <code>render --loop</code>. The whole 33 seconds, voiced by the free local Kokoro:
+  <a href="docs/media/narrated-wide.mp4">wide (16:9)</a>
+</p>
+
+BlaqReel turns the screens you already built into videos for social media,
+YouTube and websites. It makes two kinds:
+
+- **Promos**: real widgets floating in 3D, a moving camera, words that
+  arrive on the beat, typing, taps and sound. Choose a style pack, pick the
+  screens and parts, render.
+- **Narrated walkthroughs and explainers**: write what the voice says, put
+  `[brackets]` round the words where something should happen, and BlaqReel
+  voices it (or listens to your recording), finds when every word is said,
+  and lands each tap, focus, typed word and screen change on its word. In
+  any of 24 looks, with captions, chapters, a poster image and a loop.
+
+It is not a screen recorder and not a mock-up tool. Every frame is your
+app's own widget tree, drawn by Flutter inside `flutter test` on a fixed
+clock and encoded by FFmpeg. Change the app, render again, and the video
+follows.
 
 It is a dev dependency. Nothing ships in your app, and `lib/` is never
 touched: everything lives in the app's own `app_reels/` folder.
 
-> Status: 0.5, early. In use on Khumio, Creative Blaq Studios' finance app.
+> Status: 0.6, early. In use on Khumio, Creative Blaq Studios' finance app.
 > MIT licensed. Expect the spec format to change before 1.0.
 
 ---
@@ -39,25 +60,39 @@ Then:
 
 > Make a 30-second vertical promo of this app with BlaqReel.
 
-Or, to make it yourself: `dart run blaq_reel studio`, then **Build**.
+> Make a narrated 40-second walkthrough of how to add an expense, with BlaqReel.
+
+Or, to make it yourself: `dart run blaq_reel studio`.
 
 To update later:
 
 > Update BlaqReel: pull ~/.blaqreel and run flutter pub upgrade blaq_reel.
 
-[`INSTALL.md`](INSTALL.md) is the step-by-step
-the agent follows; the rest of this README is for people.
+[`INSTALL.md`](INSTALL.md) is the step-by-step the agent follows; the rest
+of this README is for people.
 
 ## Contents
 
 - [What's in this repository](#whats-in-this-repository)
 - [How it works](#how-it-works)
+- [A promo or a narrated reel?](#a-promo-or-a-narrated-reel)
 - [Requirements](#requirements)
 - [Set it up in an app](#set-it-up-in-an-app)
-- [Three ways to make a reel](#three-ways-to-make-a-reel)
+- [Who makes it: the studio, an agent or Dart](#who-makes-it-the-studio-an-agent-or-dart)
+- [Narrated walkthroughs](#narrated-walkthroughs)
+  - [The script is the timeline](#the-script-is-the-timeline)
+  - [Three ways to work](#three-ways-to-work)
+  - [Looks](#looks)
+  - [Moves and actions](#moves-and-actions)
+  - [Sound](#sound)
+  - [Delivery](#delivery)
+  - [Languages and hooks](#languages-and-hooks)
+  - [Product diagrams](#product-diagrams)
+  - [3D hero clips](#3d-hero-clips)
+  - [Device clips](#device-clips)
 - [The studio](#the-studio)
 - [The builder, step by step](#the-builder-step-by-step)
-- [Reels as data: the spec](#reels-as-data-the-spec), including [media](#media)
+- [Promos as data: the spec](#promos-as-data-the-spec), including [media](#media)
 - [Reels as code](#reels-as-code)
 - [The command line](#the-command-line)
 - [Output](#output)
@@ -77,8 +112,11 @@ the agent follows; the rest of this README is for people.
 
 | Path | What it is |
 | --- | --- |
-| [`blaq_reel/`](blaq_reel) | The Dart package: the engine (`package:blaq_reel/blaq_reel.dart`), four style packs (`package:blaq_reel/packs.dart`), and the command-line tool (`dart run blaq_reel …`) with the browser studio. |
-| [`skill/blaq-reel/`](skill/blaq-reel) | An agent skill for Claude Code, Codex, Cursor or any AI agent: it sets BlaqReel up in an app and makes reels by conversation, step by step, offering generated media when the agent can make images or video. |
+| [`blaq_reel/`](blaq_reel) | The Dart package: the engine (`package:blaq_reel/blaq_reel.dart`), the narration core (`package:blaq_reel/narration.dart`), four style packs (`package:blaq_reel/packs.dart`), 24 narrated looks, and the command-line tool (`dart run blaq_reel …`) with the browser studio. |
+| [`skill/blaq-reel/`](skill/blaq-reel) | An agent skill for Claude Code, Codex, Cursor or any AI agent: it sets BlaqReel up in an app and makes promos and narrated reels by conversation, step by step. |
+| [`docs/narration.md`](docs/narration.md) | The complete reference for narrated reels: every key, action, look rule and file. |
+| [`docs/looks.md`](docs/looks.md) | The 24 looks, with their moves. |
+| [`docs/contributing-looks.md`](docs/contributing-looks.md) | How a look is built, and how to add one. |
 | [`INSTALL.md`](INSTALL.md) | How an AI agent installs BlaqReel in any Flutter app, step by step. |
 | [`AGENTS.md`](AGENTS.md) | The rules for AI agents working on BlaqReel itself. |
 
@@ -96,13 +134,29 @@ the agent follows; the rest of this README is for people.
 2. **A reel** is a run of scenes. Each scene places screens and widgets in
    3D, points a camera at them, lifts parts of a screen toward the viewer,
    types into real fields, taps real buttons, and sets words over it all.
+   A narrated reel's scenes come from its script and the times its words
+   are spoken.
 3. **The renderer** runs inside `flutter test`, moves a fake clock one frame
    at a time, captures each frame and pipes it to FFmpeg, then mixes the
-   music, voice-over and sound effects.
+   music, voice and sound effects.
 
 Because it is the real widget tree, a lifted card is the real card, an
 amount typed into a money field is formatted by the app, and a reel never
 goes stale when the design changes.
+
+## A promo or a narrated reel?
+
+| | A promo (style pack) | A narrated reel |
+| --- | --- | --- |
+| **For** | a short ad, a launch, a feed post: the feeling of the app | showing how something is done, or explaining one idea |
+| **Length** | 10–60 s, set by you; the beats fit | set by the voice |
+| **Words** | a word or a line per beat | a spoken script, shown as it is said, with captions |
+| **Sound** | music and effects | a voice (generated, recorded or none), the music ducked under it |
+| **Made as** | `beats` in a spec, or Dart | `lines` in a spec |
+| **Look** | Glass Layers, Kinetic Launch, Dark Glow, Story Ad | any of 24 looks, mixed by chapter |
+
+Both are specs in `app_reels/specs/`, rendered by the same command, in
+every format.
 
 ## Requirements
 
@@ -110,12 +164,21 @@ goes stale when the design changes.
 | --- | --- | --- |
 | Flutter 3.44 or newer (Dart 3.12+) | everything | flutter.dev |
 | FFmpeg with libx264 | encoding, sound | `brew install ffmpeg` |
-| Claude Code (`claude`), signed in (optional) | the AI features: drafting, writing an intro, finding and staging screens | claude.com/claude-code |
-| macOS speech voices | placeholder voice-over only | built in |
+| Claude Code (`claude`), signed in (optional) | the AI features: drafting a script or a promo, translating, writing an intro, finding and staging screens | claude.com/claude-code |
+| Kokoro and whisper.cpp (optional) | a free local voice, and listening to any take to time it | `dart run blaq_reel voice setup`, and `brew install whisper-cpp` |
+| An OpenAI, Azure or ElevenLabs key (optional) | hosted voices | from the environment only |
+| `img2webp` (optional) | animated WebP loops when FFmpeg lacks libwebp | `brew install webp` |
+| Chrome or Chromium (optional) | 3D hero clips | google.com/chrome |
+| Maestro and a simulator or emulator (optional) | device clips | maestro.mobile.dev; Xcode or the Android SDK |
+| macOS speech voices | placeholder voice-over and draft voices only | built in |
 
-Everything but the placeholder voice-over works wherever Flutter and FFmpeg do; it is built and used on macOS, so other platforms are less tried. Without Claude Code, reels are made by hand in the studio, as specs or as Dart.
+Everything works wherever Flutter and FFmpeg do; it is built and used on
+macOS, so other platforms are less tried. Without Claude Code, reels are
+made by hand in the studio, as specs or as Dart.
 
-`dart run blaq_reel doctor` checks all of it.
+`dart run blaq_reel doctor` checks all of it, the optional parts in their
+own sections. API keys are read from the environment and never written to
+a file.
 
 ## Set it up in an app
 
@@ -151,7 +214,7 @@ Then `flutter pub get`.
 ```bash
 cd my_app
 dart run blaq_reel init      # reel.yaml, host.dart, render_test.dart, a first reel, REELS.md
-dart run blaq_reel doctor    # FFmpeg, Flutter, app_reels/
+dart run blaq_reel doctor    # FFmpeg, Flutter, app_reels/, and the optional tools
 ```
 
 `init` keeps files that are already there (`--force` overwrites) and, with
@@ -167,6 +230,7 @@ out: app_reels/out
 ffmpeg: /opt/homebrew/bin/ffmpeg
 music: pad                # a synthesized placeholder; or a path to a track
 sound: app_reels/sound    # built-in sound effects and the pad
+loudness: -16             # or social (-14 LUFS)
 
 brand:
   ink: "#17181A"
@@ -189,6 +253,11 @@ final host = ReelHost(
     child: MaterialApp(
       theme: AppTheme.light,
       debugShowCheckedModeBanner: false,
+      // A reel in another language sets the device's language; an app fixed
+      // to one language reads it here.
+      locale: reelLocale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Material(type: MaterialType.transparency, child: screen),
     ),
   ),
@@ -201,9 +270,9 @@ final host = ReelHost(
 
 ### 4. Offer screens to the studio: the kit
 
-The studio's builder works from a **kit**: the screens and components a
-reel can use, the logos, and touches every reel of the app shares. Write
-`app_reels/kit.dart` and pass it to `blaqReelMain` in
+The studio, the drafter and every spec work from a **kit**: the screens and
+components a reel can use, the logos, and touches every reel of the app
+shares. Write `app_reels/kit.dart` and pass it to `blaqReelMain` in
 `app_reels/render_test.dart`:
 
 ```dart
@@ -250,7 +319,18 @@ them for you.
 Write `app_reels/copy.md`: what the app really does, in its own words. The
 AI drafts only from claims it finds there.
 
-### 6. Give the skill to your AI agent (once per machine)
+### 6. For narration: the free voice (once per machine)
+
+```bash
+dart run blaq_reel voice setup     # Kokoro in ~/.blaqreel, the listening models
+brew install whisper-cpp           # BlaqReel does not install whisper.cpp itself
+```
+
+`voice setup` needs Python 3.10 to 3.13, downloads about 420 MB of models,
+and is safe to run again. Skip it if you only make promos, or only silent
+click-throughs.
+
+### 7. Give the skill to your AI agent (once per machine)
 
 The skill (`skill/blaq-reel/`) is plain Markdown any agent can follow:
 `SKILL.md` for the workflow, `reference.md` for the facts. Point your agent
@@ -264,19 +344,268 @@ at it:
 | Any other | give it the two files and ask it to follow `SKILL.md` |
 
 An agent that can generate images or video will offer to make media for
-the reel: a background, a hand for the taps, stickers, a looping clip.
+the reel: a background, stickers, a looping clip.
 
-## Three ways to make a reel
+## Who makes it: the studio, an agent or Dart
 
 | Way | Best for | Start with |
 | --- | --- | --- |
-| **The studio's builder** | Making it yourself, with the AI drafting as much or as little as you want | `dart run blaq_reel studio`, then **Build** |
-| **An AI agent** (Claude Code, Codex, Cursor…) | Describing it and deciding at each step, no studio needed | "Make a 30-second promo for this app" |
+| **The studio** | Making it yourself: the editor for narrated reels, the builder for promos, the AI drafting as much or as little as you want | `dart run blaq_reel studio` |
+| **An AI agent** (Claude Code, Codex, Cursor…) | Describing it and deciding at each step | "Make a narrated walkthrough of adding an expense" |
 | **Dart** | Full control, custom scenes, new packs | a file in `app_reels/cuts/` |
 
-All three render the same way. The builder and the skill save a reel as
-data in `app_reels/specs/<name>.json`; Dart reels are registered in
+All three render the same way. The studio and the skill save a reel as data
+in `app_reels/specs/<name>.json`; Dart reels are registered in
 `render_test.dart`.
+
+## Narrated walkthroughs
+
+### The script is the timeline
+
+A narrated reel is a spec with `lines`. Each line names the screen it plays
+on and what is said. Words in `[brackets]` are **anchors**; `do` says what
+happens on each.
+
+```json
+{
+  "format": "wide",
+  "look": "clean",
+  "voice": { "provider": "kokoro", "voice": "af_heart", "pace": 150 },
+  "lines": [
+    { "screen": "home", "say": "Paid for the groceries again? Don't type it in.",
+      "hold": 0.3, "chapter": "Say it" },
+    { "screen": "home", "say": "Tap the [mic],",
+      "do": { "mic": { "tap": [0.645, 0.954], "go": "say-it" } } },
+    { "screen": "say-it",
+      "say": "and just say it: [Fynbos Market, eight forty-two for groceries.]",
+      "do": { "Fynbos Market, eight forty-two for groceries.": {
+        "type": { "text": "Fynbos Market R842 for groceries", "into": [0.05, 0.2, 0.9, 0.08] } } } },
+    { "screen": "say-it", "say": "Each one becomes [its own record] as you speak.",
+      "chapter": "Check it",
+      "do": { "its own record": { "focus": [0.037, 0.297, 0.923, 0.267] } } },
+    { "screen": "end", "say": "Khumio. [Spend, say it, done.]",
+      "do": { "Spend, say it, done.": { "go": "end" } } }
+  ],
+  "end": { "logo": "wordmark", "line": "Spend, say it, done.", "cta": "Get Khumio" }
+}
+```
+
+Whatever reads the script, BlaqReel **listens to the take** with
+whisper.cpp, finds when every word is spoken, and fires each action 0.08 s
+before its word. Change a word and voice it again: the taps follow. Targets
+are parts named as elsewhere (`{"type": "SaveButton"}`) or places in
+fractions of the screen (a point `[x, y]`, a box `[l, t, w, h]`).
+
+The spoken line is on screen, lighting word by word as it is said, with a
+step label from each `chapter`. Wide frames put the phone right of centre
+and the line beside it; tall frames put the line on a plate under the
+phone. The full reference is [`docs/narration.md`](docs/narration.md).
+
+**Draft it.** `dart run blaq_reel draft add-expense "How to add an expense
+in ten seconds, for new users" --length 30` asks your own Claude Code for
+the lines, their screens and the actions on their words, from the app's
+screens and `copy.md`, checks the draft against the app (every screen, part
+and anchor), sends it back once with its problems, and writes the spec with
+what is still wrong listed. `--arc explainer` writes one idea instead of a
+task; `--from <reel>` revises a script; `--hooks 3` drafts openings to test.
+Read the draft: it cannot see where a tap leads.
+
+### Three ways to work
+
+Choose one at the start. The script, the moves and the look are the same
+in all three.
+
+| | A generated voice | Script only | Silent |
+| --- | --- | --- | --- |
+| **You** | choose a voice | record it yourself, or use any voice tool | nothing |
+| **Run** | `dart run blaq_reel voice <reel>` | `dart run blaq_reel script <reel>`, record, then `dart run blaq_reel align <reel> --audio take.wav` | set `"timing": "read"` |
+| **BlaqReel** | voices each line, joins them into one take with the pauses, and times every word | writes a voice script with target times, the screen and the anchors in CAPITALS, and a block for a voice tool; then listens to your recording and times it | paces each line for reading; captions and moves follow it |
+
+The voices:
+
+| Provider | | Key (environment only) |
+| --- | --- | --- |
+| **Kokoro** (the default) | free, local, Apache-2.0: publish what it makes. 54 voices (`af_heart`, British `bf_emma`) | none |
+| **OpenAI** | `gpt-4o-mini-tts` reads the spec's `tone` as instructions; `tts-1-hd`. Its policies require telling viewers the voice is AI | `OPENAI_API_KEY` |
+| **Azure AI Speech** | any neural voice in your region (`en-GB-SoniaNeural`) | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` |
+| **ElevenLabs** | your own voice id; the free plan is not for commercial use | `ELEVENLABS_API_KEY` |
+| **say** (macOS) | **drafts only**: Apple's licence is personal and non-commercial | none |
+
+```bash
+dart run blaq_reel voice say-it                          # Kokoro, af_heart
+dart run blaq_reel voice say-it --provider openai --voice marin
+dart run blaq_reel voice say-it --line 3                 # voice one line again
+```
+
+Lines are cached by their words, so changing an action never voices a line
+again. Names the listener might mishear go in `voice.names`
+(`["Khumio"]`). Keys are sent only to their provider, never written to a
+file, log or error message.
+
+### Looks
+
+A look decides how a narrated reel looks: the ground, the type, the phone,
+the camera, the moves and the end card. 24 of them; any look plays any
+script. One for the reel (`"look": "violet"`), or mixed: by chapter
+(`"chapters": {"payoff": {"look": "glass"}}`), by line, by format, and slot
+by slot (`"borrow": {"camera": "macro"}`). A light look handing to a dark
+one wipes in from the phone rather than fading through grey.
+
+<p align="center">
+  <img src="docs/media/narrated-looks.jpg" width="100%" alt="The same moment of Khumio's narrated walkthrough in eight looks: Clean Studio, Violet Glow, Neon Tech, Drawn World, Colour Blocks, Type Wall, Step Cards and SaaS Motion">
+</p>
+
+| Look | | Look | |
+| --- | --- | --- | --- |
+| `clean` **Clean Studio** | a pale studio, the camera closing in on each part (default) | `spot` **Spotlight Guide** | everything dims but the phone; a tooltip names each tap |
+| `glass` **Glass Layers** | the line on frosted glass, lifted parts sharp over a soft screen | `tilt` **Brand Tilt** | the phone leaning on a flat brand field, steps numbered beside it |
+| `kinetic` **Kinetic Launch** | slow colour, bold words, the key one in the accent | `pills` **Caption Pills** | a coloured pill under the phone carries each line |
+| `glow` **Dark Glow** | near black, the phone glowing at its edges | `macro` **Macro Dark** | a close camera skims tilted panels, deep focus blur, no cuts |
+| `story` **Story Ad** | big words a few at a time on cards: an ad that talks | `words` **Word Cards** | a full-frame card names each chapter |
+| `steps` **Step Cards** | big numbered steps, the control named in bold | `shapes` **Shape System** | shapes move with the voice; the phone arrives at the payoff |
+| `type` **Type-led** | huge words; a small phone comes forward as proof | `neon` **Neon Tech** | dark teal, glowing rings, dashboards lit from within |
+| `bleed` **Full-bleed UI** | the screen fills the frame and cuts hard | `data` **Data Panels** | dashboards stacking in 3D; parts fly out as callouts |
+| `saas` **SaaS Motion** | an airy gradient, frosted panels, a pointer doing the work | `tunnel` **UI Tunnel** | one camera flies down a corridor of screens |
+| `violet` **Violet Glow** | dark violet, typed lines, screens through a star, a white end | `drawn` **Drawn World** | the app in a hand-drawn country; no characters |
+| `blocks` **Colour Blocks** | bold flat colour each chapter, heavy condensed capitals | `orbit` **Orbit Rings** | cards fanned, rings and coins orbiting a dark phone |
+| `wall` **Type Wall** | walls of giant key words, a grid of phones at each chapter | `hero` **Hero 3D** | the world between 3D hero clips |
+
+`dart run blaq_reel looks --narrated` lists them; `dart run blaq_reel looks
+<reel> --narrated --at 4,9` renders those moments in each, side by side.
+More in [`docs/looks.md`](docs/looks.md).
+
+### Moves and actions
+
+| Action | On its word |
+| --- | --- |
+| `tap` | a fingertip arrives, presses and ripples (`"press": true` presses the real button). `"hand": "cursor"` on the reel makes it a desktop pointer that glides and clicks |
+| `type` | text typed into the real field key by key, through its formatters, or drawn into a box over the screen word by word as it is said |
+| `focus` | the camera closes in on a part, the rest dimmed; marked by a `ring`, corner `brackets`, or lit alone (`spot`) |
+| `lift` | the part rises toward the camera with its shadow |
+| `go` | the next screen arrives: `push` (as a phone's navigation does), `morph` (the phone folds through a shape into the next), `zoomThrough`, `cut`, or `fly` (one camera flying between screens waiting in space) |
+| `scroll` | the screen's list scrolls |
+| `count` | a figure on the screen counts up to its value, in the figure's own type |
+| `pill` | a pill pops beside a part ("Saved"), with a tick that draws itself |
+| `tip` | a tooltip names a control |
+| `orbit` | chips (Cash, Card, Bank) come out of the phone and orbit it, joined by flowing lines |
+| `hero` | a rendered 3D hero clip plays, full frame or in a box |
+| `clip` | a recording of the real app plays inside the phone's screen |
+| `diagram` | copies of the app's parts lift out beside the phone and explain what it does |
+
+**How the words arrive** (`reveal`, on the reel or a line): `spoken` (faint
+words lighting as said), `type` (typed behind a caret), `mask` (each word
+rising from behind its line), `swap` (ink, the key words turning to the
+accent as they are said).
+
+**The end card.** `end.morph: true` folds the phone into the logo's own
+shape and flies it to where the logo lands. `end.cta` adds a button under
+the line that rises in and is pressed (`"cta": {"text": "Get Khumio",
+"url": "khumio.app"}`).
+
+### Sound
+
+- **The voice** plays as one take; **the music ducks 14 dB under exactly
+  the words**, falling 0.2 s before each stretch and back over 0.6 s.
+  Cues play on taps, screen changes, pills and the end card.
+- **Loudness**: -16 LUFS by default, -14 with `loudness: social` (reel.yaml)
+  or `render --loudness social`; true peak about -1 dBTP.
+- **Beats**: `dart run blaq_reel beats <track>` finds a track's tempo, beats
+  and bars once and keeps them. `"beats": true` moves screen changes, look
+  changes and the end card onto the nearest beat (never a word or a tap);
+  `"music": {"file": "…", "offset": "auto"}` starts the music so a bar lands
+  on the first change, `"endOnBeat": true` so one lands on the end card.
+  Packs take `"beatSync"`.
+
+### Delivery
+
+Every render writes, beside each MP4:
+
+| File | |
+| --- | --- |
+| `<video>.srt`, `<video>.vtt` | captions, on the video's clock |
+| `<video>.chapters.txt` | YouTube chapters (`0:00 Say it`), when YouTube would show them (three or more, each at least 10 s); the chapters also go into the MP4 |
+| `<video>.jpg` | a poster image drawn by the engine: 1280×720 for wide. `"thumbnail": {"line": 3, "title": "Say it, done"}` picks the moment and sets a title beside the phone |
+| `<video>-loop.webp`, `.gif`, `.mp4` | a silent loop, seamless, when asked: `--loop 4.2-10.6` or `"loop": {"from", "to"}` |
+
+`--4k` renders 2160p, the screens painted again at that size. `--quick` is
+a fast look at preview quality; `--half` is quicker and soft.
+`--no-chapters`, `--no-thumbnail` and `--loop off` turn the extras off.
+
+
+### Languages and hooks
+
+- `dart run blaq_reel translate say-it --to fr,pt` translates a narrated
+  reel with your Claude Code: each line for speech, its anchors moved onto
+  the words the action lands on, typed text and button labels as the app
+  shows them in that language (from its ARB files). It writes
+  `app_reels/specs/say-it.fr.json` beside the reel, holding only what
+  changes.
+- `voice`, `align`, `script`, `stills` and `render` take `--lang fr` (or
+  `fr,pt`, or `all`). A render in French draws the app's screens in French
+  and writes `say-it-wide.fr.mp4` with French captions, chapters and poster.
+  Kokoro speaks English, Spanish, French, Hindi, Italian, Japanese,
+  Brazilian Portuguese and Mandarin; other languages go to Azure.
+- **Hooks** are alternative openings, in the spec's `"hooks"`. `render
+  <reel> --hooks` makes one video each (`-hook1`, `-hook2`), voicing only
+  the hook's own lines; `draft --hooks 3` drafts three to test.
+
+### Product diagrams
+
+A `diagram` action explains what the product does with the app's own
+widgets, outside the phone: copies of real rows rise out of the screen and
+take a form while the phone makes room.
+
+| Form | |
+| --- | --- |
+| `collapse` | many rows gather into fewer: "8 payments → 3 transfers" |
+| `flow` | steps light in turn as they are said: "Add it → Split it → Settle it" |
+| `total` | rows stack and a total counts up from the figures they show |
+| `compare` | before and after, side by side or wiped across |
+
+```json
+"do": { "squares it all up": { "diagram": { "collapse": {
+  "from": "home/PaymentRow", "to": "settle/TransferRow",
+  "label": "8 payments → 3 transfers", "merge": "three" } } } }
+```
+
+### 3D hero clips
+
+A hero clip is a few seconds of the app's own screens and parts on simple
+3D objects (a phone, thick cards, coins with the app's mark, frosted glass,
+rings), lit and filmed with real depth of field, soft shadows and motion
+blur. It renders offline in **headless Chrome** (no Node, no network):
+
+```bash
+dart run blaq_reel hero new orbit --mood orbit    # app_reels/hero/orbit.json
+dart run blaq_reel hero render orbit --draft      # 16 samples a pixel, quick
+dart run blaq_reel hero render orbit -f vertical  # 128 samples: 40–90 s for 4 s
+```
+
+Play one on a word (`{"hero": "orbit"}`), as the opening (`"open": {"hero":
+"orbit"}`), or in a box in any spec's `media`. Moods: `studio`, `orbit`,
+`desk`, `macro`. Needs Chrome or Chromium; `doctor` says whether it is
+found.
+
+### Device clips
+
+For what widgets cannot draw in a test (a camera preview, a map, the share
+sheet, a permission dialog), a **device clip** records the real app on an
+**iOS simulator** or a running **Android emulator**, driven by a
+**[Maestro](https://maestro.mobile.dev)** flow written from the script, and
+plays it inside the phone's screen on its word.
+
+```bash
+dart run blaq_reel clip new share --from say-it --line 2   # app_reels/clips/share.yaml
+dart run blaq_reel clip record share --device ios          # records, trims, caches
+```
+
+```json
+"Share": { "tap": {"type": "ShareButton"}, "clip": {"flow": "share", "speed": "fit", "hold": true} }
+```
+
+`clip record --by-hand` records while you drive the app; `clip import
+<video>` uses any recording. Needs Maestro and Xcode's simulator or the
+Android SDK; `doctor` lists them.
 
 ## The studio
 
@@ -291,34 +620,59 @@ dart run blaq_reel studio [<reel>]     # http://localhost:4455
 | `--[no-]watch` | on | render again when a file under `app_reels/` or `lib/` changes |
 | `--[no-]open` | on | open the browser |
 
-**Library** shows every rendered video and every reel. Pick a reel to work
-on it live: a quick preview renders, and saving a file renders it again.
-The timeline shows scenes, transitions, words, sound cues and voice-over.
-A rendered video has **Reveal in Finder** and **Open**; **Clean up…** clears
-out working files, and older finals if you choose, showing what goes and
-how much space it frees first.
+**The editor** (`/`) is for narrated reels. The script is the timeline:
 
-| Key | In the Library |
+- **Left**, a library: Screens (with **Add from the app**), Script (every
+  line; click to edit), Looks (all 24 as moving previews), Motion, Text
+  styles, Voices, Audio, Media (hero clips and device clips, with Draft,
+  Record and Play), and AI.
+- **Middle**, the preview in 16:9, 9:16, 1:1 or 4:5 with a safe zone:
+  **Sketch** draws the reel live from the plan; **Render** plays the
+  rendered preview in step with the timeline and marks it stale when the
+  script or the take changes.
+- **Right**, the inspector for what is selected: the reel (voice, pace,
+  tone, the take, the look per format), a line (its words and anchors, its
+  actions, screen, pause, chapter and look, **Re-voice this line**), an
+  action (place it by pressing on the phone, or draw its box), a scene, the
+  end card, the music (snap to the beat).
+- **Foot**, the timeline: Look, Scenes, Voice (with the take's waveform),
+  Words, Actions, Music (the duck drawn in, beats and bars) and Effects.
+- **Top**: the reel menu, **the language switcher** (the reel's own
+  language, each translation, **Translate…**, and the hooks), the Claude
+  Code panel, and **Render** (formats, quality, 4K, chapters, poster image,
+  loop).
+
+**AI → Draft the script** drafts a narrated script with your own Claude
+Code from a brief: what it shows, the arc, the length, the tone. The draft
+replaces the script as one undoable change, and any problems sit on the
+lines they concern until fixed.
+
+| Key | In the editor |
 | --- | --- |
 | Space | play, pause |
 | ← → | one frame |
 | ⇧ ← → | one second |
 | `[` `]` | previous, next scene |
 | S | a full-size still at the playhead |
-| C | copy the time, for notes |
-| R | render the preview again |
+| C | copy the time |
+| R | render the preview |
 | L | loop the scene |
+| ⌫ | delete the selected action or line |
+| ⌘Z | undo |
+
+**The classic studio** (`/classic`) holds the **Library** (every rendered
+video and every reel, previews, **Reveal in Finder**, **Open**, **Clean
+up…**) and the **builder** for promos. Whenever the studio asks Claude Code
+for something, it runs a headless session on your own Claude Code in the
+app's folder, and a **Claude Code** panel shows each step live.
 
 <p align="center">
   <img src="docs/media/studio-builder.jpg" width="100%" alt="The BlaqReel studio's builder: the app's screens as cards to pick from, a panel of beats down the right, and steps across the top from Screens to Preview">
 </p>
 
-**Build** is the builder, below. Whenever the studio asks Claude Code for
-something, it runs a headless session on your own Claude Code in the app's
-folder, and a **Claude Code** panel shows each step live, the files it
-changed, and the command to reopen the session.
-
 ## The builder, step by step
+
+The builder makes promos, in the classic studio (`/classic`, then **Build**).
 
 1. **Screens.** Every screen and component the kit offers, drawn for real.
    Each one you add becomes a beat. **Add from the app** lists what the AI
@@ -380,11 +734,12 @@ changed, and the command to reopen the session.
    beat). **Export**: tick the formats, choose the sound and Full or Quick,
    and **Render N finals**.
 
-## Reels as data: the spec
+## Promos as data: the spec
 
-A reel the builder makes is `app_reels/specs/<name>.json`. Parts are found
+A promo the builder makes is `app_reels/specs/<name>.json`. Parts are found
 by the names the map gives them, so a spec needs no Dart. Specs whose name
 starts with `_` are the studio's scratch files and stay out of the lists.
+(A narrated reel's spec is in [`docs/narration.md`](docs/narration.md).)
 
 ```json
 {
@@ -417,15 +772,17 @@ starts with `_` are the studio's scratch files and stay out of the lists.
 | --- | --- | --- |
 | `pack` | `glass`, `kinetic`, `glow`, `story` | the style pack |
 | `format` | `vertical`, `wide`, `square`, `portrait` | |
-| `look` | `ink`, `mesh`, `butter`, `echo`, `studio`, `grid` | the ground's look |
+| `look` | `ink`, `mesh`, `butter`, `echo`, `studio`, `grid` | the ground's look (a pack's grounds; narrated looks are another list) |
 | `ground` | a [ground](#a-ground) | a moving ground for the whole reel |
 | `words` | a [words style](#words) | how every beat's words look |
 | `length` | seconds | the video's length: the beats speed up or slow down to fit; the intro and end card keep theirs |
 | `pace` | number | how fast the beats play, if `length` is not set |
 | `sound` | `all`, `effects`, `silent` | silent renders no audio track |
-| `music` | `none`, or a path | `none` is the same as `"sound": "effects"` |
-| `open` | an [intro](#the-intro-and-the-end), a logo name, or `false` | |
+| `music` | `none`, a path, or `{"file", "offset"}` | `none` is the same as `"sound": "effects"` |
+| `beatSync` | `true`, or `{"snap", "within", "at"}` | scene changes snap to the music's beats; the reel keeps its length |
+| `open` | an [intro](#the-intro-and-the-end), a logo name, `{"hero": "<scene>"}`, or `false` | |
 | `end` | an [end card](#the-intro-and-the-end) | |
+| `thumbnail`, `loop` | as for a narrated reel | the poster image and a silent loop |
 | `flip` | `true` | the beats swing the other way, first to the left |
 | `motionBlur` | frames | blended per output frame |
 | `hook`, `problem`, `meetLine`, `proof` | lines | Story Ad only |
@@ -506,7 +863,8 @@ Pictures and clips, generated by an AI or your own, live in
   {"image": "app_reels/media/spark.png", "box": [70, 8, 22, 12],
    "at": 1.2, "until": 4, "move": "float"},
   {"frames": "app_reels/media/waves", "fps": 30, "box": [0, 0, 100, 100],
-   "behind": true, "fit": "cover", "opacity": 0.6}
+   "behind": true, "fit": "cover", "opacity": 0.6},
+  {"hero": "orbit", "at": 1.5, "box": [50, 0, 50, 50], "behind": true}
 ]
 ```
 
@@ -517,12 +875,13 @@ Pictures and clips, generated by an AI or your own, live in
   over the screen and anything lifted; `tip` is where its fingertip is in
   the picture, as fractions. `dart run blaq_reel media cutout` makes one
   from a photo.
-- **Media** go on the reel, a beat, the intro or the end card: a picture, or
-  a folder of frames (`dart run blaq_reel media frames clip.mp4 --name
-  waves` turns a video into one). `box` is left, top, width and height in
-  percent of the frame; `at` and `until` in seconds; `behind` puts it behind
-  the screens; `move` is `none`, `float`, `rise`, `drift`, `zoom`, `spin` or
-  `pop`; `fit` is `contain`, `cover` or `fill`.
+- **Media** go on the reel, a beat, the intro or the end card: a picture, a
+  folder of frames (`dart run blaq_reel media frames clip.mp4 --name
+  waves` turns a video into one), or a rendered 3D hero clip (`hero`). `box`
+  is left, top, width and height in percent of the frame; `at` and `until`
+  in seconds; `behind` puts it behind the screens; `move` is `none`,
+  `float`, `rise`, `drift`, `zoom`, `spin` or `pop`; `fit` is `contain`,
+  `cover` or `fill`; `loop: false` holds a clip's last frame.
 
 ## Reels as code
 
@@ -560,29 +919,46 @@ reels: {'promo': (format) => promo(config, format)},
 
 Below the packs, scenes can be written directly with layers, cameras and
 tracks: see [The building blocks](#the-building-blocks) and the skill's
-`reference.md`.
+`reference.md`. Narrated reels are built from specs by `NarratedReel`; the
+narration core (`package:blaq_reel/narration.dart`) is plain Dart.
 
 ## The command line
 
-Run from the app's folder: `dart run blaq_reel <command>`.
+Run from the app's folder: `dart run blaq_reel <command>`. `<reel>` is a
+spec's name (or a Dart reel's); a variant is named with dots (`say-it.fr`,
+`say-it.hook2`).
 
 | Command | What it does |
 | --- | --- |
 | `init` | Write `app_reels/`. `--force` overwrites; `--no-ai` skips the inventory. |
-| `doctor` | Check FFmpeg, Flutter and `app_reels/`. |
+| `doctor` | Check FFmpeg, Flutter and `app_reels/`, and the optional tools: narration (whisper.cpp, its models, Python, Kokoro, whether each API key is set), loops, Chrome, Maestro and the simulators. |
 | `list` | The reels, their scenes and lengths. |
-| `render <reel>` | Render to MP4 and print where each video went, with a link. `-f vertical,wide`, `-f all`, `--fps`, `--no-audio`, `--open`, `--reveal` (show it in Finder). |
-| `stills <reel> --at 1,3.5` | PNG stills at those seconds. |
-| `studio [<reel>]` | The studio, above. |
-| `map <reel>` | Every screen in a reel with each part that could be featured, numbered, on a page. |
-| `looks <reel> --at 4.2` | That moment on every Glass Layers ground, side by side. |
-| `storyboard <reel>` | A frame per scene with its timing, words and sounds, and room for notes. |
+| `render <reel>` | Render to MP4 and print where each video and what sits beside it went. `-f vertical,wide` or `-f all`, `--fps`, `--no-audio`, `--open`, `--reveal` (show it in Finder), `--quick`, `--half`, `--4k`, `--loudness <LUFS\|social>`, `--[no-]chapters`, `--[no-]thumbnail`, `--loop <FROM-TO\|off>`, `--loop-width` (800), `--loop-fps` (20), `--lang <fr\|fr,pt\|all>`, `--hooks`. |
+| `stills <reel> --at 1,3.5` | PNG stills at those seconds. `-f`, `--fps`, `--open`, `--lang`, `--hooks`. |
+| `studio [<reel>]` | The studio, above. `-f`, `--port`, `--[no-]watch`, `--[no-]open`. |
+| `draft <reel> "<brief>"` | Draft a narrated reel with Claude Code. `--brief`, `--arc walkthrough\|explainer`, `--length` (30), `--pace` (150), `--tone`, `--format`, `--from <reel>` (revise), `--force`, `--hooks <N>`. |
+| `script <reel>` | Write the voice script, the TTS text and an estimated timing. `--pace`, `--tags` (ElevenLabs v3 pauses), `--lang`. |
+| `voice <reel>` | Voice a narrated reel and time every word. `--provider kokoro\|openai\|azure\|elevenlabs\|say\|file`, `--voice`, `--model` (OpenAI), `--speed`, `--line <N>`, `--audio` (with `file`), `--lang`, `--hooks`. |
+| `voice setup` | Install the free local tools once per machine: Kokoro and the listening models in `~/.blaqreel`. |
+| `voice --text "…" --out line.m4a` | The placeholder voice-over for promos, with the macOS voices: `--text` and `--out`, or `--script lines.yaml`; `--voice`, `--rate` (172). |
+| `align <reel>` | Listen to a recording and time the script in it. `--audio <file>`, `--lang`. |
+| `translate <reel> --to fr,de,pt` | Translate a narrated reel with Claude Code into `<reel>.<lang>.json` files. `--force` translates again. |
+| `beats <track or reel>` | Find a track's tempo, beats and bars and keep them. `--force`, `--json`. |
+| `map <reel>` | Every screen in a reel with each part that could be featured, numbered, on a page. `-f`, `--fps`, `--open`. |
+| `looks <reel> --at 4.2` | That moment on every Glass Layers ground, side by side. `--looks` picks some; `--narrated` compares a narrated reel's looks instead, and with no reel lists them (`--json`). `-f`, `--fps`, `--open`. |
+| `storyboard <reel>` | A frame per scene with its timing, words and sounds, and room for notes. `-f`, `--fps`, `--open`. |
 | `inventory` | The app's screens, sheets and dialogs worth showing, found with Claude Code, into `app_reels/inventory.json`. `--find "the settings sheet"` looks for one. |
+| `hero new <name>` | Start a 3D hero scene from a mood. `--mood studio\|orbit\|desk\|macro`, `--force`. |
+| `hero render <name>` | Render it in headless Chrome to frames and an MP4. `--draft`, `-f`, `--spp`, `--frames 0,60,119`, `--catalogue <dir>`, `--out <dir>`, `--open`. |
+| `hero list` | The hero scenes and whether each is rendered. `-f`. |
+| `clip new <name> --from <reel> --line <n>` | Start a device clip's Maestro flow from a line of the script. `--app-id`, `--force`. |
+| `clip record <name>` | Record it on a simulator or emulator. `-d ios\|android`, `--app <build or id>`, `--on <simulator>`, `--by-hand`, `--force`, `--keep-raw`, `--open`. |
+| `clip import <video>` | Make a clip of a video recorded by hand. `--no-trim`. |
+| `clip list` | The device clips and whether each is recorded. |
 | `sfx` | Write the built-in sounds; `--pad 30` also writes a 30-second placeholder pad. |
-| `voice` | Placeholder voice-over with the macOS voices: `--text`, `--script`, `--voice`, `--rate`. |
 | `media frames <video>` | Turn a clip into frames a reel can play, in `app_reels/media/<name>/`: `--name`, `--fps`, `--width`. |
-| `media cutout <photo>` | Cut a hand, person or object out of a photo into a transparent PNG in `app_reels/media/`: `--subject person\|object`, `--region` (keep only this polygon), `--fade rb` (soften cut-off edges), `--drop-dark`, `--tip left` (find the fingertip for a hand), `--credit`. Uses Apple's Vision on macOS, `rembg` elsewhere. |
-| `clean` | Clear out `app_reels/out/`: scratch previews, stills, pages, thumbnails, stray files. `--finals` also removes older finished videos, keeping the newest (`--keep 3` keeps three); `--dry-run` lists what would go. |
+| `media cutout <photo>` | Cut a hand, person or object out of a photo into a transparent PNG in `app_reels/media/`: `--name`, `--subject person\|object`, `--region` (keep only this polygon), `--[no-]solid`, `--fade rb` (soften cut-off edges), `--drop-dark`, `--tip left` (find the fingertip for a hand), `--credit`. Uses Apple's Vision on macOS, `rembg` elsewhere. |
+| `clean` | Clear out `app_reels/out/`: scratch previews, stills, pages, thumbnails, stray files. `--finals` also removes older finished videos with their captions, posters and loops, keeping the newest (`--keep 3` keeps three); `--dry-run` lists what would go. |
 
 ## Output
 
@@ -591,17 +967,25 @@ Everything goes to `app_reels/out/` (git-ignored):
 | File | |
 | --- | --- |
 | `<reel>.mp4` | the final, in reel.yaml's format |
-| `<reel>-<format>.mp4` | finals in the other formats |
+| `<reel>-<format>.mp4` | finals in the other formats; `-4k` for a 4K render, `.fr` for a language, `-hook1` for a hook |
+| `<video>.srt`, `.vtt`, `.chapters.txt`, `.jpg` | captions, chapters, the poster image |
+| `<video>-loop.webp`, `.gif`, `.mp4` | the silent loop |
 | `stills/` | stills |
+| `beats/`, `hero/`, `clips/` | a track's beats, hero clips' frames, device clips |
 | `studio/` | previews, the catalogue of screens and logos, the render worker's jobs |
 | `last.log` | the last render's full log |
 
+A narrated reel's voice lives in `app_reels/voice/<reel>/` (`take.wav`,
+`timing.json`, the voice script and the cached lines).
+
 A new render of the same reel and format replaces the old file; `clean`
-clears out the rest (see the command line). Finals are
-1080p H.264 with motion blur and a little grain against banding; Quick
-finals are half size. Sound is mixed to −16 LUFS.
+clears out the rest. Finals are 1080p H.264 with motion blur and a little
+grain against banding; previews are full size at a quicker encode. Sound is
+mixed to -16 LUFS (-14 for social).
 
 ## Length, pace and sound
+
+For promos:
 
 - **Length.** Say how long the video should be. Every beat stays; the beats
   play faster or slower to fit. The intro and the end card keep exactly the
@@ -611,8 +995,11 @@ finals are half size. Sound is mixed to −16 LUFS.
 - **The intro and outro** are timed to the second, and the logos play their
   own animation from when they appear.
 - **Sound.** Music & effects, Effects only, or Silent (no audio track).
-  Effects are made by FFmpeg: taps, ticks, whooshes, a chime, a rise. The
-  music is a synthesized pad until `music:` in reel.yaml points at a track.
+  Effects are made by FFmpeg: taps, ticks, pops, whooshes, a chime, a rise.
+  The music is a synthesized pad until `music:` in reel.yaml points at a
+  track. `"beatSync": true` puts the scene changes on its beats.
+
+A narrated reel's length is its voice; see [Sound](#sound) above.
 
 ## Style packs
 
@@ -638,7 +1025,8 @@ transitions and layout for each format.
   </tr>
 </table>
 
-All four from the same Khumio screens, wide format.
+All four from the same Khumio screens, wide format. Each is also a look a
+narrated reel can wear (`glass`, `kinetic`, `glow`, `story`).
 
 ## The building blocks
 
@@ -649,14 +1037,21 @@ All four from the same Khumio screens, wide format.
 | `Reel`, `Scene`, `Transition` | Scenes on their own clocks, overlapping through cut, fade, swing, zoom-through, wipe or rise. `Reel.pace` and `steady` scenes set how fast it plays. |
 | `Layer.screen`, `Layer.component`, `Layer.timed`, `Motion`, `Glass` | A screen on a device, a piece of the app on its own, a widget rebuilt from the clock; each with its own motion tracks and a slab edge. |
 | `Lift`, `Pick` | A part of a screen coming off toward the camera, live (it shows what the screen does after it lifts), found by type, text, position or nesting. |
-| `Tap`, `Scroll`, `TypeText` | A finger with a ripple (and a real tap), the real scrollable scrolled, keys typed into the real field through its formatters. |
-| `Camera`, `Shot`, `CameraPose` | Tilt, turn, roll, zoom, pan, focus and aperture, eased or tracked. |
-| `Words`, `Reveal` | Letters or words rising, typed or faded; accent markup, wrapping, plates. |
-| `Backdrop`, `GroundMotion`, `GroundPattern` | Gradient grounds, the ten moving patterns, and a picture (`image`). |
-| `Media`, `MediaMove`, `TapHand`, `ReelImage` | Pictures and clips in the frame, how they move, a hand for taps, a picture decoded for the test's clock. |
+| `Tap`, `Scroll`, `TypeText` | A finger with a ripple (and a real tap), the real scrollable scrolled, keys typed into the real field through its formatters. `Tap.onScreen` taps a place. |
+| `Spotlight`, `TypeBox`, `ScreenMove`, `Pointer` | A focus on a part with the rest dimmed, words drawn into a box as said, counts, pills, tips and orbits over a screen, a desktop pointer. |
+| `Camera`, `Shot`, `CameraPose`, `Lens` | Tilt, turn, roll, zoom, pan, focus and aperture, eased or tracked; depth of field over the whole frame. |
+| `Words`, `Reveal` | Letters or words rising, typed or faded, or spoken (each word lighting at its time); accent markup, wrapping, plates. |
+| `Backdrop`, `GroundMotion`, `GroundPattern` | Gradient grounds, the ten moving patterns, a picture (`image`), and a ground handing over to another. |
+| `Media`, `MediaMove`, `TapHand`, `ReelImage`, `ScreenClip` | Pictures and clips in the frame, how they move, a hand for taps, a picture decoded for the test's clock, a recording in a phone's screen. |
 | `Track`, `Ease`, `TimeWarp`, `ReelClock` | Values over time, eases, slow motion, frame `n` at `n / fps`. |
-| `Soundtrack`, `Music`, `VoiceLine`, `Cue`, `Sfx` | Music, voice-over that ducks it, cues, built-in sounds. |
-| `ReelHost`, `ReelKit`, `ReelSpec`, `ReelRenderer`, `blaqReelMain` | The adapter, the kit, specs, rendering, and the test entry the CLI drives. |
+| `Soundtrack`, `Music`, `VoiceLine`, `Cue`, `Sfx` | Music, voice-over, ducking under exact speech stretches, loudness, cues, built-in sounds. |
+| `Look`, `NarratedReel` | A narrated reel's look, and the reel built from a spec, its plan and its timing. |
+| `ReelHost`, `ReelKit`, `ReelSpec`, `ReelRenderer`, `blaqReelMain` | The adapter, the kit, specs, rendering (video, stills, posters, loops), and the test entry the CLI drives. |
+
+Plain Dart, with no Flutter, for tools: `package:blaq_reel/narration.dart`
+(the script, timing, plan, looks catalogue, delivery, languages),
+`package:blaq_reel/beats.dart`, `package:blaq_reel/hero.dart`,
+`package:blaq_reel/clips.dart`.
 
 ## Speed
 
@@ -667,11 +1062,15 @@ packages are up to date.
 
 | Render | About |
 | --- | --- |
-| one beat, from the editor | 5 s |
+| one beat, from the builder | 5 s |
 | the intro or the outro | 3–6 s |
-| a 70-second preview (half size) | 50 s |
-| a 30-second quick final | under a minute |
-| a full 1080p final | longer: four times the pixels, and motion blur draws extra frames |
+| a 30-second narrated reel, `--quick`, wide | about a minute |
+| a full 1080p final | longer: motion blur draws extra frames |
+| a 4K final | about four times the 1080p one |
+| a 4-second hero clip, 128 samples | 40–90 s (Apple M4) |
+
+Some looks draw more: against Clean Studio, Macro Dark and UI Tunnel take
+about 2.8 times as long a frame, Orbit Rings 2, Neon Tech 1.7.
 
 ## Things to know
 
@@ -680,12 +1079,19 @@ packages are up to date.
   are not there; a row with an InkWell needs the wrap to supply `Material`.
 - **Lifts are found once**, after the scene's opening scroll and typing.
 - **Native views don't draw in tests** (camera previews, maps, web views,
-  video players). Stage a still in their place.
+  video players). Stage a still in their place, or record a device clip.
 - **Real I/O never finishes inside a widget test's fake clock.** Anything
   touching disk or a process in a scene goes through `tester.runAsync`.
 - **The editor sketches; the renderer decides.** The editor works from flat
-  shots of the screens and the logos' captured frames. Use **Render** for
-  the real thing whenever the app's own behaviour matters.
+  shots of the screens. Use **Render** for the real thing whenever the
+  app's own behaviour matters.
+- **Write the script for the ear.** Numbers and money are words in `say`
+  ("eight forty-two"); typed text is as the app writes it (`R842`).
+- **A take is tied to its words.** Change a word and the reel falls back to
+  the estimate until it is voiced again; change an action and nothing needs
+  voicing.
+- **Pure product.** Reels show the app: screens, type, shapes and light. No
+  people, actors or characters.
 - **A part from an older catalogue** may no longer exist on its screen; the
   editor flags it.
 
@@ -696,9 +1102,16 @@ packages are up to date.
 | `doctor` says FFmpeg is missing or lacks libx264 | `brew install ffmpeg`, and set `ffmpeg:` in reel.yaml to its path |
 | A render hangs with no error | Something awaits real I/O inside the fake clock: wrap it in `tester.runAsync` |
 | A screen draws blank or throws | The host's wrap is missing a provider, theme or demo data that screen needs; the full error is in `app_reels/out/last.log` |
-| The studio's Screens step is empty | There is no kit: write `app_reels/kit.dart` and pass it to `blaqReelMain` |
+| The studio's Screens are empty | There is no kit: write `app_reels/kit.dart` and pass it to `blaqReelMain` |
 | A part lands in the wrong place, or twice | Check the editor's ⚠ warnings; refresh the catalogue (Screens) after the app changes |
-| AI buttons fail | Install Claude Code and sign in; the studio runs `claude -p` in the app's folder |
+| AI buttons or `draft` fail | Install Claude Code and sign in; the studio runs `claude -p` in the app's folder |
+| "Kokoro is not set up" | `dart run blaq_reel voice setup` |
+| "Listening needs whisper.cpp" | `brew install whisper-cpp` (or build it and put `whisper-cli` on the `PATH`), then `voice setup` |
+| A tap lands on the wrong word | Open `app_reels/voice/<reel>/timing.json`: compare `heard` with the script; add misheard names to `voice.names`, then `voice` again |
+| "OPENAI_API_KEY is not set" | Export it in the shell that runs BlaqReel (the studio inherits its environment) |
+| A hero clip or device clip "cannot play" | Run the command the message names (`hero render …`, `clip record …`) |
+| No `.chapters.txt` | YouTube needs three chapters, each at least 10 s; the render says which rule failed |
+| No WebP loop | `brew install webp` (Homebrew's FFmpeg has no libwebp) |
 | A preview looks out of date | The studio re-renders on save; press R, or restart it after changing BlaqReel itself |
 
 ## Developing BlaqReel
@@ -713,10 +1126,15 @@ dart format lib test bin
 
 | Path | |
 | --- | --- |
-| `blaq_reel/lib/src/` | the engine: stage, renderer, scenes, camera, words, grounds, sound, spec reader, runner |
+| `blaq_reel/lib/src/` | the engine: stage, renderer, scenes, camera, lens, words, grounds, sound, delivery, spec reader, runner |
+| `blaq_reel/lib/src/narration/` | narrated reels: the script and timing model, the plan, voice script, delivery maths, languages and hooks (pure Dart), and `narrated.dart`, which draws them |
+| `blaq_reel/lib/src/looks/` | the 24 looks, their catalogue and the mixing rules |
+| `blaq_reel/lib/src/moves/` | the moves drawn over a screen: push, morph, cursor, brackets, counts, pills, tips, orbits, the CTA |
+| `blaq_reel/lib/src/beats/`, `hero/`, `clips/` | beat sync, 3D hero clips, device clips |
 | `blaq_reel/lib/src/packs/` | the style packs |
-| `blaq_reel/lib/cli/` | the command line, the studio server, its page, the builder, the editor and the AI drafter |
-| `blaq_reel/test/` | engine and spec tests |
+| `blaq_reel/lib/hero/` | the hero renderer's page (three.js, vendored) and its mood presets |
+| `blaq_reel/lib/cli/` | the command line, the studio server and its pages, the drafter, translation, voices, hero and clip commands |
+| `blaq_reel/test/` | engine, narration, look and command tests |
 | `blaq_reel/CHANGELOG.md` | what changed, release by release |
 | `skill/blaq-reel/` | the agent skill: `SKILL.md` (the workflow) and `reference.md` (the facts) |
 | `AGENTS.md` | the rules for AI agents working on BlaqReel, above all: the skill and this README change with the code |
@@ -726,8 +1144,10 @@ dart format lib test bin
 Issues and pull requests are welcome. Before opening a pull request, run
 `dart analyze`, `flutter test` and `dart format` in `blaq_reel/`, and read
 [`AGENTS.md`](AGENTS.md): the README and the skill change in the same
-commit as the code they describe.
+commit as the code they describe. New looks: [`docs/contributing-looks.md`](docs/contributing-looks.md).
 
 ## Licence
 
 MIT, © 2026 Creative Blaq Studios (Pty) Ltd. See [LICENSE](LICENSE).
+Anton, bundled for the Colour Blocks look, is SIL OFL 1.1. three.js,
+vendored for hero clips, is MIT.

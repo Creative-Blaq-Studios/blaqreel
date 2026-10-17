@@ -39,3 +39,8 @@ migrate_working_dir/
 
 # What a failed golden test leaves to look at
 blaq_reel/test/failures/
+
+# The free local tools `voice setup` adds when this repository is cloned to ~/.blaqreel
+/kokoro/
+/models/
+/bin/

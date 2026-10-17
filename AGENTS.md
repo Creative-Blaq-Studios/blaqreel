@@ -6,13 +6,14 @@ anything. `CLAUDE.md` points here.
 
 ## What this repository is
 
-**BlaqReel** turns a Flutter app's real screens into promo videos. It has
-two parts:
+**BlaqReel** turns a Flutter app's real screens into promo videos and
+narrated walkthroughs. It has these parts:
 
 | Path | What it is |
 | --- | --- |
-| `blaq_reel/` | A Dart package: the engine (`lib/src/`), the style packs (`lib/src/packs/`), and the command-line tool with its browser studio (`lib/cli/`, `bin/`). |
-| `skill/blaq-reel/` | An agent skill: `SKILL.md` (how to make a reel with a person, step by step) and `reference.md` (the spec format, the Dart API, every command). Agents in *other* repositories read it to use BlaqReel. |
+| `blaq_reel/` | A Dart package: the engine (`lib/src/`), the narration core and looks (`lib/src/narration/`, `lib/src/looks/`), the style packs (`lib/src/packs/`), and the command-line tool with its browser studio (`lib/cli/`, `bin/`). |
+| `skill/blaq-reel/` | An agent skill: `SKILL.md` (how to make a promo or a narrated reel with a person, step by step) and `reference.md` (the spec formats, the Dart API, every command). Agents in *other* repositories read it to use BlaqReel. |
+| `docs/` | `narration.md` (the narrated spec, the plan and the files: the contract the narration code works to), `looks.md` (the 24 looks), `contributing-looks.md` (how to add one), the examples `narration-spec.example.json` and `narration-plan.example.json`, and `media/` for the README. |
 
 Apps use BlaqReel as a dev dependency; their reels live in their own
 `app_reels/` folder. `INSTALL.md` sets one up, and `reference.md` shows a
@@ -32,19 +33,24 @@ When you change any of the following, update the files listed against it:
 | You changed | Update |
 | --- | --- |
 | A command or option in `lib/cli/cli.dart` | `reference.md` → The command line; `README.md` → The command line; `SKILL.md` if the workflow uses it |
-| A spec key (anything `lib/src/spec.dart` reads) | `reference.md` → The spec; `README.md` → Reels as data |
+| A spec key (anything `lib/src/spec.dart` reads) | `reference.md` → The spec; `README.md` → Promos as data |
+| A narrated spec key, action, reveal, transition or plan field (`lib/src/narration/`) | `docs/narration.md` first (it is the contract), then `reference.md` → Narrated reels and `README.md` → Narrated walkthroughs; `narration-plan.example.json` if the plan's shape changed |
+| A look (`lib/src/looks/`) | `docs/looks.md`, the look tables in `README.md` and `reference.md`; `docs/contributing-looks.md` if a look can now set something new |
 | The engine's public API (`lib/src/`, `lib/src/packs/`) | `reference.md` → Reels in Dart; `README.md` → The building blocks |
-| The studio or its builder (`lib/cli/studio*.dart`, `builder_page.dart`, `animator_page.dart`) | `README.md` → The studio / The builder; `SKILL.md` if it changes how a person and an agent work together |
+| The studio, its editor or its builder (`lib/cli/studio*.dart`, `editor_page.dart`, `builder_page.dart`, `animator_page.dart`) | `README.md` → The studio / The builder; `docs/narration.md` → The studio's endpoints; `SKILL.md` if it changes how a person and an agent work together |
+| A voice provider, a setup step or an environment variable (`lib/cli/voice/`) | `INSTALL.md` step 11; `docs/narration.md` → Voice and timing; `README.md` → Requirements |
 | Where files go (`app_reels/out/`, `app_reels/media/`) | `reference.md` → Output; `README.md` → Output |
 | Setting up in an app (`init`, the host, the kit) | `INSTALL.md`; `SKILL.md` → Step 0; `reference.md` → Setting up; `README.md` → Set it up in an app |
 | Anything a user would notice | `blaq_reel/CHANGELOG.md`, under the version being worked on |
 
 Before you finish, check:
 
-1. Every option in `cli.dart` (`addOption`, `addFlag`) appears in
-   `reference.md`'s command table.
+1. Every option in `cli.dart` and the subcommands (`hero.dart`,
+   `clips.dart`, `translate.dart`, `beats_command.dart`) appears in
+   `reference.md`'s and `README.md`'s command tables.
 2. Every key `spec.dart` reads (`json['…']`, `b['…']`, `end['…']`) appears
-   in `reference.md`'s spec tables.
+   in `reference.md`'s spec tables, and every key the narration code reads
+   in `docs/narration.md`.
 3. Examples in `SKILL.md` and `reference.md` still match the code: names,
    defaults, file paths.
 
@@ -61,6 +67,13 @@ repositories. So:
   defaults. Say what the person decides and what the agent does.
 - **Generated media is optional.** Only an agent that can generate images or
   video offers it, and only after the person says yes.
+- **Pure product.** Reels, examples and generated media show the app: no
+  people, presenters, faces, hands or characters.
+- **Keys from the environment only.** The skill never tells an agent to
+  write an API key into a file.
+- **Licences are part of the workflow.** Apple `say` voices are drafts
+  only; OpenAI voices must be disclosed to viewers; ElevenLabs' free plan is
+  not for commercial use.
 - `SKILL.md` keeps its front matter (`name`, `description`); the
   description says when to use the skill. Keep `SKILL.md` about the
   workflow and `reference.md` about the facts.
@@ -91,20 +104,99 @@ From an app that uses BlaqReel: `dart run blaq_reel <command>`; see
   - `audio.dart` + `sfx.dart`: the soundtrack and built-in sounds.
   - `stage.dart`: ReelStage draws a reel at a moment.
   - `render.dart`: ReelRenderer: stills, video, previews.
-  - `spec.dart`: ReelSpec reads a reel as data; ReelKit.
+  - `deliver.dart`: posters, loops and chapters beside each final.
+  - `loudness.dart`: the two-pass master level. `lens.dart`: depth of field.
+  - `fonts.dart` + `fonts/`: faces the package bundles (Anton, SIL OFL).
+  - `reel_locale.dart`: drawing a reel in another language.
+  - `spec.dart`: ReelSpec reads a reel as data (sending specs with `lines`
+    to `NarratedReel`); ReelKit.
   - `runner.dart`: `blaqReelMain`, the tasks the CLI drives, the render worker's `serve` loop.
+- `lib/src/narration/`: narrated reels.
+  - `model.dart`: the script, anchors, actions (`ActionKind`), reveals,
+    transitions and `Timing`. **Pure Dart.**
+  - `plan.dart`: `narrationPlan`, every moment the engine draws and the
+    studio shows, with the beats, looks and end card resolved. **Pure Dart.**
+  - `outputs.dart`: the voice script and TTS text. **Pure Dart.**
+  - `deliver.dart`, `variants.dart`, `variant_files.dart`, `languages.dart`:
+    chapters and poster and loop maths, languages and hooks. Pure Dart.
+  - `journey.dart`: the one-take camera's path (Flutter).
+  - `narrated.dart`: `NarratedReel`, which builds the `Reel` from the plan,
+    the kit and the looks (Flutter).
+- `lib/src/looks/`: the 24 looks, one file each, with `catalogue.dart`
+  (**pure Dart**: ids, names, moves), `mix.dart` and `beats.dart` (pure
+  Dart: which look is in force, the script's moments for props),
+  `look.dart` (what a look can set), `registry.dart` (ids to builders).
+- `lib/src/moves/`: what is drawn over a screen: the push, morph, cursor,
+  brackets, counts, pills, tips, orbits, the end card's button; and product
+  diagrams (`diagram*.dart`), whose model and plan maths
+  (`diagram_spec.dart`) are pure Dart and exported by `narration.dart`.
+- `lib/src/beats/`: finding a track's beats and snapping a reel to them.
+- `lib/src/hero/` + `lib/hero/`: 3D hero clips: scenes and their cache in
+  Dart, the three.js renderer page and the mood presets.
+- `lib/src/clips/`: device clips: the manifest, the flow, fitting and
+  `ScreenClip`.
 - `lib/src/packs/`: GlassLayers, KineticLaunch, DarkGlow, StoryAd, Brand.
+- `lib/narration.dart`, `beats.dart`, `hero.dart`, `clips.dart`: the pure
+  Dart libraries the CLI and tools import.
 - `lib/cli/`: the command line. **It must not import Flutter**: a plain
   `dart run` has no `dart:ui`. That is why `sfx.dart` is apart from
-  `audio.dart`, and why the CLI reaches the engine only by running
+  `audio.dart`, why the narration core, `catalogue.dart` and the delivery
+  maths are pure Dart, and why the CLI reaches the engine only by running
   `flutter test` on the app's `render_test.dart`.
-  - `studio.dart`: the studio's server, its render worker and endpoints.
-  - `studio_page.dart`: the Library page.
+  - `studio.dart`: the studio's server, its render worker and endpoints
+    (`/api/n/*` for narration).
+  - `editor_page.dart`: the narration editor, the studio's main page.
+  - `studio_page.dart`: the Library page (`/classic`).
   - `builder_page.dart`: the builder's steps.
   - `animator_page.dart`: the timeline editor, and the intro and outro editors.
+  - `voice/`: voicing (Kokoro, OpenAI, Azure, ElevenLabs, say), listening
+    with whisper.cpp, aligning, `voice setup`.
+  - `narration_draft.dart`, `narration_check.dart`,
+    `narration_inventory.dart`: drafting a script with Claude Code and
+    checking it against the app.
+  - `translate.dart`, `app_strings.dart`, `variants_*.dart`,
+    `hook_draft.dart`: languages and hooks.
+  - `hero.dart`, `clips.dart`, `beats_command.dart`: the hero, clip and
+    beats commands.
   - `worker.dart`: the kept-running renderer.
   - `files.dart`: reveal, open, clean.
   - `ai.dart` + `claude_run.dart`: drafting with Claude Code.
+
+### Rules for the narration code
+
+- **Pure Dart where the CLI reads it.** `narration/model.dart`,
+  `narration/plan.dart`, `narration/outputs.dart` and `looks/catalogue.dart`
+  (and `mix.dart`, `looks/beats.dart`, `moves/diagram_spec.dart`, the
+  delivery maths) never import
+  Flutter, directly or through another file. `package:blaq_reel/narration.dart`
+  exports them; the command line, the studio and the engine all use the same
+  functions, so a moment means the same thing everywhere.
+- **Times are seconds on the video's clock.** The engine converts to
+  `Duration` at its edge.
+- **The command line makes files; the engine reads them.** Voicing,
+  listening, Chrome and simulators happen in `dart run blaq_reel …`; the
+  engine inside `flutter test` only reads `timing.json`, the take, hero
+  frames and clip frames, and stops with the command to run when they are
+  missing.
+- **Never branch on a look's id.** No `if (look.id == …)`, no `switch` on
+  an id, anywhere. A look is data: if one needs something new, add a field
+  to a `Look` part or a value to a move enum in `catalogue.dart`, handle it
+  in `narrated.dart` for every look, and document it in
+  `docs/contributing-looks.md` and `docs/narration.md`.
+- **Do not change Clean Studio's defaults.** `test/looks_golden_test.dart`
+  compares its frames with saved ones; set values in your own look.
+- **A spec without `lines` builds exactly as before.**
+
+### Adding a look
+
+Read [`docs/contributing-looks.md`](docs/contributing-looks.md). In short:
+one file in `lib/src/looks/` exporting `Look fooLook(Brand, LookContext)`,
+an entry in `catalogue.dart` (id, name, one line, suits, preview colours,
+default moves), a line in `registry.dart`, an export in `lib/blaq_reel.dart`;
+run `test/looks_test.dart` (it builds, paints and checks contrast for every
+registered look) and look at stills in wide and vertical; then add it to
+`docs/looks.md`, the README's and `reference.md`'s look tables, and the
+changelog.
 
 ## Constraints that bite
 

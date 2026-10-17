@@ -2,9 +2,11 @@
 
 You are an AI coding agent (Claude Code, Codex, Cursor or another) and the
 person has asked you to install BlaqReel in a Flutter app, or to make a
-promo video with it. Follow these steps in order. Each ends with a check;
-don't go on until it passes. Tell the person briefly what you did at each
-step, and ask before anything that needs their decision.
+promo video or a narrated walkthrough with it. Follow these steps in order.
+Each ends with a check; don't go on until it passes. Tell the person
+briefly what you did at each step, and ask before anything that needs their
+decision. Steps 11 and 12 (narration, hero clips, device clips) are
+optional: do them when the person wants that kind of reel.
 
 BlaqReel lives at `https://github.com/Creative-Blaq-Studios/blaqreel`:
 `blaq_reel/` is the Dart package, `skill/blaq-reel/` is the skill that
@@ -30,6 +32,18 @@ copy per machine:
 ```bash
 git clone https://github.com/Creative-Blaq-Studios/blaqreel.git ~/.blaqreel \
   || git -C ~/.blaqreel pull
+```
+
+If `~/.blaqreel` already exists but is not a clone (an earlier
+`voice setup` made it for its tools), both commands fail. Turn it into a
+clone in place; the tools' folders (`kokoro/`, `models/`, `bin/`) are
+ignored by the repository and stay:
+
+```bash
+git -C ~/.blaqreel init -q
+git -C ~/.blaqreel remote add origin https://github.com/Creative-Blaq-Studios/blaqreel.git
+git -C ~/.blaqreel fetch -q origin
+git -C ~/.blaqreel checkout -t origin/main
 ```
 
 Then make the skill available to yourself, the way your agent loads
@@ -126,16 +140,76 @@ red error screen: a missing provider or demo data, see
 
 ## 10. Hand over
 
-Tell the person BlaqReel is ready, and offer the two ways to make a reel:
-with you, by conversation (follow `SKILL.md`), or themselves in the studio
-(`dart run blaq_reel studio`, then **Build**). Mention that `app_reels/out/`
-holds the videos and `dart run blaq_reel clean` clears it out.
+Tell the person BlaqReel is ready, and offer the ways to make a reel: with
+you, by conversation (follow `SKILL.md`), or themselves in the studio
+(`dart run blaq_reel studio`: the editor for narrated reels, `/classic` and
+**Build** for promos). Mention that `app_reels/out/` holds the videos and
+`dart run blaq_reel clean` clears it out.
 
-If they asked for a video, go straight on with `SKILL.md`, from step 1.
+If they asked for a video, go straight on with `SKILL.md`, from step 1. If
+it is a narrated reel with a generated voice or a recording, do step 11
+first.
+
+## 11. Narration (optional): the free voice and the listener
+
+A narrated reel needs a listener to time its take, whichever voice reads
+it, and Kokoro if the free local voice reads it. A silent click-through
+(`"timing": "read"`) needs neither. Ask before installing.
+
+```bash
+dart run blaq_reel voice setup
+```
+
+It is safe to run again and does only what is missing:
+
+- finds Python 3.10 to 3.13 (3.14 is not supported yet; on macOS
+  `brew install python@3.13` if none is found);
+- makes a Python environment for **Kokoro** in `~/.blaqreel/kokoro/` and
+  downloads its model files (about 120 MB);
+- downloads **whisper.cpp**'s English and multilingual base models (about
+  300 MB) to `~/.blaqreel/models/`, checked against their published SHA-1;
+- voices a test word.
+
+It does not install whisper.cpp itself. Install it, then run `voice setup`
+again:
+
+```bash
+brew install whisper-cpp
+```
+
+Without Homebrew, build whisper.cpp from its repository and put the
+`whisper-cli` binary in `~/.blaqreel/bin/` (or anywhere on the `PATH`, or
+point `WHISPER_CLI` at it).
+
+**Check:** `dart run blaq_reel doctor` shows, under "Narration (optional)",
+a tick for whisper.cpp, both whisper models, Python and the Kokoro voice.
+
+**Hosted voices** (OpenAI, Azure, ElevenLabs) need an API key. Keys come
+**only from the environment**: ask the person to export it in the shell
+that runs BlaqReel (`OPENAI_API_KEY`; `AZURE_SPEECH_KEY` and
+`AZURE_SPEECH_REGION`; `ELEVENLABS_API_KEY`). **Never write a key into a
+file**: not the spec, not reel.yaml, not a `.env`, not a script, not a
+commit. `doctor` says whether each is set, never its value.
+
+## 12. Hero clips and device clips (optional)
+
+- **3D hero clips** render in Chrome or Chromium. `doctor` says whether it
+  is found under "Hero clips (optional)"; if it is somewhere unusual, set
+  `BLAQ_REEL_CHROME` to its path.
+- **Device clips** record the real app on a simulator or emulator, driven by
+  Maestro. Install Maestro (`curl -fsSL "https://get.maestro.mobile.dev" |
+  bash`, after asking), and have Xcode's iOS simulator or a running Android
+  emulator. `doctor` lists Maestro, `xcrun simctl` and `adb` under "Device
+  clips (optional)". To install the app on the simulator, build it
+  (`flutter build ios --simulator --debug`) and name the build in
+  `app_reels/reel.yaml` under `clips: ios: app:`.
+
+**Check:** the lines for what the person wants are ticked in `doctor`.
 
 ## Updating
 
 ```bash
 git -C ~/.blaqreel pull           # the skill
 flutter pub upgrade blaq_reel     # the package, in the app
+dart run blaq_reel voice setup    # if narration is set up: fetches anything new
 ```

@@ -716,7 +716,7 @@ Map<String, Object?> narrationPlan(
   final hasEndCard = endRaw is Map && endRaw['off'] != true;
   // The music's beats, when the spec asks to sync to them and was handed
   // them (`beatGrid`): screen changes move onto the nearest beat, and the
-  // music is placed. See `docs/fragments/beats.md`.
+  // music is placed. See `docs/narration.md` → Beats.
   final beats = PlanBeats.of(spec);
   if (beats != null) {
     beats.arrange(

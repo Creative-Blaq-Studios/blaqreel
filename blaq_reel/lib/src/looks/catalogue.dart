@@ -5,7 +5,7 @@
 ///
 /// What a look draws lives beside this, one file per look in this folder,
 /// joined to its entry here by `lookRegistry` (`registry.dart`). A look is
-/// added in both places; `docs/fragments/looks-arch.md` says how.
+/// added in both places; `docs/contributing-looks.md` says how.
 library;
 
 /// How taps are shown.

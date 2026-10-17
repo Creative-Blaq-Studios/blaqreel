@@ -4,7 +4,7 @@ import '../media.dart';
 import '../time.dart';
 
 /// A recording of the real app played inside a phone's screen, for a
-/// while: a device clip on its word (see `docs/fragments/clips.md`).
+/// while: a device clip on its word (see `docs/narration.md` → Device clips).
 ///
 /// It is drawn in the screen itself, so it is masked to the screen's
 /// corners, moves with the phone and the camera, and lies under the
