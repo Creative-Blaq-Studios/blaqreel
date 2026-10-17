@@ -332,6 +332,10 @@ class LookCamera {
   /// How dark the rest goes under a focus, 0 to 1.
   final double dim;
 
+  /// The colour the rest of the screen goes under a focus, a lift or a tip's
+  /// spotlight; null is the look's ink (a pale wash in a dark look).
+  final Color? scrim;
+
   /// Depth blur: how soft things go outside the sharp band (0 none), and
   /// the band's half-depth. A close look's screen softens under a lift.
   final double aperture, depth;
@@ -344,6 +348,7 @@ class LookCamera {
     this.liftZoom = 1.28,
     this.liftHeight = 60,
     this.dim = 0.26,
+    this.scrim,
     this.aperture = 0,
     this.depth = 0,
   });

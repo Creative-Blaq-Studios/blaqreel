@@ -47,13 +47,15 @@ Look spotLook(Brand brand, LookContext ctx) {
       sway: 1.5,
       period: 12,
     ),
-    camera: const LookCamera(
+    camera: LookCamera(
       driftFrom: 0.99,
       driftTo: 1.015,
       focusZoom: 1.5,
       liftZoom: 1.2,
       liftHeight: 70,
-      dim: 0.5,
+      dim: 0.55,
+      // A true scrim: the screen outside what is lit goes dark.
+      scrim: mix(brand.ink, black, 0.45),
     ),
     props: LookProps(behind: (c, s, f) => _stage(c, s, f, brand)),
   );

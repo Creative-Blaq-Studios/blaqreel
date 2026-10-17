@@ -7,7 +7,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'narrated_test.dart'
-    show exampleSpec, exampleTake, narratedConfig, narratedHost, narratedKit;
+    show
+        exampleSpec,
+        exampleTake,
+        narratedConfig,
+        narratedHost,
+        narratedKit,
+        partsSpec;
 
 final _brand = Brand.from(narratedConfig);
 
@@ -195,6 +201,36 @@ void main() {
         _tips(narrationPlan(_taps({'look': 'spot', 'tips': false}), null)),
         isEmpty,
       );
+    });
+
+    test('lights the control a tip names, and dims the rest as a scrim', () {
+      // Given taps on a named part, in Spotlight Guide and in Clean Studio
+      Iterable<Spotlight> spots(String look) {
+        final reel = NarratedReel(
+          spec: partsSpec()..['look'] = look,
+          kit: narratedKit(TextEditingController()),
+          brand: _brand,
+          format: Format.wide,
+        ).build('tip-$look');
+        return [for (final l in reel.scenes.first.layers) ...l.spotlights];
+      }
+
+      // Then the tip's spotlight keeps the camera still and goes dark
+      final lit = spots('spot').where((s) => s.zoom == 1);
+      expect(lit, hasLength(1));
+      final scrim = buildLook(
+        'spot',
+        _brand,
+        LookContext(format: Format.wide),
+      ).camera.scrim;
+      expect(scrim, isNotNull);
+      expect(scrim!.computeLuminance(), lessThan(0.05));
+      expect(lit.single.color, scrim);
+      expect(lit.single.ring, 0);
+      // Its focus and lift go dark too
+      expect(spots('spot').every((s) => s.color == scrim), isTrue);
+      // A look that does not spot its focus adds none
+      expect(spots('clean').where((s) => s.zoom == 1), isEmpty);
     });
 
     test('lights only the part a focus names', () {

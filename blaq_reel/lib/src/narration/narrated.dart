@@ -601,7 +601,7 @@ class NarratedReel {
                 zoom: damp(look.camera.focusZoom),
                 dim: spot ? math.max(0.55, look.camera.dim) : look.camera.dim,
                 ring: spot ? 0 : 4.5,
-                color: tk.ink,
+                color: look.camera.scrim ?? tk.ink,
                 brackets: style == FocusMove.brackets ? tk.accent : null,
               ),
             );
@@ -647,7 +647,7 @@ class NarratedReel {
                 zoom: damp(look.camera.liftZoom),
                 dim: 0.32,
                 cut: false,
-                color: tk.ink,
+                color: look.camera.scrim ?? tk.ink,
                 fadeIn: 450.ms,
                 fadeOut: 300.ms,
               ),
@@ -709,6 +709,31 @@ class NarratedReel {
             final side = TipPlace.values.where((p) => p.name == a['place']);
             // In the colours of what the look draws over a screen (the box
             // typed words appear in).
+            final until = local(n(a['e'] ?? t + 2));
+            // A look that lights what it focuses lights the control a tip
+            // names too, and dims the rest of the screen round it.
+            final lit = part != null
+                ? null
+                : spot is List && spot.length == 4
+                ? rectOf(spot)
+                : null;
+            if (look.moves.focus == FocusMove.spot &&
+                (part != null || lit != null)) {
+              spots.add(
+                Spotlight(
+                  where: part == null ? null : pick(part),
+                  box: lit,
+                  at: at,
+                  until: until,
+                  zoom: 1,
+                  dim: math.max(0.5, look.camera.dim),
+                  ring: 0,
+                  color: look.camera.scrim ?? tk.ink,
+                  fadeIn: 250.ms,
+                  fadeOut: 250.ms,
+                ),
+              );
+            }
             moves.add(
               TipPop(
                 where: part == null ? null : pick(part),
@@ -720,7 +745,7 @@ class NarratedReel {
                     ? Rect.fromLTWH(n(spot[0]), n(spot[1]), 0, 0)
                     : const Rect.fromLTWH(0.5, 0.45, 0, 0),
                 at: at,
-                until: local(n(a['e'] ?? t + 2)),
+                until: until,
                 text: '${a['text'] ?? ''}',
                 place: side.isEmpty ? TipPlace.auto : side.first,
                 fill: tk.typeBox,
