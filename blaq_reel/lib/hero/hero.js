@@ -248,6 +248,8 @@ async function main() {
         gl_FragColor = vec4(srgb(neutral(c)), a);
       }`,
   });
+  // ShaderPass copies its uniforms and drops render-target textures.
+  final.uniforms.tAccum.value = accumRT.texture;
   composer.addPass(final);
 
   // The shadow camera of each soft light follows the objects' middle.
@@ -292,7 +294,9 @@ async function main() {
         L.light.position.copy(L.base).addScaledVector(_right, jx * L.radius).addScaledVector(_up, jy * L.radius);
       });
       renderer.setRenderTarget(sampleRT);
-      renderer.setClearColor(clear, transparent ? 0 : 1);
+      // Clear means no light at all where nothing is: black, coverage 0.
+      if (transparent) renderer.setClearColor(0x000000, 0);
+      else renderer.setClearColor(clear, 1);
       renderer.clear();
       renderer.render(scene, cam);
       renderer.setRenderTarget(accumRT);
