@@ -295,6 +295,27 @@ const lookCatalogue = <LookInfo>[
       transition: TransitionMove.cut,
     ),
   ),
+  LookInfo(
+    id: 'bleed',
+    name: 'Full-bleed UI',
+    about:
+        'The screen fills the frame and cuts hard from one to the next, '
+        'the camera kicking in on each cut; one big phrase over the foot on '
+        'a dark scrim.',
+    suits: ['vertical', 'portrait', 'wide'],
+    preview: LookPreview(
+      ground: 'linear-gradient(#2A2B30,#0B0B0C)',
+      ink: '#FFFFFF',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'zoom',
+    ),
+    moves: LookMoves(
+      focus: FocusMove.brackets,
+      transition: TransitionMove.cut,
+      captions: CaptionMove.over,
+    ),
+  ),
 ];
 
 /// The entry for [id], or null when there is no such look.
