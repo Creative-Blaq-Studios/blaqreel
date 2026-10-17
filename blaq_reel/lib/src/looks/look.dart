@@ -322,6 +322,10 @@ class LookCamera {
   /// middle.
   final Offset rest;
 
+  /// The eye's distance from the phone, in stage units (1100 by default);
+  /// nearer is a deeper perspective. Null keeps the default.
+  final double? distance;
+
   /// How much the camera punches in (a fraction of the zoom) as the screen
   /// changes, settling over a third of a second: a cut that lands.
   final double kick;
@@ -338,6 +342,7 @@ class LookCamera {
     this.depth = 0,
     this.pull,
     this.rest = Offset.zero,
+    this.distance,
     this.kick = 0,
   });
 }

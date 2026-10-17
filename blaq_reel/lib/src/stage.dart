@@ -748,6 +748,7 @@ class ReelStageState extends State<ReelStage> {
       aperture: pose.aperture,
       depth: pose.depth,
       blur: pose.blur,
+      distance: pose.distance,
     );
   }
 

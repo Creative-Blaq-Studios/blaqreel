@@ -180,6 +180,32 @@ void main() {
     });
   });
 
+  group('a camera pose with a distance', () {
+    test('has a deeper perspective than the camera\'s own', () {
+      // Given a point toward the camera, and the same camera
+      final camera = Camera.still(const CameraPose());
+      const stage = Size(640, 360);
+      Offset corner(CameraPose pose) {
+        final m = camera.project(
+          pose: pose,
+          stage: stage,
+          size: const Size(200, 200),
+          motion: const MotionPose(z: 300),
+        );
+        return MatrixUtils.transformPoint(m, Offset.zero);
+      }
+
+      // When the eye is nearer than the camera's 1100
+      final far = corner(const CameraPose());
+      final near = corner(const CameraPose(distance: 700));
+      // Then a point 300 units toward it lands further from the middle
+      final middle = Offset(stage.width / 2, stage.height / 2);
+      expect((near - middle).distance, greaterThan((far - middle).distance));
+      // And the pose keeps its distance through a transition's nudge
+      expect(const CameraPose(distance: 700).nudged(zoom: 1.1).distance, 700);
+    });
+  });
+
   group('a device', () {
     test('is reshaped without losing its size or padding', () {
       final square = Device.iphone.shaped(radius: 0, edge: false);

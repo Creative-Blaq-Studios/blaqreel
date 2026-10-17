@@ -918,6 +918,7 @@ class NarratedReel {
         focus: c.liftHeight * f,
         aperture: c.aperture,
         depth: c.depth,
+        distance: c.distance,
       );
     }
 
@@ -937,6 +938,9 @@ class NarratedReel {
           focus: _lerp(pa.focus, pb.focus, f),
           aperture: _lerp(pa.aperture, pb.aperture, f),
           depth: _lerp(pa.depth, pb.depth, f),
+          distance: pa.distance == null && pb.distance == null
+              ? null
+              : _lerp(pa.distance ?? 1100, pb.distance ?? 1100, f),
         );
       }),
       layers: layers,
