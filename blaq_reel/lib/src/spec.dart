@@ -7,6 +7,7 @@ import 'audio.dart';
 import 'backdrop.dart';
 import 'format.dart';
 import 'ground.dart';
+import 'hero/clip.dart';
 import 'layer.dart';
 import 'media.dart';
 import 'narration/model.dart';
@@ -164,7 +165,8 @@ class ReelSpec {
   /// (or "frames": a folder, "fps"), "box": [left, top, width, height] in
   /// percent of the frame, "at", "until" (seconds), "behind", "fit":
   /// contain|cover|fill, "move": none|float|rise|drift|zoom|spin|pop,
-  /// "opacity"}]`.
+  /// "opacity", "loop"}]`; or `{"hero": "orbit", ...}` for a rendered hero
+  /// clip, which plays once (see `resolveHeroes`).
   static List<Media> _media(Object? v) {
     if (v is! List) return const [];
     double? n(Object? x) => x is num ? x.toDouble() : null;
@@ -197,6 +199,7 @@ class ReelSpec {
                 orElse: () => MediaMove.none,
               ),
               opacity: (n(m['opacity']) ?? 1).clamp(0, 1),
+              loop: m['loop'] != false,
             );
           }(),
     ];
@@ -526,6 +529,30 @@ class ReelSpec {
   /// The reel, for [format], drawn with [kit]. A narrated spec (one with
   /// `lines`) is built by [NarratedReel].
   Reel build({
+    required String name,
+    required ReelKit kit,
+    required ReelConfig config,
+    required Format format,
+  }) {
+    // Hero clips are found (or the command to render them named) first.
+    if (usesHeroes(json)) {
+      return ReelSpec(
+        resolveHeroes(
+          json,
+          format: format.name,
+          clip: (scene) => findHeroClip(
+            root: Directory.current.path,
+            out: config.out,
+            name: scene,
+            format: format.name,
+          ),
+        ),
+      )._build(name: name, kit: kit, config: config, format: format);
+    }
+    return _build(name: name, kit: kit, config: config, format: format);
+  }
+
+  Reel _build({
     required String name,
     required ReelKit kit,
     required ReelConfig config,

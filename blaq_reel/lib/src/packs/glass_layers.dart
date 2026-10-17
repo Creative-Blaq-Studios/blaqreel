@@ -506,7 +506,7 @@ class GlassLayers {
   Reel build(String name) {
     final scenes = <Scene>[];
     final transitions = <Transition>[];
-    if (open != null || openLines.isNotEmpty) {
+    if (open != null || openLines.isNotEmpty || openMedia.isNotEmpty) {
       scenes.add(openScene());
       transitions.add(const Transition.zoomThrough());
     }
