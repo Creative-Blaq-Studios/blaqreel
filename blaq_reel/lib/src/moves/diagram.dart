@@ -353,70 +353,87 @@ DiagramRoom diagramRoom({
   );
   final clear = [for (final a in avoid) a.inflate(gap)];
   final fills = phone.width >= w * 0.9 || phone.height >= h * 1.05;
-  var scale = 1.0;
-  var shift = Offset.zero;
-  if (!fills) {
-    if (aspect > 1.1) {
-      scale = aspect > 1.5 ? 0.6 : 0.7;
-      shift = Offset(0, -(1 - scale) * phone.height / 2);
-    } else if (aspect < 0.8) {
-      scale = 0.9;
-      // As far left as the words beside it allow.
-      final words = avoid.where((a) => a.center.dx < phone.center.dx);
-      final right = words.isEmpty
-          ? safeArea.left
-          : words.map((a) => a.right).reduce(math.max);
-      final most = -0.075 * w;
-      final need = right + gap * 2 - phone.center.dx + phone.width * scale / 2;
-      shift = Offset(math.min(0, math.max(most, need)), 0);
-    } else {
-      scale = 0.78;
-      shift = Offset(
-        (1 - scale) * phone.width / 2,
-        -(1 - scale) * phone.height / 2,
-      );
-    }
-  }
-  final moved = fills
-      ? phone
-      : Rect.fromCenter(
-          center: phone.center + shift,
-          width: phone.width * scale,
-          height: phone.height * scale,
-        );
   final top = math.max(frame.top, safeArea.top);
   final bottom = math.min(frame.bottom, safeArea.bottom);
   final left = math.max(frame.left, safeArea.left);
   final right = aspect > 1.1 ? safeArea.right : frame.right;
-  final candidates = fills
-      ? [Rect.fromLTRB(left, top, right, bottom)]
-      : [
-          Rect.fromLTRB(moved.right + gap, top, right, bottom),
-          Rect.fromLTRB(left, top, moved.left - gap, bottom),
-          Rect.fromLTRB(left, moved.bottom + gap, right, bottom),
-          Rect.fromLTRB(left, top, right, moved.top - gap),
-        ];
-  Rect? best;
-  var score = 0.0;
-  for (var c in candidates) {
-    for (final a in clear) {
-      c = _outside(c, a);
-      if (c.isEmpty) break;
+
+  // The best place with the phone shrunk by [scale] and moved by [shift].
+  ({Rect? area, double score}) placed(double scale, Offset shift) {
+    final moved = Rect.fromCenter(
+      center: phone.center + shift,
+      width: phone.width * scale,
+      height: phone.height * scale,
+    );
+    final candidates = fills
+        ? [Rect.fromLTRB(left, top, right, bottom)]
+        : [
+            Rect.fromLTRB(moved.right + gap, top, right, bottom),
+            Rect.fromLTRB(left, top, moved.left - gap, bottom),
+            Rect.fromLTRB(left, moved.bottom + gap, right, bottom),
+            Rect.fromLTRB(left, top, right, moved.top - gap),
+          ];
+    Rect? best;
+    var score = 0.0;
+    for (var c in candidates) {
+      for (final a in clear) {
+        c = _outside(c, a);
+        if (c.isEmpty) break;
+      }
+      if (c.width <= 0 || c.height <= 0) continue;
+      final s =
+          c.width *
+          c.height *
+          (c.shortestSide / (stage.shortestSide * 0.3)).clamp(0.0, 1.0);
+      if (s > score) {
+        score = s;
+        best = c;
+      }
     }
-    if (c.width <= 0 || c.height <= 0) continue;
-    final s =
-        c.width *
-        c.height *
-        (c.shortestSide / (stage.shortestSide * 0.3)).clamp(0.0, 1.0);
-    if (s > score) {
-      score = s;
-      best = c;
+    return (area: best, score: score);
+  }
+
+  final tries = <(double, Offset)>[];
+  if (fills) {
+    tries.add((1, Offset.zero));
+  } else if (aspect > 1.1) {
+    final scale = aspect > 1.5 ? 0.6 : 0.7;
+    tries.add((scale, Offset(0, -(1 - scale) * phone.height / 2)));
+  } else if (aspect < 0.8) {
+    const scale = 0.9;
+    final half = phone.width * scale / 2;
+    // As far left as the words beside it allow...
+    final words = avoid.where((a) => a.center.dx < phone.center.dx);
+    final wordsEnd = words.isEmpty
+        ? safeArea.left
+        : words.map((a) => a.right).reduce(math.max);
+    final need = wordsEnd + gap * 2 - phone.center.dx + half;
+    tries.add((scale, Offset(math.min(0, math.max(-0.075 * w, need)), 0)));
+    // ...or, for a phone a look has set on the right, out to the edge.
+    final toEdge = frame.right - gap - (phone.center.dx + half);
+    if (toEdge > 0) tries.add((scale, Offset(toEdge, 0)));
+  } else {
+    const scale = 0.78;
+    tries.add((
+      scale,
+      Offset((1 - scale) * phone.width / 2, -(1 - scale) * phone.height / 2),
+    ));
+  }
+  var pick = tries.first;
+  var found = placed(pick.$1, pick.$2);
+  for (final t in tries.skip(1)) {
+    final other = placed(t.$1, t.$2);
+    if (other.score > found.score * 1.05) {
+      pick = t;
+      found = other;
     }
   }
   return DiagramRoom(
-    scale: scale,
-    shift: shift,
-    area: best ?? Rect.fromLTRB(left, top, right, top + (bottom - top) * 0.4),
+    scale: pick.$1,
+    shift: pick.$2,
+    area:
+        found.area ??
+        Rect.fromLTRB(left, top, right, top + (bottom - top) * 0.4),
     panel: fills || panel,
   );
 }

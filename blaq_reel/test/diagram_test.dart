@@ -703,6 +703,59 @@ void main() {
       expect((Offset.zero & s).contains(room.area.center), isTrue);
     });
 
+    test('a phone a look has set on the right still makes room, clear of '
+        'the words on the left', () {
+      const f = Format.wide;
+      final s = f.logical;
+      final phone = Rect.fromCenter(
+        center: Offset(s.width * 0.78, s.height / 2),
+        width: 140,
+        height: 304,
+      );
+      final card = Rect.fromLTRB(38, 61, 400, 209);
+      final line = Rect.fromLTRB(38, 250, 400, 310);
+      final room = diagramRoom(
+        stage: s,
+        safe: f.safe,
+        phone: phone,
+        avoid: [card, line],
+      );
+      final moved = room.phoneIn(phone);
+      expect(moved.right, lessThanOrEqualTo(s.width));
+      expect(room.area.overlaps(card), isFalse);
+      expect(room.area.overlaps(line), isFalse);
+      expect(room.area.overlaps(moved), isFalse);
+      expect(room.area.width, greaterThan(60));
+    });
+
+    test('a look\'s props say where they set words, and a diagram keeps '
+        'clear', () {
+      final brand = Brand.from(_config);
+      for (final format in [Format.wide, Format.vertical]) {
+        final ctx = LookContext(format: format);
+        final s = format.logical;
+        final phone = Rect.fromCenter(
+          center: s.center(Offset.zero),
+          width: s.shortestSide * 0.4,
+          height: s.shortestSide * 0.87,
+        );
+        for (final id in ['steps', 'tilt']) {
+          final keep = buildLook(id, brand, ctx).props.keep!(s, phone);
+          expect(keep, isNotEmpty, reason: '$id ${format.name}');
+          final room = diagramRoom(
+            stage: s,
+            safe: format.safe,
+            phone: phone,
+            avoid: keep,
+          );
+          for (final k in keep) {
+            expect(room.area.overlaps(k), isFalse, reason: id);
+          }
+        }
+        expect(buildLook('clean', brand, ctx).props.keep, isNull);
+      }
+    });
+
     test('a live room is worked out when read, once until fonts change', () {
       TestWidgetsFlutterBinding.ensureInitialized();
       var worked = 0;

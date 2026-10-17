@@ -127,6 +127,29 @@ the ground behind its room blurred and tinted with the look's card colour,
 so the props do not compete with it. Decided from the look's data (`props`
 not empty, or a screen that fills the frame), never its id.
 
+### With looks that place the phone themselves
+
+- **`LookDevice.at`** (steps, data, …): the room starts from where the look
+  puts the phone. In wide frames the phone may move toward either side:
+  left as far as the words allow, or out to the frame's edge when the look
+  already sets it on the right; whichever leaves the larger place wins.
+- **`fill`/`bare`** (bleed): the screen stays; the diagram goes on a panel
+  clear of the words.
+- **Journeys** (tunnel, macro): the room scales and shifts the camera, so
+  the current spot (at the phone's place) makes room and the spots waiting
+  along the path move with it; copies rise from wherever their screen sits
+  in space.
+- **Lifts during a diagram** rise in place rather than fly to a look's
+  callout spot (data) or fan out beside the phone (orbit): the diagram is
+  what stands beside the phone then.
+- **A look's own words in its props** (steps' step card, tilt's column of
+  steps or stepper) are declared with `LookProps.keep`, a function of the
+  frame and the phone giving the places the props set words; a diagram keeps
+  clear of them as of the spoken line. A look that adds such props should
+  set it.
+- **Lensed cameras** (macro's depth): diagrams are drawn after the lens, so
+  they stay crisp.
+
 ## The plan (`narrationPlan`)
 
 A `diagram` action carries `t`, `e` (when it starts to leave; it has gone
@@ -171,6 +194,9 @@ without naming any part.
   plan action.
 - Layout: `DiagramRoom`, `diagramRoom`, `LiveRoom` (worked out when read,
   again after fonts load), `roomAt`, `inDiagram`.
+- `LookProps.keep`: where a look's props set words of their own (set by
+  `steps` and `tilt`).
+- `clips/flow.dart` writes `# The reel draws a diagram here.` for one.
 - Drawing: `DiagramStyle.of(look, brand)`, `DiagramTile`, `paintCard`,
   `paintChip`, `paintLabel`, `paintBadge`, `paintArrow`, `ArrowWords`,
   `layoutText`, `gridIn`, `fitIn`, `arriving`, `piecesOf`, `figureIn`,
@@ -188,6 +214,10 @@ without naming any part.
 - Square and portrait frames draw and are kept clear of the words, but were
   tuned less than wide and vertical.
 - Diagram labels are not translated by `translate` yet.
+- `words` draws a full-frame word card at each chapter's start as a prop;
+  a diagram on a chapter's first word is drawn over it (its card does not
+  say where it is with `keep`).
+- An `orbit` action at the same time as a diagram can cross it.
 
 ## Decisions made
 
