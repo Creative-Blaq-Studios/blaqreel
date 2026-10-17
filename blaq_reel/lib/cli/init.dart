@@ -276,8 +276,13 @@ void main() {
 String _firstCut(AppSurvey s, (String, String)? screen) {
   final import = screen == null ? '' : "import '${screen.$2}';\n";
   final widget = screen == null
-      ? 'const Placeholder() // TODO: a screen'
-      : 'const ${screen.$1}() // TODO: its demo state';
+      ? 'const Placeholder()'
+      : 'const ${screen.$1}()';
+  // The note sits on its own line: after the widget it would swallow the
+  // comma that ends the argument.
+  final note = screen == null
+      ? 'a screen of the app'
+      : 'set up ${screen.$1} with demo data, if it needs any';
   return '''
 // A first reel: one Glass Layers beat. Add beats, pick what lifts, and look
 // at stills before rendering: `dart run blaq_reel stills first --at 1,3`.
@@ -293,6 +298,7 @@ Reel first(ReelConfig config, Format format) => GlassLayers(
   beats: [
     GlassBeat(
       'Hello.',
+      // TODO: $note.
       screen: $widget,
       // TODO: what lifts off the screen, e.g. Pick.type<Card>().
       lift: [Pick.type<Card>()],
