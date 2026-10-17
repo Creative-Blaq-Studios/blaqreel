@@ -291,6 +291,23 @@ const lookCatalogue = <LookInfo>[
       transition: TransitionMove.cut,
     ),
   ),
+  LookInfo(
+    id: 'hero',
+    name: 'Hero 3D',
+    about:
+        'The world of the 3D hero clips between them: near black with a '
+        'low wash of the accent, the phone in a dark glossy body, a thin '
+        'ring of the accent orbiting behind it.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'radial-gradient(circle at 70% 80%,#4A3D17,#0A0A0B 60%)',
+      ink: '#F5ECD9',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'drift',
+    ),
+    moves: LookMoves(focus: FocusMove.spot),
+  ),
 ];
 
 /// The entry for [id], or null when there is no such look.
