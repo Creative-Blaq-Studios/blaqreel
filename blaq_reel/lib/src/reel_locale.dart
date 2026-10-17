@@ -82,10 +82,15 @@ ReelHost localizedHost(ReelHost host, String? lang) {
         pd
           ..localeTestValue = locale
           ..localesTestValue = [locale];
-        await tester.pump();
       }
+      // The app redraws in the language from the host's own pumps, after it
+      // has loaded its fonts: a frame before would lay the language's words
+      // out in the test font.
       await host.ready?.call(tester);
-      if (lang != null) _tell(lang);
+      if (lang != null) {
+        await tester.pump();
+        _tell(lang);
+      }
     },
     settle: host.settle,
   );
