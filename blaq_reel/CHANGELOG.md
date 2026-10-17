@@ -122,10 +122,18 @@ Narrated walkthroughs and explainers: the script is the timeline.
   list` record the real app on an iOS simulator or Android emulator, driven
   by a Maestro flow written from the script, trimmed to what moved, with a
   clean status bar; the `clip` action plays it inside the phone's screen on
-  its word.
-- **Product diagrams:** a `diagram` action (`collapse`, `flow`, `total`,
-  `compare`) lifts copies of the app's own parts out beside the phone to
-  show what the product does, timed to the words.
+  its word, fading in and out over two frames.
+- **Product diagrams:** a `diagram` action explains what the product does
+  with copies of the app's own parts beside the phone, timed to the words:
+  `collapse` (many rows gather into fewer), `flow` (steps light as they are
+  said), `total` (rows stack and a figure counts up from what they show)
+  and `compare` (before and after, side by side or wiped). Pieces name every
+  match of a part on a kit screen, one part, a whole screen, or a chip. The
+  phone makes room, the diagram keeps clear of the spoken line and of words
+  a look's props set (`LookProps.keep`, declared by Step Cards and Brand
+  Tilt), and it wears the look's colours and type. The editor's action
+  picker has **Product diagram**.
+- `voice.gain` is applied: the take is mixed at that many dB.
 - `doctor` gains optional sections for narration, loops (animated WebP),
   hero clips (Chrome) and device clips (Maestro, simulators).
 - The README shows a narrated walkthrough and the looks, with a full
@@ -165,8 +173,16 @@ Narrated walkthroughs and explainers: the script is the timeline.
 - The step label is written in the reel's language, and a language is set
   before the host's own pumps.
 - Dark Glow's end line keeps clear of its logo in tall frames.
-- A device clip's own status bar is filled in, so the reel's is the only
-  one.
+- A device clip's own status bar is filled in when it is cut, so the reel's
+  is the only one.
+- `looks <reel> --narrated` failed on any look whose end card is Glass
+  Layers': narrated looks now have their own define,
+  `BLAQ_REEL_NARRATED_LOOK`, which the end card does not read.
+- Words are shrunk until they fit the room their alignment and offset
+  leave, so a long line no longer runs off the foot of the frame (Colour
+  Blocks in wide).
+- A hero preset's focus moves to the phone when the object it was on has no
+  picture.
 
 ## 0.5.0 — 2026-10-11
 
