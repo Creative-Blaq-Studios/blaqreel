@@ -313,6 +313,20 @@ const lookCatalogue = <LookInfo>[
     ),
   ),
   LookInfo(
+    id: 'type',
+    name: 'Type-led',
+    about:
+        'Huge, heavy words carry the idea; the phone stands small to one side '
+        'and comes forward as proof when a part is lifted.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'linear-gradient(#F6F3EC,#EFEBE2)',
+      ink: '#17181A',
+      accent: '#FFD97A',
+      move: 'lift',
+    ),
+  ),
+  LookInfo(
     id: 'spot',
     name: 'Spotlight Guide',
     about:

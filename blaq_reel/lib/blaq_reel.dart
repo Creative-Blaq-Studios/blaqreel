@@ -26,6 +26,7 @@ export 'src/looks/registry.dart';
 export 'src/looks/spot.dart';
 export 'src/looks/steps.dart';
 export 'src/looks/story.dart';
+export 'src/looks/type.dart';
 export 'src/looks/words.dart';
 export 'src/media.dart';
 export 'src/narration/model.dart';

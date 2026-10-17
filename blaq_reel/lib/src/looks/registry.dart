@@ -12,6 +12,7 @@ import 'pills.dart';
 import 'spot.dart';
 import 'steps.dart';
 import 'story.dart';
+import 'type.dart';
 import 'words.dart';
 
 /// Builds a look for a brand and a frame.
@@ -26,6 +27,7 @@ const Map<String, LookBuilder> lookRegistry = {
   'glow': glowLook,
   'story': storyLook,
   'steps': stepsLook,
+  'type': typeLook,
   'spot': spotLook,
   'pills': pillsLook,
   'words': wordsLook,
