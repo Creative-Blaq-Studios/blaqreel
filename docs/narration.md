@@ -401,7 +401,7 @@ full entries).
 | Id | Name | Id | Name | Id | Name |
 | --- | --- | --- | --- | --- | --- |
 | `clean` | Clean Studio | `saas` | SaaS Motion | `macro` | Macro Dark |
-| `glass` | Glass Layers | `violet` | Violet Glow | `words` | Word Cards |
+| `glass` | Glass Layers | `violet` | Night Glow | `words` | Word Cards |
 | `kinetic` | Kinetic Launch | `blocks` | Colour Blocks | `shapes` | Shape System |
 | `glow` | Dark Glow | `wall` | Type Wall | `neon` | Neon Tech |
 | `story` | Story Ad | `spot` | Spotlight Guide | `data` | Data Panels |
@@ -459,7 +459,7 @@ type, captions and moves change with that line, never mid-word. A light
 ground and a dark one (middles 3:1 apart) never crossfade, which would pass
 through grey: the new ground wipes in from the phone in a soft-edged circle
 over 0.64 s, and the old look's props leave before the new look's come. A
-look may end on other colours (Violet Glow's white end card), handed over
+look may end on other colours (Night Glow's white end card), handed over
 the same way.
 
 **Unknown ids fail.** The render refuses a spec naming a look or a slot that
@@ -471,6 +471,46 @@ those moments in every look (`--looks clean,violet,neon` for some), side by
 side on a page, every other choice of look left out. It sets
 `BLAQ_REEL_NARRATED_LOOK` (a pack's `looks` sets `BLAQ_REEL_LOOK`, one of
 Glass Layers' grounds).
+
+### The reel's ground
+
+Every look's colours are roles of the app's `ReelPalette`, never hues of
+its own (`base`, `baseDeep`, `surface`, `tint`, `glow`, `companions`,
+`accent`, `onAccent`, `ink`, `inkSoft`; [`looks.md`](looks.md#colour) lists
+them). The palette comes from the kit's `ReelKit.palette` (the app's real
+theme tokens), else reel.yaml's `ink`, `accent`, `paper` and optional
+`page`, `card`, `inkSoft`, `onAccent`. A look needs no setting for it, and
+a look must never branch on the app or hold a hex of its own (black and
+white only as shadows and highlights).
+
+A spec's own `ground` dresses the reel's look. In the app's colours:
+
+```json
+"ground": {"preset": "silk", "mood": "match", "speed": 1, "seed": 7, "grain": true, "beat": 120}
+```
+
+| Key | Values | Default |
+| --- | --- | --- |
+| `preset` (or `pattern`) | `drift`, `aurora`, `breathe`, `orbit`, `sweep`, `bokeh`, `grid`, `mesh`, `silk`, `ribbons`, `rays` | `drift` |
+| `mood` | `match` (the screens' brightness, a few tones off their page), `lifted` (that side, toward the accent's hue), `deep` (dark whatever the screens are), `bold` (the accent as the field) | `match` |
+| `light` | `true` or `false`: the side, for `match` and `lifted` | the screens' |
+| `speed` | 1 is the pattern's own pace (cycles of 12 to 30 s) | 1 |
+| `seed` | picks the bokeh, the silk's folds, the mesh's points | 7 |
+| `grain` | `true` (0.6) or 0 to 1: film grain, drawn in the frame | none |
+| `beat` | a pulse of the first colour at this tempo | none |
+| `palette` | `{"top", "bottom", "colours": [3], "light", "ink"}`: colours of its own instead of the app's | the app's |
+| `image`, `dim` | a picture for the ground, and how much it is dimmed | none |
+
+Every pattern is a pure function of the reel's time and the seed, so every
+render of a frame is the same. `silk` (slow folds of domain-warped noise)
+and `mesh` (four colours melting, their centres wandering) are fragment
+shaders (`lib/src/shaders/`), with a coarser CPU drawing when a shader
+cannot load; `sweep` and `rays` light the ground in its glow (never white),
+and `grid` lays its floor in the ink at 4–6% on the ground as it is. A
+faint still dither is drawn over every ground against banding, and film
+grain moves from frame to frame; both come from a hash of the pixel and
+the moment, inside the frame, so a still matches its frame in the video
+(the encoder adds noise only when the grain shader cannot load).
 
 ## Voice and timing
 
@@ -1100,6 +1140,7 @@ no app); the Library and builder are at `/classic`. Beside the studio's
 | `GET /api/n/preview?reel=&format=`, `POST /api/n/preview {reel, format}` | the preview video's state; render it |
 | `GET /api/n/outputs?reel=` | the finals and what sits beside them |
 | `GET /api/hero?format=`, `POST /api/hero/render`, `GET /api/clips`, `POST /api/clips/record` | hero clips and device clips |
+| `GET /api/brand` | reel.yaml's `ink`, `accent`, `paper` and `fonts`, with `palette` (the roles on each side in each mood, and the `source` tokens) and `grounds` (the named palettes the ground editor offers: Match, Lifted, Deep, Deep lifted, Bold), from the kit's theme when the catalogue has written `out/studio/catalogue/palette.json`, else from reel.yaml |
 
 Errors are JSON, `{ok: false, error}`: 400 not narrated, 404 no such reel
 or take, 409 a draft or translation already running, 422 a request that

@@ -10,13 +10,14 @@ import '../camera.dart';
 import '../layer.dart';
 import '../motion.dart';
 import '../packs/brand.dart';
+import '../palette.dart';
 import '../scene.dart';
 import '../time.dart';
 import '../words.dart';
 import 'look.dart';
 
-/// Shape System: dots, rings, rounded squares and bars in the brand's
-/// colours on a paper ground of faint dots, moving with the voice. Each
+/// Shape System: dots, rings, rounded squares and bars in the app's
+/// colours (its accent, ink and a companion of the accent) on a pale ground of faint dots, moving with the voice. Each
 /// line the shapes take a new formation (they gather, split, line up, ring,
 /// stack, grid), each word nudges a few, each anchor sends them all
 /// bouncing and rings a ripple through the dots. The product is held back:
@@ -25,19 +26,19 @@ import 'look.dart';
 Look shapesLook(Brand brand, LookContext ctx) {
   const white = Color(0xFFFFFFFF);
   Color mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
-  final paper = mix(brand.paper, white, 0.45);
+  final p = brand.palette.light;
   final look = Look(
     info: lookInfo('shapes')!,
     tokens: LookTokens(
       ground: Backdrop(
-        top: paper,
-        bottom: mix(paper, brand.paper, 0.7),
+        top: p.base,
+        bottom: p.baseDeep,
         vignette: 0,
         light: true,
       ),
       ink: brand.ink,
       accent: brand.accent,
-      secondary: _hue(brand.accent, 140),
+      secondary: ReelPalette.atTone(p.companions[0], 72),
       plate: mix(brand.paper, white, 0.7).withValues(alpha: 0.95),
       typeBox: brand.ink,
       typeInk: mix(brand.paper, white, 0.7),
@@ -69,17 +70,9 @@ Look shapesLook(Brand brand, LookContext ctx) {
   return ground == null ? look : look.onGround(ground, brand);
 }
 
-/// [c] with its hue turned by [degrees], bright and soft, so a hue taken
-/// from the accent is a friend of it.
-Color _hue(Color c, double degrees) {
-  final h = HSLColor.fromColor(c);
-  return HSLColor.fromAHSL(
-    1,
-    (h.hue + degrees) % 360,
-    (h.saturation * 0.9).clamp(0.45, 0.8),
-    0.7,
-  ).toColor();
-}
+/// The fourth colour of the shapes: the accent taken deeper, so it stays
+/// a friend of it.
+Color _deep(Color accent) => ReelPalette.atTone(accent, 58);
 
 /// What kind of shape.
 enum _Kind { dot, ring, tile, bar }
@@ -225,7 +218,7 @@ void _shapes(Canvas canvas, Size stage, LookFrame f) {
     look.tokens.accent,
     look.tokens.ink,
     look.tokens.secondary,
-    _hue(look.tokens.accent, -110),
+    _deep(look.tokens.accent),
   ];
   _field(canvas, c, half, stage, palette, t, b, a, payoff: true);
 }
@@ -402,7 +395,7 @@ Scene shapesEndCard(LookEndCard c) {
   final t = c.look.tokens;
   final brand = c.brand;
   final logo = c.logo;
-  final palette = [t.accent, t.ink, t.secondary, _hue(t.accent, -110)];
+  final palette = [t.accent, t.ink, t.secondary, _deep(t.accent)];
   final centre = Offset(stage.width / 2, stage.height * (wide ? 0.4 : 0.36));
   final half = Offset(
     stage.width * (wide ? 0.36 : 0.56),

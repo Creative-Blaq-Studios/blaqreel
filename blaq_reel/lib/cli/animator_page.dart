@@ -410,39 +410,52 @@ function scrubbable(input, step = 1, label = null) {
 // ── Moving grounds ──────────────────────────────────────────────────
 // A ground is a pattern, a palette and a speed. These draw it exactly as
 // lib/src/ground.dart does; keep the two in step.
-const GROUND_NAMES = { drift: 'Drift', aurora: 'Aurora', breathe: 'Breathe', orbit: 'Orbit', sweep: 'Light sweep', bokeh: 'Bokeh', grid: 'Grid flow', mesh: 'Liquid mesh', ribbons: 'Ribbons', rays: 'Light rays' };
+const GROUND_NAMES = { drift: 'Drift', aurora: 'Aurora', breathe: 'Breathe', orbit: 'Orbit', sweep: 'Light sweep', bokeh: 'Bokeh', grid: 'Grid flow', mesh: 'Liquid mesh', silk: 'Silk', ribbons: 'Ribbons', rays: 'Light rays' };
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const rgbHex = (r) => '#' + r.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
 const grgba = (h, a) => { const [r, g, b] = hexRgb(h); return `rgba(${r},${g},${b},${a})`; };
-function hslHex(h, s, l) { s /= 100; l /= 100; const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l); const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return rgbHex([f(0) * 255, f(8) * 255, f(4) * 255]); }
-function hexHsl(h) { let [r, g, b] = hexRgb(h).map((v) => v / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let hh = 0, s = 0; const l = (mx + mn) / 2; if (mx !== mn) { const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); hh = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hh *= 60; } return [hh, s * 100, l * 100]; }
+// Colours mixed in OKLab, as the renderer mixes them (palette/derive.dart):
+// the middle of two colours stays a colour, not a grey.
+const srgbLin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+const linSrgb = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+function oklab(hex) { const [r, g, b] = hexRgb(hex).map((v) => srgbLin(v / 255)); const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), q = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b); return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * q, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * q, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * q]; }
+function labHex([L, A, B]) { const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3, m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3, q = (L - 0.0894841775 * A - 1.291485548 * B) ** 3; return rgbHex([4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * q, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * q, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * q].map((v) => linSrgb(Math.max(0, Math.min(1, v))) * 255)); }
+const labMix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const okMix = (a, b, t) => labHex(labMix(oklab(a), oklab(b), t));
 // The same random numbers as the renderer's, so a seed picks the same bokeh.
 function lcg(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
-// Palettes made from the brand.
+// The app's palettes, worked out in Dart from its theme (palette/derive.dart
+// groundPalettes, served with /api/brand): the same roles the renderer
+// paints with, one per mood. Nothing here turns a hue.
 function brandPalettes() {
+  if (BRAND.grounds) return BRAND.grounds;
   const { ink, accent, paper } = BRAND;
-  return {
-    'Butter light': { top: hexMix(paper, '#FFFFFF', 0.5), bottom: hexMix(paper, accent, 0.18), colours: [accent, hexMix(accent, '#FF8A65', 0.55), '#C9BCFF'], light: true },
-    'Butter field': { top: hexMix(accent, '#FFFFFF', 0.12), bottom: hexMix(accent, '#E0A800', 0.35), colours: ['#FFFFFF', '#FFF2C4', '#F5B83D'], light: true },
-    'Ink glow': { top: hexMix(ink, '#FFFFFF', 0.03), bottom: hexMix(ink, '#000000', 0.55), colours: [accent, '#FF8A3D', '#6C5BD4'], light: false },
-    'Night violet': { top: '#14121F', bottom: '#07060C', colours: ['#7B6CF6', accent, '#2E8BFF'], light: false },
-    'Studio white': { top: hexMix(paper, '#FFFFFF', 0.6), bottom: hexMix(paper, '#000000', 0.04), colours: ['#FFFFFF', accent, '#E9E4F7'], light: true },
-  };
+  return { Match: { top: okMix(paper, ink, 0.06), bottom: okMix(paper, ink, 0.12), colours: [okMix(accent, '#FFFFFF', 0.4), okMix(accent, paper, 0.5), okMix(accent, '#FFFFFF', 0.6)], light: true, mood: 'match' } };
 }
-// A palette in harmony with the brand's accent, from a random source.
+// Another of the app's palettes from a random source: one of its moods, its
+// glow and companions in another order. Every colour is still the app's.
 function harmonyPalette(r) {
-  const [h0, s0] = hexHsl(BRAND.accent);
-  const modes = ['tinted', 'warm', 'cool', 'complement', 'mono-dark', 'mono-light'];
-  const mode = modes[Math.floor(r() * modes.length)];
-  const jit = (v, d) => v + (r() * 2 - 1) * d;
-  const light = mode === 'mono-light' || mode === 'tinted' || (mode === 'warm' && r() > 0.4);
-  const hs = { tinted: [h0, h0 + 20, h0 - 25], warm: [h0 - 15, h0 - 35, h0 + 12], cool: [h0 + 160, h0 + 200, h0], complement: [h0 + 180, h0, h0 + 200], 'mono-dark': [h0, h0, h0 + 8], 'mono-light': [h0, h0 - 8, h0 + 8] }[mode].map((h) => jit(h, 10));
-  const colours = hs.map((h, i) => hslHex((h + 360) % 360, Math.max(30, Math.min(95, jit(s0, 15) - (mode.startsWith('mono') ? 20 * i : 0))), light ? jit(70, 8) : jit(58, 8)));
-  return { top: light ? hslHex(hs[0], 40, jit(95, 2)) : hslHex(hs[0], 25, jit(9, 2)), bottom: light ? hslHex(hs[1], 55, jit(86, 4)) : hslHex(hs[1], 30, jit(4, 2)), colours, light, mode };
+  const pals = Object.values(brandPalettes());
+  const p = JSON.parse(JSON.stringify(pals[Math.floor(r() * pals.length)]));
+  if (r() < 0.5) p.colours = [p.colours[0], p.colours[2], p.colours[1]];
+  if (r() < 0.3) p.colours = [p.colours[1], p.colours[0], p.colours[2]];
+  return { ...p, mode: p.mood || '' };
 }
 // The ground [beat] sits on as a moving one, if it has one: its own, else
 // (unless it chose a look of its own) the reel's.
 function groundOf(beat) { return beat.ground || (beat.look ? null : spec.ground) || null; }
+
+// The silk field at x, y and t: the shader's maths (and ground.dart's
+// fallback's), for the sketch.
+function silkAt(x, y, t) {
+  const fr = (v) => v - Math.floor(v);
+  const hash = (px, py) => { let a = fr(px * 0.1031), b = fr(py * 0.1031), c = fr(px * 0.1031); const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return fr((a + b) * c); };
+  const noise = (px, py) => { const ix = Math.floor(px), iy = Math.floor(py), fx = px - ix, fy = py - iy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy), l = (a, b, k) => a + (b - a) * k; return l(l(hash(ix, iy), hash(ix + 1, iy), ux), l(hash(ix, iy + 1), hash(ix + 1, iy + 1), ux), uy); };
+  const fbm = (px, py) => { let v = 0, a = 0.5; for (let i = 0; i < 4; i++) { v += a * noise(px, py); const nx = 1.6 * px - 1.2 * py, ny = 1.2 * px + 1.6 * py; px = nx; py = ny; a *= 0.5; } return v; };
+  const qx = fbm(x, y + t * 0.035), qy = fbm(x + 5.2 - t * 0.03, y + 1.3);
+  const rx = fbm(x + 2 * qx + 1.7 + t * 0.02, y + 2 * qy + 9.2 + t * 0.02), ry = fbm(x + 2 * qx + 8.3 - t * 0.025, y + 2 * qy + 2.8 - t * 0.025);
+  return [qx, fbm(x + 1.8 * rx, y + 1.8 * ry), ry];
+}
 
 function paintGroundIn(ctx, w, h, sec, g, opts = {}) {
   const p = g.palette, c = [0, 1, 2].map((i) => p.colours[i % p.colours.length]), light = !!p.light, big = Math.max(w, h), t = sec * (g.speed || 1);
@@ -459,25 +472,36 @@ function paintGroundIn(ctx, w, h, sec, g, opts = {}) {
     case 'breathe': { const k = 0.5 + 0.5 * Math.sin(t * 1.1); glow(w * 0.5, h * 0.42, big * (0.32 + 0.16 * k), c[0], (light ? 0.55 : 0.35) + 0.3 * k); glow(w * 0.15, h * 0.85, big * (0.3 + 0.08 * (1 - k)), c[2], light ? 0.45 : 0.3); break; }
     case 'orbit': [[0.42, 0.5, 0], [0.33, -0.7, 1.5], [0.25, 0.9, 3]].forEach(([r, sp, ph], i) => glow(w * 0.55 + Math.cos(t * sp + ph) * w * r * 1.1, h * 0.45 + Math.sin(t * sp + ph) * h * r * 0.7, big * 0.32, c[i], light ? 0.7 : 0.45)); break;
     case 'sweep': {
-      glow(w * 0.5, -h * 0.05, big * 0.6, light ? '#FFFFFF' : c[0], light ? 0.7 : 0.25);
+      glow(w * 0.5, -h * 0.05, big * 0.6, c[0], light ? 0.55 : 0.25);
       const u = ((t * 0.28) % 1.6) - 0.3; ctx.save(); ctx.translate(w * u, 0); ctx.rotate(-0.35);
-      const gr = ctx.createLinearGradient(-w * 0.18, 0, w * 0.18, 0); gr.addColorStop(0, grgba('#FFFFFF', 0)); gr.addColorStop(0.5, grgba(light ? '#FFFFFF' : c[0], light ? 0.55 : 0.22)); gr.addColorStop(1, grgba('#FFFFFF', 0));
+      const gr = ctx.createLinearGradient(-w * 0.18, 0, w * 0.18, 0); gr.addColorStop(0, grgba(c[0], 0)); gr.addColorStop(0.5, grgba(c[0], light ? 0.2 : 0.18)); gr.addColorStop(1, grgba(c[0], 0));
       ctx.fillStyle = gr; ctx.fillRect(-w * 0.18, -h, w * 0.36, h * 3); ctx.restore(); break; }
     case 'bokeh': {
       const r = lcg(g.seed ?? 7);
       for (let i = 0; i < 22; i++) { const z = r(), x = r(), sp = 0.02 + z * 0.06, y = ((r() - t * sp) % 1 + 1) % 1; ctx.save(); blur(2 + (1 - Math.abs(z - 0.5) * 2) * 8); ctx.beginPath(); ctx.arc(w * (x + 0.02 * Math.sin(t + i)), h * (y * 1.2 - 0.1), (6 + z * 30) * w / 360, 0, Math.PI * 2); ctx.fillStyle = grgba(c[i % 3], light ? 0.35 : 0.3 + z * 0.25); ctx.fill(); ctx.restore(); }
       break; }
     case 'grid': {
-      if (light) base(hexMix(p.top, '#000000', 0.88), hexMix(p.bottom, '#000000', 0.92));
-      const hz = h * 0.58, vx = w * 0.5; glow(vx, hz, big * 0.45, c[0], 0.35);
+      const ink = p.ink || (light ? '#000000' : '#FFFFFF');
+      const hz = h * 0.58, vx = w * 0.5; glow(vx, hz, big * 0.45, c[0], light ? 0.45 : 0.35);
       ctx.save(); ctx.lineWidth = Math.max(1, w / 360);
-      for (let i = 0; i < 14; i++) { const d = (i + (t * 0.6) % 1) / 14, y = hz + (h - hz) * d * d; ctx.strokeStyle = grgba(c[0], 0.55 * d); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
-      ctx.strokeStyle = grgba(c[0], 0.55 * 0.6); for (let i = -10; i <= 10; i++) { ctx.beginPath(); ctx.moveTo(vx, hz); ctx.lineTo(vx + i * w * 0.18, h); ctx.stroke(); }
+      for (let i = 0; i < 14; i++) { const d = (i + (t * 0.6) % 1) / 14, y = hz + (h - hz) * d * d; ctx.strokeStyle = grgba(ink, 0.06 * d); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+      ctx.strokeStyle = grgba(ink, 0.045); for (let i = -10; i <= 10; i++) { ctx.beginPath(); ctx.moveTo(vx, hz); ctx.lineTo(vx + i * w * 0.18, h); ctx.stroke(); }
       ctx.restore(); break; }
     case 'mesh': {
-      const cw = 18, ch = 32, pts = [[0.2, 0.2, c[0]], [0.85, 0.3, c[1]], [0.3, 0.85, c[2]], [0.8, 0.85, light ? p.top : p.bottom]].map(([x, y, col], i) => [x + 0.18 * Math.sin(t * 0.4 + i * 1.9), y + 0.14 * Math.cos(t * 0.33 + i * 1.3), hexRgb(col)]);
+      const sd = g.seed ?? 7, cw = 18, ch = 32, pts = [[0.2, 0.2, c[0]], [0.85, 0.3, c[1]], [0.3, 0.85, c[2]], [0.8, 0.85, light ? p.top : p.bottom]].map(([x, y, col], i) => [x + 0.18 * Math.sin(t * 0.4 + sd * 0.37 + i * 1.9), y + 0.14 * Math.cos(t * 0.33 + i * 1.3 + sd * 0.21), oklab(col)]);
       ctx.save(); blur(12); const cwid = w * 1.1 / cw, chgt = h * 1.1 / ch;
-      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { let sw = 0; const col = [0, 0, 0]; for (const [px, py, cc] of pts) { const d = Math.hypot(x / cw - px, (y / ch - py) * 1.6) + 0.02, k = 1 / (d * d * d); sw += k; cc.forEach((v, j) => (col[j] += v * k)); } ctx.fillStyle = `rgb(${col.map((v) => Math.round(v / sw)).join(',')})`; ctx.fillRect(-w * 0.05 + x * cwid, -h * 0.05 + y * chgt, cwid + 1, chgt + 1); }
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { let sw = 0; const col = [0, 0, 0]; for (const [px, py, cc] of pts) { const d = Math.hypot(x / cw - px, (y / ch - py) * 1.6) + 0.02, k = 1 / (d * d * d); sw += k; cc.forEach((v, j) => (col[j] += v * k)); } ctx.fillStyle = labHex(col.map((v) => v / sw)); ctx.fillRect(-w * 0.05 + x * cwid, -h * 0.05 + y * chgt, cwid + 1, chgt + 1); }
+      ctx.restore(); break; }
+    case 'silk': {
+      // A coarse sketch of the renderer's silk shader (shaders/silk.frag).
+      const sd = g.seed ?? 7, ox = ((sd * 0.1173) % 1) * 40, oy = ((sd * 0.2919) % 1) * 40, cw = 24, ch = 42;
+      const lab = [p.top, p.bottom, ...c].map(oklab), ss = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+      ctx.save(); blur(10); const cwid = w * 1.1 / cw, chgt = h * 1.1 / ch;
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+        const u = x / cw, v = y / ch, [q, f, r] = silkAt(u * 0.85 + ox, v * (h / w) * 0.85 + oy, t);
+        let col = labMix(lab[0], lab[1], v); col = labMix(col, lab[3], ss(0.35, 0.8, q) * 0.55); col = labMix(col, lab[2], ss(0.35, 0.85, f) * (light ? 0.85 : 0.75)); col = labMix(col, lab[4], ss(0.4, 0.9, r) * 0.4);
+        ctx.fillStyle = labHex(col); ctx.fillRect(-w * 0.05 + x * cwid, -h * 0.05 + y * chgt, cwid + 1, chgt + 1);
+      }
       ctx.restore(); break; }
     case 'ribbons':
       ctx.save(); blur(6);
@@ -485,7 +509,7 @@ function paintGroundIn(ctx, w, h, sec, g, opts = {}) {
       ctx.restore(); break;
     case 'rays':
       ctx.save(); blur(10); ctx.translate(w * 0.5, -h * 0.08);
-      for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.3 + 0.12 * Math.sin(t * 0.5 + i); ctx.save(); ctx.rotate(a); const gr = ctx.createLinearGradient(0, 0, 0, h * 1.2); gr.addColorStop(0, grgba(light ? '#FFFFFF' : c[i % 3], light ? 0.6 : 0.35)); gr.addColorStop(1, grgba(c[i % 3], 0)); ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(-w * 0.02, 0); ctx.lineTo(w * 0.02, 0); ctx.lineTo(w * 0.12, h * 1.3); ctx.lineTo(-w * 0.12, h * 1.3); ctx.closePath(); ctx.fill(); ctx.restore(); }
+      for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.3 + 0.12 * Math.sin(t * 0.5 + i); ctx.save(); ctx.rotate(a); const gr = ctx.createLinearGradient(0, 0, 0, h * 1.2); gr.addColorStop(0, grgba(c[i % 3], light ? 0.5 : 0.35)); gr.addColorStop(1, grgba(c[i % 3], 0)); ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(-w * 0.02, 0); ctx.lineTo(w * 0.02, 0); ctx.lineTo(w * 0.12, h * 1.3); ctx.lineTo(-w * 0.12, h * 1.3); ctx.closePath(); ctx.fill(); ctx.restore(); }
       ctx.restore(); break;
     default:
       [[0.25, 0.25, 0.62], [0.9, 0.5, 0.5], [0.3, 0.92, 0.55]].forEach(([x, y, r], i) => glow(w * (x + 0.12 * Math.sin(t * 0.31 + i * 2)), h * (y + 0.08 * Math.cos(t * 0.27 + i)), r * big, c[i], light ? 0.75 : 0.42));
@@ -505,13 +529,15 @@ function paintGroundIn(ctx, w, h, sec, g, opts = {}) {
 // (still, where the renderer lets them drift) and its vignette.
 function groundCss(look, w, h) {
   const { ink, accent, paper } = BRAND, W = '#FFFFFF', K = '#000000';
+  // The companions of the accent in the app's light palette (not fixed hues).
+  const lightRoles = ((BRAND.palette || {}).light || {}).match || {}, comp = lightRoles.companions || [okMix(accent, W, 0.4), okMix(accent, W, 0.6)];
   const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
   const glow = (c, a, x, y, r) => `radial-gradient(circle ${Math.round(r * Math.max(w, h))}px at ${(x + 1) * 50}% ${(y + 1) * 50}%, ${rgba(c, a)}, ${rgba(c, 0)})`;
   const vig = (v) => `radial-gradient(ellipse at center, rgba(0,0,0,0) 50%, rgba(0,0,0,${(v * 0.75).toFixed(2)}))`;
   const lin = (t, b) => `linear-gradient(180deg, ${t}, ${b})`;
   switch (look) {
-    case 'mesh': return [vig(0.06), glow(W, 0.7, 0.2, 0.1, 0.35), glow('#C9BCFF', 0.55, -0.35, 0.85, 0.55), glow(hexMix(accent, '#FF8A65', 0.55), 0.55, 0.85, 0.05, 0.5), glow(accent, 0.9, -0.75, -0.55, 0.62), lin(hexMix(paper, W, 0.5), hexMix(paper, accent, 0.18))].join(',');
-    case 'butter': return [vig(0.1), glow(W, 0.45, 0, -0.75, 0.55), lin(hexMix(accent, W, 0.12), hexMix(accent, '#E0A800', 0.35))].join(',');
+    case 'mesh': return [vig(0.06), glow(W, 0.7, 0.2, 0.1, 0.35), glow(comp[1], 0.7, -0.35, 0.85, 0.55), glow(comp[0], 0.8, 0.85, 0.05, 0.5), glow(accent, 0.9, -0.75, -0.55, 0.62), lin(okMix(lightRoles.base || paper, W, 0.5), okMix(lightRoles.base || paper, accent, 0.18))].join(',');
+    case 'butter': return [vig(0.1), glow(W, 0.45, 0, -0.75, 0.55), lin(okMix(accent, W, 0.12), okMix(accent, K, 0.12))].join(',');
     case 'studio': return [vig(0.14), glow(accent, 0.18, 0.6, 0.6, 0.45), glow(W, 0.9, 0, -0.7, 0.55), `linear-gradient(180deg, rgba(0,0,0,0) 62%, ${hexMix(paper, K, 0.09)} 62%)`, lin(hexMix(paper, W, 0.6), hexMix(paper, K, 0.04))].join(',');
     case 'grid': return [vig(0.5), glow(accent, 0.16, 0, 0.35, 0.55), lin(hexMix(ink, K, 0.45), hexMix(ink, K, 0.2))].join(',');
     case 'echo': return [vig(0.55), lin(hexMix(ink, W, 0.03), hexMix(ink, K, 0.55))].join(',');
@@ -1416,7 +1442,7 @@ function timelineEditor(beat, s, index, side, lead) {
       if (own) { beat.look = id; delete beat.ground; } else { spec.look = id; delete spec.ground; delete beat.ground; delete beat.look; }
     } else {
       const cur = groundOf(beat), pals = brandPalettes();
-      const g = { pattern: id, palette: cur ? cur.palette : pals[{ butter: 'Butter field', studio: 'Studio white', mesh: 'Butter light' }[look] || (LIGHT_LOOKS.includes(look) ? 'Butter light' : 'Ink glow')], speed: cur ? cur.speed : 1, seed: cur ? cur.seed : 7, grain: cur ? !!cur.grain : false, beat: cur ? cur.beat || null : null };
+      const g = { pattern: id, palette: cur ? cur.palette : (pals[{ butter: 'Bold', studio: 'Match', mesh: 'Lifted' }[look] || (LIGHT_LOOKS.includes(look) ? 'Match' : 'Deep')] || Object.values(pals)[0]), speed: cur ? cur.speed : 1, seed: cur ? cur.seed : 7, grain: cur ? !!cur.grain : false, beat: cur ? cur.beat || null : null };
       if (own) { beat.ground = g; delete beat.look; } else { spec.ground = g; delete beat.ground; }
     }
     save(); draw();

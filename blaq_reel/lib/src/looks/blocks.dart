@@ -4,6 +4,8 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+import 'package:material_color_utilities/material_color_utilities.dart'
+    show Hct;
 
 import '../backdrop.dart';
 import '../camera.dart';
@@ -11,13 +13,14 @@ import '../fonts.dart';
 import '../layer.dart';
 import '../motion.dart';
 import '../packs/brand.dart';
+import '../palette/derive.dart' show contrastRatio;
 import '../scene.dart';
 import '../time.dart';
 import '../words.dart';
 import 'look.dart';
 
-/// Colour Blocks: bold flat colour (the brand's accent, then two of its
-/// relations, one to a chapter), organic blobs that melt slowly from one
+/// Colour Blocks: bold flat colour (the brand's accent, then its two
+/// companions in the app's palette, one to a chapter), organic blobs that melt slowly from one
 /// shape to another, flat blocks the shape of a phone tipped behind the real
 /// one, a giant chapter number bleeding off the corner, and the line in
 /// Anton, a heavy condensed face the package bundles, in capitals. Made for
@@ -88,34 +91,29 @@ Look blocksLook(Brand brand, LookContext ctx) {
 bool _dark(Brand brand) => readableField(brand).fg == brand.paper;
 
 /// The three grounds Colour Blocks turns through, one to a chapter: the
-/// accent (as [readableField] has it), then two turns of its hue as light as
-/// the accent is (or as dark, with pale type). The type reads on every one.
+/// accent (as [readableField] has it), then its two companions in the app's
+/// palette (about 20° either side, never a far hue), at the accent's own
+/// chroma and moved in tone until the type holds 4.5:1 on them.
 List<Color> blocksPalette(Brand brand) {
   final (:field, :fg) = readableField(brand);
-  final h = HSLColor.fromColor(field);
   final dark = fg == brand.paper;
-  double contrast(Color a, Color b) {
-    final x = a.computeLuminance(), y = b.computeLuminance();
-    return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
-  }
-
-  // A turn of the hue, made lighter (or darker, under pale type) until the
-  // type holds 4.5:1 on it.
-  Color turn(double degrees) {
-    var l = dark ? 0.3 : 0.74;
-    Color at(double lightness) => HSLColor.fromAHSL(
-      1,
-      (h.hue + degrees) % 360,
-      h.saturation.clamp(0.55, 0.85),
-      lightness,
-    ).toColor();
-    while (contrast(fg, at(l)) < 4.6 && l > 0.05 && l < 0.95) {
-      l += dark ? -0.02 : 0.02;
+  final f = Hct.fromInt(field.toARGB32());
+  // A companion's hue at the field's chroma and tone, made lighter (or
+  // darker, under pale type) until the type holds 4.5:1 on it.
+  Color companion(Color c) {
+    final hue = Hct.fromInt(c.toARGB32()).hue;
+    var tone = f.tone;
+    Color at(double t) => Color(Hct.from(hue, f.chroma, t).toInt());
+    while (contrastRatio(fg.toARGB32(), at(tone).toARGB32()) < 4.6 &&
+        tone > 3 &&
+        tone < 97) {
+      tone += dark ? -1 : 1;
     }
-    return at(l);
+    return at(tone);
   }
 
-  return [field, turn(150), turn(-105)];
+  final companions = brand.palette.companions;
+  return [field, companion(companions[1]), companion(companions[0])];
 }
 
 /// A closed smooth blob of about radius [r] round [c], its outline moving

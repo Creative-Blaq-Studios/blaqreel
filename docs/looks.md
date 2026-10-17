@@ -7,6 +7,11 @@ chapter, line and format, or borrow one slot (the camera, the way words
 arrive) from another. How mixing works: [`narration.md`](narration.md#looks-and-mixing).
 How to add one: [`contributing-looks.md`](contributing-looks.md).
 
+**Colour comes from the app, never from the look.** A look supplies
+structure and motion: where the light sits, what the props are, how the
+camera moves. Its colours are roles of the app's `ReelPalette` (see
+[Colour](#colour) below), so every look fits every app.
+
 ```json
 { "look": "violet" }
 { "look": "clean", "chapters": { "payoff": { "look": "glass" } }, "end": { "look": "glow" } }
@@ -31,7 +36,7 @@ sits on, in every format it suits.
 
 | Look | Name | Suits | What it looks like |
 | --- | --- | --- | --- |
-| `clean` | Clean Studio | all four | A pale studio ground, the phone in an ink body, the camera closing in on each part as it is named. The default. |
+| `clean` | Clean Studio | all four | A pale ground in the app's own greys with a soft field of its accent and a companion, the phone in an ink body, the camera closing in on each part as it is named. The default. |
 | `glass` | Glass Layers | all four | The brand ink with the accent glowing, the line on frosted glass, the phone tilted in 3D, lifted parts floating sharp over a softened screen. |
 | `kinetic` | Kinetic Launch | wide, square | A light ground of slow colour, bold words with the key one marked in the accent, the phone turned to them. |
 | `glow` | Dark Glow | wide, vertical | Near black, the phone glowing at its edges in the accent, the camera gliding past at an angle. |
@@ -39,20 +44,20 @@ sits on, in every format it suits.
 | `steps` | Step Cards | wide, vertical | Big numbered steps beside the phone, the control named in bold: a card that changes as each step and control is said. |
 | `type` | Type-led | wide, vertical | Huge, heavy words carry the idea; the phone stands small to one side and comes forward as proof when a part is lifted. |
 | `bleed` | Full-bleed UI | vertical, portrait, wide | The screen fills the frame and cuts hard from one to the next; one big phrase over the foot on a dark scrim. |
-| `saas` | SaaS Motion | wide, square, vertical | An airy gradient, frosted panels in slight 3D, a pointer doing the work, words rising into place, one long glide of the camera. |
-| `violet` | Violet Glow | vertical, wide | Dark violet with a low glow, each line typed behind a caret, screens passing through a star, and a switch to white for the end card. |
-| `blocks` | Colour Blocks | vertical, portrait, wide | Bold flat colour, a new one each chapter, melting blobs, phone-shaped blocks and the line in heavy condensed capitals. |
+| `saas` | SaaS Motion | wide, square, vertical | An airy gradient of the accent's tint and companions, frosted panels in slight 3D, a pointer doing the work, words rising into place, one long glide of the camera. |
+| `violet` | Night Glow | vertical, wide | The app's palette taken deep, warmed by its accent's tint, with a low glow of the accent, each line typed behind a caret, screens passing through a star, and a switch to white for the end card. (Its id is still `violet`.) |
+| `blocks` | Colour Blocks | vertical, portrait, wide | Bold flat colour, the accent and then its two companions, a new one each chapter, melting blobs, phone-shaped blocks and the line in heavy condensed capitals. |
 | `wall` | Type Wall | vertical, square, wide | Walls of the line's key words in giant type, screens cutting, the camera pulling back on a grid of the app's phones at each chapter. |
 | `spot` | Spotlight Guide | wide, vertical | Everything dims but the phone, and a tooltip names each tap: a calm how-to. |
 | `tilt` | Brand Tilt | wide, vertical | The phone leaning in deep perspective on a flat field of the brand colour, its steps numbered beside it, a coin or a card sliding past. |
-| `pills` | Caption Pills | wide, vertical | Screens slide over a soft gradient; a coloured pill under the phone carries each line of the voice. |
-| `macro` | Macro Dark | wide, vertical, portrait | A close camera skims tilted panels in the dark with deep focus blur: one line of type, no cuts. |
+| `pills` | Caption Pills | wide, vertical | Screens slide over a soft wash of the accent's tint; a pill of the accent under the phone carries each line of the voice. |
+| `macro` | Macro Dark | wide, vertical, portrait | A close camera skims tilted panels in the app's greys at night with deep focus blur: one line of type, no cuts. |
 | `words` | Word Cards | wide, vertical | White, the phone leaning a little, bold words beside it, and a full-frame card naming each chapter. |
-| `shapes` | Shape System | wide, vertical, square | Dots, rings and tiles in the brand colours gather, split and bounce with the voice; the phone arrives only at the payoff. |
-| `neon` | Neon Tech | all four | Dark teal and navy: glowing rings and icons, dense dashboards lit from within, neon edges on the panels. |
-| `data` | Data Panels | all four | Dashboards float and stack on alternating dark and light grounds; lifted parts fly out as callouts by the words. |
-| `tunnel` | UI Tunnel | wide, vertical, portrait | One continuous camera flies down a corridor of screens to the next scene. |
-| `drawn` | Drawn World | wide, vertical, square | The real app in an illustrated country: a sun crossing the sky, hills, swaying plants and a signpost naming each chapter. No characters. |
+| `shapes` | Shape System | wide, vertical, square | Dots, rings and tiles in the app's colours (its accent, ink and a companion) gather, split and bounce with the voice; the phone arrives only at the payoff. |
+| `neon` | Neon Tech | all four | The app's greys at night: rings and icons glowing in the accent's light and a companion of it, dense dashboards lit from within, neon edges on the panels. |
+| `data` | Data Panels | all four | Dashboards float and stack on alternating dark and light grounds of the app's own greys; lifted parts fly out as callouts by the words. |
+| `tunnel` | UI Tunnel | wide, vertical, portrait | One continuous camera flies down a corridor of screens, lit in the accent and a companion, to the next scene. |
+| `drawn` | Drawn World | wide, vertical, square | The real app in an illustrated country drawn in tones of the accent's hue: a sun crossing the sky, hills, swaying plants and a signpost naming each chapter. No characters. |
 | `orbit` | Orbit Rings | all four | Cards fanned beside a dark phone, glowing rings orbiting it, a coin or two stamped with the app's mark. |
 | `hero` | Hero 3D | wide, vertical | The world between 3D hero clips: near black, a wash of the accent, a dark glossy phone, a thin ring orbiting behind it. |
 
@@ -106,13 +111,13 @@ takes one from another look.
   screen cropped to a wide frame shows only a band of it.
 - **Shape System** holds the phone back until the payoff (the last chapter
   when there are two or more); actions on the held-back phone are left out.
-- **Violet Glow** ends on white; **Data Panels** turns its ground from dark
+- **Night Glow** ends on white; **Data Panels** turns its ground from dark
   to light at each chapter, its line on a block of the accent.
 - **Macro Dark** and **UI Tunnel** never cut: the camera flies from screen
   to screen. `"borrow": {"transition": "tunnel"}` flies any look; a `go`
   with `"via": "fly"` flies once.
-- **Neon Tech** keeps its own aqua and electric blue whatever the brand's
-  accent; the accent is the second light.
+- **Neon Tech** lights its rings in the palette's glow and a companion of
+  the accent, bright; the accent itself marks the dashboards.
 - **Colour Blocks** sets the line in Anton, which BlaqReel bundles (SIL OFL
   1.1). The other looks use the brand's own faces.
 - **Hero 3D** is for reels that play 3D hero clips, so the stretches between
@@ -120,3 +125,40 @@ takes one from another look.
 - Looks that draw a lot cost more to render: against Clean Studio, Macro
   Dark and UI Tunnel take about 2.8 times as long a frame, Orbit Rings 2,
   Neon Tech 1.7.
+
+## Colour
+
+Every look paints with a `ReelPalette`: colour **roles** worked out from the
+app's theme, never hues of the look's own. Black and white appear only as
+shadows and highlights.
+
+| Role | What it is | Khumio, light | Khumio, on a dark ground |
+| --- | --- | --- | --- |
+| `base`, `baseDeep` | the ground's gradient: the page's own neutral (its hue and low chroma), a few tones under the page | `#EBEBED`, `#DDDDDF` | `#0F1113`, `#040607` |
+| `surface` | plates and panels | `#FFFFFF` (the card) | `#202224` |
+| `tint` | the accent's hue at low chroma, a wash | `#FFEFD0` | `#3D2E04` |
+| `glow` | the accent at a soft tone, drawn at 40–60% (15–25% on dark) | `#FFDF94` | `#E7C266` |
+| `companions` | two colours about 20° either side of the accent, harmonised to it | `#FFE4C8`, `#EFEBA2` | dim, at tone 26 |
+| `accent`, `onAccent` | the accent, sparingly, and what reads on it | `#FFD97A`, `#17181A` | the same |
+| `ink`, `inkSoft` | words on the ground | `#17181A`, the app's quiet text | `#EEEEF0`, `#B0B0B2` |
+
+Where the palette comes from, first found first:
+
+1. **The kit**: `ReelKit(palette: ReelPalette.fromTokens(page:, card:, ink:,
+   inkSoft:, accent:, onAccent:))` with the app's real tokens, or
+   `ReelPalette.fromTheme(theme)` from a Flutter `ThemeData`.
+2. **reel.yaml**: `ink`, `accent` and `paper` (and, if named, the screens'
+   `page`, `card`, `inkSoft` and `onAccent`).
+3. `ReelPalette.fromSeed(accent)`: Material's tonal-spot scheme, the last
+   fallback.
+
+A light look on a light-themed app takes `palette.light` (the screens' own
+side); a dark look takes `palette.dark`, the same greys taken to night.
+Moods (`match`, `lifted`, `deep`, `bold`) give a spec's own ground; see
+[`narration.md`](narration.md#the-reels-ground). Colours mix in OKLab, so a
+fade between two colours never passes through grey.
+
+`test/grounds_test.dart` guards this: it draws every look's ground and the
+props behind its phone for three apps (butter, teal, red) and fails if any
+coloured pixel strays more than 35° from the accent or its companions, or
+if a ground sits within 3 tones of the screens' page.

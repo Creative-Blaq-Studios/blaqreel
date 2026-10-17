@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import '../backdrop.dart';
 import '../camera.dart';
 import '../packs/brand.dart';
+import '../palette.dart';
 import '../scene.dart';
 import '../time.dart';
 import 'art.dart';
@@ -25,12 +26,13 @@ Look dataLook(Brand brand, LookContext ctx) {
   const white = Color(0xFFFFFFFF);
   final tall = ctx.tall;
   final onAccent = _readable(brand.accent, brand);
+  final grounds = _grounds(brand);
   final look = Look(
     info: lookInfo('data')!,
     tokens: LookTokens(
       ground: Backdrop(
-        top: _darkTop,
-        bottom: _darkBottom,
+        top: grounds.dark[0],
+        bottom: grounds.dark[1],
         vignette: 0.3,
         light: false,
       ),
@@ -41,8 +43,8 @@ Look dataLook(Brand brand, LookContext ctx) {
       // light one.
       plate: brand.accent,
       plateRadius: 0.22,
-      typeBox: _darkTop,
-      typeInk: const Color(0xFFF1F4FA),
+      typeBox: grounds.dark[0],
+      typeInk: brand.palette.dark.ink,
       marker: onAccent.withValues(alpha: 0.2),
       onAccent: onAccent,
     ),
@@ -54,7 +56,7 @@ Look dataLook(Brand brand, LookContext ctx) {
       label: false,
     ),
     device: LookDevice(
-      body: const Color(0xFF0D111F),
+      body: _neutral(brand, 7),
       shadow: 0.9,
       tilt: 8,
       turn: -17,
@@ -82,8 +84,19 @@ Look dataLook(Brand brand, LookContext ctx) {
   return ground == null ? look : look.onGround(ground, brand);
 }
 
-const _darkTop = Color(0xFF111629), _darkBottom = Color(0xFF080B17);
-const _lightTop = Color(0xFFF2F5FA), _lightBottom = Color(0xFFDCE2EE);
+/// The two grounds the look turns between, in the app's own neutrals: its
+/// palette on a dark ground and on a light one, each top and foot.
+({List<Color> dark, List<Color> light}) _grounds(Brand brand) {
+  final d = brand.palette.dark, l = brand.palette.light;
+  return (
+    dark: [ReelPalette.mix(d.base, d.surface, 0.3), d.baseDeep],
+    light: [l.base, l.baseDeep],
+  );
+}
+
+/// A tone of the app's neutrals, 0 black to 100 white.
+Color _neutral(Brand brand, double tone) =>
+    ReelPalette.atTone(brand.palette.light.base, tone);
 
 /// The brand's ink or paper, whichever reads better on [bg]; plain black or
 /// white where neither reaches 4.5:1.
@@ -118,6 +131,7 @@ void _behind(Canvas canvas, Size stage, LookFrame f, bool tall, Brand brand) {
   if (k <= 0) return;
   final (from, to, p) = _flip(f);
   final all = Offset.zero & stage;
+  final grounds = _grounds(brand);
   canvas.saveLayer(all, Paint()..color = Color.fromRGBO(0, 0, 0, k));
   void ground(double light) => canvas.drawRect(
     all,
@@ -125,9 +139,7 @@ void _behind(Canvas canvas, Size stage, LookFrame f, bool tall, Brand brand) {
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: light > 0.5
-            ? const [_lightTop, _lightBottom]
-            : const [_darkTop, _darkBottom],
+        colors: light > 0.5 ? grounds.light : grounds.dark,
       ).createShader(all),
   );
   ground(from);
@@ -173,7 +185,7 @@ void _behind(Canvas canvas, Size stage, LookFrame f, bool tall, Brand brand) {
     );
     canvas.save();
     canvas.transform(m.storage);
-    _window(canvas, size, i, light, brand.accent, f.t);
+    _window(canvas, size, i, light, brand, f.t);
     canvas.restore();
   }
   canvas.restore();
@@ -187,18 +199,20 @@ void _window(
   Size size,
   int seed,
   double light,
-  Color accent,
+  Brand brand,
   double t,
 ) {
+  final accent = brand.accent;
   final w = size.width, h = size.height;
   // On a light ground the panel is dark, and the other way about.
   final dark = light > 0.5;
   Color tone(Color onLight, Color onDark) =>
       mixed(onLight, onDark, smooth((light - 0.2) / 0.6));
-  final panel = tone(const Color(0xFFFAFBFE), const Color(0xFF171C31));
-  final tile = tone(const Color(0xFFEFF2F8), const Color(0xFF212844));
-  final line = tone(const Color(0xFFCBD2E0), const Color(0xFF3A4468));
-  final strong = tone(const Color(0xFF29314A), const Color(0xFFDDE3F2));
+  Color grey(double t) => _neutral(brand, t);
+  final panel = tone(grey(99), grey(12));
+  final tile = tone(grey(95), grey(17));
+  final line = tone(grey(83), grey(28));
+  final strong = tone(grey(22), grey(90));
   final shell = RRect.fromRectAndRadius(
     Offset.zero & size,
     Radius.circular(h * 0.035),
@@ -423,7 +437,7 @@ Scene dataEndCard(LookEndCard c) {
             Paint()..color = Color.fromRGBO(0, 0, 0, 0.5 * k),
           );
           // Dark panels, so a light logo reads across them.
-          _window(canvas, size, i, 1, c.brand.accent, s);
+          _window(canvas, size, i, 1, c.brand, s);
           canvas.restore();
           canvas.restore();
         }

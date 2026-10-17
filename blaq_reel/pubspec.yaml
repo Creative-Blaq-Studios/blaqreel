@@ -22,7 +22,19 @@ dependencies:
   flutter_test:
     sdk: flutter
   yaml: ^3.1.2
+  # Pure Dart, and already in every Flutter app's graph (the SDK pins it):
+  # HCT colour maths for a reel's grounds (lib/src/palette/).
+  material_color_utilities: ">=0.11.1 <1.0.0"
   args: ^2.4.2
 
 dev_dependencies:
   flutter_lints: ^6.0.0
+
+# The moving grounds' shaders (silk, mesh, grain). An app's `flutter test`
+# bundles them as `packages/blaq_reel/lib/src/shaders/…`; when they cannot
+# be loaded, every ground has a CPU fallback.
+flutter:
+  shaders:
+    - lib/src/shaders/silk.frag
+    - lib/src/shaders/mesh.frag
+    - lib/src/shaders/grain.frag

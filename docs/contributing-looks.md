@@ -10,6 +10,13 @@ How the narrated looks are built, and how to add one. The spec keys are in
   holding `tokens` (colours and ground), `type`, `device`, `camera`,
   `moves`, `props` and `end`. `narrated.dart` reads those fields and nothing
   else about a look. **No `if (look.id == …)` anywhere.**
+- **A look supplies structure and motion; the app supplies colour.** Every
+  colour comes from `brand.palette` (a `ReelPalette`: `base`, `baseDeep`,
+  `surface`, `tint`, `glow`, `companions`, `accent`, `onAccent`, `ink`,
+  `inkSoft`), on its light side (`brand.palette.light`) or its dark side
+  (`brand.palette.dark`). **No hex of a hue in a look**: black and white
+  only, for shadows and highlights. Mix with `ReelPalette.mix` (OKLab), and
+  take a tone of a role with `ReelPalette.atTone`.
 - Each look is **one file** in `lib/src/looks/` exporting a builder,
   `Look fooLook(Brand brand, LookContext ctx)`.
 - The **catalogue** (`lib/src/looks/catalogue.dart`, pure Dart, no Flutter)
@@ -52,25 +59,27 @@ import 'package:flutter/widgets.dart';
 
 import '../backdrop.dart';
 import '../packs/brand.dart';
+import '../palette.dart';
 import 'look.dart';
 
-/// Mint Desk: a cool mint ground, a white phone tilted a little, the line on
-/// a white plate.
+/// Mint Desk: the app's pale ground washed with its accent's tint, a white
+/// phone tilted a little, the line on a white plate.
 Look mintLook(Brand brand, LookContext ctx) {
   const white = Color(0xFFFFFFFF);
-  Color mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
+  final p = brand.palette.light; // the app's colours on a light ground
   return Look(
     info: lookInfo('mint')!,
     tokens: LookTokens(
       ground: Backdrop(
-        top: const Color(0xFFE6F7EF),
-        bottom: const Color(0xFFCDEEDD),
+        top: ReelPalette.mix(p.base, p.tint, 0.5),
+        bottom: p.baseDeep,
         vignette: 0.06,
         light: true, // always say: the type and the logo follow it
+        glows: [Glow(p.glow.withValues(alpha: p.glowAlpha))],
       ),
-      ink: brand.ink,
+      ink: p.ink,
       accent: brand.accent,
-      secondary: mix(brand.accent, white, 0.5),
+      secondary: p.companions[0],
       plate: white.withValues(alpha: 0.95),
       typeBox: brand.ink,
       typeInk: white,
@@ -101,10 +110,11 @@ Its catalogue entry:
 LookInfo(
   id: 'mint',
   name: 'Mint Desk',
-  about: 'A cool mint ground, a white phone tilted a little, the line on a '
-      'white plate.',
+  about: "The app's pale ground washed with its accent's tint, a white "
+      'phone tilted a little, the line on a white plate.',
   suits: ['wide', 'vertical'],
-  preview: LookPreview(ground: '#DDF3E8', ink: '#17181A', accent: '#FFD97A'),
+  // The studio's thumbnail, in a sample app's colours (butter on grey).
+  preview: LookPreview(ground: '#F3EEE2', ink: '#17181A', accent: '#FFD97A'),
   moves: LookMoves(captions: CaptionMove.plate),
 ),
 ```
@@ -122,7 +132,11 @@ And its registry line, `'mint': mintLook,`, plus an export in
    `plateRadius` make a frosted, rounded plate. `typeBox` and `typeInk`
    colour pills and tips. `endTokens` gives the end card other colours (the
    ground hands over to them). `inkOn(bg, brand)` and `readableField(brand)`
-   find an ink, or a nudged accent field, that reads.
+   find an ink, or a nudged accent field, that reads. Every colour is a
+   palette role (above); `test/grounds_test.dart` draws your ground and the
+   props behind the phone for a butter, a teal and a red app and fails on a
+   coloured pixel more than 35° from the accent or its companions, or a
+   ground within 3 tones of the screens' page.
 2. **Type.** Faces default to the brand's (`display`, `text`). `size` is per
    format against Clean Studio's; `upper` sets the line in capitals;
    `label: false` hides the step label. `place` (a `LookPlace`: `align`,

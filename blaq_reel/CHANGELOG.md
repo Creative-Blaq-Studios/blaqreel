@@ -37,6 +37,28 @@
   BlaqReel's eases with what each is for, the overshoot budget, durations
   by distance, choreography, the camera, transitions, rhythm, speed limits,
   bans and self-checks.
+- **Theme-aware grounds.** `ReelPalette` works out every ground's colours
+  from the app's own theme: `base`/`baseDeep` (the page's neutral a few
+  tones off the page), `surface`, `tint`, `glow`, two `companions` about
+  20° either side of the accent (HCT, harmonised to it), `accent`,
+  `onAccent`, `ink`, `inkSoft`. From the app's tokens
+  (`ReelPalette.fromTokens`), a `ThemeData` (`fromTheme`) or the accent
+  alone (`fromSeed`); `ReelKit.palette` passes it, else reel.yaml's brand
+  colours make one (with optional `page`, `card`, `inkSoft`, `onAccent`).
+  Moods: `match`, `lifted`, `deep`, `bold`. The maths is pure Dart
+  (`package:blaq_reel/palette.dart`), so the studio uses the same.
+- **`silk` and `mesh` as shaders.** Two moving grounds drawn by fragment
+  shaders: `silk` (slow domain-warped folds) and a four-point `mesh`
+  gradient, colours mixed in OKLab, each a pure function of time and seed,
+  with a CPU fallback. A spec's ground can name a preset and a mood with
+  no hexes: `{"preset": "silk", "mood": "match"}`.
+- **Grain in the frame.** A still dither against banding and the ground's
+  film grain are drawn from a hash of each pixel and the moment, so a still
+  matches its frame in the video (the encoder adds noise only when the
+  shader cannot load).
+- `test/grounds_test.dart`: every look's ground, for a butter, a teal and
+  a red app, must keep its coloured pixels within 35° of the accent or its
+  companions, and sit at least 3 tones off the screens' page.
 
 ### Changed
 
@@ -55,6 +77,27 @@
 - The hero phone has a small round camera hole instead of an island: a
   generic phone.
 - A localised host keeps the app's cues.
+- **Every look takes its colours from the app's palette.** Looks with hues
+  of their own now use palette roles, keeping their structure: SaaS Motion
+  (the accent's tint and companions, not sky, lilac and peach), Violet Glow,
+  renamed **Night Glow** (id still `violet`: the app's palette taken deep),
+  Colour Blocks (the accent's companions, not HSL turns of 150° and 105°),
+  Macro Dark, Neon Tech (its neon in the accent's glow and a companion, not
+  aqua and blue), Data Panels (the app's greys, not navy), UI Tunnel (not
+  indigo and violet), Clean Studio and Caption Pills (a companion, not
+  lilac or blush), Shape System, Drawn World (the sun, flowers and wood
+  from the palette), Type-led, and the coins of Orbit Rings and Brand Tilt.
+  Glass Layers' `mesh` and `butter` grounds lose their fixed coral, lilac
+  and gold. **Clean Studio's frames change**: its lilac corner was what read
+  as foreign, so `test/goldens/clean-*.png` were regenerated on purpose.
+- `sweep` and `rays` light the ground in its glow, never white; `grid`
+  draws its floor in the ink at 4–6% and keeps a light ground light.
+- Colours are mixed in OKLab where a ground blends them (the mesh, silk,
+  palette roles), so midpoints stay colours instead of greys.
+- The studio's ground editor offers the app's palettes in each mood (from
+  the same Dart derivation, served with `/api/brand`, or the kit's own
+  theme once the catalogue has run): no fixed lilac, coral, violet or blue,
+  and Generate no longer turns hues at random. It sketches `silk` too.
 
 ## 0.6.0 — 2026-10-17
 

@@ -5,9 +5,10 @@ import 'package:flutter/widgets.dart';
 
 import '../backdrop.dart';
 import '../packs/brand.dart';
+import '../palette.dart';
 import 'look.dart';
 
-/// Caption Pills: screens slide over a soft gradient of the accent, the
+/// Caption Pills: screens slide over a soft gradient of the accent's tint, the
 /// phone a little smaller and centred, and each line of the voice rides on
 /// a rounded pill in the accent under it, its words lighting as they are
 /// said, a new pill for every line. From Todoist's feature films.
@@ -15,16 +16,17 @@ Look pillsLook(Brand brand, LookContext ctx) {
   const white = Color(0xFFFFFFFF);
   Color mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
   final tall = ctx.tall;
-  // A blush for the far corner: it sits well beside any accent.
-  const blush = Color(0xFFFFC7D4);
+  // The far corner in a companion of the accent, from the app's palette.
+  final p = brand.palette.light;
+  final blush = p.companions[0];
   return Look(
     info: lookInfo('pills')!,
     tokens: LookTokens(
-      // A near-white tint of the accent, with the accent and a blush
-      // glowing at two corners: no grey where the colours meet.
+      // A wash of the accent's tint, with the accent and a companion of
+      // it glowing at two corners: mixed in OKLab, no grey where they meet.
       ground: Backdrop(
-        top: mix(brand.accent, white, 0.86),
-        bottom: mix(brand.accent, white, 0.9),
+        top: p.tint,
+        bottom: ReelPalette.mix(p.base, p.tint, 0.5),
         vignette: 0.03,
         light: true,
         glows: [

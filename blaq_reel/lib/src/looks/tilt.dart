@@ -10,6 +10,7 @@ import '../camera.dart';
 import '../layer.dart';
 import '../motion.dart';
 import '../packs/brand.dart';
+import '../palette.dart';
 import '../scene.dart';
 import '../time.dart';
 import '../words.dart';
@@ -295,7 +296,9 @@ void _coin(Canvas canvas, Size stage, LookTokens tk, double u, double a) {
   final y = stage.height * 0.8 - math.sin(u * math.pi) * stage.height * 0.06;
   final spin = math.cos(u * math.pi * 5);
   final fade = math.min(1.0, math.min(u * 8, (1 - u) * 8)) * a;
-  const gold = Color(0xFFFFD36B), deep = Color(0xFFE5A92B);
+  // A coin of the accent: lighter on its face, deeper at its rim.
+  final gold = ReelPalette.atTone(tk.accent, 88);
+  final deep = ReelPalette.atTone(tk.accent, 62);
   canvas
     ..save()
     ..translate(x, y)
@@ -358,7 +361,7 @@ void _card(Canvas canvas, Size stage, LookTokens tk, double u, double a) {
       Rect.fromLTWH(-w * 0.38, h * 0.0, w * 0.2, h * 0.17),
       Radius.circular(h * 0.04),
     ),
-    Paint()..color = const Color(0xFFE5A92B).withValues(alpha: fade),
+    Paint()..color = ReelPalette.atTone(tk.accent, 62).withValues(alpha: fade),
   );
   canvas.restore();
 }
