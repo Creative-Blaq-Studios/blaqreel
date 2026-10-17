@@ -1,0 +1,174 @@
+# Motion in a BlaqReel reel
+
+Read this before you write a spec's moves, a narrated script's actions or a
+Dart reel's `Track`s. It says how a BlaqReel reel moves, with defaults you
+can use as they are. `reference.md` has the keys; this file has the taste.
+
+Times are seconds on the video's clock. Distances are the app's logical
+pixels (a phone screen is about 393 wide). Eases are BlaqReel's own:
+`Ease.out`, `arrive`, `inOut`, `leave`, `linear`, `drift`, `pop`.
+
+## 1. The thesis
+
+The app's real interface is the hero. Every move exists to show what the
+app does: a part rises because it matters, the camera closes in because the
+voice is talking about that part, a screen arrives because a press led to
+it. If a move explains nothing, cut it. Pure product: only the app's
+screens, its device, type, shapes and light move. No people, hands,
+presenters or characters; a fingertip ripple or a cursor is the most a tap
+gets.
+
+## 2. Three laws
+
+1. **One hero motion at a time, at most two supporting.** While a part
+   lifts, the camera may ease and the ground may drift; nothing else
+   starts. A second hero waits until the first has landed.
+2. **The camera looks at what the voice talks about.** When a line names a
+   part, an action on those words focuses, lifts or taps that part. The
+   check flags a line that names a part and looks at nothing (`unseen`).
+3. **The app does what the line says.** A screen starts as the app does.
+   Spoken input is a `hear`, typed input a `type`, a press a `tap` with
+   `"press": true` where the button really works. Never stage a screen in
+   the state a line is about to describe: the viewer must see it happen.
+
+## 3. Eases
+
+A reel uses about three eases: one for arrivals, one for the camera, one
+for exits. Pick them once and keep them.
+
+| Ease | Curve | Use for | Not for |
+| --- | --- | --- | --- |
+| `out` | fast away, long settle (0.16, 1, 0.3, 1) | parts and cards arriving, a lift rising, a chip appearing | anything leaving; camera moves (it lurches) |
+| `arrive` | under way at once, slow to land | the camera settling on a part, a phone landing in frame, the opening tilt | quick UI changes; exits |
+| `inOut` | slow in, slow out (cubic) | camera moves between two rests, a part travelling across the screen, fades | arrivals from off frame; drift |
+| `leave` | gathers speed and goes (0.7, 0, 0.84, 0) | exits into a cut, a part clearing the frame | anything that stays on screen; fading out to a hold |
+| `linear` | constant | grounds, slow drifts, clocks, scrolling type walls | anything that starts or stops in view |
+| `drift` | gentle, slows to a stop | a hold's slow push, a ground settling | moves that must land on a word |
+| `pop` | past the mark and back | a true landing: a badge, a tick, a pill | text, opacity, colour, the camera, anything large |
+
+An exit takes about 70% of its entrance: a part that rose in 0.5 s leaves
+in 0.35 s. Fades sit on `inOut`, 0.15 to 0.25 s; never fade out on `out`.
+
+## 4. Overshoot
+
+- **Motion may overshoot; opacity and colour never do.** Position, scale
+  and rotation can pass the mark on `pop`; a fade or a colour change lands
+  exactly.
+- **Two visible landings a reel, at most,** each under about 7% past the
+  mark. Save them for the moment the brief wants remembered.
+- Nothing bounces. A part settles once and stays.
+- Never overshoot into a neighbour: a part popping into a list stops short
+  of the row beside it.
+
+## 5. Durations by distance
+
+Longer travel takes longer, but less than in proportion.
+
+- **UI moves:** start at 0.35 s and add about 0.13 s for every 100 px
+  travelled. A chip appearing in place: 0.25 to 0.35 s. A card rising 200
+  px: about 0.6 s. A part crossing the screen: about 0.8 s.
+- **Camera moves:** 0.6 to 2.4 s. A focus into a row: 0.6 to 0.8 s. A
+  slow push over a whole line: up to the line's length.
+- The longest move in a reel is at least three times the shortest, so the
+  rhythm has contrast.
+- **Chain, don't stall.** The next move starts about 0.3 s before the last
+  one rests. Easing to a stop and starting again reads as a hiccup.
+
+## 6. Choreography
+
+- **Lead with the hero.** It moves first; supporting parts follow.
+- **Stagger by importance,** not by layout: 0.07 to 0.1 s between items,
+  a whole group in under 0.5 s. A grid goes by column, then row.
+- **Ripple from the cause.** After a tap, what changes starts nearest the
+  finger and spreads outward.
+- **One origin.** Parts in a beat rise from one place and in one
+  direction.
+- **No more than a third of the frame moves at once.** The rest holds
+  still, so the eye knows where to look.
+- **Figures count during the action,** not after it (`count` on the words
+  that say the number).
+- **Typing keeps a human cadence:** keys 60 to 120 ms apart, a little
+  uneven, a pause at a space.
+
+## 7. The camera
+
+- **Frame by anchor and zoom:** "this part, here in the frame, this big".
+  In a narrated reel that is a `focus` or `lift` on a **named part**, never
+  a hand-measured box: the part's own rectangle centres the camera and fits
+  the ring, and it follows the app's layout. A box is only for a place the
+  map cannot name.
+- **One named move a shot:** a push in, a pull back, a pan along a list, a
+  tilt or turn of the phone (under 15°), a rack of focus. Not two at once.
+- **Holds stay alive.** On a long hold, a slow push of 2 to 3% a second on
+  `drift`; never a wobble.
+- Zoom changes read evenly when they are spread in scale, not in steps:
+  ×1 to ×1.55 feels like the same speed as ×1.55 to ×2.4.
+- The camera never passes through the phone or a lifted part.
+- With a lens (Macro and others) the sharp zone stays on the part being
+  talked about.
+
+## 8. Transitions between screens
+
+- **Two or three kinds a reel, repeated.** Pick from `push`, `morph`,
+  `zoomThrough`, `cut` and `fly`, and keep to them; a new kind on every
+  screen reads as a demo of transitions.
+- **One direction for the reel.** If screens push left, they keep pushing
+  left; a change of direction means something (going back, a result).
+- **Match across the cut:** the screen leaving and the one arriving share
+  the axis, the direction and the speed.
+- A tap that leads to a screen lands first; the screen follows 0.34 s
+  later (`go` on the tap's anchor does this). No crossfade by default.
+
+## 9. Rhythm
+
+- **Actions land on their words.** An action fires 0.08 s before its
+  anchor's first word; a `hear` feeds each word about 0.45 s after it is
+  said, the way a phone writes it. Bracket the words the action belongs to,
+  not the line around them.
+- **A beat before the payoff.** Give the result 0.3 to 0.75 s of stillness
+  before it lands (a `hold` on the line before, or a pause in the voice).
+- **On music,** let screen changes take the beats (`beatSync`, `"beats":
+  true`); the picture lands with the beat, never ahead of it.
+- Every line has one moment that moves; a line where nothing changes is a
+  line the voice must carry alone, so keep it short.
+
+## 10. Speed limits
+
+- **Grounds move slower than the interface:** a full cycle of a moving
+  ground takes 12 to 30 s. A ground that keeps up with the UI competes with
+  it.
+- Depth by speed: what is near moves fastest, the ground slowest (about a
+  fifth of the foreground's speed).
+- A part moving more than about 12 px a frame needs motion blur
+  (`motionBlur`) or a longer move.
+- The end card holds at least 1.5 s; a loop's last frame matches its
+  first.
+
+## 11. Bans
+
+- Lens flares, glows used as decoration, particle bursts.
+- Camera shake, RGB split, glitch frames.
+- Bouncy or elastic UI; idle floating or wobbling while nothing happens.
+- Focus rings drawn as hand-measured rectangles over a part the app names:
+  name the part.
+- A screen staged in its end state while the voice describes it being made.
+- Uniform speed for everything; crossfades as the default transition.
+- People, faces, hands, presenters or characters, anywhere.
+
+## 12. Check it yourself
+
+- **The pause test.** Stop anywhere: either one thing is clearly on its way
+  somewhere, or the frame is a deliberate, composed hold. Two things
+  fighting, or nothing with no reason, fails.
+- **Look at stills, not just the plan.** `dart run blaq_reel stills <reel>
+  -f wide --at …` at every action's word: is the ring round the part and
+  only the part, is the typed or heard text where the app shows it, has the
+  app made what the line says by the time it says it?
+- **Bounds.** With the studio's Sketch preview, select each action and look
+  at its outline over the phone: a box over a listed part should have
+  become the part.
+- **Count.** Eases used (about three), landings with overshoot (two at
+  most), transition kinds (two or three).
+- **Read the check.** A draft (`dart run blaq_reel draft`, or **Draft the
+  script** in the studio) lists `part`, `unseen` and `cue` problems on
+  their lines; put each right.

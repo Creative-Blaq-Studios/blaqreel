@@ -10,7 +10,7 @@ const maxDraftHooks = 5;
 String hooksPrompt(int count) => count < 1
     ? ''
     : '''
-Hooks to test. Also write $count alternative openings, in "hooks": each replaces the first line, so each is one line on the same screen as the first (a "screen" of its own only if it shows something else), at most $maxHookWords words, ending where the first line's next line can follow. Make them different in kind, not in wording: a question the viewer asks themselves, the result first, the problem plainly said. Like the first line, a hook may carry a "focus" or "lift" on its words but no tap. Write them as lines: {"screen": "…", "say": "…", "do": {…}}.
+Hooks to test. Also write $count alternative openings, in "hooks": each replaces the first line, so each is one line on the same screen as the first (a "screen" of its own only if it shows something else), at most $maxHookWords words, ending where the first line's next line can follow. Make them different in kind, not in wording: a question the viewer asks themselves, the result first, the problem plainly said. Like the first line, a hook may carry a "focus" or "lift" on its words, on a named part, but no tap. Write them as lines: {"screen": "…", "say": "…", "do": {…}}.
 
 ''';
 

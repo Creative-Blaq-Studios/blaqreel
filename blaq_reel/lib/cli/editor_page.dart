@@ -224,6 +224,10 @@ mark { background: rgba(255,107,0,.18); color: var(--text); border-bottom: 1px s
 .typed { position: absolute; background: var(--k-ink); color: #fff; font: 600 calc(var(--pw) * .041)/1.28 var(--k-text); display: none; overflow: hidden; padding: .3em .5em; border-radius: calc(var(--pw) * .02); }
 .typed i { display: inline-block; width: .08em; height: 1em; background: var(--k-hl); vertical-align: -.12em; margin-left: .06em; animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
+.heard { position: absolute; left: 6%; right: 6%; bottom: 13%; display: none; padding: .45em .6em; border-radius: calc(var(--pw) * .03); border: 1.5px dashed var(--accent); background: rgba(12,12,14,.82); color: #fff; font: 600 calc(var(--pw) * .038)/1.3 var(--k-text); pointer-events: none; z-index: 2; }
+.heard b { display: block; font: 700 calc(var(--pw) * .026)/1.2 var(--mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: .2em; }
+.heard i { display: inline-block; width: .08em; height: 1em; background: var(--accent); vertical-align: -.12em; margin-left: .06em; animation: blink 1s steps(1) infinite; }
+.suggest { border: 1px dashed var(--accent); border-radius: 8px; padding: 8px 10px; }
 .spot { position: absolute; border-radius: calc(var(--pw) * .03); box-shadow: 0 0 0 calc(var(--pw) * .012) var(--k-ink), 0 0 0 200cqw rgba(23,24,26,.26); opacity: 0; pointer-events: none; }
 .liftc { position: absolute; border-radius: calc(var(--pw) * .035); background-repeat: no-repeat; opacity: 0; box-shadow: 0 1.6cqw 3cqw rgba(23,24,26,.35); pointer-events: none; }
 .dim { position: absolute; inset: 0; background: rgba(23,24,26,.32); opacity: 0; pointer-events: none; }
@@ -559,7 +563,7 @@ button.pill:hover { background: rgba(255,107,0,.3); }
           <div class="k-copy" id="kCopy"><div class="k-chap" id="kChap"></div><div class="k-line" id="kLine"></div></div>
           <div class="rig" id="rig"><div class="phone" id="phone">
             <div id="scrs"></div>
-            <div class="typed" id="typed"></div><div class="dim" id="dim"></div><div class="liftc" id="liftc"></div><div class="spot" id="spot"></div><div class="ring" id="ring"></div><div class="tap" id="tap"></div>
+            <div class="typed" id="typed"></div><div class="heard" id="heard"></div><div class="dim" id="dim"></div><div class="liftc" id="liftc"></div><div class="spot" id="spot"></div><div class="ring" id="ring"></div><div class="tap" id="tap"></div>
           </div></div>
           <div class="k-end" id="kEnd"><div class="mk" id="kEndMark"></div><p id="kEndLine"></p></div>
           <video id="pvVideo" playsinline preload="auto" hidden></video>
@@ -692,6 +696,7 @@ const FMT_BOX = { wide: [32, 18], vertical: [18, 32], square: [26, 26], portrait
 const KINDS = {
   tap: ['Tap', 'A fingertip presses at the word, with a ripple'],
   type: ['Type', 'Words appear in a field or a box as they are said'],
+  hear: ['Hear', "The app hears the words as they are said; its own code makes what follows"],
   focus: ['Focus', 'The camera closes in; a spotlight marks the part'],
   lift: ['Lift', 'The part lifts toward the camera'],
   go: ['Go to screen', 'The next screen arrives'],
@@ -782,23 +787,54 @@ function placeholder(id) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 393 852"><rect width="393" height="852" fill="#FFFFFF"/><rect x="18" y="64" width="357" height="140" rx="22" fill="#17181A"/><text x="36" y="118" font-family="Outfit, Arial, sans-serif" font-size="30" font-weight="800" fill="#FFFFFF">${esc(label)}</text><text x="36" y="160" font-family="Outfit, Arial, sans-serif" font-size="17" fill="#FFD97A">Placeholder screen</text>${rows}<rect x="18" y="770" width="357" height="56" rx="28" fill="#17181A"/></svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
+// A catalogue part as a spec names it: {type, text, nth}, nth from its pick's .nth(N).
+function partKey(p) {
+  if (p.pick && typeof p.pick === 'object') return { ...p.pick };
+  const m = /\.nth\((\d+)\)/.exec(String(p.pick || ''));
+  return { type: p.name, ...(p.text != null ? { text: p.text } : {}), ...(m ? { nth: +m[1] } : {}) };
+}
+const partLabel = (p) => `${p.name}${p.text ? ' “' + String(p.text).slice(0, 28) + '”' : ''}`;
+// Whether catalogue part p is the one a spec's part names.
+function partIs(p, part) {
+  const k = partKey(p);
+  return (k.type === part.type || p.name === part.type) && (part.text == null || k.text === part.text || p.text === part.text);
+}
+// A catalogue part's place, in fractions of its screen.
+function partRect(s, p) { const W = s.width || 393, H = s.height || 852, r = p.rect; return [r[0] / W, r[1] / H, r[2] / W, r[3] / H]; }
 // A part, as a spec names it, to a box in fractions of its screen.
 function partBox(screenId, part) {
   const s = screenOf(screenId); if (!s || !part) return null;
-  const W = s.width || 393, H = s.height || 852;
-  const match = (s.parts || []).filter((p) => {
-    const k = p.pick || { type: p.name, text: p.text };
-    return (k.type === part.type || p.name === part.type) && (part.text == null || k.text === part.text || p.text === part.text);
-  });
-  const p = match[part.nth || 0] || match[0]; if (!p) return null;
-  const r = p.rect; return [r[0] / W, r[1] / H, r[2] / W, r[3] / H];
+  const match = (s.parts || []).filter((p) => partIs(p, part));
+  const p = match.find((x) => (partKey(x).nth || 0) === (part.nth || 0)) || match[part.nth || 0] || match[0]; if (!p) return null;
+  return partRect(s, p);
 }
+// The part a box or point was drawn on, as the check's partUnder finds it: for a box, the tightest
+// part covering 80% of it at no more than three times its size; for a point, the smallest part
+// holding it near its middle (where a finger on the part would land), if that is no more than a
+// sixth of the screen.
+function partUnder(screenId, box) {
+  const s = screenOf(screenId); if (!s || !box) return null;
+  let best = null, bestA = Infinity;
+  for (const p of s.parts || []) {
+    const b = partRect(s, p), a = b[2] * b[3];
+    if (box.length === 2) {
+      if (Math.abs(box[0] - (b[0] + b[2] / 2)) > b[2] / 4 || Math.abs(box[1] - (b[1] + b[3] / 2)) > b[3] / 4 || a > 1 / 6) continue;
+    } else {
+      const w = Math.min(box[0] + box[2], b[0] + b[2]) - Math.max(box[0], b[0]), h = Math.min(box[1] + box[3], b[1] + b[3]) - Math.max(box[1], b[1]), ba = box[2] * box[3];
+      if (w <= 0 || h <= 0 || w * h < ba * .8 - 1e-9 || a > ba * 3) continue;
+    }
+    if (a < bestA) { best = p; bestA = a; }
+  }
+  return best;
+}
+// A hear's value in the spec: its text alone for the default cue.
+const hearValue = (text, cue) => (!cue || cue === 'speech' ? text : { text, cue });
 function derive(p) {
   const ls = p.lines || [], acts = p.actions || [], scenes = p.scenes || [], len = p.length || 0;
   const sceneAt = (t) => scenes.reduce((a, s) => (t >= s.s - 1e-3 ? s : a), scenes[0] || { screen: '' });
   const nextScene = (t) => (scenes.find((s) => s.s > t + .01) || { s: len }).s;
   const boxOf = (a, scr) => a.box || partBox(scr, a.part) || null;
-  const out = { taps: [], focus: [], lifts: [], typed: [], words: [] };
+  const out = { taps: [], focus: [], lifts: [], typed: [], heard: [], words: [] };
   ls.forEach((ln, li) => (ln.words || []).forEach((w) => out.words.push({ ...w, li })));
   acts.forEach((a, i) => {
     const scr = sceneAt(a.t + .01).screen, b = boxOf(a, scr);
@@ -809,6 +845,12 @@ function derive(p) {
       const ln = ls[a.line] || {}, an = (ln.anchors || []).find((x) => x.label === a.anchor) || { s: a.t, e: a.t + 2 };
       const ws = String(a.text || '').split(/\s+/).filter(Boolean), into = a.into || partBox(scr, a.part) || [0.066, 0.124, 0.868, 0.072];
       out.typed.push({ s: an.s, e: an.e, words: ws.map((w, k) => ({ w, t: an.s + (an.e - an.s) * k / Math.max(1, ws.length) - .04 })), rect: into, screen: scr, i });
+    }
+    if (a.kind === 'hear') {
+      // The plan says when the app hears each written word; without it, spread over the anchor.
+      const ln = ls[a.line] || {}, an = (ln.anchors || []).find((x) => x.label === a.anchor) || { s: a.t, e: a.t + 2 };
+      const ws = (a.words && a.words.length) ? a.words : String(a.text || '').split(/\s+/).filter(Boolean).map((w, k, all) => ({ w, t: an.s + .45 + (an.e - an.s) * k / Math.max(1, all.length) }));
+      out.heard.push({ s: ws.length ? ws[0].t : a.t, e: Math.max(ln.e || 0, ws.length ? ws[ws.length - 1].t : a.t) + .8, words: ws, cue: a.cue || 'speech', screen: scr, i });
     }
   });
   out.focus.forEach((f, k) => { const nx = out.focus[k + 1]; const ln = ls[f.li] || { e: f.s + 2 }; f.e = Math.min(nx && nx.li === f.li ? nx.s : ln.e + .7, nextScene(f.s)); });
@@ -1008,7 +1050,7 @@ function fixSel(sel) {
 }
 
 /* ---------- The preview: a live sketch from the plan, or the rendered video ---------- */
-const stage = $('#stage'), rig = $('#rig'), phone = $('#phone'), typedEl = $('#typed'), spot = $('#spot'), liftc = $('#liftc'), dimEl = $('#dim'), tapEl = $('#tap'), ring = $('#ring'), kEnd = $('#kEnd'), kLine = $('#kLine'), kChap = $('#kChap'), kGround = $('#kGround');
+const stage = $('#stage'), rig = $('#rig'), phone = $('#phone'), typedEl = $('#typed'), heardEl = $('#heard'), spot = $('#spot'), liftc = $('#liftc'), dimEl = $('#dim'), tapEl = $('#tap'), ring = $('#ring'), kEnd = $('#kEnd'), kLine = $('#kLine'), kChap = $('#kChap'), kGround = $('#kGround');
 const video = $('#pvVideo'), audio = new Audio(); audio.preload = 'auto';
 const NONE = { z: 1, x: .5, y: .5 };
 const lerpV = (a, b, k) => ({ z: a.z + (b.z - a.z) * k, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
@@ -1067,6 +1109,13 @@ function renderSketch(t) {
     Object.assign(typedEl.style, { display: tw.length ? 'block' : 'none', left: r[0] * 100 + '%', top: r[1] * 100 + '%', width: r[2] * 100 + '%', minHeight: r[3] * 100 + '%' });
     typedEl.innerHTML = esc(tw.map((x) => x.w).join(' ')) + (tw.length === ty.words.length ? '' : '<i></i>');
   } else typedEl.style.display = 'none';
+  // What the app hears: marked in the sketch only. In the video the app's own screen answers it.
+  const hd = D.heard.find((x) => t >= x.s - .1 && t < x.e && x.screen === cur.screen);
+  if (hd && !endOn) {
+    const hw = hd.words.filter((x) => t >= x.t);
+    heardEl.style.display = 'block';
+    heardEl.innerHTML = `<b>The app hears · ${esc(hd.cue)}</b>${esc(hw.map((x) => x.w).join(' '))}${hw.length === hd.words.length ? '' : '<i></i>'}`;
+  } else heardEl.style.display = 'none';
   const f = D.focus.find((x) => t >= x.s && t < x.e + .2);
   if (f) { const r = f.rect; Object.assign(spot.style, { left: r[0] * 100 + '%', top: r[1] * 100 + '%', width: r[2] * 100 + '%', height: r[3] * 100 + '%' }); spot.style.opacity = Math.min(ease((t - f.s) / .2), 1 - ease((t - f.e) / .2)); } else spot.style.opacity = 0;
   const l = D.lifts.find((x) => t >= x.s && t < x.e + .3);
@@ -1258,6 +1307,11 @@ phone.addEventListener('pointerup', () => {
     box = w < .02 && h < .01 ? [r3(clamp(to[0] - old[2] / 2, 0, 1 - old[2])), r3(clamp(to[1] - old[3] / 2, 0, 1 - old[3])), old[2], old[3]] : [r3(Math.min(from[0], to[0])), r3(Math.min(from[1], to[1])), r3(w), r3(h)];
   }
   setActionTarget(a, box);
+  // A box drawn on a part the catalogue names becomes that part: it fits and follows the app's layout.
+  if (box.length === 4 && a.kind !== 'type') {
+    const scr = (scenesList()[sceneIndexAt(a.t + .01)] || {}).screen, p = partUnder(scr, box);
+    if (p) { setActionValue(a, partKey(p)); toast(`On ${partLabel(p)}: the part is used. ⌘Z keeps the box you drew`); }
+  }
 });
 
 /* ---------- The timeline ---------- */
@@ -1314,7 +1368,7 @@ function drawTimeline() {
   const stale = !S.take || (S.take && S.take.stale);
   out.push(lane(TRACKS[2], lines().map((ln, i) => clip('voice' + (stale ? ' stale' : ''), ln.s, Math.max(ln.e, ln.s + .2), `<canvas data-i="${i}"></canvas><span>Line ${i + 1}</span>`, `data-type="voice" data-i="${i}" title="${stale ? 'Not voiced yet, or the words changed: re-voice it' : 'Line ' + (i + 1)}"`)).join('')));
   out.push(lane(TRACKS[3], lines().map((ln, i) => clip('words', ln.s, Math.max(ln.e, ln.s + .2), `<span class="ti">T</span>${esc(ln.text)}`, `data-type="words" data-i="${i}"`)).join('')));
-  out.push(lane(TRACKS[4], (p.actions || []).map((a, i) => `<div class="act${i % 2 ? ' l2' : ''}${a.beat ? ' onbeat' : ''}" style="left:${x(a.t)}px" data-type="act" data-i="${i}" title="${esc(a.kind)} on “${esc(a.anchor)}”${a.beat ? ` · on the beat (was ${a.beat.was.toFixed(2)} s)` : ''}"><i></i><span>${esc(a.kind === 'go' ? 'go ' + a.screen : a.kind)}</span></div>`).join('')));
+  out.push(lane(TRACKS[4], (p.actions || []).map((a, i) => `<div class="act${i % 2 ? ' l2' : ''}${a.beat ? ' onbeat' : ''}" style="left:${x(a.t)}px" data-type="act" data-i="${i}" title="${esc(a.kind)} on “${esc(a.anchor)}”${(a.kind === 'type' || a.kind === 'hear') && a.text ? ': ' + esc(a.text) : ''}${a.beat ? ` · on the beat (was ${a.beat.was.toFixed(2)} s)` : ''}"><i></i><span>${esc(a.kind === 'go' ? 'go ' + a.screen : a.kind)}</span></div>`).join('')));
   if (musicOn()) {
     const duck = (p.speech || []).map((sp) => `L${x(sp.s - .2)},24 L${x(sp.s)},31 L${x(sp.e)},31 L${x(sp.e + .6)},24`).join(' ');
     const name = musicFile() ? musicFile().split('/').pop() : "The app's music", bpm = S.beats && S.beats.available && S.beats.bpm ? ` · ${S.beats.bpm.toFixed(0)} BPM` : '';
@@ -1479,13 +1533,13 @@ function addLine(after) {
 }
 function moveLine(i, by) { if (fixedPlan()) return; edit((s) => { const [l] = s.lines.splice(i, 1); s.lines.splice(i + by, 0, l); }); S.sel = { type: 'voice', i: i + by }; drawInspector(); }
 function deleteLine(i) { if (fixedPlan()) return; edit((s) => { s.lines.splice(i, 1); }); S.sel = null; drawInspector(); toast('Line deleted (⌘Z undoes)'); }
-function defaultFor(kind, a) {
+function defaultFor(kind, a, anchor) {
   const old = a ? (a.kind === 'type' ? a.into : a.box) : null;
   const centre = old ? (old.length === 4 ? [r3(old[0] + old[2] / 2), r3(old[1] + old[3] / 2)] : old) : [0.5, 0.5];
   const box = old && old.length === 4 ? old : [0.05, 0.4, 0.9, 0.08];
   const here = a ? (scenesList()[sceneIndexAt(a.t + .01)] || {}).screen : null;
   const ids = ((S.catalogue && S.catalogue.screens) || []).map((x) => x.id).concat(scenesList().map((x) => x.screen));
-  return { tap: centre, focus: box, lift: box, type: { text: a ? a.anchor : '', into: old && old.length === 4 ? old : [0.05, 0.1, 0.9, 0.1] }, go: ids.find((x) => x && x !== here && x !== 'end') || 'end', scroll: 240, hero: ((S.heroes && S.heroes.scenes[0]) || { name: 'orbit' }).name, clip: ((S.clips && S.clips.clips[0]) || { name: 'share' }).name , diagram: { flow: diagramDefault('flow') } }[kind];
+  return { tap: centre, focus: box, lift: box, type: { text: a ? a.anchor : '', into: old && old.length === 4 ? old : [0.05, 0.1, 0.9, 0.1] }, go: ids.find((x) => x && x !== here && x !== 'end') || 'end', scroll: 240, hero: ((S.heroes && S.heroes.scenes[0]) || { name: 'orbit' }).name, clip: ((S.clips && S.clips.clips[0]) || { name: 'share' }).name , diagram: { flow: diagramDefault('flow') }, hear: a ? (a.kind === 'type' && a.text ? a.text : a.anchor) : (anchor || '') }[kind];
 }
 function setActionKind(a, kind) {
   if (kind === a.kind) return;
@@ -1510,7 +1564,7 @@ function setActionTarget(a, box) {
 function addAction(line, anchor, kind) {
   const d = ((specLine(line) || {}).do || {})[anchor] || {};
   if (d[kind] !== undefined) { toast(`“${anchor}” already has a ${kind}`); return; }
-  edit((s) => { doOf(s, line, anchor)[kind] = defaultFor(kind, null); });
+  edit((s) => { doOf(s, line, anchor)[kind] = defaultFor(kind, null, anchor); });
   S.sel = { type: 'voice', i: line }; drawInspector();
   toast(`${KINDS[kind][0]} added on “${anchor}”: select it on the Actions track to place it`);
 }
@@ -1776,17 +1830,26 @@ function actionInspector(b, i) {
   hdr('var(--c-act)', a.kind === 'go' ? `Go to ${screenLabel(a.screen)}` : KINDS[a.kind] ? KINDS[a.kind][0] : a.kind, `on “${a.anchor.length > 22 ? a.anchor.slice(0, 20) + '…' : a.anchor}” · ${a.t.toFixed(2)} s`);
   const target = a.kind === 'type' ? a.into : a.box, part = a.kind === 'type' && !a.into ? a.part : a.part;
   const parts = ((screenOf(scr) || {}).parts || []).map((p, k) => [k, `${p.name}${p.text ? ' · ' + String(p.text).slice(0, 28) : ''}`]);
-  const curPart = part ? ((screenOf(scr) || {}).parts || []).findIndex((p) => { const k = p.pick || { type: p.name, text: p.text }; return k.type === part.type && (part.text == null || k.text === part.text); }) : -1;
+  const curParts = (screenOf(scr) || {}).parts || [];
+  const curPart = part ? (() => { const m = curParts.map((p, k) => [p, k]).filter(([p]) => partIs(p, part)); const hit = m.find(([p]) => (partKey(p).nth || 0) === (part.nth || 0)) || m[0]; return hit ? hit[1] : -1; })() : -1;
+  // A box or a point on a part the catalogue names: offer the part.
+  const under = target ? partUnder(scr, target) : null;
+  const cues = (S.plan.studio || {}).cues, cueKnown = Array.isArray(cues);
   const boxIn = (vals) => `<div class="${vals.length === 2 ? 'two' : 'four'}">${vals.map((v, k) => `<div class="inp mono"><input type="text" class="boxI" data-k="${k}" value="${(v * 100).toFixed(1)}" aria-label="${['x', 'y', 'w', 'h'][k] || ''}"><em>${vals.length === 2 ? ['x', 'y'][k] : ['l', 't', 'w', 'h'][k]}%</em></div>`).join('')}</div>`;
   const where = ['tap', 'focus', 'lift', 'type'].includes(a.kind) ? `<div class="field"><div class="lab">${a.kind === 'type' ? 'Into' : 'Where'} <span>${target ? (target.length === 2 ? 'a point' : 'a box') : part ? 'a part' : 'not set'}</span></div>
       ${target ? boxIn(target) : ''}
       ${parts.length ? `<div class="inp"><select id="partS" aria-label="Part"><option value="">${target ? 'A place on the screen' : 'Choose a part'}</option>${parts.map(([k, n]) => opt(k, n, curPart)).join('')}</select><em>part</em></div>` : part ? `<div class="inp">${esc(part.type)}${part.text ? ' · ' + esc(part.text) : ''}</div>` : ''}
-      <span class="note">${S.mode === 'sketch' ? 'Press on the phone in the preview to place it' + (a.kind === 'tap' ? '.' : '; drag to draw the box.') : 'Switch the preview to Sketch to place it by hand.'} Fractions of the screen.</span></div>` : '';
+      <span class="note">${S.mode === 'sketch' ? 'Press on the phone in the preview to place it' + (a.kind === 'tap' ? '.' : '; drag to draw the box (on a part, the part is used).') : 'Switch the preview to Sketch to place it by hand.'} Fractions of the screen.</span></div>
+      ${under ? `<div class="field suggest"><div class="lab">A part sits here</div><button class="btn2 sm" id="usePartB">Use ${esc(partLabel(under))}</button><span class="note">A part fits what it names and follows the app’s layout; a ${target.length === 2 ? 'point' : 'box'} stays where it was measured.${a.kind === 'type' ? ' Typing into a part types into the real field.' : ''}</span></div>` : ''}` : '';
   b.innerHTML = `<div class="field"><div class="lab">Action</div>${optsRow('kindOpts', Object.entries(KINDS).map(([k, [n]]) => [k, n]), a.kind)}<span class="note">${esc((KINDS[a.kind] || ['', ''])[1])}</span></div>
     <div class="field"><div class="lab">Anchor word</div>${sel1('ancS', anchorsOf(sl.say).map((x) => [x, x]), a.anchor, 'Anchor')}<span class="note">It moves with this word whenever the voice changes; it fires 80 ms before it.</span></div>
     ${where}
     ${a.kind === 'tap' && part ? `<div class="field"><label class="toggle${a.press ? ' on' : ''}" id="pressT"><span class="sw"></span>The app really receives the tap</label></div>` : ''}
     ${a.kind === 'type' ? textF('typeI', 'What appears', a.text, 'R760') : ''}
+    ${a.kind === 'hear' ? `${textF('hearI', 'What the app hears', a.text, '842 at Fynbos Market')}
+      <div class="field"><label for="cueI">Cue</label><div class="inp"><input type="text" id="cueI" list="cueL" value="${esc(a.cue || 'speech')}" placeholder="speech"><datalist id="cueL">${(cueKnown ? cues : ['speech']).map((c) => `<option value="${esc(c)}">`).join('')}</datalist><em>host</em></div>
+      ${cueKnown && !cues.includes(a.cue || 'speech') ? `<p class="note warn">${cues.length ? `The host offers ${cues.map((c) => '“' + esc(c) + '”').join(', ')}, not “${esc(a.cue || 'speech')}”.` : 'The host offers no cues: add one to <span class="mono">ReelHost(cues: …)</span> in app_reels/host.dart, or type the words instead.'}</p>` : ''}
+      <span class="note">Written as the phone’s recogniser writes it (“842”, not “eight forty-two”), in the order the app reads it. The app hears each word 0.45 s after it is said and its own code makes what follows; the sketch marks what it hears in a dashed strip.</span></div>` : ''}
     ${a.kind === 'go' ? `<div class="field"><div class="lab">Next screen</div>${sel1('goS', screenOpts(true), a.screen, 'Next screen')}<span class="note">After a tap on the same word it arrives 0.34 s later.</span></div>` : ''}
     ${a.kind === 'scroll' ? textF('toI', 'Scroll to (logical pixels)', a.to ?? 240) : ''}
     ${a.kind === 'diagram' ? `<div class="field"><div class="lab">Form</div>${optsRow('dFormO', DIAGRAMS, a.form)}</div>
@@ -1801,10 +1864,18 @@ function actionInspector(b, i) {
   }));
   on('partS', 'change', (e) => {
     const p = ((screenOf(scr) || {}).parts || [])[+e.target.value]; if (!p) return;
-    const k = { ...(p.pick || { type: p.name, text: p.text }) };
+    const k = partKey(p);
     if (a.kind === 'type') setActionValue(a, { text: a.text || '', into: k });
     else setActionValue(a, a.press ? { ...k, press: true } : k);
   });
+  on('usePartB', 'click', () => {
+    const k = partKey(under);
+    if (a.kind === 'type') setActionValue(a, { text: a.text || '', into: k });
+    else setActionValue(a, k);
+    toast(`On ${partLabel(under)} now`);
+  });
+  on('hearI', 'change', (e) => setActionValue(a, hearValue(e.target.value, $('#cueI').value.trim())));
+  on('cueI', 'change', (e) => setActionValue(a, hearValue($('#hearI').value, e.target.value.trim())));
   on('pressT', 'click', () => { const d = (specLine(a.line).do || {})[a.anchor] || {}; const v = d.tap; if (v && !Array.isArray(v) && typeof v === 'object') setActionValue(a, { ...v, press: !v.press }); });
   on('typeI', 'change', (e) => { const d = (specLine(a.line).do || {})[a.anchor] || {}, v = d.type; setActionValue(a, v && typeof v === 'object' ? { ...v, text: e.target.value } : e.target.value); });
   on('goS', 'change', (e) => setActionValue(a, e.target.value));

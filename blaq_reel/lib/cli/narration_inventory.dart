@@ -27,12 +27,52 @@ class InventoryPart {
 
   /// As the prompt shows it, and as a spec names it: `type`, `text`, `nth`,
   /// and the `box`.
-  Map<String, Object?> toJson() => {
+  Map<String, Object?> toJson() => {...target, 'box': box};
+
+  /// As a spec's target names it: `{"type", "text"?, "nth"?}`.
+  Map<String, Object?> get target => {
     'type': name,
     if (text != null) 'text': text,
     'nth': ?nth,
-    'box': box,
   };
+
+  /// `SayItRow "Fynbos Market"`: the part as a sentence names it.
+  String get label =>
+      '$name${text == null ? '' : ' "$text"'}${nth == null ? '' : ' nth $nth'}';
+
+  /// Its area, in fractions of the screen's.
+  double get area => box[2] * box[3];
+}
+
+/// How much of a box a part must cover for the box to count as drawn on
+/// that part: 80%.
+const partCover = 0.8;
+
+/// How much bigger than a box a part may be and still count as the part
+/// the box was drawn on: three times its area. A box is not "on" a whole
+/// screen's body just because the body holds it.
+const partSpread = 3.0;
+
+/// The part a box `[left, top, width, height]` was drawn on, among
+/// [parts]: the tightest one that covers at least [partCover] of the box
+/// and is at most [partSpread] times its area; null when none is.
+///
+/// A target names a part rather than a box wherever one is there: the part
+/// follows the app's layout, a box only where it was measured.
+InventoryPart? partUnder(List<double> box, List<InventoryPart> parts) {
+  if (box.length != 4 || box[2] <= 0 || box[3] <= 0) return null;
+  final area = box[2] * box[3];
+  InventoryPart? best;
+  for (final p in parts) {
+    final b = p.box;
+    final w = math.min(box[0] + box[2], b[0] + b[2]) - math.max(box[0], b[0]);
+    final h = math.min(box[1] + box[3], b[1] + b[3]) - math.max(box[1], b[1]);
+    if (w <= 0 || h <= 0) continue;
+    if (w * h < area * partCover - 1e-9) continue;
+    if (p.area > area * partSpread) continue;
+    if (best == null || p.area < best.area) best = p;
+  }
+  return best;
 }
 
 /// A screen the kit stages: its id, its title, and what is on it.
@@ -91,8 +131,13 @@ class NarrationInventory {
   /// The logos the kit draws, for the end card (`mark`, `wordmark`).
   final List<String> logos;
 
+  /// The seams the app's host offers a `hear` action (`ReelHost.cues`, as
+  /// `app_reels/host.dart` writes them): empty when the host offers none;
+  /// null when the file cannot tell (no host file, or cues made elsewhere).
+  final Set<String>? cues;
+
   /// An inventory of [screens].
-  NarrationInventory(this.screens, {this.logos = const []});
+  NarrationInventory(this.screens, {this.logos = const [], this.cues});
 
   /// The kit ids a `go` or a line's `screen` may name: the screens' ids and
   /// `end`, the end card.
@@ -125,11 +170,13 @@ class NarrationInventory {
 
     final catalogue = '${project.out}/studio/catalogue';
     final kit = File('${project.reels}/kit.dart');
+    final host = File('${project.reels}/host.dart');
     final root = '${project.root.path}/';
     return NarrationInventory.from(
       catalogue: json('$catalogue/map.json'),
       inventory: json('${project.reels}/inventory.json'),
       kit: kit.existsSync() ? kit.readAsStringSync() : null,
+      host: host.existsSync() ? host.readAsStringSync() : null,
       picture: (image) {
         final file = File('$catalogue/$image');
         if (!file.existsSync()) return null;
@@ -141,9 +188,9 @@ class NarrationInventory {
   }
 
   /// Builds an inventory from the studio's [catalogue] (its `map.json`), the
-  /// app's [inventory] (its `inventory.json`) and the text of the [kit]
-  /// (`kit.dart`). [picture] names a screen's picture file, given the
-  /// catalogue's image name.
+  /// app's [inventory] (its `inventory.json`), the text of the [kit]
+  /// (`kit.dart`) and of the [host] (`host.dart`, for its cues). [picture]
+  /// names a screen's picture file, given the catalogue's image name.
   ///
   /// The catalogue's screens come first; a screen the kit stages that the
   /// catalogue lacks follows, without parts. Components, which are shown on
@@ -153,6 +200,7 @@ class NarrationInventory {
     Map<String, Object?>? catalogue,
     Map<String, Object?>? inventory,
     String? kit,
+    String? host,
     String? Function(String image)? picture,
   }) {
     final about = <String, String>{
@@ -197,7 +245,78 @@ class NarrationInventory {
     return NarrationInventory(
       screens,
       logos: logos is Map ? [for (final k in logos.keys) '$k'] : const [],
+      cues: hostCues(host),
     );
+  }
+
+  /// The cue names `host.dart`'s [source] gives its `ReelHost`:
+  /// `cues: {'speech': speech.hear}` is `{speech}`; a host with no `cues`
+  /// offers none (`{}`). Null when the text cannot tell: no host file, no
+  /// `ReelHost(` in it, or cues that are not a map written out there
+  /// (`cues: myCues`, a spread, an `if`).
+  static Set<String>? hostCues(String? source) {
+    if (source == null) return null;
+    // Comments out, so an example in one is not read as the host's.
+    final text = source
+        .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '')
+        .replaceAll(RegExp(r'//[^\n]*'), '');
+    if (!text.contains('ReelHost(')) return null;
+    final at = RegExp(r'\bcues\s*:\s*(?:const\s+)?').firstMatch(text);
+    if (at == null) return const {};
+    var i = at.end;
+    // A typed literal: <String, void Function(String)>{…}.
+    if (i < text.length && text[i] == '<') {
+      var depth = 0;
+      for (; i < text.length; i++) {
+        if (text[i] == '<') depth++;
+        if (text[i] == '>' && --depth == 0) break;
+      }
+      i++;
+      while (i < text.length && text[i].trim().isEmpty) {
+        i++;
+      }
+    }
+    if (i >= text.length || text[i] != '{') return null;
+    // The map's entries at its own depth.
+    final entries = <String>[];
+    final b = StringBuffer();
+    var depth = 0;
+    String? quote;
+    for (i++; i < text.length; i++) {
+      final c = text[i];
+      if (quote != null) {
+        b.write(c);
+        if (c == quote && text[i - 1] != r'\') quote = null;
+        continue;
+      }
+      if (c == "'" || c == '"') {
+        quote = c;
+        b.write(c);
+        continue;
+      }
+      if ('([{'.contains(c)) depth++;
+      if (')]}'.contains(c)) {
+        if (depth == 0) break;
+        depth--;
+      }
+      if (c == ',' && depth == 0) {
+        entries.add(b.toString());
+        b.clear();
+        continue;
+      }
+      b.write(c);
+    }
+    if (i >= text.length) return null;
+    entries.add(b.toString());
+    final key = RegExp(r'''^\s*(?:'([^']*)'|"([^"]*)")\s*:''');
+    final out = <String>{};
+    for (final e in entries) {
+      if (e.trim().isEmpty) continue;
+      final m = key.firstMatch(e);
+      if (m == null) return null;
+      out.add(m.group(1) ?? m.group(2)!);
+    }
+    return out;
   }
 
   /// The `.nth(N)` in a catalogue part's `pick`, if it has one.

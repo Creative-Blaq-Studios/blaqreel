@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import '../src/narration/model.dart';
@@ -10,8 +11,9 @@ class DraftProblem {
   final int? line;
 
   /// Which rule it breaks: `shape`, `screen`, `continuity`, `brackets`,
-  /// `anchor`, `action`, `target`, `go`, `typed`, `speech`, `long`, `hook`,
-  /// `end`, `chapter`, `hold`, `lines`, `budget`, `length`.
+  /// `anchor`, `action`, `target`, `part`, `cue`, `unseen`, `go`, `typed`,
+  /// `speech`, `long`, `hook`, `end`, `chapter`, `hold`, `lines`, `budget`,
+  /// `length`.
   final String rule;
 
   /// What is wrong, in a sentence a person (or Claude) can act on.
@@ -87,9 +89,14 @@ final _numberWord = RegExp(
 /// screen the one before left; every `do` key is a bracketed phrase of its
 /// line's `say`; a target is a part the screen has, or a point or box in
 /// the screen on or beside one; a `go` goes to a real screen or `end`;
-/// typed text is not the spoken words; numbers and symbols are spelled out
-/// in `say`; lines are short, a chapter is two to four words; and, with a
-/// [target], the words, lines and estimated length fit it.
+/// typed or heard text is not the spoken words; numbers and symbols are
+/// spelled out in `say`; lines are short, a chapter is two to four words;
+/// and, with a [target], the words, lines and estimated length fit it.
+///
+/// Three rules steer a script toward the app doing what it says: a box
+/// drawn on a part the catalogue names is the part instead (`part`); a
+/// `hear` feeds a cue the host offers, when `host.dart` tells (`cue`); and a
+/// line that names a part of its screen looks at something (`unseen`).
 List<DraftProblem> checkNarration(
   Map<String, Object?> spec,
   NarrationInventory inventory, {
@@ -137,6 +144,9 @@ List<DraftProblem> checkNarration(
     }
     // A screen that is not one leaves the next line nothing to follow.
     current = screen is String && inventory.ids.contains(screen) ? screen : '';
+    // The screens this line shows: where it starts, and where its gos go.
+    final shown = <String>{if (current.isNotEmpty) current};
+    var looks = false;
 
     // The words.
     if (say is! String || say.trim().isEmpty) {
@@ -212,8 +222,23 @@ List<DraftProblem> checkNarration(
         for (final MapEntry(:key, :value) in entry.entries) {
           switch ('$key') {
             case 'tap' || 'focus' || 'lift':
+              looks = true;
               final why = _checkTarget(value, current, inventory);
-              if (why != null) add(i, 'target', '$key on ${_q(label)}: $why');
+              if (why != null) {
+                add(i, 'target', '$key on ${_q(label)}: $why');
+                break;
+              }
+              final part = _partUnder(value, current, inventory);
+              if (part != null) {
+                add(
+                  i,
+                  'part',
+                  '$key on ${_q(label)}: the box ${_short(_nums(value))} sits '
+                      'on ${part.label}. Name the part instead, '
+                      '${jsonEncode(part.target)}: it fits the part and '
+                      'follows it wherever the app lays it out.',
+                );
+              }
             case 'type':
               final text = value is Map ? value['text'] : value;
               if (text is! String || text.trim().isEmpty) {
@@ -221,24 +246,49 @@ List<DraftProblem> checkNarration(
                 break;
               }
               if (value is Map && value['into'] != null) {
+                looks = true;
                 final why = _checkTarget(value['into'], current, inventory);
                 if (why != null) add(i, 'target', 'type on ${_q(label)}: $why');
               }
-              final spoken = {
-                for (final m in _numberWord.allMatches(label.toLowerCase()))
-                  m.group(0)!,
-              };
-              final typed = {
-                for (final m in _numberWord.allMatches(text.toLowerCase()))
-                  m.group(0)!,
-              };
-              if (spoken.intersection(typed).isNotEmpty) {
+              if (_spellsNumber(label, text)) {
                 add(
                   i,
                   'typed',
                   'type on ${_q(label)} spells a number out. Type it as the '
                       'app writes it ("R842"); only the voice says it in '
                       'words.',
+                );
+              }
+            case 'hear':
+              final text = value is Map ? value['text'] : value;
+              if (text is! String || text.trim().isEmpty) {
+                add(i, 'action', 'hear on ${_q(label)} has no "text".');
+                break;
+              }
+              if (_spellsNumber(label, text)) {
+                add(
+                  i,
+                  'typed',
+                  'hear on ${_q(label)} spells a number out. Write it as the '
+                      "phone's recogniser does (\"842 at Fynbos Market\"); "
+                      'only the voice says it in words.',
+                );
+              }
+              final cue = value is Map && value['cue'] is String
+                  ? value['cue']! as String
+                  : 'speech';
+              final cues = inventory.cues;
+              if (cues != null && !cues.contains(cue)) {
+                add(
+                  i,
+                  'cue',
+                  cues.isEmpty
+                      ? 'hear on ${_q(label)}: the app\'s host offers no cues '
+                            '(ReelHost.cues in app_reels/host.dart), so the app '
+                            'cannot hear it. Add the cue to the host, or type '
+                            'the words instead.'
+                      : 'hear on ${_q(label)}: the host offers no cue "$cue". '
+                            'It offers ${cues.map((c) => '"$c"').join(', ')}.',
                 );
               }
             case 'go':
@@ -255,7 +305,7 @@ List<DraftProblem> checkNarration(
                 i,
                 'action',
                 '"$key" on ${_q(label)} is not an action. Use tap, type, '
-                    'focus, lift or go.',
+                    'hear, focus, lift or go.',
               );
           }
         }
@@ -271,8 +321,26 @@ List<DraftProblem> checkNarration(
             );
           } else {
             current = go;
+            shown.add(go);
           }
         }
+      }
+    }
+
+    // What the line talks about, the camera looks at. The hook (nothing
+    // happens on it yet) and the end line are free to talk.
+    if (!looks && i > 0 && i < raw.length - 1) {
+      final named = _named(plain, shown, inventory);
+      if (named != null) {
+        add(
+          i,
+          'unseen',
+          'It names ${named.text == null ? named.name : '"${named.text}"'}, '
+              'a part of the screen, but nothing on the line looks at it. '
+              'Bracket those words and focus (or tap) '
+              '${jsonEncode(named.target)}, so the camera is where the voice '
+              'is.',
+        );
       }
     }
 
@@ -359,6 +427,63 @@ List<DraftProblem> checkNarration(
     }
   }
   return out;
+}
+
+/// Whether [text], typed or heard on the anchor [label], spells out a number
+/// the anchor says: the app writes "842", only the voice says it in words.
+bool _spellsNumber(String label, String text) {
+  final spoken = {
+    for (final m in _numberWord.allMatches(label.toLowerCase())) m.group(0)!,
+  };
+  final written = {
+    for (final m in _numberWord.allMatches(text.toLowerCase())) m.group(0)!,
+  };
+  return spoken.intersection(written).isNotEmpty;
+}
+
+/// [target] as numbers, when it is a list of them; else empty.
+List<double> _nums(Object? target) =>
+    target is List && target.every((e) => e is num)
+    ? [for (final e in target) (e as num).toDouble()]
+    : const [];
+
+/// The part of [screenId] a box [target] was drawn on ([partUnder]), or
+/// null: for a point, a part target, or a screen with no parts.
+InventoryPart? _partUnder(
+  Object? target,
+  String screenId,
+  NarrationInventory inventory,
+) {
+  final n = _nums(target);
+  if (n.length != 4 || screenId.isEmpty) return null;
+  final screen = inventory.screen(screenId);
+  return screen == null ? null : partUnder(n, screen.parts);
+}
+
+/// A part on one of the [screens] whose text the line's [words] say, as a
+/// phrase of its own; null when they name none. Texts of under three
+/// letters (`OK`, `+`) are too common to count.
+InventoryPart? _named(
+  String words,
+  Set<String> screens,
+  NarrationInventory inventory,
+) {
+  for (final id in screens) {
+    for (final p in inventory.screen(id)?.parts ?? const <InventoryPart>[]) {
+      final text = p.text?.trim();
+      if (text == null ||
+          RegExp(r'\p{L}', unicode: true).allMatches(text).length < 3) {
+        continue;
+      }
+      final said = RegExp(
+        '(?<![\\p{L}\\p{N}])${RegExp.escape(text)}(?![\\p{L}\\p{N}])',
+        caseSensitive: false,
+        unicode: true,
+      );
+      if (said.hasMatch(words)) return p;
+    }
+  }
+  return null;
 }
 
 /// [label] in quotes, cut short when it is a whole sentence.

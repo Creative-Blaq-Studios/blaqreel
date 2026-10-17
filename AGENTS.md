@@ -12,7 +12,7 @@ narrated walkthroughs. It has these parts:
 | Path | What it is |
 | --- | --- |
 | `blaq_reel/` | A Dart package: the engine (`lib/src/`), the narration core and looks (`lib/src/narration/`, `lib/src/looks/`), the style packs (`lib/src/packs/`), and the command-line tool with its browser studio (`lib/cli/`, `bin/`). |
-| `skill/blaq-reel/` | An agent skill: `SKILL.md` (how to make a promo or a narrated reel with a person, step by step) and `reference.md` (the spec formats, the Dart API, every command). Agents in *other* repositories read it to use BlaqReel. |
+| `skill/blaq-reel/` | An agent skill: `SKILL.md` (how to make a promo or a narrated reel with a person, step by step), `reference.md` (the spec formats, the Dart API, every command) and `MOTION.md` (how a reel moves: eases, durations, the camera, bans). Agents in *other* repositories read it to use BlaqReel. |
 | `docs/` | `narration.md` (the narrated spec, the plan and the files: the contract the narration code works to), `looks.md` (the 24 looks), `contributing-looks.md` (how to add one), the examples `narration-spec.example.json` and `narration-plan.example.json`, and `media/` for the README. |
 
 Apps use BlaqReel as a dev dependency; their reels live in their own

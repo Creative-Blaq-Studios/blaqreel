@@ -296,11 +296,14 @@ The lines.
 - Write for the ear: plain words, contractions, nothing a voice stumbles on. In "say", write numbers and money as words ("eight forty-two"), never digits; no symbols, no abbreviations.
 ${brief.format == 'vertical' || brief.format == 'portrait' ? '- This format shows each line on a small plate under the phone: keep lines to 12 words or fewer.\n' : ''}
 Anchors and actions.
-- Put [brackets] round the words an action should land on: "Tap the [mic]," The action fires just before the word is said. Keep an anchor to one to four words, except a spoken sentence being typed, which may be the whole sentence. Use few: about one anchor with an action to a line, and let the voice carry the rest.
+- Put [brackets] round the words an action should land on: "Tap the [mic]," The action fires just before the word is said. Keep an anchor to one to four words, except a spoken sentence being typed or heard, which may be the whole sentence. Use few: about one anchor with an action to a line, and let the voice carry the rest.
 - "do" maps each anchor's words, exactly the text between its brackets and letter for letter, to its actions: {"mic": {"tap": TARGET, "go": "say-it"}}. Every key of "do" must be a bracketed phrase of that line's "say".
-- The actions. "tap": TARGET (a finger presses it). "type": {"text": "R120 at Corner Cafe", "into": TARGET} (the text is drawn in as the words are said, in the form the app shows it, while the voice says it naturally: "one hundred and twenty rand"). "focus": TARGET (the camera closes in and the rest dims: use it for what the line is about). "lift": TARGET (a part rises off the screen: one thing that matters). "go": a screen id or "end" (the next screen arrives: give a tap and a go to the same anchor when a person would tap to get there). No "scroll" and no "press".
-- A TARGET is a part of the screen showing when the anchor is said (the line's screen, or the one an earlier "go" in the same line brought), written exactly as listed: {"type": "AppBtn", "text": "Save"}; copy both fields, and leave "text" out if the part has none. Only where the listing names nothing, a point [x, y] or a box [left, top, width, height] in fractions of the screen, on or beside a listed box. Never invent a part or a place.
-- Typed text and money are written as the app writes them: copy the form from the parts' text and the copy above. Never type the spoken words for a figure. What you type, and what the voice says about a screen, is what that screen shows: use the names, items and figures it already shows (look at its picture), never different ones.
+- The actions. "tap": TARGET (a finger presses it). "type": {"text": "R120 at Corner Cafe", "into": TARGET} (the text is drawn in as the words are said, in the form the app shows it, while the voice says it naturally: "one hundred and twenty rand"). ${_hearAction(inventory.cues)}"focus": TARGET (the camera closes in and the rest dims: use it for what the line is about). "lift": TARGET (a part rises off the screen: one thing that matters). "go": a screen id or "end" (the next screen arrives: give a tap and a go to the same anchor when a person would tap to get there). No "scroll" and no "press".
+- A TARGET is a named part of the screen showing when the anchor is said (the line's screen, or the one an earlier "go" in the same line brought), written exactly as listed: {"type": "AppBtn", "text": "Save"}; copy both fields, and leave "text" out if the part has none. Name a part wherever one is listed: a part fits what it names and follows the app's layout, and a box drawn over a listed part is sent back. Only where the listing names nothing at all, a point [x, y] or a box [left, top, width, height] in fractions of the screen, on or beside a listed box. Never invent a part or a place.
+- The camera looks at what the voice talks about: when a line names something on its screen (a button, a row, a total), bracket those words and focus, lift or tap that part.
+- The app does what the line says. Each screen starts as the app does, never already in the state the line describes: when a line says the person speaks or types something, put ${inventory.cues == null || inventory.cues!.isNotEmpty ? 'a "hear" (when they speak) or a "type" (when they type)' : 'a "type"'} on those words, so the app itself makes the result as it is said, and only then point at the result. Never describe a result no action on the screen has made.
+- Write what the person says to the app in the order the app reads it, so the words heard become what the line promises: "eight forty-two at Fynbos Market" when the app reads an amount and then a place. Spoken input and the voice's words agree, apart from figures, which the voice says in words.
+- Typed and heard text and money are written as the app writes them: copy the form from the parts' text and the copy above. Never type the spoken words for a figure. What you type, and what the voice says about a screen, is what that screen shows: use the names, items and figures it already shows (look at its picture), never different ones.
 
 What to claim. Say only what the app's copy and screens support. Product only: no people, characters or testimonials, no quotes from users, no numbers about users or results (no "thousands of", "twice as fast", percentages), no comparison with other apps, nothing about price, security or availability beyond the copy. Say who does what: the person taps, speaks or checks; the app listens, shows or saves. Do not skip a step the person takes (a check, a confirmation, a save) and do not add one the screens do not show. Where you cannot tell from the titles and parts where a tap leads, use focus or lift instead of a tap. Names and figures on the screens are demo data: you may type them, but do not talk about them as real people.
 
@@ -316,8 +319,34 @@ ${hooksPrompt(brief.hooks)}${_revise(lines)}${_fix(fix, last)}Reply with one JSO
 "do", "hold" and "chapter" are optional on a line. A short example of lines, for a notes app (not yours):
 [{"screen": "notes", "say": "Lost a note again?", "hold": 0.3, "chapter": "Find it"},
  {"screen": "notes", "say": "Tap [search],", "do": {"search": {"tap": {"type": "IconButton", "text": "Search"}, "go": "results"}}},
- {"screen": "results", "say": "and type [two words of it].", "do": {"two words of it": {"type": {"text": "trip plan", "into": {"type": "TextField"}}}}}]
+ {"screen": "results", "say": "and type [two words of it].", "do": {"two words of it": {"type": {"text": "trip plan", "into": {"type": "TextField"}}}}}]${inventory.cues == null || inventory.cues!.isNotEmpty ? '''
+And a line where the person speaks to that app, which makes the note itself as the words are heard:
+ {"screen": "notes", "say": "Or just say [milk and eggs at six].", "do": {"milk and eggs at six": {"hear": "Milk and eggs at 6"}}}''' : ''}
 ''';
+  }
+
+  /// The prompt's words on `hear`, given the [cues] the app's host offers
+  /// (null: the host file does not tell).
+  static String _hearAction(Set<String>? cues) {
+    const what =
+        '"hear": "842 at Fynbos Market" (the person speaks to the app: the '
+        "text, written as the phone's recogniser writes it, goes into the "
+        "app's own code as the voice says the words, and the app makes what "
+        'follows itself, a record appearing as its words are said; the voice '
+        'says it naturally, "eight forty-two at Fynbos Market")';
+    if (cues == null) {
+      return '$what, or {"text": "…", "cue": "…"} for a cue other than '
+          '"speech", where the app\'s host offers one. ';
+    }
+    if (cues.isEmpty) {
+      return 'There is no "hear" in this app: its host offers no cues, so '
+          'what the person says is typed. ';
+    }
+    final names = (cues.toList()..sort()).map((c) => '"$c"').join(', ');
+    return cues.length == 1 && cues.contains('speech')
+        ? '$what. '
+        : '$what, as {"text": "…", "cue": "…"} with one of the cues the '
+              'host offers: $names. ';
   }
 
   static String _revise(List<Object?> lines) => lines.isEmpty
