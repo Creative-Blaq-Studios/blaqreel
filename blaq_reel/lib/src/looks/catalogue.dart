@@ -296,6 +296,22 @@ const lookCatalogue = <LookInfo>[
       transition: TransitionMove.cut,
     ),
   ),
+  LookInfo(
+    id: 'macro',
+    name: 'Macro Dark',
+    about:
+        'A close camera skims tilted panels in the dark with deep focus '
+        'blur: one line of type, no cuts.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'radial-gradient(circle at 70% 40%,#1E2234,#050507 70%)',
+      ink: '#ECEEF4',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'drift',
+    ),
+    moves: LookMoves(focus: FocusMove.spot, transition: TransitionMove.fly),
+  ),
 ];
 
 /// The entry for [id], or null when there is no such look.
