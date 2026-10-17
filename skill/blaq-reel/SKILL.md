@@ -13,7 +13,9 @@ app's `app_reels/` folder; nothing ships in the app and the app's own code
 This file is for any AI agent (Claude Code, Codex, Cursor, or another) that
 can read files, write files and run shell commands in the app's folder.
 `reference.md`, beside this file, has the spec formats, every command, the
-looks and the Dart API. Read it before writing a reel.
+looks and the Dart API. Read it before writing a reel. `MOTION.md`, beside
+it too, says how a reel should move: eases, durations, the camera,
+transitions, what is banned. Read it before writing any move.
 
 ## How you work
 
@@ -163,6 +165,21 @@ Go to **Rendering and handing over** below.
 
 ## Making a narrated reel
 
+Before you write a line, read `MOTION.md`. Three rules run through every
+step below:
+
+- **The camera looks at what the voice talks about.** A line that names a
+  part of the screen carries a focus, lift or tap on those words.
+- **Targets are named parts.** Copy them from the map (`{"type", "text",
+  "nth"}`); a point or box only where nothing can be named. A box drawn
+  over a listed part misses or overlaps its neighbours.
+- **The app does what the line says.** Screens start as the app does. When
+  a line says the person speaks, `hear` the words (when the app's host
+  offers a cue: `ReelHost(cues: …)` in `app_reels/host.dart`); when they
+  type, `type`; when they press, `tap` (with `"press": true` where the
+  button really works). Never stage a screen already showing what the line
+  is about to make.
+
 ### Step N1: how it will be voiced (ask this first)
 
 Ask which of three ways they want, in one message:
@@ -208,6 +225,14 @@ drafter is not available (no Claude Code), write the lines by hand
   line, letter for letter. A `chapter` on each line that starts a step.
 - **Say only what the screens show**, in the order it happens; "saved" only
   after the line where it is saved.
+- **Make the app do it.** Where the person speaks to the app, a `hear` on
+  their words: the text as the phone writes it (`"842 at Fynbos Market"`)
+  while the voice says it naturally ("eight forty-two at Fynbos Market").
+  Write spoken input in the order the app reads it, so what it hears turns
+  into what the line promises; if the app would read the words as
+  something else, change the words. Where they type, a `type`.
+- **Look at what is named.** A line that mentions a button, a row or a
+  total by name points at it on those words.
 
 Show the person the script as it will be heard (`dart run blaq_reel script
 <reel>` writes `app_reels/voice/<reel>/voice-script.txt`) and ask for
@@ -219,13 +244,21 @@ For each action, the target must exist on the screen showing at that word:
 
 - Run `dart run blaq_reel map <reel>` (or open the studio) to see each
   screen's parts with their type and text. A part target copies them
-  (`{"type": "SaveButton"}`, `{"type": "AppBtn", "text": "Save"}`).
-- Where there is nothing to name, use a point `[x, y]` or a box `[l, t, w,
-  h]` in fractions of the screen, on what it points at.
+  (`{"type": "SaveButton"}`, `{"type": "AppBtn", "text": "Save"}`). Use a
+  part wherever one is listed: it fits the ring to the part and follows the
+  app's layout.
+- Only where there is nothing to name, use a point `[x, y]` or a box `[l,
+  t, w, h]` in fractions of the screen, on what it points at. The drafter's
+  check flags a box that sits on a listed part (`part`) and names the part
+  to use; the studio turns a box drawn on a part into the part.
+- Every `hear` uses a cue the host offers (the check says when it does not,
+  `cue`). Lines that name a part and look at nothing are flagged
+  (`unseen`).
 - Every `screen` and `go` is a kit screen id or `end`. A line starts on the
   screen the one before left on.
 - Render a still at each action's moment and look: is the fingertip on the
-  button, the focus round the part, the typed text in its box?
+  button, the focus round the part and only that part, the typed text in
+  its box, and has the app made what the line says by the time it is said?
 
 ### Step N4: the look
 
@@ -356,6 +389,14 @@ with the media in before showing the person.
 - **Taps that navigate.** A real press (`"press": true`) runs the app's
   code; a router the host doesn't have will throw. Show navigation with
   `go` instead.
+- **The focus ring overlaps a neighbour, or misses.** Its target is a
+  hand-measured box: name the part instead.
+- **The screen shows the result before the line says it.** It is staged in
+  its end state. Start it as the app does and `hear` or `type` the words
+  that make the result.
+- **A `hear` changes nothing.** The host has no seam with that cue, or the
+  app reads the words in another order: check `ReelHost(cues: …)` in
+  `app_reels/host.dart`, and write the text the way the app parses it.
 - **A tap lands early or late.** The take was misheard: compare `heard`
   with the script in `timing.json`, add names to `voice.names`, voice again.
   If the words changed since voicing, the reel runs on an estimate until

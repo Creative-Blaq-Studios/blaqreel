@@ -281,6 +281,40 @@ void main() {
     expect((body['studio']! as Map)['unknownLooks'], ['"nowhere" (end.look)']);
   });
 
+  test(
+    "Given the app's host, when the plan is asked for, then the studio "
+    'carries the cues a hear can feed, or null when the host cannot tell',
+    () async {
+      await start(
+        planner: (spec, timing, {format = 'vertical'}) => {'lines': []},
+      );
+      var (_, body) = await json('GET', '/api/n/plan?reel=say-it');
+      expect((body['studio']! as Map).containsKey('cues'), isTrue);
+      expect((body['studio']! as Map)['cues'], isNull);
+      File('${app.path}/app_reels/host.dart').writeAsStringSync(
+        "final host = ReelHost(wrap: w, cues: {'speech': s.hear, 'search': f});\n",
+      );
+      (_, body) = await json('GET', '/api/n/plan?reel=say-it');
+      expect((body['studio']! as Map)['cues'], ['search', 'speech']);
+      File(
+        '${app.path}/app_reels/host.dart',
+      ).writeAsStringSync('final host = ReelHost(wrap: w);\n');
+      (_, body) = await json('GET', '/api/n/plan?reel=say-it');
+      expect((body['studio']! as Map)['cues'], isEmpty);
+    },
+  );
+
+  test("Given the editor's page, then hear is an action it adds, edits and "
+      'draws, and a box on a named part becomes the part', () {
+    expect(editorPage, contains("hear: ['Hear'"));
+    expect(editorPage, contains("a.kind === 'hear'"));
+    expect(editorPage, contains('id="heard"'));
+    expect(editorPage, contains("textF('hearI'"));
+    expect(editorPage, contains('id="cueI"'));
+    expect(editorPage, contains('function partUnder('));
+    expect(editorPage, contains('id="usePartB"'));
+  });
+
   test('Given a take whose words no longer fit the script, when the plan is '
       'asked for, then it is built on the estimate and marked stale', () async {
     final spec = {

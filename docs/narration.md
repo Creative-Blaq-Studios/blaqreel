@@ -140,7 +140,14 @@ as vertical (zooms 0.6). A look may move the phone and the line
 
 Targets name parts the way the rest of a spec does (`{"type", "text",
 "nth"}`), or, where there is nothing to name, a place in **fractions of the
-screen**: a point `[x, y]`, a box `[left, top, width, height]`.
+screen**: a point `[x, y]`, a box `[left, top, width, height]`. **Name a part
+wherever the map lists one**: a part fits what it names and follows the
+app's layout, so a focus ring is the part's own shape; a box measured by
+hand overlaps its neighbours or misses when the layout moves. The check
+flags a box on a listed part (`part`); in the studio a box drawn on one for
+a `tap`, `focus` or `lift` becomes that part (⌘Z keeps the box), and any
+point or box on a part offers **Use** it in the inspector (for `type`,
+typing into the real field).
 
 | Action | Target | What happens |
 | --- | --- | --- |
@@ -206,6 +213,19 @@ says happens on it as it is said. The host names the seams it offers
 far; a frame drawn at any moment feeds the app exactly what it would have
 by then. Write the text in the order the app reads it: a script whose
 words the app would turn into something else is a script to change.
+
+**The app does what the line says.** Where a line says the person speaks,
+`hear` its words (or `type` them where they type), and point at the result
+on a later anchor: never draw the screen already holding what the line is
+about to make. The voice says the words naturally ("eight forty-two at
+Fynbos Market"); the text is what the phone writes ("842 at Fynbos
+Market"), in the same order.
+
+In the studio, `hear` is an action like any other: add it on an anchor,
+edit its text and cue in the inspector (the cue offers the host's own, from
+`studio.cues`), and see it on the Actions track. Sketch marks what the app
+has heard so far in a dashed strip at the foot of the phone; the video
+draws no strip, only what the app makes of it.
 
 ### count
 
@@ -932,6 +952,35 @@ on a chapter's first word is drawn over it; an `orbit` at the same time as a
 diagram can cross it; `translate` does not carry diagram labels and chip
 words yet.
 
+## Drafting and checking
+
+`dart run blaq_reel draft` and the studio's **Draft the script** hold a
+script to the rules below (`checkNarration` in
+`lib/cli/narration_check.dart`, pure Dart: the command line cannot run
+Flutter). A draft that breaks one goes back to Claude once with the
+problems; `POST /api/n/check` runs the same rules on a saved reel. Each
+problem is `{line, rule, message}`.
+
+| Rule | |
+| --- | --- |
+| `shape`, `screen`, `continuity`, `brackets`, `anchor` | lines read; screens are the kit's; a line starts where the one before left; brackets pair; every `do` key is an anchor |
+| `action` | drafted actions are `tap`, `type`, `hear`, `focus`, `lift`, `go`; each with its text |
+| `target` | a part the screen has, copied exactly; or a point or box inside the screen, on or beside a part |
+| `part` | a box on a `tap`, `focus` or `lift` sits on a listed part: the tightest part that covers at least 80% of the box and is at most three times its size. The message names the part to use instead |
+| `cue` | a `hear` feeds a cue the host does not offer. Read from `app_reels/host.dart`: `cues: {'speech': …}` written out there gives the names, a `ReelHost` with no `cues` offers none. When the file cannot tell (no file, `cues: someMap`, a spread) this rule is skipped |
+| `unseen` | a line names a part of a screen it shows (a part's text, three letters or more, as a phrase of its own) but no `tap`, `focus`, `lift` or `type` into a target is on the line: the camera should look at what is talked about. The hook and the end line are free |
+| `go` | a screen of the app, or `end` |
+| `typed` | a `type` or `hear` text spells out a number the anchor says: it is written as the app (or the phone's recogniser) writes it |
+| `speech` | digits or symbols in `say` |
+| `long`, `hook`, `end`, `chapter`, `hold` | at most 22 words a line, 14 for the hook, 12 for the end line; chapters of two to four words; holds of 0 to 3 s |
+| `lines`, `budget`, `length` | with a target length: the lines, words and estimated seconds fit it |
+
+The drafter's prompt asks for the same: targets are named parts, boxes only
+where nothing can be named; the camera looks at what each line names; a line
+where the person speaks or types carries a `hear` (when the host offers a
+cue) or a `type`, so the app makes the result itself, never a screen staged
+in its end state; spoken input is written in the order the app reads it.
+
 ## The plan
 
 `narrationPlan(spec, timing, {format, name, labels})` in `plan.dart`:
@@ -1026,12 +1075,12 @@ no app); the Library and builder are at `/classic`. Beside the studio's
 
 | Endpoint | |
 | --- | --- |
-| `GET /api/n/plan?reel=&format=` | the plan, on `timing.json` when it still fits, else the estimate with `timing.stale`; adds `studio: {reel, format, voiceAt, take, preview, unknownLooks}` |
+| `GET /api/n/plan?reel=&format=` | the plan, on `timing.json` when it still fits, else the estimate with `timing.stale`; adds `studio: {reel, format, voiceAt, take, preview, cues, unknownLooks}` (`cues`: the host's cue names for `hear`, or null when `host.dart` cannot tell) |
 | `GET /api/n/looks` | `{default, looks, slots, parts, moves}` |
 | `POST /api/n/script {reel}` | writes the voice script and TTS text |
 | `POST /api/n/voice {reel, line?, provider?, voice?, speed?}`, `POST /api/n/align {reel, audio?}` | jobs: voice the reel or a line; time a recording |
 | `POST /api/n/draft {reel, brief, arc?, seconds?, pace?, tone?, format?, revise?, hooks?}` | a job: draft the script with Claude Code |
-| `POST /api/n/check {reel, seconds?, pace?}` | the saved spec checked against the drafter's rules |
+| `POST /api/n/check {reel, seconds?, pace?}` | the saved spec checked against the drafter's rules ([Drafting and checking](#drafting-and-checking)) |
 | `POST /api/n/translate {reel, to, force}`, `GET /api/n/variants?reel=` | a job: translate; the reel's languages and hooks |
 | `GET /api/n/job?id=` | `{id, kind, reel, state: queued\|running\|done\|failed, log, result?, error?}` |
 | `GET /api/n/audio?reel=`, `GET /api/n/peaks?reel=&n=480` | the take; its waveform |

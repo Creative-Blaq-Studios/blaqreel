@@ -12,9 +12,38 @@
 - **Hero cards that rise out of the phone.** A card's `from` starts it
   exactly on its part's place on that phone's screen, at the part's size;
   a phone's `holes` leaves the slot it came from.
+- **`hear` in the studio.** It can be added on any anchor, its text and cue
+  edited in the inspector (the cue offers the host's own, read from
+  `app_reels/host.dart` into the plan's `studio.cues`), and it sits on the
+  Actions track like `type`. Sketch marks what the app has heard in a
+  dashed strip on the phone.
+- **Parts over boxes.** A box drawn on a part the catalogue names becomes
+  that part (⌘Z keeps the box), and a point or box on one offers **Use**
+  the part in the inspector.
+- **Three new checks** for drafts and `POST /api/n/check`: `part` (a box on
+  a `tap`, `focus` or `lift` sits on a listed part: the tightest one that
+  covers 80% of it, at most three times its size; it names the part to
+  use), `cue` (a `hear` on a cue `host.dart` does not offer; skipped when
+  the file cannot tell) and `unseen` (a line names a part of its screen but
+  nothing on it looks at anything). `hear` is a drafted action, and its
+  text, like typed text, writes figures as the app does.
+- **`skill/blaq-reel/MOTION.md`:** how a reel moves, for agents: the laws,
+  BlaqReel's eases with what each is for, the overshoot budget, durations
+  by distance, choreography, the camera, transitions, rhythm, speed limits,
+  bans and self-checks.
 
 ### Changed
 
+- The script drafter asks for named parts, with a point or box only where
+  nothing can be named; for the camera to look at what each line names;
+  and for a `hear` (or `type`) wherever the person speaks (or types), so
+  the app makes the result itself rather than a screen staged in its end
+  state, with spoken input written in the order the app reads it.
+- The skill's narrated workflow sends agents to `MOTION.md` and applies the
+  same rules; the examples in the README and `reference.md` hear the words
+  and focus a named part instead of typing over and boxing a staged screen.
+- Choosing a part in the inspector writes the part as a spec names it
+  (`{"type", "text", "nth"}`), with its `nth`.
 - A lens follows the focus: while a part is in focus, the sharp zone is on
   it, so a look's depth of field never softens the part being talked about.
 - The hero phone has a small round camera hole instead of an island: a

@@ -1023,4 +1023,206 @@ void main() {
       );
     });
   });
+
+  group('the app does what the line says', () {
+    Map<String, Object?> focusing(Object target) => edited(4, (l) {
+      ((l['do']! as Map)['balance'] as Map)['focus'] = target;
+    });
+    Map<String, Object?> hearing(Object hear) => edited(2, (l) {
+      l['do'] = {
+        'Corner shop, one hundred and twenty rand.': {'hear': hear},
+      };
+    });
+    NarrationInventory hosted(String? host) => NarrationInventory.from(
+      catalogue: _catalogue,
+      inventory: _inventory,
+      kit: _kit,
+      host: host,
+    );
+
+    test('Given parts nested in each other, when a box is drawn on one, then '
+        'the tightest part that covers it is the one it was drawn on', () {
+      const card = InventoryPart('Card', null, [0, 0, 1, 0.5]);
+      const row = InventoryPart('Row', 'Rent', [0.1, 0.1, 0.5, 0.2]);
+      expect(partUnder([0.1, 0.1, 0.5, 0.2], [card, row]), row);
+      // A box a little loose round the row is still on it.
+      expect(partUnder([0.08, 0.09, 0.54, 0.22], [card, row]), row);
+      // Half off the row, it is on neither.
+      expect(partUnder([0.4, 0.1, 0.5, 0.2], [card, row]), isNull);
+      // A sliver of the card is not the card: it is far bigger.
+      expect(partUnder([0.7, 0.3, 0.1, 0.1], [card, row]), isNull);
+      expect(partUnder([0.5, 0.5], [card, row]), isNull);
+    });
+
+    test('Given a box drawn on a part the catalogue names, when checked, '
+        'then the part is suggested in its place', () {
+      expect(rules(focusing([0.04, 0.14, 0.92, 0.2])), ['4:part']);
+      final why = checkNarration(
+        focusing([0.04, 0.14, 0.92, 0.2]),
+        inventory(),
+      ).single.message;
+      expect(why, contains('BalanceCard "Balance"'));
+      expect(why, contains('{"type":"BalanceCard","text":"Balance"}'));
+      final tap = edited(3, (l) {
+        ((l['do']! as Map)['Done'] as Map)['tap'] = [0.6, 0.9, 0.35, 0.07];
+      });
+      expect(rules(tap), ['3:part']);
+      // A box on no one part, a point, or the part itself: nothing to say.
+      expect(rules(focusing([0, 0.1, 1, 0.5])), isEmpty);
+      expect(rules(focusing([0.1, 0.2, 0.1, 0.05])), isEmpty);
+      expect(rules(focusing([0.5, 0.2])), isEmpty);
+      expect(
+        rules(focusing({'type': 'BalanceCard', 'text': 'Balance'})),
+        isEmpty,
+      );
+    });
+
+    test("Given a host file, when its cues are read, then a written-out map's "
+        'keys are known, no cues is none, and anything else is unknown', () {
+      expect(NarrationInventory.hostCues(null), isNull);
+      expect(NarrationInventory.hostCues('const wrap = 1;'), isNull);
+      expect(
+        NarrationInventory.hostCues('final host = ReelHost(wrap: w);'),
+        isEmpty,
+      );
+      expect(
+        NarrationInventory.hostCues(
+          "// cues: {'old': x}\nfinal host = ReelHost(wrap: w);",
+        ),
+        isEmpty,
+      );
+      expect(
+        NarrationInventory.hostCues('''
+final host = ReelHost(
+  wrap: w,
+  cues: {
+    'speech': speech.hear,
+    "search": (q) => find(q, {'a': 1}),
+  },
+);'''),
+        {'speech', 'search'},
+      );
+      expect(
+        NarrationInventory.hostCues(
+          "ReelHost(wrap: w, cues: <String, void Function(String)>{'speech': "
+          's.hear})',
+        ),
+        {'speech'},
+      );
+      expect(
+        NarrationInventory.hostCues('ReelHost(wrap: w, cues: appCues)'),
+        isNull,
+      );
+      expect(
+        NarrationInventory.hostCues(
+          "ReelHost(wrap: w, cues: {...base, 'speech': s.hear})",
+        ),
+        isNull,
+      );
+    });
+
+    test('Given an app folder with a host, when read, then its cues come '
+        'with the inventory', () {
+      expect(NarrationInventory.read(project).cues, isNull);
+      File('${app.path}/app_reels/host.dart').writeAsStringSync(
+        "final host = ReelHost(wrap: w, cues: {'speech': speech.hear});\n",
+      );
+      expect(NarrationInventory.read(project).cues, {'speech'});
+    });
+
+    test('Given a hear, when checked, then it needs text written as the '
+        'recogniser writes it and a cue the host offers', () {
+      const speaking = "ReelHost(wrap: w, cues: {'speech': s.hear})";
+      expect(rules(hearing('Corner shop R120'), on: hosted(speaking)), isEmpty);
+      expect(rules(hearing('Corner shop R120'), on: hosted(null)), isEmpty);
+      expect(
+        rules(
+          hearing({'text': 'Corner shop R120', 'cue': 'search'}),
+          on: hosted(speaking),
+        ),
+        ['2:cue'],
+      );
+      expect(
+        rules(hearing('Corner shop R120'), on: hosted('ReelHost(wrap: w)')),
+        ['2:cue'],
+      );
+      expect(
+        checkNarration(
+          hearing('Corner shop R120'),
+          hosted('ReelHost(wrap: w)'),
+        ).single.message,
+        contains('offers no cues'),
+      );
+      expect(rules(hearing('Corner shop one hundred and twenty')), ['2:typed']);
+      expect(rules(hearing('  ')), ['2:action']);
+    });
+
+    test('Given a line that names a part of its screen, when nothing on it '
+        'looks at anything, then the camera is sent to the part', () {
+      final unseen = edited(4, (l) {
+        l['say'] = 'It is in your balance.';
+        l.remove('do');
+      });
+      expect(rules(unseen), ['4:unseen']);
+      expect(
+        checkNarration(unseen, inventory()).single.message,
+        contains('{"type":"BalanceCard","text":"Balance"}'),
+      );
+      // A word that only contains the part's text does not name it.
+      expect(
+        rules(
+          edited(4, (l) {
+            l['say'] = 'It is all balanced now.';
+            l.remove('do');
+          }),
+        ),
+        isEmpty,
+      );
+      // A go alone does not look at anything.
+      expect(
+        rules(
+          edited(3, (l) {
+            ((l['do']! as Map)['Done'] as Map).remove('tap');
+          }),
+        ),
+        ['3:unseen'],
+      );
+      // The hook may name a part: nothing happens on it yet.
+      expect(
+        rules(
+          edited(0, (l) {
+            l['say'] = 'Your shared wallets, again?';
+          }),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('Given the prompt, then it asks for named parts, for hear or type '
+        'where the person speaks or types, and for spoken input in the '
+        "app's order", () {
+      final text = NarrationDrafter(
+        project,
+      ).prompt(NarrationBrief(brief: 'Show saying a purchase.'), inventory());
+      expect(text, contains('"hear": "842 at Fynbos Market"'));
+      expect(text, contains('Name a part wherever one is listed'));
+      expect(text, contains('a box drawn over a listed part is sent back'));
+      expect(text, contains('The camera looks at what the voice talks about'));
+      expect(text, contains('The app does what the line says'));
+      expect(text, contains('never already in the state the line describes'));
+      expect(text, contains('in the order the app reads it'));
+      expect(text, contains('{"hear": "Milk and eggs at 6"}'));
+      final none = NarrationDrafter(project).prompt(
+        NarrationBrief(brief: 'Show saying a purchase.'),
+        NarrationInventory(inventory().screens, cues: const {}),
+      );
+      expect(none, contains('There is no "hear" in this app'));
+      expect(none, isNot(contains('Milk and eggs at 6')));
+      final other = NarrationDrafter(project).prompt(
+        NarrationBrief(brief: 'Show saying a purchase.'),
+        NarrationInventory(inventory().screens, cues: const {'voice'}),
+      );
+      expect(other, contains('one of the cues the host offers: "voice"'));
+    });
+  });
 }

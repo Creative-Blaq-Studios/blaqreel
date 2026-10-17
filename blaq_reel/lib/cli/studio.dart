@@ -1381,6 +1381,16 @@ class Studio {
     return (jsonDecode(text) as Map).cast<String, Object?>();
   }
 
+  /// The cues `app_reels/host.dart` gives its host, sorted, for a `hear`
+  /// action; null when the file is not there or cannot tell.
+  List<String>? _hostCues() {
+    final host = File('${project.reels}/host.dart');
+    final cues = NarrationInventory.hostCues(
+      host.existsSync() ? host.readAsStringSync() : null,
+    );
+    return cues == null ? null : (cues.toList()..sort());
+  }
+
   /// Answers the editor's `/api/n/<what>` requests; see `docs/narration.md`.
   Future<void> _narration(
     HttpRequest req,
@@ -1424,6 +1434,9 @@ class Studio {
             'stale': t.stale,
           },
           'preview': _previewState(reel, format),
+          // The seams the host offers a hear action; null when host.dart
+          // cannot tell.
+          'cues': _hostCues(),
         };
         try {
           // With the music's beats in it, when the spec syncs to them, and

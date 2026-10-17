@@ -13,7 +13,9 @@ to the app's folder; commands run there as `dart run blaq_reel <command>`.
 
 The full reference for narrated reels, with every key and the plan they
 make, is `docs/narration.md` in the BlaqReel repository (two folders up
-from this file in a clone); the looks are in `docs/looks.md`.
+from this file in a clone); the looks are in `docs/looks.md`. How a reel
+should move (eases, durations, the camera, what is banned) is
+[`MOTION.md`](MOTION.md), beside this file: read it before writing moves.
 
 ## Setting up
 
@@ -230,17 +232,23 @@ happens on each. Every action fires 0.08 s before its anchor's first word.
      "hold": 0.3, "chapter": "Say it"},
     {"screen": "home", "say": "Tap the [mic],",
      "do": {"mic": {"tap": [0.645, 0.954], "go": "say-it"}}},
-    {"screen": "say-it", "say": "and just say it: [Fynbos Market, eight forty-two.]",
-     "do": {"Fynbos Market, eight forty-two.": {
-       "type": {"text": "Fynbos Market R842", "into": [0.05, 0.2, 0.9, 0.08]}}}},
-    {"screen": "say-it", "say": "Each one becomes [its own record].", "chapter": "Check it",
-     "do": {"its own record": {"focus": [0.037, 0.297, 0.923, 0.267], "style": "brackets"}}},
+    {"screen": "say-it", "say": "and just say it: [eight forty-two at Fynbos Market.]",
+     "do": {"eight forty-two at Fynbos Market.": {"hear": "842 at Fynbos Market"}}},
+    {"screen": "say-it", "say": "It becomes [its own record].", "chapter": "Check it",
+     "do": {"its own record": {"focus": {"type": "SayItRow", "text": "Fynbos Market"},
+                               "style": "brackets"}}},
     {"screen": "end", "say": "Khumio. [Spend, say it, done.]",
      "do": {"Spend, say it, done.": {"go": "end"}}}
   ],
   "end": {"logo": "wordmark", "line": "Spend, say it, done.", "cta": "Get Khumio", "morph": true}
 }
 ```
+
+The Say it screen starts empty, as the app does: `hear` feeds the words to
+the app as they are said and the app writes the record itself, so the
+focus on the next line lands on a row the viewer saw being made. Targets
+are named parts; the mic is a point only because the map has no part of
+its own for it.
 
 ### The reel
 
@@ -281,6 +289,9 @@ happens on each. Every action fires 0.08 s before its anchor's first word.
 
 Targets: a part (`{"type", "text", "nth"}`, as the map or catalogue lists
 it), or in fractions of the screen a point `[x, y]` or a box `[l, t, w, h]`.
+**Name a part wherever one is listed**; a point or box only where nothing
+can be named. A box drawn on a listed part is flagged by the drafter's
+check (`part`) and turned into the part by the studio.
 
 | Action | Target | |
 | --- | --- | --- |
@@ -296,7 +307,7 @@ it), or in fractions of the screen a point `[x, y]` or a box `[l, t, w, h]`.
 | `orbit` | `["Cash", "Card"]`, or `{"items": [text or {"text", "icon"}], "lines": true\|"solid"\|false, "around": "phone"\|part\|[x, y], "hold"}`; icons `dot`, `card`, `coin`, `bank`, `cloud`, `shield`, `wallet`, `chart`, `lock`, `bell` | chips orbit a hub, joined by lines |
 | `hero` | `"scene"`, or `{"scene", "box": "full"\|[l, t, w, h], "behind"}` | a rendered 3D hero clip plays |
 | `clip` | `"flow"`, or `{"flow" or "file", "fit": "screen"\|"frame", "speed": "fit"\|rate, "from", "to", "hold"}` | a device recording plays in the phone's screen until the next screen change |
-| `hear` | `"text"`, or `{"text", "cue"}` | the app hears the anchor's words through the host's `cues` seam (`speech`), a word at a time as said; its own code makes what follows |
+| `hear` | `"text"`, or `{"text", "cue"}`; the text as the phone's recogniser writes it (`842 at Fynbos Market`), in the order the app reads it; the cue one the host offers | the app hears the anchor's words through the host's `cues` seam (`speech`), a word at a time as said; its own code makes what follows. Use it wherever a line says the person speaks |
 | `diagram` | `{"collapse": {"from", "to", "label", "merge"}}`, `{"flow": [pieces]}` (or `{"nodes", "direction"}`), `{"total": {"rows", "label", "to", …}}`, `{"compare": {"before", "after", "labels", "style": "side"\|"wipe"}}`; every form takes `hold` | copies of the app's parts explain what it does, beside the phone |
 
 A diagram **piece** is `"screen/Type"` (every match), `{"part":

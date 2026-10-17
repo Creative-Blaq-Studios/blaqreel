@@ -333,15 +333,16 @@ click-throughs.
 ### 7. Give the skill to your AI agent (once per machine)
 
 The skill (`skill/blaq-reel/`) is plain Markdown any agent can follow:
-`SKILL.md` for the workflow, `reference.md` for the facts. Point your agent
-at it:
+`SKILL.md` for the workflow, `reference.md` for the facts, `MOTION.md` for
+how a reel moves (eases, durations, the camera, what is banned). Point your
+agent at it:
 
 | Agent | How |
 | --- | --- |
 | Claude Code | `ln -s /path/to/BlaqReel/skill/blaq-reel ~/.claude/skills/blaq-reel` |
 | Codex CLI | add to the app's `AGENTS.md` (or `~/.codex/AGENTS.md`): *"For promo videos, follow `/path/to/BlaqReel/skill/blaq-reel/SKILL.md` and its `reference.md`."* |
-| Cursor | a rule in `.cursor/rules/blaq-reel.mdc` saying the same, or add the two files to the chat |
-| Any other | give it the two files and ask it to follow `SKILL.md` |
+| Cursor | a rule in `.cursor/rules/blaq-reel.mdc` saying the same, or add the three files to the chat |
+| Any other | give it the three files and ask it to follow `SKILL.md` |
 
 An agent that can generate images or video will offer to make media for
 the reel: a background, stickers, a looping clip.
@@ -377,12 +378,11 @@ happens on each.
     { "screen": "home", "say": "Tap the [mic],",
       "do": { "mic": { "tap": [0.645, 0.954], "go": "say-it" } } },
     { "screen": "say-it",
-      "say": "and just say it: [Fynbos Market, eight forty-two for groceries.]",
-      "do": { "Fynbos Market, eight forty-two for groceries.": {
-        "type": { "text": "Fynbos Market R842 for groceries", "into": [0.05, 0.2, 0.9, 0.08] } } } },
-    { "screen": "say-it", "say": "Each one becomes [its own record] as you speak.",
+      "say": "and just say it: [eight forty-two at Fynbos Market.]",
+      "do": { "eight forty-two at Fynbos Market.": { "hear": "842 at Fynbos Market" } } },
+    { "screen": "say-it", "say": "It becomes [its own record] as you speak.",
       "chapter": "Check it",
-      "do": { "its own record": { "focus": [0.037, 0.297, 0.923, 0.267] } } },
+      "do": { "its own record": { "focus": { "type": "SayItRow", "text": "Fynbos Market" } } } },
     { "screen": "end", "say": "Khumio. [Spend, say it, done.]",
       "do": { "Spend, say it, done.": { "go": "end" } } }
   ],
@@ -393,8 +393,17 @@ happens on each.
 Whatever reads the script, BlaqReel **listens to the take** with
 whisper.cpp, finds when every word is spoken, and fires each action 0.08 s
 before its word. Change a word and voice it again: the taps follow. Targets
-are parts named as elsewhere (`{"type": "SaveButton"}`) or places in
-fractions of the screen (a point `[x, y]`, a box `[l, t, w, h]`).
+are parts named as elsewhere (`{"type": "SaveButton"}`) or, only where
+nothing can be named, places in fractions of the screen (a point `[x, y]`,
+a box `[l, t, w, h]`): a part fits the ring to itself and follows the app's
+layout.
+
+**The app does what the line says.** `hear` feeds the anchor's words into
+one of the app's own seams as they are said (the host's `cues`), so the
+app's own code makes the record while the voice describes it; the screen
+starts as the app does, never staged in its end state. Above, the Say it
+screen starts empty and the row the next line focuses is the one the app
+just wrote.
 
 The spoken line is on screen, lighting word by word as it is said, with a
 step label from each `chapter`. Wide frames put the phone right of centre
@@ -405,8 +414,11 @@ phone. The full reference is [`docs/narration.md`](docs/narration.md).
 in ten seconds, for new users" --length 30` asks your own Claude Code for
 the lines, their screens and the actions on their words, from the app's
 screens and `copy.md`, checks the draft against the app (every screen, part
-and anchor), sends it back once with its problems, and writes the spec with
-what is still wrong listed. `--arc explainer` writes one idea instead of a
+and anchor; a box drawn on a part that could be named; a line that names a
+part and looks at nothing; a `hear` on a cue the host does not offer),
+sends it back once with its problems, and writes the spec with what is
+still wrong listed. It asks for named parts, and for a `hear` or `type`
+wherever the person speaks or types, so the app makes the result itself. `--arc explainer` writes one idea instead of a
 task; `--from <reel>` revises a script; `--hooks 3` drafts openings to test.
 Read the draft: it cannot see where a tap leads.
 
@@ -634,8 +646,12 @@ dart run blaq_reel studio [<reel>]     # http://localhost:4455
 - **Right**, the inspector for what is selected: the reel (voice, pace,
   tone, the take, the look per format), a line (its words and anchors, its
   actions, screen, pause, chapter and look, **Re-voice this line**), an
-  action (place it by pressing on the phone, or draw its box), a scene, the
-  end card, the music (snap to the beat).
+  action (place it by pressing on the phone, or draw its box: a box drawn
+  on a part the catalogue names becomes that part, and a point or box on
+  one offers **Use** the part; a `hear` edits what the app hears and its
+  cue, from the host's own), a scene, the end card, the music (snap to the
+  beat). Sketch marks what the app has heard in a dashed strip on the
+  phone.
 - **Foot**, the timeline: Look, Scenes, Voice (with the take's waveform),
   Words, Actions, Music (the duck drawn in, beats and bars) and Effects.
 - **Top**: the reel menu, **the language switcher** (the reel's own
@@ -1137,7 +1153,7 @@ dart format lib test bin
 | `blaq_reel/lib/cli/` | the command line, the studio server and its pages, the drafter, translation, voices, hero and clip commands |
 | `blaq_reel/test/` | engine, narration, look and command tests |
 | `blaq_reel/CHANGELOG.md` | what changed, release by release |
-| `skill/blaq-reel/` | the agent skill: `SKILL.md` (the workflow) and `reference.md` (the facts) |
+| `skill/blaq-reel/` | the agent skill: `SKILL.md` (the workflow), `reference.md` (the facts) and `MOTION.md` (how a reel moves) |
 | `AGENTS.md` | the rules for AI agents working on BlaqReel, above all: the skill and this README change with the code |
 
 ## Contributing
