@@ -1289,7 +1289,9 @@ class _Looks extends _ReelCommand {
         'BLAQ_REEL_NAME': reel,
         'BLAQ_REEL_FORMATS': format,
         'BLAQ_REEL_AT': r['at'] as String,
-        'BLAQ_REEL_LOOK': look,
+        // A narrated look has a define of its own: packs read
+        // BLAQ_REEL_LOOK as one of Glass Layers' grounds.
+        narrated ? 'BLAQ_REEL_NARRATED_LOOK' : 'BLAQ_REEL_LOOK': look,
       }, quiet: true);
       if (code != 0) {
         stderr.writeln('$look failed: ${project.out}/last.log');

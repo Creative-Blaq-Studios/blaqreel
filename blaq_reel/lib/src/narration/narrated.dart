@@ -384,9 +384,10 @@ class NarratedReel {
   );
 
   /// A render's choice of one look for the whole reel, over the spec's:
-  /// `--dart-define=BLAQ_REEL_LOOK=` and the look's id (`blaq_reel looks
-  /// --narrated` sets it, to compare looks). Empty for none.
-  static const _override = String.fromEnvironment('BLAQ_REEL_LOOK');
+  /// `--dart-define=BLAQ_REEL_NARRATED_LOOK=` and the look's id (`blaq_reel
+  /// looks --narrated` sets it, to compare looks). Empty for none. Not
+  /// BLAQ_REEL_LOOK, which the end card's Glass Layers reads as a ground.
+  static const _override = String.fromEnvironment('BLAQ_REEL_NARRATED_LOOK');
 
   /// [spec] in the look [id] alone: every other choice of look left out.
   static Map<String, Object?> wearing(Map<String, Object?> spec, String id) => {
