@@ -8,7 +8,10 @@ import 'glass.dart';
 import 'glow.dart';
 import 'kinetic.dart';
 import 'look.dart';
+import 'saas.dart';
 import 'story.dart';
+import 'violet.dart';
+import 'wall.dart';
 
 /// Builds a look for a brand and a frame.
 typedef LookBuilder = Look Function(Brand brand, LookContext ctx);
@@ -21,6 +24,9 @@ const Map<String, LookBuilder> lookRegistry = {
   'kinetic': kineticLook,
   'glow': glowLook,
   'story': storyLook,
+  'saas': saasLook,
+  'violet': violetLook,
+  'wall': wallLook,
 };
 
 /// The look [id] for [brand] in [ctx]; an unknown id fails, naming the
