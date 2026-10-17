@@ -22,7 +22,9 @@ import 'cutout_swift.dart';
 import 'files.dart';
 import 'hero.dart';
 import 'init.dart';
+import 'narration_check.dart';
 import 'narration_draft.dart';
+import 'narration_inventory.dart';
 import 'pages.dart';
 import 'project.dart';
 import 'studio.dart';
@@ -185,6 +187,17 @@ class _Doctor extends Command<int> {
       stdout.writeln('  ${c.ok ? '✓' : '✗'} ${c.name}');
       if (!c.ok && c.fix != null) stdout.writeln('      ${c.fix}');
     }
+    // Boxes measured by hand are only a warning: the reel still plays.
+    if (project.initialized) {
+      stdout.writeln('Hand-measured boxes (warnings only):');
+      final notes = handBoxNotes(project);
+      if (notes.isEmpty) {
+        stdout.writeln('  ✓ none sits on a part the catalogue lists');
+      }
+      for (final n in notes) {
+        stdout.writeln('  ! $n');
+      }
+    }
     // A loop is a GIF, an MP4 and an animated WebP: the first two need
     // nothing more, the WebP needs libwebp, which not every FFmpeg has.
     final webp = await webpEncoder(ffmpeg);
@@ -212,6 +225,49 @@ class _Doctor extends Command<int> {
     }
     return ok ? 0 : 1;
   }
+}
+
+/// Where a narrated spec or a Dart reel of [project] aims at a box measured
+/// by hand where a part the catalogue lists covers the same area
+/// ([warnNarration], [warnDartBoxes]), one line each: the file, then what to
+/// use instead. Nothing is flagged for a screen the catalogue has not drawn.
+List<String> handBoxNotes(Project project) {
+  final inventory = NarrationInventory.read(project);
+  final out = <String>[];
+  String where(File f) => f.path.startsWith('${project.root.path}/')
+      ? f.path.substring(project.root.path.length + 1)
+      : f.path;
+  List<File> files(String dir, String ext) {
+    final d = Directory(dir);
+    if (!d.existsSync()) return const [];
+    return [
+      for (final f in d.listSync(recursive: ext == '.dart'))
+        if (f is File &&
+            f.path.endsWith(ext) &&
+            !where(f).contains('/out/') &&
+            !where(f).contains('/.'))
+          f,
+    ]..sort((a, b) => a.path.compareTo(b.path));
+  }
+
+  for (final f in files('${project.reels}/specs', '.json')) {
+    final Object? spec;
+    try {
+      spec = jsonDecode(f.readAsStringSync());
+    } on FormatException {
+      continue;
+    }
+    if (spec is! Map) continue;
+    for (final p in warnNarration(spec.cast<String, Object?>(), inventory)) {
+      out.add('${where(f)}: $p');
+    }
+  }
+  for (final f in files(project.reels, '.dart')) {
+    for (final p in warnDartBoxes(f.readAsStringSync(), inventory)) {
+      out.add('${where(f)}:${p.line! + 1}: ${p.message}');
+    }
+  }
+  return out;
 }
 
 class _List extends Command<int> {

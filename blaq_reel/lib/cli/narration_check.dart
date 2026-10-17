@@ -13,20 +13,30 @@ class DraftProblem {
   /// Which rule it breaks: `shape`, `screen`, `continuity`, `brackets`,
   /// `anchor`, `action`, `target`, `part`, `cue`, `unseen`, `go`, `typed`,
   /// `speech`, `long`, `hook`, `end`, `chapter`, `hold`, `lines`, `budget`,
-  /// `length`.
+  /// `length`; and `hand-box`, which only warns.
   final String rule;
 
   /// What is wrong, in a sentence a person (or Claude) can act on.
   final String message;
 
+  /// Whether it is only a warning: the script still plays, and a draft is
+  /// not sent back for it.
+  final bool warning;
+
   /// A problem.
-  const DraftProblem(this.line, this.rule, this.message);
+  const DraftProblem(
+    this.line,
+    this.rule,
+    this.message, {
+    this.warning = false,
+  });
 
   /// As the studio sends it.
   Map<String, Object?> toJson() => {
     'line': line,
     'rule': rule,
     'message': message,
+    if (warning) 'warning': true,
   };
 
   /// `Line 3: …`, or the message alone for the whole script.
@@ -439,6 +449,130 @@ bool _spellsNumber(String label, String text) {
     for (final m in _numberWord.allMatches(text.toLowerCase())) m.group(0)!,
   };
   return spoken.intersection(written).isNotEmpty;
+}
+
+/// The warnings for [spec], a narrated script: what plays but could be
+/// better, which never fail a draft.
+///
+/// One rule, `hand-box`: an action aimed at a box measured by hand
+/// (`[left, top, width, height]`, on `tap`, `focus`, `lift`, `type`'s
+/// `into`, `orbit`'s `around`, `count`'s `box`, `pill` and `tip`'s `at`)
+/// when a part the catalogue lists covers the same area (an intersection
+/// over union of [handBoxIou] or more). The warning names the part to aim at
+/// instead, by its accessibility label when it has a unique one on the
+/// screen, else by `{"type", "text", "nth"}`: a part follows the app's
+/// layout, a box only where it was measured.
+///
+/// A screen the catalogue has not drawn has no parts, so nothing is flagged.
+List<DraftProblem> warnNarration(
+  Map<String, Object?> spec,
+  NarrationInventory inventory,
+) {
+  final out = <DraftProblem>[];
+  final lines = spec['lines'];
+  if (lines is! List) return out;
+  for (var i = 0; i < lines.length; i++) {
+    final l = lines[i];
+    if (l is! Map || l['do'] is! Map) continue;
+    var screen = '${l['screen']}';
+    for (final MapEntry(key: label, value: entry)
+        in (l['do']! as Map).entries) {
+      if (entry is! Map) continue;
+      for (final MapEntry(key: action, :value) in entry.entries) {
+        for (final box in _boxesOf(value)) {
+          final parts = inventory.screen(screen)?.parts ?? const [];
+          final alike = partAlike(box, parts);
+          if (alike == null) continue;
+          out.add(
+            DraftProblem(
+              i,
+              'hand-box',
+              '$action on ${_q('$label')}: the box ${_short(box)} is '
+                  '${alike.part.label} on "$screen" (overlap '
+                  '${(alike.iou * 100).round()}%). Use '
+                  '${jsonEncode(_aim(alike.part, parts))} instead: it follows '
+                  'the part wherever the app lays it out.',
+              warning: true,
+            ),
+          );
+        }
+      }
+      // A go lands after the tap or type on the same anchor.
+      final go = entry['go'];
+      if (go is String && inventory.ids.contains(go)) screen = go;
+    }
+  }
+  return out;
+}
+
+/// The warnings for the Dart reel in [source]: each `box: Rect.fromLTWH(…)`
+/// written out in numbers (fractions of a screen) that covers, to within
+/// [handBoxIou], a part of any screen in [inventory]. A reel's Dart does not
+/// say which screen a box is on, so every drawn screen is tried; the line
+/// is the one the box is written on.
+List<DraftProblem> warnDartBoxes(String source, NarrationInventory inventory) {
+  final out = <DraftProblem>[];
+  const digits = r'(-?\d*\.?\d+)';
+  final box = RegExp(
+    'box:\\s*(?:const\\s+)?Rect\\.fromLTWH\\(\\s*$digits\\s*,\\s*$digits\\s*,'
+    '\\s*$digits\\s*,\\s*$digits\\s*,?\\s*\\)',
+  );
+  for (final m in box.allMatches(source)) {
+    final n = [for (var g = 1; g <= 4; g++) double.parse(m.group(g)!)];
+    if (n.any((v) => v < 0 || v > 1)) continue;
+    final line = '\n'.allMatches(source.substring(0, m.start)).length;
+    for (final screen in inventory.screens) {
+      final alike = partAlike(n, screen.parts);
+      if (alike == null) continue;
+      final part = alike.part, label = part.semantics;
+      final pick =
+          label != null &&
+              screen.parts.where((p) => p.semantics == label).length == 1
+          ? "Pick.label('${label.replaceAll("'", r"\'")}')"
+          : "Pick.typeName('${part.name}')"
+                "${part.text == null ? '' : ".containing(Pick.text('${part.text!.replaceAll("'", r"\'")}'))"}"
+                "${part.nth == null ? '' : '.nth(${part.nth})'}";
+      out.add(
+        DraftProblem(
+          line,
+          'hand-box',
+          'the box ${_short(n)} is ${part.label} on "${screen.id}" (overlap '
+              '${(alike.iou * 100).round()}%). Use `where: $pick` instead: it '
+              'follows the part wherever the app lays it out.',
+          warning: true,
+        ),
+      );
+    }
+  }
+  return out;
+}
+
+/// The boxes an action's [value] aims at: the value itself when it is one,
+/// and any box under `into`, `around`, `at` or `box` in it.
+List<List<double>> _boxesOf(Object? value) {
+  final out = <List<double>>[];
+  void add(Object? v) {
+    final n = _nums(v);
+    if (n.length == 4) out.add(n);
+  }
+
+  add(value);
+  if (value is Map) {
+    for (final key in const ['into', 'around', 'at', 'box']) {
+      add(value[key]);
+    }
+  }
+  return out;
+}
+
+/// How a spec names [part]: its accessibility label when no other part of
+/// [parts] has the same, else its type, text and `nth`.
+Map<String, Object?> _aim(InventoryPart part, List<InventoryPart> parts) {
+  final label = part.semantics;
+  if (label != null && parts.where((p) => p.semantics == label).length == 1) {
+    return {'label': label};
+  }
+  return part.target;
 }
 
 /// [target] as numbers, when it is a list of them; else empty.

@@ -22,8 +22,18 @@ class InventoryPart {
   /// enough.
   final int? nth;
 
+  /// The accessibility label it carries, which a spec can name it by
+  /// (`{"label": "Say it"}`); null when it has none.
+  final String? semantics;
+
   /// A part.
-  const InventoryPart(this.name, this.text, this.box, {this.nth});
+  const InventoryPart(
+    this.name,
+    this.text,
+    this.box, {
+    this.nth,
+    this.semantics,
+  });
 
   /// As the prompt shows it, and as a spec names it: `type`, `text`, `nth`,
   /// and the `box`.
@@ -52,6 +62,34 @@ const partCover = 0.8;
 /// the box was drawn on: three times its area. A box is not "on" a whole
 /// screen's body just because the body holds it.
 const partSpread = 3.0;
+
+/// How alike a hand-measured box and a part must be, as the area they share
+/// over the area either covers (intersection over union), for the box to
+/// count as the part: 0.8.
+const handBoxIou = 0.8;
+
+/// The part among [parts] that a box `[left, top, width, height]` is drawn
+/// over most exactly, when their intersection over union is at least
+/// [handBoxIou] (and the best of them when several are); null when none is.
+({InventoryPart part, double iou})? partAlike(
+  List<double> box,
+  List<InventoryPart> parts,
+) {
+  if (box.length != 4 || box[2] <= 0 || box[3] <= 0) return null;
+  ({InventoryPart part, double iou})? best;
+  for (final p in parts) {
+    final b = p.box;
+    final w = math.min(box[0] + box[2], b[0] + b[2]) - math.max(box[0], b[0]);
+    final h = math.min(box[1] + box[3], b[1] + b[3]) - math.max(box[1], b[1]);
+    if (w <= 0 || h <= 0) continue;
+    final shared = w * h;
+    final iou = shared / (box[2] * box[3] + p.area - shared);
+    if (iou >= handBoxIou - 1e-9 && (best == null || iou > best.iou)) {
+      best = (part: p, iou: iou);
+    }
+  }
+  return best;
+}
 
 /// The part a box `[left, top, width, height]` was drawn on, among
 /// [parts]: the tightest one that covers at least [partCover] of the box
@@ -232,6 +270,7 @@ class NarrationInventory {
                   p['text'] as String?,
                   _fractions((p['rect'] as List).cast<num>(), w, h),
                   nth: _nth(p['pick']),
+                  semantics: p['label'] as String?,
                 ),
           ],
         ),

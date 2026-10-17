@@ -1608,6 +1608,13 @@ class Studio {
         _sendJson(req, {
           'ok': true,
           'problems': [for (final p in problems) p.toJson()],
+          'warnings': [
+            for (final p in warnNarration(
+              n.spec,
+              NarrationInventory.read(project),
+            ))
+              p.toJson(),
+          ],
         });
       case 'job' when req.method == 'GET':
         final job = _jobs[q['id']];

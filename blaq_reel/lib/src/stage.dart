@@ -16,6 +16,7 @@ import 'moves/cursor.dart';
 import 'moves/diagram.dart';
 import 'moves/move.dart';
 import 'moves/push.dart';
+import 'part_shape.dart';
 import 'reel.dart';
 import 'scene.dart';
 import 'time.dart';
@@ -79,6 +80,10 @@ class ReelStageState extends State<ReelStage> {
   final Map<PartKey, _Lifted> _lifted = {};
   final Map<PartKey, Rect> _tapRects = {};
   final Map<PartKey, Rect> _spotRects = {};
+
+  /// Each spotlight's part's outline, with the size it was read at: read
+  /// again only when the part changes size.
+  final Map<PartKey, (Size, PartShape?)> _spotShapes = {};
 
   /// When each spotlight's part left the screen (a press took the app to
   /// another page): the focus lets go then, not at its own end.
@@ -685,6 +690,12 @@ class ReelStageState extends State<ReelStage> {
         final rect = match == null ? null : _rectIn((i, j), match);
         if (rect != null) {
           _spotRects[(i, j, k)] = rect;
+          final held = _spotShapes[(i, j, k)]?.$1;
+          if (held == null ||
+              (held.width - rect.width).abs() > 0.5 ||
+              (held.height - rect.height).abs() > 0.5) {
+            _spotShapes[(i, j, k)] = (rect.size, PartShape.of(match!));
+          }
           _spotGone.remove((i, j, k));
         } else if (_spotRects.containsKey((i, j, k)) && local > spot.at) {
           _spotGone.putIfAbsent((i, j, k), () => local);
@@ -794,6 +805,14 @@ class ReelStageState extends State<ReelStage> {
       box.height * size.height,
     );
   }
+
+  /// The outline spotlight [k] of layer [j] in scene [i] is drawn in: its
+  /// part's own, when it has one and the spotlight takes it; null for the
+  /// spotlight's own corner radius.
+  PartShape? _spotShape(int i, int j, Layer layer, int k) =>
+      layer.spotlights[k].fitShape && layer.spotlights[k].where != null
+      ? _spotShapes[(i, j, k)]?.$2
+      : null;
 
   /// Where the part most in focus at [t] sits on the stage, how far its
   /// focus has come in (0 to 1), and which spotlight it is (layer, then
@@ -1122,6 +1141,8 @@ class ReelStageState extends State<ReelStage> {
                 full: part.rect,
                 pick: part.pick,
                 field: _editableIn(owner) != null,
+                label: _labelOf(owner),
+                shape: PartShape.of(owner),
               );
             }
           }
@@ -1151,6 +1172,40 @@ class ReelStageState extends State<ReelStage> {
         return dy != 0 ? dy : a.rect.left.compareTo(b.rect.left);
       });
     return entries;
+  }
+
+  /// The accessibility label of [owner]: that of a `Semantics` inside it or
+  /// just round it that is its own size, null when it has none.
+  static String? _labelOf(Element owner) {
+    final top = owner.findRenderObject();
+    if (top is! RenderBox || !top.hasSize) return null;
+    String? labelAt(Element e) {
+      final w = e.widget;
+      final label = w is Semantics ? w.properties.label : null;
+      final ro = e.findRenderObject();
+      if (label == null || label.isEmpty || ro is! RenderBox) return null;
+      final same =
+          ro.hasSize &&
+          (ro.size.width - top.size.width).abs() <= 2 &&
+          (ro.size.height - top.size.height).abs() <= 2;
+      return same ? label : null;
+    }
+
+    String? found;
+    void look(Element c) {
+      if (found != null) return;
+      found = labelAt(c);
+      if (found == null) c.visitChildren(look);
+    }
+
+    look(owner);
+    if (found != null) return found;
+    var up = 0;
+    owner.visitAncestorElements((a) {
+      found = labelAt(a);
+      return found == null && ++up < 6;
+    });
+    return found;
   }
 
   static bool _cardish(RenderBox ro) {
@@ -1668,6 +1723,17 @@ class ReelStageState extends State<ReelStage> {
     final shown = _visibleIn((i, j), held.part);
     if (full == null || shown == null) return null;
     final motion = layer.motion.at(t);
+    // Clipped to the part's own outline when all of it shows, else to the
+    // spotlight's corner radius.
+    final area = _spotRect(i, j, layer, k);
+    final shape = _spotShape(i, j, layer, k);
+    Widget clip(Widget child) =>
+        shape != null && area != null && _same(shown, area)
+        ? ClipPath(clipper: _PartClip(shape), child: child)
+        : ClipRSuperellipse(
+            borderRadius: BorderRadius.circular(spot.radius),
+            child: child,
+          );
     return _placed(
       key: ValueKey('focus $i'),
       matrix: scene.camera.project(
@@ -1685,9 +1751,8 @@ class ReelStageState extends State<ReelStage> {
         children: [
           Positioned.fromRect(
             rect: shown,
-            child: ClipRSuperellipse(
-              borderRadius: BorderRadius.circular(spot.radius),
-              child: Stack(
+            child: clip(
+              Stack(
                 clipBehavior: Clip.none,
                 children: [
                   Positioned(
@@ -2308,6 +2373,7 @@ class ReelStageState extends State<ReelStage> {
                               until: _spotUntil(i, j, k, layer.spotlights[k]),
                             ),
                             t,
+                            _spotShape(i, j, layer, k),
                           ),
                         ),
                       ),
@@ -2746,6 +2812,14 @@ class ScreenPart {
   /// Whether it holds a text field, which a reel can type into.
   final bool field;
 
+  /// The accessibility label it carries (the `Semantics` that is its own
+  /// size), which a spec can name it by: `{"label": …}`.
+  final String? label;
+
+  /// The outline its widgets draw, when they draw one that fits it: the
+  /// shape a spotlight's ring, brackets and cutout take.
+  final PartShape? shape;
+
   /// An entry.
   const ScreenPart({
     required this.name,
@@ -2754,6 +2828,8 @@ class ScreenPart {
     required this.pick,
     this.full,
     this.field = false,
+    this.label,
+    this.shape,
   });
 
   /// As JSON.
@@ -2765,6 +2841,8 @@ class ScreenPart {
       'full': [full!.left, full!.top, full!.width, full!.height],
     'pick': pick,
     if (field) 'field': true,
+    if (label != null) 'label': label,
+    if (shape != null) 'shape': shape!.toJson(),
   };
 }
 
@@ -2832,7 +2910,10 @@ class _SpotPainter extends CustomPainter {
   final double shown;
   final Duration t;
 
-  const _SpotPainter(this.spot, this.rect, this.shown, this.t);
+  /// The part's own outline; null draws the spotlight's corner radius.
+  final PartShape? shape;
+
+  const _SpotPainter(this.spot, this.rect, this.shown, this.t, this.shape);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2844,15 +2925,12 @@ class _SpotPainter extends CustomPainter {
       canvas.drawRect(all, dim);
       return;
     }
-    final lit = RSuperellipse.fromRectAndRadius(
-      r,
-      Radius.circular(spot.radius),
-    );
+    final look = shape ?? PartShape.superellipse(spot.radius);
     canvas.drawPath(
       Path()
         ..fillType = PathFillType.evenOdd
         ..addRect(all)
-        ..addRSuperellipse(lit),
+        ..addPath(look.pathIn(r), Offset.zero),
       dim,
     );
     if (spot.brackets case final color?) {
@@ -2865,10 +2943,11 @@ class _SpotPainter extends CustomPainter {
         color: color,
         radius: spot.radius,
         bounds: all,
+        shape: shape,
       );
     } else if (spot.ring > 0) {
-      canvas.drawRSuperellipse(
-        lit.inflate(spot.ring / 2),
+      canvas.drawPath(
+        look.pathIn(r, grow: spot.ring / 2),
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = spot.ring
@@ -2881,8 +2960,22 @@ class _SpotPainter extends CustomPainter {
   bool shouldRepaint(_SpotPainter old) =>
       old.shown != shown ||
       old.rect != rect ||
+      old.shape != shape ||
       old.spot != spot ||
       (spot.brackets != null && old.t != t);
+}
+
+/// Clips to a part's own [shape], as large as the box it is given.
+class _PartClip extends CustomClipper<Path> {
+  final PartShape shape;
+
+  const _PartClip(this.shape);
+
+  @override
+  Path getClip(Size size) => shape.pathIn(Offset.zero & size);
+
+  @override
+  bool shouldReclip(_PartClip old) => old.shape != shape;
 }
 
 /// Draws a [ScreenMove] at a moment.

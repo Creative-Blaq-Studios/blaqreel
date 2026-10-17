@@ -43,6 +43,25 @@
   the file cannot tell) and `unseen` (a line names a part of its screen but
   nothing on it looks at anything). `hear` is a drafted action, and its
   text, like typed text, writes figures as the app does.
+- **Rings, brackets and cutouts take the part's real shape.** A spotlight
+  on a part reads the outline its widgets draw (a `ShapeDecoration` or
+  `BoxDecoration`, a `Material` or `PhysicalShape`, `ClipRRect`,
+  `ClipRSuperellipse`, `ClipPath` with a `ShapeBorderClipper`; the
+  outermost one that fits the part to within 2 px) and draws the dim's
+  hole, the ring and the brackets with it: a circle round a round button,
+  a pill round a pill, a squircle round a squircle card. A part that draws
+  no outline keeps the spotlight's `radius`; `Spotlight.fitShape: false`
+  keeps it for every part. `map.json` lists each part's `shape` (`kind`
+  and `radius`) and, when it has one, the accessibility `label` that is its
+  own size.
+- **A warning for hand-measured boxes.** `blaq_reel doctor` and `POST
+  /api/n/check` (as `warnings`) flag a box on a narrated action (`tap`,
+  `focus`, `lift`, `type`'s `into`, `orbit`'s `around`, `count`'s `box`,
+  `pill` and `tip`'s `at`), and a `box: Rect.fromLTWH(…)` written out in a
+  Dart reel, that overlaps a catalogue part by an intersection over union of
+  0.8 or more (`hand-box`). It names what to use instead, by the part's
+  unique `{"label"}` or by `{"type", "text", "nth"}`. A warning never fails
+  a draft.
 - **`skill/blaq-reel/MOTION.md`:** how a reel moves, for agents: the laws,
   BlaqReel's eases with what each is for, the overshoot budget, durations
   by distance, choreography, the camera, transitions, rhythm, speed limits,

@@ -527,8 +527,15 @@ class Spotlight {
   /// The width of the ring around a lit part; 0 for none.
   final double ring;
 
-  /// The lit part's corner radius.
+  /// The lit part's corner radius, for a part whose own shape is not found
+  /// (or when [fitShape] is off), and for a [box].
   final double radius;
+
+  /// Whether the cutout, the ring and the brackets take the part's own
+  /// outline (a circle round a round button, a squircle round a squircle
+  /// card) when the part's widgets draw one; off draws every part with
+  /// [radius].
+  final bool fitShape;
 
   /// Corner brackets in this colour close in on the lit part instead of
   /// its ring; null draws the ring.
@@ -566,6 +573,7 @@ class Spotlight {
     this.color = const Color(0xFF17181A),
     this.ring = 4.5,
     this.radius = 12,
+    this.fitShape = true,
     this.brackets,
     this.fadeIn = const Duration(milliseconds: 200),
     this.fadeOut = const Duration(milliseconds: 200),
