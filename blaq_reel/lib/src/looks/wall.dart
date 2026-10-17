@@ -63,7 +63,7 @@ Look wallLook(Brand brand, LookContext ctx) {
       dim: 0.42,
     ),
     props: LookProps(behind: (c, s, f) => wallType(c, s, f, brand)),
-    grid: const LookGrid(dim: 0.5),
+    grid: const LookGrid(dim: 0.64),
     end: wallEndCard,
   );
 }
