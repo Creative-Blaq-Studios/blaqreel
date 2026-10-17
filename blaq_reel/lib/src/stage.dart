@@ -113,6 +113,16 @@ class ReelStageState extends State<ReelStage> {
   final Map<int, SnapshotController> _lensSnaps = {};
   final Map<int, LensPainter> _lensPainters = {};
 
+  /// The part in focus in each scene, copied to be drawn live over the lens,
+  /// by its spotlight; let go when the focus is.
+  final Map<PartKey, _Focus> _focused = {};
+
+  /// Keys that keep each layer, lift, hand and pointer as it is when the
+  /// lens's focus moves it in or out of the lens's picture.
+  final Map<Object, GlobalKey> _worldKeys = {};
+
+  GlobalKey _worldKey(Object id) => _worldKeys[id] ??= GlobalKey();
+
   Size get _stage => widget.reel.format.logical;
 
   /// Whether every [Lift] in every scene has been found and cloned.
@@ -293,8 +303,10 @@ class ReelStageState extends State<ReelStage> {
   /// keyed with a GlobalKey cannot be in the tree twice, so a copy is safe
   /// only if every such widget inside it is built afresh by the copy (by a
   /// widget inside it) rather than handed down from outside: the text inside
-  /// a field is not, but the field around it is.
-  static Element? _liftable(Element? e) {
+  /// a field is not, but the field around it is. With [strict], null when
+  /// nothing around [e] can be copied, rather than [e] itself, which a copy
+  /// would break.
+  static Element? _liftable(Element? e, {bool strict = false}) {
     Element? parentOf(Element x) {
       Element? p;
       x.visitAncestorElements((a) {
@@ -361,7 +373,7 @@ class ReelStageState extends State<ReelStage> {
       if (copyable(walk)) return walk;
       walk = parentOf(walk);
     }
-    return e;
+    return strict ? null : e;
   }
 
   /// The part of [e] that shows in screen [key]: its rect cut by every clip
@@ -402,7 +414,9 @@ class ReelStageState extends State<ReelStage> {
         for (var k = 0; k < layer.lifts.length; k++) {
           if (_lifted.containsKey((i, j, k))) continue;
           if (layer.lifts[k].box case final box?) {
-            _lifted[(i, j, k)] = _cut(layer, box, layer.lifts[k].radius);
+            final cut = _cut(layer, box, layer.lifts[k].radius);
+            cut.ground = _groundAround((i, j), cut.rect);
+            _lifted[(i, j, k)] = cut;
             found = true;
             continue;
           }
@@ -413,7 +427,7 @@ class ReelStageState extends State<ReelStage> {
           if (full == null || rect == null) continue;
           final media = layer.device?.media ?? MediaQuery.of(context);
           final key = (i, j, k);
-          _lifted[key] = _Lifted(
+          final lifted = _Lifted(
             rect,
             full,
             // Wrapped once: the host's wrap holds the app's scopes, which
@@ -437,6 +451,7 @@ class ReelStageState extends State<ReelStage> {
               ),
             ),
           );
+          _lifted[key] = lifted..ground = _groundAround((i, j), rect);
           found = true;
         }
       }
@@ -518,6 +533,11 @@ class ReelStageState extends State<ReelStage> {
           ),
     ];
   }
+
+  /// The colour screen [key] shows around [rect]: what a part that leaves
+  /// its place is left on. Null where no solid fill is read there.
+  Color? _groundAround(LayerKey key, Rect rect) =>
+      _read(key, rect.inflate(6)).ground;
 
   /// The words in [e], in the order it builds them.
   static List<String> _textsIn(Element e) {
@@ -775,12 +795,16 @@ class ReelStageState extends State<ReelStage> {
     );
   }
 
-  /// Where the part most in focus at [t] sits on the stage, and how far its
-  /// focus has come in (0 to 1); null with nothing in focus. Measured from
-  /// the part as last laid out, through every transform above it.
-  ({Rect rect, double shown})? _focusOnStage(SceneSpan span, Duration t) {
+  /// Where the part most in focus at [t] sits on the stage, how far its
+  /// focus has come in (0 to 1), and which spotlight it is (layer, then
+  /// spotlight); null with nothing in focus. Measured from the part as last
+  /// laid out, through every transform above it.
+  ({Rect rect, double shown, int layer, int spot})? _focusOnStage(
+    SceneSpan span,
+    Duration t,
+  ) {
     final scene = span.scene;
-    ({Rect rect, double shown})? best;
+    ({Rect rect, double shown, int layer, int spot})? best;
     for (var j = 0; j < scene.layers.length; j++) {
       final layer = scene.layers[j];
       for (var k = 0; k < layer.spotlights.length; k++) {
@@ -799,6 +823,8 @@ class ReelStageState extends State<ReelStage> {
             root.localToGlobal(rect.bottomRight),
           ),
           shown: shown,
+          layer: j,
+          spot: k,
         );
       }
     }
@@ -1445,7 +1471,23 @@ class ReelStageState extends State<ReelStage> {
     ];
     // Pictures and words set behind the layers, then the layers, then the
     // rest. Through a lens, the world (all of it but the words laid over
-    // it) is one picture, softened where the lens says.
+    // it) is one picture, softened where the lens says. While a part is in
+    // focus, only what is behind it is in that picture: the part, and every
+    // layer above it, are drawn live over it, never blurred.
+    final lensPose = scene.camera.lensed ? scene.camera.at(local) : null;
+    final focus = lensPose?.lens?.active ?? false
+        ? _focusOnStage(span, local)
+        : null;
+    _focused.removeWhere(
+      (k, _) =>
+          k.$1 == i && (focus == null || k != (i, focus.layer, focus.spot)),
+    );
+    final focusAt = focus == null
+        ? -1
+        : world.indexWhere(
+            (e) => e.$3.key == _worldKey(('layer', i, focus.layer)),
+          );
+    final live = focusAt < 0 ? 0 : world.length - focusAt - 1;
     final under = [
       for (final a in scene.art)
         if (!a.front) _art(a, local),
@@ -1453,9 +1495,10 @@ class ReelStageState extends State<ReelStage> {
         if (m.behind) m.drawn(local, stage),
       for (final (k, words) in fitted.indexed)
         if (words.behind) _words(k, words, local, stage, safe, safeWidth),
-      for (final (_, _, child) in world) child,
-      for (final a in scene.art)
-        if (a.front) _art(a, local),
+      for (final (_, _, child) in world.take(world.length - live)) child,
+      if (focusAt < 0)
+        for (final a in scene.art)
+          if (a.front) _art(a, local),
     ];
     Widget body = Stack(
       children: [
@@ -1464,10 +1507,13 @@ class ReelStageState extends State<ReelStage> {
             child: CustomPaint(painter: BackdropPainter(scene.backdrop!, t)),
           ),
         if (scene.backdrop != null) ?_backdropImage(scene.backdrop!, t),
-        if (scene.camera.lensed)
-          _lens(i, scene.camera.at(local), under, _focusOnStage(span, local))
-        else
-          ...under,
+        if (lensPose != null) _lens(i, lensPose, under, focus) else ...under,
+        if (focusAt >= 0) ...[
+          ?_focusCopy(span, pose, local, focus!),
+          for (final (_, _, child) in world.skip(world.length - live)) child,
+          for (final a in scene.art)
+            if (a.front) _art(a, local),
+        ],
         // Diagrams beside the phone: out of the lens, crisp.
         for (final (d, diagram) in scene.diagrams.indexed)
           if (local >= diagram.at - 100.ms && local < diagram.until)
@@ -1557,13 +1603,116 @@ class ReelStageState extends State<ReelStage> {
     child: IgnorePointer(child: CustomPaint(painter: _ArtPainter(art, t))),
   );
 
+  /// The part in [focus], drawn live: a copy of it over its place in the
+  /// screen, through the same camera as the screen, so what the lens left
+  /// sharp is the app itself, not a picture of it. It comes in as the focus
+  /// does. Null for a focus on a box, a lift's dim, or a part that cannot be
+  /// copied; the lens keeps that part sharp as a picture.
+  Widget? _focusCopy(
+    SceneSpan span,
+    CameraPose pose,
+    Duration t,
+    ({Rect rect, double shown, int layer, int spot}) focus,
+  ) {
+    final scene = span.scene, i = span.index;
+    final j = focus.layer, k = focus.spot;
+    final layer = scene.layers[j], spot = layer.spotlights[k];
+    final where = spot.where;
+    if (!spot.cut || where == null) return null;
+    var held = _focused[(i, j, k)];
+    if (held == null) {
+      final part = _find((i, j), where);
+      final source = part == null ? null : _liftable(part, strict: true);
+      final area = part == null ? null : _rectIn((i, j), part);
+      final full = source == null ? null : _rectIn((i, j), source);
+      // A copy much larger than the part is a page around it: not worth
+      // building twice.
+      if (part == null || source == null || area == null || full == null) {
+        return null;
+      }
+      if (full.isEmpty ||
+          full.width * full.height > area.width * area.height * 6 + 100) {
+        return null;
+      }
+      final media = layer.device?.media ?? MediaQuery.of(context);
+      held = _focused[(i, j, k)] = _Focus(
+        part,
+        source,
+        // Wrapped once, as a lift's copy is, with the themes over the part
+        // where it sits.
+        MediaQuery(
+          data: media,
+          child: widget.host.wrap(
+            InheritedTheme.captureAll(
+              source,
+              SizedBox.fromSize(
+                size: full.size,
+                child: _LiveCopy(
+                  source: source,
+                  first: source.widget,
+                  time: widget.time,
+                ),
+              ),
+            ),
+          ),
+        ),
+        full.size,
+      );
+    }
+    if (!held.part.mounted || !held.source.mounted) {
+      _focused.remove((i, j, k));
+      return null;
+    }
+    // Where it is now, as the screen has moved or scrolled it.
+    final full = _rectIn((i, j), held.source);
+    final shown = _visibleIn((i, j), held.part);
+    if (full == null || shown == null) return null;
+    final motion = layer.motion.at(t);
+    return _placed(
+      key: ValueKey('focus $i'),
+      matrix: scene.camera.project(
+        pose: pose,
+        stage: _stage,
+        size: layer.size,
+        position: layer.position,
+        motion: motion,
+      ),
+      size: layer.size,
+      sigma: motion.blur,
+      opacity: motion.opacity * focus.shown,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fromRect(
+            rect: shown,
+            child: ClipRSuperellipse(
+              borderRadius: BorderRadius.circular(spot.radius),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    left: full.left - shown.left,
+                    top: full.top - shown.top,
+                    width: held.size.width,
+                    height: held.size.height,
+                    child: held.content,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// [world] drawn as one picture through the camera's lens at [pose]: the
   /// snapshot is taken afresh every frame, at the render's own size.
   Widget _lens(
     int scene,
     CameraPose pose,
     List<Widget> world, [
-    ({Rect rect, double shown})? focus,
+    ({Rect rect, double shown, int layer, int spot})? focus,
   ]) {
     final snap = _lensSnaps[scene] ??= SnapshotController(
       allowSnapshotting: true,
@@ -1662,7 +1811,7 @@ class ReelStageState extends State<ReelStage> {
       motion.z,
       into.length,
       _placed(
-        key: ValueKey('layer ${key.$1}.${key.$2}'),
+        key: _worldKey(('layer', key.$1, key.$2)),
         matrix: m,
         size: layer.size,
         sigma: (layer.ignoreFocus ? 0 : pose.blurAt(motion.z)) + motion.blur,
@@ -1681,7 +1830,7 @@ class ReelStageState extends State<ReelStage> {
         motion.z + 100000,
         into.length,
         _placed(
-          key: ValueKey('hand ${key.$1}.${key.$2}'),
+          key: _worldKey(('hand', key.$1, key.$2)),
           matrix: m,
           size: layer.size,
           sigma: 0,
@@ -1768,7 +1917,7 @@ class ReelStageState extends State<ReelStage> {
       motion.z + 200000,
       into.length,
       _placed(
-        key: ValueKey('pointer $i'),
+        key: _worldKey(('pointer', i)),
         matrix: m,
         size: layer.size,
         sigma: 0,
@@ -1778,6 +1927,24 @@ class ReelStageState extends State<ReelStage> {
         ),
       ),
     ));
+  }
+
+  /// How far along its way to its place [lift]'s part is at [t], 0 to 1.
+  double _travel(Lift lift, Duration t) =>
+      lift.to == null ? 0.0 : (lift.travel?.at(t) ?? 1);
+
+  /// How far [lift]'s part has opened out at [t], 0 to 1: while it sits on
+  /// the screen it is what the screen showed of it; as it rises (or travels)
+  /// it opens out to all of it, the cut edge's fade going as it does.
+  double _reveal(Lift lift, Duration t) {
+    final top = lift.motion.z.keys.fold<double>(
+      0,
+      (m, k) => math.max(m, k.value),
+    );
+    final risen = top <= 0 ? 1.0 : (lift.motion.at(t).z / top).clamp(0.0, 1.0);
+    return Curves.easeInOut.transform(
+      (math.max(risen, _travel(lift, t)) / 0.75).clamp(0.0, 1.0),
+    );
   }
 
   void _liftEntry({
@@ -1793,18 +1960,8 @@ class ReelStageState extends State<ReelStage> {
     if (lifted == null) return;
     final screen = layer.motion.at(t);
     final own = lift.motion.at(t);
-    final travel = lift.to == null ? 0.0 : (lift.travel?.at(t) ?? 1);
-    // While it sits on the screen it is what the screen showed of it; as it
-    // rises (or travels) it opens out to all of it, the cut edge's fade
-    // going as it does.
-    final top = lift.motion.z.keys.fold<double>(
-      0,
-      (m, k) => math.max(m, k.value),
-    );
-    final risen = top <= 0 ? 1.0 : (own.z / top).clamp(0.0, 1.0);
-    final reveal = Curves.easeInOut.transform(
-      (math.max(risen, travel) / 0.75).clamp(0.0, 1.0),
-    );
+    final travel = _travel(lift, t);
+    final reveal = _reveal(lift, t);
     final cut = Rect.lerp(lifted.rect, lifted.full, reveal)!;
     final box = cut.inflate(_liftPad);
     const rad = math.pi / 180;
@@ -1864,7 +2021,7 @@ class ReelStageState extends State<ReelStage> {
       depth,
       into.length,
       _placed(
-        key: ValueKey('lift ${key.$1}.${key.$2}.${key.$3}'),
+        key: _worldKey(('lift', key.$1, key.$2, key.$3)),
         matrix: m,
         size: box.size,
         sigma: pose.blurAt(depth) + own.blur,
@@ -2109,6 +2266,10 @@ class ReelStageState extends State<ReelStage> {
                           rect: lifted.rect,
                           child: layer.lifts[k].hole!,
                         ),
+                      if (layer.lifts[k].hole == null &&
+                          layer.lifts[k].slot &&
+                          lifted.ground != null)
+                        _slot(layer, layer.lifts[k], lifted, t),
                       _groundShadow(
                         layer.lifts[k],
                         lifted.rect,
@@ -2219,6 +2380,44 @@ class ReelStageState extends State<ReelStage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// The place [lift]'s part left in [layer]'s screen: an empty slot in the
+  /// screen's own colour, sunk a little, and a soft clearing round where the
+  /// part's copy is, so what sits near it fades back. Both come as the part
+  /// rises, and go as it settles.
+  Widget _slot(Layer layer, Lift lift, _Lifted lifted, Duration t) {
+    final own = lift.motion.at(t);
+    final height = math.max(0.0, own.z);
+    final travel = _travel(lift, t);
+    final up = math.max(height / math.min(lift.shadowHeight * 0.4, 48), travel);
+    final open =
+        Curves.easeOut.transform(up.clamp(0.0, 1.0)) *
+        own.opacity.clamp(0.0, 1.0);
+    if (open <= 0.01) return const SizedBox.shrink();
+    final cut = Rect.lerp(lifted.rect, lifted.full, _reveal(lift, t))!;
+    final toward = lift.to == null
+        ? Offset.zero
+        : (layer.size.center(Offset.zero) + lift.to! - cut.center) * travel;
+    final foot = Rect.fromCenter(
+      center: cut.center + Offset(own.x, own.y) + toward,
+      width: cut.width * own.scale,
+      height: cut.height * own.scale,
+    );
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: CustomPaint(
+          painter: _SlotPainter(
+            slot: lifted.rect,
+            foot: foot,
+            radius: lift.radius,
+            ground: lifted.ground!,
+            open: open,
+            height: height,
+          ),
+        ),
       ),
     );
   }
@@ -2370,7 +2569,28 @@ class _Lifted {
   /// The copy.
   final Widget content;
 
-  const _Lifted(this.rect, this.full, this.content);
+  /// The colour the screen shows around it, for the slot it leaves when it
+  /// lifts; null where the screen paints none to read.
+  Color? ground;
+
+  _Lifted(this.rect, this.full, this.content);
+}
+
+/// A part in focus, copied to be drawn live over the lens: the copy, and the
+/// widget it follows in its screen.
+class _Focus {
+  /// The part itself, as the focus names it, for what shows of it.
+  final Element part;
+
+  /// The widget the copy was made of (the part, or what holds it).
+  final Element source;
+
+  /// The copy, as large as [source] when it was made.
+  final Widget content;
+
+  final Size size;
+
+  const _Focus(this.part, this.source, this.content, this.size);
 }
 
 /// A lifted copy of [source]'s widget as the screen has it at each moment of
@@ -2406,6 +2626,74 @@ class _CopyProbe extends StatelessWidget {
     onBuilt(context as Element);
     return child;
   }
+}
+
+/// What a lifted part leaves in its screen: the empty [slot] it came out
+/// of, in the screen's [ground] colour with a soft sink at its edge, and a
+/// feathered clearing about its [foot] (where its copy is now) that fades
+/// back the content near it. [open] is how far both have come, 0 to 1;
+/// [height] how high the part is, which widens the clearing.
+class _SlotPainter extends CustomPainter {
+  final Rect slot;
+  final Rect foot;
+  final double radius;
+  final Color ground;
+  final double open;
+  final double height;
+
+  const _SlotPainter({
+    required this.slot,
+    required this.foot,
+    required this.radius,
+    required this.ground,
+    required this.open,
+    required this.height,
+  });
+
+  Path _shape(Rect rect, double r) => RoundedSuperellipseBorder(
+    borderRadius: BorderRadius.circular(r),
+  ).getOuterPath(rect);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // The clearing: the screen's colour over what is near the copy, soft at
+    // its edge, wider the higher the part is.
+    final reach = 6 + height * 0.18;
+    canvas.drawPath(
+      _shape(foot.inflate(reach), radius + reach),
+      Paint()
+        ..color = ground.withValues(alpha: ground.a * 0.5 * open)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, reach * 0.8),
+    );
+    // The slot: empty, and sunk a little where its edge meets the screen.
+    final path = _shape(slot, radius);
+    canvas.drawPath(
+      path,
+      Paint()..color = ground.withValues(alpha: ground.a * open),
+    );
+    canvas.save();
+    canvas.clipPath(path);
+    canvas.drawPath(
+      Path.combine(
+        PathOperation.difference,
+        Path()..addRect(slot.inflate(48)),
+        path.shift(const Offset(0, 3)),
+      ),
+      Paint()
+        ..color = Color.fromRGBO(0, 0, 0, 0.16 * open)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_SlotPainter old) =>
+      old.slot != slot ||
+      old.foot != foot ||
+      old.radius != radius ||
+      old.ground != ground ||
+      old.open != open ||
+      old.height != height;
 }
 
 class _ArtPainter extends CustomPainter {

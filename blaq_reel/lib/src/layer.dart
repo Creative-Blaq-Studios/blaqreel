@@ -391,7 +391,10 @@ class Layer {
 /// screen.
 ///
 /// What it leaves behind is [hole] — the page colour, usually — and a shadow
-/// on the screen that spreads and softens as it rises.
+/// on the screen that spreads and softens as it rises. Without a [hole], the
+/// screen opens its layout instead: the place the part left shows as an
+/// empty, softly sunk slot in the colour the screen has around it, and the
+/// content next to the part's copy fades back a little, so nothing crowds it.
 class Lift {
   /// Picks the widget to lift.
   final Pick where;
@@ -399,9 +402,14 @@ class Lift {
   /// How it moves, from where it sat. It does not fade when its screen does.
   final Motion motion;
 
-  /// Drawn where the widget was, under its shadow. Null leaves the original
-  /// in place.
+  /// Drawn where the widget was, under its shadow. Null leaves the [slot]'s
+  /// empty place instead.
   final Widget? hole;
+
+  /// Whether the screen shows an empty slot where the part was, and clears
+  /// the content near its copy, while it is up. Off leaves the original in
+  /// place under the copy. A [hole] of its own is drawn instead of the slot.
+  final bool slot;
 
   /// The lifted widget's corner radius, for its shadow and glass.
   final double radius;
@@ -444,6 +452,7 @@ class Lift {
     required this.where,
     Motion? motion,
     this.hole,
+    this.slot = true,
     this.radius = 24,
     this.shadow = 0.35,
     this.shadowHeight = 140,
@@ -461,6 +470,7 @@ class Lift {
   Lift.box(
     Rect this.box, {
     Motion? motion,
+    this.slot = true,
     this.radius = 14,
     this.shadow = 0.35,
     this.shadowHeight = 140,

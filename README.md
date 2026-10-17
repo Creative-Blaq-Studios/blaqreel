@@ -1098,10 +1098,10 @@ narrated reel can wear (`glass`, `kinetic`, `glow`, `story`).
 | --- | --- |
 | `Reel`, `Scene`, `Transition` | Scenes on their own clocks, overlapping through cut, fade, swing, zoom-through, wipe or rise. `Reel.pace` and `steady` scenes set how fast it plays. |
 | `Layer.screen`, `Layer.component`, `Layer.timed`, `Motion`, `Glass` | A screen on a device, a piece of the app on its own, a widget rebuilt from the clock; each with its own motion tracks and a slab edge. |
-| `Lift`, `Pick` | A part of a screen coming off toward the camera, live (it shows what the screen does after it lifts), found by type, text, position or nesting. |
+| `Lift`, `Pick` | A part of a screen coming off toward the camera, live (it shows what the screen does after it lifts), found by type, text, position or nesting. It leaves an empty slot in the screen as it rises. |
 | `Tap`, `Scroll`, `TypeText` | A finger with a ripple (and a real tap), the real scrollable scrolled, keys typed into the real field through its formatters. `Tap.onScreen` taps a place. |
 | `Spotlight`, `TypeBox`, `ScreenMove`, `Pointer` | A focus on a part with the rest dimmed, words drawn into a box as said, counts, pills, tips and orbits over a screen, a desktop pointer. |
-| `Camera`, `Shot`, `CameraPose`, `Lens` | Tilt, turn, roll, zoom, pan, focus and aperture, eased or tracked; depth of field over the whole frame. |
+| `Camera`, `Shot`, `CameraPose`, `Lens` | Tilt, turn, roll, zoom, pan, focus and aperture, eased or tracked; depth of field over the whole frame, except the part in focus and what is above it, which stay live and sharp. |
 | `Words`, `Reveal` | Letters or words rising, typed or faded, or spoken (each word lighting at its time); accent markup, wrapping, plates. |
 | `Backdrop`, `GroundMotion`, `GroundPattern`, `GroundShaders` | Gradient grounds, the eleven moving patterns (`GroundMotion.of(palette)` in the app's colours), a picture (`image`), a ground handing over to another, and the shaders (silk, mesh, grain). |
 | `ReelPalette`, `GroundMood` | The colour roles every ground is painted from (`base`, `baseDeep`, `surface`, `tint`, `glow`, `companions`, `accent`, `onAccent`, `ink`, `inkSoft`), from the app's tokens (`fromTokens`), a `ThemeData` (`fromTheme`) or an accent (`fromSeed`); `light`, `dark` and `inMood` for the same app on another ground. Mixed in OKLab. |

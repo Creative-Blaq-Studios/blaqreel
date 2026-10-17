@@ -4,6 +4,16 @@
 
 ### Added
 
+- **A lens keeps the focused part sharp.** While a part is in focus, only
+  what is behind it goes through the lens: the part is drawn live (a copy
+  of the real widget, clipped to it) and every layer above it, the hand
+  and the pointer included, is drawn over the blur, never in it. The
+  lens's strength and its focus pull are as they were.
+- **Lifted parts open the layout.** A lift with no `hole` of its own leaves
+  an empty, softly sunk slot in the colour the screen has around the part,
+  and the content near its copy fades back, both as the part rises
+  (`Lift.slot: false` keeps the original in place). `Lift.box` does the
+  same for a cut of the screen.
 - **`hear`.** A narrated action that feeds the anchor's words into one of
   the app's own seams as they are said (`ReelHost.cues`, `speech` by
   default), so the app's own code makes what the line describes: a record
