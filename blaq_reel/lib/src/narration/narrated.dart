@@ -677,6 +677,7 @@ class NarratedReel {
                 brackets: style == FocusMove.brackets ? tk.accent : null,
                 pull: look.camera.pull,
                 keepCovered: look.device.fill,
+                rest: look.camera.rest,
               ),
             );
           case 'lift':
@@ -726,6 +727,7 @@ class NarratedReel {
                 fadeOut: 300.ms,
                 pull: look.camera.pull,
                 keepCovered: look.device.fill,
+                rest: look.camera.rest,
               ),
             );
           case 'scroll':
@@ -813,6 +815,8 @@ class NarratedReel {
     // ── The spoken line and the step label ───────────────────────────────
     final lines = list('lines');
     final words = <Words>[];
+    // Where each line sits, for the looks' props.
+    final lineBoxes = <Rect>[];
     for (var l = 0; l < lines.length; l++) {
       final line = lines[l];
       final ws = (line['words']! as List).cast<Map<String, Object?>>();
@@ -820,19 +824,22 @@ class NarratedReel {
       // On screen for the plan's window, leaving in the last 0.15 s of it.
       final show = (line['show']! as Map).cast<String, Object?>();
       final at = n(show['s']);
-      if (at >= endAt) continue;
+      if (at >= endAt) {
+        lineBoxes.add(Rect.zero);
+        continue;
+      }
       final turn = n(show['e']);
       final until = turn >= endAt - 1e-3 ? null : turn - 0.15;
-      words.addAll(
-        _spoken(
-          looks.at(at),
-          layout,
-          _marked(script.lines[l], [for (final w in ws) '${w['w']}']),
-          [for (final w in ws) local(n(w['s']))],
-          at: local(at),
-          until: until == null ? null : local(until),
-        ),
+      final spoken = _spoken(
+        looks.at(at),
+        layout,
+        _marked(script.lines[l], [for (final w in ws) '${w['w']}']),
+        [for (final w in ws) local(n(w['s']))],
+        at: local(at),
+        until: until == null ? null : local(until),
       );
+      words.addAll(spoken);
+      lineBoxes.add(_boxOf(spoken.first));
     }
     final chapters = list('chapters');
     for (var c = 0; c < chapters.length; c++) {
@@ -959,6 +966,7 @@ class NarratedReel {
                       height: device.size.height * pose.zoom,
                     ),
                     beats: beats,
+                    lineBoxes: lineBoxes,
                   ),
                 );
               }, front: front),
@@ -1177,7 +1185,7 @@ class NarratedReel {
             accent: tk.accent,
             align: Alignment.bottomLeft,
             textAlign: TextAlign.left,
-            maxWidth: layout.plate ? layout.lineWidth : 0.8,
+            maxWidth: layout.plate ? layout.lineWidth : 0.9,
           ),
         ];
       case CaptionMove.cards:
@@ -1234,6 +1242,28 @@ class NarratedReel {
         }
         return out;
     }
+  }
+
+  /// Where [w] sits in the frame as the stage lays it out: aligned inside
+  /// the safe area, moved by its offset, with its plate's padding.
+  Rect _boxOf(Words w) {
+    final stage = format.logical, safe = format.safe;
+    final area = Rect.fromLTRB(
+      stage.width * safe.left,
+      stage.height * safe.top,
+      stage.width * (1 - safe.right),
+      stage.height * (1 - safe.bottom),
+    );
+    final fitted = w.fitted(area.width * w.maxWidth);
+    var size = WordsPainter.layout(fitted, area.width * w.maxWidth).size;
+    if (w.plate != null) {
+      final em = w.style.fontSize ?? 40;
+      size += Offset(em * 0.56, em * 0.3);
+    }
+    final at = w.align.inscribe(size, area).topLeft;
+    return (at +
+            Offset(w.offset.dx * stage.width, w.offset.dy * stage.height)) &
+        size;
   }
 
   /// The brand's ink or paper, whichever reads better on [bg] (laid over

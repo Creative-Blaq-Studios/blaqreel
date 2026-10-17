@@ -230,6 +230,57 @@ void main() {
       expect(c.g, greaterThan(0.9));
     });
 
+    testWidgets('lets the part rest above or below the middle', (tester) async {
+      // Given a spotlight on the line between the red and the green, which
+      // a pull alone would bring to the middle of the frame
+      Reel resting(Offset rest) {
+        final reel = _filling(const Rect.fromLTWH(0, 0.33, 1, 0.01), pull: 1);
+        final layer = reel.scenes.first.layers.first;
+        final spot = layer.spotlights.first;
+        return Reel(
+          name: 'rest',
+          format: Format.wide,
+          backdrop: reel.backdrop,
+          scenes: [
+            Scene(
+              name: 'a',
+              length: 4.s,
+              camera: reel.scenes.first.camera,
+              layers: [
+                Layer.screen(
+                  const _Bands(),
+                  device: layer.device!,
+                  spotlights: [
+                    Spotlight(
+                      box: spot.box,
+                      at: spot.at,
+                      until: spot.until,
+                      zoom: 1,
+                      dim: 0,
+                      ring: 0,
+                      pull: 1,
+                      keepCovered: true,
+                      rest: rest,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        );
+      }
+
+      // When it is asked to rest a fifth of the frame below the middle, then
+      // above it
+      final below = await _centre(tester, resting(const Offset(0, 0.2)), 2.s);
+      final above = await _centre(tester, resting(const Offset(0, -0.2)), 2.s);
+      // Then the middle of the frame is above the line (red) in the first,
+      // and below it (green) in the second
+      expect(below.r, greaterThan(0.9));
+      expect(below.g, lessThan(0.2));
+      expect(above.g, greaterThan(0.9));
+    });
+
     testWidgets('stops at the screen edge, so no ground shows', (tester) async {
       // Given a pull toward the very top of a screen that fills the frame
       final reel = _filling(const Rect.fromLTWH(0, 0, 1, 0.01), pull: 1);

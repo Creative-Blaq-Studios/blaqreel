@@ -654,6 +654,7 @@ class ReelStageState extends State<ReelStage> {
             Offset p,
             double? pull,
             Size? cover,
+            Offset rest,
           })
         >[];
     for (var j = 0; j < scene.layers.length; j++) {
@@ -673,6 +674,10 @@ class ReelStageState extends State<ReelStage> {
           p: layer.position + Offset(m.x, m.y),
           pull: spot.pull,
           cover: spot.keepCovered ? layer.size : null,
+          rest: Offset(
+            spot.rest.dx * _stage.width,
+            spot.rest.dy * _stage.height,
+          ),
         ));
       }
     }
@@ -688,7 +693,7 @@ class ReelStageState extends State<ReelStage> {
         }
       }
     }
-    double z;
+    double z, restK;
     Offset d, p;
     final held = cur >= 0 ? events[cur] : (prev >= 0 ? events[prev] : null);
     if (cur >= 0) {
@@ -699,19 +704,26 @@ class ReelStageState extends State<ReelStage> {
       z = (chained ? b.z : 1) + (c.z - (chained ? b.z : 1)) * e;
       d = Offset.lerp(chained ? b.d : Offset.zero, c.d, e)!;
       p = c.p;
+      restK = chained ? 1 : e;
     } else if (prev >= 0) {
       final c = events[prev];
       final e = progress(t, c.until, c.until + 450.ms, curve: Ease.inOut);
       z = c.z + (1 - c.z) * e;
       d = Offset.lerp(c.d, Offset.zero, e)!;
       p = c.p;
+      restK = 1 - e;
     } else {
       return pose;
     }
     if (z == 1 && held?.pull == null) return pose;
     final k = held?.pull ?? ((z - 1) / 0.55).clamp(0.0, 1.0) * 0.72;
     final z0 = pose.zoom;
-    var pan = pose.pan + p * z0 - p * (z0 * z) - d * (z0 * z * k);
+    var pan =
+        pose.pan +
+        p * z0 -
+        p * (z0 * z) -
+        d * (z0 * z * k) +
+        (held?.rest ?? Offset.zero) * restK;
     // A screen that fills the frame keeps filling it: the pull stops at its
     // edge.
     final cover = held?.cover;

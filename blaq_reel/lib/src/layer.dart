@@ -492,6 +492,11 @@ class Spotlight {
   /// screen that fills it.
   final bool keepCovered;
 
+  /// Where the pulled part comes to rest, as fractions of the frame from
+  /// its middle: `Offset(0, -0.15)` rests it a little above the middle,
+  /// clear of words along the foot.
+  final Offset rest;
+
   /// A spotlight.
   const Spotlight({
     this.where,
@@ -509,6 +514,7 @@ class Spotlight {
     this.fadeOut = const Duration(milliseconds: 200),
     this.pull,
     this.keepCovered = false,
+    this.rest = Offset.zero,
   }) : assert(where != null || box != null);
 
   /// How strongly the dim shows at [t], 0 to 1.

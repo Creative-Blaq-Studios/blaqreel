@@ -318,6 +318,10 @@ class LookCamera {
   /// does.
   final double? pull;
 
+  /// Where a pulled part comes to rest, as fractions of the frame from its
+  /// middle.
+  final Offset rest;
+
   /// How much the camera punches in (a fraction of the zoom) as the screen
   /// changes, settling over a third of a second: a cut that lands.
   final double kick;
@@ -333,6 +337,7 @@ class LookCamera {
     this.aperture = 0,
     this.depth = 0,
     this.pull,
+    this.rest = Offset.zero,
     this.kick = 0,
   });
 }
@@ -355,6 +360,11 @@ class LookFrame {
   /// props that move with the script.
   final LookBeats beats;
 
+  /// Where each of the [beats]' lines sits in the frame, in the same order:
+  /// the laid-out words with their plate, for props that sit under or
+  /// round the spoken line.
+  final List<Rect> lineBoxes;
+
   /// A frame.
   const LookFrame({
     required this.look,
@@ -362,6 +372,7 @@ class LookFrame {
     required this.strength,
     required this.phone,
     this.beats = LookBeats.none,
+    this.lineBoxes = const [],
   });
 }
 
