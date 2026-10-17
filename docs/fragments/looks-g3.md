@@ -76,8 +76,9 @@ What it does:
   surges in (`surge`, a fraction of zoom) and the screens blur a little
   (`speedBlur`, a sigma) at the height of it.
 - Each spot on the path has its own phone body, moving with its screens.
-- A part lifted off a screen, and its blur, fade with the screen when the
-  camera leaves.
+- A focus lets go 50 ms, and a lifted part comes down 100 ms, before the
+  camera sets off (when that leaves it 0.35 s after its own moment); what is
+  still up when it goes fades, and blurs, with the screen.
 - Where the look flies only in places, the screens ahead come into view
   `Journey.preroll` (0.9 s) before a flight and stay out of sight before it.
 - The end card of a look that flies comes by the camera pushing on through the
