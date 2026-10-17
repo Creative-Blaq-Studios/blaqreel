@@ -184,6 +184,21 @@ void main() {
     });
 
     test(
+      'Given a loop\'s clip, then it is not a final; a reel named so is',
+      () {
+        write('a-wide.mp4', 1);
+        write('a-wide-loop.mp4', 1);
+        write('b-wide-4k.mp4', 1);
+        write('b-wide-loop.mp4', 1);
+        write('spin-loop.mp4', 1);
+        expect(isLoopClip(out.path, 'a-wide-loop.mp4'), isTrue);
+        expect(isLoopClip(out.path, 'b-wide-loop.mp4'), isTrue);
+        expect(isLoopClip(out.path, 'spin-loop.mp4'), isFalse);
+        expect(isLoopClip(out.path, 'a-wide.mp4'), isFalse);
+      },
+    );
+
+    test(
       'Given a reel whose own name ends in -loop, then its final is kept',
       () {
         write('spin-loop.mp4', 5);

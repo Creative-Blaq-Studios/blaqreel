@@ -131,12 +131,8 @@ List<CleanItem> cleanPlan(
     } else if (e is File) {
       if (name.endsWith('.silent.mp4')) {
         add(e, 'left over from mixing the sound');
-      } else if (_besideStem(name) case final stem?
-          when !name.endsWith('-loop.mp4') ||
-              File('${out.path}/$stem.mp4').existsSync() ||
-              File('${out.path}/$stem-4k.mp4').existsSync()) {
-        // (A `-loop.mp4` with no video to be the loop of is a reel's own
-        // final that happens to be named so.)
+      } else if (_besideStem(name) != null &&
+          (!name.endsWith('-loop.mp4') || isLoopClip(out.path, name))) {
         beside.add(e);
       } else if (name.endsWith('.mp4')) {
         videos.add(e);
@@ -192,6 +188,17 @@ List<CleanItem> cleanPlan(
     }
   }
   return items;
+}
+
+/// Whether [name], an MP4 in [dir], is a loop's silent clip
+/// (`<final>-loop.mp4`) rather than a final of its own. It is when the video
+/// it would be the loop of is there: a reel that happens to be named so,
+/// with no such video, is a final.
+bool isLoopClip(String dir, String name) {
+  final m = RegExp(r'^(.*)-loop\.mp4$').firstMatch(name);
+  return m != null &&
+      (File('$dir/${m[1]}.mp4').existsSync() ||
+          File('$dir/${m[1]}-4k.mp4').existsSync());
 }
 
 /// What a file written beside a final belongs to: the name of its video

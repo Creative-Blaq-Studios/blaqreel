@@ -648,7 +648,9 @@ class Studio {
     final files =
         dir.listSync().whereType<File>().where((f) {
           final name = f.uri.pathSegments.last;
-          return name.endsWith('.mp4') && !name.contains('.silent.');
+          return name.endsWith('.mp4') &&
+              !name.contains('.silent.') &&
+              !isLoopClip(project.out, name);
         }).toList()..sort(
           (a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()),
         );
