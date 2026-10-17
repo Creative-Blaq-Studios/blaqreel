@@ -100,7 +100,9 @@ export function phone({ height, face, m, colour, device }) {
   body.castShadow = body.receiveShadow = true;
   g.add(body);
   const zf = depth / 2 + bevel;
-  const front = new THREE.Mesh(new THREE.ShapeGeometry(shape, 8), new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.45, metalness: 0 }));
+  // The bezel is the frame's own colour, as the reel's 2D phone draws it:
+  // a black bezel ran into a dark app's foot and read as a thick chin.
+  const front = new THREE.Mesh(new THREE.ShapeGeometry(shape, 8), new THREE.MeshStandardMaterial({ color: colour(m.color ?? 'ink-soft').multiplyScalar(0.82), roughness: 0.5, metalness: 0 }));
   front.position.z = zf + 0.001;
   front.receiveShadow = true;
   g.add(front);
