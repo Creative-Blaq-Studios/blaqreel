@@ -57,8 +57,9 @@ const lineReveals = ['spoken', 'type', 'mask', 'swap'];
 
 /// How a `go` can bring the next screen in: `push` (it slides in over the
 /// last), `morph` (the phone shrinks into a shape that opens out as the
-/// next), `zoomThrough` (the last grows past the camera), `cut`.
-const screenTransitions = ['push', 'morph', 'zoomThrough', 'cut'];
+/// next), `zoomThrough` (the last grows past the camera), `cut`, `fly` (the
+/// camera flies to the next, which waits along a path in space).
+const screenTransitions = ['push', 'morph', 'zoomThrough', 'cut', 'fly'];
 
 /// The icons an orbit's chips can carry.
 const orbitIcons = [

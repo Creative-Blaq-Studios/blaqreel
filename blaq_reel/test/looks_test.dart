@@ -326,11 +326,11 @@ void main() {
     test('fail with where they are named and every known look', () {
       final spec = _spec({
         'end': {'look': 'sepia'},
-        'borrow': {'camera': 'macro'},
+        'borrow': {'camera': 'nowhere'},
       });
       final m = LookMix.of(spec);
       expect(m.unknown(lookRegistry.keys), [
-        '"macro" (borrow.camera)',
+        '"nowhere" (borrow.camera)',
         '"sepia" (end.look)',
       ]);
       expect(

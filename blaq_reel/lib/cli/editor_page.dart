@@ -654,7 +654,7 @@ function setLooks(list) {
   STYLES = LOOKS.map((l) => TEXT_STYLES.find((t) => t[0] === l.k) || [l.k, l.n, `${MOVE_NAMES[l.moves.captions] || ''}, ${MOVE_NAMES[l.moves.reveal] || ''}`, `background:${((l.preview || {}).ground) || '#F1F1F3'};color:${((l.preview || {}).ink) || '#17181A'}`, esc(l.n)]);
   REVEALS = [['', 'Its own'], ...STYLES.map(([k, n]) => [k, n])];
 }
-const MOVE_NAMES = { push: 'push', morph: 'morph', zoomThrough: 'zoom through', cut: 'cut', spoken: 'words light as said', type: 'typed', mask: 'masked', swap: 'colour swap', beside: 'line beside the phone', plate: 'line on a plate', pill: 'caption pill', cards: 'word cards', ring: 'ring', brackets: 'brackets', spot: 'spotlight', finger: 'fingertip', cursor: 'cursor' };
+const MOVE_NAMES = { push: 'push', morph: 'morph', zoomThrough: 'zoom through', cut: 'cut', fly: 'fly through', spoken: 'words light as said', type: 'typed', mask: 'masked', swap: 'colour swap', beside: 'line beside the phone', plate: 'line on a plate', pill: 'caption pill', cards: 'word cards', ring: 'ring', brackets: 'brackets', spot: 'spotlight', finger: 'fingertip', cursor: 'cursor' };
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));

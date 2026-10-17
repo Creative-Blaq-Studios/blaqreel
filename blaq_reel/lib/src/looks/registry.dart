@@ -6,12 +6,16 @@ import '../packs/brand.dart';
 import 'bleed.dart';
 import 'blocks.dart';
 import 'clean.dart';
+import 'data.dart';
 import 'drawn.dart';
 import 'glass.dart';
 import 'glow.dart';
 import 'hero.dart';
 import 'kinetic.dart';
 import 'look.dart';
+import 'macro.dart';
+import 'neon.dart';
+import 'orbit.dart';
 import 'pills.dart';
 import 'saas.dart';
 import 'shapes.dart';
@@ -19,6 +23,7 @@ import 'spot.dart';
 import 'steps.dart';
 import 'story.dart';
 import 'tilt.dart';
+import 'tunnel.dart';
 import 'type.dart';
 import 'violet.dart';
 import 'wall.dart';
@@ -45,9 +50,14 @@ const Map<String, LookBuilder> lookRegistry = {
   'spot': spotLook,
   'tilt': tiltLook,
   'pills': pillsLook,
+  'macro': macroLook,
   'words': wordsLook,
   'shapes': shapesLook,
+  'neon': neonLook,
+  'data': dataLook,
+  'tunnel': tunnelLook,
   'drawn': drawnLook,
+  'orbit': orbitLook,
   'hero': heroLook,
 };
 

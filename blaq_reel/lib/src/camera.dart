@@ -5,6 +5,100 @@ import 'package:flutter/widgets.dart';
 import 'motion.dart';
 import 'time.dart';
 
+/// A lens: depth of field laid over the whole world as the frame is drawn,
+/// for a camera so close that the near and far parts of a tilted screen
+/// cannot both be sharp.
+///
+/// A sharp zone, an ellipse about [focus] ([band] across, [stretch] times as
+/// long, turned by [angle]), and everything outside it softening the further
+/// it lies, up to [blur] at [reach]. The blur is a Gaussian worked at several
+/// strengths and blended by distance, so it grows smoothly rather than in
+/// steps; [bloom] lets the bright parts of what is out of focus spread into
+/// soft discs of light, as a real lens does.
+class Lens {
+  /// The blur at [reach] and beyond, as a sigma in stage units. Zero is no
+  /// lens.
+  final double blur;
+
+  /// Where the sharp zone is centred, from the world's centre (where the
+  /// camera's pan puts the phone), in fractions of the stage's shorter side.
+  final Offset focus;
+
+  /// Half the sharp zone's width, in fractions of the stage's shorter side.
+  final double band;
+
+  /// The distance from [focus] at which the blur is full, in the same units.
+  final double reach;
+
+  /// How much longer the sharp zone is than it is wide: 1 is a round spot,
+  /// 5 a slanting band.
+  final double stretch;
+
+  /// The direction the long side runs, in degrees: 0 across the frame, 90
+  /// up it.
+  final double angle;
+
+  /// How strongly the bright parts of the blurred zone glow, 0 to 1.
+  final double bloom;
+
+  /// A lens.
+  const Lens({
+    required this.blur,
+    this.focus = Offset.zero,
+    this.band = 0.12,
+    this.reach = 0.7,
+    this.stretch = 1,
+    this.angle = 0,
+    this.bloom = 0,
+  });
+
+  /// Whether it blurs anything at all.
+  bool get active => blur > 0.05;
+
+  /// This lens [t] of the way from [a] to [b]; a missing lens is the other
+  /// one with no blur, so a lens eases in and out.
+  static Lens? lerp(Lens? a, Lens? b, double t) {
+    if (a == null && b == null) return null;
+    if (a == null) return b!._scaled(t);
+    if (b == null) return a._scaled(1 - t);
+    double l(double x, double y) => x + (y - x) * t;
+    return Lens(
+      blur: l(a.blur, b.blur),
+      focus: Offset.lerp(a.focus, b.focus, t)!,
+      band: l(a.band, b.band),
+      reach: l(a.reach, b.reach),
+      stretch: l(a.stretch, b.stretch),
+      angle: l(a.angle, b.angle),
+      bloom: l(a.bloom, b.bloom),
+    );
+  }
+
+  Lens _scaled(double k) => Lens(
+    blur: blur * k,
+    focus: focus,
+    band: band,
+    reach: reach,
+    stretch: stretch,
+    angle: angle,
+    bloom: bloom * k,
+  );
+
+  /// This lens with its blur and bloom multiplied by [k].
+  Lens scaled(double k) => _scaled(k);
+
+  /// This lens with its sharp zone moved by [by] (fractions of the stage's
+  /// shorter side).
+  Lens moved(Offset by) => Lens(
+    blur: blur,
+    focus: focus + by,
+    band: band,
+    reach: reach,
+    stretch: stretch,
+    angle: angle,
+    bloom: bloom,
+  );
+}
+
 /// Where the camera is at one moment. Any field left out holds the value the
 /// shot before it had.
 ///
@@ -94,6 +188,9 @@ class CameraPose {
   /// See [Shot.blur].
   final double blur;
 
+  /// The lens over the whole world, if the camera has one.
+  final Lens? lens;
+
   /// The eye's distance from depth 0 at this moment, overriding the
   /// camera's own; null keeps it. Nearer is a deeper perspective.
   final double? distance;
@@ -109,6 +206,7 @@ class CameraPose {
     this.aperture = 0,
     this.depth = 0,
     this.blur = 0,
+    this.lens,
     this.distance,
   });
 
@@ -138,6 +236,7 @@ class CameraPose {
     aperture: aperture,
     depth: depth,
     blur: this.blur + blur,
+    lens: lens,
     distance: distance,
   );
 }
@@ -151,6 +250,11 @@ class CameraPose {
 class Camera {
   /// The eye's distance from depth 0.
   final double distance;
+
+  /// Whether the stage draws the world through a [Lens] (the poses' `lens`
+  /// says how much, moment by moment). Fixed for the camera, so the stage
+  /// builds the same widgets throughout.
+  final bool lensed;
 
   final CameraPose Function(Duration t) _at;
 
@@ -204,13 +308,15 @@ class Camera {
 
   /// A camera whose pose is worked out afresh for each moment by [at]: for
   /// moves no set of tracks describes, a narrated reel blending one look's
-  /// camera into the next.
+  /// camera into the next. With [lensed], the world is drawn through the
+  /// poses' [CameraPose.lens].
   factory Camera.of(
     CameraPose Function(Duration t) at, {
     double distance = 1100,
-  }) => Camera._(distance, at);
+    bool lensed = false,
+  }) => Camera._(distance, at, lensed: lensed);
 
-  Camera._(this.distance, this._at);
+  Camera._(this.distance, this._at, {this.lensed = false});
 
   /// The pose at [t].
   CameraPose at(Duration t) => _at(t);

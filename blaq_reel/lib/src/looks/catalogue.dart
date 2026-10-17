@@ -57,6 +57,11 @@ enum TransitionMove {
 
   /// Straight from one to the next.
   cut,
+
+  /// One take: the screens wait along a path in space and the camera flies
+  /// from one to the next (the look's `LookCamera.path` says how they are
+  /// laid out and how fast it goes).
+  fly,
 }
 
 /// Where the spoken line sits and what it sits on.
@@ -466,6 +471,22 @@ const lookCatalogue = <LookInfo>[
     moves: LookMoves(captions: CaptionMove.pill),
   ),
   LookInfo(
+    id: 'macro',
+    name: 'Macro Dark',
+    about:
+        'A close camera skims tilted panels in the dark with deep focus '
+        'blur: one line of type, no cuts.',
+    suits: ['wide', 'vertical', 'portrait'],
+    preview: LookPreview(
+      ground: 'radial-gradient(circle at 70% 40%,#1E2234,#050507 70%)',
+      ink: '#ECEEF4',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'drift',
+    ),
+    moves: LookMoves(focus: FocusMove.spot, transition: TransitionMove.fly),
+  ),
+  LookInfo(
     id: 'words',
     name: 'Word Cards',
     about:
@@ -494,6 +515,54 @@ const lookCatalogue = <LookInfo>[
     ),
   ),
   LookInfo(
+    id: 'neon',
+    name: 'Neon Tech',
+    about:
+        'Dark teal and navy: glowing rings and icons, dense dashboards lit '
+        'from within, neon edges on the panels.',
+    suits: ['wide', 'vertical', 'portrait', 'square'],
+    preview: LookPreview(
+      ground: 'radial-gradient(circle at 70% 35%,#0B3A44,#02070C 65%)',
+      ink: '#E8FBFA',
+      accent: '#19F2DA',
+      dark: true,
+      move: 'glow',
+    ),
+    moves: LookMoves(focus: FocusMove.brackets),
+  ),
+  LookInfo(
+    id: 'data',
+    name: 'Data Panels',
+    about:
+        'Dashboards float and stack on alternating dark and light grounds; '
+        'parts and figures fly out as callouts on the words.',
+    suits: ['wide', 'vertical', 'portrait', 'square'],
+    preview: LookPreview(
+      ground: 'linear-gradient(135deg,#111629 0%,#111629 50%,#EEF1F7 50%)',
+      ink: '#16181D',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'lift',
+    ),
+    moves: LookMoves(captions: CaptionMove.plate),
+  ),
+  LookInfo(
+    id: 'tunnel',
+    name: 'UI Tunnel',
+    about:
+        'One continuous camera flies down a corridor of screens to the '
+        'next scene.',
+    suits: ['wide', 'vertical', 'portrait'],
+    preview: LookPreview(
+      ground: 'radial-gradient(circle at 60% 45%,#3B2E8F,#04030F 65%)',
+      ink: '#F3F1FF',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'zoom',
+    ),
+    moves: LookMoves(focus: FocusMove.brackets, transition: TransitionMove.fly),
+  ),
+  LookInfo(
     id: 'drawn',
     name: 'Drawn World',
     about:
@@ -506,6 +575,21 @@ const lookCatalogue = <LookInfo>[
       ink: '#17181A',
       accent: '#FFD97A',
       move: 'drift',
+    ),
+  ),
+  LookInfo(
+    id: 'orbit',
+    name: 'Orbit Rings',
+    about:
+        'Cards fanned beside a dark phone, glowing rings orbiting it, a coin '
+        'or two: a money-app hero shot.',
+    suits: ['wide', 'vertical', 'portrait', 'square'],
+    preview: LookPreview(
+      ground: 'radial-gradient(circle at 65% 50%,#4A3B14,#08080B 65%)',
+      ink: '#F5ECD9',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'glow',
     ),
   ),
   LookInfo(

@@ -528,6 +528,7 @@ class ReelSpec {
       fps: (json['fps'] as int?) ?? config.fps,
       motionBlur: (json['motionBlur'] as int?) ?? 1,
       ground: ground,
+      app: config.name,
       music: music,
       sound: switch (json['sound']) {
         'effects' => 'effects',
