@@ -214,13 +214,11 @@ And its registry line, `'mint': mintLook,`, plus an export in
 
 ## What falls back today
 
-- `reveal`: `type`, `mask`, `swap` draw as `spoken` until Moves B's line
-  reveals are merged; then a look's default reveal must feed them (a line's
-  own `reveal` still wins).
-- `transition`: `morph` draws as `push` until Moves B's morph is merged.
-  `push`, `zoomThrough` and `cut` are drawn now (screens inside one phone).
-- `hand: cursor` and `focus: brackets` are real (Moves A). `spot` is the
-  focus without a ring and with a heavy dim.
+Nothing: since Moves B was merged, every move value is drawn. A look's
+`reveal` feeds the plan's line reveal and its `transition` the plan's
+`via` (see [`looks-g2.md`](looks-g2.md) for the precedence). `hand:
+cursor` and `focus: brackets` are Moves A's. `spot` is the focus without a
+ring and with a heavy dim.
 
 ## Open
 

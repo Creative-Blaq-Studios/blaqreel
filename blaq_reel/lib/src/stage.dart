@@ -13,6 +13,7 @@ import 'media.dart';
 import 'moves/brackets.dart';
 import 'moves/cursor.dart';
 import 'moves/move.dart';
+import 'moves/push.dart';
 import 'reel.dart';
 import 'scene.dart';
 import 'time.dart';
@@ -1822,14 +1823,33 @@ class ReelStageState extends State<ReelStage> {
     );
   }
 
-  /// [child], moved across by [layer]'s slide at [t]. Always wrapped when
-  /// the layer has a slide, so the screen inside is never rebuilt.
+  /// [child], moved across by [layer]'s slide at [t], with the shadow its
+  /// leading edge casts on the screen beneath ([PushShadow]) while it is on
+  /// its way in, fading as it lands (at rest the shadow would fall on the
+  /// phone's rim and the ground). Always wrapped the same way when the layer
+  /// has a slide, so the screen inside is never rebuilt.
   static Widget _slid(Layer layer, Duration t, Widget child) {
     final slide = layer.slide;
     if (slide == null) return child;
+    final x = slide.at(t);
     return Transform.translate(
-      offset: Offset(slide.at(t) * layer.size.width, 0),
-      child: child,
+      offset: Offset(x * layer.size.width, 0),
+      child: Stack(
+        fit: StackFit.passthrough,
+        clipBehavior: Clip.none,
+        children: [
+          child,
+          Positioned(
+            left: -PushShadow.width,
+            width: PushShadow.width,
+            top: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              child: PushShadow(strength: 0.24 * (x * 8).clamp(0.0, 1.0)),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../backdrop.dart';
 import '../format.dart';
+import '../moves/morph.dart';
 import '../packs/brand.dart';
 import '../scene.dart';
 import 'catalogue.dart';
@@ -243,6 +244,9 @@ class LookDevice {
   /// How far it sways about that pose, in degrees, and seconds per sway.
   final double sway, period;
 
+  /// The shape it passes through when a screen arrives by morph.
+  final MorphForm morph;
+
   /// The phone.
   const LookDevice({
     this.body,
@@ -254,6 +258,7 @@ class LookDevice {
     this.roll = 0,
     this.sway = 0,
     this.period = 9,
+    this.morph = MorphForm.circle,
   });
 }
 
@@ -373,6 +378,10 @@ class LookEndCard {
   /// Drawn over the top of each screen.
   final Widget? statusBar;
 
+  /// How far up the logo and line move to make room for a button under
+  /// them, as a fraction of the frame's height (0 without one).
+  final double lift;
+
   /// The card's own scene as another look (Glass Layers) would draw it,
   /// for looks that use that card.
   final Scene Function() glass;
@@ -392,6 +401,7 @@ class LookEndCard {
     this.logoScale = 1,
     this.logoOffset = Offset.zero,
     this.statusBar,
+    this.lift = 0,
   });
 }
 

@@ -36,6 +36,7 @@ export 'src/moves/brackets.dart';
 export 'src/moves/counter.dart';
 export 'src/moves/cursor.dart';
 export 'src/moves/move.dart';
+export 'src/moves/moves.dart';
 export 'src/moves/pill.dart';
 export 'src/reel.dart';
 export 'src/render.dart';
