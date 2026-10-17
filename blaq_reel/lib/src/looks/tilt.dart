@@ -23,15 +23,9 @@ import 'look.dart';
 Look tiltLook(Brand brand, LookContext ctx) {
   const white = Color(0xFFFFFFFF), black = Color(0xFF000000);
   Color mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
-  double contrast(Color a, Color b) {
-    final x = a.computeLuminance(), y = b.computeLuminance();
-    return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
-  }
-
   // The type is whichever of the brand's ink and paper reads on the field.
-  final field = brand.accent;
-  final dark = contrast(brand.ink, field) >= contrast(brand.paper, field);
-  final fg = dark ? brand.ink : brand.paper;
+  final (:field, :fg) = readableField(brand);
+  final dark = fg == brand.ink;
   final look = Look(
     info: lookInfo('tilt')!,
     tokens: LookTokens(

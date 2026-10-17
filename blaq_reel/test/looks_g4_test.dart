@@ -445,4 +445,41 @@ void main() {
       expect(await front(cut + 0.6), isNot(bare));
     });
   });
+
+
+  group('a flat field of the accent', () {
+    test('is the accent itself when the ink or the paper reads on it', () {
+      final f = readableField(_brand);
+      expect(f.field, _brand.accent);
+      expect(f.fg, _brand.ink);
+    });
+
+    test('is nudged, keeping its hue, when neither reads on a mid tone', () {
+      const midBlue = Brand(
+        ink: Color(0xFF17181A),
+        accent: Color(0xFF3B6BE0),
+        paper: Color(0xFFF5ECD9),
+        display: 'Roboto',
+        text: 'Roboto',
+      );
+      expect(_contrast(midBlue.ink, midBlue.accent), lessThan(4.5));
+      expect(_contrast(midBlue.paper, midBlue.accent), lessThan(4.5));
+      final f = readableField(midBlue);
+      expect(f.field, isNot(midBlue.accent));
+      expect(_contrast(f.fg, f.field), greaterThanOrEqualTo(4.5));
+      expect(
+        (HSLColor.fromColor(f.field).hue -
+                HSLColor.fromColor(midBlue.accent).hue)
+            .abs(),
+        lessThan(1),
+      );
+      // Brand Tilt wears it
+      final look = buildLook('tilt', midBlue, LookContext(format: Format.wide));
+      expect(look.tokens.ground.top, f.field);
+      expect(
+        _contrast(look.tokens.ink, look.tokens.ground.top),
+        greaterThanOrEqualTo(4.5),
+      );
+    });
+  });
 }

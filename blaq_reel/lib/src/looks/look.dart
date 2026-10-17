@@ -3,6 +3,8 @@
 /// else about a look, so a new look is a new file, not a new branch there.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../backdrop.dart';
@@ -30,6 +32,36 @@ Backdrop withLight(Backdrop b, bool light) => Backdrop(
   image: b.image,
   imageDim: b.imageDim,
 );
+
+/// The brand's accent as a flat field the type reads on, and the type's
+/// colour: the brand's ink or its paper, whichever holds 4.5:1 on the
+/// accent. A mid-tone accent neither holds on is nudged lighter or darker
+/// (its hue kept) until one does; a field of the brand colour is then only
+/// near it.
+({Color field, Color fg}) readableField(Brand brand) {
+  double contrast(Color a, Color b) {
+    final x = a.computeLuminance(), y = b.computeLuminance();
+    return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+  }
+
+  ({Color field, Color fg}) best(Color field) {
+    final dark = contrast(brand.ink, field) >= contrast(brand.paper, field);
+    return (field: field, fg: dark ? brand.ink : brand.paper);
+  }
+
+  var pick = best(brand.accent);
+  if (contrast(pick.fg, pick.field) >= 4.6) return pick;
+  final hsl = HSLColor.fromColor(brand.accent);
+  // Toward the side the better of the two already leans.
+  final lighten = pick.fg == brand.ink;
+  var l = hsl.lightness;
+  while (contrast(pick.fg, pick.field) < 4.6 && l > 0.03 && l < 0.97) {
+    l += lighten ? 0.01 : -0.01;
+    pick = best(hsl.withLightness(l.clamp(0.0, 1.0)).toColor());
+    if (pick.fg != (lighten ? brand.ink : brand.paper)) break;
+  }
+  return pick;
+}
 
 /// What a look's builder is given besides the brand: the frame, and the
 /// spec's own `ground` when this look is the reel's.
