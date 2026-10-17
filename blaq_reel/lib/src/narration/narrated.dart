@@ -32,6 +32,7 @@ import '../time.dart';
 import '../words.dart';
 import '../looks/look.dart';
 import '../looks/registry.dart';
+import 'deliver.dart';
 import 'model.dart';
 import 'plan.dart';
 
@@ -147,6 +148,46 @@ class _Layout {
   }
 }
 
+/// The layout of a poster image with a title ([PosterStyle.titled]): the
+/// title takes the left of the frame (the top in tall ones, see
+/// [posterSide]), and the phone is a little larger than in the video,
+/// pushed to the other side. Only the phone's zoom and place matter: the
+/// poster has no spoken line, and its title is set over it afterwards.
+_Layout _posterLayout(Format format) {
+  final video = _Layout.of(format);
+  final stage = format.logical;
+  // How tall the phone is, as a part of the frame's height (852 is the
+  // phone's height in its own units).
+  double zoomFor(double part) => part * stage.height / 852;
+  final aspect = stage.height / stage.width;
+  late final double part;
+  late final Offset pan;
+  switch (posterSide(
+    format.pixels.width.round(),
+    format.pixels.height.round(),
+  )) {
+    case PosterSide.top:
+      part = aspect > 1.5 ? 0.66 : 0.68;
+      // The phone sits on the foot of the frame, below the title.
+      pan = Offset(0, (0.985 - part / 2 - 0.5) * stage.height);
+    case PosterSide.left:
+      part = aspect > 0.8 ? 0.8 : 0.93;
+      pan = Offset(stage.width * (aspect > 0.8 ? 0.26 : 0.215), 0);
+  }
+  return _Layout(
+    zoom: zoomFor(part),
+    pan: pan,
+    lineAlign: video.lineAlign,
+    lineOffset: video.lineOffset,
+    lineWidth: video.lineWidth,
+    lineSize: video.lineSize,
+    plate: video.plate,
+    labelOffset: video.labelOffset,
+    labelSize: video.labelSize,
+    damp: video.damp,
+  );
+}
+
 /// A narrated reel: the spec's script, timed by [timing] (or the estimate
 /// when it is missing or no longer fits), drawn with [kit]'s screens in the
 /// looks the plan's `looks` bands name (see `LookMix`; Clean Studio when the
@@ -249,6 +290,10 @@ class NarratedReel {
   /// The end card's logo by colour, the same way, in place of [end]'s.
   final Widget Function(Duration t, Color color)? endLogo;
 
+  /// Set to draw a poster image's frame instead of a video's: no spoken
+  /// line, and with a title no step label, the phone laid out beside it.
+  final PosterStyle? poster;
+
   /// A narrated reel.
   const NarratedReel({
     required this.spec,
@@ -275,6 +320,7 @@ class NarratedReel {
     this.end,
     this.openLogo,
     this.endLogo,
+    this.poster,
   });
 
   /// How long the intro and the voice overlap, as the one hands over.
@@ -363,7 +409,9 @@ class NarratedReel {
     final script = NarrationScript.fromSpec(spec)!;
     final used = usableTiming(script, timing);
     final p = plan(name);
-    final layout = _Layout.of(format);
+    final layout = poster?.titled == true
+        ? _posterLayout(format)
+        : _Layout.of(format);
     double n(Object? x) => (x! as num).toDouble();
     List<Map<String, Object?>> list(String key) =>
         (p[key]! as List).cast<Map<String, Object?>>();
@@ -589,7 +637,13 @@ class NarratedReel {
                 at: at,
                 until: local(n(a['e'] ?? t + 1)),
                 zoom: damp(look.camera.focusZoom),
-                dim: spot ? math.max(0.55, look.camera.dim) : look.camera.dim,
+                // A poster keeps the zoom and the ring but not the dim: a
+                // still greyed round one part reads as a dull picture.
+                dim: poster != null
+                    ? 0
+                    : spot
+                    ? math.max(0.55, look.camera.dim)
+                    : look.camera.dim,
                 ring: spot ? 0 : 4.5,
                 color: tk.ink,
                 brackets: style == FocusMove.brackets ? tk.accent : null,
@@ -635,7 +689,7 @@ class NarratedReel {
                 at: at,
                 until: until,
                 zoom: damp(look.camera.liftZoom),
-                dim: 0.32,
+                dim: poster != null ? 0 : 0.32,
                 cut: false,
                 color: tk.ink,
                 fadeIn: 450.ms,
@@ -721,7 +775,10 @@ class NarratedReel {
     }
 
     // ── The spoken line and the step label ───────────────────────────────
-    final lines = list('lines');
+    // (A poster image's frame has no spoken line caught mid-sentence.)
+    final lines = poster == null
+        ? list('lines')
+        : const <Map<String, Object?>>[];
     final words = <Words>[];
     for (var l = 0; l < lines.length; l++) {
       final line = lines[l];
@@ -744,7 +801,10 @@ class NarratedReel {
         ),
       );
     }
-    final chapters = list('chapters');
+    // (A poster image with a title has no step label either.)
+    final chapters = poster?.titled == true
+        ? const <Map<String, Object?>>[]
+        : list('chapters');
     for (var c = 0; c < chapters.length; c++) {
       final at = n(chapters[c]['t']);
       if (at >= endAt) continue;

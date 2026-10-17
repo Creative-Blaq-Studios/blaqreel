@@ -8,6 +8,8 @@ library;
 
 export 'src/looks/catalogue.dart';
 export 'src/looks/mix.dart';
+export 'src/narration/deliver.dart';
+export 'src/narration/deliver_ffmpeg.dart';
 export 'src/narration/model.dart';
 
 export 'src/narration/outputs.dart';

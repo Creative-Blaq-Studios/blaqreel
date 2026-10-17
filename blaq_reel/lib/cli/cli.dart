@@ -8,6 +8,8 @@ import 'package:yaml/yaml.dart';
 
 import '../src/looks/catalogue.dart';
 import '../src/loudness.dart';
+import '../src/narration/deliver.dart';
+import '../src/narration/deliver_ffmpeg.dart';
 import '../src/narration/model.dart';
 import '../src/narration/outputs.dart';
 import '../src/sfx.dart';
@@ -173,6 +175,19 @@ class _Doctor extends Command<int> {
       stdout.writeln('  ${c.ok ? '✓' : '✗'} ${c.name}');
       if (!c.ok && c.fix != null) stdout.writeln('      ${c.fix}');
     }
+    // A loop is a GIF, an MP4 and an animated WebP: the first two need
+    // nothing more, the WebP needs libwebp, which not every FFmpeg has.
+    final webp = await webpEncoder(ffmpeg);
+    stdout.writeln('Loops (optional):');
+    stdout.writeln(
+      '  ${webp == null ? '✗' : '✓'} animated WebP'
+      '${webp == null ? '' : ' (with $webp)'}',
+    );
+    if (webp == null) {
+      stdout.writeln(
+        '      brew install webp (for img2webp), or an FFmpeg with libwebp',
+      );
+    }
     return ok ? 0 : 1;
   }
 }
@@ -213,6 +228,29 @@ class _List extends Command<int> {
     }
     return 0;
   }
+}
+
+/// What a render made beside the video at [video] since [since], as lines
+/// to print: `chapters: promo-wide.chapters.txt (1 KB)`.
+List<String> deliveredLines(String video, {required DateTime since}) {
+  String name(String path) =>
+      '${path.split('/').last} (${readableSize(File(path).lengthSync())})';
+  bool fresh(String path) =>
+      File(path).existsSync() && !File(path).lastModifiedSync().isBefore(since);
+  return [
+    for (final (label, files) in [
+      ('chapters', [chaptersPath(video)]),
+      ('poster image', [thumbnailPath(video)]),
+      (
+        'loop',
+        [
+          for (final e in ['webp', 'gif', 'mp4']) loopPath(video, e),
+        ],
+      ),
+    ])
+      if (files.where(fresh).isNotEmpty)
+        '$label: ${files.where(fresh).map(name).join(', ')}',
+  ];
 }
 
 abstract class _ReelCommand extends Command<int> {
@@ -271,6 +309,39 @@ class _Render extends _ReelCommand {
         'reveal',
         negatable: false,
         help: 'Show the video in Finder (or Explorer) when it is done.',
+      )
+      ..addFlag(
+        'chapters',
+        defaultsTo: true,
+        help:
+            'A narrated reel: write <video>.chapters.txt for YouTube (when '
+            'it would show them) and put the chapters in the MP4.',
+      )
+      ..addFlag(
+        'thumbnail',
+        defaultsTo: true,
+        help:
+            'Write <video>.jpg, a sharp poster image (the spec\'s thumbnail).',
+      )
+      ..addOption(
+        'loop',
+        valueHelp: 'FROM-TO|off',
+        help:
+            'Cut seconds FROM to TO of the video as a silent, seamless loop: '
+            '<reel>-loop.webp, .gif and .mp4. The spec\'s "loop" is made '
+            'without this; "off" makes none.',
+      )
+      ..addOption(
+        'loop-width',
+        valueHelp: 'PIXELS',
+        defaultsTo: '${DeliverOptions.defaultLoopWidth}',
+        help: 'A loop\'s size on the long side.',
+      )
+      ..addOption(
+        'loop-fps',
+        valueHelp: 'N',
+        defaultsTo: '${DeliverOptions.defaultLoopFps}',
+        help: 'A loop\'s frames a second.',
       );
   }
 
@@ -302,6 +373,21 @@ class _Render extends _ReelCommand {
         throw UsageException('--loudness: ${e.message}', usage);
       }
     }
+    int number(String flag) =>
+        int.tryParse(r[flag] as String) ??
+        (throw UsageException('--$flag takes a whole number.', usage));
+    final deliver = DeliverOptions(
+      chapters: r['chapters'] as bool,
+      thumbnail: r['thumbnail'] as bool,
+      loop: r['loop'] as String?,
+      loopWidth: number('loop-width'),
+      loopFps: number('loop-fps'),
+    );
+    try {
+      deliver.validate();
+    } on FormatException catch (e) {
+      throw UsageException(e.message, usage);
+    }
     final project = Project.find();
     stdout.writeln('Rendering $reel${fourK ? ' in 4K' : ''}…');
     final started = DateTime.now();
@@ -315,6 +401,7 @@ class _Render extends _ReelCommand {
       if (half) 'BLAQ_REEL_HALF': 'true',
       if (r['quick'] as bool) 'BLAQ_REEL_QUICK': 'true',
       if (loudness != null) 'BLAQ_REEL_LOUDNESS': '$loudness',
+      ...deliver.toDefines(),
     });
     if (code != 0) return code;
     // Where each video landed: its path, and a link most terminals open.
@@ -338,6 +425,9 @@ class _Render extends _ReelCommand {
       ];
       if (captions.isNotEmpty) {
         stdout.writeln('    captions: ${captions.join(', ')}');
+      }
+      for (final line in deliveredLines(f.path, since: started)) {
+        stdout.writeln('    $line');
       }
     }
     if (made.isNotEmpty) {

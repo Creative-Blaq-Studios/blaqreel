@@ -372,6 +372,12 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 .out > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .out .bts { display: flex; gap: 4px; }
 .out em { font: 400 11px var(--mono); color: var(--text3); font-style: normal; }
+.out img { height: 26px; width: 46px; object-fit: cover; border-radius: 5px; vertical-align: middle; margin-right: 8px; }
+.dopts { display: grid; gap: 6px; }
+.dopts .irow { cursor: pointer; }
+.dopts input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.drange { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 2px 0 28px; }
+.drange .inp { width: 124px; }
 .pbar { height: 5px; border-radius: 3px; background: var(--panel3); overflow: hidden; }
 .pbar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .3s linear; }
 .irow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 9px; background: var(--panel2); font-size: 13px; }
@@ -2142,22 +2148,69 @@ function openRender() {
     <div class="fmts">${FORMATS.map((f) => `<button class="fmt${chosen.has(f) ? ' on' : ''}" data-f="${f}" aria-pressed="${chosen.has(f)}"><i style="width:${FMT_BOX[f][0]}px;height:${FMT_BOX[f][1]}px"></i>${FMT_NAME[f]}</button>`).join('')}</div>
     <div class="seg" id="qSeg" style="justify-self:start"><button data-q="quick">Quick</button><button class="on" data-q="full">Full 1080p</button><button data-q="4k" title="3840×2160 on the long side: about 3× the time, 4× the file">4K</button></div>
     <div class="seg" id="lSeg" style="justify-self:start" aria-label="Loudness"><button class="on" data-l="standard" title="-16 LUFS: full on a phone">Standard −16</button><button data-l="social" title="-14 LUFS: where YouTube, Instagram and TikTok play">Social −14</button></div>
+    <div class="dopts" id="dOpts" aria-label="Beside each video">
+      <label class="irow"><input type="checkbox" id="dChap" checked><span><b>Chapters</b><small>a 0:00 list for YouTube, and in the MP4 for players</small></span></label>
+      <label class="irow"><input type="checkbox" id="dThumb" checked><span><b>Poster image</b><small>a sharp JPG from the thumbnail frame, 1280×720 for wide</small></span></label>
+      <label class="irow"><input type="checkbox" id="dLoop"><span><b>Loop</b><small>a short silent clip that repeats: WebP, GIF and MP4</small></span></label>
+      <div class="drange" id="dRange" hidden>
+        <span class="inp"><span class="note">From</span><input type="number" id="dFrom" min="0" step="0.1" aria-label="Loop from, in seconds"><em>s</em></span>
+        <span class="inp"><span class="note">to</span><input type="number" id="dTo" min="0" step="0.1" aria-label="Loop to, in seconds"><em>s</em></span>
+        <button class="btn2 sm" data-span="sel">Selection</button><button class="btn2 sm" data-span="chapter">First chapter</button>
+        <span class="note" id="dMsg"></span>
+      </div>
+    </div>
     <div><div class="lab note" id="rStatus">${FIX ? 'Fixture: renders run in the studio.' : 'Each format is a job on the render worker, one after another.'}</div><div class="pbar" style="margin-top:8px"><i id="rBar"></i></div></div>
     <div class="sec-t" style="margin:0">Files</div><div class="outs" id="rOuts"><p class="note">Loading…</p></div>
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn2" data-x>Close</button><button class="btn2 pri" id="rGo" ${FIX ? 'disabled' : ''}>Render 1 video</button></div>
-    <p class="note">A narrated reel also writes captions (.srt and .vtt) beside each video. A 4K render is named <code>-4k</code>, beside the 1080p one.</p>`);
+    <p class="note">A narrated reel also writes captions (.srt and .vtt) beside each video, and with the boxes above its chapters (.chapters.txt, and in the MP4), a poster image (.jpg) and a loop (-loop.webp, .gif and .mp4). A 4K render is named <code>-4k</code>, beside the 1080p one.</p>`);
   const go = $('#rGo', bg);
-  const label = () => { go.textContent = `Render ${chosen.size} video${chosen.size === 1 ? '' : 's'}`; go.disabled = FIX || !chosen.size; };
+  const loopSpan = () => ({ from: parseFloat($('#dFrom', bg).value), to: parseFloat($('#dTo', bg).value) });
+  const loopBad = () => {
+    if (!$('#dLoop', bg).checked) return '';
+    const { from, to } = loopSpan();
+    if (!(from >= 0) || !(to > from)) return 'Give a start and an end in seconds';
+    if (to - from < 1) return 'A loop needs at least 1 s';
+    if (to > L() + 0.001) return `The video is ${L().toFixed(1)} s long`;
+    return '';
+  };
+  const label = () => {
+    go.textContent = `Render ${chosen.size} video${chosen.size === 1 ? '' : 's'}`;
+    const bad = loopBad(); $('#dMsg', bg).textContent = bad; $('#dMsg', bg).classList.toggle('bad', !!bad);
+    go.disabled = FIX || !chosen.size || !!bad;
+  };
+  // The loop's range starts as the spec's, else the selection, else the first chapter.
+  const roundTenth = (x) => Math.round(x * 10) / 10;
+  const setSpan = (a, b) => {
+    let from = Math.max(0, roundTenth(a)), to = Math.min(L(), roundTenth(b));
+    if (to - from < 1) { to = Math.min(L(), from + 1); from = Math.max(0, to - 1); }
+    $('#dFrom', bg).value = from; $('#dTo', bg).value = to; label();
+  };
+  const selectionSpan = () => {
+    const s = S.sel, p = S.plan || {};
+    if (!s) return null;
+    const o = { voice: () => lines()[s.i], words: () => lines()[s.i], scene: () => scenesList()[s.i], look: () => (p.looks || [])[s.i] }[s.type];
+    const item = o && o();
+    if (item) return [item.s, item.e];
+    const a = s.type === 'act' ? (p.actions || [])[s.i] : null;
+    return a ? [a.t, a.e || a.t + 3] : null;
+  };
+  const chapterSpan = () => { const ch = (S.plan && S.plan.chapters) || []; return [0, ch.length > 1 ? ch[1].t : Math.min(L(), 5)]; };
+  const specLoop = S.spec && S.spec.loop && typeof S.spec.loop === 'object' ? S.spec.loop : null;
+  if (specLoop) { $('#dLoop', bg).checked = true; $('#dRange', bg).hidden = false; setSpan(+specLoop.from, +specLoop.to); }
+  else setSpan(...(selectionSpan() || chapterSpan()));
   bg.addEventListener('click', (e) => {
     const f = e.target.closest('.fmt'); if (f) { const k = f.dataset.f; if (chosen.has(k)) chosen.delete(k); else chosen.add(k); f.classList.toggle('on', chosen.has(k)); f.setAttribute('aria-pressed', chosen.has(k)); label(); }
     const q = e.target.closest('#qSeg button'); if (q && !q.disabled) { quality = q.dataset.q; $$('#qSeg button', bg).forEach((x) => x.classList.toggle('on', x === q)); }
     const l = e.target.closest('#lSeg button'); if (l) { level = l.dataset.l; $$('#lSeg button', bg).forEach((x) => x.classList.toggle('on', x === l)); }
+    const sp = e.target.closest('[data-span]'); if (sp) { setSpan(...((sp.dataset.span === 'sel' && selectionSpan()) || chapterSpan())); if (sp.dataset.span === 'sel' && !selectionSpan()) toast('Nothing is selected: the first chapter is used'); }
   });
+  $('#dLoop', bg).addEventListener('change', () => { $('#dRange', bg).hidden = !$('#dLoop', bg).checked; label(); });
+  ['dFrom', 'dTo'].forEach((id) => $('#' + id, bg).addEventListener('input', label));
   const outs = async () => {
-    if (FIX) { $('#rOuts', bg).innerHTML = ['say-it-wide.mp4', 'say-it-wide.srt', 'say-it-wide.vtt'].map((n) => `<div class="out"><span>${n}</span><em>in the studio</em></div>`).join(''); return; }
+    if (FIX) { $('#rOuts', bg).innerHTML = ['say-it-wide.mp4', 'say-it-wide.srt', 'say-it-wide.vtt', 'say-it-wide.chapters.txt', 'say-it-wide.jpg', 'say-it-wide-loop.gif'].map((n) => `<div class="out"><span>${n}</span><em>in the studio</em></div>`).join(''); return; }
     const r = await getJson('/api/n/outputs?reel=' + encodeURIComponent(S.reel));
     const list = (r.body || []);
-    $('#rOuts', bg).innerHTML = list.length ? list.map((o) => `<div class="out"><span title="${esc(o.file)}">${esc(o.file)} <em>${(o.bytes / 1048576).toFixed(1)} MB · ${new Date(o.modified).toLocaleString()}</em></span><span class="bts"><a class="btn2 sm" href="${o.url}" target="_blank" rel="noopener">View</a><button class="btn2 sm" data-open="${esc(o.file)}">Open</button><button class="btn2 sm" data-reveal="${esc(o.file)}">Reveal</button></span></div>`).join('') : '<p class="note">Nothing rendered yet.</p>';
+    $('#rOuts', bg).innerHTML = list.length ? list.map((o) => `<div class="out"><span title="${esc(o.file)}">${/\.jpg$/.test(o.file) ? `<img src="${o.url}?v=${encodeURIComponent(o.modified)}" alt="">` : ''}${esc(o.file)} <em>${o.bytes < 1048576 ? Math.max(1, Math.round(o.bytes / 1024)) + ' KB' : (o.bytes / 1048576).toFixed(1) + ' MB'} · ${new Date(o.modified).toLocaleString()}</em></span><span class="bts"><a class="btn2 sm" href="${o.url}" target="_blank" rel="noopener">View</a><button class="btn2 sm" data-open="${esc(o.file)}">Open</button><button class="btn2 sm" data-reveal="${esc(o.file)}">Reveal</button></span></div>`).join('') : '<p class="note">Nothing rendered yet.</p>';
     $$('[data-open]', bg).forEach((b) => (b.onclick = () => fetch('/api/openfile?file=' + encodeURIComponent(b.dataset.open), { method: 'POST' })));
     $$('[data-reveal]', bg).forEach((b) => (b.onclick = () => fetch('/api/reveal?file=' + encodeURIComponent(b.dataset.reveal), { method: 'POST' })));
   };
@@ -2165,7 +2218,9 @@ function openRender() {
   let started = false;
   go.onclick = async () => {
     started = true;
-    await fetch(`/api/final?reel=${encodeURIComponent(S.reel)}&formats=${[...chosen].join(',')}&quality=${quality}&loudness=${level}`, { method: 'POST' });
+    const beside = `&chapters=${$('#dChap', bg).checked ? 1 : 0}&thumbnail=${$('#dThumb', bg).checked ? 1 : 0}&loop=${$('#dLoop', bg).checked ? loopSpan().from + '-' + loopSpan().to : 'off'}`;
+    const res = await fetch(`/api/final?reel=${encodeURIComponent(S.reel)}&formats=${[...chosen].join(',')}&quality=${quality}&loudness=${level}${beside}`, { method: 'POST' });
+    if (!res.ok) { started = false; const why = await res.json().catch(() => ({})); $('#rStatus', bg).textContent = why.error || 'The studio refused the render'; return; }
     $('#rStatus', bg).textContent = `Queued ${chosen.size} render${chosen.size === 1 ? '' : 's'}`; toast('Rendering: you can close this');
   };
   renderDialog = { update(st) { if (!bg.isConnected) { renderDialog = null; return; } if (!started) return; $('#rStatus', bg).textContent = st.job || st.status; $('#rBar', bg).style.width = st.job ? ((st.progress || 0) * 100) + '%' : '100%'; if (!st.job) { started = false; outs(); } } };
