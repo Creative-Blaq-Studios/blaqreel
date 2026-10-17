@@ -12,6 +12,8 @@ import 'media.dart';
 import 'narration/deliver.dart';
 import 'narration/model.dart';
 import 'narration/narrated.dart';
+import 'narration/variant_files.dart';
+import 'narration/variants.dart';
 import 'packs/brand.dart';
 import 'packs/dark_glow.dart';
 import 'packs/glass_layers.dart';
@@ -120,17 +122,31 @@ class ReelSpec {
     jsonDecode(File(path).readAsStringSync()) as Map<String, Object?>,
   );
 
-  /// Every spec in [dir], by file name.
+  /// Every spec in [dir], by file name. A reel's language files beside it
+  /// (`promo.fr.json`) are not reels of their own: `ReelSpec.variant` reads
+  /// them.
   static Map<String, ReelSpec> all(String dir) {
     final d = Directory(dir);
     if (!d.existsSync()) return const {};
     return {
       for (final f in d.listSync().whereType<File>())
-        if (f.path.endsWith('.json'))
+        if (f.path.endsWith('.json') &&
+            !f.uri.pathSegments.last.replaceAll('.json', '').contains('.'))
           f.uri.pathSegments.last.replaceAll('.json', ''): ReelSpec.load(
             f.path,
           ),
     };
+  }
+
+  /// The variant [id] of a reel in [dir] (`promo.fr`, `promo.hook2`,
+  /// `promo.fr.hook2`): its spec with the language laid over it and the hook
+  /// in place (`readVariantSpec`). Null for a name that is not a variant or
+  /// a reel with no spec; a [FormatException] when the language or the hook
+  /// is not there.
+  static ReelSpec? variant(String dir, String id) {
+    if (!ReelVariant.parse(id).isVariant) return null;
+    final json = readVariantSpec(dir, id);
+    return json == null ? null : ReelSpec(json);
   }
 
   String get _pack => '${json['pack'] ?? 'glass'}';

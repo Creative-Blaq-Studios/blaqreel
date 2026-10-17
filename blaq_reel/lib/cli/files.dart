@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../src/narration/variants.dart';
 import 'project.dart';
 
 /// Opens [path] in its app: a video in the player, a folder in Finder.
@@ -37,33 +38,57 @@ const renderExts = ['mp4', 'srt', 'vtt'];
 /// chapters, and the loop (`-loop.webp`, `-loop.gif`, `-loop.mp4`).
 const deliverExts = ['jpg', 'chapters.txt', 'webp', 'gif'];
 
+/// The language tag in a file name, before its extension: `.fr`, `.pt-br`.
+const _langPart = r'\.[a-z]{2,3}(?:-[a-z0-9]{2,8})?';
+
 /// Whether [name] is a final of [reel]: `<reel>.mp4` in the app's own format,
 /// `<reel>-<format>.mp4` in another, either with `-4k` before the extension,
 /// and the files written beside them (with [exts] such as `srt`, `vtt`,
 /// `jpg`, `chapters.txt`). With [loops], the loop of a final too:
 /// `<reel>-<format>-loop.gif`, and `-loop.mp4` (a silent clip, not a final).
+///
+/// [reel] may name a variant (`promo.fr`, `promo.hook2`, `promo.fr.hook2`):
+/// its files carry the hook after the format and the language last,
+/// `promo-wide-hook2-4k.fr.mp4` (`ReelVariant.stem`). A reel's own name
+/// matches only its own files; with [variants], every language and hook of
+/// it too.
 bool isRenderOf(
   String name,
   String reel, {
   List<String> exts = const ['mp4'],
   bool loops = false,
-}) => RegExp(
-  '^${RegExp.escape(reel)}(-(${reelFormats.join('|')}))?(-4k)?'
-  '${loops ? '(-loop)?' : ''}'
-  '\\.(${exts.map(RegExp.escape).join('|')})\$',
-).hasMatch(name);
+  bool variants = false,
+}) {
+  final v = ReelVariant.parse(reel);
+  final hook = variants
+      ? '(-hook\\d+)?'
+      : v.hook == null
+      ? ''
+      : '-hook${v.hook}';
+  final lang = variants
+      ? '($_langPart)?'
+      : v.lang == null
+      ? ''
+      : RegExp.escape('.${v.lang}');
+  return RegExp(
+    '^${RegExp.escape(v.reel)}(-(${reelFormats.join('|')}))?$hook(-4k)?'
+    '${loops ? '(-loop)?' : ''}$lang'
+    '\\.(${exts.map(RegExp.escape).join('|')})\$',
+  ).hasMatch(name);
+}
 
 /// Orders the files of one reel's renders: each final, then what sits beside
 /// it (captions, chapters, the poster image), then its loops.
 int compareOutputs(String a, String b) {
-  // What the file belongs to, and where it comes among its neighbours.
+  // What the file belongs to, and where it comes among its neighbours. A
+  // language's files belong to its own final (`promo-wide.fr`).
   (String, int) key(String name) {
-    final loop = RegExp(r'^(.*)-loop\.\w+$').firstMatch(name);
-    if (loop != null) return (loop[1]!, 5);
-    final m = RegExp(r'^(.*?)\.(.+)$').firstMatch(name);
+    final loop = RegExp('^(.*)-loop($_langPart)?\\.\\w+\$').firstMatch(name);
+    if (loop != null) return ('${loop[1]}${loop[2] ?? ''}', 5);
+    final m = RegExp('^(.*?)((?:$_langPart)?)\\.(.+)\$').firstMatch(name);
     if (m == null) return (name, 4);
     final rank = const {'mp4': 0, 'srt': 1, 'vtt': 2, 'chapters.txt': 3};
-    return (m[1]!, rank[m[2]] ?? 4);
+    return ('${m[1]}${m[2]}', rank[m[3]] ?? 4);
   }
 
   final x = key(a), y = key(b);
@@ -132,7 +157,7 @@ List<CleanItem> cleanPlan(
       if (name.endsWith('.silent.mp4')) {
         add(e, 'left over from mixing the sound');
       } else if (_besideStem(name) != null &&
-          (!name.endsWith('-loop.mp4') || isLoopClip(out.path, name))) {
+          (!_loopMp4.hasMatch(name) || isLoopClip(out.path, name))) {
         beside.add(e);
       } else if (name.endsWith('.mp4')) {
         videos.add(e);
@@ -169,17 +194,20 @@ List<CleanItem> cleanPlan(
   for (final c in beside) {
     final name = c.uri.pathSegments.last;
     final stem = '${c.parent.path}/${_besideStem(name)}';
-    final loop = RegExp(r'-loop\.\w+$').hasMatch(name);
-    final what = loop
+    final loop = _loopName.firstMatch(name);
+    final what = loop != null
         ? 'the loop'
         : name.endsWith('.jpg')
         ? 'the poster image'
         : name.endsWith('.chapters.txt')
         ? 'the chapters'
         : 'the captions';
+    // A loop belongs to its final at either size: `promo-wide-loop.fr.gif`
+    // to `promo-wide.fr.mp4` and `promo-wide-4k.fr.mp4`.
+    final lang = loop?[2] ?? '';
     final finals = [
-      for (final s in loop ? [stem, '$stem-4k'] : [stem])
-        if (File('$s.mp4').existsSync()) s,
+      for (final s in loop != null ? [stem, '$stem-4k'] : [stem])
+        if (File('$s$lang.mp4').existsSync()) '$s$lang',
     ];
     if (finals.isEmpty) {
       add(c, '$what, whose video is gone');
@@ -195,20 +223,27 @@ List<CleanItem> cleanPlan(
 /// it would be the loop of is there: a reel that happens to be named so,
 /// with no such video, is a final.
 bool isLoopClip(String dir, String name) {
-  final m = RegExp(r'^(.*)-loop\.mp4$').firstMatch(name);
+  final m = _loopMp4.firstMatch(name);
+  final lang = m?[2] ?? '';
   return m != null &&
-      (File('$dir/${m[1]}.mp4').existsSync() ||
-          File('$dir/${m[1]}-4k.mp4').existsSync());
+      (File('$dir/${m[1]}$lang.mp4').existsSync() ||
+          File('$dir/${m[1]}-4k$lang.mp4').existsSync());
 }
 
+/// A loop: `<final>-loop.<ext>`, a language before the extension.
+final _loopName = RegExp('^(.*)-loop($_langPart)?\\.(?:webp|gif|mp4)\$');
+
+/// A loop's silent clip, or a final whose reel's name ends in `-loop`.
+final _loopMp4 = RegExp('^(.*)-loop($_langPart)?\\.mp4\$');
+
 /// What a file written beside a final belongs to: the name of its video
-/// without `.mp4` and any `-4k` for a loop, or null for a file that is not
-/// one of those (captions `.srt` `.vtt`, the poster `.jpg`, `.chapters.txt`,
-/// and a loop's `-loop.webp`, `.gif` and `.mp4`).
+/// without `.mp4`, and without any `-4k` or language for a loop, or null for
+/// a file that is not one of those (captions `.srt` `.vtt`, the poster
+/// `.jpg`, `.chapters.txt`, and a loop's `-loop.webp`, `.gif` and `.mp4`).
 String? _besideStem(String name) {
-  final m = RegExp(
-    r'^(.*?)(?:-loop\.(?:webp|gif|mp4)|\.(?:srt|vtt|jpg|chapters\.txt))$',
-  ).firstMatch(name);
+  final loop = _loopName.firstMatch(name);
+  if (loop != null) return loop[1];
+  final m = RegExp(r'^(.*?)\.(?:srt|vtt|jpg|chapters\.txt)$').firstMatch(name);
   return m?[1];
 }
 

@@ -19,6 +19,9 @@ import 'layer.dart';
 import 'loudness.dart';
 import 'narration/deliver.dart';
 import 'narration/model.dart';
+import 'narration/variant_files.dart';
+import 'narration/variants.dart';
+import 'reel_locale.dart';
 import 'scene.dart';
 import 'spec.dart';
 import 'stage.dart';
@@ -68,6 +71,20 @@ void blaqReelMain({
   }
   const task = String.fromEnvironment('BLAQ_REEL_TASK');
   const name = String.fromEnvironment('BLAQ_REEL_NAME');
+  // A reel's languages and hooks (`promo.fr`, `promo.hook2`), when named.
+  if (kit != null) {
+    reels = {
+      ...reels,
+      for (final n in name.split(','))
+        if (!reels.containsKey(n))
+          if (ReelSpec.variant(specs, n) case final spec?)
+            n: (format) =>
+                spec.build(name: n, kit: kit, config: config, format: format),
+    };
+  }
+  // Each reel's screens in its own language (see `localizedHost`).
+  ReelHost hostOf(String reel) =>
+      localizedHost(host, reelLanguageOf(specs, reel));
   const formats = String.fromEnvironment('BLAQ_REEL_FORMATS');
   const at = String.fromEnvironment('BLAQ_REEL_AT');
   const fps = int.fromEnvironment('BLAQ_REEL_FPS');
@@ -147,15 +164,14 @@ void blaqReelMain({
       ? const [0.5]
       : [for (final s in at.split(',')) double.parse(s.trim())];
 
+  // `promo-wide.mp4`; a variant's `promo-wide-hook2.fr.mp4` (ReelVariant).
   String file(String reel, Format f, String ext, {String suffix = ''}) =>
-      f == config.format
-      ? '${config.out}/$reel$suffix.$ext'
-      : '${config.out}/$reel-${f.name}$suffix.$ext';
+      '${config.out}/${ReelVariant.parse(reel).stem(format: f == config.format ? null : f.name, fourK: suffix == '-4k')}.$ext';
 
   ReelRenderer renderer(WidgetTester tester, Reel reel) => ReelRenderer(
     tester,
     reel,
-    host: host,
+    host: hostOf(reel.name),
     fps: fps == 0 ? null : fps,
     ffmpeg: config.ffmpeg,
     sfxDir: config.sound,
@@ -183,7 +199,7 @@ void blaqReelMain({
             tester,
             video,
             reel: () => reels[n]!(f),
-            host: host,
+            host: hostOf(n),
             config: config,
             options: deliver,
             spec: _specJson(specs, n),
@@ -196,7 +212,9 @@ void blaqReelMain({
           final r = renderer(tester, reels[n]!(f));
           await r.mount();
           for (final s in times) {
-            final stem = f == config.format ? n : '$n-${f.name}';
+            final stem = ReelVariant.parse(
+              n,
+            ).stem(format: f == config.format ? null : f.name);
             await r.still(s.s, '${config.out}/stills/$stem-${s}s.png');
           }
           await r.close();
@@ -325,8 +343,17 @@ Future<void> _job(
   required Map<String, ReelBuilder> reels,
 }) async {
   final task = '${job['task']}', n = '${job['name']}';
+  final variant = kit == null ? null : ReelSpec.variant(specs, n);
+  final ReelBuilder? asVariant = variant == null
+      ? null
+      : (format) =>
+            variant.build(name: n, kit: kit!, config: config, format: format);
   final build =
-      reels[n] ?? (throw ArgumentError.value(n, 'name', 'no such reel'));
+      reels[n] ??
+      asVariant ??
+      (throw ArgumentError.value(n, 'name', 'no such reel'));
+  // The reel's screens in its own language (see `localizedHost`).
+  final localized = localizedHost(host, reelLanguageOf(specs, n));
   final formats = [
     for (final f in (job['formats'] as List? ?? const []))
       if ('$f' == 'all') ...Format.all else Format.named('$f'),
@@ -339,7 +366,7 @@ Future<void> _job(
     final r = ReelRenderer(
       tester,
       reel,
-      host: host,
+      host: localized,
       fps: fps,
       ffmpeg: config.ffmpeg,
       sfxDir: config.sound,
@@ -347,10 +374,11 @@ Future<void> _job(
       defaultLoudness: config.loudness,
     );
     await r.mount();
-    final stem = f == config.format ? n : '$n-${f.name}';
+    final v = ReelVariant.parse(n), own = f == config.format ? null : f.name;
+    final stem = v.stem(format: own);
     // A quick or half-size render is a preview of the final, not a 4K one.
     final video =
-        '${config.out}/$stem${fourK && job['quick'] != true && !half ? '-4k' : ''}.mp4';
+        '${config.out}/${v.stem(format: own, fourK: fourK && job['quick'] != true && !half)}.mp4';
     switch (task) {
       case 'preview':
         final dir = '${config.out}/studio';
@@ -384,7 +412,7 @@ Future<void> _job(
         tester,
         video,
         reel: () => build(f),
-        host: host,
+        host: localized,
         config: config,
         options: DeliverOptions.fromJob(job),
         spec: _specJson(specs, n),
@@ -397,6 +425,14 @@ Future<void> _job(
 /// The spec of reel [name] in [dir], as data, or null when it has none (a
 /// reel written in Dart) or it does not read.
 Map<String, Object?>? _specJson(String dir, String name) {
+  // A language or a hook of a reel: its spec as the variant has it.
+  if (ReelVariant.parse(name).isVariant) {
+    try {
+      return readVariantSpec(dir, name);
+    } on FormatException {
+      return null;
+    }
+  }
   final file = File('$dir/$name.json');
   if (!file.existsSync()) return null;
   try {
