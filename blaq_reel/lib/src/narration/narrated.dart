@@ -20,6 +20,10 @@ import '../format.dart';
 import '../layer.dart';
 import '../media.dart';
 import '../motion.dart';
+import '../moves/counter.dart';
+import '../moves/cursor.dart';
+import '../moves/move.dart';
+import '../moves/pill.dart';
 import '../packs/brand.dart';
 import '../packs/glass_layers.dart';
 import '../scene.dart';
@@ -366,6 +370,16 @@ class NarratedReel {
         ReelSpec.pick((part! as Map).cast<String, Object?>());
     final device = Device.iphone.unshadowed;
     const push = Duration(milliseconds: 420);
+    // What taps a screen: `"hand": "cursor"` (a desktop pointer that clicks
+    // and types), a picture (`"hand": {…}`, the reel's), else the hand of
+    // the look in force as the screen arrives.
+    Pointer? pointerAt(double t) {
+      final h = spec['hand'];
+      if (h is Map) return null;
+      final look = looks.at(t);
+      if (h != 'cursor' && look.moves.hand != HandMove.cursor) return null;
+      return Pointer(outline: look.tokens.ink, ripple: look.tokens.ink);
+    }
 
     final layers = <Layer>[
       // The phone's body and shadow, drawn once under every screen, in the
@@ -415,6 +429,7 @@ class NarratedReel {
       final lifts = <Lift>[];
       final spots = <Spotlight>[];
       final boxes = <TypeBox>[];
+      final moves = <ScreenMove>[];
       var scroll = Track.from(0);
       var scrolled = false;
       for (final a in actions) {
@@ -423,6 +438,10 @@ class NarratedReel {
         if (kind == 'go' || sceneAt(t) != k) continue;
         final look = looks.at(t);
         final tk = look.tokens;
+        final face = TextStyle(
+          fontFamily: look.type.text ?? brand.text,
+          fontWeight: FontWeight.w700,
+        );
         final at = local(t);
         final box = a['box'];
         final part = a['part'];
@@ -490,7 +509,13 @@ class NarratedReel {
               );
             }
           case 'focus':
-            final spot = look.moves.focus == FocusMove.spot;
+            // The action's style: its own, the spec's `focusStyle`, else
+            // the look's (the plan has worked it out).
+            final style = FocusMove.values.firstWhere(
+              (m) => m.name == a['style'],
+              orElse: () => look.moves.focus,
+            );
+            final spot = style == FocusMove.spot;
             spots.add(
               Spotlight(
                 where: part == null ? null : pick(part),
@@ -501,6 +526,7 @@ class NarratedReel {
                 dim: spot ? math.max(0.55, look.camera.dim) : look.camera.dim,
                 ring: spot ? 0 : 4.5,
                 color: tk.ink,
+                brackets: style == FocusMove.brackets ? tk.accent : null,
               ),
             );
           case 'lift':
@@ -553,6 +579,55 @@ class NarratedReel {
           case 'scroll':
             scroll = scroll.hold(at).to(at + 800.ms, n(a['to'] ?? 0));
             scrolled = true;
+          case 'count':
+            final cut = box is List && box.length == 4 ? rectOf(box) : null;
+            if (cut == null && part == null) break;
+            final done = n(a['e'] ?? t + countMin);
+            moves.add(
+              CountUp(
+                where: cut == null ? pick(part) : null,
+                box: cut,
+                at: at,
+                end: local(done),
+                until: a['hold'] is num ? local(done + n(a['hold'])) : null,
+                from: n(a['from'] ?? 0),
+                to: n(a['to'] ?? 0),
+                decimals: (a['decimals'] as num?)?.toInt() ?? 2,
+                group: '${a['group'] ?? ','}',
+                point: '${a['point'] ?? '.'}',
+                prefix: '${a['prefix'] ?? ''}',
+                suffix: '${a['suffix'] ?? ''}',
+                background: _hex(a['bg']),
+                color: _hex(a['color']),
+                style: face,
+              ),
+            );
+          case 'pill':
+            final spot = a['at'];
+            final place = PillPlace.values.where((p) => p.name == a['place']);
+            moves.add(
+              PillPop(
+                where: part == null ? null : pick(part),
+                // With nowhere named, over the middle of the screen.
+                box: part != null
+                    ? null
+                    : spot is List && spot.length == 4
+                    ? rectOf(spot)
+                    : spot is List && spot.length == 2
+                    ? Rect.fromLTWH(n(spot[0]), n(spot[1]), 0, 0)
+                    : const Rect.fromLTWH(0.5, 0.45, 0, 0),
+                at: at,
+                until: local(n(a['e'] ?? t + 2)),
+                text: '${a['text'] ?? ''}',
+                tick: a['tick'] == true,
+                glow: a['glow'] != false,
+                place: place.isEmpty ? PillPlace.above : place.first,
+                fill: tk.ink,
+                ink: tk.typeInk,
+                accent: tk.accent,
+                style: face,
+              ),
+            );
         }
       }
       layers.add(
@@ -569,6 +644,8 @@ class NarratedReel {
           lifts: lifts,
           spotlights: spots,
           boxes: boxes,
+          moves: moves,
+          pointer: pointerAt(n(sc['s'])),
           scrolls: [
             ...rs.scrolls,
             if (scrolled) Scroll(offset: scroll),
@@ -1138,6 +1215,12 @@ class _Looks {
     }
     return Backdrop.sequence(first, then, fade: (fade * 1000).round().ms);
   }
+}
+
+/// A `#RRGGBB` colour from a spec; null for anything else.
+Color? _hex(Object? v) {
+  if (v is! String || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(v)) return null;
+  return Color(0xFF000000 | int.parse(v.substring(1), radix: 16));
 }
 
 /// The phone around the screens: a body a little larger than them, in

@@ -265,6 +265,7 @@ const lookCatalogue = <LookInfo>[
       dark: true,
       move: 'glow',
     ),
+    moves: LookMoves(focus: FocusMove.spot),
   ),
   LookInfo(
     id: 'story',

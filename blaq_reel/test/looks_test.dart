@@ -421,6 +421,66 @@ void main() {
     });
   });
 
+  group('moves', () {
+    List<Object?> styles(Map<String, Object?> spec) => [
+      for (final a
+          in (narrationPlan(spec, null)['actions']! as List)
+              .cast<Map<String, Object?>>())
+        if (a['kind'] == 'focus') a['style'],
+    ];
+    Map<String, Object?> focusing(Map<String, Object?> extra) => {
+      'lines': [
+        {
+          'screen': 'draft',
+          'say': 'Check the [shop] and the [wallet].',
+          'do': {
+            'shop': {
+              'focus': {'type': 'DraftRow', 'text': 'Shop'},
+            },
+            'wallet': {
+              'focus': {
+                'type': 'DraftRow',
+                'text': 'Wallet',
+                'style': 'brackets',
+              },
+            },
+          },
+        },
+      ],
+      ...extra,
+    };
+
+    test("a focus is the look's unless the spec or the action says", () {
+      expect(styles(focusing({})), ['ring', 'brackets']);
+      expect(styles(focusing({'look': 'glow'})), ['spot', 'brackets']);
+      expect(
+        styles(
+          focusing({
+            'borrow': {'focus': 'glow'},
+          }),
+        ),
+        ['spot', 'brackets'],
+      );
+      expect(styles(focusing({'look': 'glow', 'focusStyle': 'ring'})), [
+        'ring',
+        'brackets',
+      ]);
+    });
+
+    test("what taps is the reel look's unless the spec says", () {
+      String pointer(Map<String, Object?> extra) =>
+          '${narrationPlan(focusing(extra), null)['pointer']}';
+      expect(pointer({}), 'finger');
+      expect(pointer({'hand': 'cursor'}), 'cursor');
+      expect(
+        pointer({
+          'hand': {'image': 'app_reels/media/hand.png'},
+        }),
+        'hand',
+      );
+    });
+  });
+
   group('the registry', () {
     test('lists every look the catalogue does, and only those', () {
       expect(lookRegistry.keys.toSet(), {for (final l in lookCatalogue) l.id});
@@ -491,7 +551,8 @@ void main() {
           final spec = exampleSpec()
             ..['look'] = id
             ..['open'] = {'logo': 'wordmark', 'length': 1.6};
-          for (final l in (spec['lines']! as List).cast<Map>()) {
+          for (final l
+              in (spec['lines']! as List).cast<Map<String, Object?>>()) {
             l.remove('look');
           }
           (spec['end']! as Map).remove('look');

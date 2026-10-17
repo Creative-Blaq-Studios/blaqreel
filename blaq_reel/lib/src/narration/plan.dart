@@ -9,6 +9,7 @@ library;
 
 import 'dart:math' as math;
 
+import '../looks/catalogue.dart';
 import '../looks/mix.dart';
 import 'model.dart';
 
@@ -53,6 +54,38 @@ const captionRow = 42, captionRows = 2;
 
 /// Typed words appear this long before the word is spoken.
 const typedLead = 0.04;
+
+/// The shortest a count takes, in seconds, however quickly its anchor is
+/// said: long enough to see the figure run.
+const countMin = 0.8;
+
+/// How long a pill stays past the end of its line, when no `hold` is given.
+const pillHold = 0.6;
+
+/// [value] written as money or a figure: [decimals] places after [point],
+/// thousands joined by [group], between [prefix] and [suffix], a minus sign
+/// before them all: `formatFigure(-1234.5, prefix: 'R')` is `-R1,234.50`.
+/// No currency is assumed: a figure has only the prefix it is given.
+String formatFigure(
+  double value, {
+  int decimals = 2,
+  String group = ',',
+  String point = '.',
+  String prefix = '',
+  String suffix = '',
+}) {
+  final fixed = value.abs().toStringAsFixed(decimals.clamp(0, 12));
+  final dot = fixed.indexOf('.');
+  final whole = dot < 0 ? fixed : fixed.substring(0, dot);
+  final buf = StringBuffer();
+  for (var i = 0; i < whole.length; i++) {
+    if (i > 0 && (whole.length - i) % 3 == 0) buf.write(group);
+    buf.write(whole[i]);
+  }
+  final sign = value < 0 && double.parse(fixed) != 0 ? '-' : '';
+  final frac = dot < 0 ? '' : '$point${fixed.substring(dot + 1)}';
+  return '$sign$prefix$buf$frac$suffix';
+}
 
 double _r(double x) => (x * 1000).roundToDouble() / 1000;
 
@@ -231,6 +264,15 @@ List<CaptionCue> captionCues(
   ];
 }
 
+/// The move [pick] makes in [slot] (`focus`, `hand`, …) by default: the
+/// look the slot comes from, as the catalogue lists it; Clean Studio's for
+/// a look it does not list.
+String _move(LookPick pick, String slot) {
+  final moves = (lookInfo(pick.of(slot)) ?? lookInfo(defaultLook)!).moves
+      .toJson();
+  return moves[slot]!;
+}
+
 String _title(String id) => id.isEmpty
     ? id
     : id[0].toUpperCase() + id.substring(1).replaceAll('-', ' ');
@@ -252,6 +294,14 @@ String _title(String id) => id.isEmpty
 /// lets go; a `type` action carries `words`, `[{w, t}]`, when each typed word
 /// appears; a screen a line names that no `go` brings in arrives by an
 /// action with `"implicit": true`.
+///
+/// The moves: a `focus` carries its `style` (`ring` or `brackets`, the
+/// spec's `focusStyle` when the action names none); a `count` carries `e`
+/// (when it lands, at least [countMin] after it starts) and its `from`,
+/// `to`, `prefix`, `suffix`, `decimals`, `group` and `point`; a `pill`
+/// carries `e`, `text`, `at` or `part`, `tick`, `glow` and `place`, and
+/// sounds a `pop`. `pointer` says what taps: `finger`, `cursor` (`"hand":
+/// "cursor"`) or `hand` (a picture).
 Map<String, Object?> narrationPlan(
   Map<String, Object?> spec,
   Timing? timing, {
@@ -266,6 +316,7 @@ Map<String, Object?> narrationPlan(
   final t = used.timing;
   final o = introLength(spec);
   final lines = script.lines;
+  final mix = LookMix.of(spec, format: format);
 
   // ── Lines ────────────────────────────────────────────────────────────
   final spans = [
@@ -338,6 +389,44 @@ Map<String, Object?> narrationPlan(
               if (x.box != null) 'box': x.box,
               if (x.part != null) 'part': {...x.part!}..remove('press'),
               if (x.press) 'press': true,
+              if (x.kind == ActionKind.focus)
+                'style':
+                    x.options['style'] ??
+                    spec['focusStyle'] ??
+                    _move(mix.lines[l], 'focus'),
+            });
+          case ActionKind.count:
+            final o = x.options;
+            final to = (o['to'] as num?)?.toDouble() ?? 0;
+            final hold = o['hold'];
+            actions.add({
+              ...base,
+              'e': _r(when + math.max(countMin, span.e - span.s + actionLead)),
+              if (x.box != null) 'box': x.box,
+              if (x.part != null) 'part': x.part,
+              'from': (o['from'] as num?)?.toDouble() ?? 0,
+              'to': to,
+              'prefix': '${o['prefix'] ?? ''}',
+              'suffix': '${o['suffix'] ?? ''}',
+              'decimals':
+                  (o['decimals'] as num?)?.toInt() ?? (to % 1 == 0 ? 0 : 2),
+              'group': '${o['group'] ?? ','}',
+              'point': '${o['point'] ?? '.'}',
+              if (o['bg'] != null) 'bg': '${o['bg']}',
+              if (o['color'] != null) 'color': '${o['color']}',
+              if (hold is num) 'hold': hold.toDouble(),
+            });
+          case ActionKind.pill:
+            final o = x.options;
+            actions.add({
+              ...base,
+              'text': x.text,
+              if (x.box != null) 'at': x.box,
+              if (x.part != null) 'part': x.part,
+              'tick': o['tick'] == true,
+              'glow': o['glow'] != false,
+              'place': '${o['place'] ?? 'above'}',
+              if (o['hold'] is num) 'hold': (o['hold']! as num).toDouble(),
             });
           case ActionKind.go:
             actions.add({...base, 'screen': x.screen});
@@ -415,6 +504,7 @@ Map<String, Object?> narrationPlan(
   final sfx = <Map<String, Object?>>[];
   for (final a in actions) {
     if (a['kind'] == 'tap') sfx.add({'t': a['t'], 'sound': 'tap'});
+    if (a['kind'] == 'pill') sfx.add({'t': a['t'], 'sound': 'pop'});
     if (a['kind'] != 'go') continue;
     final to = '${a['screen']}';
     if (cuts.last.screen == 'end' || to == cuts.last.screen) continue;
@@ -453,6 +543,14 @@ Map<String, Object?> narrationPlan(
       if (c.s > at + 0.01) return c.s;
     }
     return length;
+  }
+
+  for (final a in actions) {
+    if (a['kind'] != 'pill') continue;
+    final at = tOf(a);
+    final hold = a['hold'] as double?;
+    final e = hold != null ? at + hold : spans[a['line']! as int].e + pillHold;
+    a['e'] = _r(math.max(at + 0.8, math.min(e, nextCut(at))));
   }
 
   for (var i = 0; i < actions.length; i++) {
@@ -503,7 +601,6 @@ Map<String, Object?> narrationPlan(
   // A band for each run of lines in one look (and the same borrows), from
   // when its first line comes on screen; the intro's and the end card's
   // apart. See `LookMix` for which look is in force.
-  final mix = LookMix.of(spec, format: format);
   final endStart = cuts.last.screen == 'end' ? cuts.last.s : length;
   final bands = <({double s, double e, LookPick pick, String? part})>[];
   var from = 0.0;
@@ -576,9 +673,15 @@ Map<String, Object?> narrationPlan(
         },
   ];
 
+  final hand = spec['hand'];
   return {
     'reel': ?name,
     'format': format,
+    'pointer': hand == 'cursor'
+        ? 'cursor'
+        : hand is Map
+        ? 'hand'
+        : _move(mix.reel, 'hand'),
     'length': _r(length),
     'intro': _r(o),
     'timing': {

@@ -10,6 +10,9 @@ import 'backdrop.dart';
 import 'camera.dart';
 import 'layer.dart';
 import 'media.dart';
+import 'moves/brackets.dart';
+import 'moves/cursor.dart';
+import 'moves/move.dart';
 import 'reel.dart';
 import 'scene.dart';
 import 'time.dart';
@@ -75,6 +78,7 @@ class ReelStageState extends State<ReelStage> {
   final Map<PartKey, Rect> _spotRects = {};
   final Map<PartKey, ScrollPosition> _scrolls = {};
   final Map<PartKey, Element> _fields = {};
+  final Map<PartKey, MoveTarget> _moveTargets = {};
 
   /// The lifted copies as built, by part, to type into a copy whose field
   /// keeps its own text.
@@ -481,7 +485,14 @@ class ReelStageState extends State<ReelStage> {
       }
       for (var k = 0; k < layer.taps.length; k++) {
         final tap = layer.taps[k];
-        if (local < tap.arrives - 100.ms || local > tap.leaves) continue;
+        // A pointer rests at its last tap and sets off for the next early,
+        // so it needs every tap's place.
+        final lead = layer.pointer == null ? 100.ms : 2.s;
+        final unknown =
+            layer.pointer != null && !_tapRects.containsKey((i, j, k));
+        if (!unknown && (local < tap.arrives - lead || local > tap.leaves)) {
+          continue;
+        }
         if (tap.spot case final spot?) {
           final p = Offset(
             spot.dx * layer.size.width,
@@ -498,6 +509,20 @@ class ReelStageState extends State<ReelStage> {
         final rect = match == null ? null : _rectIn((i, j), match);
         if (rect != null) _tapRects[(i, j, k)] = rect;
       }
+      // A move's part, followed while it is near; what is under it, once.
+      for (var k = 0; k < layer.moves.length; k++) {
+        final move = layer.moves[k];
+        final known = _moveTargets[(i, j, k)];
+        final near =
+            local >= move.at - 1.s &&
+            local <= (move.until ?? move.at + 3.s) + 500.ms;
+        if (known != null && (!near || move.where == null)) continue;
+        final rect = _moveRect((i, j), layer, move);
+        if (rect == null) continue;
+        _moveTargets[(i, j, k)] =
+            known?.at(rect) ??
+            (move.readsScreen ? _read((i, j), rect) : MoveTarget(rect));
+      }
       // A spotlight on a named part follows it while it is near.
       for (var k = 0; k < layer.spotlights.length; k++) {
         final spot = layer.spotlights[k];
@@ -510,6 +535,94 @@ class ReelStageState extends State<ReelStage> {
         if (rect != null) _spotRects[(i, j, k)] = rect;
       }
     }
+  }
+
+  /// Where [move]'s part is in screen [key], in its own units; null for a
+  /// part not found.
+  Rect? _moveRect(LayerKey key, Layer layer, ScreenMove move) {
+    final box = move.box;
+    if (box != null) {
+      final size = layer.size;
+      return Rect.fromLTWH(
+        box.left * size.width,
+        box.top * size.height,
+        box.width * size.width,
+        box.height * size.height,
+      );
+    }
+    final match = _find(key, move.where!);
+    return match == null ? null : _rectIn(key, match);
+  }
+
+  /// What [rect] of screen [key] sits on: the colour the screen paints
+  /// behind it (its solid fills over all of it, in paint order, from white),
+  /// and the text most inside it, with its style and how it is aligned.
+  MoveTarget _read(LayerKey key, Rect rect) {
+    final root = _keys[key]?.currentContext;
+    if (root is! Element) return MoveTarget(rect);
+    final inner = rect.deflate(math.min(rect.shortestSide * 0.25, 4));
+    var ground = const Color(0xFFFFFFFF);
+    var found = false;
+    RichText? text;
+    Rect? textRect;
+    var best = 0.0;
+    void visit(Element e) {
+      final w = e.widget;
+      Color? fill;
+      if (w is ColoredBox) {
+        fill = w.color;
+      } else if (w is DecoratedBox &&
+          w.position == DecorationPosition.background) {
+        final d = w.decoration;
+        fill = switch (d) {
+          BoxDecoration() => d.color ?? d.gradient?.colors.first,
+          ShapeDecoration() => d.color ?? d.gradient?.colors.first,
+          _ => null,
+        };
+      } else if (e is RenderObjectElement) {
+        final ro = e.renderObject;
+        if (ro is RenderPhysicalModel) fill = ro.color;
+        if (ro is RenderPhysicalShape) fill = ro.color;
+      }
+      if (fill != null && fill.a > 0) {
+        final r = _rectIn(key, e);
+        if (r != null &&
+            r.contains(inner.topLeft) &&
+            r.contains(inner.bottomRight)) {
+          ground = Color.alphaBlend(fill, ground);
+          found = true;
+        }
+      }
+      if (w is RichText) {
+        final r = _rectIn(key, e);
+        final o = r?.intersect(rect);
+        if (r != null && o != null && o.width > 0 && o.height > 0) {
+          final area = o.width * o.height;
+          final least = math.min(r.width * r.height, rect.width * rect.height);
+          if (area > best && area >= least * 0.5) {
+            best = area;
+            text = w;
+            textRect = r;
+          }
+        }
+      }
+      e.visitChildren(visit);
+    }
+
+    root.visitChildren(visit);
+    final span = text?.text;
+    final style =
+        span?.style ??
+        (span is TextSpan && (span.children?.isNotEmpty ?? false)
+            ? span.children!.first.style
+            : null);
+    return MoveTarget(
+      rect,
+      ground: found ? ground : null,
+      style: style,
+      textRect: textRect,
+      align: text?.textAlign ?? TextAlign.start,
+    );
   }
 
   /// Where spotlight [k] of layer [j] in scene [i] is, in its screen's own
@@ -1072,6 +1185,7 @@ class ReelStageState extends State<ReelStage> {
         }
       }
     }
+    _pointerEntry(into: world, span: span, pose: pose, t: local);
     int order((double, int, Widget) a, (double, int, Widget) b) {
       final byDepth = a.$1.compareTo(b.$1);
       return byDepth != 0 ? byDepth : a.$2.compareTo(b.$2);
@@ -1230,6 +1344,87 @@ class ReelStageState extends State<ReelStage> {
         ),
       ));
     }
+  }
+
+  /// The scene's pointer, where its screens have one: where it goes is
+  /// every tap and every field typed into on them, in time order; it is
+  /// drawn on the screen it is heading for, in front of everything.
+  void _pointerEntry({
+    required List<(double, int, Widget)> into,
+    required SceneSpan span,
+    required CameraPose pose,
+    required Duration t,
+  }) {
+    final scene = span.scene, i = span.index;
+    Pointer? pointer;
+    final stops = <PointerStop>[];
+    for (var j = 0; j < scene.layers.length; j++) {
+      final layer = scene.layers[j];
+      if (layer.pointer == null) continue;
+      pointer ??= layer.pointer;
+      for (var k = 0; k < layer.taps.length; k++) {
+        final rect = _tapRects[(i, j, k)];
+        if (rect == null) continue;
+        final tap = layer.taps[k];
+        stops.add(PointerStop(tap.at, tap.point.withinRect(rect), layer: j));
+      }
+      for (var k = 0; k < layer.typing.length; k++) {
+        final field = _fields[(i, j, k)];
+        final r = field == null ? null : _rectIn((i, j), field);
+        if (r == null) continue;
+        final typing = layer.typing[k];
+        stops.add(
+          PointerStop(
+            typing.at,
+            Offset(r.left + r.width * 0.7, r.center.dy),
+            until: typing.done + 250.ms,
+            layer: j,
+          ),
+        );
+      }
+      for (final box in layer.boxes) {
+        if (box.words.isEmpty) continue;
+        final b = box.box, size = layer.size;
+        stops.add(
+          PointerStop(
+            box.words.first.$1 - 250.ms,
+            Offset(
+              (b.left + b.width * 0.86) * size.width,
+              (b.top + b.height / 2) * size.height,
+            ),
+            until: box.words.last.$1 + 400.ms,
+            layer: j,
+          ),
+        );
+      }
+    }
+    if (pointer == null) return;
+    final screen = scene.layers.firstWhere((l) => l.pointer != null).size;
+    final at = pointerAt(stops, t, screen);
+    if (at == null) return;
+    final layer = scene.layers[at.layer];
+    final motion = layer.motion.at(t);
+    final m = scene.camera.project(
+      pose: pose,
+      stage: _stage,
+      size: layer.size,
+      position: layer.position,
+      motion: motion,
+    );
+    into.add((
+      motion.z + 200000,
+      into.length,
+      _placed(
+        key: ValueKey('pointer $i'),
+        matrix: m,
+        size: layer.size,
+        sigma: 0,
+        opacity: 1,
+        child: IgnorePointer(
+          child: CustomPaint(painter: PointerPainter(pointer, at)),
+        ),
+      ),
+    ));
   }
 
   void _liftEntry({
@@ -1565,6 +1760,11 @@ class ReelStageState extends State<ReelStage> {
                       Positioned.fill(
                         child: CustomPaint(painter: _TypeBoxPainter(box, t)),
                       ),
+                  // Moves on the screen itself go under the dim; callouts
+                  // over it.
+                  for (var k = 0; k < layer.moves.length; k++)
+                    if (!layer.moves[k].overDim)
+                      ?_move(layer.moves[k], _moveTargets[(i, j, k)], t),
                   for (var k = 0; k < layer.spotlights.length; k++)
                     if (layer.spotlights[k].shownAt(t) > 0)
                       Positioned.fill(
@@ -1575,10 +1775,14 @@ class ReelStageState extends State<ReelStage> {
                                 ? _spotRect(i, j, layer, k)
                                 : null,
                             layer.spotlights[k].shownAt(t),
+                            t,
                           ),
                         ),
                       ),
-                  if (widget.reel.hand == null)
+                  for (var k = 0; k < layer.moves.length; k++)
+                    if (layer.moves[k].overDim)
+                      ?_move(layer.moves[k], _moveTargets[(i, j, k)], t),
+                  if (widget.reel.hand == null && layer.pointer == null)
                     for (var k = 0; k < layer.taps.length; k++)
                       if (_tapRects[(i, j, k)] case final rect?)
                         _finger(layer.taps[k], rect, t),
@@ -1605,6 +1809,16 @@ class ReelStageState extends State<ReelStage> {
             ),
           ),
       ],
+    );
+  }
+
+  /// [move] drawn at [t] over its screen, once its part is found and its
+  /// time has come; null otherwise.
+  static Widget? _move(ScreenMove move, MoveTarget? target, Duration t) {
+    if (target == null || t < move.at) return null;
+    if (move.until case final until? when t > until + 600.ms) return null;
+    return Positioned.fill(
+      child: CustomPaint(painter: _MovePainter(move, target, t)),
     );
   }
 
@@ -1927,8 +2141,9 @@ class _SpotPainter extends CustomPainter {
   final Spotlight spot;
   final Rect? rect;
   final double shown;
+  final Duration t;
 
-  const _SpotPainter(this.spot, this.rect, this.shown);
+  const _SpotPainter(this.spot, this.rect, this.shown, this.t);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1951,7 +2166,18 @@ class _SpotPainter extends CustomPainter {
         ..addRSuperellipse(lit),
       dim,
     );
-    if (spot.ring > 0) {
+    if (spot.brackets case final color?) {
+      paintBrackets(
+        canvas,
+        r,
+        t: t,
+        at: spot.at,
+        shown: shown,
+        color: color,
+        radius: spot.radius,
+        bounds: all,
+      );
+    } else if (spot.ring > 0) {
       canvas.drawRSuperellipse(
         lit.inflate(spot.ring / 2),
         Paint()
@@ -1964,7 +2190,26 @@ class _SpotPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SpotPainter old) =>
-      old.shown != shown || old.rect != rect || old.spot != spot;
+      old.shown != shown ||
+      old.rect != rect ||
+      old.spot != spot ||
+      (spot.brackets != null && old.t != t);
+}
+
+/// Draws a [ScreenMove] at a moment.
+class _MovePainter extends CustomPainter {
+  final ScreenMove move;
+  final MoveTarget target;
+  final Duration t;
+
+  const _MovePainter(this.move, this.target, this.t);
+
+  @override
+  void paint(Canvas canvas, Size size) => move.paint(canvas, size, t, target);
+
+  @override
+  bool shouldRepaint(_MovePainter old) =>
+      old.t != t || old.move != move || old.target != target;
 }
 
 /// Draws a [TypeBox] at a moment: the box, the words said so far, and a
