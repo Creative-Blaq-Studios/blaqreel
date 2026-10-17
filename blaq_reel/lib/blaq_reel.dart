@@ -12,6 +12,8 @@ library;
 
 export 'src/audio.dart';
 export 'src/backdrop.dart';
+export 'src/beats/reel_beats.dart';
+export 'beats.dart';
 export 'src/camera.dart';
 export 'src/deliver.dart';
 export 'src/format.dart';

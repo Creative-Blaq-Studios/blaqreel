@@ -14,6 +14,7 @@ import '../src/narration/model.dart';
 import '../src/narration/outputs.dart';
 import '../src/sfx.dart';
 import 'ai.dart';
+import 'beats_command.dart';
 import 'claude_run.dart';
 import 'cutout_swift.dart';
 import 'files.dart';
@@ -43,6 +44,7 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(_Script())
         ..addCommand(_Draft())
         ..addCommand(_Align())
+        ..addCommand(BeatsCommand())
         ..addCommand(_Map())
         ..addCommand(_Looks())
         ..addCommand(_Storyboard())

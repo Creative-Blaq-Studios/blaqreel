@@ -11,6 +11,7 @@ import 'dart:math' as math;
 
 import '../looks/catalogue.dart';
 import '../looks/mix.dart';
+import '../beats/plan_beats.dart';
 import 'model.dart';
 
 /// How far an action leads its word, in seconds: viewers notice a sound
@@ -302,6 +303,13 @@ String _title(String id) => id.isEmpty
 /// carries `e`, `text`, `at` or `part`, `tick`, `glow` and `place`, and
 /// sounds a `pop`. `pointer` says what taps: `finger`, `cursor` (`"hand":
 /// "cursor"`) or `hand` (a picture).
+///
+/// The beats: given the music's beats in the spec (`beatGrid`, see
+/// `withBeatGrid`) and a spec that asks for them (`beats`, `music.endOnBeat`,
+/// `music.offset: "auto"`), screen changes, look changes and the end card
+/// move onto the nearest beat where that keeps every action before its word.
+/// What moved carries a `beat` (`{was, n, bar}`), and the plan carries `beats`
+/// (what was asked, the music, where in its file it starts, how much moved).
 Map<String, Object?> narrationPlan(
   Map<String, Object?> spec,
   Timing? timing, {
@@ -498,6 +506,23 @@ Map<String, Object?> narrationPlan(
   final lastWord = t.words.isEmpty ? o : o + t.words.last.e;
   final endRaw = spec['end'];
   final hasEndCard = endRaw is Map && endRaw['off'] != true;
+  // The music's beats, when the spec asks to sync to them and was handed
+  // them (`beatGrid`): screen changes move onto the nearest beat, and the
+  // music is placed. See `docs/fragments/beats.md`.
+  final beats = PlanBeats.of(spec);
+  if (beats != null) {
+    beats.arrange(
+      actions,
+      linesOut,
+      wordsEnd: lastWord,
+      hold: lines.last.hold,
+      endCard: hasEndCard,
+    );
+    actions.sort((x, y) {
+      final c = tOf(x).compareTo(tOf(y));
+      return c != 0 ? c : order[x]!.compareTo(order[y]!);
+    });
+  }
   final cuts = <({double s, String screen})>[
     (s: o, screen: lines.first.screen),
   ];
@@ -510,15 +535,20 @@ Map<String, Object?> narrationPlan(
     if (cuts.last.screen == 'end' || to == cuts.last.screen) continue;
     final at = math.max(tOf(a), cuts.last.s + 0.01);
     cuts.add((s: at, screen: to));
-    sfx.add({'t': _r(at), 'sound': to == 'end' ? 'chime' : 'whoosh'});
+    sfx.add({
+      't': _r(at),
+      'sound': to == 'end' ? 'chime' : 'whoosh',
+      'beat': ?beats?.cutMove(_r(at)),
+    });
   }
   double length;
   if (cuts.last.screen == 'end') {
     length = math.max(voiceEnd, cuts.last.s + endCardMin);
   } else if (hasEndCard) {
-    final at = lastWord + lines.last.hold + 0.4;
+    final held = lastWord + lines.last.hold;
+    final at = beats?.end(held + 0.4, after: held + 0.2) ?? held + 0.4;
     cuts.add((s: at, screen: 'end'));
-    sfx.add({'t': _r(at), 'sound': 'chime'});
+    sfx.add({'t': _r(at), 'sound': 'chime', 'beat': ?beats?.cutMove(_r(at))});
     length = at + endCardAfter;
   } else {
     length = voiceEnd;
@@ -533,6 +563,7 @@ Map<String, Object?> narrationPlan(
         'label':
             labels[cuts[i].screen] ??
             (cuts[i].screen == 'end' ? 'End card' : _title(cuts[i].screen)),
+        'beat': ?beats?.cutMove(_r(cuts[i].s)),
       },
   ];
   sfx.sort((x, y) => tOf(x).compareTo(tOf(y)));
@@ -614,9 +645,11 @@ Map<String, Object?> narrationPlan(
     final s = show == null ? spans[l].s : (show['s']! as num).toDouble();
     final next = mix.lines[l];
     if (next == pick || s >= endStart) continue;
-    if (s > from + 0.01) bands.add((s: from, e: s, pick: pick, part: null));
+    // On the music's beat when the spec asks, within its tolerance.
+    final at = beats?.look(s, after: from + 0.05) ?? s;
+    if (at > from + 0.01) bands.add((s: from, e: at, pick: pick, part: null));
     pick = next;
-    from = math.max(from, s);
+    from = math.max(from, at);
   }
   bands.add((s: from, e: endStart, pick: pick, part: null));
   if (endStart < length) {
@@ -641,6 +674,7 @@ Map<String, Object?> narrationPlan(
           'look': b.pick.look,
           'part': b.part ?? partOf(body.indexOf(b)),
           if (b.pick.borrow.isNotEmpty) 'borrow': b.pick.borrow,
+          'beat': ?beats?.lookMove(_r(b.s)),
         },
   ];
 
@@ -701,5 +735,6 @@ Map<String, Object?> narrationPlan(
     ],
     'sfx': sfx,
     'chapters': chapters,
+    'beats': ?beats?.report(),
   };
 }
