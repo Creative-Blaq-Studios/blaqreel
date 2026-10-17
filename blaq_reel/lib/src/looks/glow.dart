@@ -31,12 +31,7 @@ Look glowLook(Brand brand, LookContext ctx) {
       typeInk: mix(brand.paper, white, 0.7),
       marker: brand.accent.withValues(alpha: 0.35),
     ),
-    type: LookType(
-      weight: 800,
-      tracking: -0.03,
-      height: 1.08,
-      glow: brand.accent.withValues(alpha: 0.18),
-    ),
+    type: const LookType(weight: 800, tracking: -0.03, height: 1.08),
     device: LookDevice(
       body: mix(brand.ink, black, 0.55),
       shadow: 0.5,

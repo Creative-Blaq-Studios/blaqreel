@@ -71,6 +71,10 @@ class LookTokens {
   /// The ink of words on a pill or card in [accent]; null is [ink].
   final Color? onAccent;
 
+  /// How much the plate frosts what is behind it (a blur sigma, 0 none),
+  /// and how round its corners are (a fraction of the type's size).
+  final double plateBlur, plateRadius;
+
   /// Colours.
   const LookTokens({
     required this.ground,
@@ -82,6 +86,8 @@ class LookTokens {
     required this.typeInk,
     this.marker,
     this.onAccent,
+    this.plateBlur = 0,
+    this.plateRadius = 0,
   });
 
   /// Whether the type is dark on a light ground.
@@ -106,6 +112,8 @@ class LookTokens {
     typeInk: typeInk ?? this.typeInk,
     marker: marker,
     onAccent: onAccent,
+    plateBlur: plateBlur,
+    plateRadius: plateRadius,
   );
 }
 

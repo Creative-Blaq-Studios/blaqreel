@@ -686,6 +686,10 @@ class NarratedReel {
       if (!look.type.label) continue;
       final next = c + 1 < chapters.length ? n(chapters[c + 1]['t']) : null;
       final tk = look.tokens;
+      // On a plate (tall frames), in whichever of ink and paper reads on it.
+      final ink = layout.plate
+          ? _readableOn(tk.plate, over: tk.ground)
+          : tk.ink;
       words.add(
         Words(
           '{STEP ${'${chapters[c]['n']}'.padLeft(2, '0')}}   '
@@ -695,11 +699,11 @@ class NarratedReel {
           until: next == null || next >= endAt ? null : local(next - 0.5),
           reveal: Reveal.fade,
           rise: 300.ms,
-          style: look.type.small(brand, layout.labelSize, tk.ink),
+          style: look.type.small(brand, layout.labelSize, ink),
           accent: tk.accent,
           marker: true,
           markerBox: true,
-          markerColor: tk.ink,
+          markerColor: ink,
           align: Alignment.topLeft,
           textAlign: TextAlign.left,
           offset: layout.labelOffset,
@@ -968,6 +972,8 @@ class NarratedReel {
             maxWidth: layout.lineWidth,
             offset: layout.lineOffset,
             plate: plate ? tk.plate : null,
+            plateBlur: plate ? tk.plateBlur : 0,
+            plateRadius: plate ? tk.plateRadius : 0,
           ),
         ];
       case CaptionMove.pill:
@@ -986,7 +992,7 @@ class NarratedReel {
             align: layout.plate ? Alignment.bottomCenter : layout.lineAlign,
             textAlign: layout.plate ? TextAlign.center : TextAlign.left,
             maxWidth: layout.lineWidth,
-            offset: layout.plate ? const Offset(0, -0.02) : layout.lineOffset,
+            offset: layout.plate ? Offset.zero : layout.lineOffset,
             plate: bg,
             plateRadius: 0.7,
           ),
@@ -1037,7 +1043,7 @@ class NarratedReel {
               align: layout.plate ? Alignment.bottomCenter : layout.lineAlign,
               textAlign: layout.plate ? TextAlign.center : TextAlign.left,
               maxWidth: layout.lineWidth,
-              offset: layout.plate ? const Offset(0, -0.03) : layout.lineOffset,
+              offset: layout.plate ? Offset.zero : layout.lineOffset,
               plate: bg,
               plateRadius: 0.22,
             ),
@@ -1047,8 +1053,10 @@ class NarratedReel {
     }
   }
 
-  /// The brand's ink or paper, whichever reads better on [bg].
-  Color _readableOn(Color bg) {
+  /// The brand's ink or paper, whichever reads better on [bg] (laid over
+  /// [over]'s foot when it is see-through).
+  Color _readableOn(Color bg, {Backdrop? over}) {
+    if (bg.a < 1 && over != null) bg = Color.alphaBlend(bg, over.bottom);
     double contrast(Color a, Color b) {
       final x = a.computeLuminance(), y = b.computeLuminance();
       return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);

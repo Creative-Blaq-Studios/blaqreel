@@ -222,8 +222,9 @@ const lookCatalogue = <LookInfo>[
     id: 'glass',
     name: 'Glass Layers',
     about:
-        'The brand ink with the accent glowing, the phone tilted in 3D, '
-        'lifted parts floating sharp over a softened screen.',
+        'The brand ink with the accent glowing, the line on frosted glass, '
+        'the phone tilted in 3D, lifted parts floating sharp over a '
+        'softened screen.',
     suits: ['vertical', 'wide', 'square', 'portrait'],
     origin: 'pack',
     preview: LookPreview(
@@ -233,7 +234,10 @@ const lookCatalogue = <LookInfo>[
       dark: true,
       move: 'lift',
     ),
-    moves: LookMoves(transition: TransitionMove.zoomThrough),
+    moves: LookMoves(
+      transition: TransitionMove.zoomThrough,
+      captions: CaptionMove.plate,
+    ),
   ),
   LookInfo(
     id: 'kinetic',

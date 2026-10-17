@@ -44,7 +44,11 @@ Look storyLook(Brand brand, LookContext ctx) {
       height: 1.0,
       size: LookSizes(wide: 1.15, vertical: 1.3, square: 1.2, portrait: 1.25),
     ),
-    device: const LookDevice(scale: 0.92, shadow: 1.2),
+    device: LookDevice(
+      body: mix(brand.ink, white, 0.14),
+      scale: 0.92,
+      shadow: 1.2,
+    ),
     camera: const LookCamera(
       driftFrom: 1,
       driftTo: 1.04,
