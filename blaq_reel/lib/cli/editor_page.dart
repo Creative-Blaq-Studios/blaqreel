@@ -19,7 +19,8 @@ final editorPage = _editorBase
     .replaceFirst('/*SCROLLBARS*/', scrollbarCss)
     .replaceFirst(
       '/*FIXTURE*/',
-      '{"plan":$editorFixturePlan,"spec":$editorFixtureSpec}',
+      '{"plan":$editorFixturePlan,"spec":$editorFixtureSpec,'
+          '"draft":$editorFixtureDraft}',
     );
 
 const _editorBase = r'''<!doctype html>
@@ -140,7 +141,15 @@ a { color: inherit; }
 .script-line:hover { border-color: var(--line2); }
 .script-line.cur { border-color: var(--c-words); }
 .script-line.on { border-color: var(--accent); }
-.script-line .meta { display: flex; justify-content: space-between; gap: 8px; font: 400 10.5px var(--mono); color: var(--text3); margin-bottom: 4px; }
+.script-line.flag { border-color: rgba(251,191,36,.4); }
+.script-line .why { display: block; margin-top: 6px; font-size: 11.5px; line-height: 1.4; color: var(--warn); }
+.script-line .why:first-of-type { padding-top: 6px; border-top: 1px dashed var(--line2); }
+.drafted { padding: 10px 11px; border-radius: 10px; background: rgba(251,191,36,.08); border: 1px solid rgba(251,191,36,.3); font-size: 12px; line-height: 1.45; color: var(--text2); margin-bottom: 10px; display: grid; gap: 4px; }
+.drafted b { color: var(--text); }
+.dlog { margin: 0; padding-left: 18px; color: var(--text2); display: grid; gap: 3px; font-size: 12px; max-height: 22vh; overflow: auto; }
+.chk { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text2); }
+.chk input { accent-color: var(--accent); }
+.script-line .meta { justify-content: space-between; gap: 8px; font: 400 10.5px var(--mono); color: var(--text3); margin-bottom: 4px; }
 mark { background: rgba(255,107,0,.18); color: var(--text); border-bottom: 1px solid var(--accent); padding: 0 2px; border-radius: 3px; }
 
 /* Preview */
@@ -343,6 +352,7 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); backdrop-filter: blur(6px); z-index: 70; display: grid; place-items: center; padding: 20px; }
 .modal { width: min(580px, 100%); background: #18181b; border: 1px solid var(--line2); border-radius: 20px; padding: 22px; display: grid; gap: 16px; box-shadow: 0 30px 80px rgba(0,0,0,.6); max-height: 100%; overflow: auto; }
 .modal h3 { margin: 0; font: 700 18px var(--ui); display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.modal .field { padding: 0; border-bottom: 0; }
 .modal pre { margin: 0; font: 400 12px/1.5 var(--mono); background: var(--panel2); border-radius: 10px; padding: 12px; max-height: 48vh; overflow: auto; white-space: pre-wrap; }
 .fmts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .fmt { border-radius: 12px; background: var(--panel2); padding: 12px 8px; display: grid; justify-items: center; gap: 8px; border: 1px solid transparent; font-size: 12px; color: var(--text2); }
@@ -680,6 +690,7 @@ const S = {
   format: 'wide', mode: 'sketch', peaks: null, take: null, voiceAt: 0, preview: null,
   sel: null, tab: 'script', lookFilter: 'All', search: '', undo: [], state: null, specs: [], videos: [],
   watch: true, loop: false, soundOn: true, safe: false, jobs: {}, pick: null,
+  problems: [], draftTarget: null, draftAt: 0,
 };
 let D = null; // what the plan works out to: taps, focus, lifts, typing, camera
 const L = () => (S.plan && S.plan.length) || 1;
@@ -777,6 +788,7 @@ async function init() {
     afterLoad();
     seek(Q.has('t') ? +Q.get('t') : 14.6);
     if (Q.has('sel')) { const [ty, ix] = Q.get('sel').split(':'); select(ty, +ix || 0); }
+    openFromUrl();
     return;
   }
   const [brand, specs, state, cat] = await Promise.all([
@@ -789,8 +801,16 @@ async function init() {
   try { want = want || localStorage.getItem('blaqreel-editor-reel'); } catch (e) {}
   const pick = narrated.find((x) => x.name === want) || narrated.find((x) => S.state && x.name === S.state.reel) || narrated[0];
   pollState();
-  if (!pick) { showEmpty(); return; }
+  if (!pick) { showEmpty(); openFromUrl(); return; }
   await loadReel(pick.name);
+  openFromUrl();
+}
+// ?tab=<screens|script|…> opens a library tab; ?draft=1 opens the script drafter, ?draft=run also asks it for a draft (try it with ?fixture=1).
+function openFromUrl() {
+  if (Q.has('tab')) setTab(Q.get('tab'));
+  if (!Q.has('draft')) return;
+  draftDialog();
+  if (Q.get('draft') === 'run') { $('#dBrief').value = 'Show saying a purchase to housemates.'; $('#dGo').click(); }
 }
 function applyBrand() {
   const b = S.brand || {}, root = document.documentElement.style;
@@ -800,7 +820,7 @@ function applyBrand() {
 }
 async function loadReel(name) {
   stop();
-  S.reel = name; S.sel = null; S.undo = []; S.peaks = null; S.take = null;
+  S.reel = name; S.sel = null; S.undo = []; S.peaks = null; S.take = null; S.problems = []; S.draftTarget = null;
   try { localStorage.setItem('blaqreel-editor-reel', name); } catch (e) {}
   history.replaceState(null, '', '?reel=' + encodeURIComponent(name));
   const r = await getJson('/api/spec?name=' + encodeURIComponent(name));
@@ -872,6 +892,7 @@ function edit(fn, opts = {}) {
 }
 function undo() {
   const prev = S.undo.pop(); if (!prev) { toast('Nothing to undo'); return; }
+  if (S.draftTarget && S.undo.length < S.draftAt) S.draftTarget = null; // back before the draft: its length no longer applies
   S.spec = JSON.parse(prev); drawInspector(); scheduleSave(); toast('Undone');
 }
 function scheduleSave() {
@@ -893,6 +914,7 @@ async function save() {
   drawTimeline(); drawLib(); renderAt(t); drawPreviewState();
   if (S.sel) { S.sel = fixSel(S.sel); drawInspector(); }
   setStatus('Saved');
+  if (S.problems.length) recheck();
   // Watching the render: render it again.
   if (S.watch && S.mode === 'render') renderPreview(true);
 }
@@ -1213,7 +1235,7 @@ function drawTimeline() {
   $$('#lanes .clip.look .lk').forEach((el) => el.classList.add('play'));
   markSel(); renderAt(now());
   $('#tlMsg').hidden = !S.rough;
-  if (S.rough) { $('#tlMsg').innerHTML = `<b>Rough timeline:</b> no narration plan yet (501). Lines use estimated times; actions and looks come with the plan.`; $('#tlMsg').title = S.planNote; }
+  if (S.rough) { $('#tlMsg').innerHTML = FIX ? `<b>Rough timeline:</b> the draft’s lines at the estimated pace. The studio works out the actions and looks.` : `<b>Rough timeline:</b> no narration plan yet (501). Lines use estimated times; actions and looks come with the plan.`; $('#tlMsg').title = S.planNote; }
 }
 $('#zoomR').addEventListener('input', (e) => { PX = +e.target.value; drawTimeline(); });
 const lanesWrap = $('#lanesWrap');
@@ -1494,7 +1516,7 @@ function reelInspector(b) {
   const s = S.spec, v = s.voice || {}, tk = S.take, tm = (S.plan && S.plan.timing) || {};
   hdr('var(--accent)', 'Reel', S.reel);
   const prov = v.provider || (v.audio ? 'file' : 'kokoro'), P = PROVIDERS.find((x) => x.p === prov) || PROVIDERS[0];
-  b.innerHTML = `<div class="field"><div class="lab">Arc</div>${sel1('arcS', ARCS, s.arc || 'walkthrough', 'Arc')}</div>
+  b.innerHTML = `${drNotes(null)}<div class="field"><div class="lab">Arc</div>${sel1('arcS', ARCS, s.arc || 'walkthrough', 'Arc')}</div>
     <div class="field"><div class="lab">Timing <span>${esc(tm.source || '')}</span></div>${optsRow('timingO', TIMINGS, s.timing || 'voice')}</div>
     <div class="two"><div class="field"><div class="lab">Length</div><div class="inp mono">${L().toFixed(1)} s</div></div><div class="field"><div class="lab">Lines</div><div class="inp mono">${(s.lines || []).length}</div></div></div>
     <div class="field"><div class="lab">Voice</div>${sel1('provS', PROVIDERS.map((x) => [x.p, x.n + (x.warn ? ' · drafts only' : '')]), prov, 'Voice provider')}
@@ -1541,6 +1563,7 @@ function lineInspector(b, i) {
   hdr('var(--c-voice)', `Line ${i + 1}`, `${tc(ln.s)}–${tc(ln.e)} · ${(ln.e - ln.s).toFixed(1)} s`);
   const anchors = anchorsOf(sl.say), acts = S.plan.actions || [];
   b.innerHTML = `<div class="field"><label for="sayT">What it says</label><textarea class="textarea" id="sayT" spellcheck="true">${esc(sl.say)}</textarea><div class="marked">${marked(sl.say)}</div><span class="note">Words in [brackets] are anchors: actions fire on them, ${Math.round(80)} ms before the word.</span></div>
+    ${drNotes(i)}
     <div class="field"><div class="lab">Anchors <span>${anchors.length}</span></div>${anchors.length ? anchors.map((a) => {
       const mine = acts.map((x, k) => [x, k]).filter(([x]) => x.line === i && x.anchor === a);
       return `<div class="anc-row"><b title="${esc(a)}">${esc(a)}</b><span class="acts">${mine.map(([x, k]) => `<button class="pill" data-act="${k}">${esc(x.kind === 'go' ? 'go ' + x.screen : x.kind)}</button>`).join('')}<select class="addAct" data-anchor="${esc(a)}" aria-label="Add an action on ${esc(a)}"><option value="">＋</option>${Object.entries(KINDS).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></span></div>`;
@@ -1701,7 +1724,7 @@ function drawLib() {
       `<button class="lib-cta" id="addScreenB">${ICON.plus}Add from the app</button><p class="note" style="margin-top:10px">Drawn from the live widgets by the app's kit. Click one in the reel to jump to it; with a line selected, click another to put that line on it.</p>`;
   } else if (k === 'script') {
     const sl = (S.spec && S.spec.lines) || [];
-    B.innerHTML = sl.map((ln, i) => { const p = lines()[i]; return `<button class="script-line${S.sel && (S.sel.type === 'voice' || S.sel.type === 'words') && S.sel.i === i ? ' on' : ''}" data-i="${i}"><div class="meta"><span>${String(i + 1).padStart(2, '0')} · ${esc(ln.screen)}${ln.chapter ? ' · ' + esc(ln.chapter) : ''}</span><span>${p ? tc(p.s) : ''}</span></div>${marked(ln.say)}</button>`; }).join('') +
+    B.innerHTML = (S.problems.length ? `<div class="drafted"><span><b>${S.problems.length} to put right</b> from the drafter. Each sits on its line and clears when you fix it.</span>${probs(null).map((x) => `<span>${esc(x.message)}</span>`).join('')}</div>` : '') + sl.map((ln, i) => { const p = lines()[i], ps = probs(i); return `<button class="script-line${S.sel && (S.sel.type === 'voice' || S.sel.type === 'words') && S.sel.i === i ? ' on' : ''}${ps.length ? ' flag' : ''}" data-i="${i}"><div class="meta"><span>${String(i + 1).padStart(2, '0')} · ${esc(ln.screen)}${ln.chapter ? ' · ' + esc(ln.chapter) : ''}</span><span>${p ? tc(p.s) : ''}</span></div>${marked(ln.say)}${ps.map((x) => `<span class="why">${esc(x.message)}</span>`).join('')}</button>`; }).join('') +
       `<button class="lib-cta" id="addLineL">${ICON.plus}Add a line</button><button class="lib-cta" id="scriptL">${small(ICON.script)}Write the voice script</button>`;
   } else if (k === 'looks') {
     const list = LOOKS.filter((l) => (S.lookFilter === 'All' || (S.lookFilter === 'Today' && l.have) || (S.lookFilter === 'New' && !l.have) || (S.lookFilter === 'Dark' && DARK.includes(l.k)) || (S.lookFilter === 'Light' && !DARK.includes(l.k))) && (!sq || `${l.n} ${l.d}`.toLowerCase().includes(sq)));
@@ -1735,7 +1758,7 @@ function drawLib() {
       <div class="sec-t">Hand</div><p class="note">${s.hand ? esc(JSON.stringify(s.hand)) : 'A fingertip draws the taps.'}</p>
       <a class="lib-cta" href="/classic#build-${encodeURIComponent(S.reel || '')}" style="text-decoration:none">${ICON.plus}Add media in the classic studio</a>`;
   } else if (k === 'ai') {
-    B.innerHTML = [['intro', 'Write the intro', 'Up to three hook lines before the voice'], ['find', 'Find a screen in the app', 'Describe it; Claude looks and adds it to the inventory'], ['scan', 'Read the app again', 'List every screen, sheet and dialog'], ['draft', 'Draft the script', 'Lines and anchors from the brief (with the narration drafter)']].map(([kk, n, d]) => `<button class="row-item" data-ai="${kk}" ${kk === 'draft' ? 'disabled' : ''}><span class="ic">${ICON.ai}</span><span><b>${n}</b><small>${d}</small></span><span></span></button>`).join('') + `<p class="note" style="margin-top:6px">Runs on your own Claude Code in the app’s folder; each step shows live in the Claude Code panel.</p>`;
+    B.innerHTML = [['intro', 'Write the intro', 'Up to three hook lines before the voice'], ['find', 'Find a screen in the app', 'Describe it; Claude looks and adds it to the inventory'], ['scan', 'Read the app again', 'List every screen, sheet and dialog'], ['draft', 'Draft the script', 'Lines, screens and actions from a brief']].map(([kk, n, d]) => `<button class="row-item" data-ai="${kk}"><span class="ic">${ICON.ai}</span><span><b>${n}</b><small>${d}</small></span><span></span></button>`).join('') + `<p class="note" style="margin-top:6px">Runs on your own Claude Code in the app’s folder; each step shows live in the Claude Code panel.</p>`;
   }
   const si = $('#libSearch'); if (si) si.addEventListener('input', () => { S.search = si.value; const pos = si.selectionStart; drawLib(); const n = $('#libSearch'); n.focus(); n.setSelectionRange(pos, pos); });
   renderAt(now());
@@ -1803,6 +1826,7 @@ async function addScreens() {
 
 /* ---------- AI ---------- */
 async function aiAction(kind) {
+  if (kind === 'draft') { draftDialog(); return; }
   if (FIX) { toast('Fixture: Claude Code runs in the studio'); return; }
   if (kind === 'find' || kind === 'scan') { addScreens(); return; }
   if (kind === 'intro') {
@@ -1836,6 +1860,124 @@ function drawClaude() {
   const code = claudeEl.querySelector('code'); if (code) code.onclick = () => navigator.clipboard.writeText(a.resume).then(() => toast('Copied'));
 }
 $('#claudeBtn').addEventListener('click', () => { claudeWanted = !claudeWanted; drawClaude(); });
+
+/* ---------- The script drafter ---------- */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const DRAFT_ARCS = [['walkthrough', 'Walkthrough'], ['explainer', 'Explainer']];
+const probs = (line) => S.problems.filter((p) => p.line === line);
+// The drafter's notes on a line (null: on the whole script). The box is always there, so a check can fill it in.
+function drNotes(line) {
+  const ps = probs(line);
+  return `<div class="field" id="drNotes" data-line="${line == null ? '' : line}"${ps.length ? '' : ' hidden'}><div class="lab">The drafter’s notes <span>${ps.length}</span></div>${ps.map((p) => `<p class="note warn">${esc(p.message)}</p>`).join('')}</div>`;
+}
+// After a save the notes are worked out again, so they clear as the script is put right.
+async function recheck() {
+  if (FIX || !S.reel) return;
+  const reel = S.reel;
+  const r = await getJson('/api/n/check', { method: 'POST', body: JSON.stringify({ reel, ...(S.draftTarget || {}) }) });
+  if (reel !== S.reel || !r.ok || !r.body || !r.body.problems) return;
+  S.problems = r.body.problems;
+  if (S.tab === 'script') drawLib();
+  const box = $('#drNotes'); if (box) box.outerHTML = drNotes(box.dataset.line === '' ? null : +box.dataset.line);
+}
+// The estimated pace of a spec, as narration's estimateTiming works it out, to draw a draft in the fixture.
+function estimateWords(spec, wpm = 150) {
+  const cps = wpm * 6.8 / 60, words = []; let t = .4;
+  (spec.lines || []).forEach((l, i) => {
+    String(l.say || '').replace(/[[\]]/g, '').split(/\s+/).filter(Boolean).forEach((w, k) => {
+      const d = (w.length + 1) / cps; words.push({ w, l: i, i: k, s: t, e: t + d }); t += d;
+      const c = w[w.length - 1]; if (',:;'.includes(c)) t += .25; if ('.?!'.includes(c)) t += .45;
+    });
+    t += l.hold || 0;
+  });
+  return { source: 'estimate', length: t + .6, words };
+}
+let drafting = false;
+function draftDialog() {
+  if (drafting) { toast('A script is already being drafted'); return; }
+  const sp = S.spec, v = (sp && sp.voice) || {}, pace = v.pace || 150, fresh = !sp;
+  const taken = S.specs.map((x) => x.name); let n = 1; while (taken.includes('draft-' + n)) n++;
+  let arc = sp && DRAFT_ARCS.some((a) => a[0] === sp.arc) ? sp.arc : 'walkthrough';
+  const bg = modal(`<h3>Draft the script<button aria-label="Close" data-x style="color:var(--text3)">✕</button></h3>
+    <span class="note">Claude Code writes the lines, the screen each one plays on and the actions on their words, from your brief. ${fresh ? 'It makes a new reel.' : 'It replaces this reel’s script; ⌘Z brings the old one back.'}</span>
+    <div class="field"><label for="dBrief">The brief</label><textarea class="textarea" id="dBrief" placeholder="What the reel shows, who it is for, and the one thing to remember."></textarea></div>
+    ${fresh ? textF('dName', 'Reel name', 'draft-' + n) : ''}
+    <div class="field"><div class="lab">Arc</div>${optsRow('dArc', DRAFT_ARCS, arc)}</div>
+    ${rangeF('dLen', 'Length', 30, ' s', 10, 90, 5)}
+    <span class="note" id="dWords"></span>
+    ${textF('dTone', 'Tone', v.tone, 'warm, plain, unhurried, like showing a friend')}
+    ${!fresh && (sp.lines || []).length > 1 ? '<label class="chk"><input type="checkbox" id="dRevise">Start from the current script and revise it</label>' : ''}
+    <div id="dRun" hidden><div class="lab note" id="dStatus"></div><div class="pbar" style="margin:8px 0"><i style="width:100%;animation:pulse 1.2s ease-in-out infinite"></i></div><ol class="dlog" id="dLog"></ol></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn2" data-x id="dCancel">Cancel</button><button class="btn2 pri" id="dGo">Draft the script</button></div>`);
+  const words = () => { const sec = +$('#dLen', bg).value, w = sec * pace / 60; $('#dWords', bg).textContent = `About ${Math.round(w)} words at ${pace} a minute (${Math.ceil(w * .9)} to ${Math.floor(w * 1.1)}), in ${Math.max(3, Math.round(sec / 12))} to ${Math.max(7, Math.round(sec / 6))} lines.`; };
+  words(); rangeLive('dLen', () => {}); $('#dLen', bg).addEventListener('input', words);
+  $('#dArc', bg).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; arc = b.dataset.v; $$('#dArc button', bg).forEach((x) => x.classList.toggle('on', x === b)); });
+  $('#dBrief', bg).focus();
+  const go = $('#dGo', bg), locks = () => $$('input, textarea, #dArc button', bg);
+  go.onclick = async () => {
+    const brief = $('#dBrief', bg).value.trim();
+    if (!brief) { toast('Say what the reel shows'); $('#dBrief', bg).focus(); return; }
+    const name = fresh ? $('#dName', bg).value.trim() : S.reel;
+    if (fresh && !/^[a-z0-9][a-z0-9_-]{0,60}$/.test(name)) { toast('A reel name is lowercase letters, digits, - and _'); return; }
+    const rev = $('#dRevise', bg);
+    const ask = { reel: name, brief, arc, seconds: +$('#dLen', bg).value, pace, tone: $('#dTone', bg).value.trim(), format: S.format, revise: !!(rev && rev.checked) };
+    drafting = true; go.disabled = true; go.textContent = 'Drafting…'; $('#dCancel', bg).textContent = 'Hide';
+    locks().forEach((x) => { x.disabled = true; }); $('#dRun', bg).hidden = false; $('#dStatus', bg).classList.remove('bad');
+    try {
+      const res = await runDraft(ask, bg);
+      await applyDraft(res, name);
+      if (bg.isConnected) bg.remove();
+    } catch (e) {
+      if (bg.isConnected) { $('#dStatus', bg).textContent = e.message; $('#dStatus', bg).classList.add('bad'); locks().forEach((x) => { x.disabled = false; }); go.disabled = false; go.textContent = 'Try again'; $('#dCancel', bg).textContent = 'Close'; }
+      else toast('The draft did not work: ' + e.message);
+    } finally { drafting = false; }
+  };
+}
+// Asks the studio for a draft and waits for the job; the dialog shows what Claude Code is doing.
+async function runDraft(ask, bg) {
+  const show = (status, log) => { if (!bg.isConnected) return; $('#dStatus', bg).textContent = status; $('#dLog', bg).innerHTML = (log || []).slice(-8).map((x) => `<li>${esc(x)}</li>`).join(''); };
+  show('Asking Claude Code…');
+  if (FIX) {
+    await sleep(900);
+    show('Fixture: a canned draft stands in for Claude Code', ['Drafting from 4 screens', '1 problem in the first draft; sending it back', 'The second draft keeps 1 problem for you']);
+    await sleep(800);
+    return clone(FIXTURE.draft);
+  }
+  const r = await getJson('/api/n/draft', { method: 'POST', body: JSON.stringify(ask) });
+  if (!r.ok || !r.body || !r.body.id) throw new Error((r.body && r.body.error) || 'The studio could not start the draft');
+  openClaude();
+  for (;;) {
+    await sleep(1000);
+    const j = await getJson('/api/n/job?id=' + encodeURIComponent(r.body.id));
+    if (!j.ok || !j.body) throw new Error('The studio lost the draft');
+    const a = S.state && S.state.agent, step = a && !a.done && (a.steps || []).slice(-1)[0];
+    show(step && step.kind === 'read' ? step.text : 'Claude Code is writing the script…', j.body.log);
+    if (j.body.state === 'done') return j.body.result;
+    if (j.body.state === 'failed') throw new Error(j.body.error || 'The draft failed');
+  }
+}
+// Puts a draft in the reel as one change that ⌘Z undoes (a new reel is saved as it is).
+async function applyDraft(res, name) {
+  const spec = clone(res.spec), n = (spec.lines || []).length;
+  S.problems = [];
+  if (!S.spec) {
+    const r = await fetch('/api/spec?name=' + encodeURIComponent(name), { method: 'PUT', body: JSON.stringify(spec) });
+    if (!r.ok) throw new Error('Could not save the draft: ' + (await r.text()));
+    S.specs = (await getJson('/api/specs')).body || [];
+    await loadReel(name);
+  } else {
+    edit((s) => { Object.keys(s).forEach((k) => delete s[k]); Object.assign(s, spec); });
+    S.draftAt = S.undo.length; S.sel = null;
+    clearTimeout(saveTimer);
+    if (FIX) { S.rough = true; setPlan(roughPlan(S.spec, estimateWords(S.spec))); } else await save();
+    afterLoad(); seek(0);
+  }
+  S.problems = res.problems || [];
+  S.draftTarget = res.target ? { seconds: res.target.seconds, pace: res.target.pace } : null;
+  setTab('script'); drawInspector();
+  const left = S.problems.length;
+  toast(`Drafted ${n} lines, ${res.words} words, about ${Math.round(res.seconds)} s${left ? ` · ${left} to put right, shown on their lines` : ''}${S.undo.length ? ' (⌘Z undoes)' : ''}`);
+}
 
 /* ---------- The studio's state: jobs, renders, Claude ---------- */
 function setStatus(text, busy, bad) { $('#statusText').textContent = text; $('#statusDot').className = 'dot' + (busy ? ' busy' : bad ? ' bad' : ''); }
@@ -1977,3 +2119,10 @@ const editorFixturePlan =
 /// `docs/narration-spec.example.json`.
 const editorFixtureSpec =
     r'''{"arc":"walkthrough","format":"wide","look":"clean","timing":"voice","voice":{"provider":"kokoro","voice":"af_heart","pace":150,"tone":"warm, unhurried, like showing a friend"},"lines":[{"screen":"home","say":"Paid for the groceries again? Don't type it in.","hold":0.3,"chapter":"Say it","look":"kinetic"},{"screen":"home","say":"Tap the [mic],","do":{"mic":{"tap":[0.645,0.954],"go":"say"}},"look":"clean"},{"screen":"say","say":"and just say it: [I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet.]","hold":0.4,"do":{"I spent seven hundred and sixty rand at Checkers yesterday, from our shared wallet.":{"type":{"text":"I spent R760 at Checkers yesterday, from our shared wallet","into":[0.044,0.093,0.913,0.104]}}}},{"screen":"say","say":"Khumio [writes it down]: the [amount], the [shop], the [wallet].","hold":0.3,"chapter":"Check it","do":{"writes it down":{"tap":[0.807,0.94],"go":"draft"},"amount":{"focus":[0.045,0.267,0.91,0.054]},"shop":{"focus":[0.045,0.321,0.91,0.055]},"wallet":{"focus":[0.045,0.433,0.91,0.054]}}},{"screen":"draft","say":"Nothing is saved until you check it and tap [save].","hold":0.3,"do":{"save":{"tap":[0.59,0.955],"go":"wallet"}}},{"screen":"wallet","say":"Now it's in your [shared wallet], for everyone in it to see.","hold":0.5,"chapter":"Share it","do":{"shared wallet":{"lift":[0.045,0.787,0.91,0.063]}},"look":"glass"},{"screen":"end","say":"Khumio. [Spend, say it, done.]","do":{"Spend, say it, done.":{"go":"end"}}}],"end":{"logo":"wordmark","line":"Spend, say it, done.","look":"violet"}}''';
+
+/// What `POST /api/n/draft` answers, canned: the fixture's "Draft the script"
+/// gives this after a pause, so the dialog and a draft with a problem on its
+/// line can be tried with no Claude Code. A test keeps its problems the ones
+/// the drafter's rules find.
+const editorFixtureDraft =
+    r'''{"spec":{"arc":"walkthrough","format":"wide","look":"clean","timing":"voice","voice":{"provider":"kokoro","voice":"af_heart","pace":150,"tone":"warm, plain, unhurried, like showing a friend","names":["Khumio"]},"lines":[{"screen":"home","say":"Splitting the shopping with housemates? Don't type it in.","hold":0.3,"chapter":"Say it"},{"screen":"home","say":"Tap the [mic] and say what you spent.","do":{"mic":{"tap":[0.645,0.954],"go":"say"}}},{"screen":"say","say":"[Corner shop, one hundred and twenty rand, from our shared wallet.]","hold":0.4,"do":{"Corner shop, one hundred and twenty rand, from our shared wallet.":{"type":{"text":"Corner shop one hundred and twenty rand, from our shared wallet","into":[0.044,0.093,0.913,0.104]}}}},{"screen":"say","say":"Khumio [writes it down] as a record you can check, with the [amount], the [shop] and the [wallet].","chapter":"Check it","do":{"writes it down":{"tap":[0.807,0.94],"go":"draft"},"amount":{"focus":[0.045,0.267,0.91,0.054]},"shop":{"focus":[0.045,0.321,0.91,0.055]},"wallet":{"focus":[0.045,0.433,0.91,0.054]}}},{"screen":"draft","say":"Nothing is saved until you tap [save]. Take your time.","hold":0.3,"do":{"save":{"tap":[0.59,0.955],"go":"wallet"}}},{"screen":"wallet","say":"Now it's in your [shared wallet], and everyone in it can see.","chapter":"Share it","do":{"shared wallet":{"lift":[0.045,0.787,0.91,0.063]}}},{"screen":"end","say":"Khumio. [Spend, say it, done.]","do":{"Spend, say it, done.":{"go":"end"}}}],"end":{"logo":"wordmark","line":"Spend, say it, done."}},"problems":[{"line":2,"rule":"typed","message":"type on \"Corner shop, one hundred and twenty r…\" spells a number out. Type it as the app writes it (\"R842\"); only the voice says it in words."}],"retried":false,"note":"A canned draft: the studio writes a real one with Claude Code.","words":73,"seconds":31.4,"target":{"seconds":30,"pace":150,"words":75,"minWords":68,"maxWords":82}}''';

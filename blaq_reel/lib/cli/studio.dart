@@ -10,10 +10,16 @@ import 'ai.dart';
 import 'claude_run.dart';
 import 'editor_page.dart';
 import 'files.dart';
+import 'narration_check.dart';
+import 'narration_draft.dart';
+import 'narration_inventory.dart';
 import 'project.dart';
 import 'studio_page.dart';
 import 'voice/voice.dart';
 import 'worker.dart';
+
+/// What a job does, for saying that it is not built yet.
+const _jobVerb = {'voice': 'Voicing', 'align': 'Aligning', 'draft': 'Drafting'};
 
 /// The formats a rendered file's name can end in.
 const _formats = ['vertical', 'wide', 'square', 'portrait'];
@@ -75,6 +81,16 @@ class Studio {
   })
   aligner;
 
+  /// Drafts a narrated script for `POST /api/n/draft`: [draftNarration], or
+  /// a stand-in in tests.
+  final Future<NarrationDraft> Function(
+    Project project,
+    NarrationBrief brief, {
+    void Function(ClaudeRun run)? onUpdate,
+    void Function(String message)? log,
+  })
+  scripter;
+
   HttpServer? _server;
 
   /// The reel being worked on.
@@ -121,6 +137,7 @@ class Studio {
     this.planner = narrationPlan,
     this.voicer = voiceReel,
     this.aligner = alignReel,
+    this.scripter = draftNarration,
   });
 
   String get _dir => '${project.out}/studio';
@@ -1302,6 +1319,54 @@ class Studio {
         } else {
           _sendJson(req, {'ok': true, 'id': job.id, 'state': job.state});
         }
+      case 'draft' when req.method == 'POST':
+        final body = await _body(req);
+        final reel = _safe('${body['reel'] ?? q['reel']}');
+        if (_jobs.values.any(
+          (j) => j.kind == 'draft' && !j.finished.isCompleted,
+        )) {
+          _error(req, HttpStatus.conflict, 'Claude is already drafting.');
+          return;
+        }
+        // A reel that is there carries its voice, look and end card into
+        // the draft; a new one starts from the defaults.
+        Map<String, Object?>? start;
+        if (File('$_specs/$reel.json').existsSync()) {
+          final n = _narrated(req, reel);
+          if (n == null) return;
+          start = n.spec;
+        }
+        final brief = NarrationBrief.fromJson(body, start: start);
+        final job = _startJob('draft', reel, (log) async {
+          final draft = await scripter(
+            project,
+            brief,
+            onUpdate: (run) => _agent = run,
+            log: log,
+          );
+          return draft.toJson();
+        }, queued: false);
+        _sendJson(req, {'ok': true, 'id': job.id, 'state': job.state});
+      case 'check' when req.method == 'POST':
+        final body = await _body(req);
+        final reel = _safe('${body['reel'] ?? q['reel']}');
+        final n = _narrated(req, reel);
+        if (n == null) return;
+        final seconds = (body['seconds'] as num?)?.toDouble();
+        final problems = checkNarration(
+          n.spec,
+          NarrationInventory.read(project),
+          target: seconds == null
+              ? null
+              : LengthTarget(
+                  seconds,
+                  (body['pace'] as num?)?.toDouble() ?? n.script.pace,
+                ),
+        );
+        _sendJson(req, {
+          'ok': true,
+          'problems': [for (final p in problems) p.toJson()],
+        });
       case 'job' when req.method == 'GET':
         final job = _jobs[q['id']];
         if (job == null) {
@@ -1393,12 +1458,14 @@ class Studio {
     'total': t.words.length,
   };
 
-  /// Starts [work] as a job, after any voicing or aligning before it.
+  /// Starts [work] as a job, after any voicing or aligning before it; a job
+  /// that is not [queued] (a draft, which touches no file) starts at once.
   NarrationJob _startJob(
     String kind,
     String reel,
     Future<Map<String, Object?>> Function(void Function(String) log) work, {
     int? line,
+    bool queued = true,
   }) {
     final job = NarrationJob(
       'j${++_jobCount}-${DateTime.now().millisecondsSinceEpoch}',
@@ -1409,20 +1476,18 @@ class Studio {
     _jobs[job.id] = job;
     // Old finished jobs go; the last fifty are kept.
     if (_jobs.length > 50) _jobs.remove(_jobs.keys.first);
-    final run = _voiceQueue.then((_) async {
+    Future<void> go() async {
       job.state = 'running';
       job.startedAt = DateTime.now();
       try {
         job.result = await work(job.add);
         job.state = 'done';
-        _version++;
+        if (kind != 'draft') _version++;
       } on UnimplementedError catch (e) {
         job
           ..state = 'failed'
           ..unimplemented = true
-          ..error =
-              '${kind == 'voice' ? 'Voicing' : 'Aligning'} is not built yet: '
-              '${e.message ?? e}';
+          ..error = '${_jobVerb[kind]} is not built yet: ${e.message ?? e}';
       } on Object catch (e) {
         job
           ..state = 'failed'
@@ -1431,8 +1496,13 @@ class Studio {
         job.endedAt = DateTime.now();
         if (!job.finished.isCompleted) job.finished.complete();
       }
-    });
-    _voiceQueue = run.catchError((Object _) {});
+    }
+
+    if (queued) {
+      _voiceQueue = _voiceQueue.then((_) => go()).catchError((Object _) {});
+    } else {
+      unawaited(go());
+    }
     return job;
   }
 
@@ -1547,13 +1617,13 @@ void mergeInventory(
   );
 }
 
-/// A job the editor started: voicing a reel or a line, or aligning a
-/// recording. `GET /api/n/job?id=` reports it.
+/// A job the editor started: voicing a reel or a line, aligning a
+/// recording, or drafting a script. `GET /api/n/job?id=` reports it.
 class NarrationJob {
   /// Its id.
   final String id;
 
-  /// `voice` or `align`.
+  /// `voice`, `align` or `draft`.
   final String kind;
 
   /// The reel it works on.
