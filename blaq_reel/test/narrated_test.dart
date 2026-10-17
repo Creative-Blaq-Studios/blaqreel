@@ -448,6 +448,31 @@ void main() {
       await r.close();
     });
 
+    test('draws each line in its reveal, a swap in a readable accent', () {
+      // Given the parts spec, typed by default, its second line swapped
+      final spec = partsSpec()..['reveal'] = 'type';
+      final lines = (spec['lines']! as List).cast<Map<String, Object?>>();
+      spec['lines'] = [
+        lines[0],
+        {...lines[1], 'reveal': 'swap'},
+      ];
+      // When it is built
+      final reel = _build(spec, Format.wide);
+      final spoken = [
+        for (final w in reel.scenes.first.words)
+          if (w.reveal == Reveal.spoken) w,
+      ];
+      // Then each line arrives its own way
+      expect(spoken.map((w) => w.spokenReveal), [
+        SpokenReveal.type,
+        SpokenReveal.swap,
+      ]);
+      // And the swapped anchors turn to the accent, darkened to read
+      final accent = Brand.from(narratedConfig).accent;
+      expect(spoken.last.accent, isNot(accent));
+      expect(spoken.first.accent, _ink);
+    });
+
     test('reads its times from app_reels/voice/<reel>/timing.json', () {
       final dir = Directory.systemTemp.createTempSync('blaq_reel_timing');
       addTearDown(() => dir.deleteSync(recursive: true));

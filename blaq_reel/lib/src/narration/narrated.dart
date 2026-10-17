@@ -641,10 +641,18 @@ class NarratedReel {
           fontVariations: const [FontVariation('wght', 700)],
           height: 1.13,
         );
+    // An accent drawn as text (a swap) must read on what it sits on.
+    final swapInk = readableOn(
+      look.accent,
+      layout.plate
+          ? Color.alphaBlend(look.plate, look.ground.top)
+          : look.ground.top,
+    );
     for (var l = 0; l < lines.length; l++) {
       final line = lines[l];
       final ws = (line['words']! as List).cast<Map<String, Object?>>();
       if (ws.isEmpty) continue;
+      final reveal = SpokenReveal.of(line['reveal'] as String?);
       // On screen for the plan's window, leaving in the last 0.15 s of it.
       final show = (line['show']! as Map).cast<String, Object?>();
       final at = n(show['s']);
@@ -658,8 +666,9 @@ class NarratedReel {
           until: until == null ? null : local(until),
           reveal: Reveal.spoken,
           times: [for (final w in ws) local(n(w['s']))],
+          spokenReveal: reveal,
           style: lineStyle,
-          accent: look.ink,
+          accent: reveal == SpokenReveal.swap ? swapInk : look.ink,
           marker: true,
           markerColor: look.accent,
           align: layout.lineAlign,

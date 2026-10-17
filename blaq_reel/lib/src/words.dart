@@ -3,7 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/animation.dart';
 import 'package:flutter/rendering.dart';
 
+import 'moves/spoken.dart';
 import 'time.dart';
+
+export 'moves/spoken.dart' show SpokenReveal, readableOn;
 
 /// How [Words] arrive.
 enum Reveal {
@@ -105,6 +108,10 @@ class Words {
   /// badge (`{STEP 01} Say it`).
   final bool markerBox;
 
+  /// For [Reveal.spoken]: how each word shows as it is said: lit from
+  /// faint, typed, risen from behind its line, or turned to the accent.
+  final SpokenReveal spokenReveal;
+
   /// Words.
   const Words(
     this.text, {
@@ -130,6 +137,7 @@ class Words {
     this.times,
     this.unspoken = 0.2,
     this.markerBox = false,
+    this.spokenReveal = SpokenReveal.light,
   }) : assert(reveal != Reveal.spoken || times != null);
 
   /// These words sized for a line of [maxWidth]: with [fit], shrunk to
@@ -174,6 +182,7 @@ class Words {
       times: times,
       unspoken: unspoken,
       markerBox: markerBox,
+      spokenReveal: spokenReveal,
     );
   }
 
@@ -363,6 +372,10 @@ class WordsPainter extends CustomPainter {
         progress(t, words.at, words.at + 150.ms) *
         (until == null ? 1 : 1 - progress(t, until, until + 150.ms));
     if (shown <= 0) return;
+    if (words.spokenReveal != SpokenReveal.light) {
+      paintSpokenReveal(canvas, words, t, maxWidth, shown, words.spokenReveal);
+      return;
+    }
     final plain = words.plain;
     final whole = layout(words, maxWidth);
     final accents = words.accents;
