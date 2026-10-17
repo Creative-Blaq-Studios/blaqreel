@@ -409,9 +409,12 @@ DiagramRoom diagramRoom({
         : words.map((a) => a.right).reduce(math.max);
     final need = wordsEnd + gap * 2 - phone.center.dx + half;
     tries.add((scale, Offset(math.min(0, math.max(-0.075 * w, need)), 0)));
-    // ...or, for a phone a look has set on the right, out to the edge.
+    // ...or, for a phone a look has set further right than the layout's
+    // (its centre past 70% of the frame), out to the edge.
     final toEdge = frame.right - gap - (phone.center.dx + half);
-    if (toEdge > 0) tries.add((scale, Offset(toEdge, 0)));
+    if (phone.center.dx > w * 0.7 && toEdge > 0) {
+      tries.add((scale, Offset(toEdge, 0)));
+    }
   } else {
     const scale = 0.78;
     tries.add((

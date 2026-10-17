@@ -130,9 +130,10 @@ not empty, or a screen that fills the frame), never its id.
 ### With looks that place the phone themselves
 
 - **`LookDevice.at`** (steps, data, …): the room starts from where the look
-  puts the phone. In wide frames the phone may move toward either side:
-  left as far as the words allow, or out to the frame's edge when the look
-  already sets it on the right; whichever leaves the larger place wins.
+  puts the phone. In wide frames it moves left as far as the words allow;
+  a phone a look sets further right than the layout's (its centre past 70%
+  of the frame) may instead go out to the frame's edge, whichever leaves
+  the larger place.
 - **`fill`/`bare`** (bleed): the screen stays; the diagram goes on a panel
   clear of the words.
 - **Journeys** (tunnel, macro): the room scales and shifts the camera, so
