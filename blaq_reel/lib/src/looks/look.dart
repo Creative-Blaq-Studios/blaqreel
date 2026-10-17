@@ -295,6 +295,39 @@ class LookCamera {
   });
 }
 
+/// A grid of phones around the reel's own, showing the reel's screens: the
+/// camera starts pulled back on it when the look comes in, and pulls back
+/// to it again as each chapter starts, then closes in on the phone.
+class LookGrid {
+  /// Phones across and down, the reel's own in the middle (odd numbers
+  /// keep it there).
+  final int columns, rows;
+
+  /// The space between phones, as a part of a phone's width.
+  final double gap;
+
+  /// How far the camera pulls back: its zoom against the frame's.
+  final double zoom;
+
+  /// How long it holds pulled back, and how long each way takes, in
+  /// seconds.
+  final double hold, travel;
+
+  /// How dark the other phones' screens are, 0 to 1.
+  final double dim;
+
+  /// A grid.
+  const LookGrid({
+    this.columns = 5,
+    this.rows = 3,
+    this.gap = 0.16,
+    this.zoom = 0.4,
+    this.hold = 0.5,
+    this.travel = 0.9,
+    this.dim = 0.3,
+  });
+}
+
 /// What a look's props painter is told about the frame it paints.
 class LookFrame {
   /// The look whose props these are.
@@ -309,12 +342,24 @@ class LookFrame {
   /// Where the phone is in the frame, at rest.
   final Rect phone;
 
+  /// The spoken line on screen, as said (no brackets); empty between lines.
+  final String line;
+
+  /// Its anchors' words, in order: what a prop may echo.
+  final List<String> anchors;
+
+  /// When [line] came on screen, in seconds on the reel's clock.
+  final double lineStart;
+
   /// A frame.
   const LookFrame({
     required this.look,
     required this.t,
     required this.strength,
     required this.phone,
+    this.line = '',
+    this.anchors = const [],
+    this.lineStart = 0,
   });
 }
 
@@ -403,6 +448,31 @@ class LookEndCard {
     this.statusBar,
     this.lift = 0,
   });
+
+  /// The offset that puts words aligned [Alignment.topCenter] [gap] (a
+  /// part of the frame's height) under [box] (in the frame's units),
+  /// centred on the frame rather than on its safe area.
+  Offset under(Rect box, {double gap = 0.03}) {
+    final stage = format.logical, safe = format.safe;
+    return Offset(
+      0.5 - (safe.left + (1 - safe.left - safe.right) / 2),
+      box.bottom / stage.height + gap - safe.top,
+    );
+  }
+
+  /// Where the logo sits in the frame, its centre [y] (a part of the
+  /// frame's height) from the middle, moved by [logoOffset].
+  Rect logoBox(double y) {
+    final stage = format.logical;
+    return Rect.fromCenter(
+      center: Offset(
+        stage.width * (0.5 + logoOffset.dx),
+        stage.height * (0.5 + logoOffset.dy + y),
+      ),
+      width: logoSize.width * logoScale,
+      height: logoSize.height * logoScale,
+    );
+  }
 }
 
 /// Draws a look's end card as a scene. The plan's chime plays as it comes,
@@ -441,6 +511,14 @@ class Look {
   /// Its end card.
   final LookEnd end;
 
+  /// Its colours under its end card, when they differ from [tokens]: a
+  /// dark look that ends on white. The ground hands over to them as the
+  /// card comes.
+  final LookTokens? endTokens;
+
+  /// A grid of phones around the reel's own; null for none.
+  final LookGrid? grid;
+
   /// A look; its [moves] are its entry's unless given.
   Look({
     required this.info,
@@ -451,6 +529,8 @@ class Look {
     LookMoves? moves,
     this.props = LookProps.none,
     this.end = glassEndCard,
+    this.endTokens,
+    this.grid,
   }) : moves = moves ?? info.moves;
 
   /// Its id.
@@ -458,6 +538,22 @@ class Look {
 
   /// Whether its type is dark on a light ground.
   bool get light => tokens.light;
+
+  /// This look as its end card wears it: on its [endTokens], when it has
+  /// them.
+  Look get ending => endTokens == null
+      ? this
+      : Look(
+          info: info,
+          tokens: endTokens!,
+          type: type,
+          device: device,
+          camera: camera,
+          moves: moves,
+          props: props,
+          end: end,
+          grid: grid,
+        );
 
   /// This look with some parts changed.
   Look copyWith({
@@ -468,6 +564,8 @@ class Look {
     LookMoves? moves,
     LookProps? props,
     LookEnd? end,
+    LookTokens? endTokens,
+    LookGrid? grid,
   }) => Look(
     info: info,
     tokens: tokens ?? this.tokens,
@@ -477,6 +575,29 @@ class Look {
     moves: moves ?? this.moves,
     props: props ?? this.props,
     end: end ?? this.end,
+    endTokens: endTokens ?? this.endTokens,
+    grid: grid ?? this.grid,
+  );
+
+  /// This look with [device], [grid], [tokens], [props] or [endTokens]
+  /// replaced, a null [grid] or [endTokens] included.
+  Look _parts({
+    LookDevice? device,
+    LookGrid? grid,
+    LookTokens? tokens,
+    LookProps? props,
+    LookTokens? endTokens,
+  }) => Look(
+    info: info,
+    tokens: tokens ?? this.tokens,
+    type: type,
+    device: device ?? this.device,
+    camera: camera,
+    moves: moves,
+    props: props ?? this.props,
+    end: end,
+    endTokens: tokens != null ? endTokens : this.endTokens,
+    grid: device != null ? grid : this.grid,
   );
 
   /// This look with [slot] (one of `lookSlots`) taken from [from].
@@ -501,9 +622,13 @@ class Look {
       'focus' => copyWith(moves: moved(focus: from.moves.focus)),
       'hand' => copyWith(moves: moved(hand: from.moves.hand)),
       'captions' => copyWith(moves: moved(captions: from.moves.captions)),
-      'ground' => copyWith(tokens: from.tokens, props: from.props),
+      'ground' => _parts(
+        tokens: from.tokens,
+        props: from.props,
+        endTokens: from.endTokens,
+      ),
       'type' => copyWith(type: from.type),
-      'device' => copyWith(device: from.device),
+      'device' => _parts(device: from.device, grid: from.grid),
       _ => throw ArgumentError.value(slot, 'slot', 'not one of $lookSlots'),
     };
   }

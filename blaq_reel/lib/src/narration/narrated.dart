@@ -443,7 +443,8 @@ class NarratedReel {
         ),
     ];
     for (final b in bands) {
-      b.look = lookOf(b.pick);
+      // The end card wears the look's end colours, when it has them.
+      b.look = b.part == 'End card' ? lookOf(b.pick).ending : lookOf(b.pick);
     }
     final looks = _Looks(bands);
 
@@ -935,7 +936,9 @@ class NarratedReel {
                 tick: a['tick'] == true,
                 glow: a['glow'] != false,
                 place: place.isEmpty ? PillPlace.above : place.first,
-                fill: tk.ink,
+                // In the type box's colours: ink on a light look, a dark
+                // box on a dark one.
+                fill: tk.typeBox,
                 ink: tk.typeInk,
                 accent: tk.accent,
                 style: face,
@@ -1056,9 +1059,10 @@ class NarratedReel {
       final at = n(show['s']);
       if (at >= endAt) continue;
       final turn = n(show['e']);
-      // Folding into the end card, the last line clears the way first.
+      // Folding into the end card, the last line (and its plate) clears
+      // the way as the fold begins.
       final until = turn >= endAt - 1e-3
-          ? (endMorph ? endAt : null)
+          ? (endMorph ? endAt - 0.2 : null)
           : turn - 0.15;
       words.addAll(
         _spoken(
@@ -1100,7 +1104,9 @@ class NarratedReel {
           reveal: Reveal.fade,
           rise: 300.ms,
           style: look.type.small(brand, layout.labelSize, ink),
-          accent: tk.accent,
+          // The step number in the accent on its box, where that reads;
+          // else in the ground's colour, cut out of the box.
+          accent: _contrast(tk.accent, ink) >= 3 ? tk.accent : tk.ground.top,
           marker: true,
           markerBox: true,
           markerColor: ink,
@@ -1111,6 +1117,26 @@ class NarratedReel {
           plate: layout.plate ? tk.plate : null,
         ),
       );
+    }
+
+    // ── What is being said, for props that echo it ───────────────────────
+    final saying = [
+      for (final (l, line) in list('lines').indexed)
+        if (line['show'] case final Map<String, Object?> show)
+          (
+            s: n(show['s']),
+            e: n(show['e']),
+            text: script.lines[l].text,
+            anchors: [for (final a in script.lines[l].anchors) a.label],
+          ),
+    ];
+    ({double s, double e, String text, List<String> anchors})? sayingAt(
+      double t,
+    ) {
+      for (final x in saying) {
+        if (t >= x.s && t < x.e) return x;
+      }
+      return null;
     }
 
     // ── The camera: each look's drift, pose and depth, blended ───────────
@@ -1132,6 +1158,106 @@ class NarratedReel {
             0,
           ).hold(local(endAt)).to(local(endAt) + endMorphLength.s * 0.8, 1)
         : null;
+    // A look with a grid of phones: the camera pulls back on it as the look
+    // comes in and as each chapter starts in it (starting pulled back when
+    // that is the reel's first moment), then closes in on the phone.
+    final gridOut = <(Duration, LookGrid, bool)>[];
+    for (final b in bands) {
+      final g = b.look!.grid;
+      if (g == null || b.part == 'Intro' || b.part == 'End card') continue;
+      final starts = {
+        b.s,
+        for (final c in list('chapters'))
+          if (n(c['t']) > b.s + 1 && n(c['t']) < b.e - 2) n(c['t']),
+      };
+      for (final s in starts) {
+        gridOut.add((local(math.max(intro, s)), g, s <= intro + 0.05));
+      }
+    }
+    var pull = Track.from(1);
+    for (final (at, g, first) in gridOut) {
+      final travel = g.travel.s, hold = g.hold.s;
+      pull = first
+          ? Track.from(g.zoom).hold(hold).to(hold + travel, 1, Ease.inOut)
+          : pull
+                .hold(at)
+                .to(at + travel, g.zoom, Ease.inOut)
+                .hold(at + travel + hold)
+                .to(at + travel * 2 + hold, 1, Ease.inOut);
+    }
+    // The grid's other phones: in while the camera is pulled back, each
+    // showing one of the reel's screens, a little darker than the phone.
+    if (gridOut.isNotEmpty) {
+      // (At the reel's first moment they fade in quickly rather than being
+      // there at once: the first frame is laid out before the app's fonts
+      // have loaded.)
+      var seen = Track.from(0);
+      for (final (at, g, first) in gridOut) {
+        final travel = g.travel.s, hold = g.hold.s;
+        seen = first
+            ? seen
+                  .to(200.ms, 1, Ease.out)
+                  .hold(hold + travel * 0.4)
+                  .to(hold + travel, 0, Ease.inOut)
+            : seen
+                  .hold(at)
+                  .to(at + travel * 0.5, 1, Ease.inOut)
+                  .hold(at + travel * 1.4 + hold)
+                  .to(at + travel * 2 + hold, 0, Ease.inOut);
+      }
+      final g = gridOut.first.$2;
+      final look = bands.firstWhere((b) => identical(b.look!.grid, g)).look!;
+      final shots = [
+        for (final s in usedScreens)
+          if (!s.isComponent) s,
+      ];
+      final step = Offset(
+        bodySize.width * (1 + g.gap),
+        bodySize.height + bodySize.width * g.gap,
+      );
+      final copies = <Layer>[];
+      var k = 1;
+      for (var r = 0; r < g.rows; r++) {
+        for (var c = 0; c < g.columns; c++) {
+          final dx = c - (g.columns - 1) / 2, dy = r - (g.rows - 1) / 2;
+          if ((dx == 0 && dy == 0) || shots.isEmpty) continue;
+          final rs = shots[k++ % shots.length];
+          final at = Offset(dx * step.dx, dy * step.dy);
+          final motion = Motion(opacity: seen);
+          copies.addAll([
+            Layer(
+              _PhoneBody(
+                color: look.device.body ?? look.tokens.ink,
+                radius: device.radius + 8.6,
+                shadow: look.device.shadow * 0.6,
+              ),
+              size: bodySize,
+              position: at,
+              motion: motion,
+            ),
+            Layer.screen(
+              rs.widget,
+              device: device,
+              statusBar: kit.statusBar,
+              position: at,
+              motion: motion,
+            ),
+            Layer(
+              _PhoneBody(
+                color: const Color(0xFF000000).withValues(alpha: g.dim),
+                radius: device.radius,
+                shadow: 0,
+              ),
+              size: device.size,
+              position: at,
+              motion: motion,
+            ),
+          ]);
+        }
+      }
+      layers.insertAll(0, copies);
+    }
+
     CameraPose poseOf(Look l, Duration t) {
       final d = l.device, c = l.camera;
       final w = d.period <= 0
@@ -1143,7 +1269,7 @@ class NarratedReel {
         tilt: (d.tilt + d.sway * 0.5 * math.sin(w * 0.7)) * flat,
         turn: (d.turn + d.sway * math.sin(w)) * flat,
         roll: d.roll * flat,
-        zoom: (drift[l] ?? drift.values.first).at(t),
+        zoom: (drift[l] ?? drift.values.first).at(t) * pull.at(t),
         pan: layout.pan,
         focus: c.liftHeight * f,
         aperture: c.aperture * flat,
@@ -1182,7 +1308,8 @@ class NarratedReel {
                 final rt = reelTime(t);
                 final strength = looks.presence(l, rt);
                 if (strength <= 0) return;
-                final zoom = poseOf(l, t).zoom;
+                final pose = poseOf(l, t);
+                final said = sayingAt(rt);
                 painter(
                   canvas,
                   stage,
@@ -1191,10 +1318,13 @@ class NarratedReel {
                     t: rt,
                     strength: strength,
                     phone: Rect.fromCenter(
-                      center: stage.center(Offset.zero) + layout.pan,
-                      width: device.size.width * zoom,
-                      height: device.size.height * zoom,
+                      center: stage.center(Offset.zero) + pose.pan,
+                      width: device.size.width * pose.zoom,
+                      height: device.size.height * pose.zoom,
                     ),
+                    line: said?.text ?? '',
+                    anchors: said?.anchors ?? const [],
+                    lineStart: said?.s ?? 0,
                   ),
                 );
               }, front: front),
@@ -1274,7 +1404,13 @@ class NarratedReel {
       name: name,
       format: format,
       fps: fps,
-      backdrop: looks.ground(),
+      // A light ground and a dark one hand over by a wipe from the phone.
+      backdrop: looks.ground(
+        wipeFrom: Offset(
+          0.5 + layout.pan.dx / format.logical.width,
+          0.5 + layout.pan.dy / format.logical.height,
+        ),
+      ),
       scenes: scenes,
       transitions: transitions,
       motionBlur: motionBlur,
@@ -1535,6 +1671,12 @@ class NarratedReel {
 
 double _lerp(double a, double b, double t) => a + (b - a) * t;
 
+/// How far apart [a] and [b] stand in lightness, 1 to 21.
+double _contrast(Color a, Color b) {
+  final x = a.computeLuminance(), y = b.computeLuminance();
+  return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+}
+
 /// One of the plan's look bands, with the look it names built.
 class _Band {
   final double s, e;
@@ -1581,15 +1723,23 @@ class _Looks {
     return (first, first, 1);
   }
 
-  /// How present [look] is at [t], 0 to 1.
+  /// How present [look] is at [t], 0 to 1. Between a light ground and a
+  /// dark one, which wipe rather than fade, the one look's props are gone
+  /// before the other's come, so neither shows as a ghost on the wrong
+  /// ground.
   double presence(Look look, double t) {
     final (a, b, p) = blend(t);
+    if (Backdrop.unlike(a.tokens.ground, b.tokens.ground)) {
+      return (identical(a, look) ? 1 - (p * 2).clamp(0.0, 1.0) : 0) +
+          (identical(b, look) ? (p * 2 - 1).clamp(0.0, 1.0) : 0);
+    }
     return (identical(a, look) ? 1 - p : 0) + (identical(b, look) ? p : 0);
   }
 
   /// The reel's ground: the first band's, handing over to each later one
-  /// that differs.
-  Backdrop ground() {
+  /// that differs, by a wipe from [wipeFrom] where one is light and the
+  /// other dark (see [Backdrop.sequence]).
+  Backdrop ground({Offset? wipeFrom}) {
     final first = bands.first.look!.tokens.ground;
     final then = <(Duration, Backdrop)>[];
     var last = first;
@@ -1599,7 +1749,12 @@ class _Looks {
       then.add((b.s.s, g));
       last = g;
     }
-    return Backdrop.sequence(first, then, fade: (fade * 1000).round().ms);
+    return Backdrop.sequence(
+      first,
+      then,
+      fade: (fade * 1000).round().ms,
+      wipeFrom: wipeFrom,
+    );
   }
 }
 

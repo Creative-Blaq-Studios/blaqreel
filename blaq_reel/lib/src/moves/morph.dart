@@ -287,11 +287,12 @@ class MorphPainter extends CustomPainter {
     }
     final color = m.color ?? this.color;
     final hsl = HSLColor.fromColor(color);
-    // A star forms out of the rounded shape as it narrows, and gives way
-    // to it again as it opens out.
+    // A star forms out of the rounded shape as it narrows, holds through
+    // the middle, and gives way to it again as it opens out.
     final star = m.end || m.form != MorphForm.star
         ? 0.0
-        : Ease.inOut.transform(_span(v, 0.55, 1));
+        : Ease.inOut.transform(_span(u, 0.26, 0.42)) *
+              (1 - Ease.inOut.transform(_span(u, 0.6, 0.74)));
     Color tone(double dl, [double a = 1]) => hsl
         .withLightness((hsl.lightness + dl).clamp(0.0, 1.0))
         .toColor()
@@ -318,10 +319,12 @@ class MorphPainter extends CustomPainter {
     if (star > 0) {
       // Larger than the circle, its points reaching past it, turning a
       // quarter as it forms.
+      // Its points reach past the shape it grew from, and it turns a
+      // quarter on its way through.
       final path = starPath(
         c,
-        side * (0.62 + 0.22 * star),
-        turn: (1 - star) * -math.pi / 4,
+        math.min(side * 0.62, size.width * 0.42),
+        turn: (u - 0.5) * math.pi / 2,
       );
       canvas
         ..drawPath(
