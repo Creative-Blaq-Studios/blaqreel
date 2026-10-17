@@ -120,6 +120,22 @@ class Track {
 
   /// The time of the last keyframe.
   Duration get end => keys.isEmpty ? Duration.zero : keys.last.at;
+
+  /// This track multiplied by [other] at every moment: an opacity that is
+  /// also gated by something else. Its [keys] are both tracks' keyframes
+  /// merged, for anything that reads them; chaining more keyframes onto it
+  /// is not meaningful.
+  Track times(Track other) => _Product(this, other);
+}
+
+class _Product extends Track {
+  final Track a, b;
+
+  _Product(this.a, this.b)
+    : super(([...a.keys, ...b.keys]..sort((x, y) => x.at.compareTo(y.at))));
+
+  @override
+  double at(Duration t) => a.at(t) * b.at(t);
 }
 
 /// How far through the window from [start] to [end] the time [t] is, 0 to 1,

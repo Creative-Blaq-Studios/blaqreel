@@ -328,6 +328,7 @@ Scene withCta(
     ],
     media: card.media,
     cues: card.cues,
+    art: card.art,
   );
 }
 

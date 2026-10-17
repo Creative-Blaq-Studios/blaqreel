@@ -249,12 +249,14 @@ shown, how a focus marks a part, how words arrive, how screens hand over,
 where the spoken line sits) and the end card. Any look plays any arc.
 
 Looks today: `clean` (Clean Studio, the default), `glass` (Glass Layers),
-`kinetic` (Kinetic Launch), `glow` (Dark Glow), `story` (Story Ad), `saas`
-(SaaS Motion), `violet` (Violet Glow), `wall` (Type Wall).
-`blaq_reel looks --narrated` lists them (`--json` for the full entries);
-the studio reads them from `GET /api/n/looks`. The other planned ids are
-`steps`, `type`, `bleed`, `blocks`, `spot`, `tilt`, `pills`, `macro`,
-`words`, `shapes`, `neon`, `data`, `tunnel`, `drawn`, `orbit`, `hero`; until each is built, naming it fails. How to add
+`kinetic` (Kinetic Launch), `glow` (Dark Glow), `story` (Story Ad), `bleed`
+(Full-bleed UI), `saas` (SaaS Motion), `violet` (Violet Glow), `blocks`
+(Colour Blocks), `wall` (Type Wall), `tilt` (Brand Tilt), `shapes` (Shape
+System), `drawn` (Drawn World), `hero` (Hero 3D). `blaq_reel looks
+--narrated` lists them (`--json` for the full entries); the studio reads
+them from `GET /api/n/looks`. The other
+planned ids are `steps`, `type`, `spot`, `pills`, `macro`, `words`, `neon`,
+`data`, `tunnel`, `orbit`; until each is built, naming it fails. How to add
 one: [`fragments/looks-arch.md`](fragments/looks-arch.md).
 
 ```json

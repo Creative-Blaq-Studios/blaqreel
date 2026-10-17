@@ -11,6 +11,7 @@ import 'dart:math' as math;
 
 import '../looks/catalogue.dart';
 import '../looks/mix.dart';
+import '../beats/plan_beats.dart';
 import 'model.dart';
 
 /// How far an action leads its word, in seconds: viewers notice a sound
@@ -61,6 +62,10 @@ const countMin = 0.8;
 
 /// How long a pill stays past the end of its line, when no `hold` is given.
 const pillHold = 0.6;
+
+/// How long a hero clip is taken to run before its length is known: a
+/// preset's default.
+const heroLength = 4.0;
 
 /// [value] written as money or a figure: [decimals] places after [point],
 /// thousands joined by [group], between [prefix] and [suffix], a minus sign
@@ -133,10 +138,17 @@ double _r(double x) => (x * 1000).roundToDouble() / 1000;
 /// seconds: 0 with none. The same rule the packs use: `open.length` if
 /// given, else 2.6 s for a logo alone, or 1.4 s a line plus 2 s for a logo,
 /// between 1.2 and 12 s.
+///
+/// An intro that opens on a hero clip (`"open": {"hero": "orbit"}`) runs
+/// for `open.length` (the clip's, once found), else [heroLength] seconds.
 double introLength(Map<String, Object?> spec) {
   final o = spec['open'];
   if (o == null || o == false || o == 'none') return 0;
   if (o is Map && o['off'] == true) return 0;
+  if (o is Map && o['hero'] != null) {
+    final s = o['length'];
+    return (s is num ? s.toDouble() : heroLength).clamp(0.5, 30);
+  }
   final key = o is Map ? (o.containsKey('logo') ? o['logo'] : 'mark') : o;
   final logo = !(key == null || key == false || key == 'none');
   final lines = o is Map && o['lines'] is List
@@ -329,10 +341,22 @@ String _title(String id) => id.isEmpty
 /// Each line carries `reveal`, how its words arrive (the line's, else the
 /// spec's `reveal`, else the look in force's). A `go` and the scene it
 /// brings carry `via`, how it arrives (the go's own, else the transition of
-/// the look in force at its line), when that is not the push; an `orbit` action carries its `items`, `lines`,
-/// `around` and `e`. With an end card, `end` says when it comes (`s`),
+/// the look in force at its line), when that is not the push; an `orbit`
+/// action carries its `items`, `lines`, `around` and `e`. With an end card, `end` says when it comes (`s`),
 /// when its own clock starts (`card`: later by [endMorphCard] when it
 /// arrives by morph), and its button: `cta`, `{text, url, at, press}`.
+///
+/// The beats: given the music's beats in the spec (`beatGrid`, see
+/// `withBeatGrid`) and a spec that asks for them (`beats`, `music.endOnBeat`,
+/// `music.offset: "auto"`), screen changes, look changes and the end card
+/// move onto the nearest beat where that keeps every action before its word.
+/// What moved carries a `beat` (`{was, n, bar}`), and the plan carries `beats`
+/// (what was asked, the music, where in its file it starts, how much moved).
+///
+/// A `hero` action carries its `scene`, `box` (`"full"` or fractions of
+/// the frame), `behind`, and `e` (its start plus the clip's length, or
+/// [heroLength] before the clip is found), and once found its `frames`
+/// and `fps`.
 Map<String, Object?> narrationPlan(
   Map<String, Object?> spec,
   Timing? timing, {
@@ -460,6 +484,18 @@ Map<String, Object?> narrationPlan(
               'place': '${o['place'] ?? 'above'}',
               if (o['hold'] is num) 'hold': (o['hold']! as num).toDouble(),
             });
+          case ActionKind.hero:
+            final o = x.options;
+            final len = (o['length'] as num?)?.toDouble() ?? heroLength;
+            actions.add({
+              ...base,
+              'scene': '${o['scene'] ?? ''}',
+              'box': o['box'] ?? 'full',
+              'behind': o['behind'] == true,
+              'e': _r(when + len),
+              if (o['frames'] != null) 'frames': o['frames'],
+              if (o['fps'] != null) 'fps': o['fps'],
+            });
           case ActionKind.go:
             actions.add({
               ...base,
@@ -544,6 +580,23 @@ Map<String, Object?> narrationPlan(
   final lastWord = t.words.isEmpty ? o : o + t.words.last.e;
   final endRaw = spec['end'];
   final hasEndCard = endRaw is Map && endRaw['off'] != true;
+  // The music's beats, when the spec asks to sync to them and was handed
+  // them (`beatGrid`): screen changes move onto the nearest beat, and the
+  // music is placed. See `docs/fragments/beats.md`.
+  final beats = PlanBeats.of(spec);
+  if (beats != null) {
+    beats.arrange(
+      actions,
+      linesOut,
+      wordsEnd: lastWord,
+      hold: lines.last.hold,
+      endCard: hasEndCard,
+    );
+    actions.sort((x, y) {
+      final c = tOf(x).compareTo(tOf(y));
+      return c != 0 ? c : order[x]!.compareTo(order[y]!);
+    });
+  }
   // A look that morphs between screens folds into its end card too, unless
   // the card says `"morph": false`.
   final endMorph =
@@ -564,12 +617,13 @@ Map<String, Object?> narrationPlan(
   ];
   final sfx = <Map<String, Object?>>[];
   void endSounds(double at) {
+    final beat = beats?.cutMove(_r(at));
     if (endMorph) {
       sfx
-        ..add({'t': _r(at), 'sound': 'whoosh'})
+        ..add({'t': _r(at), 'sound': 'whoosh', 'beat': ?beat})
         ..add({'t': _r(at + endMorphLength), 'sound': 'chime'});
     } else {
-      sfx.add({'t': _r(at), 'sound': 'chime'});
+      sfx.add({'t': _r(at), 'sound': 'chime', 'beat': ?beat});
     }
     if (cta != null) {
       sfx.add({'t': _r(at + cardDelay + ctaPress), 'sound': 'tap'});
@@ -602,7 +656,11 @@ Map<String, Object?> narrationPlan(
     if (to == 'end') {
       endSounds(at);
     } else {
-      sfx.add({'t': _r(at), 'sound': 'whoosh'});
+      sfx.add({
+        't': _r(at),
+        'sound': 'whoosh',
+        'beat': ?beats?.cutMove(_r(at)),
+      });
     }
   }
   double length;
@@ -610,7 +668,8 @@ Map<String, Object?> narrationPlan(
     final hold = math.max(endCardMin, cta == null ? 0.0 : endCardCta);
     length = math.max(voiceEnd, cuts.last.s + cardDelay + hold);
   } else if (hasEndCard) {
-    final at = lastWord + lines.last.hold + 0.4;
+    final held = lastWord + lines.last.hold;
+    final at = beats?.end(held + 0.4, after: held + 0.2) ?? held + 0.4;
     cuts.add((s: at, screen: 'end', via: endMorph ? 'morph' : null));
     endSounds(at);
     final hold = math.max(endCardAfter, cta == null ? 0.0 : endCardCta);
@@ -629,6 +688,7 @@ Map<String, Object?> narrationPlan(
             labels[cuts[i].screen] ??
             (cuts[i].screen == 'end' ? 'End card' : _title(cuts[i].screen)),
         if (cuts[i].via != null) 'via': cuts[i].via,
+        'beat': ?beats?.cutMove(_r(cuts[i].s)),
       },
   ];
   sfx.sort((x, y) => tOf(x).compareTo(tOf(y)));
@@ -716,9 +776,11 @@ Map<String, Object?> narrationPlan(
     final s = show == null ? spans[l].s : (show['s']! as num).toDouble();
     final next = mix.lines[l];
     if (next == pick || s >= endStart) continue;
-    if (s > from + 0.01) bands.add((s: from, e: s, pick: pick, part: null));
+    // On the music's beat when the spec asks, within its tolerance.
+    final at = beats?.look(s, after: from + 0.05) ?? s;
+    if (at > from + 0.01) bands.add((s: from, e: at, pick: pick, part: null));
     pick = next;
-    from = math.max(from, s);
+    from = math.max(from, at);
   }
   bands.add((s: from, e: endStart, pick: pick, part: null));
   if (endStart < length) {
@@ -743,6 +805,7 @@ Map<String, Object?> narrationPlan(
           'look': b.pick.look,
           'part': b.part ?? partOf(body.indexOf(b)),
           if (b.pick.borrow.isNotEmpty) 'borrow': b.pick.borrow,
+          'beat': ?beats?.lookMove(_r(b.s)),
         },
   ];
 
@@ -816,6 +879,7 @@ Map<String, Object?> narrationPlan(
             'press': _r(endStart + cardDelay + ctaPress),
           },
       },
+    'beats': ?beats?.report(),
   };
 }
 

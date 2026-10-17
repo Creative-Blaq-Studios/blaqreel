@@ -14,9 +14,11 @@ import '../src/narration/model.dart';
 import '../src/narration/outputs.dart';
 import '../src/sfx.dart';
 import 'ai.dart';
+import 'beats_command.dart';
 import 'claude_run.dart';
 import 'cutout_swift.dart';
 import 'files.dart';
+import 'hero.dart';
 import 'init.dart';
 import 'narration_draft.dart';
 import 'pages.dart';
@@ -43,12 +45,14 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(_Script())
         ..addCommand(_Draft())
         ..addCommand(_Align())
+        ..addCommand(BeatsCommand())
         ..addCommand(_Map())
         ..addCommand(_Looks())
         ..addCommand(_Storyboard())
         ..addCommand(_Inventory())
         ..addCommand(_Clean())
-        ..addCommand(_Media());
+        ..addCommand(_Media())
+        ..addCommand(HeroCommand());
   try {
     return await runner.run(args) ?? 0;
   } on UsageException catch (e) {
@@ -187,6 +191,12 @@ class _Doctor extends Command<int> {
       stdout.writeln(
         '      brew install webp (for img2webp), or an FFmpeg with libwebp',
       );
+    }
+    // 3D hero clips are optional too.
+    stdout.writeln('Hero clips (optional):');
+    for (final c in heroDoctor()) {
+      stdout.writeln('  ${c.ok ? '✓' : '✗'} ${c.name}');
+      if (!c.ok && c.fix != null) stdout.writeln('      ${c.fix}');
     }
     return ok ? 0 : 1;
   }

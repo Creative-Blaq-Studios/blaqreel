@@ -155,7 +155,7 @@ wrong ground. The phone's body and the camera still blend over 0.5 s.
   props that echo it.
 - `LookDevice.morph` (`MorphForm.circle`, `star`), `PhoneMorph.color` and
   `form`, `MorphPainter.starPath`, `foldInto(color:)`,
-  `PhoneMoves.motion(scale:)` and `PhoneMoves.times`.
+  `PhoneMoves.motion(scale:)`.
 - `LookEndCard.lift`, `under(box)` (an offset that sets words under a
   box), `logoBox(y)`.
 - `saasLook`, `saasPanels`, `saasEndCard`; `violetLook`, `violetStars`,

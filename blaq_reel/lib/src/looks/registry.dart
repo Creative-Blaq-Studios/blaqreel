@@ -3,13 +3,19 @@
 library;
 
 import '../packs/brand.dart';
+import 'bleed.dart';
+import 'blocks.dart';
 import 'clean.dart';
+import 'drawn.dart';
 import 'glass.dart';
 import 'glow.dart';
+import 'hero.dart';
 import 'kinetic.dart';
 import 'look.dart';
 import 'saas.dart';
+import 'shapes.dart';
 import 'story.dart';
+import 'tilt.dart';
 import 'violet.dart';
 import 'wall.dart';
 
@@ -24,9 +30,15 @@ const Map<String, LookBuilder> lookRegistry = {
   'kinetic': kineticLook,
   'glow': glowLook,
   'story': storyLook,
+  'bleed': bleedLook,
   'saas': saasLook,
   'violet': violetLook,
+  'blocks': blocksLook,
   'wall': wallLook,
+  'tilt': tiltLook,
+  'shapes': shapesLook,
+  'drawn': drawnLook,
+  'hero': heroLook,
 };
 
 /// The look [id] for [brand] in [ctx]; an unknown id fails, naming the

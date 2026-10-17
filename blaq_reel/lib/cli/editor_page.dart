@@ -25,12 +25,22 @@ final editorPage = _editorBase
     .replaceFirst(
       '/*FIXTURE*/',
       '{"plan":$editorFixturePlan,"spec":$editorFixtureSpec,'
-          '"draft":$editorFixtureDraft}',
+          '"draft":$editorFixtureDraft,'
+          '"beats":$_fixtureBeats}',
     )
     .replaceFirst(
       '/*LOOKS*/',
       jsonEncode([for (final l in lookCatalogue) l.toJson()]),
     );
+
+/// The beats the fixture's music has, as `GET /api/n/beats` answers: 120 BPM
+/// from 0.3 s, a bar every fourth beat.
+final _fixtureBeats = () {
+  final beats = [for (var i = 0; i < 60; i++) 0.3 + i * 0.5];
+  final bars = [for (var i = 0; i < beats.length; i += 4) beats[i]];
+  return '{"available":true,"bpm":120.0,"confidence":0.9,"beatsPerBar":4,'
+      '"barConfidence":0.8,"beats":$beats,"downbeats":$bars}';
+}();
 
 const _editorBase = r'''<!doctype html>
 <html lang="en">
@@ -338,6 +348,9 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 .clip.music { background: rgba(232,69,124,.16); border-color: rgba(232,69,124,.45); color: #ffd1e1; }
 .clip.music svg.wave { position: absolute; inset: 0; width: 100%; height: 100%; }
 .clip.music span { position: relative; z-index: 1; }
+.clip.music svg line.bt { stroke: rgba(255,255,255,.38); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.clip.music svg line.bar { stroke: rgba(255,255,255,.92); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.act.onbeat i { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--c-music); }
 .clip.sfx { background: rgba(245,184,61,.18); border-color: rgba(245,184,61,.55); color: #ffe4ad; padding: 0 5px; font-size: 9.5px; justify-content: flex-start; border-radius: 5px; }
 .clip.sfx.r1 { top: 2px; bottom: 52%; } .clip.sfx.r2 { top: 52%; bottom: 2px; }
 .act { position: absolute; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; z-index: 2; }
@@ -679,6 +692,7 @@ const KINDS = {
   lift: ['Lift', 'The part lifts toward the camera'],
   go: ['Go to screen', 'The next screen arrives'],
   scroll: ['Scroll', "The screen's list scrolls"],
+  hero: ['3D hero clip', 'A rendered hero clip plays from the word'],
 };
 const ARCS = [['walkthrough', 'Walkthrough'], ['tutorial', 'Tutorial'], ['explainer', 'Explainer'], ['feature', 'Feature drop'], ['launch', 'Launch film']];
 const TIMINGS = [['voice', 'Voice-led'], ['audio', 'Your audio'], ['read', 'No voice'], ['music', 'Music-led']];
@@ -819,6 +833,7 @@ async function init() {
     S.format = FIXTURE.plan.format || S.spec.format || 'wide';
     setPlan(clone(FIXTURE.plan));
     S.peaks = { peaks: FIXTURE.plan.peaks || [], length: FIXTURE.plan.length };
+    S.beats = FIXTURE.beats || null;
     S.catalogue = { screens: [] };
     setStatus('Fixture: the Say it test plan, placeholder screens');
     $('#appName').textContent = 'fixture · docs/narration-plan.example.json';
@@ -892,6 +907,7 @@ async function loadPlan() {
       S.peaks = pk.ok ? pk.body : null;
     } else S.take = { ...S.take, ...take };
   } else { S.take = null; S.peaks = null; audio.removeAttribute('src'); }
+  await loadBeats();
 }
 function setPlan(p) { S.plan = p; D = derive(p); shownLine = -1; shownLook = null; }
 function afterLoad() {
@@ -1228,6 +1244,35 @@ let PX = 44;
 const hidden = new Set(), locked = new Set();
 $('#heads').innerHTML = '<div class="rh"></div>' + TRACKS.map((tr) => `<div class="th" style="--h:${tr.h}px" data-k="${tr.k}"><b><i style="background:${tr.c}"></i>${tr.n}</b><button title="Show or hide" data-act="eye" aria-label="Show or hide ${tr.n}">${ICON.eye}</button><button title="Lock: clicks pass through" data-act="lock" aria-label="Lock ${tr.n}">${ICON.lock}</button></div>`).join('');
 const head = document.createElement('div'); head.className = 'head';
+// The music's file, whether the spec writes `music` as a path or a map.
+function musicFile() { const m = (S.spec || {}).music; return m && typeof m === 'object' ? (m.file || '') : (m && m !== 'none' ? m : ''); }
+function setMusicFile(v) { edit((s) => { const m = s.music; if (m && typeof m === 'object') { if (v) m.file = v; else delete m.file; } else if (v) s.music = v; else delete s.music; }); }
+// Where the plan starts the music into its file (the offset it chose, or the spec's).
+function musicOffset() { const b = S.plan && S.plan.beats; if (b && typeof b.offset === 'number') return b.offset; const m = (S.spec || {}).music; return m && typeof m.offset === 'number' ? m.offset : 0; }
+// The beats under the music, listened to once by the studio.
+async function loadBeats() {
+  if (FIX) return;
+  if (!musicOn()) { S.beats = null; S.beatsKey = null; return; }
+  const key = S.reel + '|' + JSON.stringify((S.spec || {}).music || null);
+  if (S.beatsKey === key && S.beats) return;
+  S.beatsKey = key; S.beats = null;
+  const r = await getJson(`/api/n/beats?reel=${encodeURIComponent(S.reel)}`);
+  S.beats = r.ok ? r.body : null;
+}
+// Beat and bar ticks for the music clip, on the video's clock; with the beats
+// too close to tell apart, the bars alone.
+function beatTicks(len, x) {
+  const b = S.beats; if (!b || !b.available || !(b.beats || []).length) return '';
+  const off = musicOffset(), bars = new Set((b.downbeats || []).map((t) => t.toFixed(3))), dense = x(60 / b.bpm) < 7;
+  let out = '';
+  for (const t of b.beats) {
+    const v = t - off; if (v < 0) continue; if (v > len) break;
+    const bar = bars.has(t.toFixed(3));
+    if (!bar && dense) continue;
+    out += `<line class="${bar ? 'bar' : 'bt'}" x1="${x(v)}" x2="${x(v)}" y1="${bar ? 12 : 24}" y2="34"/>`;
+  }
+  return out;
+}
 function musicOn() { const s = S.spec || {}; return s.music !== 'none' && s.sound !== 'effects' && s.sound !== 'silent'; }
 function drawTimeline() {
   const lanes = $('#lanes'), p = S.plan;
@@ -1248,11 +1293,11 @@ function drawTimeline() {
   const stale = !S.take || (S.take && S.take.stale);
   out.push(lane(TRACKS[2], lines().map((ln, i) => clip('voice' + (stale ? ' stale' : ''), ln.s, Math.max(ln.e, ln.s + .2), `<canvas data-i="${i}"></canvas><span>Line ${i + 1}</span>`, `data-type="voice" data-i="${i}" title="${stale ? 'Not voiced yet, or the words changed: re-voice it' : 'Line ' + (i + 1)}"`)).join('')));
   out.push(lane(TRACKS[3], lines().map((ln, i) => clip('words', ln.s, Math.max(ln.e, ln.s + .2), `<span class="ti">T</span>${esc(ln.text)}`, `data-type="words" data-i="${i}"`)).join('')));
-  out.push(lane(TRACKS[4], (p.actions || []).map((a, i) => `<div class="act${i % 2 ? ' l2' : ''}" style="left:${x(a.t)}px" data-type="act" data-i="${i}" title="${esc(a.kind)} on “${esc(a.anchor)}”"><i></i><span>${esc(a.kind === 'go' ? 'go ' + a.screen : a.kind)}</span></div>`).join('')));
+  out.push(lane(TRACKS[4], (p.actions || []).map((a, i) => `<div class="act${i % 2 ? ' l2' : ''}${a.beat ? ' onbeat' : ''}" style="left:${x(a.t)}px" data-type="act" data-i="${i}" title="${esc(a.kind)} on “${esc(a.anchor)}”${a.beat ? ` · on the beat (was ${a.beat.was.toFixed(2)} s)` : ''}"><i></i><span>${esc(a.kind === 'go' ? 'go ' + a.screen : a.kind)}</span></div>`).join('')));
   if (musicOn()) {
     const duck = (p.speech || []).map((sp) => `L${x(sp.s - .2)},24 L${x(sp.s)},31 L${x(sp.e)},31 L${x(sp.e + .6)},24`).join(' ');
-    const name = S.spec.music ? String(S.spec.music).split('/').pop() : "The app's music";
-    out.push(lane(TRACKS[5], clip('music', 0, len, `<svg class="wave" preserveAspectRatio="none" viewBox="0 0 ${x(len)} 34">${Array.from({ length: Math.floor(x(len) / 4) }, (_, j) => { const h = 4 + 9 * Math.abs(Math.sin(j * .37) * Math.cos(j * .11)); return `<rect x="${j * 4}" y="${17 - h / 2}" width="2" height="${h}" fill="rgba(232,69,124,.55)"/>`; }).join('')}<path d="M0,24 ${duck} L${x(len)},24" fill="none" stroke="#fff" stroke-width="1.2" stroke-opacity=".7" vector-effect="non-scaling-stroke"/></svg><span>${esc(name)} · ducks under the voice</span>`, 'data-type="music" data-i="0"')));
+    const name = musicFile() ? musicFile().split('/').pop() : "The app's music", bpm = S.beats && S.beats.available && S.beats.bpm ? ` · ${S.beats.bpm.toFixed(0)} BPM` : '';
+    out.push(lane(TRACKS[5], clip('music', 0, len, `<svg class="wave" preserveAspectRatio="none" viewBox="0 0 ${x(len)} 34">${Array.from({ length: Math.floor(x(len) / 4) }, (_, j) => { const h = 4 + 9 * Math.abs(Math.sin(j * .37) * Math.cos(j * .11)); return `<rect x="${j * 4}" y="${17 - h / 2}" width="2" height="${h}" fill="rgba(232,69,124,.55)"/>`; }).join('')}${beatTicks(len, x)}<path d="M0,24 ${duck} L${x(len)},24" fill="none" stroke="#fff" stroke-width="1.2" stroke-opacity=".7" vector-effect="non-scaling-stroke"/></svg><span>${esc(name)}${bpm} · ducks under the voice</span>`, 'data-type="music" data-i="0"')));
   } else out.push(lane(TRACKS[5], `<span class="note" style="position:absolute;left:10px;top:50%;transform:translateY(-50%)">No music${S.spec && S.spec.sound === 'silent' ? ': silent' : ''}</span>`));
   out.push(lane(TRACKS[6], S.spec && S.spec.sound === 'silent' ? '' : (p.sfx || []).map((f, i) => clip(`sfx ${f.sound === 'tap' ? 'r1' : 'r2'}`, f.t, f.t + .9, esc(f.sound), `data-type="sfx" data-i="${i}" title="${esc(f.sound)}"`)).join('')));
   lanes.innerHTML = r + out.join('');
@@ -1419,7 +1464,7 @@ function defaultFor(kind, a) {
   const box = old && old.length === 4 ? old : [0.05, 0.4, 0.9, 0.08];
   const here = a ? (scenesList()[sceneIndexAt(a.t + .01)] || {}).screen : null;
   const ids = ((S.catalogue && S.catalogue.screens) || []).map((x) => x.id).concat(scenesList().map((x) => x.screen));
-  return { tap: centre, focus: box, lift: box, type: { text: a ? a.anchor : '', into: old && old.length === 4 ? old : [0.05, 0.1, 0.9, 0.1] }, go: ids.find((x) => x && x !== here && x !== 'end') || 'end', scroll: 240 }[kind];
+  return { tap: centre, focus: box, lift: box, type: { text: a ? a.anchor : '', into: old && old.length === 4 ? old : [0.05, 0.1, 0.9, 0.1] }, go: ids.find((x) => x && x !== here && x !== 'end') || 'end', scroll: 240, hero: ((S.heroes && S.heroes.scenes[0]) || { name: 'orbit' }).name }[kind];
 }
 function setActionKind(a, kind) {
   if (kind === a.kind) return;
@@ -1786,10 +1831,18 @@ function lookInspector(b, i) {
 function musicInspector(b) {
   const s = S.spec;
   hdr('var(--c-music)', 'Music', 'whole reel');
-  b.innerHTML = `${textF('musicI', 'Track', s.music && s.music !== 'none' ? s.music : '', "the app's music (reel.yaml)")}
+  const mm = s.music && typeof s.music === 'object' ? s.music : {}, bt = S.beats, pb = S.plan && S.plan.beats;
+  const heard = !bt ? '' : bt.available ? `${bt.bpm.toFixed(1)} BPM, ${bt.beatsPerBar}/4: tempo ${bt.confidence >= .5 ? 'sure' : 'unsure'}, bars ${bt.barConfidence >= .35 ? 'sure' : 'a guess'}${pb ? `; ${pb.moved} moved, music starts ${pb.offset.toFixed(2)} s in` : ''}` : (bt.reason || 'No beats to show.');
+  b.innerHTML = `${textF('musicI', 'Track', musicFile(), "the app's music (reel.yaml)")}
     <div class="field"><div class="lab">Sound</div>${optsRow('soundO', SOUNDS, s.sound || 'all')}</div>
-    <div class="field"><button class="btn2" id="noMusicB">No music</button><span class="note">It ducks under exactly the stretches someone is speaking (the plan's <b>speech</b>), drawn on the track.</span></div>`;
-  on('musicI', 'change', (e) => { setReel('music', e.target.value.trim() || null); drawTimeline(); });
+    <div class="field"><div class="lab">Beats</div>
+      <button class="toggle${s.beats ? ' on' : ''}" id="snapT"><span class="sw"></span>Snap screen changes to the beat</button>
+      <button class="toggle${mm.endOnBeat ? ' on' : ''}" id="endBeatT" style="margin-top:6px"><span class="sw"></span>A bar lands on the end card</button>
+      <span class="note">${heard ? `<b>${esc(heard)}</b><br>` : ''}Screen changes, look changes and the end card move onto a beat when one is within ${(pb && pb.within) || 0.12} s and the move keeps every tap before its word; the spoken words never move. A moved action wears a ring on the Actions track. A bar on the end card starts the music a little into the track instead.</span></div>
+    <div class="field"><button class="btn2" id="noMusicB">No music</button><span class="note">It ducks under exactly the stretches someone is speaking (the plan's <b>speech</b>), drawn on the track with its beats and bars.</span></div>`;
+  on('musicI', 'change', (e) => { setMusicFile(e.target.value.trim()); drawTimeline(); });
+  on('snapT', 'click', () => setReel('beats', s.beats ? null : true));
+  on('endBeatT', 'click', () => edit((sp) => { const m = sp.music && typeof sp.music === 'object' ? sp.music : { ...(sp.music && sp.music !== 'none' ? { file: sp.music } : {}) }; if (m.endOnBeat) delete m.endOnBeat; else m.endOnBeat = true; if (Object.keys(m).length) sp.music = m; else delete sp.music; }));
   onOpts('soundO', (x) => { setReel('sound', x === 'all' ? null : x); drawTimeline(); });
   on('noMusicB', 'click', () => { setReel('music', 'none'); S.sel = null; drawTimeline(); drawInspector(); });
 }
@@ -1854,7 +1907,7 @@ function drawLib() {
       ${S.take ? `<div class="sec-t">The take</div><button class="btn2" id="playTakeB">Play the take</button><p class="note">${esc(S.take.source || '')}${S.take.length ? ' · ' + S.take.length.toFixed(1) + ' s' : ''}${S.take.stale ? ' · <span style="color:var(--warn)">stale</span>' : ''}</p>` : '<p class="note">No take yet: voice the reel from the inspector (nothing selected).</p>'}`;
   } else if (k === 'audio') {
     const s = S.spec || {};
-    B.innerHTML = `<div class="sec-t" style="margin-top:4px">Music</div>${[['', "The app's music", 'From reel.yaml'], ['none', 'No music', 'Voice and effects only']].map(([v, n, d]) => `<button class="row-item${(s.music || '') === v ? ' on' : ''}" data-music="${v}"><span class="ic">${ICON.audio}</span><span><b>${n}</b><small>${d}</small></span><span></span></button>`).join('')}${s.music && s.music !== 'none' ? `<div class="row-item on"><span class="ic">${ICON.audio}</span><span><b>${esc(String(s.music).split('/').pop())}</b><small>${esc(s.music)}</small></span><span></span></div>` : ''}
+    B.innerHTML = `<div class="sec-t" style="margin-top:4px">Music</div>${[['', "The app's music", 'From reel.yaml'], ['none', 'No music', 'Voice and effects only']].map(([v, n, d]) => `<button class="row-item${(s.music === 'none' ? 'none' : musicFile()) === v ? ' on' : ''}" data-music="${v}"><span class="ic">${ICON.audio}</span><span><b>${n}</b><small>${d}</small></span><span></span></button>`).join('')}${musicFile() ? `<div class="row-item on"><span class="ic">${ICON.audio}</span><span><b>${esc(String(musicFile()).split('/').pop())}</b><small>${esc(musicFile())}</small></span><span></span></div>` : ''}
       <button class="lib-cta" id="musicFileB">${ICON.plus}Use a track file</button>
       <div class="sec-t">Sound</div>${optsRow('soundL', SOUNDS, s.sound || 'all')}
       <div class="sec-t">Effects</div><div class="lib-tabs">${['tap', 'whoosh', 'chime'].map((x) => `<button>${x}</button>`).join('')}</div><p class="note">They follow the actions: taps, screen changes and the end card.</p>`;
@@ -1862,7 +1915,10 @@ function drawLib() {
     const s = S.spec || {}, media = Array.isArray(s.media) ? s.media : s.media ? [s.media] : [];
     B.innerHTML = `<div class="sec-t" style="margin-top:4px">Over the reel</div>${media.length ? media.map((m) => `<div class="row-item"><span class="ic">${ICON.media}</span><span><b>${esc(m.file || m.path || m.type || 'media')}</b><small>${esc(JSON.stringify(m).slice(0, 80))}</small></span><span></span></div>`).join('') : '<p class="note">No pictures or clips over the reel.</p>'}
       <div class="sec-t">Hand</div><p class="note">${s.hand ? esc(JSON.stringify(s.hand)) : 'A fingertip draws the taps.'}</p>
-      <a class="lib-cta" href="/classic#build-${encodeURIComponent(S.reel || '')}" style="text-decoration:none">${ICON.plus}Add media in the classic studio</a>`;
+      <a class="lib-cta" href="/classic#build-${encodeURIComponent(S.reel || '')}" style="text-decoration:none">${ICON.plus}Add media in the classic studio</a>
+      <div class="sec-t">3D hero clips</div><div id="heroList"><p class="note">${FIX ? 'Hero scenes are listed in the studio.' : 'Reading app_reels/hero/…'}</p></div>
+      <p class="note">Rendered in Chrome from <span class="mono">app_reels/hero/</span>; a draft takes seconds. Place one with <span class="mono">"open": {"hero": …}</span> or the <b>3D hero clip</b> action on a word.</p>`;
+    if (!FIX) loadHeroes();
   } else if (k === 'ai') {
     B.innerHTML = [['intro', 'Write the intro', 'Up to three hook lines before the voice'], ['find', 'Find a screen in the app', 'Describe it; Claude looks and adds it to the inventory'], ['scan', 'Read the app again', 'List every screen, sheet and dialog'], ['draft', 'Draft the script', 'Lines, screens and actions from a brief']].map(([kk, n, d]) => `<button class="row-item" data-ai="${kk}"><span class="ic">${ICON.ai}</span><span><b>${n}</b><small>${d}</small></span><span></span></button>`).join('') + `<p class="note" style="margin-top:6px">Runs on your own Claude Code in the app’s folder; each step shows live in the Claude Code panel.</p>`;
   }
@@ -1898,8 +1954,8 @@ $('#libBody').addEventListener('click', (e) => {
   if (el('#noRevealB')) { borrowHere('reveal', ''); borrowHere('captions', ''); drawLib(); return; }
   if (el('[data-prov]')) { const p = el('[data-prov]').dataset.prov; edit((s) => { s.voice = { ...(s.voice || {}), provider: p }; const P = PROVIDERS.find((x) => x.p === p); if (P.voices.length && !P.voices.includes(s.voice.voice)) s.voice.voice = P.voices[0]; if (!P.voices.length && p !== 'elevenlabs') delete s.voice.voice; }); drawLib(); return; }
   if (el('#playTakeB')) { if (audio.paused) { audio.currentTime = 0; audio.muted = false; audio.play(); } else audio.pause(); return; }
-  if (el('[data-music]')) { setReel('music', el('[data-music]').dataset.music || null); drawTimeline(); drawLib(); return; }
-  if (el('#musicFileB')) { const f = prompt('The track, relative to the app (an MP3 or WAV):', (S.spec.music && S.spec.music !== 'none') ? S.spec.music : 'app_reels/sound/'); if (f) { setReel('music', f.trim()); drawTimeline(); drawLib(); } return; }
+  if (el('[data-music]')) { const v = el('[data-music]').dataset.music; if (v === 'none') setReel('music', 'none'); else setMusicFile(''); drawTimeline(); drawLib(); return; }
+  if (el('#musicFileB')) { const f = prompt('The track, relative to the app (an MP3 or WAV):', musicFile() || 'app_reels/sound/'); if (f) { setMusicFile(f.trim()); drawTimeline(); drawLib(); } return; }
   if (el('[data-ai]')) { aiAction(el('[data-ai]').dataset.ai); return; }
 });
 $('#libBody').addEventListener('click', (e) => { const b = e.target.closest('#soundL button'); if (b) { setReel('sound', b.dataset.v === 'all' ? null : b.dataset.v); drawTimeline(); drawLib(); } });
@@ -1907,6 +1963,37 @@ $('#libBody').addEventListener('change', (e) => { if (e.target.id === 'paceL') s
 $('#libBody').addEventListener('input', (e) => { if (e.target.id === 'paceL') $('#paceN').textContent = e.target.value; });
 const mio = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('play', e.isIntersecting)), { rootMargin: '40px' });
 function observeMinis() { $$('#libBody .asset.look').forEach((el) => mio.observe(el)); }
+
+/* ---------- Hero clips ---------- */
+let heroT = null;
+async function loadHeroes() {
+  const r = await getJson(`/api/hero?format=${encodeURIComponent(S.format)}`);
+  S.heroes = (r.ok && r.body) || { scenes: [], jobs: {} };
+  drawHeroes();
+}
+function drawHeroes() {
+  const el = $('#heroList'), h = S.heroes || { scenes: [], jobs: {} };
+  if (!el) return;
+  el.innerHTML = h.scenes.length ? h.scenes.map((x) => {
+    const j = h.jobs[x.name], busy = j && j.state === 'rendering', clip = x.video || x.draftVideo;
+    const note = busy ? `drawing ${j.done || 0}/${j.total || '…'}` : j && j.state === 'failed' ? j.error : x.status;
+    return `<div class="row-item"><span class="ic">${ICON.media}</span><span><b>${esc(x.name)}</b><small${j && j.state === 'failed' ? ' style="color:var(--bad)"' : ''}>${esc(x.mood || '')} · ${esc(x.format)} · ${esc(note || '')}</small></span><span style="display:flex;gap:6px">${clip ? `<button class="btn2 sm" data-hplay="${esc(clip)}">Play</button>` : ''}<button class="btn2 sm" data-hdraft="${esc(x.name)}"${busy ? ' disabled' : ''}>Draft</button></span></div>`;
+  }).join('') : '<p class="note">No hero scenes yet: <span class="mono">dart run blaq_reel hero new orbit --mood orbit</span></p>';
+}
+function pollHeroes() {
+  clearTimeout(heroT);
+  heroT = setTimeout(async () => { await loadHeroes(); if (Object.values((S.heroes || {}).jobs || {}).some((j) => j.state === 'rendering')) pollHeroes(); }, 1200);
+}
+$('#libBody').addEventListener('click', async (e) => {
+  const d = e.target.closest('[data-hdraft]'), p = e.target.closest('[data-hplay]');
+  if (d) {
+    const r = await getJson('/api/hero/render', { method: 'POST', body: JSON.stringify({ name: d.dataset.hdraft, format: S.format, draft: true }) });
+    if (!r.ok) toast((r.body && r.body.error) || 'Could not start it');
+    pollHeroes();
+  } else if (p) {
+    modal(`<h3>${esc(p.dataset.hplay.split('/').pop())}<button aria-label="Close" data-x style="color:var(--text3)">✕</button></h3><video src="/out/${esc(p.dataset.hplay)}" controls autoplay loop muted playsinline style="width:100%;border-radius:var(--r-md);background:#000"></video>`);
+  }
+});
 
 /* ---------- Screens from the app ---------- */
 async function addScreens() {

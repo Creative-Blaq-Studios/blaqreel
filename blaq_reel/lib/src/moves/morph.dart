@@ -134,7 +134,7 @@ class PhoneMoves {
       for (final k in _keys) Keyframe(k.at, k.s, ease: k.ease),
     ]);
     return Motion(
-      scale: scale == null ? own : times(own, scale),
+      scale: scale == null ? own : own.times(scale),
       x: Track([
         for (final k in _keys)
           Keyframe(k.at, at.dx * (k.s - 1) + k.d.dx, ease: k.ease),
@@ -145,25 +145,6 @@ class PhoneMoves {
       ]),
       opacity: opacity,
     );
-  }
-
-  /// [a] times [b], keyed wherever either is: exact while only one of them
-  /// changes at a time, as a morph and a zoom through never overlap.
-  static Track times(Track a, Track b) {
-    final at = {
-      for (final k in a.keys) k.at,
-      for (final k in b.keys) k.at,
-    }.toList()..sort();
-    Curve easeAt(Duration t) {
-      for (final k in [...b.keys, ...a.keys]) {
-        if (k.at == t) return k.ease;
-      }
-      return Ease.linear;
-    }
-
-    return Track([
-      for (final t in at) Keyframe(t, a.at(t) * b.at(t), ease: easeAt(t)),
-    ]);
   }
 
   /// Shown, except while a morph has the phone covered: from [PhoneMorph.covered]
@@ -516,5 +497,6 @@ Scene foldedCard(Scene card, {required Duration settle, required Color color}) {
     words: card.words,
     media: card.media,
     cues: card.cues,
+    art: card.art,
   );
 }

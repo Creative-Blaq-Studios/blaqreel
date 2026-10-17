@@ -562,6 +562,15 @@ void main() {
                   );
                 }
               }
+            case CaptionMove.over:
+              // Over a scrim the look paints as dark (or light) as its ground
+              for (final g in [t.ground.top, t.ground.bottom]) {
+                expect(
+                  _contrast(t.ink, g),
+                  greaterThanOrEqualTo(4.5),
+                  reason: why('its scrim'),
+                );
+              }
             case CaptionMove.pill || CaptionMove.cards:
               final on = t.onAccent ?? _brand.ink;
               expect(

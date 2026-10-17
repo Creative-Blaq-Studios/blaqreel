@@ -1,0 +1,3 @@
+three.js r169 (npm three@0.169.0), unmodified: three.module.min.js (from the
+package's build/, kept out of a folder named build so git and pub keep it) and
+the addons hero.js uses, from examples/jsm/. MIT licence in LICENSE.
