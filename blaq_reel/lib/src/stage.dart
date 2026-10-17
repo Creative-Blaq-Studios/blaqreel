@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'backdrop.dart';
 import 'camera.dart';
 import 'layer.dart';
+import 'lens.dart';
 import 'media.dart';
 import 'moves/brackets.dart';
 import 'moves/cursor.dart';
@@ -88,6 +89,14 @@ class ReelStageState extends State<ReelStage> {
   /// have been keyed in since.
   final Map<TextEditingController, (TextEditingValue, int)> _keyed = {};
 
+  /// How many times larger than the format a render draws the frame (2 for
+  /// 4K): a lens's snapshot of the world is taken at that size too, so its
+  /// edges stay sharp.
+  double renderScale = 1;
+
+  final Map<int, SnapshotController> _lensSnaps = {};
+  final Map<int, LensPainter> _lensPainters = {};
+
   Size get _stage => widget.reel.format.logical;
 
   /// Whether every [Lift] in every scene has been found and cloned.
@@ -150,6 +159,12 @@ class ReelStageState extends State<ReelStage> {
   @override
   void dispose() {
     widget.time.removeListener(_act);
+    for (final c in _lensSnaps.values) {
+      c.dispose();
+    }
+    for (final p in _lensPainters.values) {
+      p.dispose();
+    }
     super.dispose();
   }
 
@@ -1202,6 +1217,20 @@ class ReelStageState extends State<ReelStage> {
     final fitted = [
       for (final w in scene.words) w.fitted(safeWidth * w.maxWidth),
     ];
+    // Pictures and words set behind the layers, then the layers, then the
+    // rest. Through a lens, the world (all of it but the words laid over
+    // it) is one picture, softened where the lens says.
+    final under = [
+      for (final a in scene.art)
+        if (!a.front) _art(a, local),
+      for (final m in scene.media)
+        if (m.behind) m.drawn(local, stage),
+      for (final (k, words) in fitted.indexed)
+        if (words.behind) _words(k, words, local, stage, safe, safeWidth),
+      for (final (_, _, child) in world) child,
+      for (final a in scene.art)
+        if (a.front) _art(a, local),
+    ];
     Widget body = Stack(
       children: [
         if (scene.backdrop != null)
@@ -1209,17 +1238,10 @@ class ReelStageState extends State<ReelStage> {
             child: CustomPaint(painter: BackdropPainter(scene.backdrop!, t)),
           ),
         if (scene.backdrop != null) ?_backdropImage(scene.backdrop!, t),
-        // Pictures and words set behind the layers, then the layers, then
-        // the rest.
-        for (final a in scene.art)
-          if (!a.front) _art(a, local),
-        for (final m in scene.media)
-          if (m.behind) m.drawn(local, stage),
-        for (final (k, words) in fitted.indexed)
-          if (words.behind) _words(k, words, local, stage, safe, safeWidth),
-        for (final (_, _, child) in world) child,
-        for (final a in scene.art)
-          if (a.front) _art(a, local),
+        if (scene.camera.lensed)
+          _lens(i, scene.camera.at(local), under)
+        else
+          ...under,
         for (final m in scene.media)
           if (!m.behind) m.drawn(local, stage),
         for (final (k, words) in fitted.indexed)
@@ -1258,6 +1280,37 @@ class ReelStageState extends State<ReelStage> {
   Widget _art(FrameArt art, Duration t) => Positioned.fill(
     child: IgnorePointer(child: CustomPaint(painter: _ArtPainter(art, t))),
   );
+
+  /// [world] drawn as one picture through the camera's lens at [pose]: the
+  /// snapshot is taken afresh every frame, at the render's own size.
+  Widget _lens(int scene, CameraPose pose, List<Widget> world) {
+    final snap = _lensSnaps[scene] ??= SnapshotController(
+      allowSnapshotting: true,
+    );
+    final painter = _lensPainters[scene] ??= LensPainter();
+    final lens = pose.lens;
+    painter
+      ..lens = lens
+      ..center = _stage.center(Offset.zero) + pose.pan;
+    // Nothing to soften: the world is drawn as it is.
+    final on = lens != null && lens.active;
+    if (snap.allowSnapshotting != on) snap.allowSnapshotting = on;
+    snap.clear();
+    return Positioned.fill(
+      child: MediaQuery(
+        data: MediaQueryData(
+          size: _stage,
+          devicePixelRatio: widget.reel.format.pixelRatio * renderScale,
+        ),
+        child: SnapshotWidget(
+          controller: snap,
+          painter: painter,
+          mode: SnapshotMode.permissive,
+          child: Stack(children: world),
+        ),
+      ),
+    );
+  }
 
   /// Stacks a screen's lifted widgets by their layers, where any has one:
   /// they swap among the places their heights gave them, so the screen and

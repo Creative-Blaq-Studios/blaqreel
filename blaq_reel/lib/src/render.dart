@@ -98,13 +98,20 @@ class ReelRenderer {
     // every frame after.
     debugDisableShadows = false;
     try {
-      await tester.pumpWidget(
-        RepaintBoundary(
-          key: _boundary,
+      // Laid out but not painted until the host has loaded its fonts: a
+      // screen that waits out of sight (one the camera flies to) would
+      // otherwise be painted first in the test's plain font, whose wide
+      // glyphs overflow a row that fits in the app's own.
+      Widget stage(double shown) => RepaintBoundary(
+        key: _boundary,
+        child: Opacity(
+          opacity: shown,
           child: ReelStage(reel: reel, host: host, time: _time),
         ),
       );
+      await tester.pumpWidget(stage(0));
       await host.ready?.call(tester);
+      await tester.pumpWidget(stage(1));
       _stage.prime();
 
       for (var i = 0; i < 30 && !_stage.ready; i++) {
@@ -162,6 +169,7 @@ class ReelRenderer {
   /// Saves the frame at [t] in the video (at the reel's pace) as a PNG at
   /// [path].
   Future<void> still(Duration t, String path) async {
+    _stage.renderScale = 1;
     await seek(reel.atVideo(t));
     final image = await capture();
     await tester.runAsync(() async {
@@ -251,6 +259,7 @@ class ReelRenderer {
     Duration? to,
   }) async {
     final blur = reel.motionBlur < 1 ? 1 : reel.motionBlur;
+    _stage.renderScale = scale;
     final size = videoSize(reel.format.pixels, scale);
     final w = size.width.round(), h = size.height.round();
     // At a pace, each frame moves the reel's clock that much further.
