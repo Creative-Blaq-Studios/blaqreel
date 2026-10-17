@@ -12,6 +12,7 @@ import 'pills.dart';
 import 'spot.dart';
 import 'steps.dart';
 import 'story.dart';
+import 'words.dart';
 
 /// Builds a look for a brand and a frame.
 typedef LookBuilder = Look Function(Brand brand, LookContext ctx);
@@ -27,6 +28,7 @@ const Map<String, LookBuilder> lookRegistry = {
   'steps': stepsLook,
   'spot': spotLook,
   'pills': pillsLook,
+  'words': wordsLook,
 };
 
 /// The look [id] for [brand] in [ctx]; an unknown id fails, naming the

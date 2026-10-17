@@ -342,6 +342,20 @@ const lookCatalogue = <LookInfo>[
     ),
     moves: LookMoves(captions: CaptionMove.pill),
   ),
+  LookInfo(
+    id: 'words',
+    name: 'Word Cards',
+    about:
+        'White, the phone leaning a little, bold words beside it, and a '
+        'full-frame word card naming each chapter before the shot cuts back.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: '#FFFFFF',
+      ink: '#111111',
+      accent: '#FFD97A',
+      move: 'type',
+    ),
+  ),
 ];
 
 /// The entry for [id], or null when there is no such look.
