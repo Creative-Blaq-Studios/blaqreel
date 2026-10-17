@@ -87,6 +87,10 @@ class Device {
   /// take turns in it (a narrated reel's screens pushing in).
   final bool shadow;
 
+  /// Whether a framed device has its thin lit edge. Off for a screen that
+  /// fills the frame.
+  final bool edge;
+
   /// A device.
   const Device(
     this.size, {
@@ -94,6 +98,7 @@ class Device {
     required this.padding,
     this.frame = true,
     this.shadow = true,
+    this.edge = true,
   });
 
   /// This device without its own shadow.
@@ -103,6 +108,17 @@ class Device {
     padding: padding,
     frame: frame,
     shadow: false,
+    edge: edge,
+  );
+
+  /// This device with its corners [radius] and its edge line as [edge] says.
+  Device shaped({double? radius, bool? edge}) => Device(
+    size,
+    radius: radius ?? this.radius,
+    padding: padding,
+    frame: frame,
+    shadow: shadow,
+    edge: edge ?? this.edge,
   );
 
   /// No phone at all: a box of [size] that a piece of the app — a button, a
@@ -422,7 +438,8 @@ bool _nothing(Widget _) => false;
 /// eases back over 0.45 s, or straight on to the next spotlight if that
 /// follows within 0.3 s. Meanwhile the screen dims by [dim] in [color],
 /// except the part itself when [cut] is on (a ring of [ring] marks it).
-/// Zoom 1 dims without moving the camera.
+/// Zoom 1 dims without moving the camera, unless [pull] says how far to
+/// follow the part.
 class Spotlight {
   /// The part, as found in the screen; null when [box] is used.
   final Pick? where;
@@ -466,6 +483,15 @@ class Spotlight {
   /// How long it takes to go, after [until].
   final Duration fadeOut;
 
+  /// How far the part is pulled toward the middle, 0 to 1 (1 centres it);
+  /// null pulls it by the zoom (72% of the way at 1.55). A pull follows the
+  /// part even at zoom 1.
+  final double? pull;
+
+  /// Stops the pull where the screen's edge would show in the frame: for a
+  /// screen that fills it.
+  final bool keepCovered;
+
   /// A spotlight.
   const Spotlight({
     this.where,
@@ -481,6 +507,8 @@ class Spotlight {
     this.brackets,
     this.fadeIn = const Duration(milliseconds: 200),
     this.fadeOut = const Duration(milliseconds: 200),
+    this.pull,
+    this.keepCovered = false,
   }) : assert(where != null || box != null);
 
   /// How strongly the dim shows at [t], 0 to 1.

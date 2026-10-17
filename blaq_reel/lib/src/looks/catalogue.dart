@@ -72,6 +72,10 @@ enum CaptionMove {
 
   /// A few words at a time, large, each run on a card of its own.
   cards,
+
+  /// Large over the foot of the frame, on no plate: the look paints its own
+  /// scrim under the words, because the screen fills the frame behind them.
+  over,
 }
 
 /// The moves a look makes unless a spec says otherwise: `borrow` takes one
