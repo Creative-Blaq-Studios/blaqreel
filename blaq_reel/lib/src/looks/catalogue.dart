@@ -299,6 +299,20 @@ const lookCatalogue = <LookInfo>[
     ),
   ),
   LookInfo(
+    id: 'steps',
+    name: 'Step Cards',
+    about:
+        'Big numbered steps beside the phone, the control named in bold: a '
+        'card that changes as each step and control is said.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: 'linear-gradient(90deg,#ECE9E2 58%,#FFEFC2 58%)',
+      ink: '#17181A',
+      accent: '#FFD97A',
+      move: 'sweep',
+    ),
+  ),
+  LookInfo(
     id: 'spot',
     name: 'Spotlight Guide',
     about:

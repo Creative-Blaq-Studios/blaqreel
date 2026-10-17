@@ -10,6 +10,7 @@ import 'kinetic.dart';
 import 'look.dart';
 import 'pills.dart';
 import 'spot.dart';
+import 'steps.dart';
 import 'story.dart';
 
 /// Builds a look for a brand and a frame.
@@ -23,6 +24,7 @@ const Map<String, LookBuilder> lookRegistry = {
   'kinetic': kineticLook,
   'glow': glowLook,
   'story': storyLook,
+  'steps': stepsLook,
   'spot': spotLook,
   'pills': pillsLook,
 };
