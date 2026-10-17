@@ -11,3 +11,4 @@ export 'src/beats/analysis.dart'
     show analyzeBeats, beatSampleRate, fastestTempo, slowestTempo;
 export 'src/beats/cache.dart';
 export 'src/beats/grid.dart';
+export 'src/beats/setup.dart';
