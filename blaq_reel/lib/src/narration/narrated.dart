@@ -2025,7 +2025,13 @@ class NarratedReel {
         music: sound == 'all' ? placed : null,
         voice: [
           if (voiced)
-            VoiceLine(intro.s, take, script.lines.map((l) => l.text).join(' ')),
+            VoiceLine(
+              intro.s,
+              take,
+              script.lines.map((l) => l.text).join(' '),
+              // The spec's `voice.gain`, in dB, over the take as voiced.
+              gain: (script.voice['gain'] as num?)?.toDouble() ?? 0,
+            ),
         ],
         cues: sound != 'silent',
         cueGain: -9,
