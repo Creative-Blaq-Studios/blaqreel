@@ -4,8 +4,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../src/loudness.dart';
-import '../src/narration/model.dart';
 import '../src/narration/deliver.dart';
+import '../src/narration/model.dart';
 import '../src/narration/outputs.dart';
 import '../src/narration/plan.dart';
 import 'ai.dart';
