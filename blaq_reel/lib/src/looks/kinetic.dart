@@ -76,7 +76,7 @@ Scene kineticEndCard(LookEndCard c) {
           size: c.logoSize * c.logoScale,
           position: Offset(
             stage.width * c.logoOffset.dx,
-            stage.height * (c.logoOffset.dy - 0.08),
+            stage.height * (c.logoOffset.dy - 0.08 - c.lift),
           ),
           motion: Motion(
             scale: Track.from(0.85).to(900.ms, 1, Ease.out),
@@ -94,6 +94,7 @@ Scene kineticEndCard(LookEndCard c) {
           align: Alignment(0, wide ? 0.42 : 0.3),
           textAlign: TextAlign.center,
           maxWidth: 0.9,
+          offset: Offset(0, -c.lift),
           accent: t.ink,
           marker: true,
           markerColor: t.marker ?? t.accent,

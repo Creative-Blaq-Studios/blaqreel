@@ -317,6 +317,43 @@ const lookCatalogue = <LookInfo>[
     ),
   ),
   LookInfo(
+    id: 'saas',
+    name: 'SaaS Motion',
+    about:
+        'An airy gradient, frosted panels floating in slight 3D, a pointer '
+        'doing the work, words rising into place, one long glide of a '
+        'camera; room for chips to orbit and a button on the end card.',
+    suits: ['wide', 'square', 'vertical'],
+    preview: LookPreview(
+      ground: 'linear-gradient(135deg,#E9EDFF,#F7F3FF 55%,#FFEFE6)',
+      ink: '#17181A',
+      accent: '#FFD97A',
+      move: 'drift',
+    ),
+    moves: LookMoves(
+      hand: HandMove.cursor,
+      focus: FocusMove.brackets,
+      reveal: RevealMove.mask,
+    ),
+  ),
+  LookInfo(
+    id: 'violet',
+    name: 'Violet Glow',
+    about:
+        'Dark violet with a low glow, each line typed behind a caret, '
+        'glowing type and pills, screens passing through a star, and a '
+        'switch to white for the end card.',
+    suits: ['vertical', 'wide'],
+    preview: LookPreview(
+      ground: 'radial-gradient(ellipse at 50% 100%,#4A2A8A,#150C2A 62%)',
+      ink: '#F5F1FF',
+      accent: '#C4B5FD',
+      dark: true,
+      move: 'type',
+    ),
+    moves: LookMoves(reveal: RevealMove.type, transition: TransitionMove.morph),
+  ),
+  LookInfo(
     id: 'blocks',
     name: 'Colour Blocks',
     about:
@@ -330,6 +367,23 @@ const lookCatalogue = <LookInfo>[
       accent: '#17181A',
       move: 'sweep',
     ),
+  ),
+  LookInfo(
+    id: 'wall',
+    name: 'Type Wall',
+    about:
+        'Walls of the line\'s key words repeated in giant type, the line in '
+        'capitals rising through masks, screens cutting, the camera pulling '
+        'back on a grid of the app\'s phones at each chapter.',
+    suits: ['vertical', 'square', 'wide'],
+    preview: LookPreview(
+      ground: '#111214',
+      ink: '#F5ECD9',
+      accent: '#FFD97A',
+      dark: true,
+      move: 'sweep',
+    ),
+    moves: LookMoves(reveal: RevealMove.mask, transition: TransitionMove.cut),
   ),
   LookInfo(
     id: 'tilt',

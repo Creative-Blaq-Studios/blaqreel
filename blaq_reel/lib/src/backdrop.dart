@@ -70,8 +70,8 @@ class Backdrop {
   final double imageDim;
 
   /// Grounds this one hands over to later, in time order, each crossfading
-  /// in: a narrated reel changing look. Their own [changes] and [image] are
-  /// not drawn.
+  /// or wiping in: a narrated reel changing look. Their own [changes] and
+  /// [image] are not drawn.
   final List<GroundChange> changes;
 
   /// A backdrop.
@@ -90,26 +90,57 @@ class Backdrop {
 
   /// [first], handing over to each later ground in [then] at its time, over
   /// [fade] centred on it. With nothing in [then], [first] itself.
+  ///
+  /// Grounds alike in lightness crossfade. Given [wipeFrom] (a point in
+  /// fractions of the frame, such as the phone's centre), a light ground
+  /// and a dark one never do, since half of each is a flat grey: the new
+  /// ground grows from that point in a soft-edged circle until it fills the
+  /// frame, over [wipe] centred on its time.
   factory Backdrop.sequence(
     Backdrop first,
     List<(Duration, Backdrop)> then, {
     Duration fade = const Duration(milliseconds: 500),
-  }) => then.isEmpty
-      ? first
-      : Backdrop(
-          top: first.top,
-          bottom: first.bottom,
-          glows: first.glows,
-          vignette: first.vignette,
-          floor: first.floor,
-          motion: first.motion,
-          light: first.light,
-          image: first.image,
-          imageDim: first.imageDim,
-          changes: [
-            for (final (at, b) in then) GroundChange(at, b, fade: fade),
-          ],
-        );
+    Offset? wipeFrom,
+    Duration wipe = const Duration(milliseconds: 640),
+  }) {
+    if (then.isEmpty) return first;
+    var last = first;
+    final changes = <GroundChange>[];
+    for (final (at, b) in then) {
+      final wipes = wipeFrom != null && unlike(last, b);
+      changes.add(
+        GroundChange(
+          at,
+          b,
+          fade: wipes ? wipe : fade,
+          wipeFrom: wipes ? wipeFrom : null,
+        ),
+      );
+      last = b;
+    }
+    return Backdrop(
+      top: first.top,
+      bottom: first.bottom,
+      glows: first.glows,
+      vignette: first.vignette,
+      floor: first.floor,
+      motion: first.motion,
+      light: first.light,
+      image: first.image,
+      imageDim: first.imageDim,
+      changes: changes,
+    );
+  }
+
+  /// Its colour on average: the middle of its gradient.
+  Color get mid => Color.lerp(top, bottom, 0.5)!;
+
+  /// Whether [a] and [b] differ in lightness so much that a crossfade
+  /// between them would pass through grey: their middles stand 3:1 apart.
+  static bool unlike(Backdrop a, Backdrop b) {
+    final x = a.mid.computeLuminance(), y = b.mid.computeLuminance();
+    return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05) >= 3;
+  }
 
   /// A plain [base] with one [glow] of light behind the middle.
   factory Backdrop.glow(Color base, Color glow, {double strength = 0.35}) =>
@@ -126,8 +157,8 @@ class Backdrop {
       );
 }
 
-/// A ground a [Backdrop] hands over to at [at], crossfading over [fade]
-/// centred on it.
+/// A ground a [Backdrop] hands over to at [at], over [fade] centred on it:
+/// a crossfade, or with [wipeFrom] a wipe.
 class GroundChange {
   /// When the new ground is half in, on the reel's clock.
   final Duration at;
@@ -135,14 +166,18 @@ class GroundChange {
   /// The new ground.
   final Backdrop to;
 
-  /// How long the crossfade takes.
+  /// How long the change takes.
   final Duration fade;
+
+  /// Where a wipe grows from, in fractions of the frame; null crossfades.
+  final Offset? wipeFrom;
 
   /// A change of ground.
   const GroundChange(
     this.at,
     this.to, {
     this.fade = const Duration(milliseconds: 500),
+    this.wipeFrom,
   });
 }
 
@@ -198,15 +233,51 @@ class BackdropPainter extends CustomPainter {
         continue;
       }
       _paint(canvas, size, from);
-      canvas.saveLayer(
-        Offset.zero & size,
-        Paint()..color = Color.fromRGBO(0, 0, 0, p),
-      );
-      _paint(canvas, size, c.to);
-      canvas.restore();
+      final origin = c.wipeFrom;
+      if (origin == null) {
+        canvas.saveLayer(
+          Offset.zero & size,
+          Paint()..color = Color.fromRGBO(0, 0, 0, p),
+        );
+        _paint(canvas, size, c.to);
+        canvas.restore();
+        return;
+      }
+      _wipe(canvas, size, c.to, origin, p);
       return;
     }
     _paint(canvas, size, from);
+  }
+
+  /// [to] grown [p] of the way from [origin] (fractions of the frame) in a
+  /// circle with a soft edge, until it covers the farthest corner.
+  void _wipe(Canvas canvas, Size size, Backdrop to, Offset origin, double p) {
+    final rect = Offset.zero & size;
+    final c = Offset(origin.dx * size.width, origin.dy * size.height);
+    final soft = size.shortestSide * 0.22;
+    final far = [
+      rect.topLeft,
+      rect.topRight,
+      rect.bottomLeft,
+      rect.bottomRight,
+    ].map((k) => (k - c).distance).reduce(math.max);
+    final r = (far + soft) * p;
+    if (r <= 0) return;
+    canvas.saveLayer(rect, Paint());
+    _paint(canvas, size, to);
+    // Keep only the circle: solid inside, fading out over its edge.
+    final inner = math.max(0.0, (r - soft) / r);
+    canvas
+      ..drawRect(
+        rect,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = RadialGradient(
+            colors: const [Color(0xFF000000), Color(0x00000000)],
+            stops: [inner, 1],
+          ).createShader(Rect.fromCircle(center: c, radius: r)),
+      )
+      ..restore();
   }
 
   void _paint(Canvas canvas, Size size, Backdrop backdrop) {
