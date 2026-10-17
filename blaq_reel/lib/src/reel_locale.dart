@@ -98,11 +98,8 @@ void _tell(String lang) {
       (e.widget as Localizations).locale.toLanguageTag(),
   };
   final want = localeParts(lang).language;
-  if (shown.isEmpty ||
-      shown.any((t) => t.split('-').first == want) ||
-      !_told.add(lang)) {
-    return;
-  }
+  if (shown.isEmpty || shown.any((t) => t.split('-').first == want)) return;
+  _told.add(lang);
   debugPrintSynchronously(
     'blaq_reel: the app has no ${languageName(lang)} ($lang) localizations, '
     'so its screens stay in ${shown.join(', ')}. Add $lang to its '
