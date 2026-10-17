@@ -356,7 +356,23 @@ class HeroScene {
       }
     }
     final focus = (merged['focus'] as Map?)?.cast<String, Object?>() ?? {};
-    final target = focus['target'];
+    var target = focus['target'];
+    // The preset's own focus on an object left out for want of a picture
+    // (an app with no parts yet) moves to the phone, or the first object;
+    // a target the scene names itself must be there.
+    final ownTarget = (scene['focus'] as Map?)?['target'] != null;
+    if (target != null &&
+        !ownTarget &&
+        leftOut.contains(target) &&
+        objects.isNotEmpty) {
+      target = objects
+          .firstWhere(
+            (o) => o['kind'] == 'phone',
+            orElse: () => objects.first,
+          )['id'];
+      focus['target'] = target;
+      merged['focus'] = focus;
+    }
     if (target != null && !objects.any((o) => o['id'] == target)) {
       problems.add(
         'focus.target: no object "$target"'
