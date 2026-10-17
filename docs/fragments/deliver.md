@@ -82,14 +82,30 @@ Which frame comes from the spec's `thumbnail`:
 | no key | the first `focus` or `lift` action's moment plus 0.6 s, else 40% of the way in |
 | `"thumbnail": false` | no poster image |
 
-A **title** is set large at the foot of the frame in the brand's display
-face (`brand.fonts.display`) and paper colour, with a short accent bar above
-it, over a scrim of the brand's ink that fades in from the middle of the
-frame to nearly solid at the foot, so it reads at thumbnail size and
-whatever the reel's own words say there only ghosts through. It shrinks to
-fit in three rows. `{"at"}` and `{"line"}` together are an error, as is a
-time outside the video or a line that is not there; the output says so and
-no image is made.
+**A narrated reel is drawn again for its poster image**, not taken as the
+video shows it:
+
+- **Never the spoken line.** A frame caught mid-sentence reads as a caption,
+  so the karaoke line is left off every poster. The phone, the ground and
+  any `focus` or `lift` state at that moment stay.
+- **No title:** the frame is otherwise as the video has it, step label
+  (`STEP 02  ADD ONE`) included.
+- **With a title:** no step label either, and the frame is laid out as a
+  thumbnail. The title takes one side, the phone a little larger on the
+  other: **the left** in wide (16:9) and square frames (the phone pushed
+  right), **the top** in vertical (9:16) and portrait (4:5) frames (the
+  phone sat lower). The title is set large in the brand's display face
+  (`brand.fonts.display`) and paper colour, with a short accent bar above it,
+  and shrinks to fit (four rows beside the phone, three across the top). The
+  scrim is a soft panel of the brand's ink only as big as the title block,
+  bleeding off the edge the title leans on, so the rest of the frame is
+  untouched.
+
+A reel that is not narrated (a pack or a Dart reel) has no layout to leave a
+side free, so its poster is the frame as drawn, and a title is set at the
+foot of it over a scrim that fades up from the bottom edge. `{"at"}` and
+`{"line"}` together are an error, as is a time outside the video or a line
+that is not there; the output says so and no image is made.
 
 The reel is walked to the moment the way a render plays it (a tenth of a
 second at a time), so real presses (`"press": true`) have been made and the
@@ -202,7 +218,8 @@ Pure, in `package:blaq_reel/narration.dart` (no Flutter), `deliver.dart` and
   `chaptersFfmetadata(chapters, length)`, `youtubeChaptersProblem(chapters,
   length)` (null, or why not), `youtubeMinChapters`,
   `youtubeMinChapterLength`.
-- `ThumbnailPick`, `pickThumbnail(key, plan:, length:)`, `thumbnailSize`.
+- `ThumbnailPick`, `pickThumbnail(key, plan:, length:)`, `thumbnailSize`,
+  `PosterStyle` (`titled`), `PosterSide` and `posterSide(width, height)`.
 - `LoopSpan`, `parseLoopSpan(value, length:)`, `LoopFrames` (the frame
   maths: how many are drawn, which are blended and with what weight),
   `loopSize`, `loopMinLength`, `loopCrossfade`, `loopGifBudget`.
@@ -214,14 +231,20 @@ Pure, in `package:blaq_reel/narration.dart` (no Flutter), `deliver.dart` and
 
 Engine, in `package:blaq_reel/blaq_reel.dart`:
 
-- `ReelRenderer.thumbnail(jpg, at:, title:, brand:)`,
+- `ReelRenderer.thumbnail(jpg, at:, title:, brand:, side:)` (`side` puts the
+  title on that side of a frame that was drawn to leave it free, else it is
+  at the foot),
   `ReelRenderer.loop(span, webp:, gif:, mp4:, width:, fps:)` and
   `ReelRenderer.walkTo(video)`, an extension (`ReelDelivery`). Use them on a
   renderer that has just been mounted: a reel can press real buttons as it
   plays, so one that has played is not where a fresh one is.
-- `deliverBeside(tester, video, reel:, host:, config:, options:, spec:)`
-  does all of the above for a final and prints the `blaq_reel:` lines; the
-  runner calls it after each `video` job.
+- `deliverBeside(tester, video, reel:, host:, config:, options:, spec:,
+  poster:)` does all of the above for a final and prints the `blaq_reel:`
+  lines; the runner calls it after each `video` job. `poster` builds the
+  reel as a poster image's frame (null for a reel that is drawn the same).
+- `NarratedReel(poster: PosterStyle(titled: ...))` and
+  `ReelSpec.build(..., poster:)` build a narrated reel as a poster image's
+  frame; any other spec ignores it.
 
 In `package:blaq_reel/cli/files.dart`: `renderExts`, `deliverExts`,
 `isRenderOf(..., loops:)`, `compareOutputs`, `isLoopClip`.
@@ -253,6 +276,15 @@ In `package:blaq_reel/cli/files.dart`: `renderExts`, `deliverExts`,
 - The playback loop and the `loop` key are different things: the editor's
   loop button (L) loops the scene's preview in the page.
 
+## `init`'s first cut
+
+The generated `app_reels/cuts/first.dart` had its `// TODO` note after the
+screen on the same line, which swallowed the comma that ends the argument,
+so the file did not compile. The notes are now on lines of their own.
+`test/init_generated_test.dart` initializes scratch apps (each state
+management, with and without a screen found) and has `dart format` read every
+Dart file `init` writes, which stops at a syntax error.
+
 ## Tests
 
 `test/deliver_test.dart` (chapter text and the YouTube rules, the metadata
@@ -260,8 +292,11 @@ file, the poster pick for each spec form, span parsing, the loop's frames,
 options, names), `test/deliver_ffmpeg_test.dart` (chapters really in an MP4
 by `ffprobe -show_chapters`, the JPEG's size, the three loops' frames and
 the missing-WebP case), `test/deliver_render_test.dart` (the engine draws a
-poster image and a loop of a real reel; the seam of a loop of a moving clip
-is no bigger a step than any other), `test/deliver_files_test.dart` (file
-names, listing, cleaning, the render command's flags, the studio's outputs
-and its refusal of a bad loop). The FFmpeg ones are skipped where FFmpeg or
-FFprobe is missing.
+poster image and a loop of a real reel; a title's scrim is behind the title
+only, on the left or on top; the seam of a loop of a moving clip is no
+bigger a step than any other), `test/deliver_poster_test.dart` (a narrated
+reel drawn as a poster image: no spoken line, no step label with a title,
+the phone larger and on the side away from the title), `test/deliver_files_test.dart`
+(file names, listing, cleaning, the render command's flags, the studio's
+outputs and its refusal of a bad loop). The FFmpeg ones are skipped where
+FFmpeg or FFprobe is missing.
