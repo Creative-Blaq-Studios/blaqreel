@@ -20,6 +20,7 @@ import '../format.dart';
 import '../layer.dart';
 import '../media.dart';
 import '../motion.dart';
+import '../moves/cta.dart';
 import '../moves/morph.dart';
 import '../packs/brand.dart';
 import '../packs/glass_layers.dart';
@@ -387,13 +388,15 @@ class NarratedReel {
     ).to(bodyLength, layout.zoom * 1.015, Ease.linear);
     final endLength = (length - endAt).s - cardDelay;
     final card = end;
-    final fitted = card == null
+    // A button on the end card, and the address it brings, if any.
+    final cta = (p['end'] as Map?)?['cta'] as Map?;
+    final unlifted = card == null
         ? null
         : GlassEnd(
             logo: card.logo,
             logoSize: card.logoSize,
             line: card.line,
-            url: card.url,
+            url: cta?['url'] as String? ?? card.url,
             fan: card.fan,
             length: endLength,
             lineWords: card.lineWords,
@@ -404,6 +407,9 @@ class NarratedReel {
             logoZoom: card.logoZoom,
             media: card.media,
           );
+    final fitted = unlifted == null || cta == null
+        ? unlifted
+        : liftedCard(unlifted, ctaLift(format));
 
     // ── The screens, one layer each, taking turns in one phone ───────────
     final screens = [
@@ -863,6 +869,26 @@ class NarratedReel {
         var drawn = pack(end: fitted).endScene(fitted);
         if (endMorph) {
           drawn = foldedCard(drawn, settle: _endFade, color: look.accent);
+        }
+        if (cta != null) {
+          drawn = withCta(
+            drawn,
+            format: format,
+            text: '${cta['text']}',
+            style: TextStyle(
+              fontFamily: brand.text,
+              fontSize: 0.046 * format.logical.shortestSide,
+              fontWeight: FontWeight.w700,
+              fontVariations: const [FontVariation('wght', 700)],
+              letterSpacing: 0.1,
+            ),
+            color: look.accent,
+            ink: ctaInk(look.accent, brand.ink),
+            rise: ctaRise.s,
+            press: ctaPress.s,
+            line: fitted.line,
+            url: fitted.url,
+          );
         }
         // The plan's chime plays as the card comes; not the pack's own.
         endScene = Scene(

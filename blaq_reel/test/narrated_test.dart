@@ -550,6 +550,59 @@ void main() {
       await r.close();
     });
 
+    testWidgets('gives the end card a button, the address under it', (
+      tester,
+    ) async {
+      // Given an end card with a button and its own address
+      final spec = partsSpec()
+        ..['end'] = {
+          'line': 'Spend, say it, done.',
+          'cta': {'text': 'Get Khumio', 'url': 'example.com/get'},
+        };
+      final narrated = NarratedReel(
+        spec: spec,
+        kit: narratedKit(TextEditingController()),
+        brand: Brand.from(narratedConfig),
+        format: Format.vertical,
+        end: GlassEnd(
+          logo: (t) => const Text('Khumio'),
+          logoSize: const Size(340, 110),
+          line: 'Spend, say it, done.',
+          url: 'example.com',
+        ),
+      );
+      final plan = narrated.plan('c');
+      final reel = narrated.build('c');
+      // Then it runs as long as the plan says, long enough for the press
+      expect(_sec(reel.length), closeTo((plan['length']! as num), 1e-3));
+      // And the card draws the button, and the button's address once,
+      // after the button rises
+      final card = reel.scenes.last;
+      final urls = [
+        for (final w in card.words)
+          if (w.plain.startsWith('example.com')) w,
+      ];
+      expect(urls.single.plain, 'example.com/get');
+      expect(_sec(urls.single.at), greaterThan(ctaRise));
+      // And the press taps
+      final cta = ((plan['end']! as Map)['cta']! as Map);
+      final press = (cta['press']! as num).toDouble();
+      expect(
+        reel.cues.any(
+          (c) => c.sound == 'tap' && (_sec(c.at) - press).abs() < 1e-3,
+        ),
+        isTrue,
+      );
+      // And every moment of it draws
+      final r = ReelRenderer(tester, reel, host: narratedHost);
+      await r.mount();
+      final s = (plan['end']! as Map)['card']! as num;
+      for (var t = s + 1.8; t < _sec(reel.length); t += 0.15) {
+        await r.seek(t.s);
+      }
+      await r.close();
+    });
+
     test('reads its times from app_reels/voice/<reel>/timing.json', () {
       final dir = Directory.systemTemp.createTempSync('blaq_reel_timing');
       addTearDown(() => dir.deleteSync(recursive: true));

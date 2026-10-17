@@ -2,6 +2,7 @@
 /// spoken reveals, the morphs, the end card's button and the orbits.
 library;
 
+export 'cta.dart';
 export 'morph.dart';
 export 'push.dart';
 export 'spoken.dart';

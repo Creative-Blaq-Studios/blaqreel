@@ -141,4 +141,45 @@ void main() {
       expect(none, lessThan(some));
     });
   });
+
+  group('the end card button', () {
+    test('its text is dark where that reads, else white', () {
+      const butter = Color(0xFFFFD97A), violet = Color(0xFF3A2BB8);
+      expect(ctaInk(butter, _ink), _ink);
+      expect(ctaInk(violet, _ink), const Color(0xFFFFFFFF));
+    });
+
+    testWidgets(
+      'it rises, is pressed and springs back, drawing all the while',
+      (tester) async {
+        const style = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
+        final size = CtaPill.sizeOf('Get the app', style);
+        expect(size.height, closeTo(16 * 2.7, 1e-9));
+        expect(size.width, greaterThan(size.height * 2));
+        final box = size + const Offset(CtaPill.pad * 2, CtaPill.pad * 2);
+        for (var t = 1.9; t < 4.2; t += 0.05) {
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Center(
+                child: SizedBox.fromSize(
+                  size: box,
+                  child: CtaPill(
+                    text: 'Get the app',
+                    style: style,
+                    color: const Color(0xFFFFD97A),
+                    ink: _ink,
+                    t: t.s,
+                    rise: 2.s,
+                    press: 3.1.s,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
 }
