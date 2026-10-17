@@ -12,9 +12,11 @@ import '../src/narration/model.dart';
 import '../src/narration/outputs.dart';
 import '../src/sfx.dart';
 import 'ai.dart';
+import 'claude_run.dart';
 import 'cutout_swift.dart';
 import 'files.dart';
 import 'init.dart';
+import 'narration_draft.dart';
 import 'pages.dart';
 import 'project.dart';
 import 'studio.dart';
@@ -37,6 +39,7 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(_Sfx())
         ..addCommand(_Voice())
         ..addCommand(_Script())
+        ..addCommand(_Draft())
         ..addCommand(_Align())
         ..addCommand(_Map())
         ..addCommand(_Looks())
@@ -754,6 +757,160 @@ class _Script extends Command<int> {
   }
 }
 
+class _Draft extends Command<int> {
+  _Draft() {
+    argParser
+      ..addOption(
+        'brief',
+        help:
+            'What the reel shows, who it is for, the one thing to remember '
+            '(or give it after the reel\'s name).',
+      )
+      ..addOption(
+        'arc',
+        allowed: NarrationBrief.arcs,
+        allowedHelp: {
+          'walkthrough': 'One task, step by step. The default.',
+          'explainer': 'One idea: the problem, how the app solves it.',
+        },
+        defaultsTo: 'walkthrough',
+        help: 'What kind of script.',
+      )
+      ..addOption(
+        'length',
+        valueHelp: 'seconds',
+        help: 'How long the reel should run (default 30).',
+      )
+      ..addOption(
+        'pace',
+        valueHelp: 'words a minute',
+        help:
+            'With the length, how many words (default: the spec\'s, else 150).',
+      )
+      ..addOption('tone', help: 'How the voice sounds.')
+      ..addOption(
+        'format',
+        allowed: NarrationBrief.formats,
+        help: 'The format it is for (default: the spec\'s, else wide).',
+      )
+      ..addOption(
+        'from',
+        valueHelp: 'reel',
+        help:
+            'Revise this reel\'s script (keeping its voice, look and end '
+            'card) instead of writing a new one.',
+      )
+      ..addFlag(
+        'force',
+        negatable: false,
+        help: 'Replace the reel if it is already there.',
+      );
+  }
+
+  @override
+  String get name => 'draft';
+
+  @override
+  String get description =>
+      'Draft a narrated reel from a brief with Claude Code: the lines, their '
+      'screens, and the actions on their words.';
+
+  @override
+  String get invocation =>
+      'blaq_reel draft <reel> "what it shows…" [--length 30] [--arc explainer]';
+
+  @override
+  Future<int> run() async {
+    final r = argResults!;
+    if (r.rest.isEmpty) throw UsageException('Name a reel.', usage);
+    final text = (r['brief'] as String? ?? r.rest.skip(1).join(' ')).trim();
+    if (text.isEmpty) {
+      throw UsageException(
+        'Say what the reel shows: `draft ${r.rest.first} "…"`.',
+        usage,
+      );
+    }
+    num? number(String key) {
+      final v = r[key] as String?;
+      if (v == null) return null;
+      return num.tryParse(v) ??
+          (throw UsageException('--$key is a number, not "$v".', usage));
+    }
+
+    final project = Project.find();
+    final reel = r.rest.first;
+    final from = r['from'] as String?;
+    final start = from == null ? null : VoiceFiles(project, from).readSpec();
+    final voice = start?['voice'];
+    final brief = NarrationBrief(
+      brief: text,
+      arc: r['arc'] as String,
+      seconds: number('length')?.toDouble() ?? 30,
+      pace:
+          number('pace')?.toDouble() ??
+          (voice is Map ? (voice['pace'] as num?)?.toDouble() : null) ??
+          150,
+      tone:
+          r['tone'] as String? ??
+          (voice is Map ? voice['tone'] as String? : null) ??
+          NarrationBrief.defaultTone,
+      format:
+          r['format'] as String? ??
+          (start?['format'] is String ? start!['format']! as String : 'wide'),
+      start: start,
+      revise: start != null,
+    );
+    try {
+      brief.validate();
+    } on FormatException catch (e) {
+      throw UsageException(e.message, usage);
+    }
+    stdout.writeln(
+      'Drafting $reel for ${project.name}: ${brief.arc}, about '
+      '${brief.seconds.round()} s, ${brief.format}'
+      '${from == null ? '' : ', revising $from'}',
+    );
+    final draft = await draftReel(
+      project,
+      reel,
+      brief,
+      force: r['force'] as bool,
+      drafter: NarrationDrafter(project, onUpdate: _printSteps()),
+      log: (m) => stdout.writeln('  $m'),
+    );
+    final script = draft.script;
+    stdout.writeln(
+      '  ✓ app_reels/specs/$reel.json  (${script.lines.length} lines, '
+      '${draft.words} words, about ${draft.seconds.round()} s of '
+      '${brief.seconds.round()})',
+    );
+    if (draft.note != null) stdout.writeln('  ${draft.note}');
+    stdout
+      ..writeln()
+      ..writeln(
+        voiceScript(
+          script,
+          estimateTiming(script, wpm: brief.pace),
+          title: reel,
+        ),
+      );
+    if (draft.problems.isNotEmpty) {
+      stdout.writeln(
+        'Still to put right (${draft.problems.length}), in '
+        'app_reels/specs/$reel.json or in the studio:',
+      );
+      for (final p in draft.problems) {
+        stdout.writeln('  - $p');
+      }
+    }
+    stdout.writeln(
+      'Next: `dart run blaq_reel studio` to see and edit it, then '
+      '`dart run blaq_reel voice $reel`.',
+    );
+    return 0;
+  }
+}
+
 class _Align extends Command<int> {
   _Align() {
     argParser.addOption(
@@ -1029,6 +1186,17 @@ class _Storyboard extends _ReelCommand {
   }
 }
 
+/// Prints each step of a Claude run as it happens, once.
+void Function(ClaudeRun run) _printSteps() {
+  var shown = 0;
+  return (run) {
+    for (final step in run.steps.skip(shown)) {
+      stdout.writeln('  · ${step.text}');
+    }
+    shown = run.steps.length;
+  };
+}
+
 class _Inventory extends Command<int> {
   _Inventory() {
     argParser.addOption(
@@ -1050,19 +1218,9 @@ class _Inventory extends Command<int> {
     final project = Project.find();
     final find = argResults!['find'] as String?;
     stdout.writeln(find == null ? 'Reading the app…' : 'Looking for "$find"…');
-    var shown = 0;
     final found = await Drafter(
       project,
-      onUpdate: (run) {
-        // Claude's steps as they happen.
-        for (final step in run.steps.skip(shown)) {
-          stdout.writeln('  · ${step.text}');
-        }
-        shown = run.steps.length;
-        if (run.sessionId != null && shown == 0) {
-          stdout.writeln('  session ${run.sessionId}');
-        }
-      },
+      onUpdate: _printSteps(),
     ).inventory(lookFor: find);
     mergeInventory(project, found, replace: find == null);
     for (final i in found) {
