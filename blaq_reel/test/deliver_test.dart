@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:blaq_reel/narration.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -85,6 +88,32 @@ void main() {
 
     test('Given no chapters, then there are none', () {
       expect(chaptersOf(_plan()), isEmpty);
+    });
+  });
+
+  group('chapters from a script', () {
+    Map<String, Object?> spec() =>
+        jsonDecode(
+              File('../docs/narration-spec.example.json').readAsStringSync(),
+            )
+            as Map<String, Object?>;
+
+    test('Given a script with an intro, then the chapters move with the voice '
+        'and the first is still at 0:00', () {
+      // Given the Say it example, planned with no voice (the estimate)
+      final plain = narrationPlan(spec(), null);
+      // When the same script has a 2.6 s intro before the voice
+      final withIntro = narrationPlan({...spec(), 'open': 'mark'}, null);
+      final a = chaptersOf(plain), b = chaptersOf(withIntro);
+      // Then it has the same chapters, the later ones 2.6 s on
+      expect([for (final c in b) c.name], [for (final c in a) c.name]);
+      expect(a.map((c) => c.name), ['Say it', 'Check it', 'Share it']);
+      for (var i = 1; i < a.length; i++) {
+        expect(b[i].t - a[i].t, closeTo(2.6, 1e-6));
+      }
+      // And the list still starts at the start of the video
+      expect((a.first.t, b.first.t), (0, 0));
+      expect(chaptersText(b), startsWith('0:00 Say it\n'));
     });
   });
 
