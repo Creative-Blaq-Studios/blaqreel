@@ -330,6 +330,21 @@ const lookCatalogue = <LookInfo>[
       move: 'drift',
     ),
   ),
+  LookInfo(
+    id: 'tilt',
+    name: 'Brand Tilt',
+    about:
+        'The phone leaning in deep perspective on a flat field of the brand '
+        'colour, its steps numbered beside it, a coin or a card sliding past '
+        'between them.',
+    suits: ['wide', 'vertical'],
+    preview: LookPreview(
+      ground: '#FFD97A',
+      ink: '#17181A',
+      accent: '#FFFFFF',
+      move: 'lift',
+    ),
+  ),
 ];
 
 /// The entry for [id], or null when there is no such look.

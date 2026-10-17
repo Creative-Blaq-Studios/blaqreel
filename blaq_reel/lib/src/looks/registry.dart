@@ -11,6 +11,7 @@ import 'kinetic.dart';
 import 'look.dart';
 import 'shapes.dart';
 import 'story.dart';
+import 'tilt.dart';
 
 /// Builds a look for a brand and a frame.
 typedef LookBuilder = Look Function(Brand brand, LookContext ctx);
@@ -25,6 +26,7 @@ const Map<String, LookBuilder> lookRegistry = {
   'story': storyLook,
   'bleed': bleedLook,
   'shapes': shapesLook,
+  'tilt': tiltLook,
 };
 
 /// The look [id] for [brand] in [ctx]; an unknown id fails, naming the

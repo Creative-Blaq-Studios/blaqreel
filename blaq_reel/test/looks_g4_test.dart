@@ -326,4 +326,123 @@ void main() {
       );
     });
   });
+
+  group('Brand Tilt', () {
+    test('is a flat field of the accent, with deep perspective', () {
+      final look = buildLook('tilt', _brand, LookContext(format: Format.wide));
+      final t = look.tokens;
+      expect(t.ground.top, _brand.accent);
+      expect(t.ground.bottom, _brand.accent);
+      expect(t.ground.glows, isEmpty);
+      expect(_contrast(t.ink, _brand.accent), greaterThanOrEqualTo(4.5));
+      expect(look.camera.distance, lessThan(1100));
+      expect(look.device.turn.abs(), greaterThan(15));
+      expect(look.type.label, isFalse, reason: 'it draws its own steps');
+    });
+
+    test('sets pale type on a dark accent, and says so', () {
+      const navy = Brand(
+        ink: Color(0xFF101114),
+        accent: Color(0xFF14307A),
+        paper: Color(0xFFF4F1EA),
+        display: 'Roboto',
+        text: 'Roboto',
+      );
+      final look = buildLook('tilt', navy, LookContext(format: Format.wide));
+      expect(look.light, isFalse);
+      expect(look.tokens.ink, navy.paper);
+      expect(
+        _contrast(look.tokens.ink, navy.accent),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        _contrast(
+          look.tokens.ink,
+          Color.alphaBlend(look.tokens.plate, navy.accent),
+        ),
+        greaterThanOrEqualTo(4.5),
+        reason: 'the line on its plate in a tall frame',
+      );
+    });
+
+    testWidgets('lights each step in turn', (tester) async {
+      final look = buildLook('tilt', _brand, LookContext(format: Format.wide));
+      final beats = _beats(Format.wide);
+      final size = Format.wide.logical;
+      final phone = Rect.fromCenter(
+        center: Offset(size.width * 0.67, size.height / 2),
+        width: 140,
+        height: 300,
+      );
+      Future<List<int>> at(double t) => _painted(
+        tester,
+        look.props.behind!,
+        size,
+        LookFrame(look: look, t: t, strength: 1, phone: phone, beats: beats),
+      );
+      // Given the first, second and third chapters
+      final first = await at(beats.steps[0].s + 2);
+      final second = await at(beats.steps[1].s + 2);
+      final third = await at(beats.steps[2].s + 2);
+      // Then each shows a different step lit
+      expect(first, isNot(second));
+      expect(second, isNot(third));
+      // And a tall frame has its own stepper along the top
+      final tall = Format.vertical.logical;
+      final stepper = await _painted(
+        tester,
+        look.props.behind!,
+        tall,
+        LookFrame(
+          look: look,
+          t: beats.steps[1].s + 2,
+          strength: 1,
+          phone: Rect.fromCenter(
+            center: Offset(tall.width / 2, tall.height * 0.37),
+            width: 170,
+            height: 370,
+          ),
+          beats: beats,
+        ),
+      );
+      expect(stepper, isNotEmpty);
+    });
+
+    testWidgets('a coin crosses as a chapter turns and a card as the screen '
+        'changes', (tester) async {
+      final look = buildLook('tilt', _brand, LookContext(format: Format.wide));
+      final beats = _beats(Format.wide);
+      final size = Format.wide.logical;
+      final phone = Rect.fromCenter(
+        center: Offset(size.width * 0.67, size.height / 2),
+        width: 140,
+        height: 300,
+      );
+      Future<List<int>> front(double t) => _painted(
+        tester,
+        look.props.front!,
+        size,
+        LookFrame(look: look, t: t, strength: 1, phone: phone, beats: beats),
+      );
+      // When it is drawn before anything has moved
+      final bare = await front(0.2);
+      // Then there is nothing in front of the phone
+      expect(bare.every((b) => b == 0), isTrue);
+      // And mid-way through a chapter turn there is a coin
+      final turn = beats.steps[1].s;
+      expect(await front(turn + 0.75), isNot(bare));
+      // And once it has gone, nothing again (clear of any cut)
+      final quiet = beats.cuts.every((c) => (c - turn - 3).abs() > 1.6)
+          ? turn + 3
+          : null;
+      if (quiet != null) {
+        expect((await front(quiet)).every((b) => b == 0), isTrue);
+      }
+      // And a screen change that is not a chapter turn brings a card
+      final cut = beats.cuts.firstWhere(
+        (c) => beats.steps.every((s) => (s.s - c).abs() > 0.9),
+      );
+      expect(await front(cut + 0.6), isNot(bare));
+    });
+  });
 }
