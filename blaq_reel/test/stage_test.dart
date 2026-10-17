@@ -458,6 +458,16 @@ void main() {
     await r.close();
   });
 
+  test('Given a device, then its body is the screen grown by its bezel, '
+      'and it describes itself for the catalogue', () {
+    const d = Device.iphone;
+    expect(d.bodySize, const Size(393 + 24, 852 + 24));
+    expect(d.bodyRadius, 55 + 12);
+    expect(d.toJson(), containsPair('bezel', 12.0));
+    expect(d.toJson(), containsPair('width', 393.0));
+    expect(const Device.bare(Size(10, 10)).bezel, 0);
+  });
+
   test('Given a focus whose part left the screen early, then it lets go '
       'from then, not at its own end', () {
     const spot = Spotlight(

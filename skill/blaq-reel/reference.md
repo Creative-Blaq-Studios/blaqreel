@@ -60,6 +60,14 @@ final host = ReelHost(
   settle: (tester) async {},   // once lifted parts are copied
   cues: {'speech': speech.hear}, // the app's seams a `hear` action feeds
 );
+```
+
+A kit's `device` (default `Device.iphone`: a 393×852 screen, insets 59 and
+34, corners 55, a 12-unit bezel) is the one phone: its screens are captured
+at that size, and the 2D and 3D phones are built to it. Change it in the kit,
+never in one renderer.
+
+```dart
 
 // app_reels/kit.dart: what a spec can use
 final kit = ReelKit(

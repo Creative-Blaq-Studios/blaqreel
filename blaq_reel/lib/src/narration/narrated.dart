@@ -526,7 +526,7 @@ class NarratedReel {
     // A look that fills the frame scales the screen until it covers it, and
     // rests it on a part of the screen; the rest are the format's.
     final stageSize = format.logical;
-    final phoneSize = Device.iphone.size;
+    final phoneSize = kit.device.size;
     final cover = math.max(
       stageSize.width / phoneSize.width,
       stageSize.height / phoneSize.height,
@@ -622,8 +622,10 @@ class NarratedReel {
 
     Pick pick(Object? part) =>
         ReelSpec.pick((part! as Map).cast<String, Object?>());
-    final device = Device.iphone.unshadowed;
-    final bodySize = device.size + const Offset(17.2, 17.2);
+    // The kit's phone: the size its screens are captured at, its corners
+    // and its bezel, the same in every renderer.
+    final device = kit.device.unshadowed;
+    final bodySize = device.bodySize;
     const push = Duration(milliseconds: 420);
     // What taps a screen: `"hand": "cursor"` (a desktop pointer that clicks
     // and types), a picture (`"hand": {…}`, the reel's), else the hand of
@@ -830,7 +832,7 @@ class NarratedReel {
         LookDevice d(Look l) => l.device;
         Color body(Look l) => d(l).body ?? l.tokens.ink;
         double drawn(Look l) => d(l).bare ? 0 : 1;
-        double radius(Look l) => (d(l).radius ?? device.radius) + 8.6;
+        double radius(Look l) => (d(l).radius ?? device.radius) + device.bezel;
         final glowA = d(a).glow, glowB = d(b).glow;
         return _PhoneBody(
           color: f >= 1 ? body(b) : Color.lerp(body(a), body(b), f)!,
@@ -1416,7 +1418,7 @@ class NarratedReel {
             morphs: morphs,
             t: t,
             color: endLook.tokens.accent,
-            radius: device.radius + 8.6,
+            radius: device.bodyRadius,
           ),
           size: bodySize,
           motion: phone.motion(),
@@ -1678,7 +1680,7 @@ class NarratedReel {
             Layer(
               _PhoneBody(
                 color: look.device.body ?? look.tokens.ink,
-                radius: device.radius + 8.6,
+                radius: device.bodyRadius,
                 shadow: look.device.shadow * 0.6,
               ),
               size: bodySize,

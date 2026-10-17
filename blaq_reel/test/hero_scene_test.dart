@@ -454,6 +454,37 @@ void main() {
       ]);
     });
 
+    test('the 3D phone is built to the device the pictures were drawn for, '
+        'and a picture that does not fit it is refused', () {
+      HeroScene scene() => _parse({
+        'mood': 'orbit',
+        'objects': [
+          {'id': 'phone', 'face': 'home'},
+        ],
+      });
+      // Given a catalogue drawn for a 393×852 phone with a 12-unit bezel
+      cat.map['device'] = {
+        'width': 393.0,
+        'height': 852.0,
+        'radius': 55.0,
+        'bezel': 12.0,
+      };
+      // Then the job's phone is that phone, its corner as a superellipse
+      final dv = heroJob(scene(), cat, brand: {}).job['device']! as Map;
+      expect(dv['screen'], [393.0, 852.0]);
+      expect(dv['bezel'], 12.0);
+      expect(dv['radius'], closeTo(78, 0.01));
+
+      // Given a device whose screen the 786×1704 picture does not fit
+      cat.map['device'] = {'width': 430.0, 'height': 932.0 * 1.1};
+      // Then the job is refused, naming the sizes
+      expect(
+        () => heroJob(scene(), cat, brand: {}),
+        throwsA(isA<HeroSceneError>()),
+      );
+      cat.map.remove('device');
+    });
+
     test('a hole from another screen is a problem', () {
       final s = _parse({
         'mood': 'orbit',

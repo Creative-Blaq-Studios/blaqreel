@@ -80,11 +80,14 @@
 - The hero phone has a small round camera hole instead of an island: a
   generic phone.
 - A localised host keeps the app's cues.
-- **One phone, everywhere.** The 3D phone is built to the 2D phone's own
-  proportions (its screen, corners and bezel), shows the screen with its
-  status bar in its true colours (unlit, under faint glass), and has a
-  matte frame in every mood: satin, no mirror metal, no clear coat. The 2D
-  phone's screen edge is a soft line to match.
+- **One phone, everywhere.** `Device` has a `bezel` (12) and the kit names
+  the one device (`ReelKit.device`): the size and insets its screens are
+  captured at, its corners and its bezel. The catalogue writes it into
+  `map.json`; the 2D phone's body and the 3D phone are both built from it,
+  and a hero job refuses a screen picture that does not fit the device's
+  screen rather than stretching it. The 3D phone is the render research
+  prototype's: a graphite metal slab with a bevelled rim, black glass, and
+  the screen's own continuous corners; its screen shows the status bar.
 - **Every look takes its colours from the app's palette.** Looks with hues
   of their own now use palette roles, keeping their structure: SaaS Motion
   (the accent's tint and companions, not sky, lilac and peach), Violet Glow,

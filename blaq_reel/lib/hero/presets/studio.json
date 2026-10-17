@@ -48,11 +48,7 @@
       "id": "phone",
       "kind": "phone",
       "size": 1.56,
-      "material": {
-        "color": "mix(ink, #2a2a30, 0.6)",
-        "metalness": 0.12,
-        "roughness": 0.62
-      },
+      "material": {},
       "float": {
         "amp": 0.02,
         "speed": 0.18

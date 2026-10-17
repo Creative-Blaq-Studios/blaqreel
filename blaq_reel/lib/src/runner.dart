@@ -562,6 +562,7 @@ Future<void> _catalogue(
             else
               Layer.screen(
                 kit.screens[id]!.widget,
+                device: kit.device,
                 statusBar: kit.statusBar,
                 scrolls: kit.screens[id]!.scrolls,
               ),
@@ -580,6 +581,9 @@ Future<void> _catalogue(
   // Name each screen by its id and label rather than its scene.
   final file = File('$dir/map.json');
   final map = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+  // The phone the pictures were drawn for: a 3D phone is built to it, and a
+  // picture that does not fit it is caught rather than stretched.
+  map['device'] = kit.device.toJson();
   for (final s in (map['screens']! as List).cast<Map<String, Object?>>()) {
     final id = '${s['scene']}';
     s['id'] = id;

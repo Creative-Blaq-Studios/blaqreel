@@ -81,47 +81,47 @@ export function card({ width, face, back, m, colour }) {
 }
 
 // A phone, [height] tall, showing [face] (a whole screen) behind black
-// glass: the reel's own phone, in 3D.
+// glass.
 export function phone({ height, face, m, colour, device }) {
-  // The same phone the reel draws in 2D: its screen ([device.screen], in
-  // the reel's units, corners [device.radius]) inside a [device.bezel]
-  // border, so a 3D shot and the stretches around it show one device.
-  const dv = device || { screen: [393, 852], radius: 55, bezel: 8.6 };
-  const bw = dv.screen[0] + 2 * dv.bezel, bh = dv.screen[1] + 2 * dv.bezel;
-  const u = height / bh;
-  const H = height, W = bw * u, depth = H * 0.026, bevel = H * 0.012;
+  // The phone from the render research's three.js prototype, which looked
+  // right: a graphite metal slab with a bevelled rim, black glass across
+  // the front, and the screen inside a 12-unit bezel with continuous
+  // corners (a superellipse of extent 78, exponent 3, in the reel's units).
+  // [device.screen] is the screen in the reel's units.
+  const dv = device || {};
+  const [SW, SH] = dv.screen || [393, 852];
+  // [device.radius] is the corner's superellipse extent (exponent 3).
+  const BZ = dv.bezel ?? 12, R = dv.radius ?? 78;
+  const BW = SW + 2 * BZ, BH = SH + 2 * BZ;
+  const u = height / BH;
+  const RIM = 5, DEPTH = dv.depth ?? 40, bodyR = R + BZ;
   const g = new THREE.Group();
-  const shape = roundedShape(W, H, (dv.radius + dv.bezel) * u, 4);
-  const bodyGeo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 10, curveSegments: 4 });
-  bodyGeo.translate(0, 0, -depth / 2);
-  // A matte frame, as the reel draws it in 2D: satin, no mirror metal, no
-  // clear coat; light rolls softly over its rounded edge.
-  const body = new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: colour(m.color ?? 'ink-soft'), metalness: m.metalness ?? 0.12, roughness: m.roughness ?? 0.62 }));
+  const bodyShape = roundedShape((BW - 2 * RIM) * u, (BH - 2 * RIM) * u, (bodyR - RIM) * u, 3, 28);
+  const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, { depth: (DEPTH - 2 * RIM) * u, bevelEnabled: true, bevelThickness: RIM * u, bevelSize: RIM * u, bevelSegments: 10, curveSegments: 4 });
+  // Its front cap just behind the glass.
+  bodyGeo.translate(0, 0, -(DEPTH - RIM) * u - 0.3 * u);
+  const body = new THREE.Mesh(bodyGeo, new THREE.MeshPhysicalMaterial({ color: colour(m.color ?? '#3a3d43'), metalness: m.metalness ?? 0.92, roughness: m.roughness ?? 0.3, clearcoat: 0.5, clearcoatRoughness: 0.15 }));
   body.castShadow = body.receiveShadow = true;
   g.add(body);
-  const zf = depth / 2 + bevel;
-  // The bezel is the frame's own colour, as the reel's 2D phone draws it:
-  // a black bezel ran into a dark app's foot and read as a thick chin.
-  const front = new THREE.Mesh(new THREE.ShapeGeometry(shape, 8), new THREE.MeshStandardMaterial({ color: colour(m.color ?? 'ink-soft').multiplyScalar(0.82), roughness: 0.5, metalness: 0 }));
-  front.position.z = zf + 0.001;
-  front.receiveShadow = true;
-  g.add(front);
-  // The screen, exactly the reel's: the picture's own colours, lit by
-  // nothing (a screen gives light, it does not take it), inside the bezel.
-  const sw = dv.screen[0] * u, sh = dv.screen[1] * u;
-  const sShape = roundedShape(sw, sh, dv.radius * u, 4);
-  const sGeo = new THREE.ShapeGeometry(sShape, 8);
-  faceUV(sGeo, sw, sh);
-  const screen = new THREE.Mesh(sGeo, new THREE.MeshBasicMaterial({ map: face.map, toneMapped: false }));
-  screen.position.z = zf + 0.002;
-  g.add(screen);
-  // The glass over it: only reflections, faint, so the picture stays true.
-  const glass = new THREE.Mesh(new THREE.ShapeGeometry(sShape, 8), new THREE.MeshPhysicalMaterial({ color: 0x000000, transparent: true, opacity: m.glass ?? 0.04, roughness: 0.25, metalness: 0 }));
-  glass.position.z = zf + 0.003;
+  // Black glass over the whole front, inside the rim's curve.
+  const glass = new THREE.Mesh(new THREE.ShapeGeometry(roundedShape((BW - 2 * RIM + 1) * u, (BH - 2 * RIM + 1) * u, (bodyR - RIM) * u, 3, 28), 6), new THREE.MeshPhysicalMaterial({ color: 0x050506, roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02 }));
+  glass.receiveShadow = true;
   g.add(glass);
-  g.userData.size = [W, H];
+  // The screen, exactly SW×SH with the bezel's corners, glowing as a screen
+  // does under a little of the scene's light.
+  const sw = SW * u, sh = SH * u;
+  const sGeo = new THREE.ShapeGeometry(roundedShape(sw, sh, R * u, 3, 28), 8);
+  faceUV(sGeo, sw, sh);
+  const screen = new THREE.Mesh(sGeo, new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(0.34, 0.34, 0.34), map: face.map, emissive: 0xffffff, emissiveMap: face.map, emissiveIntensity: 0.68,
+    roughness: 0.55, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, specularIntensity: 0.2,
+  }));
+  screen.position.z = 0.12 * u;
+  screen.receiveShadow = true;
+  g.add(screen);
+  g.userData.size = [BW * u, BH * u];
   // Where the picture sits, for cards that rise out of it.
-  g.userData.screen = { sw, sh, z: zf + 0.002 };
+  g.userData.screen = { sw, sh, z: 0.12 * u };
   return mark(g);
 }
 

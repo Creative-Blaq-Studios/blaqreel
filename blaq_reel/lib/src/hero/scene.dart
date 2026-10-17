@@ -835,6 +835,20 @@ class HeroCatalogue {
     ...((map['logos'] as Map?)?.keys.map((k) => '$k') ?? const <String>[]),
   ];
 
+  /// The phone the pictures were drawn for (`map.json`'s `device`: width,
+  /// height, radius, bezel, padding, pixelRatio); null for an older map.
+  Map<String, Object?>? get device {
+    final d = map['device'];
+    if (d is! Map) return null;
+    final w = d['width'], h = d['height'];
+    if (w is! num || h is! num) return null;
+    return {
+      ...d.cast<String, Object?>(),
+      'width': w.toDouble(),
+      'height': h.toDouble(),
+    };
+  }
+
   /// Screen [id]'s size in the reel's units, from the map; null when the
   /// map does not say.
   List<double>? screenSize(String id) {
@@ -998,9 +1012,14 @@ List<int> cropRect(
   }
 }
 
-/// The 2D phone's screen corner radius and the bezel round it, in the
-/// reel's units: a hero phone is built to them.
-const heroDeviceRadius = 55.0, heroDeviceBezel = 8.6;
+/// The phone a catalogue without its own `device` was drawn for: a 393×852
+/// screen with corners of 55 inside a 12-unit bezel.
+const heroDeviceRadius = 55.0, heroDeviceBezel = 12.0;
+
+/// How much larger a superellipse of exponent 3 must be than Flutter's
+/// continuous corner of the same radius to draw the same curve: measured off
+/// a captured screen's corners (radius 55, extent 78).
+const heroCornerExtent = 78 / 55;
 
 /// What the renderer draws: [scene] with its faces found in [catalogue],
 /// in [brand]'s colours. `job` is the page's `GET job`; `textures` the
@@ -1124,6 +1143,27 @@ const heroDeviceRadius = 55.0, heroDeviceBezel = 8.6;
   final phoneScreen = phoneFace == null
       ? null
       : catalogue.screenSize(phoneFace);
+  // The catalogue's phone: its pictures are drawn for it, so the 3D phone is
+  // built to it, and a picture that does not fit its screen is a problem,
+  // never stretched.
+  final dv = catalogue.device;
+  final screen = dv == null
+      ? phoneScreen
+      : [dv['width']! as double, dv['height']! as double];
+  if (dv != null && phoneFace != null) {
+    final f = catalogue.resolve(phoneFace, kind: 'phone');
+    final px = pngSize(File(f.file));
+    if (px != null) {
+      final want = screen![0] / screen[1], got = px.$1 / px.$2;
+      if ((got - want).abs() / want > 0.005) {
+        throw HeroSceneError(source.isEmpty ? scene.name : source, [
+          'objects: the phone shows "$phoneFace", a ${px.$1}×${px.$2} picture, '
+              'but the device\'s screen is ${screen[0]}×${screen[1]}: draw '
+              'the catalogue again for this device',
+        ]);
+      }
+    }
+  }
   final (w, h) = scene.pixels;
   return (
     job: {
@@ -1146,9 +1186,11 @@ const heroDeviceRadius = 55.0, heroDeviceBezel = 8.6;
       // screen in the reel's units (its first phone's screen), its corners
       // and the bezel round it.
       'device': {
-        'screen': phoneScreen ?? const [393.0, 852.0],
-        'radius': heroDeviceRadius,
-        'bezel': heroDeviceBezel,
+        'screen': screen ?? const [393.0, 852.0],
+        'radius':
+            ((dv?['radius'] as num?)?.toDouble() ?? heroDeviceRadius) *
+            heroCornerExtent,
+        'bezel': (dv?['bezel'] as num?)?.toDouble() ?? heroDeviceBezel,
       },
       'textures': textures,
     },

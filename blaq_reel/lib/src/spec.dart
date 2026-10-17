@@ -99,6 +99,12 @@ class ReelKit {
   /// works one out from reel.yaml's brand colours.
   final ReelPalette? palette;
 
+  /// The phone the app's screens are shown on: the size they are captured
+  /// at, their insets, corners and the bezel round them. One device for the
+  /// catalogue's pictures, the 2D phone and the 3D phone, so a capture
+  /// always fits its frame.
+  final Device device;
+
   /// A kit.
   const ReelKit({
     required this.screens,
@@ -109,6 +115,7 @@ class ReelKit {
     this.liftRadius = 24,
     this.url,
     this.palette,
+    this.device = Device.iphone,
   });
 }
 

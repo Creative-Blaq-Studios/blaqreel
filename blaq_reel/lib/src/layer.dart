@@ -97,6 +97,10 @@ class Device {
   /// fills the frame.
   final bool edge;
 
+  /// The bezel round the screen, in the screen's units: the phone's body
+  /// is the screen grown by this on every side, in 2D and in 3D alike.
+  final double bezel;
+
   /// A device.
   const Device(
     this.size, {
@@ -105,7 +109,28 @@ class Device {
     this.frame = true,
     this.shadow = true,
     this.edge = true,
+    this.bezel = 12,
   });
+
+  /// The phone's body: the screen and its bezel.
+  Size get bodySize => Size(size.width + 2 * bezel, size.height + 2 * bezel);
+
+  /// The body's corner radius: the screen's, grown by the bezel.
+  double get bodyRadius => radius + bezel;
+
+  /// The one description of this phone every renderer builds from: the
+  /// screen a capture is drawn at (its size, insets and pixel ratio), its
+  /// corners and the bezel round it. The catalogue writes it beside its
+  /// pictures, so a 3D phone is the reel's phone and a picture that does not
+  /// fit it is caught.
+  Map<String, Object?> toJson() => {
+    'width': size.width,
+    'height': size.height,
+    'radius': radius,
+    'bezel': bezel,
+    'padding': {'top': padding.top, 'bottom': padding.bottom},
+    'pixelRatio': media.devicePixelRatio,
+  };
 
   /// This device without its own shadow.
   Device get unshadowed => Device(
@@ -115,6 +140,7 @@ class Device {
     frame: frame,
     shadow: false,
     edge: edge,
+    bezel: bezel,
   );
 
   /// This device with its corners [radius] and its edge line as [edge] says.
@@ -125,12 +151,13 @@ class Device {
     frame: frame,
     shadow: shadow,
     edge: edge ?? this.edge,
+    bezel: bezel,
   );
 
   /// No phone at all: a box of [size] that a piece of the app — a button, a
   /// card, a spinner — is laid out in, drawn on the ground as it is.
   const Device.bare(Size size)
-    : this(size, radius: 0, padding: EdgeInsets.zero, frame: false);
+    : this(size, radius: 0, padding: EdgeInsets.zero, frame: false, bezel: 0);
 
   /// A 6.1-inch iPhone with a Dynamic Island: 393×852.
   static const iphone = Device(

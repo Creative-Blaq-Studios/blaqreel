@@ -882,7 +882,9 @@ Placing one:
   before the voice.
 - **In any spec**: a `media` entry `{"hero": "orbit", "at": 1.5, "box": [50, 0, 50, 50]}`.
 
-A reel naming a clip that is not rendered, or is stale, stops with the
+The 3D phone is the kit's `device` (the one the 2D phone is drawn from),
+read from the catalogue's `map.json`; a screen picture that does not fit
+that device's screen stops the render, naming the sizes. A reel naming a clip that is not rendered, or is stale, stops with the
 command to run. Wear `"look": "hero"` between clips so the 2D stretch
 matches. Render times on an Apple M4: 0.3 to 0.8 s a frame at 128 samples,
 so a 4 s clip takes 40 to 90 s. If Chrome falls back to software rendering,

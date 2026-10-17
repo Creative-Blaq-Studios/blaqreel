@@ -129,8 +129,8 @@ class OrbitView extends StatelessWidget {
         radius: 9,
       );
     }
-    // The phone, its body's rim included.
-    return (Offset.zero & device).inflate(8.6);
+    // The phone, its body's bezel included.
+    return (Offset.zero & device).inflate(Device.iphone.bezel);
   }
 }
 

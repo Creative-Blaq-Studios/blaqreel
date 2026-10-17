@@ -2170,11 +2170,9 @@ class ReelStageState extends State<ReelStage> {
                 decoration: ShapeDecoration(
                   shape: RoundedSuperellipseBorder(
                     borderRadius: radius,
-                    // A matte frame's edge: a soft line where the screen
-                    // meets it, not a glint.
                     side: const BorderSide(
-                      color: Color(0x24FFFFFF),
-                      width: 1.2,
+                      color: Color(0x47FFFFFF),
+                      width: 1.5,
                     ),
                   ),
                 ),
