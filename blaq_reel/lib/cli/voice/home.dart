@@ -66,8 +66,16 @@ class BlaqHome {
   /// Where speech-to-text models go.
   String get models => '$root/models';
 
-  /// The whisper.cpp model BlaqReel listens with.
+  /// The whisper.cpp model BlaqReel listens to English with.
   String get whisperModel => '$models/ggml-base.en.bin';
+
+  /// The multilingual whisper.cpp model, for every other language.
+  String get whisperMultilingualModel => '$models/ggml-base.bin';
+
+  /// The model to listen to [lang] with (`en`, `fr`, `pt-br`): the English
+  /// one for English, the multilingual one for the rest.
+  String whisperModelFor(String lang) =>
+      lang.split('-').first == 'en' ? whisperModel : whisperMultilingualModel;
 
   /// Programs placed here are found before those on the `PATH`.
   String get bin => '$root/bin';

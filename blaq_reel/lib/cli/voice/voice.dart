@@ -269,7 +269,7 @@ Future<VoiceResult> voiceReel(
   final provider = speechProvider(opts, project)..check();
   final whisper = provider.timesWords
       ? null
-      : Whisper.locate(BlaqHome.of(), project.ffmpeg);
+      : Whisper.locate(BlaqHome.of(), project.ffmpeg, language: files.language);
   if (provider.notice != null) say(provider.notice!);
 
   final parts = await voiceLines(
@@ -360,7 +360,11 @@ Future<Timing> alignReel(
     }
     source = files.readTiming()?.source ?? 'file:take.wav';
   }
-  final whisper = Whisper.locate(BlaqHome.of(), project.ffmpeg);
+  final whisper = Whisper.locate(
+    BlaqHome.of(),
+    project.ffmpeg,
+    language: files.language,
+  );
   if (convertFrom != null) {
     say('Converting $input to ${files.relative(files.take)}…');
     Directory(files.dir).createSync(recursive: true);
