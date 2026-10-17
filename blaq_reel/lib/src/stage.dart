@@ -79,6 +79,17 @@ class ReelStageState extends State<ReelStage> {
   final Map<PartKey, _Lifted> _lifted = {};
   final Map<PartKey, Rect> _tapRects = {};
   final Map<PartKey, Rect> _spotRects = {};
+
+  /// When each spotlight's part left the screen (a press took the app to
+  /// another page): the focus lets go then, not at its own end.
+  final Map<PartKey, Duration> _spotGone = {};
+
+  /// When spotlight [k] of layer [j] in scene [i] lets go.
+  Duration _spotUntil(int i, int j, int k, Spotlight spot) {
+    final gone = _spotGone[(i, j, k)];
+    return gone != null && gone < spot.until ? gone : spot.until;
+  }
+
   final Map<PartKey, ScrollPosition> _scrolls = {};
   final Map<PartKey, Element> _fields = {};
   final Map<PartKey, MoveTarget> _moveTargets = {};
@@ -182,6 +193,9 @@ class ReelStageState extends State<ReelStage> {
 
   // ── Finding things in screens ────────────────────────────────────────
 
+  /// The element [pick] names in screen [key], among what the screen shows:
+  /// a route the app has covered, or anything else kept offstage, is passed
+  /// over, so a part is the one on screen, not one a page beneath it holds.
   Element? _find(LayerKey key, Pick pick) {
     final root = _keys[key]?.currentContext;
     if (root is! Element) return null;
@@ -196,10 +210,10 @@ class ReelStageState extends State<ReelStage> {
           match = e;
           return;
         }
-        e.visitChildren(visit);
+        e.debugVisitOnstageChildren(visit);
       }
 
-      root.visitChildren(visit);
+      root.debugVisitOnstageChildren(visit);
       return match;
     }
 
@@ -212,16 +226,16 @@ class ReelStageState extends State<ReelStage> {
           found = true;
           return;
         }
-        c.visitChildren(look);
+        c.debugVisitOnstageChildren(look);
       }
 
-      e.visitChildren(look);
+      e.debugVisitOnstageChildren(look);
       return found;
     }
 
     bool visit(Element e) {
       var child = false;
-      e.visitChildren((c) {
+      e.debugVisitOnstageChildren((c) {
         if (match == null && visit(c)) child = true;
       });
       if (match != null) return true;
@@ -232,7 +246,7 @@ class ReelStageState extends State<ReelStage> {
       return child;
     }
 
-    root.visitChildren((e) {
+    root.debugVisitOnstageChildren((e) {
       if (match == null) visit(e);
     });
     return match;
@@ -649,7 +663,12 @@ class ReelStageState extends State<ReelStage> {
         if (!near && _spotRects.containsKey((i, j, k))) continue;
         final match = _find((i, j), where);
         final rect = match == null ? null : _rectIn((i, j), match);
-        if (rect != null) _spotRects[(i, j, k)] = rect;
+        if (rect != null) {
+          _spotRects[(i, j, k)] = rect;
+          _spotGone.remove((i, j, k));
+        } else if (_spotRects.containsKey((i, j, k)) && local > spot.at) {
+          _spotGone.putIfAbsent((i, j, k), () => local);
+        }
       }
     }
   }
@@ -765,7 +784,10 @@ class ReelStageState extends State<ReelStage> {
     for (var j = 0; j < scene.layers.length; j++) {
       final layer = scene.layers[j];
       for (var k = 0; k < layer.spotlights.length; k++) {
-        final shown = layer.spotlights[k].shownAt(t);
+        final shown = layer.spotlights[k].shownAt(
+          t,
+          until: _spotUntil(span.index, j, k, layer.spotlights[k]),
+        );
         if (shown <= 0 || (best != null && best.shown >= shown)) continue;
         final rect = _spotRect(span.index, j, layer, k);
         final root = _keys[(span.index, j)]?.currentContext?.findRenderObject();
@@ -812,7 +834,7 @@ class ReelStageState extends State<ReelStage> {
         if (rect == null) continue;
         events.add((
           at: spot.at,
-          until: spot.until,
+          until: _spotUntil(span.index, j, k, spot),
           z: spot.zoom,
           d: rect.center - layer.size.center(Offset.zero),
           p: layer.position + Offset(m.x, m.y),
@@ -2099,7 +2121,11 @@ class ReelStageState extends State<ReelStage> {
                     if (!layer.moves[k].overDim)
                       ?_move(layer.moves[k], _moveTargets[(i, j, k)], t),
                   for (var k = 0; k < layer.spotlights.length; k++)
-                    if (layer.spotlights[k].shownAt(t) > 0)
+                    if (layer.spotlights[k].shownAt(
+                          t,
+                          until: _spotUntil(i, j, k, layer.spotlights[k]),
+                        ) >
+                        0)
                       Positioned.fill(
                         child: CustomPaint(
                           painter: _SpotPainter(
@@ -2107,7 +2133,10 @@ class ReelStageState extends State<ReelStage> {
                             layer.spotlights[k].cut
                                 ? _spotRect(i, j, layer, k)
                                 : null,
-                            layer.spotlights[k].shownAt(t),
+                            layer.spotlights[k].shownAt(
+                              t,
+                              until: _spotUntil(i, j, k, layer.spotlights[k]),
+                            ),
                             t,
                           ),
                         ),

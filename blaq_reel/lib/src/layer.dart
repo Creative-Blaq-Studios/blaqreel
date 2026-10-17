@@ -59,6 +59,11 @@ class Pick {
   /// The widget with [key].
   static Pick key(Key key) => Pick((w) => w.key == key);
 
+  /// What the app names [label] for accessibility: a `Semantics` with that
+  /// label. A button drawn as an icon has no text, but it has this.
+  static Pick label(String label) =>
+      Pick((w) => w is Semantics && w.properties.label == label);
+
   /// This pick, but only matches with [inner] inside them; the innermost
   /// wins.
   Pick containing(Pick inner) => Pick(test, inner: inner, index: index);
@@ -532,11 +537,13 @@ class Spotlight {
     this.rest = Offset.zero,
   }) : assert(where != null || box != null);
 
-  /// How strongly the dim shows at [t], 0 to 1.
-  double shownAt(Duration t) {
-    if (t < at || t > until + fadeOut) return 0;
+  /// How strongly the dim shows at [t], 0 to 1; let go at [until] instead
+  /// of its own when the part left the screen sooner.
+  double shownAt(Duration t, {Duration? until}) {
+    final end = until ?? this.until;
+    if (t < at || t > end + fadeOut) return 0;
     final inn = progress(t, at, at + fadeIn, curve: Ease.inOut);
-    final out = 1 - progress(t, until, until + fadeOut, curve: Ease.inOut);
+    final out = 1 - progress(t, end, end + fadeOut, curve: Ease.inOut);
     return inn < out ? inn : out;
   }
 }

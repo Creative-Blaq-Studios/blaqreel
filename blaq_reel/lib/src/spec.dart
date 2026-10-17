@@ -289,10 +289,17 @@ class ReelSpec {
       if ((b as Map<String, Object?>)['skip'] != true) b,
   ];
 
-  /// A part as the map names it: `{type, text?, nth?}`.
+  /// A part as the map names it: `{type, text?, label?, nth?}`, or by its
+  /// accessibility label alone, `{label}`.
   static Pick pick(Map<String, Object?> part) {
-    final type = '${part['type']}';
-    var p = Pick((w) => w.runtimeType.toString() == type);
+    final label = part['label'];
+    final type = part['type'];
+    var p = type is String
+        ? Pick((w) => w.runtimeType.toString() == type)
+        : Pick.label('$label');
+    if (type is String && label is String && label.isNotEmpty) {
+      p = p.containing(Pick.label(label));
+    }
     final text = part['text'];
     if (text is String && text.isNotEmpty) {
       p = p.containing(Pick.text(text));

@@ -139,8 +139,20 @@ as vertical (zooms 0.6). A look may move the phone and the line
 ## Actions
 
 Targets name parts the way the rest of a spec does (`{"type", "text",
-"nth"}`), or, where there is nothing to name, a place in **fractions of the
-screen**: a point `[x, y]`, a box `[left, top, width, height]`.
+"nth"}`), by what the app calls them for accessibility (`{"label": "Say
+it"}`, alone or with a `type`: an icon button has no text but has this), or,
+where there is nothing to name, a place in **fractions of the screen**: a
+point `[x, y]`, a box `[left, top, width, height]`. A part is found among
+what the screen shows: a page the app has covered with another (a route
+beneath the current one) is passed over.
+
+A kit screen can be **the whole app**, its own router and shell on demo
+data, so a pressed tap navigates as the app does and the next screen arrives
+with the app's own transition: keep every line on that one screen and let
+the presses move it (`"tap": {"label": "Say it", "press": true}`), with no
+`go`. The host passes it through unwrapped. An app's router usually keeps
+global keys, so only one copy can run: an end card that shows the screens
+used should get a still picture for the second.
 
 | Action | Target | What happens |
 | --- | --- | --- |

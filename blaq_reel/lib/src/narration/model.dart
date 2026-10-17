@@ -252,7 +252,9 @@ class NarrationAction {
         ? [for (final e in x) (e as num).toDouble()]
         : null;
     Map<String, Object?>? partOf(Object? x) =>
-        x is Map && x['type'] is String ? x.cast<String, Object?>() : null;
+        x is Map && (x['type'] is String || x['label'] is String)
+        ? x.cast<String, Object?>()
+        : null;
     final m = v is Map ? v.cast<String, Object?>() : const <String, Object?>{};
     switch (k) {
       case ActionKind.go:

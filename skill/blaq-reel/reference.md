@@ -279,7 +279,7 @@ happens on each. Every action fires 0.08 s before its anchor's first word.
 
 ### Actions
 
-Targets: a part (`{"type", "text", "nth"}`, as the map or catalogue lists
+Targets: a part (`{"type", "text", "nth"}`, or `{"label"}` for an accessibility label (an icon button), as the map or catalogue lists
 it), or in fractions of the screen a point `[x, y]` or a box `[l, t, w, h]`.
 
 | Action | Target | |
@@ -528,7 +528,7 @@ Scene(name: 'Share.', length: 5.s,
 
 | Block | |
 | --- | --- |
-| `Pick` | `Pick.type<T>()`, `.nth(1)`, `Pick.typeName('_Private')`, `Pick.text('Total', contains: true)`, `.containing(...)`, `Pick.key(...)` |
+| `Pick` | `Pick.type<T>()`, `.nth(1)`, `Pick.typeName('_Private')`, `Pick.text('Total', contains: true)`, `.containing(...)`, `Pick.key(...)`, `Pick.label('Say it')` (an accessibility label) |
 | `Track`, `Ease` | `Track.from(0).to(1.s, 100, Ease.out).hold(2.s)`; `Ease.out`, `arrive`, `inOut`, `leave`, `linear`, `pop` |
 | `Camera` | `tilt`, `turn`, `roll`, `zoom`, `panX`, `panY`, `focus`, `aperture`, `blur` |
 | `Transition` | `cut`, `fade`, `swing`, `zoomThrough`, `wipe`, `rise` |

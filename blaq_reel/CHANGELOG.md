@@ -9,6 +9,12 @@
   default), so the app's own code makes what the line describes: a record
   appears when its words do. Screens start as the app does, not in a
   staged end state.
+- **Parts by their accessibility label.** `{"label": "Say it"}`, alone or
+  with a `type`, names a part by its `Semantics` label: an icon button has
+  no text but has this. `Pick.label` in Dart.
+- **The whole app as a screen.** A kit screen can be the app with its own
+  router; pressed taps navigate as the app does, and parts are found among
+  what is on screen, never on a page the app has covered.
 - **Hero cards that rise out of the phone.** A card's `from` starts it
   exactly on its part's place on that phone's screen, at the part's size;
   a phone's `holes` leaves the slot it came from.

@@ -407,6 +407,86 @@ void main() {
     await r.close();
   });
 
+  testWidgets('Given a part both on screen and under a page that covers '
+      'it, when it is pressed, then the press lands on the one on screen', (
+    tester,
+  ) async {
+    var hidden = 0, shown = 0;
+    final reel = GlassLayers(
+      brand: const Brand(
+        ink: Color(0xFF111111),
+        paper: Color(0xFFFFFFFF),
+        accent: Color(0xFFFFD97A),
+        display: 'Display',
+        text: 'Text',
+      ),
+      format: const Format('small', Size(360, 640), pixelRatio: 1),
+      beats: [
+        GlassBeat(
+          'Press.',
+          // A page beneath, kept but not shown (as a covered route is), and
+          // the page on top, each with the same part.
+          screen: Stack(
+            children: [
+              Offstage(
+                child: GestureDetector(
+                  onTap: () => hidden++,
+                  child: const _Card('Go'),
+                ),
+              ),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: GestureDetector(
+                  onTap: () => shown++,
+                  child: const _Card('Go'),
+                ),
+              ),
+            ],
+          ),
+          piece: const Size(200, 300),
+          taps: [Tap(where: Pick.type<_Card>(), at: 1.s, press: true)],
+        ),
+      ],
+    ).build('piece');
+    final r = ReelRenderer(tester, reel, host: host);
+    await r.mount();
+    for (var t = 0; t <= 1500; t += 100) {
+      await r.seek(Duration(milliseconds: t));
+    }
+    expect(shown, 1);
+    expect(hidden, 0);
+    await r.close();
+  });
+
+  test('Given a focus whose part left the screen early, then it lets go '
+      'from then, not at its own end', () {
+    const spot = Spotlight(
+      box: Rect.fromLTWH(0, 0, 0.5, 0.5),
+      at: Duration(seconds: 1),
+      until: Duration(seconds: 4),
+    );
+    // Held through its own span
+    expect(spot.shownAt(const Duration(seconds: 3)), 1);
+    // But gone from the screen at 2 s, it has faded out by 3 s
+    expect(
+      spot.shownAt(
+        const Duration(seconds: 3),
+        until: const Duration(seconds: 2),
+      ),
+      0,
+    );
+  });
+
+  test('Given a part named by its accessibility label, then it matches the '
+      'Semantics that carries it, with or without a type', () {
+    final cell = Semantics(label: 'Say it', child: const SizedBox());
+    expect(ReelSpec.pick({'label': 'Say it'}).test(cell), isTrue);
+    expect(ReelSpec.pick({'label': 'Scan'}).test(cell), isFalse);
+    final typed = ReelSpec.pick({'type': 'Row', 'label': 'Say it'});
+    expect(typed.inner, isNotNull);
+    expect(typed.inner!.test(cell), isTrue);
+  });
+
   testWidgets('Given a lifted field with typing, when the clock passes it, '
       'then each key goes through the field as a keyboard\'s would, the '
       'lifted copy shows it too, and going back types it again', (
