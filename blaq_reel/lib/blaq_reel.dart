@@ -15,6 +15,7 @@ export 'src/backdrop.dart';
 export 'src/beats/reel_beats.dart';
 export 'beats.dart';
 export 'src/camera.dart';
+export 'src/clips/screen_clip.dart';
 export 'src/deliver.dart';
 export 'src/fonts.dart';
 export 'src/format.dart';

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'clips/screen_clip.dart';
 import 'motion.dart';
 import 'moves/cursor.dart';
 import 'moves/move.dart';
@@ -208,6 +209,10 @@ class Layer {
   /// Drawn over the screen for a while: figures counting, pills popping.
   final List<ScreenMove> moves;
 
+  /// Recordings of the real app played in the screen for a while, over
+  /// the app and its status bar (device clips).
+  final List<ScreenClip> clips;
+
   /// A desktop pointer for the screen's taps and typing, in place of the
   /// fingertip; null for the fingertip.
   final Pointer? pointer;
@@ -258,6 +263,7 @@ class Layer {
        spotlights = const [],
        boxes = const [],
        moves = const [],
+       clips = const [],
        pointer = null,
        slide = null,
        statusBar = null;
@@ -282,6 +288,7 @@ class Layer {
        spotlights = const [],
        boxes = const [],
        moves = const [],
+       clips = const [],
        pointer = null,
        slide = null,
        statusBar = null;
@@ -299,6 +306,7 @@ class Layer {
     this.spotlights = const [],
     this.boxes = const [],
     this.moves = const [],
+    this.clips = const [],
     this.pointer,
     this.slide,
     this.statusBar,
