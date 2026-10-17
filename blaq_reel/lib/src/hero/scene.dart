@@ -835,6 +835,16 @@ class HeroCatalogue {
     ...((map['logos'] as Map?)?.keys.map((k) => '$k') ?? const <String>[]),
   ];
 
+  /// Screen [id]'s size in the reel's units, from the map; null when the
+  /// map does not say.
+  List<double>? screenSize(String id) {
+    final s = _screens
+        .where((x) => '${x['id'] ?? x['scene']}' == id)
+        .firstOrNull;
+    final w = s?['width'], h = s?['height'];
+    return w is num && h is num ? [w.toDouble(), h.toDouble()] : null;
+  }
+
   /// What [face] puts on a [kind]: a picture and, for a part, where to
   /// crop it. Throws a [FormatException] saying what is there instead.
   HeroFace resolve(String face, {required String kind}) {
@@ -988,6 +998,10 @@ List<int> cropRect(
   }
 }
 
+/// The 2D phone's screen corner radius and the bezel round it, in the
+/// reel's units: a hero phone is built to them.
+const heroDeviceRadius = 55.0, heroDeviceBezel = 8.6;
+
 /// What the renderer draws: [scene] with its faces found in [catalogue],
 /// in [brand]'s colours. `job` is the page's `GET job`; `textures` the
 /// pictures behind its `tex/<i>` addresses, in order.
@@ -1103,6 +1117,13 @@ List<int> cropRect(
   if (problems.isNotEmpty) {
     throw HeroSceneError(source.isEmpty ? scene.name : source, problems);
   }
+  final phoneFace = scene.objects
+      .where((o) => o['kind'] == 'phone' && o['face'] is String)
+      .map((o) => o['face']! as String)
+      .firstOrNull;
+  final phoneScreen = phoneFace == null
+      ? null
+      : catalogue.screenSize(phoneFace);
   final (w, h) = scene.pixels;
   return (
     job: {
@@ -1121,6 +1142,14 @@ List<int> cropRect(
       'camera': scene.camera,
       'focus': scene.focus,
       'objects': objects,
+      // The phone the reel draws in 2D, so a 3D shot shows the same one: the
+      // screen in the reel's units (its first phone's screen), its corners
+      // and the bezel round it.
+      'device': {
+        'screen': phoneScreen ?? const [393.0, 852.0],
+        'radius': heroDeviceRadius,
+        'bezel': heroDeviceBezel,
+      },
       'textures': textures,
     },
     textures: files,

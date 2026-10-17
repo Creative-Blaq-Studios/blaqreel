@@ -2074,23 +2074,32 @@ class ReelStageState extends State<ReelStage> {
               Stack(
                 clipBehavior: frame ? Clip.hardEdge : Clip.none,
                 children: [
+                  // The screen and its status bar, captured together: a
+                  // picture of the screen (the catalogue, a 3D phone's
+                  // face) shows what the phone in the reel shows.
                   Positioned.fill(
                     child: RepaintBoundary(
                       key: _shots[key],
-                      child: KeyedSubtree(
-                        key: _keys[key],
-                        child: _contents[key]!,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: KeyedSubtree(
+                              key: _keys[key],
+                              child: _contents[key]!,
+                            ),
+                          ),
+                          if (frame && layer.statusBar != null)
+                            Positioned(
+                              top: 0,
+                              left: 0,
+                              right: 0,
+                              height: device.padding.top,
+                              child: layer.statusBar!,
+                            ),
+                        ],
                       ),
                     ),
                   ),
-                  if (frame && layer.statusBar != null)
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      height: device.padding.top,
-                      child: layer.statusBar!,
-                    ),
                   // Recordings of the real app, over it and its status bar.
                   for (final clip in layer.clips) ?clip.drawn(t),
                   for (var k = 0; k < layer.lifts.length; k++)
@@ -2161,9 +2170,11 @@ class ReelStageState extends State<ReelStage> {
                 decoration: ShapeDecoration(
                   shape: RoundedSuperellipseBorder(
                     borderRadius: radius,
+                    // A matte frame's edge: a soft line where the screen
+                    // meets it, not a glint.
                     side: const BorderSide(
-                      color: Color(0x47FFFFFF),
-                      width: 1.5,
+                      color: Color(0x24FFFFFF),
+                      width: 1.2,
                     ),
                   ),
                 ),

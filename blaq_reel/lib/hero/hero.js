@@ -108,7 +108,7 @@ async function main() {
       width = o.slot[2] * sc.sw;
       m = { depth: 0.012, bevel: 0.006, ...m };
     }
-    const g = build({ width, height: o.size, size: o.size, face, back: o.back ? tex[o.back] : null, m, colour });
+    const g = build({ width, height: o.size, size: o.size, face, back: o.back ? tex[o.back] : null, m, colour, device: job.device });
     g.name = o.id;
     if (sc) {
       const lift = (m.depth ?? 0.012) / 2 + (m.bevel ?? 0.006) + 0.002;

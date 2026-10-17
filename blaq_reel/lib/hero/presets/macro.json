@@ -1,53 +1,220 @@
 {
   "note": "Macro: the camera glides close along one card tilted back like a panel, its thick edge shading through the accent, the far side falling out of focus; another card and a ring glow far behind.",
   "length": 4,
-  "world": {"kind": "void"},
+  "world": {
+    "kind": "void"
+  },
   "camera": {
     "aspect": 1.7778,
     "keys": [
-      {"at": 0, "pos": [-2.2, 0.15, 3.0], "look": [-0.35, -0.2, 0.15], "fov": 32},
-      {"at": 4, "pos": [1.2, 0.3, 2.8], "look": [0.45, -0.1, 0.1], "fov": 32, "ease": "inOut"}
+      {
+        "at": 0,
+        "pos": [
+          -2.2,
+          0.15,
+          3.0
+        ],
+        "look": [
+          -0.35,
+          -0.2,
+          0.15
+        ],
+        "fov": 32
+      },
+      {
+        "at": 4,
+        "pos": [
+          1.2,
+          0.3,
+          2.8
+        ],
+        "look": [
+          0.45,
+          -0.1,
+          0.1
+        ],
+        "fov": 32,
+        "ease": "inOut"
+      }
     ]
   },
-  "focus": {"target": "card", "aperture": 0.05},
+  "focus": {
+    "target": "card",
+    "aperture": 0.05
+  },
   "objects": [
     {
       "id": "card",
       "kind": "card",
       "size": 2.6,
-      "material": {"edge": ["accent", "accent-deep"], "depth": 0.14, "bevel": 0.035, "glow": 0.35},
+      "material": {
+        "edge": [
+          "accent",
+          "accent-deep"
+        ],
+        "depth": 0.14,
+        "bevel": 0.035,
+        "glow": 0.35
+      },
       "keys": [
-        {"at": 0, "pos": [0, 0, 0], "rot": [-58, 0, 14]},
-        {"at": 4, "pos": [0, 0, 0], "rot": [-56, 0, 12], "ease": "inOut"}
+        {
+          "at": 0,
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "rot": [
+            -58,
+            0,
+            14
+          ]
+        },
+        {
+          "at": 4,
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "rot": [
+            -56,
+            0,
+            12
+          ],
+          "ease": "inOut"
+        }
       ]
     },
     {
       "id": "card2",
       "kind": "card",
       "size": 1.25,
-      "material": {"edge": ["ink-soft", "ink"], "glow": 0.35},
-      "float": {"amp": 0.03, "speed": 0.2},
-      "keys": [{"at": 0, "pos": [1.7, 1.1, -2.2], "rot": [-20, -25, 8]}]
+      "material": {
+        "edge": [
+          "ink-soft",
+          "ink"
+        ],
+        "glow": 0.35
+      },
+      "float": {
+        "amp": 0.03,
+        "speed": 0.2
+      },
+      "keys": [
+        {
+          "at": 0,
+          "pos": [
+            1.7,
+            1.1,
+            -2.2
+          ],
+          "rot": [
+            -20,
+            -25,
+            8
+          ]
+        }
+      ]
     },
     {
       "id": "ring",
       "kind": "ring",
       "size": 1.6,
-      "material": {"color": "accent", "thickness": 0.012, "intensity": 5},
-      "keys": [{"at": 0, "pos": [-0.6, 0.7, -2.8], "rot": [70, 0, -10]}]
+      "material": {
+        "color": "accent",
+        "thickness": 0.012,
+        "intensity": 5
+      },
+      "keys": [
+        {
+          "at": 0,
+          "pos": [
+            -0.6,
+            0.7,
+            -2.8
+          ],
+          "rot": [
+            70,
+            0,
+            -10
+          ]
+        }
+      ]
     }
   ],
   "tall": {
     "camera": {
       "aspect": 0.5625,
       "keys": [
-        {"at": 0, "pos": [-1.0, 0.5, 3.7], "look": [-0.2, -0.05, -0.1], "fov": 40},
-        {"at": 4, "pos": [0.7, 0.65, 3.5], "look": [0.3, 0.05, -0.15], "fov": 40, "ease": "inOut"}
+        {
+          "at": 0,
+          "pos": [
+            -1.0,
+            0.5,
+            3.7
+          ],
+          "look": [
+            -0.2,
+            -0.05,
+            -0.1
+          ],
+          "fov": 40
+        },
+        {
+          "at": 4,
+          "pos": [
+            0.7,
+            0.65,
+            3.5
+          ],
+          "look": [
+            0.3,
+            0.05,
+            -0.15
+          ],
+          "fov": 40,
+          "ease": "inOut"
+        }
       ]
     },
     "objects": [
-      {"id": "card2", "keys": [{"at": 0, "pos": [0.7, 1.9, -2.2], "rot": [-20, -25, 8]}]},
-      {"id": "ring", "keys": [{"at": 0, "pos": [-0.3, 1.5, -2.8], "rot": [70, 0, -10]}]}
+      {
+        "id": "card2",
+        "keys": [
+          {
+            "at": 0,
+            "pos": [
+              0.7,
+              1.9,
+              -2.2
+            ],
+            "rot": [
+              -20,
+              -25,
+              8
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ring",
+        "keys": [
+          {
+            "at": 0,
+            "pos": [
+              -0.3,
+              1.5,
+              -2.8
+            ],
+            "rot": [
+              70,
+              0,
+              -10
+            ]
+          }
+        ]
+      }
     ]
   }
 }

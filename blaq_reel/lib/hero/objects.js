@@ -81,37 +81,42 @@ export function card({ width, face, back, m, colour }) {
 }
 
 // A phone, [height] tall, showing [face] (a whole screen) behind black
-// glass, with a small camera hole over its status bar.
-export function phone({ height, face, m, colour }) {
-  const H = height, W = H * 0.474, depth = H * 0.032, bevel = H * 0.0167;
+// glass: the reel's own phone, in 3D.
+export function phone({ height, face, m, colour, device }) {
+  // The same phone the reel draws in 2D: its screen ([device.screen], in
+  // the reel's units, corners [device.radius]) inside a [device.bezel]
+  // border, so a 3D shot and the stretches around it show one device.
+  const dv = device || { screen: [393, 852], radius: 55, bezel: 8.6 };
+  const bw = dv.screen[0] + 2 * dv.bezel, bh = dv.screen[1] + 2 * dv.bezel;
+  const u = height / bh;
+  const H = height, W = bw * u, depth = H * 0.026, bevel = H * 0.012;
   const g = new THREE.Group();
-  const shape = roundedShape(W, H, W * 0.176, 4);
+  const shape = roundedShape(W, H, (dv.radius + dv.bezel) * u, 4);
   const bodyGeo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 10, curveSegments: 4 });
   bodyGeo.translate(0, 0, -depth / 2);
-  const body = new THREE.Mesh(bodyGeo, new THREE.MeshPhysicalMaterial({ color: colour(m.color ?? 'ink-soft'), metalness: m.metalness ?? 0.85, roughness: m.roughness ?? 0.3, clearcoat: 0.6, clearcoatRoughness: 0.12 }));
+  // A matte frame, as the reel draws it in 2D: satin, no mirror metal, no
+  // clear coat; light rolls softly over its rounded edge.
+  const body = new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: colour(m.color ?? 'ink-soft'), metalness: m.metalness ?? 0.12, roughness: m.roughness ?? 0.62 }));
   body.castShadow = body.receiveShadow = true;
   g.add(body);
   const zf = depth / 2 + bevel;
-  const front = new THREE.Mesh(new THREE.ShapeGeometry(shape, 8), new THREE.MeshPhysicalMaterial({ color: 0x030303, roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0 }));
+  const front = new THREE.Mesh(new THREE.ShapeGeometry(shape, 8), new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.45, metalness: 0 }));
   front.position.z = zf + 0.001;
   front.receiveShadow = true;
   g.add(front);
-  // The screen keeps the picture's shape inside a thin black border.
-  const border = W * 0.034;
-  let sh = H - 2 * border, sw = sh * face.aspect;
-  if (sw > W - 2 * border) { sw = W - 2 * border; sh = sw / face.aspect; }
-  const sShape = roundedShape(sw, sh, W * 0.142, 4);
+  // The screen, exactly the reel's: the picture's own colours, lit by
+  // nothing (a screen gives light, it does not take it), inside the bezel.
+  const sw = dv.screen[0] * u, sh = dv.screen[1] * u;
+  const sShape = roundedShape(sw, sh, dv.radius * u, 4);
   const sGeo = new THREE.ShapeGeometry(sShape, 8);
   faceUV(sGeo, sw, sh);
-  const glow = m.glow ?? 0.45;
-  const screen = new THREE.Mesh(sGeo, new THREE.MeshPhysicalMaterial({ color: new THREE.Color(m.screen ?? 0.75, m.screen ?? 0.75, m.screen ?? 0.75), map: face.map, emissiveMap: face.map, emissive: 0xffffff, emissiveIntensity: glow, roughness: 0.12, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02 }));
+  const screen = new THREE.Mesh(sGeo, new THREE.MeshBasicMaterial({ map: face.map, toneMapped: false }));
   screen.position.z = zf + 0.002;
-  screen.receiveShadow = true;
   g.add(screen);
-  // A small round camera hole: a generic phone, not any one maker's.
-  const island = new THREE.Mesh(new THREE.CircleGeometry(W * 0.03, 32), new THREE.MeshPhysicalMaterial({ color: 0x020202, roughness: 0.1, clearcoat: 1 }));
-  island.position.set(0, sh / 2 - W * 0.055, zf + 0.003);
-  g.add(island);
+  // The glass over it: only reflections, faint, so the picture stays true.
+  const glass = new THREE.Mesh(new THREE.ShapeGeometry(sShape, 8), new THREE.MeshPhysicalMaterial({ color: 0x000000, transparent: true, opacity: m.glass ?? 0.04, roughness: 0.25, metalness: 0 }));
+  glass.position.z = zf + 0.003;
+  g.add(glass);
   g.userData.size = [W, H];
   // Where the picture sits, for cards that rise out of it.
   g.userData.screen = { sw, sh, z: zf + 0.002 };

@@ -80,6 +80,11 @@
 - The hero phone has a small round camera hole instead of an island: a
   generic phone.
 - A localised host keeps the app's cues.
+- **One phone, everywhere.** The 3D phone is built to the 2D phone's own
+  proportions (its screen, corners and bezel), shows the screen with its
+  status bar in its true colours (unlit, under faint glass), and has a
+  matte frame in every mood: satin, no mirror metal, no clear coat. The 2D
+  phone's screen edge is a soft line to match.
 - **Every look takes its colours from the app's palette.** Looks with hues
   of their own now use palette roles, keeping their structure: SaaS Motion
   (the accent's tint and companions, not sky, lilac and peach), Violet Glow,

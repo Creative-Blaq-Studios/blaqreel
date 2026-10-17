@@ -1,15 +1,47 @@
 {
   "note": "Dark orbit: the phone on a dark floor in a pool of light, a deck of the app's cards fanning open beside it, a glowing ring in the accent and a chrome ring circling them, coins with the app's mark drifting past.",
   "length": 4,
-  "world": {"kind": "floor"},
+  "world": {
+    "kind": "floor"
+  },
   "camera": {
     "aspect": 1.7778,
     "keys": [
-      {"at": 0, "pos": [-1.33, 0.85, 6.26], "look": [-0.02, 0.02, 0], "fov": 25},
-      {"at": 4, "pos": [0.71, 0.5, 5.76], "look": [-0.02, 0.05, 0], "fov": 25, "ease": "inOut"}
+      {
+        "at": 0,
+        "pos": [
+          -1.33,
+          0.85,
+          6.26
+        ],
+        "look": [
+          -0.02,
+          0.02,
+          0
+        ],
+        "fov": 25
+      },
+      {
+        "at": 4,
+        "pos": [
+          0.71,
+          0.5,
+          5.76
+        ],
+        "look": [
+          -0.02,
+          0.05,
+          0
+        ],
+        "fov": 25,
+        "ease": "inOut"
+      }
     ]
   },
-  "focus": {"target": "card", "aperture": 0.085},
+  "focus": {
+    "target": "card",
+    "aperture": 0.085
+  },
   "objects": [
     {
       "id": "phone",
@@ -17,62 +49,228 @@
       "size": 1.56,
       "material": {
         "color": "mix(ink, #2a2a30, 0.6)",
-        "metalness": 0.9,
-        "roughness": 0.28,
-        "glow": 0.62,
-        "screen": 0.42
+        "metalness": 0.12,
+        "roughness": 0.62
       },
-      "float": {"amp": 0.025, "speed": 0.19},
+      "float": {
+        "amp": 0.025,
+        "speed": 0.19
+      },
       "keys": [
-        {"at": 0, "pos": [0.78, 0.04, 0], "rot": [-4, -20, -6]},
-        {"at": 4, "pos": [0.78, 0.04, 0], "rot": [-4, -16.8, -6], "ease": "linear"}
+        {
+          "at": 0,
+          "pos": [
+            0.78,
+            0.04,
+            0
+          ],
+          "rot": [
+            -4,
+            -20,
+            -6
+          ]
+        },
+        {
+          "at": 4,
+          "pos": [
+            0.78,
+            0.04,
+            0
+          ],
+          "rot": [
+            -4,
+            -16.8,
+            -6
+          ],
+          "ease": "linear"
+        }
       ]
     },
     {
       "id": "card",
       "kind": "card",
       "size": 1.22,
-      "material": {"edge": ["accent", "accent-deep"], "glow": 0.45},
-      "float": {"amp": 0.02, "speed": 0.21},
-      "keys": [{"at": 0, "pos": [-0.72, -0.12, 0.3], "rot": [-6, 18, -4]}]
+      "material": {
+        "edge": [
+          "accent",
+          "accent-deep"
+        ],
+        "glow": 0.45
+      },
+      "float": {
+        "amp": 0.02,
+        "speed": 0.21
+      },
+      "keys": [
+        {
+          "at": 0,
+          "pos": [
+            -0.72,
+            -0.12,
+            0.3
+          ],
+          "rot": [
+            -6,
+            18,
+            -4
+          ]
+        }
+      ]
     },
     {
       "id": "card2",
       "kind": "card",
       "size": 1.25,
-      "material": {"edge": ["ink", "ink-soft"], "glow": 0.45},
-      "float": {"amp": 0.02, "speed": 0.2},
+      "material": {
+        "edge": [
+          "ink",
+          "ink-soft"
+        ],
+        "glow": 0.45
+      },
+      "float": {
+        "amp": 0.02,
+        "speed": 0.2
+      },
       "keys": [
-        {"at": 0, "pos": [-0.72, -0.12, -0.02], "rot": [-6, 20, -4]},
-        {"at": 2.7, "pos": [-0.78, 0.22, -0.02], "rot": [-6, 20, 3], "ease": "inOut"}
+        {
+          "at": 0,
+          "pos": [
+            -0.72,
+            -0.12,
+            -0.02
+          ],
+          "rot": [
+            -6,
+            20,
+            -4
+          ]
+        },
+        {
+          "at": 2.7,
+          "pos": [
+            -0.78,
+            0.22,
+            -0.02
+          ],
+          "rot": [
+            -6,
+            20,
+            3
+          ],
+          "ease": "inOut"
+        }
       ]
     },
     {
       "id": "card3",
       "kind": "card",
       "size": 1.25,
-      "material": {"edge": ["ink-soft", "ink"], "glow": 0.45},
-      "float": {"amp": 0.02, "speed": 0.23},
+      "material": {
+        "edge": [
+          "ink-soft",
+          "ink"
+        ],
+        "glow": 0.45
+      },
+      "float": {
+        "amp": 0.02,
+        "speed": 0.23
+      },
       "keys": [
-        {"at": 0, "pos": [-0.72, -0.12, -0.34], "rot": [-6, 22, -4]},
-        {"at": 2.7, "pos": [-0.84, 0.56, -0.34], "rot": [-6, 22, 10], "ease": "inOut"}
+        {
+          "at": 0,
+          "pos": [
+            -0.72,
+            -0.12,
+            -0.34
+          ],
+          "rot": [
+            -6,
+            22,
+            -4
+          ]
+        },
+        {
+          "at": 2.7,
+          "pos": [
+            -0.84,
+            0.56,
+            -0.34
+          ],
+          "rot": [
+            -6,
+            22,
+            10
+          ],
+          "ease": "inOut"
+        }
       ]
     },
     {
       "id": "ring",
       "kind": "ring",
       "size": 2.0,
-      "material": {"color": "accent", "thickness": 0.009, "intensity": 6, "arc": -0.8},
-      "keys": [{"at": 0, "pos": [0, 0, 0], "rot": [79, -4, -6]}]
+      "material": {
+        "color": "accent",
+        "thickness": 0.009,
+        "intensity": 6,
+        "arc": -0.8
+      },
+      "keys": [
+        {
+          "at": 0,
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "rot": [
+            79,
+            -4,
+            -6
+          ]
+        }
+      ]
     },
     {
       "id": "chrome",
       "kind": "ring",
       "size": 1.82,
-      "material": {"glow": false, "color": "#ffffff", "thickness": 0.012, "roughness": 0.08},
+      "material": {
+        "glow": false,
+        "color": "#ffffff",
+        "thickness": 0.012,
+        "roughness": 0.08
+      },
       "keys": [
-        {"at": 0, "pos": [0, 0, 0], "rot": [68, 12, 8]},
-        {"at": 4, "pos": [0, 0, 0], "rot": [70, 12, 8], "ease": "inOut"}
+        {
+          "at": 0,
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "rot": [
+            68,
+            12,
+            8
+          ]
+        },
+        {
+          "at": 4,
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "rot": [
+            70,
+            12,
+            8
+          ],
+          "ease": "inOut"
+        }
       ]
     },
     {
@@ -85,10 +283,38 @@
         "roughness": 0.55,
         "clearcoat": 0
       },
-      "float": {"amp": 0.04, "speed": 0.18},
+      "float": {
+        "amp": 0.04,
+        "speed": 0.18
+      },
       "keys": [
-        {"at": 0, "pos": [-1.75, 0.92, -0.35], "rot": [-8, 28, 10]},
-        {"at": 4, "pos": [-1.75, 0.92, -0.35], "rot": [-8, 42, 10], "ease": "linear"}
+        {
+          "at": 0,
+          "pos": [
+            -1.75,
+            0.92,
+            -0.35
+          ],
+          "rot": [
+            -8,
+            28,
+            10
+          ]
+        },
+        {
+          "at": 4,
+          "pos": [
+            -1.75,
+            0.92,
+            -0.35
+          ],
+          "rot": [
+            -8,
+            42,
+            10
+          ],
+          "ease": "linear"
+        }
       ]
     },
     {
@@ -101,10 +327,38 @@
         "roughness": 0.55,
         "clearcoat": 0
       },
-      "float": {"amp": 0.04, "speed": 0.21},
+      "float": {
+        "amp": 0.04,
+        "speed": 0.21
+      },
       "keys": [
-        {"at": 0, "pos": [1.8, -0.85, 0.45], "rot": [6, -30, -14]},
-        {"at": 4, "pos": [1.8, -0.85, 0.45], "rot": [6, -17, -14], "ease": "linear"}
+        {
+          "at": 0,
+          "pos": [
+            1.8,
+            -0.85,
+            0.45
+          ],
+          "rot": [
+            6,
+            -30,
+            -14
+          ]
+        },
+        {
+          "at": 4,
+          "pos": [
+            1.8,
+            -0.85,
+            0.45
+          ],
+          "rot": [
+            6,
+            -17,
+            -14
+          ],
+          "ease": "linear"
+        }
       ]
     }
   ],
@@ -112,54 +366,266 @@
     "camera": {
       "aspect": 0.5625,
       "keys": [
-        {"at": 0, "pos": [-0.9, 0.9, 7.6], "look": [0, 0.05, 0], "fov": 34},
-        {"at": 4, "pos": [0.5, 0.55, 7.1], "look": [0, 0.08, 0], "fov": 34, "ease": "inOut"}
+        {
+          "at": 0,
+          "pos": [
+            -0.9,
+            0.9,
+            7.6
+          ],
+          "look": [
+            0,
+            0.05,
+            0
+          ],
+          "fov": 34
+        },
+        {
+          "at": 4,
+          "pos": [
+            0.5,
+            0.55,
+            7.1
+          ],
+          "look": [
+            0,
+            0.08,
+            0
+          ],
+          "fov": 34,
+          "ease": "inOut"
+        }
       ]
     },
     "objects": [
       {
         "id": "phone",
         "keys": [
-          {"at": 0, "pos": [0.25, 0.75, -0.3], "rot": [-4, -16, -5]},
-          {"at": 4, "pos": [0.25, 0.75, -0.3], "rot": [-4, -13, -5], "ease": "linear"}
+          {
+            "at": 0,
+            "pos": [
+              0.25,
+              0.75,
+              -0.3
+            ],
+            "rot": [
+              -4,
+              -16,
+              -5
+            ]
+          },
+          {
+            "at": 4,
+            "pos": [
+              0.25,
+              0.75,
+              -0.3
+            ],
+            "rot": [
+              -4,
+              -13,
+              -5
+            ],
+            "ease": "linear"
+          }
         ]
       },
-      {"id": "card", "keys": [{"at": 0, "pos": [-0.2, -0.85, 0.5], "rot": [-6, 16, -4]}]},
+      {
+        "id": "card",
+        "keys": [
+          {
+            "at": 0,
+            "pos": [
+              -0.2,
+              -0.85,
+              0.5
+            ],
+            "rot": [
+              -6,
+              16,
+              -4
+            ]
+          }
+        ]
+      },
       {
         "id": "card2",
         "keys": [
-          {"at": 0, "pos": [-0.2, -0.85, 0.18], "rot": [-6, 18, -4]},
-          {"at": 2.7, "pos": [-0.26, -0.5, 0.18], "rot": [-6, 18, 3], "ease": "inOut"}
+          {
+            "at": 0,
+            "pos": [
+              -0.2,
+              -0.85,
+              0.18
+            ],
+            "rot": [
+              -6,
+              18,
+              -4
+            ]
+          },
+          {
+            "at": 2.7,
+            "pos": [
+              -0.26,
+              -0.5,
+              0.18
+            ],
+            "rot": [
+              -6,
+              18,
+              3
+            ],
+            "ease": "inOut"
+          }
         ]
       },
       {
         "id": "card3",
         "keys": [
-          {"at": 0, "pos": [-0.2, -0.85, -0.14], "rot": [-6, 20, -4]},
-          {"at": 2.7, "pos": [-0.32, -0.15, -0.14], "rot": [-6, 20, 10], "ease": "inOut"}
+          {
+            "at": 0,
+            "pos": [
+              -0.2,
+              -0.85,
+              -0.14
+            ],
+            "rot": [
+              -6,
+              20,
+              -4
+            ]
+          },
+          {
+            "at": 2.7,
+            "pos": [
+              -0.32,
+              -0.15,
+              -0.14
+            ],
+            "rot": [
+              -6,
+              20,
+              10
+            ],
+            "ease": "inOut"
+          }
         ]
       },
-      {"id": "ring", "size": 1.12, "keys": [{"at": 0, "pos": [0, -0.1, 0], "rot": [76, -4, -10]}]},
+      {
+        "id": "ring",
+        "size": 1.12,
+        "keys": [
+          {
+            "at": 0,
+            "pos": [
+              0,
+              -0.1,
+              0
+            ],
+            "rot": [
+              76,
+              -4,
+              -10
+            ]
+          }
+        ]
+      },
       {
         "id": "chrome",
         "size": 1.02,
         "keys": [
-          {"at": 0, "pos": [0, 0.1, 0], "rot": [66, 12, 12]},
-          {"at": 4, "pos": [0, 0.1, 0], "rot": [68, 12, 12], "ease": "inOut"}
+          {
+            "at": 0,
+            "pos": [
+              0,
+              0.1,
+              0
+            ],
+            "rot": [
+              66,
+              12,
+              12
+            ]
+          },
+          {
+            "at": 4,
+            "pos": [
+              0,
+              0.1,
+              0
+            ],
+            "rot": [
+              68,
+              12,
+              12
+            ],
+            "ease": "inOut"
+          }
         ]
       },
       {
         "id": "coin",
         "keys": [
-          {"at": 0, "pos": [-0.7, 1.75, -0.6], "rot": [-8, 28, 10]},
-          {"at": 4, "pos": [-0.7, 1.75, -0.6], "rot": [-8, 42, 10], "ease": "linear"}
+          {
+            "at": 0,
+            "pos": [
+              -0.7,
+              1.75,
+              -0.6
+            ],
+            "rot": [
+              -8,
+              28,
+              10
+            ]
+          },
+          {
+            "at": 4,
+            "pos": [
+              -0.7,
+              1.75,
+              -0.6
+            ],
+            "rot": [
+              -8,
+              42,
+              10
+            ],
+            "ease": "linear"
+          }
         ]
       },
       {
         "id": "coin2",
         "keys": [
-          {"at": 0, "pos": [0.8, -1.4, 0.6], "rot": [6, -30, -14]},
-          {"at": 4, "pos": [0.8, -1.4, 0.6], "rot": [6, -17, -14], "ease": "linear"}
+          {
+            "at": 0,
+            "pos": [
+              0.8,
+              -1.4,
+              0.6
+            ],
+            "rot": [
+              6,
+              -30,
+              -14
+            ]
+          },
+          {
+            "at": 4,
+            "pos": [
+              0.8,
+              -1.4,
+              0.6
+            ],
+            "rot": [
+              6,
+              -17,
+              -14
+            ],
+            "ease": "linear"
+          }
         ]
       }
     ]
