@@ -8,6 +8,7 @@ import 'package:yaml/yaml.dart';
 
 import '../src/loudness.dart';
 import '../src/narration/deliver.dart';
+import '../src/narration/deliver_ffmpeg.dart';
 import '../src/narration/model.dart';
 import '../src/narration/outputs.dart';
 import '../src/sfx.dart';
@@ -169,6 +170,19 @@ class _Doctor extends Command<int> {
     for (final c in voiceDoctor()) {
       stdout.writeln('  ${c.ok ? '✓' : '✗'} ${c.name}');
       if (!c.ok && c.fix != null) stdout.writeln('      ${c.fix}');
+    }
+    // A loop is a GIF, an MP4 and an animated WebP: the first two need
+    // nothing more, the WebP needs libwebp, which not every FFmpeg has.
+    final webp = await webpEncoder(ffmpeg);
+    stdout.writeln('Loops (optional):');
+    stdout.writeln(
+      '  ${webp == null ? '✗' : '✓'} animated WebP'
+      '${webp == null ? '' : ' (with $webp)'}',
+    );
+    if (webp == null) {
+      stdout.writeln(
+        '      brew install webp (for img2webp), or an FFmpeg with libwebp',
+      );
     }
     return ok ? 0 : 1;
   }
