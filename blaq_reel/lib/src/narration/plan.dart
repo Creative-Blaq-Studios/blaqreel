@@ -12,6 +12,7 @@ import 'dart:math' as math;
 import '../looks/catalogue.dart';
 import '../looks/mix.dart';
 import '../beats/plan_beats.dart';
+import '../moves/diagram_spec.dart';
 import 'model.dart';
 
 /// How far an action leads its word, in seconds: viewers notice a sound
@@ -326,6 +327,11 @@ String _title(String id) => id.isEmpty
 /// the frame), `behind`, and `e` (its start plus the clip's length, or
 /// [heroLength] before the clip is found), and once found its `frames`
 /// and `fps`.
+///
+/// A `diagram` carries its `form`, its pieces and the moments they move
+/// (see [diagramPlan]), and `e`, when it has gone (before the next diagram
+/// and the end card); it sounds a `pop` as it comes, and a collapse a
+/// `whoosh` as it merges.
 Map<String, Object?> narrationPlan(
   Map<String, Object?> spec,
   Timing? timing, {
@@ -464,6 +470,19 @@ Map<String, Object?> narrationPlan(
               if (o['frames'] != null) 'frames': o['frames'],
               if (o['fps'] != null) 'fps': o['fps'],
             });
+          case ActionKind.diagram:
+            actions.add({
+              ...base,
+              ...diagramPlan(
+                DiagramSpec.fromOptions(x.options),
+                t: when,
+                lineEnd: spans[l].e,
+                words: [
+                  for (final w in t.line(l))
+                    if (w.index >= a.first) (w: w.w, s: w.s + o),
+                ],
+              ),
+            });
           case ActionKind.go:
             actions.add({...base, 'screen': x.screen});
           case ActionKind.type:
@@ -558,6 +577,10 @@ Map<String, Object?> narrationPlan(
   for (final a in actions) {
     if (a['kind'] == 'tap') sfx.add({'t': a['t'], 'sound': 'tap'});
     if (a['kind'] == 'pill') sfx.add({'t': a['t'], 'sound': 'pop'});
+    if (a['kind'] == 'diagram') {
+      sfx.add({'t': a['t'], 'sound': 'pop'});
+      if (a['merge'] != null) sfx.add({'t': a['merge'], 'sound': 'whoosh'});
+    }
     if (a['kind'] != 'go') continue;
     final to = '${a['screen']}';
     if (cuts.last.screen == 'end' || to == cuts.last.screen) continue;
@@ -610,6 +633,19 @@ Map<String, Object?> narrationPlan(
     final hold = a['hold'] as double?;
     final e = hold != null ? at + hold : spans[a['line']! as int].e + pillHold;
     a['e'] = _r(math.max(at + 0.8, math.min(e, nextCut(at))));
+  }
+
+  // A diagram goes before the next one comes, and before the end card.
+  final cardAt = cuts.last.screen == 'end' ? cuts.last.s : length;
+  final drawn = [
+    for (final a in actions)
+      if (a['kind'] == 'diagram') a,
+  ];
+  for (var i = 0; i < drawn.length; i++) {
+    final at = tOf(drawn[i]);
+    var e = (drawn[i]['e']! as num).toDouble();
+    if (i + 1 < drawn.length) e = math.min(e, tOf(drawn[i + 1]) - diagramLeave);
+    drawn[i]['e'] = _r(math.max(at + 0.8, math.min(e, cardAt - diagramLeave)));
   }
 
   for (var i = 0; i < actions.length; i++) {
