@@ -302,7 +302,7 @@ const lookCatalogue = <LookInfo>[
     about:
         'A close camera skims tilted panels in the dark with deep focus '
         'blur: one line of type, no cuts.',
-    suits: ['wide', 'vertical'],
+    suits: ['wide', 'vertical', 'portrait'],
     preview: LookPreview(
       ground: 'radial-gradient(circle at 70% 40%,#1E2234,#050507 70%)',
       ink: '#ECEEF4',
@@ -318,7 +318,7 @@ const lookCatalogue = <LookInfo>[
     about:
         'Dark teal and navy: glowing rings and icons, dense dashboards lit '
         'from within, neon edges on the panels.',
-    suits: ['wide', 'vertical'],
+    suits: ['wide', 'vertical', 'portrait', 'square'],
     preview: LookPreview(
       ground: 'radial-gradient(circle at 70% 35%,#0B3A44,#02070C 65%)',
       ink: '#E8FBFA',
@@ -334,7 +334,7 @@ const lookCatalogue = <LookInfo>[
     about:
         'Dashboards float and stack on alternating dark and light grounds; '
         'parts and figures fly out as callouts on the words.',
-    suits: ['wide', 'vertical'],
+    suits: ['wide', 'vertical', 'portrait', 'square'],
     preview: LookPreview(
       ground: 'linear-gradient(135deg,#111629 0%,#111629 50%,#EEF1F7 50%)',
       ink: '#16181D',
@@ -350,7 +350,7 @@ const lookCatalogue = <LookInfo>[
     about:
         'One continuous camera flies down a corridor of screens to the '
         'next scene.',
-    suits: ['wide', 'vertical'],
+    suits: ['wide', 'vertical', 'portrait'],
     preview: LookPreview(
       ground: 'radial-gradient(circle at 60% 45%,#3B2E8F,#04030F 65%)',
       ink: '#F3F1FF',
@@ -366,7 +366,7 @@ const lookCatalogue = <LookInfo>[
     about:
         'Cards fanned beside a dark phone, glowing rings orbiting it, a coin '
         'or two: a money-app hero shot.',
-    suits: ['wide', 'vertical'],
+    suits: ['wide', 'vertical', 'portrait', 'square'],
     preview: LookPreview(
       ground: 'radial-gradient(circle at 65% 50%,#4A3B14,#08080B 65%)',
       ink: '#F5ECD9',
