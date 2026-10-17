@@ -345,6 +345,21 @@ const lookCatalogue = <LookInfo>[
       move: 'lift',
     ),
   ),
+  LookInfo(
+    id: 'blocks',
+    name: 'Colour Blocks',
+    about:
+        'Bold flat colour, a new one to each chapter, with blobs that melt '
+        'slowly, phone-shaped blocks behind the phone and the line in heavy '
+        'condensed capitals. Made for mobile apps.',
+    suits: ['vertical', 'portrait', 'wide'],
+    preview: LookPreview(
+      ground: '#FFD97A',
+      ink: '#17181A',
+      accent: '#17181A',
+      move: 'sweep',
+    ),
+  ),
 ];
 
 /// The entry for [id], or null when there is no such look.

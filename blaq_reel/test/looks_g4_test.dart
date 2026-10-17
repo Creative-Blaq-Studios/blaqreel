@@ -446,6 +446,95 @@ void main() {
     });
   });
 
+  group('Colour Blocks', () {
+    test('sets the line in Anton, in capitals, in its one weight', () {
+      final look = buildLook(
+        'blocks',
+        _brand,
+        LookContext(format: Format.wide),
+      );
+      expect(look.type.display, antonFamily);
+      expect(look.type.upper, isTrue);
+      expect(look.type.weight, 400);
+      final style = look.type.line(_brand, 30, look.tokens.ink);
+      expect(style.fontFamily, antonFamily);
+      expect(style.fontWeight, FontWeight.w400);
+      expect(look.type.cased('Pay it'), 'PAY IT');
+      expect(bundledFonts.map((f) => f.family), contains(antonFamily));
+    });
+
+    test('turns through grounds the type reads on, light brand or dark', () {
+      const navy = Brand(
+        ink: Color(0xFF101114),
+        accent: Color(0xFF14307A),
+        paper: Color(0xFFF4F1EA),
+        display: 'Roboto',
+        text: 'Roboto',
+      );
+      // A mid-tone accent neither the ink nor the paper reads on
+      const midBlue = Brand(
+        ink: Color(0xFF17181A),
+        accent: Color(0xFF3B6BE0),
+        paper: Color(0xFFF5ECD9),
+        display: 'Roboto',
+        text: 'Roboto',
+      );
+      for (final brand in [_brand, navy, midBlue]) {
+        final look = buildLook(
+          'blocks',
+          brand,
+          LookContext(format: Format.wide),
+        );
+        final grounds = blocksPalette(brand);
+        expect(grounds, hasLength(3));
+        expect(grounds.first, readableField(brand).field);
+        for (final g in grounds) {
+          expect(
+            _contrast(look.tokens.ink, g),
+            greaterThanOrEqualTo(4.5),
+            reason: 'the line on $g with the accent ${brand.accent}',
+          );
+        }
+        // And the block under the line in a tall frame
+        expect(
+          _contrast(look.tokens.ink, look.tokens.plate),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
+    });
+
+    testWidgets('the ground changes colour with the chapter, and the blobs '
+        'melt', (tester) async {
+      final look = buildLook(
+        'blocks',
+        _brand,
+        LookContext(format: Format.wide),
+      );
+      final beats = _beats(Format.wide);
+      final size = Format.wide.logical;
+      final phone = Rect.fromCenter(
+        center: Offset(size.width * 0.67, size.height / 2),
+        width: 140,
+        height: 300,
+      );
+      LookFrame at(double t) =>
+          LookFrame(look: look, t: t, strength: 1, phone: phone, beats: beats);
+      Future<List<int>> frame(double t) =>
+          _painted(tester, look.props.behind!, size, at(t));
+      // The top-left corner is bare ground
+      Color corner(List<int> px) => Color.fromARGB(255, px[0], px[1], px[2]);
+      final grounds = blocksPalette(_brand);
+      final first = await frame(beats.steps[0].s + 2);
+      final second = await frame(beats.steps[1].s + 2);
+      final third = await frame(beats.steps[2].s + 2);
+      expect(corner(first), grounds[0].withValues(alpha: 1));
+      expect(corner(second), grounds[1].withValues(alpha: 1));
+      expect(corner(third), grounds[2].withValues(alpha: 1));
+      // The same chapter a few seconds on: the blobs have moved
+      final later = await frame(beats.steps[0].s + 2 + 4);
+      expect(later, isNot(first));
+    });
+  });
 
   group('a flat field of the accent', () {
     test('is the accent itself when the ink or the paper reads on it', () {
