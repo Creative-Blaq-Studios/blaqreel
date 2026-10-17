@@ -55,6 +55,15 @@ class Music {
     this.fadeOut = const Duration(seconds: 2),
     this.offset = Duration.zero,
   });
+
+  /// This music starting [offset] into the file.
+  Music withOffset(Duration offset) => Music(
+    path,
+    gain: gain,
+    fadeIn: fadeIn,
+    fadeOut: fadeOut,
+    offset: offset,
+  );
 }
 
 /// One line of voice-over, as a recorded file, from [at]. [text] is what it

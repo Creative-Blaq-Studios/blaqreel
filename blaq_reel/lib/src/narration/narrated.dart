@@ -826,6 +826,18 @@ class NarratedReel {
 
     final take = used.timing.audio;
     final voiced = take != null && !used.stale && sound != 'silent';
+    // The music starts where the plan put it, when it synced to its beats.
+    final synced = (p['beats'] as Map?)?.cast<String, Object?>();
+    final bed = music;
+    final placed = bed != null && synced?['offset'] is num
+        ? bed.withOffset((synced!['offset']! as num).s)
+        : bed;
+    if (synced != null) {
+      debugPrint(
+        'blaq_reel: beats: ${synced['bpm']} BPM; moved ${synced['moved']} '
+        'screen changes; the music starts ${synced['offset']} s in',
+      );
+    }
     return Reel(
       name: name,
       format: format,
@@ -838,7 +850,7 @@ class NarratedReel {
       hand: hand,
       captions: captionCues(script, used.timing, offset: intro),
       soundtrack: Soundtrack(
-        music: sound == 'all' ? music : null,
+        music: sound == 'all' ? placed : null,
         voice: [
           if (voiced)
             VoiceLine(intro.s, take, script.lines.map((l) => l.text).join(' ')),
