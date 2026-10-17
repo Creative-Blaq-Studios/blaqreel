@@ -52,6 +52,56 @@ a timed layer since looks, so it counts `OrbitView`s.
 regenerated: 4.95 s is mid-push, and the push is now the corrected one.
 Every other Clean Studio golden matches as before.
 
+## The second merge: narration into the looks
+
+`narration` had gained beat sync, the 3D hero clips and look, five looks
+(`bleed`, `blocks`, `tilt`, `shapes`, `drawn`) with engine fields every look
+reads, bundled fonts and posters with no dim. 25 hunks; both sides kept:
+
+- **Catalogue, registry, exports**: in the planned order, `bleed`, `saas`,
+  `violet`, `blocks`, `wall`, `tilt`, `shapes`, `drawn`, `hero` last.
+- **`model.dart`**: `ActionKind` has `orbit` and `hero`; the doc lists both.
+- **`look.dart`**: `LookDevice` has `morph` beside `radius`, `bare`, `fill`,
+  `fillAlign`, `arrive`; `LookFrame` has `line`, `anchors`, `lineStart`
+  beside `beats`, `lineBoxes`.
+- **`plan.dart`**: the beats `arrange` runs first; then `endMorph`, `cta`
+  and the card's delay; cuts carry `via`; each whoosh and the end card's
+  first sound keep their `beat`; the card after the voice goes to
+  `beats?.end(held + 0.4, after: held + 0.2)` and the length is
+  `at + cardDelay + hold`; the plan keeps `beats` and `end`.
+- **`narrated.dart`** (rebuilt from this branch, theirs moved in): the
+  phone's place per look (`zoomOf`, `panOf`) feeds the drift and the fold's
+  landing; the phone's body takes their `radius` and `visible` and its
+  motion is the morphs' times their presence and pop; screens take
+  `deviceOf` (corners, edge) under the single status bar, which is gated by
+  presence too; actions on a held-back phone are left out; spotlights take
+  `pull`, `keepCovered`, `rest`; the camera multiplies drift, the grid's
+  pull and their `kick`, uses `panOf` and `distance` (blended) and still
+  flattens through a fold; props get `beats` and `lineBoxes` as well as the
+  line; the over-the-foot captions (`CaptionMove.over`) take a line's
+  reveal; the end scene keeps its `art`, and so do `foldedCard` and
+  `withCta` now; hero clips join the media; the music starts where the beats
+  put it.
+- `PhoneMoves.times` gave way to their `Track.times`, an exact product.
+
+**One fix the merge needed.** A look change snapped to a later beat starts
+its band a moment after the line that brings it comes on; the line took
+the band's look at that moment, so it was drawn in the old look's ink on
+the new ground (unreadable for a whole line: a mix going dark to light).
+A line and its step label now wear the line's own look from the mix
+(`lineLook`), which is the band's without beats; a test covers it.
+
+Checked: their looks' stills (`bleed`, `blocks`, `drawn`, `tilt`, `shapes`,
+wide and vertical, at their eight moments) are pixel-identical to their
+branch's; this branch's reels (the mixes, each look) are pixel-identical
+to before the merge. A beat-synced mix with music moved a screen change
+and a look change onto the beat and the bar; a reel opens on a hero clip
+and places one in a box.
+
+Open from the merge: `hero new` writes a scene whose focus names `card`
+when the catalogue has no parts to put on cards, and `hero render` then
+refuses it (give the cards faces).
+
 ## The look slots, wired
 
 Every value is resolved in the plan, which the engine and the studio read;
@@ -155,7 +205,7 @@ wrong ground. The phone's body and the camera still blend over 0.5 s.
   props that echo it.
 - `LookDevice.morph` (`MorphForm.circle`, `star`), `PhoneMorph.color` and
   `form`, `MorphPainter.starPath`, `foldInto(color:)`,
-  `PhoneMoves.motion(scale:)`.
+  `PhoneMoves.motion(scale:)` (a product through `Track.times`).
 - `LookEndCard.lift`, `under(box)` (an offset that sets words under a
   box), `logoBox(y)`.
 - `saasLook`, `saasPanels`, `saasEndCard`; `violetLook`, `violetStars`,

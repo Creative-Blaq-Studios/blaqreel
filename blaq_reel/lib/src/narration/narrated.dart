@@ -1142,6 +1142,11 @@ class NarratedReel {
         ? list('lines')
         : const <Map<String, Object?>>[];
     final words = <Words>[];
+    // A line's own look, as the mix gives it: the band it starts may begin
+    // a moment after its words come on (a look change snapped to a later
+    // beat), and the line must not wear the look before it.
+    Look lineLook(int l) =>
+        l < mix.lines.length ? lookOf(mix.lines[l]) : looks.at(endAt);
     // Where each line sits, for the looks' props.
     final lineBoxes = <Rect>[];
     for (var l = 0; l < lines.length; l++) {
@@ -1162,7 +1167,7 @@ class NarratedReel {
           ? (endMorph ? endAt - 0.2 : null)
           : turn - 0.15;
       final spoken = _spoken(
-        looks.at(at),
+        lineLook(l),
         layout,
         _marked(script.lines[l], [for (final w in ws) '${w['w']}']),
         [for (final w in ws) local(n(w['s']))],
@@ -1178,10 +1183,17 @@ class NarratedReel {
     final chapters = poster?.titled == true
         ? const <Map<String, Object?>>[]
         : list('chapters');
+    // The line each chapter starts on, for its look.
+    final chapterLines = [
+      for (final (l, line) in script.lines.indexed)
+        if (line.chapter != null) l,
+    ];
     for (var c = 0; c < chapters.length; c++) {
       final at = n(chapters[c]['t']);
       if (at >= endAt) continue;
-      final look = looks.at(math.max(intro, at + 0.3));
+      final look = c < chapterLines.length
+          ? lineLook(chapterLines[c])
+          : looks.at(math.max(intro, at + 0.3));
       if (!look.type.label) continue;
       final next = c + 1 < chapters.length ? n(chapters[c + 1]['t']) : null;
       final tk = look.tokens;

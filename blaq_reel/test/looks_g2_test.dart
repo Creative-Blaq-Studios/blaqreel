@@ -179,6 +179,49 @@ void main() {
     });
   });
 
+  group('a look change snapped to a later beat', () {
+    test('leaves the line that brings it in that line\'s look', () {
+      // Given Clean Studio with Violet Glow for the second chapter, and a
+      // beat a tenth of a second after that chapter's line comes on
+      final spec = _spec({
+        'chapters': {
+          'check': {'look': 'violet'},
+        },
+        'beats': true,
+      });
+      final plain = narrationPlan(spec, null);
+      final show = _n((_list(plain, 'lines')[1]['show']! as Map)['s']);
+      final on = show + 0.1;
+      final grid = BeatGrid(
+        bpm: 120,
+        confidence: 0.9,
+        barConfidence: 0.9,
+        length: 60,
+        beats: [for (var i = 0; i < 80; i++) on - 10 + i * 0.5],
+        downbeats: [for (var i = 0; i < 20; i++) on - 10 + i * 2],
+      );
+      final synced = withBeatGrid(spec, grid);
+      final band = _list(
+        narrationPlan(synced, null),
+        'looks',
+      ).firstWhere((b) => b['look'] == 'violet');
+      expect(_n(band['s']), closeTo(on, 1e-3));
+      // Then the line is still drawn in Violet Glow's ink, not Clean
+      // Studio's
+      final violet = buildLook(
+        'violet',
+        _brand,
+        const LookContext(format: Format.wide),
+      );
+      final line = _reel(synced)
+          .build('beat')
+          .scenes[0]
+          .words
+          .firstWhere((w) => w.plain.startsWith('Check the'));
+      expect(line.style.color, violet.tokens.ink);
+    });
+  });
+
   group('Violet Glow', () {
     test('types its lines and morphs its screens, folding into the end', () {
       final plan = narrationPlan(_spec({'look': 'violet'}), null);
