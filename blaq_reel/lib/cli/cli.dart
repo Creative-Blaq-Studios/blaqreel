@@ -237,6 +237,11 @@ class _List extends Command<int> {
     );
     for (final f in files.toList()..sort((a, b) => a.path.compareTo(b.path))) {
       final r = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+      if (r['error'] case final String error) {
+        stdout.writeln('${r['name']}  ${r['format']}  not playable yet');
+        stdout.writeln('  $error');
+        continue;
+      }
       final scenes = (r['scenes']! as List).cast<Map<String, Object?>>();
       stdout.writeln(
         '${r['name']}  ${r['format']}  ${(r['length']! as num).toStringAsFixed(1)}s  '

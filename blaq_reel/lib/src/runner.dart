@@ -14,6 +14,8 @@ import 'packs/brand.dart';
 import 'reel.dart';
 import 'render.dart';
 import 'camera.dart';
+import 'clips/clip.dart' show ClipError;
+import 'hero/clip.dart' show HeroClipError;
 import 'deliver.dart';
 import 'layer.dart';
 import 'loudness.dart';
@@ -247,10 +249,18 @@ void blaqReelMain({
       if (task == 'describe') {
         test('$label describe', () {
           // Apart from the previews' own JSON, which names a video.
-          _writeJson(
-            '${config.out}/studio/describe/$n-${f.name}.json',
-            describeReel(reels[n]!(f)),
-          );
+          final file = '${config.out}/studio/describe/$n-${f.name}.json';
+          try {
+            _writeJson(file, describeReel(reels[n]!(f)));
+          } on Object catch (e) {
+            // Reading every reel must not fail because one needs a clip that
+            // is not rendered yet in this format: say so in its entry, and
+            // go on. A reel named on its own still fails.
+            if (name.isNotEmpty || (e is! HeroClipError && e is! ClipError)) {
+              rethrow;
+            }
+            _writeJson(file, {'name': n, 'format': f.name, 'error': '$e'});
+          }
         });
       }
     }

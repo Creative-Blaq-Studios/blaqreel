@@ -702,7 +702,7 @@ class Studio {
         (byName['${meta['name']}'] ??= []).add({
           'format': meta['format'],
           'length': meta['length'],
-          'scenes': (meta['scenes']! as List).length,
+          'scenes': (meta['scenes'] as List?)?.length ?? 0,
         });
       }
     }
