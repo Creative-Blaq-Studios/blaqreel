@@ -163,18 +163,56 @@ class GroundShaders {
   }();
 }
 
+/// The grain shader's noise, worked out once as a tile: a shader runs on the
+/// CPU under `flutter test`, so evaluating it over every pixel of every
+/// frame cost seconds a frame. The tile is laid over the frame, moved by the
+/// moment, at the grain's strength.
+ui.Image? _grainTile;
+const _grainSide = 512;
+
+ui.Image? _tile() {
+  final program = GroundShaders.grain;
+  if (program == null) return null;
+  return _grainTile ??= () {
+    final recorder = ui.PictureRecorder();
+    final s = program.fragmentShader()
+      ..setFloat(0, _grainSide.toDouble())
+      ..setFloat(1, _grainSide.toDouble())
+      ..setFloat(2, 0)
+      ..setFloat(3, 1);
+    Canvas(recorder).drawRect(
+      Rect.fromLTWH(0, 0, _grainSide.toDouble(), _grainSide.toDouble()),
+      Paint()..shader = s,
+    );
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(_grainSide, _grainSide);
+    picture.dispose();
+    return image;
+  }();
+}
+
 /// Grain over [size] at [seconds], [amount] the strongest a pixel moves
 /// (0 to 1): from a hash of each pixel and the moment, so a still has the
 /// grain its video frame has. Nothing when the shader is not loaded.
 void paintGrain(Canvas canvas, Size size, double seconds, double amount) {
-  final program = GroundShaders.grain;
-  if (program == null || amount <= 0) return;
-  final s = program.fragmentShader()
-    ..setFloat(0, size.width)
-    ..setFloat(1, size.height)
-    ..setFloat(2, seconds)
-    ..setFloat(3, amount);
-  canvas.drawRect(Offset.zero & size, Paint()..shader = s);
+  if (amount <= 0) return;
+  final tile = _tile();
+  if (tile == null) return;
+  double fract(double v) => v - v.floorToDouble();
+  final ox = (fract(seconds * 0.61803) * 911).roundToDouble();
+  final oy = (fract(seconds * 0.41421) * 577).roundToDouble();
+  canvas.drawRect(
+    Offset.zero & size,
+    Paint()
+      ..color = Color.fromRGBO(0, 0, 0, amount.clamp(0.0, 1.0))
+      ..shader = ui.ImageShader(
+        tile,
+        TileMode.repeated,
+        TileMode.repeated,
+        Matrix4.translationValues(-ox, -oy, 0).storage,
+        filterQuality: FilterQuality.none,
+      ),
+  );
 }
 
 /// Draws [program] over [size] with the ground's five colours ([top],
@@ -190,10 +228,17 @@ void _paintShader(
   Color bottom,
   List<Color> c,
 ) {
+  // A smooth field: worked out at an eighth of the frame each way and drawn
+  // up, since a shader runs on the CPU under `flutter test`.
+  const by = 8;
+  final w = (size.width / by).ceil(), h = (size.height / by).ceil();
+  final small = Size(w.toDouble(), h.toDouble());
+  final recorder = ui.PictureRecorder();
+  final canvasSmall = Canvas(recorder);
   final mid = ReelPalette.mix(top, bottom, 0.5);
   final s = program.fragmentShader()
-    ..setFloat(0, size.width)
-    ..setFloat(1, size.height)
+    ..setFloat(0, small.width)
+    ..setFloat(1, small.height)
     ..setFloat(2, t)
     ..setFloat(3, m.seed.toDouble())
     ..setFloat(4, m.light ? 1 : 0);
@@ -205,7 +250,17 @@ void _paintShader(
       ..setFloat(i++, a)
       ..setFloat(i++, b);
   }
-  canvas.drawRect(Offset.zero & size, Paint()..shader = s);
+  canvasSmall.drawRect(Offset.zero & small, Paint()..shader = s);
+  final picture = recorder.endRecording();
+  final image = picture.toImageSync(w, h);
+  picture.dispose();
+  canvas.drawImageRect(
+    image,
+    Offset.zero & small,
+    Offset.zero & size,
+    Paint()..filterQuality = FilterQuality.medium,
+  );
+  image.dispose();
 }
 
 /// The silk field's value at [x], [y] (in the shader's coordinates) at [t]:
