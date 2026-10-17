@@ -71,6 +71,25 @@ a point `[x, y]`, a box `[left, top, width, height]`.
 
 Every action fires **`actionLead` (0.08 s) before** its anchor's first word.
 
+## Moves (reveals, morphs, CTA, orbits)
+
+What the spec can add beyond the actions above. Details and timings:
+[`fragments/moves-b.md`](fragments/moves-b.md).
+
+| Key | Where | Values | |
+| --- | --- | --- | --- |
+| `reveal` | spec, or a line | `spoken` (default), `type`, `mask`, `swap` | how the spoken line's words arrive as they are said; a line's wins over the spec's |
+| `via` | a `go`: `{"screen", "via"}`, or beside `go` | `push` (default), `morph` | `morph`: the phone floods with the accent, shrinks through a rounded square into a circle and opens out as the next screen (0.7 s) |
+| `end.morph` | `end` | `true` | the phone folds into the logo's box and flies to the end card's logo, which crossfades in from under it (0.75 s); the card starts 0.33 s later |
+| `end.cta` | `end` | text, or `{"text", "url"}` | a button under the card's line that rises in (card 2.0 s) and is pressed (3.1 s, a `tap` cue); `url` replaces the card's address, drawn once under it |
+| `orbit` | an action | `{"items": [text or {"text", "icon"}], "lines": true\|"solid"\|false, "around": "phone"\|part\|[x, y], "hold"}` | chips come out of the hub one by one, orbit it, joined by flowing lines, and fold back at the line's end + 0.8 s |
+
+The plan adds: `reveal` on each line; `via` on a morph's `go` and on the
+scene it brings; on an `orbit` action its `items`, `lines`, `around` and
+`e`; and `end`: `{s, card, morph, cta?: {text, url?, at, press}}`. Sounds:
+a morph's `go` whooshes; an end card by morph whooshes as it folds and
+chimes as it lands; a CTA's press taps.
+
 ## Timing: `app_reels/voice/<reel>/timing.json`
 
 Written by the command line, read by the engine and the studio. Model:
