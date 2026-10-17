@@ -330,7 +330,7 @@ void main() {
       final pills = pose('pills', Format.wide).pan;
       expect(clean.dx, closeTo(640 * 0.1713, 0.5));
       expect(pills.dx, closeTo(0, 0.5));
-      expect(pills.dy, closeTo(-360 * 0.075, 0.5));
+      expect(pills.dy, closeTo(-360 * 0.11, 0.5));
       // Tall frames: Step Cards lowers it to make room above
       final tall = pose('steps', Format.vertical).pan;
       expect(tall.dy, closeTo((0.468 - 0.5) * 640, 0.5));

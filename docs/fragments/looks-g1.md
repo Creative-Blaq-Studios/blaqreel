@@ -39,7 +39,7 @@ one corner and a blush at the other; the phone smaller and centred; each
 line of the voice on a rounded pill in the accent under it, its words
 lighting as said, a new pill for each line (the `pill` captions move, now
 placed under the phone in wide frames too). Focus and lift close in gently
-(x1.3, x1.1) so the phone does not grow into the pill. The step label is
+(x1.12, x1.06) so the phone does not grow into the pill. The step label is
 off. `{"look": "pills"}`.
 
 **`words` (Word Cards).** White, the phone leaning a little, bold words

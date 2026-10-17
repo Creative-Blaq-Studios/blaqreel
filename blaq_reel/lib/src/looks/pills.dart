@@ -60,23 +60,24 @@ Look pillsLook(Brand brand, LookContext ctx) {
       label: false,
       // Under the phone, lifted a little off the foot of the frame.
       place: LookPlace(
-        offset: Offset(0, tall ? -0.03 : -0.03),
+        offset: Offset(0, tall ? -0.03 : -0.01),
         width: tall ? 0.9 : 0.5,
         textAlign: TextAlign.center,
       ),
     ),
     device: LookDevice(
       shadow: 0.9,
-      scale: tall ? 0.9 : 0.8,
-      // Centred over its pill: the layout's own place in tall frames.
-      at: tall ? null : Offset(0.5, ctx.format.isWide ? 0.425 : 0.4),
+      scale: tall ? 0.86 : 0.7,
+      // Centred over its pill, and high enough that three rows of words
+      // (a long line) still clear it.
+      at: Offset(0.5, tall ? 0.345 : (ctx.format.isWide ? 0.39 : 0.38)),
     ),
     camera: const LookCamera(
       driftFrom: 0.99,
       driftTo: 1.02,
       // Gentle closes-in: the phone must not grow into the pill.
-      focusZoom: 1.3,
-      liftZoom: 1.1,
+      focusZoom: 1.12,
+      liftZoom: 1.06,
       liftHeight: 90,
     ),
     moves: const LookMoves(captions: CaptionMove.pill),
