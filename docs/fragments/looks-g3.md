@@ -182,18 +182,21 @@ fractions of the stage, per format).
 
 ## Cost
 
-Seconds a frame for the short demo reel (4 lines, 3 moments of focus and lift,
-wide, 1080p, Flutter 3.47 test renderer on a busy machine; median of the
-quieter of two runs, drawing and reading the frame back), against Clean Studio:
+Time to draw and read back a frame of the short demo reel (4 lines, a focus, a
+lift and an end card; wide, 1080p, Flutter 3.47's test renderer; the better of
+two runs on a machine that was not idle), against Clean Studio. Video
+encoding is on top, and the same for every look.
 
 | look | ms a frame | against clean |
 | --- | --- | --- |
-| `clean` | 46 | 1.0 |
-| `macro` | 125 | 2.8 (the lens: 4 blurs and a bloom, blended; was 5x before the soft part was worked small) |
-| `neon` | 73 | 1.6 |
-| `data` | 43 | 1.0 |
-| `tunnel` | 153 | 3.3 (a blurred layer and a phone body for each screen in the corridor, a dozen gates) |
-| `orbit` | 98 | 2.2 (rings, cards and coins with their glows) |
+| `clean` | 37 | 1.0 |
+| `macro` | 99 | 2.7 (the lens: four blurs and a bloom, blended; 5x before the soft part was worked on a sixteenth of the pixels) |
+| `neon` | 64 | 1.7 |
+| `data` | 41 | 1.1 |
+| `tunnel` | 104 | 2.8 (a blurred layer and a phone body for each screen in the corridor, a dozen gates) |
+| `orbit` | 75 | 2.0 (rings, cards and coins with their glows) |
+
+A tall frame has the same number of pixels and costs about the same.
 
 ## Tests
 
