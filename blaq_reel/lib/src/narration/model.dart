@@ -33,6 +33,9 @@ enum ActionKind {
 
   /// A pill pops up beside a part (`Saved`), with a tick that draws itself.
   pill,
+
+  /// A tooltip with a small arrow names a control (`Save`).
+  tip,
 }
 
 /// One action on an anchor: what happens, and to what.
@@ -66,7 +69,8 @@ class NarrationAction {
 
   /// Settings beyond the target, as written: a focus's `style`; a count's
   /// `to`, `from`, `prefix`, `suffix`, `decimals`, `group`, `point`, `bg`,
-  /// `color` and `hold`; a pill's `tick`, `glow`, `hold` and `place`.
+  /// `color` and `hold`; a pill's `tick`, `glow`, `hold` and `place`; a
+  /// tip's `hold` and `place`, or `off` when it is written `false`.
   final Map<String, Object?> options;
 
   /// An action.
@@ -98,13 +102,18 @@ class NarrationAction {
   /// The settings a pill keeps beside its text and place.
   static const pillKeys = ['tick', 'glow', 'hold', 'place'];
 
+  /// The settings a tip keeps beside its text and place.
+  static const tipKeys = ['hold', 'place'];
+
   /// Reads one entry of an anchor's `do` map: `"tap": [0.64, 0.95]`,
   /// `"tap": {"type": "MicButton", "press": true}`, `"type": "R760"`,
   /// `"type": {"text": "R760", "into": [0.04, 0.09, 0.91, 0.1]}`,
   /// `"focus": {"type": "AmountRow"}`, `"lift": [..]`, `"go": "say"`,
   /// `"scroll": 240`, `"focus": {"box": [..], "style": "brackets"}`,
   /// `"count": {"to": 18240.5, "box": [..], "prefix": "R"}`,
-  /// `"pill": {"text": "Saved", "at": [0.5, 0.8], "tick": true}`.
+  /// `"pill": {"text": "Saved", "at": [0.5, 0.8], "tick": true}`,
+  /// `"tip": true`, `"tip": "Save"`, `"tip": {"text": "Save", "at": [..]}`,
+  /// `"tip": false` (no tip, where the look would add one).
   factory NarrationAction.fromJson(String kind, Object? v) {
     final k = ActionKind.values.firstWhere(
       (x) => x.name == kind,
@@ -172,6 +181,21 @@ class NarrationAction {
               if (m[key] != null) key: m[key],
           },
         );
+      case ActionKind.tip:
+        if (v == false) {
+          return NarrationAction(k, options: const {'off': true});
+        }
+        if (v is String) return NarrationAction(k, text: v);
+        return NarrationAction(
+          k,
+          text: m['text'] is String ? m['text'] as String : null,
+          box: nums(m['at']),
+          part: partOf(m['at']),
+          options: {
+            for (final key in tipKeys)
+              if (m[key] != null) key: m[key],
+          },
+        );
     }
   }
 
@@ -192,6 +216,11 @@ class NarrationAction {
       box == null && part == null && options.isEmpty
           ? text
           : {'text': text, 'at': ?(box ?? part), ...options},
+    ActionKind.tip when options['off'] == true => false,
+    ActionKind.tip =>
+      box == null && part == null && options.isEmpty
+          ? (text ?? true)
+          : {'text': ?text, 'at': ?(box ?? part), ...options},
     _ => box ?? {...?part, if (press) 'press': true},
   };
 }

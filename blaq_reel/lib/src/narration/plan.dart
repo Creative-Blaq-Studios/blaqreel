@@ -62,6 +62,14 @@ const countMin = 0.8;
 /// How long a pill stays past the end of its line, when no `hold` is given.
 const pillHold = 0.6;
 
+/// How early a tip arrives before its anchor's word: with the fingertip,
+/// which first shows 0.45 s before it presses.
+const tipLead = 0.45;
+
+/// How long a tip stays past the end of its line, when no `hold` is given
+/// and no later tip in the line takes its place.
+const tipHold = 0.5;
+
 /// [value] written as money or a figure: [decimals] places after [point],
 /// thousands joined by [group], between [prefix] and [suffix], a minus sign
 /// before them all: `formatFigure(-1234.5, prefix: 'R')` is `-R1,234.50`.
@@ -273,6 +281,20 @@ String _move(LookPick pick, String slot) {
   return moves[slot]!;
 }
 
+/// Whether taps are named by tooltips: the spec's `tips` when it says,
+/// else whether the look [pick]'s hand comes from does.
+bool _tipsOn(Map<String, Object?> spec, LookPick pick) {
+  final t = spec['tips'];
+  if (t is bool) return t;
+  return (lookInfo(pick.of('hand')) ?? lookInfo(defaultLook)!).moves.tips;
+}
+
+/// [label] as a tooltip says it: capitalised, without a trailing comma.
+String _tipText(String label) {
+  final s = label.trim().replaceAll(RegExp(r'[,;:]+$'), '');
+  return s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+}
+
 String _title(String id) => id.isEmpty
     ? id
     : id[0].toUpperCase() + id.substring(1).replaceAll('-', ' ');
@@ -447,6 +469,59 @@ Map<String, Object?> narrationPlan(
             });
           case ActionKind.scroll:
             actions.add({...base, 'to': x.to});
+          case ActionKind.tip:
+            break;
+        }
+      }
+      // A tip names a control in the anchor's own words, over its tap (or
+      // its focus, lift or typing) unless it says where. A look whose taps
+      // are named (or a spec's `tips`) adds one to every tap that has none;
+      // `"tip": false` keeps it off.
+      final own = a.actions.where((x) => x.kind == ActionKind.tip).firstOrNull;
+      final wanted = own != null
+          ? own.options['off'] != true
+          : tapped && _tipsOn(spec, mix.lines[l]);
+      if (wanted) {
+        NarrationAction? from =
+            own != null && (own.box != null || own.part != null) ? own : null;
+        for (final kind in const [
+          ActionKind.tap,
+          ActionKind.focus,
+          ActionKind.lift,
+          ActionKind.type,
+          ActionKind.count,
+          ActionKind.pill,
+        ]) {
+          if (from != null) break;
+          for (final x in a.actions) {
+            if (x.kind == kind && (x.box != null || x.part != null)) {
+              from = x;
+              break;
+            }
+          }
+        }
+        final text = own?.text ?? _tipText(a.label);
+        final hold = own?.options['hold'];
+        if (text.isNotEmpty) {
+          actions.add({
+            't': _r(
+              math.min(
+                at,
+                math.max(math.max(o, spans[l].s - lineLead), at - tipLead),
+              ),
+            ),
+            'kind': 'tip',
+            'line': l,
+            'anchor': a.label,
+            'text': text,
+            if (from?.box != null) 'at': from!.box,
+            if (from?.part != null) 'part': {...from!.part!}..remove('press'),
+            'place': '${own?.options['place'] ?? 'auto'}',
+            if (hold is num) 'hold': hold.toDouble(),
+            if (own == null) 'implicit': true,
+            // The tap, press or word it is for: the screen it belongs on.
+            'for': _r(at),
+          });
         }
       }
     }
@@ -551,6 +626,47 @@ Map<String, Object?> narrationPlan(
     final hold = a['hold'] as double?;
     final e = hold != null ? at + hold : spans[a['line']! as int].e + pillHold;
     a['e'] = _r(math.max(at + 0.8, math.min(e, nextCut(at))));
+  }
+
+  // A tip arrives with its tap's finger, but never before the screen its
+  // anchor is on, and stays until the next tip in its line arrives, else
+  // until the line ends.
+  var tipped = false;
+  for (final a in actions) {
+    if (a['kind'] != 'tip') continue;
+    tipped = true;
+    final forT = (a['for']! as num).toDouble();
+    var screenAt = o;
+    for (final c in cuts) {
+      if (c.s <= forT + 0.01) screenAt = c.s;
+    }
+    a['t'] = _r(math.min(forT, math.max(tOf(a), screenAt + 0.05)));
+    a.remove('for');
+  }
+  if (tipped) {
+    final was = {for (final (i, a) in actions.indexed) a: i};
+    actions.sort((x, y) {
+      final c = tOf(x).compareTo(tOf(y));
+      return c != 0 ? c : was[x]!.compareTo(was[y]!);
+    });
+    for (final a in actions) {
+      if (a['kind'] != 'tip') continue;
+      final at = tOf(a), l = a['line']! as int;
+      final hold = a['hold'] as double?;
+      Map<String, Object?>? next;
+      for (final b in actions) {
+        if (b['kind'] == 'tip' && b['line'] == l && tOf(b) > at + 0.01) {
+          next = b;
+          break;
+        }
+      }
+      final e = hold != null
+          ? at + hold
+          : next != null
+          ? tOf(next)
+          : spans[l].e + tipHold;
+      a['e'] = _r(math.max(at + 0.6, math.min(e, nextCut(at))));
+    }
   }
 
   for (var i = 0; i < actions.length; i++) {

@@ -3,6 +3,8 @@
 /// else about a look, so a new look is a new file, not a new branch there.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../backdrop.dart';
@@ -147,6 +149,37 @@ class LookSizes {
   }
 }
 
+/// Where the spoken line sits when a look puts it somewhere other than
+/// Clean Studio's: beside the phone a third of the way down in wide frames,
+/// on a plate at the foot in tall ones.
+class LookPlace {
+  /// Where it sits in the frame's safe area.
+  final Alignment align;
+
+  /// How far it is moved from there, as fractions of the frame.
+  final Offset offset;
+
+  /// How wide it runs, as a fraction of the safe area's width; null keeps
+  /// the layout's.
+  final double? width;
+
+  /// Whether it sits on a plate; null keeps the layout's (a plate in tall
+  /// frames).
+  final bool? plate;
+
+  /// How its rows line up.
+  final TextAlign textAlign;
+
+  /// A place.
+  const LookPlace({
+    this.align = Alignment.topLeft,
+    this.offset = Offset.zero,
+    this.width,
+    this.plate,
+    this.textAlign = TextAlign.left,
+  });
+}
+
 /// A look's type: its faces, weight, case, tracking and sizes.
 class LookType {
   /// The display face; null uses the brand's.
@@ -179,6 +212,9 @@ class LookType {
   /// A soft glow behind the type, in this colour; null for none.
   final Color? glow;
 
+  /// Where the spoken line sits, when not where the layout puts it.
+  final LookPlace? place;
+
   /// A look's type.
   const LookType({
     this.display,
@@ -191,6 +227,7 @@ class LookType {
     this.labelWeight = 700,
     this.label = true,
     this.glow,
+    this.place,
   });
 
   /// The spoken line's style at [size] in [color], from [brand]'s faces
@@ -243,12 +280,18 @@ class LookDevice {
   /// How far it sways about that pose, in degrees, and seconds per sway.
   final double sway, period;
 
+  /// Moved from where the layout puts it, as fractions of the frame: right
+  /// and down are positive (the phone sits right of centre in wide frames,
+  /// high in tall ones).
+  final Offset shift;
+
   /// The phone.
   const LookDevice({
     this.body,
     this.shadow = 1,
     this.glow,
     this.scale = 1,
+    this.shift = Offset.zero,
     this.tilt = 0,
     this.turn = 0,
     this.roll = 0,
@@ -290,6 +333,68 @@ class LookCamera {
   });
 }
 
+/// A control a line names: an anchor whose words make something happen on
+/// the screen (a tap, a focus, a lift, typing, a tip), as a look's props
+/// see it.
+class LookControl {
+  /// The anchor's words, as written between the brackets.
+  final String label;
+
+  /// When they are said, on the reel's clock.
+  final double s, e;
+
+  /// A control.
+  const LookControl(this.label, this.s, this.e);
+}
+
+/// One line of a narrated script as a look's props see it: when it is on
+/// screen, what it says, the step it belongs to and the controls it names.
+/// Every time is in seconds on the reel's clock.
+class LookLine {
+  /// Its place in the script.
+  final int i;
+
+  /// When it comes on screen and when the next takes its place.
+  final double s, e;
+
+  /// When its first word is said.
+  final double said;
+
+  /// What it says, without brackets.
+  final String text;
+
+  /// The number of the chapter it belongs to, from 1; 0 for the lines
+  /// before the first chapter.
+  final int step;
+
+  /// That chapter's name; null when there is none.
+  final String? chapter;
+
+  /// Whether a chapter starts with this line.
+  final bool opens;
+
+  /// The controls it names, in the order they are said.
+  final List<LookControl> controls;
+
+  /// When its first tap or typing begins (a fingertip shows 0.45 s before
+  /// it); null when it has none.
+  final double? tap;
+
+  /// A line.
+  const LookLine({
+    required this.i,
+    required this.s,
+    required this.e,
+    required this.said,
+    required this.text,
+    this.step = 0,
+    this.chapter,
+    this.opens = false,
+    this.controls = const [],
+    this.tap,
+  });
+}
+
 /// What a look's props painter is told about the frame it paints.
 class LookFrame {
   /// The look whose props these are.
@@ -304,13 +409,31 @@ class LookFrame {
   /// Where the phone is in the frame, at rest.
   final Rect phone;
 
+  /// The script's lines, for props that draw what is said (a step card, a
+  /// title card): empty when the reel has none.
+  final List<LookLine> lines;
+
   /// A frame.
   const LookFrame({
     required this.look,
     required this.t,
     required this.strength,
     required this.phone,
+    this.lines = const [],
   });
+
+  /// The line on screen at [t]: the last whose turn has come, so before the
+  /// first and after the last it is the nearest; null when [lines] is empty.
+  LookLine? get line {
+    LookLine? at;
+    for (final l in lines) {
+      if (l.s <= t + 1e-6) at = l;
+    }
+    return at ?? (lines.isEmpty ? null : lines.first);
+  }
+
+  /// How many chapters the script has.
+  int get steps => lines.fold(0, (n, l) => math.max(n, l.step));
 }
 
 /// Paints a look's props onto the whole frame.
@@ -477,19 +600,23 @@ class Look {
       RevealMove? reveal,
       TransitionMove? transition,
       CaptionMove? captions,
+      bool? tips,
     }) => LookMoves(
       hand: hand ?? moves.hand,
       focus: focus ?? moves.focus,
       reveal: reveal ?? moves.reveal,
       transition: transition ?? moves.transition,
       captions: captions ?? moves.captions,
+      tips: tips ?? moves.tips,
     );
     return switch (slot) {
       'camera' => copyWith(camera: from.camera),
       'reveal' => copyWith(moves: moved(reveal: from.moves.reveal)),
       'transition' => copyWith(moves: moved(transition: from.moves.transition)),
       'focus' => copyWith(moves: moved(focus: from.moves.focus)),
-      'hand' => copyWith(moves: moved(hand: from.moves.hand)),
+      'hand' => copyWith(
+        moves: moved(hand: from.moves.hand, tips: from.moves.tips),
+      ),
       'captions' => copyWith(moves: moved(captions: from.moves.captions)),
       'ground' => copyWith(tokens: from.tokens, props: from.props),
       'type' => copyWith(type: from.type),

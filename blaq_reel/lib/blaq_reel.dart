@@ -34,6 +34,7 @@ export 'src/moves/counter.dart';
 export 'src/moves/cursor.dart';
 export 'src/moves/move.dart';
 export 'src/moves/pill.dart';
+export 'src/moves/tip.dart';
 export 'src/reel.dart';
 export 'src/render.dart';
 export 'src/runner.dart';

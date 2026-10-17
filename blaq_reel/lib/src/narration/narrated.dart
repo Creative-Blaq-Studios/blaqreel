@@ -24,6 +24,7 @@ import '../moves/counter.dart';
 import '../moves/cursor.dart';
 import '../moves/move.dart';
 import '../moves/pill.dart';
+import '../moves/tip.dart';
 import '../packs/brand.dart';
 import '../packs/glass_layers.dart';
 import '../scene.dart';
@@ -694,6 +695,30 @@ class NarratedReel {
                 style: face,
               ),
             );
+          case 'tip':
+            final spot = a['at'];
+            final side = TipPlace.values.where((p) => p.name == a['place']);
+            // In the colours of what the look draws over a screen (the box
+            // typed words appear in).
+            moves.add(
+              TipPop(
+                where: part == null ? null : pick(part),
+                box: part != null
+                    ? null
+                    : spot is List && spot.length == 4
+                    ? rectOf(spot)
+                    : spot is List && spot.length == 2
+                    ? Rect.fromLTWH(n(spot[0]), n(spot[1]), 0, 0)
+                    : const Rect.fromLTWH(0.5, 0.45, 0, 0),
+                at: at,
+                until: local(n(a['e'] ?? t + 2)),
+                text: '${a['text'] ?? ''}',
+                place: side.isEmpty ? TipPlace.auto : side.first,
+                fill: tk.typeBox,
+                ink: tk.typeInk,
+                style: face,
+              ),
+            );
         }
       }
       layers.add(
@@ -779,6 +804,54 @@ class NarratedReel {
       );
     }
 
+    // ── What the script says, for the looks' props ───────────────────────
+    // Each line's window, its chapter and the controls it names (anchors
+    // that make something happen on the screen).
+    final lookLines = <LookLine>[];
+    var step = 0;
+    String? chapterName;
+    for (var l = 0; l < lines.length; l++) {
+      final line = lines[l];
+      final opens = line['chapter'] != null;
+      if (opens) {
+        step++;
+        chapterName = '${line['chapter']}';
+      }
+      final ws = (line['words']! as List).cast<Map<String, Object?>>();
+      if (ws.isEmpty) continue;
+      final show = (line['show']! as Map).cast<String, Object?>();
+      final mine = [
+        for (final a in actions)
+          if (a['line'] == l) a,
+      ];
+      double? tap;
+      for (final a in mine) {
+        if (a['kind'] != 'tap' && a['kind'] != 'type') continue;
+        tap = tap == null ? n(a['t']) : math.min(tap, n(a['t']));
+      }
+      lookLines.add(
+        LookLine(
+          i: l,
+          s: n(show['s']),
+          e: n(show['e']),
+          said: n(ws.first['s']),
+          text: '${line['text']}',
+          step: step,
+          chapter: chapterName,
+          opens: opens,
+          controls: [
+            for (final a
+                in (line['anchors']! as List).cast<Map<String, Object?>>())
+              if (mine.any(
+                (x) => x['anchor'] == a['label'] && x['kind'] != 'go',
+              ))
+                LookControl('${a['label']}', n(a['s']), n(a['e'])),
+          ],
+          tap: tap,
+        ),
+      );
+    }
+
     // ── The camera: each look's drift, pose and depth, blended ───────────
     final drift = {
       for (final l in bodyLooks)
@@ -799,6 +872,14 @@ class NarratedReel {
           .to(until + 300.ms, 0);
       liftedAny = true;
     }
+    // Where the phone sits for a look: the layout's, moved by the look.
+    final stageSize = format.logical;
+    Offset panOf(Look l) =>
+        layout.pan +
+        Offset(
+          l.device.shift.dx * stageSize.width,
+          l.device.shift.dy * stageSize.height,
+        );
     CameraPose poseOf(Look l, Duration t) {
       final d = l.device, c = l.camera;
       final w = d.period <= 0
@@ -810,7 +891,7 @@ class NarratedReel {
         turn: d.turn + d.sway * math.sin(w),
         roll: d.roll,
         zoom: (drift[l] ?? drift.values.first).at(t),
-        pan: layout.pan,
+        pan: panOf(l),
         focus: c.liftHeight * f,
         aperture: c.aperture,
         depth: c.depth,
@@ -829,7 +910,7 @@ class NarratedReel {
           turn: _lerp(pa.turn, pb.turn, f),
           roll: _lerp(pa.roll, pb.roll, f),
           zoom: _lerp(pa.zoom, pb.zoom, f),
-          pan: layout.pan,
+          pan: Offset.lerp(pa.pan, pb.pan, f)!,
           focus: _lerp(pa.focus, pb.focus, f),
           aperture: _lerp(pa.aperture, pb.aperture, f),
           depth: _lerp(pa.depth, pb.depth, f),
@@ -857,10 +938,11 @@ class NarratedReel {
                     t: rt,
                     strength: strength,
                     phone: Rect.fromCenter(
-                      center: stage.center(Offset.zero) + layout.pan,
+                      center: stage.center(Offset.zero) + panOf(l),
                       width: device.size.width * zoom,
                       height: device.size.height * zoom,
                     ),
+                    lines: lookLines,
                   ),
                 );
               }, front: front),
@@ -1021,7 +1103,10 @@ class NarratedReel {
     switch (look.moves.captions) {
       case CaptionMove.beside:
       case CaptionMove.plate:
-        final plate = layout.plate || look.moves.captions == CaptionMove.plate;
+        final place = look.type.place;
+        final plate =
+            place?.plate ??
+            (layout.plate || look.moves.captions == CaptionMove.plate);
         return [
           Words(
             cased,
@@ -1033,10 +1118,10 @@ class NarratedReel {
             accent: tk.ink,
             marker: true,
             markerColor: tk.marker ?? tk.accent,
-            align: layout.lineAlign,
-            textAlign: TextAlign.left,
-            maxWidth: layout.lineWidth,
-            offset: layout.lineOffset,
+            align: place?.align ?? layout.lineAlign,
+            textAlign: place?.textAlign ?? TextAlign.left,
+            maxWidth: place?.width ?? layout.lineWidth,
+            offset: place?.offset ?? layout.lineOffset,
             plate: plate ? tk.plate : null,
             plateBlur: plate ? tk.plateBlur : 0,
             plateRadius: plate ? tk.plateRadius : 0,
@@ -1045,6 +1130,12 @@ class NarratedReel {
       case CaptionMove.pill:
         final bg = tk.accent;
         final ink = tk.onAccent ?? _readableOn(bg);
+        // Under the phone, centred on it, unless the look puts it elsewhere.
+        final place = look.type.place;
+        final stage = format.logical, safe = format.safe;
+        final under =
+            (layout.pan.dx + look.device.shift.dx * stage.width) / stage.width -
+            (safe.left - safe.right) / 2;
         return [
           Words(
             cased,
@@ -1055,10 +1146,10 @@ class NarratedReel {
             unspoken: 0.35,
             style: look.type.line(brand, size * 0.8, ink),
             accent: ink,
-            align: layout.plate ? Alignment.bottomCenter : layout.lineAlign,
-            textAlign: layout.plate ? TextAlign.center : TextAlign.left,
-            maxWidth: layout.lineWidth,
-            offset: layout.plate ? Offset.zero : layout.lineOffset,
+            align: place?.align ?? Alignment.bottomCenter,
+            textAlign: place?.textAlign ?? TextAlign.center,
+            maxWidth: place?.width ?? (layout.plate ? layout.lineWidth : 0.5),
+            offset: place?.offset ?? Offset(under, 0),
             plate: bg,
             plateRadius: 0.7,
           ),

@@ -92,6 +92,11 @@ class LookMoves {
   /// Where the spoken line sits.
   final CaptionMove captions;
 
+  /// Whether every tap is named by a tooltip with an arrow (a `tip`),
+  /// written from its anchor's words. A spec's `tips` still wins. It goes
+  /// with `hand`: borrowing a look's hand brings its tips.
+  final bool tips;
+
   /// A look's moves.
   const LookMoves({
     this.hand = HandMove.finger,
@@ -99,6 +104,7 @@ class LookMoves {
     this.reveal = RevealMove.spoken,
     this.transition = TransitionMove.push,
     this.captions = CaptionMove.beside,
+    this.tips = false,
   });
 
   /// As the studio reads them.
@@ -108,6 +114,7 @@ class LookMoves {
     'reveal': reveal.name,
     'transition': transition.name,
     'captions': captions.name,
+    'tips': tips ? 'on' : 'off',
   };
 }
 
