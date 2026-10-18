@@ -240,6 +240,8 @@ mark { background: rgba(255,107,0,.18); color: var(--text); border-bottom: 1px s
 .pv-status[data-tone="busy"] b { color: var(--accent2); }
 .pv-status[data-tone="warn"] .pvd { background: var(--warn); }
 .pv-status[data-tone="warn"] b { color: var(--warn); }
+.pv-status[data-tone="bad"] .pvd { background: var(--bad); }
+.pv-status[data-tone="bad"] b { color: var(--bad); }
 .pv-status .btn2.sm { flex: none; padding: 3px 9px; font-size: 11.5px; }
 @keyframes pvd { 50% { opacity: .35; } }
 
@@ -456,6 +458,7 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 .vthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* The real preview: a frame from the renderer, and what the preview shows */
 .pv-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 4; }
+.pv-live { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; z-index: 4; pointer-events: none; background: #0c0c0e; }
 .pv-frame.old { filter: saturate(.55) brightness(.75); }
 /* Marks: the intro, end card and spoken words, picked and moved on the real frame */
 .marks { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
@@ -641,7 +644,7 @@ button.pill:hover { background: rgba(255,107,0,.3); }
     <section class="panel preview" aria-label="Preview">
       <div class="pv-h">
         <div class="seg" id="fmtSeg" role="group" aria-label="Format"><button data-f="wide">16:9</button><button data-f="vertical">9:16</button><button data-f="square">1:1</button><button data-f="portrait">4:5</button></div>
-        <div class="seg" id="modeSeg" role="group" aria-label="What the preview shows" hidden><button data-m="sketch" title="A quick sketch from the plan: flat, without the look">Sketch</button><button data-m="render" title="What the reel will show: the real frame when you stop, rendered lines when you play">Real</button></div>
+        <div class="seg" id="modeSeg" role="group" aria-label="What the preview shows"><button data-m="live" title="The real reel, drawn live in the page as you play and edit">Live</button><button data-m="sketch" title="A quick sketch from the plan: flat, without the look">Sketch</button><button data-m="render" title="The renderer's own frames: a check that the file matches the preview">Render</button></div>
         <span class="sp"></span>
         <button class="toggle" id="partsT" title="Every part of the screen, named: click one to give it a move (P)"><span class="sw"></span>Parts</button>
         <button class="toggle" id="safeT"><span class="sw"></span>Safe zone</button>
@@ -659,6 +662,7 @@ button.pill:hover { background: rgba(255,107,0,.3); }
           <div class="k-end" id="kEnd"><div class="mk" id="kEndMark"></div><p id="kEndLine"></p></div>
           <video id="pvVideo" playsinline preload="auto" hidden></video>
           <img class="pv-frame" id="pvFrame" alt="The real frame at the playhead" hidden>
+          <iframe class="pv-live" id="pvLive" title="The live preview" tabindex="-1" hidden></iframe>
           <div class="marks" id="marksLayer"></div>
           <div class="safe" id="safe" hidden></div>
           <div class="sel-box" id="selBox"><i></i><i></i><i></i><i></i></div>
@@ -1074,10 +1078,12 @@ function afterLoad() {
   drawVariantChip();
   $$('#fmtSeg button').forEach((b) => b.classList.toggle('on', b.dataset.f === S.format));
   $('#emptyStage').hidden = true; $('#stage').hidden = false;
-  // The preview is the live reel: the renderer's own frame at the playhead.
-  S.mode = FIX ? 'sketch' : 'render';
+  // The preview is the live reel, drawn in the page; until it is built, the
+  // renderer's own frame at the playhead.
+  if (!S.modeChosen) S.mode = FIX ? 'sketch' : liveAvailable() ? 'live' : 'render';
   S.frames.clear(); S.ranges = [];
   buildScreens(); setFormat(S.format, false); setTab(S.tab); drawTimeline(); drawInspector(); drawPreviewState();
+  liveLoad(true);
 }
 function showEmpty() {
   $('#stage').hidden = true;
@@ -1115,6 +1121,7 @@ function undo() {
   S.spec = JSON.parse(prev); drawInspector(); scheduleSave(); toast('Undone');
 }
 function scheduleSave() {
+  liveSpecChanged();
   if (S.preview) S.preview.stale = !!S.preview.exists;
   drawPreviewState();
   if (FIX) {
@@ -1261,7 +1268,7 @@ function setFormat(f, reload = true) {
   S.format = f;
   $$('#fmtSeg button').forEach((x) => x.classList.toggle('on', x.dataset.f === f));
   stage.className = 'stage ' + FMT_CLASS[f] + (S.mode === 'render' && S.preview && S.preview.stale ? ' stale' : '');
-  fitStage(); shownLine = -1;
+  fitStage(); shownLine = -1; liveLoad(false);
   if (reload && !FIX) loadPlan().then(() => { buildScreens(); drawTimeline(); drawPreviewState(); renderAt(now()); });
   else renderAt(now());
 }
@@ -1277,10 +1284,11 @@ function drawPreviewState() {
   $$('#modeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.m === S.mode));
   const rendering = !!(pv && pv.rendering) || renderingPreview, t = now();
   let text = '', tone = '', lineB = false, allB = false;
-  if (FIX) text = render ? '<b>Fixture</b>: real frames are drawn in the studio' : 'Sketch: flat, without the look';
+  if (S.mode === 'live' && !FIX && !S.parts) ({ text, tone, lineB, allB } = liveNow());
+  else if (FIX) text = render ? '<b>Fixture</b>: real frames are drawn in the studio' : 'Sketch: flat, without the look';
   else if (rangeBusy) { tone = 'busy'; text = `<b>Rendering line ${rangeBusy.i + 1}</b> moving…`; }
   else if (rendering) { tone = 'busy'; text = '<b>Rendering the whole preview…</b>'; }
-  else if (!render) text = 'Sketch: flat, without the look. <b>Real</b> shows the reel as it will be.';
+  else if (!render) text = 'Sketch: flat, without the look. <b>Live</b> shows the reel as it will be.';
   else if (S.parts) { const pid = partsScreen(), psc = pid && screenOf(pid); text = psc ? `<b>Parts</b> of the ${esc(psc.label || pid)} screen, from the app's own widgets: click one to edit its move or give it one` : '<b>Parts</b>: move the playhead onto a screen'; }
   else if (frameBusy) { tone = 'busy'; text = S.state && S.state.renderer === false && S.state.frames === false ? '<b>Starting the renderer</b>: the first frame after the studio starts waits for the app to build, about half a minute' : `<b>Drawing the real frame</b> at ${t.toFixed(2)} s…`; }
   else ({ text, tone, lineB, allB } = realNow);
@@ -1349,7 +1357,7 @@ function play() {
 }
 function stop() {
   if (playing) clockT = now();
-  playing = false; audio.pause(); video.pause(); wantFrame();
+  playing = false; audio.pause(); video.pause(); wantFrame(); liveTime(clockT);
   const ico = $('#playIco'); if (ico) ico.outerHTML = ICON.play.replace('<svg', '<svg id="playIco"');
 }
 function seek(t) {
@@ -2587,6 +2595,8 @@ async function pollState() {
     const r = await getJson('/api/state');
     if (r.ok) {
       const st = r.body, was = S.state; S.state = st;
+      liveBoot();
+      if (S.mode === 'live' && JSON.stringify((was && was.live) || null) !== JSON.stringify(st.live || null)) { realNow = liveNow(); drawPreviewState(); }
       setStatus(st.job ? st.job + (st.progress != null ? ` · ${Math.round(st.progress * 100)}%` : '') : st.status, !!st.job, /fail/i.test(st.status || ''));
       const bar = $('#jobBar'); bar.hidden = !st.job; bar.classList.toggle('wait', !!st.job && st.progress == null); bar.querySelector('i').style.width = st.progress != null ? st.progress * 100 + '%' : '';
       const a = st.agent; $('#claudeDot').className = 'dot' + (a && !a.done ? ' busy' : a && a.done && !a.ok ? ' bad' : '');
@@ -2850,6 +2860,18 @@ function realSrc(t) {
 }
 function drawReal(t = now()) {
   const img = $('#pvFrame');
+  if (S.mode === 'live' && !FIX) {
+    // The live preview over the stage; the sketch under it until it has drawn.
+    const on = liveShown(), st = liveNow();
+    LIVE.el.hidden = !on; video.hidden = true; img.hidden = true;
+    ['k-ground', 'k-copy', 'rig', 'k-end'].forEach((c) => { const el = $('.' + c, stage) || $('#' + c); if (el) el.style.visibility = on ? 'hidden' : ''; });
+    realNow = st;
+    if (on) liveTime(t); else drawMarks(null);
+    const show = on ? 'live' : 'sketch';
+    if (show + st.text !== lastShow) { lastShow = show + st.text; drawPreviewState(); }
+    return show;
+  }
+  LIVE.el.hidden = true;
   let show = 'sketch', st = { text: '', tone: '', lineB: false, allB: false };
   if (S.mode === 'render' && !FIX && !S.parts) {
     const src = realSrc(t), fr = S.frames.get(fkey(t)), url = fr && fr.url, li = lineAt(t) + 1;
@@ -2917,6 +2939,70 @@ async function renderLine(i, auto) {
   if (rangeNext != null) { const n = rangeNext; rangeNext = null; renderLine(n, true); }
 }
 video.addEventListener('ended', () => { if (playing) renderAt(now()); });
+
+/* ---------- The live preview: the real reel, drawn in the page ---------- */
+// The app's reels built for the web (app_reels/live.dart), in a frame over the
+// stage. The page posts the spec as it is edited, unsaved edits and all, and the
+// time as it moves; the frame draws the reel at that moment, with the app's own
+// screens, and says where the marked pieces landed.
+var LIVE = { el: $('#pvLive'), build: 0, up: false, loaded: false, loading: false, fps: 0, sentSpec: '', sentT: -1, err: null, warned: '' };
+function liveState() { return (S.state && S.state.live) || null; }
+function liveAvailable() { const l = liveState(); return !FIX && !!(l && l.ready); }
+function liveShown() { return S.mode === 'live' && LIVE.loaded && !S.parts && !LIVE.err; }
+function livePost(m) { if (LIVE.up && LIVE.el.contentWindow) LIVE.el.contentWindow.postMessage(JSON.stringify(m), '*'); }
+// Opens the live build in the frame, again when a new build is made.
+function liveBoot() {
+  const l = liveState(); if (FIX || !l || !l.ready) return;
+  if (LIVE.build === l.build && LIVE.el.getAttribute('src')) return;
+  LIVE.build = l.build; LIVE.up = false; LIVE.loaded = false; LIVE.sentSpec = ''; LIVE.sentT = -1; LIVE.err = null;
+  LIVE.el.src = `/live/index.html?root=${encodeURIComponent(l.root)}&b=${l.build}`;
+}
+// The reel as the page holds it: built in the frame and swapped onto its stage.
+function liveLoad(force) {
+  if (!LIVE.up || !S.reel || !S.spec) return;
+  const key = JSON.stringify([S.reel, S.format, S.spec]);
+  if (!force && key === LIVE.sentSpec) return;
+  LIVE.sentSpec = key; LIVE.loading = true; LIVE.sentT = -1; LIVE.err = null;
+  livePost({ blaq: 'load', reel: S.reel, format: S.format, spec: S.spec, t: now() });
+  drawPreviewState();
+}
+let liveSpecTimer = 0;
+function liveSpecChanged() { clearTimeout(liveSpecTimer); liveSpecTimer = setTimeout(() => liveLoad(false), 40); }
+// The playhead, every frame while playing; paused, with the marks asked for.
+function liveTime(t) {
+  if (!LIVE.loaded || S.mode !== 'live') return;
+  if (playing && Math.abs(t - LIVE.sentT) < 1e-4) return;
+  LIVE.sentT = t;
+  livePost({ blaq: 'time', t, marks: !playing });
+}
+function liveNow() {
+  const l = liveState(), off = (text, tone = '') => ({ text, tone, lineB: false, allB: false });
+  if (LIVE.err) return off(`<b>The live preview could not draw this</b>: ${esc(LIVE.err)}`, 'bad');
+  if (!l) return off('<b>Starting the studio…</b>', 'busy');
+  if (l.state === 'off' && !l.ready) return off(`<b>No live preview</b>: ${esc(l.error || 'the app cannot build one')}`, 'warn');
+  if (!LIVE.loaded) {
+    if (l.state === 'failed' && !l.ready) return off(`<b>The live preview did not build</b>: ${esc((l.error || '').split('\n')[0])}`, 'bad');
+    return off(l.ready ? '<b>Starting the live preview…</b>' : '<b>Building the live preview</b>: the app compiles for the browser, about a minute the first time', 'busy');
+  }
+  const extra = l.state === 'building' ? ' · rebuilding with your code change' : l.state === 'failed' ? ' · your last code change did not build' : '';
+  return off(`<b>Live</b> · ${playing && LIVE.fps ? Math.round(LIVE.fps) + ' fps' : 'the real reel'}, every edit in${extra}`, LIVE.loading || l.state === 'building' ? 'busy' : l.state === 'failed' ? 'warn' : 'ok');
+}
+addEventListener('message', (e) => {
+  if (!LIVE.el.contentWindow || e.source !== LIVE.el.contentWindow) return;
+  let m; try { m = JSON.parse(e.data); } catch (_) { return; }
+  switch (m.blaq) {
+    case 'ready': LIVE.up = true; LIVE.err = null; liveLoad(true); break;
+    case 'loaded':
+      LIVE.loaded = true; LIVE.loading = false; LIVE.err = null;
+      if (S.mode === 'render' && !S.modeChosen) { S.mode = 'live'; setFormat(S.format, false); }
+      LIVE.sentT = -1; renderAt(now()); drawPreviewState();
+      break;
+    case 'marks': if (liveShown() && !playing) drawMarks(m.marks); break;
+    case 'perf': LIVE.fps = m.fps; if (playing && liveShown()) { realNow = liveNow(); drawPreviewState(); } break;
+    case 'warn': if (LIVE.warned !== m.message) { LIVE.warned = m.message; toast(m.message); } break;
+    case 'error': LIVE.err = m.message; LIVE.loading = false; renderAt(now()); drawPreviewState(); break;
+  }
+});
 
 /* ---------- Live play: the renderer's frames, one after another, while the clock runs ---------- */
 var liveUrl = null, liveT = 0, liveFps = 0, liveRun = 0;

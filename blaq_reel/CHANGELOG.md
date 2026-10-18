@@ -4,6 +4,19 @@
 
 ### Added
 
+- **A live preview in the studio.** The editor's preview is the real reel,
+  drawn in the page as you play and edit: the app's own screens, the look,
+  the lifts and the words, at the browser's frame rate (60 fps on the
+  promo reel, against 5–8 for the renderer's frames). The studio builds the
+  app's `app_reels/live.dart` for the web (written for it when missing) into
+  `out/studio/live/` and serves it at `/live/`; an edit goes into the
+  preview as it is made, before it is saved, and a change to the app's code
+  builds it again while the last build stays on screen. Every file the reel
+  reads comes through the studio's read-only `/api/fs`. Live is the
+  preview's first mode, beside Sketch and Render, which shows the
+  renderer's own frames as a check. `package:blaq_reel/live.dart` holds
+  it; a `ReelHost` gains `prepare`, what `ready` loads without a tester.
+
 - **`check <reel>`, stills before a render.** One still at every action's
   word time (a narrated reel's own; a reel without a script, its taps and
   named focuses) plus the first and last frames, drawn in one test process

@@ -16,6 +16,7 @@ library;
 import 'dart:convert';
 
 import 'model.dart';
+import '../fnv.dart';
 
 /// A language tag as BlaqReel writes it: lowercase, a language and an
 /// optional region or script (`fr`, `pt-br`, `zh-hant`).
@@ -240,10 +241,10 @@ String translationSource(Map<String, Object?> spec) {
     'end': end is Map ? end['line'] : null,
     'title': thumb is Map ? thumb['title'] : null,
   });
-  var h = 0xcbf29ce484222325;
+  var h = fnvOffset;
   for (final b in utf8.encode(text)) {
     h ^= b;
-    h *= 0x100000001b3;
+    h *= fnvPrime;
   }
   String half(int x) => (x & 0xFFFFFFFF).toRadixString(16).padLeft(8, '0');
   return half(h >>> 32) + half(h);

@@ -6,8 +6,10 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
-const _offset = 0xcbf29ce484222325;
-const _prime = 0x100000001b3;
+import '../fnv.dart';
+
+final _offset = fnvOffset;
+const _prime = fnvPrime;
 
 /// A running hash: add bytes, strings or files, then read [hex].
 class HeroHash {

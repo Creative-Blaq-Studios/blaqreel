@@ -26,6 +26,10 @@ dependencies:
   # HCT colour maths for a reel's grounds (lib/src/palette/).
   material_color_utilities: ">=0.11.1 <1.0.0"
   args: ^2.4.2
+  # The studio's live preview, a web build: talking to the editor's page and
+  # reading files through the studio (lib/src/live/). Only the web side of a
+  # conditional import uses it.
+  web: ^1.1.0
 
 dev_dependencies:
   flutter_lints: ^6.0.0

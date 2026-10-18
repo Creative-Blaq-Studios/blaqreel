@@ -21,6 +21,7 @@ import 'clips.dart';
 import 'editor_page.dart';
 import 'files.dart';
 import 'hero.dart';
+import 'live_build.dart';
 import 'narration_check.dart';
 import 'narration_draft.dart';
 import 'narration_inventory.dart';
@@ -146,6 +147,13 @@ class Studio {
   var _previewQueued = false;
 
   /// The renderer, kept running so renders skip compiling the app.
+  /// The live preview: the app's reels built for the web, drawn in the
+  /// editor as they will render.
+  late final LiveBuild _liveBuild = LiveBuild(project);
+
+  /// What the live preview may read, at `/api/fs`.
+  late final LiveFiles _liveFiles = LiveFiles(project);
+
   late final RenderWorker _worker = RenderWorker(project);
 
   /// A renderer of its own for real frames, so a frame never waits behind
@@ -317,14 +325,22 @@ class Studio {
     onReady?.call(uri);
     if (watch) _watch();
     if (!render) return uri;
-    // Compiled while the page loads, ready for the first render.
-    // The frames' renderer builds once the renders' has: two builds of one
-    // app at once clash.
-    unawaited(_worker.start().then((_) => _frames.start()));
+    // Built while the page loads: the live preview first, since the editor
+    // shows it, then the renderer for renders and the one for real frames.
+    // One at a time: two builds of one app at once clash.
+    final live = _liveBuild.prepare() == null;
+    unawaited(
+      _liveBuild
+          .start()
+          .then((_) => _worker.start())
+          .then((_) => _frames.start()),
+    );
     if (!File('$_dir/catalogue/map.json').existsSync()) unawaited(catalogue());
-    // A preview from an earlier session is shown as it is; saving a file
-    // renders a fresh one.
-    if (!File('$_dir/$reel-$format.mp4').existsSync()) unawaited(preview());
+    // Without a live preview, a rendered one: from an earlier session as it
+    // is; saving a file renders a fresh one.
+    if (!live && !File('$_dir/$reel-$format.mp4').existsSync()) {
+      unawaited(preview());
+    }
     return uri;
   }
 
@@ -334,6 +350,7 @@ class Studio {
     // studio's jobs with the code it was compiled with.
     _worker.stop();
     _frames.stop();
+    _liveBuild.stop();
     await _server?.close(force: true);
   }
 
@@ -516,12 +533,16 @@ class Studio {
         // The worker runs the code it was compiled with.
         if (path.endsWith('.dart')) {
           unawaited(() async {
+            // The live preview first: it is what the editor shows.
+            await _liveBuild.start();
             await _worker.restart();
             await _worker.start();
             await _frames.restart();
           }());
         }
-        unawaited(preview());
+        // The live preview shows the change once it is built; without one,
+        // the rendered preview is made again.
+        if (!_liveBuild.ready) unawaited(preview());
       });
     }
 
@@ -631,7 +652,10 @@ class Studio {
             // the first frame waits on the app's build.
             'renderer': _worker.ready,
             'frames': _frames.ready,
+            'live': _liveBuild.toJson(),
           });
+        case '/api/fs':
+          await _liveFiles.handle(req);
         case '/api/catalogue' when req.method == 'GET':
           _sendJson(req, _json('$_dir/catalogue/map.json'));
         case '/api/catalogue' when req.method == 'POST':
@@ -876,6 +900,8 @@ class Studio {
               // A spec or a name that does not read: say what, as JSON.
               _error(req, HttpStatus.unprocessableEntity, e.message);
             }
+          } else if (path.startsWith('/live/')) {
+            await _liveFile(req, path.substring(6));
           } else if (path.startsWith('/files/')) {
             await _file(req, File('$_dir/${path.substring(7)}'));
           } else if (path.startsWith('/out/')) {
@@ -914,6 +940,46 @@ class Studio {
     'vtt': 'text/vtt; charset=utf-8',
     'txt': 'text/plain; charset=utf-8',
   };
+
+  static const _webTypes = {
+    'html': 'text/html; charset=utf-8',
+    'js': 'text/javascript; charset=utf-8',
+    'mjs': 'text/javascript; charset=utf-8',
+    'json': 'application/json',
+    'wasm': 'application/wasm',
+    'css': 'text/css; charset=utf-8',
+    'png': 'image/png',
+    'jpg': 'image/jpeg',
+    'svg': 'image/svg+xml',
+    'ico': 'image/x-icon',
+    'ttf': 'font/ttf',
+    'otf': 'font/otf',
+    'woff2': 'font/woff2',
+  };
+
+  /// A file of the live preview's build. Never its service worker: a page
+  /// that caches itself would keep showing an old build after the next.
+  Future<void> _liveFile(HttpRequest req, String rel) async {
+    final res = req.response;
+    final name = rel.isEmpty ? 'index.html' : rel;
+    final file = File('${_liveBuild.dir}/$name');
+    if (name.contains('..') ||
+        name.endsWith('flutter_service_worker.js') ||
+        !file.existsSync()) {
+      res.statusCode = HttpStatus.notFound;
+      await res.close();
+      return;
+    }
+    res.headers
+      ..set(
+        HttpHeaders.contentTypeHeader,
+        _webTypes[name.split('.').last] ?? 'application/octet-stream',
+      )
+      ..set(HttpHeaders.cacheControlHeader, 'no-store');
+    res.contentLength = file.lengthSync();
+    await res.addStream(file.openRead());
+    await res.close();
+  }
 
   /// A frame from a second into a finished video, made once per version of
   /// it.

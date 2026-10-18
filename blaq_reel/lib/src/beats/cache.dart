@@ -13,6 +13,7 @@ import 'dart:typed_data';
 
 import 'analysis.dart';
 import 'grid.dart';
+import '../fnv.dart';
 
 /// Why a track's beats could not be read: no such file, no FFmpeg, no sound.
 class BeatsException implements Exception {
@@ -31,7 +32,7 @@ class BeatsException implements Exception {
 String fileHash(String path) {
   final file = File(path);
   if (!file.existsSync()) throw BeatsException('No track at $path.');
-  var h = 0xcbf29ce484222325;
+  var h = fnvOffset;
   final f = file.openSync();
   try {
     final size = f.lengthSync();
@@ -40,12 +41,12 @@ String fileHash(String path) {
     while (read > 0) {
       for (var i = 0; i < read; i++) {
         h ^= chunk[i];
-        h *= 0x100000001b3;
+        h *= fnvPrime;
       }
       read = f.readIntoSync(chunk);
     }
     h ^= size;
-    h *= 0x100000001b3;
+    h *= fnvPrime;
   } finally {
     f.closeSync();
   }

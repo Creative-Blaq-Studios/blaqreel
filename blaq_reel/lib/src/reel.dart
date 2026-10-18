@@ -19,6 +19,11 @@ class ReelHost {
   /// Runs once lifted widgets are in place.
   final Future<void> Function(WidgetTester tester)? settle;
 
+  /// Runs once before a stage is drawn outside a test, in the studio's live
+  /// preview, where there is no tester: what [ready] loads (fonts,
+  /// pictures), without its pumps.
+  final Future<void> Function()? prepare;
+
   /// The app's own seams a reel can feed, by name: `speech` takes
   /// everything a recogniser has heard so far. A narrated line's `hear`
   /// action calls one as the words are said, so the app's own code makes
@@ -30,6 +35,7 @@ class ReelHost {
     required this.wrap,
     this.ready,
     this.settle,
+    this.prepare,
     this.cues = const {},
   });
 }
