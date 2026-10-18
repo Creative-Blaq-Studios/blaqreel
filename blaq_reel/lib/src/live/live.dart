@@ -161,6 +161,8 @@ class _LivePreviewState extends State<LivePreview> {
         if (m['marks'] == true) _sendMarksAfterFrame();
       case 'marks':
         _sendMarksAfterFrame();
+      case 'parts':
+        _sendPartsAfterFrame();
     }
   }
 
@@ -310,6 +312,22 @@ class _LivePreviewState extends State<LivePreview> {
         'blaq': 'marks',
         't': secondsOf(_reel?.played(_time.value) ?? Duration.zero),
         'marks': marksIn(root),
+      });
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  /// The named parts of the screen showing, where each is drawn on the
+  /// stage, for the editor to pick one to act on.
+  void _sendPartsAfterFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final stage = _stageKey?.currentState;
+      final box = _boundary.currentContext?.findRenderObject();
+      if (stage == null || box is! RenderBox) return;
+      widget.bridge.send({
+        'blaq': 'parts',
+        't': secondsOf(_reel?.played(_time.value) ?? Duration.zero),
+        'parts': stage.partsAt(_time.value, box),
       });
     });
     WidgetsBinding.instance.scheduleFrame();

@@ -1291,6 +1291,68 @@ class ReelStageState extends State<ReelStage> {
 
   // ── Mapping screens ──────────────────────────────────────────────────
 
+  /// Whether [e] is drawn: no offstage scene, faded-out layer or hidden
+  /// widget above it on the stage.
+  static bool _shown(Element e) {
+    var shown = true;
+    e.visitAncestorElements((a) {
+      final w = a.widget;
+      if ((w is Offstage && w.offstage) ||
+          (w is Opacity && w.opacity < 0.05) ||
+          (w is Visibility && !w.visible)) {
+        shown = false;
+        return false;
+      }
+      return w is! ReelStage;
+    });
+    return shown;
+  }
+
+  /// The parts of every screen showing at [t], each as [mapScreen] names it
+  /// with `stage`, where it is drawn on [stage] as fractions of its box
+  /// (through the camera's moves), and the `scene` and `layer` it is on. The
+  /// studio's live preview lets the editor pick one to act on.
+  List<Map<String, Object?>> partsAt(Duration t, RenderBox stage) {
+    if (!stage.attached || !stage.hasSize) return const [];
+    final size = stage.size;
+    double r4(double v) => (v * 10000).roundToDouble() / 10000;
+    final out = <Map<String, Object?>>[];
+    for (final span in widget.reel.timeline) {
+      if (t < span.start || t >= span.end) continue;
+      for (var j = 0; j < span.scene.layers.length; j++) {
+        if (!span.scene.layers[j].isScreen) continue;
+        final el = _keys[(span.index, j)]?.currentContext;
+        final root = el?.findRenderObject();
+        if (el is! Element || root is! RenderBox) continue;
+        if (!root.attached || !root.hasSize || !_shown(el)) continue;
+        final m = root.getTransformTo(stage);
+        final frame = Offset.zero & size;
+        for (final p in mapScreen((span.index, j))) {
+          final r = MatrixUtils.transformRect(m, p.rect);
+          if (r.width <= 0 || r.height <= 0) continue;
+          // Most of it in the frame: a screen waiting off to one side is not.
+          final seen = r.intersect(frame);
+          if (seen.isEmpty ||
+              seen.width * seen.height < 0.5 * r.width * r.height) {
+            continue;
+          }
+          out.add({
+            ...p.toJson(),
+            'scene': span.index,
+            'layer': j,
+            'stage': [
+              r4(r.left / size.width),
+              r4(r.top / size.height),
+              r4(r.width / size.width),
+              r4(r.height / size.height),
+            ],
+          });
+        }
+      }
+    }
+    return out;
+  }
+
   /// The screen [key] as drawn, flat, without the camera: for the map.
   RenderRepaintBoundary? screenBoundary(LayerKey key) {
     final ro = _shots[key]?.currentContext?.findRenderObject();

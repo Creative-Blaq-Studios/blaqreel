@@ -489,6 +489,10 @@ class NarratedLine {
   /// the reel's.
   final String? reveal;
 
+  /// How its screen arrives when the line cuts to it (no `go` brings it):
+  /// `push`, `morph`, `zoomThrough`, `cut` or `fly`; null for the look's.
+  final String? via;
+
   /// The anchors, in order.
   final List<Anchor> anchors;
 
@@ -500,6 +504,7 @@ class NarratedLine {
     this.chapter,
     this.look,
     this.reveal,
+    this.via,
     this.anchors = const [],
   });
 
@@ -521,6 +526,7 @@ class NarratedLine {
       chapter: j['chapter'] as String?,
       look: j['look'] as String?,
       reveal: j['reveal'] as String?,
+      via: j['via'] as String?,
       anchors: parseAnchors(say, doMap),
     );
   }
@@ -533,6 +539,7 @@ class NarratedLine {
     if (chapter != null) 'chapter': chapter,
     if (look != null) 'look': look,
     if (reveal != null) 'reveal': reveal,
+    if (via != null) 'via': via,
     if (anchors.any((a) => a.actions.isNotEmpty))
       'do': {
         for (final a in anchors)

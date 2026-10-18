@@ -832,6 +832,7 @@ Map<String, Object?> _plan(
       'anchor': null,
       'screen': want,
       'implicit': true,
+      'via': ?lines[l].via,
     });
     cur = want;
   }

@@ -378,6 +378,62 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 .ruler .tk span { position: absolute; left: 4px; bottom: 23px; font: 400 10px var(--mono); color: var(--text3); white-space: nowrap; }
 .ruler .chap { position: absolute; top: 16px; background: var(--panel); padding-right: 4px; font: 600 9.5px/1 var(--mono); color: var(--c-words); white-space: nowrap; padding-left: 4px; border-left: 2px solid var(--c-words); pointer-events: none; }
 .lane { height: var(--h, 46px); border-bottom: 1px solid var(--line); position: relative; }
+/* The groups: Video, Layers, Audio. */
+.heads .tg, .lanes .lg { height: 20px; border-bottom: 1px solid var(--line); background: var(--app); }
+.heads .tg { font: 600 9.5px/20px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text3); padding-left: 12px; }
+.lane-note { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); white-space: nowrap; }
+/* Scenes: the look as a strip over them, and a chip at each change. */
+.clip.look.strip { top: 3px; bottom: auto; height: 17px; border-radius: 6px; font-size: 10px; padding: 0 6px; gap: 5px; }
+.clip.look.strip .lk { width: 20px; height: 11px; border-radius: 3px; }
+.lane[data-k="scene"] .clip.scene { top: 24px; bottom: 4px; }
+.lane[data-k="scene"] .clip.scene.after span { padding-left: 26px; }
+.lane[data-k="scene"] .clip.scene.after img + span { padding-left: 0; }
+.lane[data-k="scene"] .clip.scene.after img { margin-left: 26px; }
+.txc { position: absolute; top: 44px; transform: translate(-50%, -50%); z-index: 3; background: #0c0c0e; border: 1px solid rgba(255,255,255,.3); color: var(--text2); font: 600 9px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: 5px 7px; border-radius: 99px; white-space: nowrap; }
+.txc:hover { border-color: #fff; color: #fff; }
+.txc.own { color: #fff; border-color: rgba(255,255,255,.7); }
+.txc.sel { background: #fff; color: #000; border-color: #fff; }
+/* Actions: bars from start to letting go, with grips at the ends that can move. */
+.abar { position: absolute; height: 17px; border-radius: 5px; background: color-mix(in srgb, var(--k) 26%, var(--panel2)); border: 1px solid color-mix(in srgb, var(--k) 72%, transparent); color: #fff; font: 600 9.5px/15px var(--mono); padding: 0 7px; display: flex; align-items: center; cursor: grab; user-select: none; overflow: hidden; z-index: 2; --k: var(--c-act); }
+.abar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.abar b { text-transform: uppercase; letter-spacing: .06em; color: color-mix(in srgb, var(--k) 70%, #fff); font-weight: 700; }
+.abar:hover { filter: brightness(1.15); }
+.abar.sel { outline: 2px solid #fff; outline-offset: -1px; z-index: 3; }
+.abar.dragging { opacity: .45; }
+.abar.onbeat { box-shadow: inset 0 -2px 0 var(--c-music); }
+.abar .hl, .abar .hr { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; z-index: 1; }
+.abar .hl { left: 0; border-left: 2px solid color-mix(in srgb, var(--k) 80%, #fff); }
+.abar .hr { right: 0; border-right: 2px solid color-mix(in srgb, var(--k) 80%, #fff); }
+.abar.k-focus { --k: #FBBF24; } .abar.k-tap { --k: #e9e9ee; } .abar.k-type, .abar.k-hear { --k: var(--c-voice); }
+.abar.k-pill, .abar.k-tip, .abar.k-count { --k: var(--c-words); } .abar.k-orbit, .abar.k-diagram, .abar.k-hero, .abar.k-clip { --k: var(--c-scene); }
+/* The transition picker. */
+.txpop { position: fixed; z-index: 90; width: 300px; background: #1c1c20; border: 1px solid var(--line2); border-radius: 14px; padding: 12px; display: grid; gap: 10px; box-shadow: 0 18px 50px rgba(0,0,0,.55); }
+.txh { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; }
+.txh em { font-style: normal; color: var(--accent); }
+.txh button { margin-left: auto; color: var(--text3); width: 24px; height: 24px; border-radius: 6px; }
+.txg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.txo { display: grid; gap: 5px; justify-items: center; padding: 8px 4px 6px; border-radius: 9px; background: var(--panel2); border: 1px solid transparent; font-size: 11.5px; color: var(--text2); }
+.txo:hover { color: var(--text); border-color: var(--line2); }
+.txo.on, .txdef.on { border-color: var(--accent); color: var(--text); }
+.txdef { padding: 7px 10px; border-radius: 9px; background: var(--panel2); border: 1px solid transparent; font-size: 12px; color: var(--text2); text-align: left; }
+.txm { position: relative; width: 46px; height: 30px; border-radius: 5px; overflow: hidden; background: #0c0c0e; perspective: 120px; }
+.txm i { position: absolute; inset: 4px 10px; border-radius: 3px; }
+.txm .a { background: var(--c-scene); } .txm .b { background: var(--k-hl, #FFD97A); }
+.tm-cut .a { animation: mxCutA 2.2s infinite steps(1); } .tm-cut .b { animation: mxCutB 2.2s infinite steps(1); }
+@keyframes mxCutA { 0% { opacity: 1 } 50% { opacity: 0 } } @keyframes mxCutB { 0% { opacity: 0 } 50% { opacity: 1 } }
+.tm-fade .a { animation: mxFA 2.2s infinite; } .tm-fade .b { animation: mxFB 2.2s infinite; }
+@keyframes mxFA { 0%, 25% { opacity: 1 } 75%, 100% { opacity: 0 } } @keyframes mxFB { 0%, 25% { opacity: 0 } 75%, 100% { opacity: 1 } }
+.tm-push .a { animation: mxPA 2.2s infinite ease-in-out; } .tm-push .b { animation: mxPB 2.2s infinite ease-in-out; }
+@keyframes mxPA { 0%, 25% { transform: translateX(0) } 75%, 100% { transform: translateX(-170%) } } @keyframes mxPB { 0%, 25% { transform: translateX(170%) } 75%, 100% { transform: translateX(0) } }
+.tm-morph .a { animation: mxMA 2.2s infinite ease-in-out; } .tm-morph .b { animation: mxMB 2.2s infinite ease-in-out; }
+@keyframes mxMA { 0%, 25% { transform: scale(1); border-radius: 3px; opacity: 1 } 50% { transform: scale(.35); border-radius: 50%; opacity: 1 } 50.1%, 100% { opacity: 0 } }
+@keyframes mxMB { 0%, 49.9% { opacity: 0 } 50% { transform: scale(.35); border-radius: 50%; opacity: 1 } 75%, 100% { transform: scale(1); border-radius: 3px; opacity: 1 } }
+.tm-zoom .a { animation: mxZA 2.2s infinite ease-in; } .tm-zoom .b { animation: mxZB 2.2s infinite ease-out; }
+@keyframes mxZA { 0%, 25% { transform: scale(1); opacity: 1 } 75%, 100% { transform: scale(3); opacity: 0 } } @keyframes mxZB { 0%, 25% { transform: scale(.5); opacity: 0 } 75%, 100% { transform: scale(1); opacity: 1 } }
+.tm-fly .a { animation: mxYA 2.2s infinite ease-in-out; } .tm-fly .b { animation: mxYB 2.2s infinite ease-in-out; }
+@keyframes mxYA { 0%, 25% { transform: translate(0, 0) scale(1); opacity: 1 } 75%, 100% { transform: translate(-120%, -80%) scale(.4); opacity: 0 } }
+@keyframes mxYB { 0%, 25% { transform: translate(120%, 80%) scale(.4); opacity: 0 } 75%, 100% { transform: translate(0, 0) scale(1); opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .txm i { animation: none !important; } }
 .lane.off .clip, .lane.off .act { opacity: .3; }
 .clip { position: absolute; top: 4px; bottom: 4px; border-radius: 9px; overflow: hidden; cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 0 8px; font-size: 11.5px; font-weight: 600; white-space: nowrap; color: #fff; border: 1.5px solid transparent; user-select: none; }
 .clip:hover { filter: brightness(1.12); }
@@ -476,6 +532,7 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 .swatch input[type=color] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--line2); border-radius: 6px; background: none; }
 /* Parts: every named part of the screen, over the flat phone */
 .parts { position: absolute; inset: 0; z-index: 5; }
+.parts.live { z-index: 7; }
 .parts .pt { position: absolute; border: 1px solid rgba(95,176,255,.9); border-radius: 3px; background: rgba(95,176,255,.06); cursor: pointer; padding: 0; }
 .parts .pt:hover, .parts .pt:focus-visible { background: rgba(95,176,255,.22); outline: none; z-index: 3; }
 .parts .pt.used { border: 1.5px solid var(--accent); background: rgba(255,107,0,.12); z-index: 2; }
@@ -664,6 +721,7 @@ button.pill:hover { background: rgba(255,107,0,.3); }
           <img class="pv-frame" id="pvFrame" alt="The real frame at the playhead" hidden>
           <iframe class="pv-live" id="pvLive" title="The live preview" tabindex="-1" hidden></iframe>
           <div class="marks" id="marksLayer"></div>
+          <div class="parts live" id="livePartsLayer" hidden></div>
           <div class="safe" id="safe" hidden></div>
           <div class="sel-box" id="selBox"><i></i><i></i><i></i><i></i></div>
         </div>
@@ -839,15 +897,17 @@ const TEXT_STYLES = [
 // Borrowable moves: each is a look's (borrow.<slot> names the look). Set by
 // setLooks from the looks this BlaqReel draws.
 let CAMERAS = [], TRANSITIONS = [], REVEALS = [], TYPES = [], STYLES = [];
+// The timeline's tracks, in three groups: the screens and how each arrives
+// (the look over them as a strip), what is laid over them, and the sound.
 const TRACKS = [
-  { k: 'look', n: 'Look', c: 'var(--c-look)', h: 32 },
-  { k: 'scene', n: 'Scenes', c: 'var(--c-scene)', h: 46 },
-  { k: 'voice', n: 'Voice', c: 'var(--c-voice)', h: 44 },
-  { k: 'words', n: 'Words', c: 'var(--c-words)', h: 36 },
-  { k: 'act', n: 'Actions', c: 'var(--c-act)', h: 42 },
-  { k: 'music', n: 'Music', c: 'var(--c-music)', h: 38 },
-  { k: 'sfx', n: 'Effects', c: 'var(--c-sfx)', h: 36 },
+  { k: 'scene', n: 'Scenes', g: 'Video', c: 'var(--c-scene)', h: 66 },
+  { k: 'words', n: 'Captions', g: 'Layers', c: 'var(--c-words)', h: 36 },
+  { k: 'act', n: 'Actions', g: 'Layers', c: 'var(--c-act)', h: 44 },
+  { k: 'voice', n: 'Voice', g: 'Audio', c: 'var(--c-voice)', h: 44 },
+  { k: 'music', n: 'Music', g: 'Audio', c: 'var(--c-music)', h: 36 },
+  { k: 'sfx', n: 'Sound', g: 'Audio', c: 'var(--c-sfx)', h: 32 },
 ];
+const TRACK = Object.fromEntries(TRACKS.map((t) => [t.k, t]));
 const TABS = [
   { k: 'screens', n: 'Screens' }, { k: 'script', n: 'Script' }, { k: 'looks', n: 'Looks' }, { k: 'motion', n: 'Motion' },
   { k: 'text', n: 'Text styles' }, { k: 'voice', n: 'Voices' }, { k: 'audio', n: 'Audio' }, { k: 'media', n: 'Media' }, { k: 'ai', n: 'AI' },
@@ -1284,7 +1344,8 @@ function drawPreviewState() {
   $$('#modeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.m === S.mode));
   const rendering = !!(pv && pv.rendering) || renderingPreview, t = now();
   let text = '', tone = '', lineB = false, allB = false;
-  if (S.mode === 'live' && !FIX && !S.parts) ({ text, tone, lineB, allB } = liveNow());
+  if (S.mode === 'live' && !FIX && S.parts && liveShown()) { const pid = partsScreen(), psc = pid && screenOf(pid); text = psc ? `<b>Parts</b> of the ${esc(psc.label || pid)} screen, live: click one to give it a move` : '<b>Parts</b>: move the playhead onto a screen'; tone = 'ok'; }
+  else if (S.mode === 'live' && !FIX) ({ text, tone, lineB, allB } = liveNow());
   else if (FIX) text = render ? '<b>Fixture</b>: real frames are drawn in the studio' : 'Sketch: flat, without the look';
   else if (rangeBusy) { tone = 'busy'; text = `<b>Rendering line ${rangeBusy.i + 1}</b> moving…`; }
   else if (rendering) { tone = 'busy'; text = '<b>Rendering the whole preview…</b>'; }
@@ -1340,6 +1401,7 @@ function frame() {
     if (Math.abs(mt - now()) < .5) { base = mt; t0 = performance.now(); }
   }
   let t = now();
+  if (stopAtT != null && t >= stopAtT) { const end = stopAtT; stopAtT = null; stop(); seek(end); return; }
   if (S.loop && loopScene && t >= loopScene.e) { seek(loopScene.s); t = loopScene.s; }
   if (t >= L() - 1e-3 && !S.loop) { stop(); seek(L()); return; }
   renderAt(t); syncMedia(false);
@@ -1432,7 +1494,7 @@ phone.addEventListener('pointerup', () => {
 /* ---------- The timeline ---------- */
 let PX = 44;
 const hidden = new Set(), locked = new Set();
-$('#heads').innerHTML = '<div class="rh"></div>' + TRACKS.map((tr) => `<div class="th" style="--h:${tr.h}px" data-k="${tr.k}"><b><i style="background:${tr.c}"></i>${tr.n}</b><button title="Show or hide" data-act="eye" aria-label="Show or hide ${tr.n}">${ICON.eye}</button><button title="Lock: clicks pass through" data-act="lock" aria-label="Lock ${tr.n}">${ICON.lock}</button></div>`).join('');
+$('#heads').innerHTML = '<div class="rh"></div>' + TRACKS.map((tr, i) => `${i === 0 || TRACKS[i - 1].g !== tr.g ? `<div class="tg">${tr.g}</div>` : ''}<div class="th" style="--h:${tr.h}px" data-k="${tr.k}"><b><i style="background:${tr.c}"></i>${tr.n}</b><button title="Show or hide" data-act="eye" aria-label="Show or hide ${tr.n}">${ICON.eye}</button><button title="Lock: clicks pass through" data-act="lock" aria-label="Lock ${tr.n}">${ICON.lock}</button></div>`).join('');
 const head = document.createElement('div'); head.className = 'head';
 // The music's file, whether the spec writes `music` as a path or a map.
 function musicFile() { const m = (S.spec || {}).music; return m && typeof m === 'object' ? (m.file || '') : (m && m !== 'none' ? m : ''); }
@@ -1476,25 +1538,38 @@ function drawTimeline() {
   r += '</div>';
   const x = (t) => t * PX;
   const clip = (cls, s, e, inner, data) => `<div class="clip ${cls}" style="left:${x(s)}px;width:${Math.max(6, x(e - s) - 3)}px" ${data}>${inner}</div>`;
-  const lane = (tr, html) => `<div class="lane${hidden.has(tr.k) ? ' off' : ''}" style="--h:${tr.h}px" data-k="${tr.k}">${html}</div>`;
+  let lastG = null;
+  const lane = (tr, html) => { const g = tr.g !== lastG ? '<div class="lg"></div>' : ''; lastG = tr.g; return `${g}<div class="lane${hidden.has(tr.k) ? ' off' : ''}" style="--h:${tr.h}px" data-k="${tr.k}">${html}</div>`; };
   const out = [];
-  out.push(lane(TRACKS[0], (p.looks || []).map((m, i) => { const lk = lookOf(m.look); return clip('look', m.s, m.e, `<span class="lk"><div class="mini" data-k="${esc(m.look)}" style="position:absolute;inset:0">${lk.mini}</div></span>${esc(lk.n)}${m.part ? ' · ' + esc(m.part) : ''}`, `data-type="look" data-i="${i}"`); }).join('')));
-  out.push(lane(TRACKS[1], (p.intro > 0 ? clip('scene intro', 0, p.intro, '<span>Intro</span>', 'data-type="intro" data-i="0" title="The intro: its lines and logo. Click to edit"') : '') + (p.scenes || []).map((s, i) => clip('scene', s.s, s.e, s.screen === 'end' ? '<span>End card</span>' : `<img src="${screenImg(s.screen)}" alt=""><span>${esc(s.label || screenLabel(s.screen))}</span>`, `data-type="scene" data-i="${i}"`)).join('')));
+  // Scenes: the look as a strip over them, and between each two, how the next arrives.
+  const looks = (p.looks || []).map((m, i) => { const lk = lookOf(m.look); return clip('look strip', m.s, m.e, `<span class="lk"><div class="mini" data-k="${esc(m.look)}" style="position:absolute;inset:0">${lk.mini}</div></span>${esc(lk.n)}${m.part ? ' · ' + esc(m.part) : ''}`, `data-type="look" data-i="${i}" title="The look here: click to change it"`); }).join('');
+  const scenes = (p.intro > 0 ? clip('scene intro', 0, p.intro, '<span>Intro</span>', 'data-type="intro" data-i="0" title="The intro: its lines and logo. Click to edit"') : '') + (p.scenes || []).map((s, i) => clip('scene' + (i ? ' after' : ''), s.s, s.e, s.screen === 'end' ? '<span>End card</span>' : `<img src="${screenImg(s.screen)}" alt=""><span>${esc(s.label || screenLabel(s.screen))}</span>`, `data-type="scene" data-i="${i}"`)).join('');
+  const chips = (p.scenes || []).map((sc, i) => (i === 0 ? '' : `<button class="txc${viaOwn(i) ? ' own' : ''}${txOpen === i ? ' sel' : ''}" data-tx="${i}" style="left:${x(sc.s)}px" title="How ${esc(sc.label || 'the next scene')} arrives: click to change it">${esc(viaName(sc))}</button>`)).join('');
+  out.push(lane(TRACK.scene, looks + scenes + chips));
   const stale = !S.take || (S.take && S.take.stale), reading = isReading();
-  const hb = $('#heads .th[data-k="voice"] b'); if (hb) hb.innerHTML = `<i style="background:var(--c-voice)"></i>${reading ? 'Reading' : 'Voice'}`;
   // Each line runs to the end of its pause: the hatched tail, dragged by its grip.
   const tail = (h) => (h > 0 ? `<b class="tail" style="width:${h * PX}px"></b>` : '');
   const grip = (i) => `<i class="grip" data-grip="${i}" title="Drag: the pause after line ${i + 1}"></i>`;
-  out.push(lane(TRACKS[2], lines().map((ln, i) => { const e = Math.max(ln.e, ln.s + .2), h = holdOf(i); return clip('voice' + (reading ? ' read' : stale ? ' stale' : ''), ln.s, e + h, `${reading ? '' : `<canvas data-i="${i}"></canvas>`}<span>Line ${i + 1}${reading ? ` · ${(e - ln.s).toFixed(1)} s to read` : ''}</span>${tail(h)}${grip(i)}`, `data-type="voice" data-i="${i}" title="${reading ? 'No voice: paced for reading. Drag the right edge for the pause after it' : stale ? 'Not voiced yet, or the words changed: re-voice it' : 'Line ' + (i + 1)}"`); }).join('')));
   const introPieces = (p.introParts || []).map((q) => clip('words intro', q.s, Math.max(q.e, q.s + .3), q.kind === 'logo' ? '<span class="ti">◆</span>Intro logo' : `<span class="ti">T</span>${esc(q.text.replace(/[{}]/g, ''))}`, `data-type="intro" data-i="0" data-mark="${q.kind === 'logo' ? 'open.logo' : 'open.lines'}" data-seek="${((q.s + Math.max(q.e, q.s + .3)) / 2).toFixed(2)}" ${q.kind === 'line' ? `data-introline="${q.i}"` : ''} title="${q.kind === 'logo' ? "The intro's logo: click to show and edit it" : "One of the intro's lines (its own, not a spoken line): click to show and edit it, double-click to change its words"}"`)).join('');
-  out.push(lane(TRACKS[3], introPieces + lines().map((ln, i) => { const e = Math.max(ln.e, ln.s + .2), h = holdOf(i); return clip('words', ln.s, e + h, `<span class="ti">T</span>${esc(ln.text)}${tail(h)}${grip(i)}`, `data-type="words" data-i="${i}" title="Double-click to edit the words; drag the right edge for the pause after them"`); }).join('')));
-  out.push(lane(TRACKS[4], (p.actions || []).filter((a) => a.e != null && (a.kind === 'lift' || a.kind === 'focus')).map((a) => `<div class="actspan ${a.kind}" style="left:${x(a.t)}px;width:${Math.max(4, x(a.e - a.t))}px" title="${esc(a.kind)} up ${(a.e - a.t).toFixed(1)} s"></div>`).join('') + (p.actions || []).map((a, i) => `<div class="act${i % 2 ? ' l2' : ''}${a.beat ? ' onbeat' : ''}" style="left:${x(a.t)}px" data-type="act" data-i="${i}" title="${esc(a.kind)} on “${esc(a.anchor)}”${(a.kind === 'type' || a.kind === 'hear') && a.text ? ': ' + esc(a.text) : ''}${a.beat ? ` · on the beat (was ${a.beat.was.toFixed(2)} s)` : ''}"><i></i><span>${esc(a.kind === 'go' ? 'go ' + a.screen : a.kind)}</span></div>`).join('')));
+  out.push(lane(TRACK.words, introPieces + lines().map((ln, i) => { const e = Math.max(ln.e, ln.s + .2), h = holdOf(i); return clip('words', ln.s, e + h, `<span class="ti">T</span>${esc(ln.text)}${tail(h)}${grip(i)}`, `data-type="words" data-i="${i}" title="Double-click to edit the words; drag the right edge for the pause after them"`); }).join('')));
+  // Actions: each a bar from when it starts to when it lets go, packed into rows.
+  // Screen changes are the chips on Scenes, not bars here.
+  const ends = [], bars = (p.actions || []).map((a, i) => ({ a, i })).filter(({ a }) => a.kind !== 'go').map(({ a, i }) => {
+    const s0 = a.t, e0 = Math.max(a.e != null ? a.e : a.t + .7, s0 + .35);
+    let r = ends.findIndex((end) => end <= s0 - .02); if (r < 0) { r = ends.length; ends.push(e0); } else ends[r] = e0;
+    return { a, i, s0, e0, r };
+  });
+  const actH = Math.max(TRACK.act.h, ends.length * 20 + 8);
+  out.push(lane({ ...TRACK.act, h: actH }, bars.map(({ a, i, s0, e0, r }) => `<div class="abar k-${esc(a.kind)}${a.beat ? ' onbeat' : ''}" style="left:${x(s0)}px;width:${Math.max(16, x(e0 - s0) - 2)}px;top:${4 + r * 20}px" data-type="act" data-i="${i}" title="${esc(a.kind)} on “${esc(a.anchor)}”${actAim(a) ? ', at ' + esc(actAim(a)) : ''}. Drag it onto another phrase${TRIM.has(a.kind) ? '; drag its end for how long it holds' : ''}${a.kind === 'lift' ? ', its start for how long it waits' : ''}">${a.kind === 'lift' ? '<i class="hl"></i>' : ''}<span><b>${esc(a.kind)}</b>${actAim(a) ? ' → ' + esc(actAim(a)) : ''}</span>${TRIM.has(a.kind) ? '<i class="hr"></i>' : ''}</div>`).join('')));
+  const ah = $('#heads .th[data-k="act"]'); if (ah) ah.style.setProperty('--h', actH + 'px');
+  // Voice: the take in each line; with no voice, the captions keep the pace.
+  out.push(lane(TRACK.voice, reading ? `<span class="note lane-note">No voice: the captions are paced for reading. Choose a voice in the Reel panel to voice them.</span>` : lines().map((ln, i) => { const e = Math.max(ln.e, ln.s + .2), h = holdOf(i); return clip('voice' + (stale ? ' stale' : ''), ln.s, e + h, `<canvas data-i="${i}"></canvas><span>Line ${i + 1}</span>${tail(h)}${grip(i)}`, `data-type="voice" data-i="${i}" title="${stale ? 'Not voiced yet, or the words changed: re-voice it' : 'Line ' + (i + 1)}"`); }).join('')));
   if (musicOn()) {
     const duck = (reading ? [] : p.speech || []).map((sp) => `L${x(sp.s - .2)},24 L${x(sp.s)},31 L${x(sp.e)},31 L${x(sp.e + .6)},24`).join(' ');
     const name = musicFile() ? musicFile().split('/').pop() : "The app's music", bpm = S.beats && S.beats.available && S.beats.bpm ? ` · ${S.beats.bpm.toFixed(0)} BPM` : '';
-    out.push(lane(TRACKS[5], clip('music', 0, len, `<svg class="wave" preserveAspectRatio="none" viewBox="0 0 ${x(len)} 34">${Array.from({ length: Math.floor(x(len) / 4) }, (_, j) => { const h = 4 + 9 * Math.abs(Math.sin(j * .37) * Math.cos(j * .11)); return `<rect x="${j * 4}" y="${17 - h / 2}" width="2" height="${h}" fill="rgba(232,69,124,.55)"/>`; }).join('')}${beatTicks(len, x)}<path d="M0,24 ${duck} L${x(len)},24" fill="none" stroke="#fff" stroke-width="1.2" stroke-opacity=".7" vector-effect="non-scaling-stroke"/></svg><span>${esc(name)}${bpm}${reading ? '' : ' · ducks under the voice'}</span>`, 'data-type="music" data-i="0"')));
-  } else out.push(lane(TRACKS[5], `<span class="note" style="position:absolute;left:10px;top:50%;transform:translateY(-50%)">No music${S.spec && S.spec.sound === 'silent' ? ': silent' : ''}</span>`));
-  out.push(lane(TRACKS[6], S.spec && S.spec.sound === 'silent' ? '' : (p.sfx || []).map((f, i) => clip(`sfx ${f.sound === 'tap' ? 'r1' : 'r2'}`, f.t, f.t + .9, esc(f.sound), `data-type="sfx" data-i="${i}" title="${esc(f.sound)}"`)).join('')));
+    out.push(lane(TRACK.music, clip('music', 0, len, `<svg class="wave" preserveAspectRatio="none" viewBox="0 0 ${x(len)} 34">${Array.from({ length: Math.floor(x(len) / 4) }, (_, j) => { const h = 4 + 9 * Math.abs(Math.sin(j * .37) * Math.cos(j * .11)); return `<rect x="${j * 4}" y="${17 - h / 2}" width="2" height="${h}" fill="rgba(232,69,124,.55)"/>`; }).join('')}${beatTicks(len, x)}<path d="M0,24 ${duck} L${x(len)},24" fill="none" stroke="#fff" stroke-width="1.2" stroke-opacity=".7" vector-effect="non-scaling-stroke"/></svg><span>${esc(name)}${bpm}${reading ? '' : ' · ducks under the voice'}</span>`, 'data-type="music" data-i="0"')));
+  } else out.push(lane(TRACK.music, `<span class="note" style="position:absolute;left:10px;top:50%;transform:translateY(-50%)">No music${S.spec && S.spec.sound === 'silent' ? ': silent' : ''}</span>`));
+  out.push(lane(TRACK.sfx, S.spec && S.spec.sound === 'silent' ? '' : (p.sfx || []).map((f, i) => clip(`sfx ${f.sound === 'tap' ? 'r1' : 'r2'}`, f.t, f.t + .9, esc(f.sound), `data-type="sfx" data-i="${i}" title="${esc(f.sound)}"`)).join('')));
   lanes.innerHTML = r + out.join('');
   lanes.appendChild(head);
   // The take's waveform inside each line; before a take, where its words fall.
@@ -1530,8 +1605,15 @@ lanesWrap.addEventListener('pointerdown', (e) => {
   if (g && !locked.has(gl.dataset.k)) { startHoldDrag(e, +g.dataset.grip); return; }
   const ip = e.target.closest('[data-mark]');
   if (ip && !locked.has('words')) { seek(+ip.dataset.seek); selectMark(ip.dataset.mark); wantFrame(); return; }
-  const ac = e.target.closest('.act[data-type]');
-  if (ac && !locked.has('act')) { select('act', +ac.dataset.i); startActDrag(e, +ac.dataset.i); return; }
+  const tx = e.target.closest('.txc');
+  if (tx && !locked.has('scene')) { openTxPop(+tx.dataset.tx, tx); return; }
+  const ab = e.target.closest('.abar[data-type]');
+  if (ab && !locked.has('act')) {
+    const i = +ab.dataset.i, side = e.target.classList.contains('hr') ? 'r' : e.target.classList.contains('hl') ? 'l' : null;
+    select('act', i, { seek: !side });
+    if (side) startActTrim(e, i, side); else startActDrag(e, i);
+    return;
+  }
   const c = e.target.closest('[data-type]'), laneEl = e.target.closest('.lane');
   if (c && laneEl && !locked.has(laneEl.dataset.k)) select(c.dataset.type, +c.dataset.i);
   else if (laneEl) { select(null); seek(tFromEvent(e)); }
@@ -2866,7 +2948,8 @@ function drawReal(t = now()) {
     LIVE.el.hidden = !on; video.hidden = true; img.hidden = true;
     ['k-ground', 'k-copy', 'rig', 'k-end'].forEach((c) => { const el = $('.' + c, stage) || $('#' + c); if (el) el.style.visibility = on ? 'hidden' : ''; });
     realNow = st;
-    if (on) liveTime(t); else drawMarks(null);
+    if (on && !S.parts) liveTime(t); else { drawMarks(null); if (on) liveTime(t); }
+    drawLiveParts();
     const show = on ? 'live' : 'sketch';
     if (show + st.text !== lastShow) { lastShow = show + st.text; drawPreviewState(); }
     return show;
@@ -2948,7 +3031,7 @@ video.addEventListener('ended', () => { if (playing) renderAt(now()); });
 var LIVE = { el: $('#pvLive'), build: 0, up: false, loaded: false, loading: false, fps: 0, sentSpec: '', sentT: -1, err: null, warned: '' };
 function liveState() { return (S.state && S.state.live) || null; }
 function liveAvailable() { const l = liveState(); return !FIX && !!(l && l.ready); }
-function liveShown() { return S.mode === 'live' && LIVE.loaded && !S.parts && !LIVE.err; }
+function liveShown() { return S.mode === 'live' && LIVE.loaded && !LIVE.err; }
 function livePost(m) { if (LIVE.up && LIVE.el.contentWindow) LIVE.el.contentWindow.postMessage(JSON.stringify(m), '*'); }
 // Opens the live build in the frame, again when a new build is made.
 function liveBoot() {
@@ -2974,7 +3057,44 @@ function liveTime(t) {
   if (playing && Math.abs(t - LIVE.sentT) < 1e-4) return;
   LIVE.sentT = t;
   livePost({ blaq: 'time', t, marks: !playing });
+  if (S.parts && !playing) livePost({ blaq: 'parts' });
 }
+// Parts on the live preview: the named widgets of the screen showing, where the
+// live stage draws them; click one to give it a move, as on the sketch.
+function liveMovesOn(p) {
+  const id = partsScreen();
+  return (S.plan.actions || []).map((a, i) => [a, i]).filter(([a]) => a.part && ['tap', 'focus', 'lift', 'type'].includes(a.kind) && (lines()[a.line] || {}).screen === id && partIs(p, a.part)).map(([, i]) => i);
+}
+function drawLiveParts() {
+  const layer = $('#livePartsLayer'), on = S.parts && liveShown() && !playing;
+  layer.hidden = !on;
+  if (!on) { layer.innerHTML = ''; return; }
+  const ps = (LIVE.parts || []).slice().sort((a, b) => b.stage[2] * b.stage[3] - a.stage[2] * a.stage[3]);
+  LIVE.partsShown = ps;
+  layer.innerHTML = ps.map((p, j) => {
+    const used = liveMovesOn(p), r = p.stage;
+    const lab = used.length ? used.map((i) => `${S.plan.actions[i].kind} · line ${S.plan.actions[i].line + 1}`).join(' · ') : partLabel(p);
+    return `<button class="pt${used.length ? ' used' : ''}" data-lp="${j}" style="left:${r[0] * 100}%;top:${r[1] * 100}%;width:${r[2] * 100}%;height:${r[3] * 100}%" title="${esc(partLabel(p))}" aria-label="${esc(partLabel(p))}"><b>${esc(lab)}</b></button>`;
+  }).join('');
+}
+$('#livePartsLayer').addEventListener('pointerdown', (e) => { if (e.target.closest('.pt')) e.stopPropagation(); });
+$('#livePartsLayer').addEventListener('click', (e) => {
+  const b = e.target.closest('.pt'); if (!b) return; e.stopPropagation();
+  const p = (LIVE.partsShown || [])[+b.dataset.lp]; if (!p) return;
+  const id = partsScreen(), key = partKey(p), a = selAction(), li = lineForParts(id), items = [];
+  if (S.pickKind && li != null) { const k = S.pickKind; S.pickKind = null; addMoveOnLine(li, k, key); return; }
+  const usedBy = liveMovesOn(p);
+  if (usedBy.length) { select('act', usedBy[0], { seek: false }); toast(`${usedBy.length > 1 ? `${usedBy.length} moves use it: ` : ''}editing the ${S.plan.actions[usedBy[0]].kind} on line ${S.plan.actions[usedBy[0]].line + 1}`); return; }
+  if (a && ['tap', 'focus', 'lift'].includes(a.kind)) items.push([`Use it for the selected ${a.kind}`, `line ${a.line + 1}`, '', () => setActionValue(a, a.kind === 'tap' && a.press ? { ...key, press: true } : key)], ['hr']);
+  if (li != null) {
+    items.push(['Lift it', `line ${li + 1}`, '', () => addMoveOnLine(li, 'lift', key)],
+      ['Focus on it', `line ${li + 1}`, '', () => addMoveOnLine(li, 'focus', key)],
+      ['Tap it', `line ${li + 1}`, '', () => addMoveOnLine(li, 'tap', key)],
+      ['Press it for real', `line ${li + 1}`, '', () => addMoveOnLine(li, 'tap', { ...key, press: true })]);
+  } else items.push(['No line is on this screen', '', '', null]);
+  items.push(['hr'], ['Copy how a spec names it', '', '', () => navigator.clipboard && navigator.clipboard.writeText(JSON.stringify(key)).then(() => toast('Copied'))]);
+  openMenu(e, items);
+});
 function liveNow() {
   const l = liveState(), off = (text, tone = '') => ({ text, tone, lineB: false, allB: false });
   if (LIVE.err) return off(`<b>The live preview could not draw this</b>: ${esc(LIVE.err)}`, 'bad');
@@ -2997,7 +3117,8 @@ addEventListener('message', (e) => {
       if (S.mode === 'render' && !S.modeChosen) { S.mode = 'live'; setFormat(S.format, false); }
       LIVE.sentT = -1; renderAt(now()); drawPreviewState();
       break;
-    case 'marks': if (liveShown() && !playing) drawMarks(m.marks); break;
+    case 'marks': if (liveShown() && !playing && !S.parts) drawMarks(m.marks); break;
+    case 'parts': LIVE.parts = m.parts; drawLiveParts(); break;
     case 'perf': LIVE.fps = m.fps; if (playing && liveShown()) { realNow = liveNow(); drawPreviewState(); } break;
     case 'warn': if (LIVE.warned !== m.message) { LIVE.warned = m.message; toast(m.message); } break;
     case 'error': LIVE.err = m.message; LIVE.loading = false; renderAt(now()); drawPreviewState(); break;
@@ -3164,7 +3285,7 @@ function startActDrag(e, i) {
       document.body.classList.add('sizing', 'cols');
       ghost = document.createElement('div'); ghost.className = 'act ghost'; ghost.innerHTML = '<i></i><span></span>';
       $('#lanes .lane[data-k="act"]').appendChild(ghost);
-      const el = $(`#lanes .act[data-i="${i}"]`); if (el) el.classList.add('dragging');
+      const el = $(`#lanes [data-type="act"][data-i="${i}"]`); if (el) el.classList.add('dragging');
     }
     const t = tFromEvent(ev); target = null;
     cands.forEach((c) => { if (!target || Math.abs(c.t - t) < Math.abs(target.t - t)) target = c; });
@@ -3177,11 +3298,118 @@ function startActDrag(e, i) {
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up); tlTip(null);
     document.body.classList.remove('sizing', 'cols');
     if (!ghost) return;
-    ghost.remove(); const el = $(`#lanes .act[data-i="${i}"]`); if (el) el.classList.remove('dragging');
+    ghost.remove(); const el = $(`#lanes [data-type="act"][data-i="${i}"]`); if (el) el.classList.remove('dragging');
     if (target && (target.line !== a.line || target.anchor !== a.anchor)) moveAction(a, target.line, target.anchor);
   };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
+// An action's own settings in spec s, as an object (a bare form is opened up).
+function actOpts(s, a) {
+  const d = doOf(s, a.line, a.anchor); let v = d[a.kind];
+  if (v === true || v == null) v = {};
+  else if (typeof v === 'string') v = { text: v };
+  else if (Array.isArray(v)) v = { box: v };
+  d[a.kind] = v; return v;
+}
+// What an action aims at, in a few words.
+function actAim(a) { return a.part ? (a.part.text || a.part.type || '') : a.kind === 'type' || a.kind === 'hear' || a.kind === 'pill' || a.kind === 'tip' ? (a.text || '') : a.box || a.at ? 'a box' : ''; }
+// The kinds whose end is their own `hold`.
+const TRIM = new Set(['lift', 'pill', 'tip', 'orbit']);
+// Drags an action's end (how long it holds) or a lift's start (how long it waits after its word).
+function startActTrim(e, i, side) {
+  const a = (S.plan.actions || [])[i], el = $(`#lanes .abar[data-i="${i}"]`); if (!a || !el) return;
+  e.preventDefault(); e.stopPropagation();
+  const x0 = e.clientX, end0 = a.e != null ? a.e : a.t + .7, base = a.t - (+a.delay || 0);
+  let moved = false, val = null;
+  document.body.classList.add('sizing', 'cols');
+  const mv = (ev) => {
+    const dx = ev.clientX - x0; if (!moved && Math.abs(dx) < 3) return; moved = true;
+    if (side === 'r') {
+      const e2 = Math.max(a.t + .3, end0 + dx / PX); val = r2(e2 - a.t);
+      el.style.width = Math.max(16, (e2 - a.t) * PX - 2) + 'px';
+      tlTip(ev, `${a.kind}: up for ${val.toFixed(2)} s`); seek(e2 - .04);
+    } else {
+      const t2 = clamp(a.t + dx / PX, base, end0 - .3); val = r2(t2 - base);
+      el.style.left = t2 * PX + 'px'; el.style.width = Math.max(16, (end0 - t2) * PX - 2) + 'px';
+      tlTip(ev, `${a.kind}: ${val.toFixed(2)} s after its word`); seek(t2 + .25);
+    }
+  };
+  const up = () => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up); tlTip(null);
+    document.body.classList.remove('sizing', 'cols');
+    if (!moved || val == null) return;
+    edit((s) => { const o = actOpts(s, a); if (side === 'r') o.hold = val; else if (val > .005) o.delay = val; else delete o.delay; });
+    S.pendingAct = { line: a.line, anchor: a.anchor, kind: a.kind };
+    toast(side === 'r' ? `${a.kind}: up for ${val.toFixed(2)} s` : `${a.kind}: ${val.toFixed(2)} s after its word`);
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
+
+/* ---------- Transitions: how each scene arrives ---------- */
+const TXS = [['push', 'Push', 'The next screen slides in from the right, as a phone does'], ['morph', 'Morph', 'The phone folds into a shape that opens as the next screen'], ['zoomThrough', 'Zoom through', 'The screen grows past the camera as the next comes up'], ['cut', 'Cut', 'Straight from one to the next'], ['fly', 'Fly', 'One take: the camera flies to the next screen']];
+const TXN = { push: 'Push', morph: 'Morph', zoomThrough: 'Zoom', cut: 'Cut', fly: 'Fly' };
+// The screen change that brings scene i: a go in the script, or a line naming its screen.
+function cutOf(i) { const sc = S.plan.scenes[i]; return (S.plan.actions || []).find((a) => a.kind === 'go' && a.screen === sc.screen && Math.abs(a.t - sc.s) < .06) || null; }
+function viaName(sc) { return sc.screen === 'end' ? (sc.via === 'morph' ? 'Morph' : 'Card') : TXN[sc.via || 'push'] || sc.via; }
+// Whether the reel sets scene i's transition itself, rather than its look.
+function viaOwn(i) {
+  const sc = S.plan.scenes[i]; if (!S.spec || !sc) return false;
+  if (sc.screen === 'end') return S.spec.end && typeof S.spec.end === 'object' && typeof S.spec.end.morph === 'boolean';
+  const a = cutOf(i); if (!a) return false;
+  const ln = specLine(a.line) || {};
+  if (a.implicit) return !!ln.via;
+  const d = (ln.do || {})[a.anchor] || {};
+  return d.via != null || (d.go && typeof d.go === 'object' && d.go.via != null);
+}
+function setVia(i, via) {
+  const sc = S.plan.scenes[i];
+  if (sc.screen === 'end') {
+    edit((s) => { s.end = s.end && typeof s.end === 'object' ? s.end : {}; if (via === '') delete s.end.morph; else s.end.morph = via === 'morph'; });
+    return true;
+  }
+  const a = cutOf(i); if (!a) { toast('This screen change is not in the script yet: save, then try again'); return false; }
+  edit((s) => {
+    if (a.implicit) { const ln = s.lines[a.line]; if (via) ln.via = via; else delete ln.via; return; }
+    const d = doOf(s, a.line, a.anchor);
+    let g = d.go;
+    if (d.via != null) { g = { screen: typeof g === 'string' ? g : g.screen, via: d.via }; delete d.via; }
+    if (typeof g === 'string') g = { screen: g };
+    if (via) g.via = via; else delete g.via;
+    d.go = Object.keys(g).length === 1 ? g.screen : g;
+  });
+  return true;
+}
+var txOpen = null, txPop = null, stopAtT = null;
+function closeTxPop() { if (txPop) { txPop.remove(); txPop = null; } if (txOpen != null) { txOpen = null; $$('#lanes .txc.sel').forEach((c) => c.classList.remove('sel')); } }
+// Plays the stretch around a moment: a transition, as it now happens.
+function previewSpan(a, b) { stop(); seek(Math.max(0, a)); stopAtT = Math.min(L(), b); play(); }
+function openTxPop(i, chip) {
+  closeTxPop();
+  const sc = S.plan.scenes[i], prev = S.plan.scenes[i - 1], end = sc.screen === 'end';
+  const cur = end ? (sc.via === 'morph' ? 'morph' : 'cut') : sc.via || 'push', own = viaOwn(i);
+  const opts = end ? [['morph', 'Morph', 'The phone folds into the end card'], ['cut', 'Card', 'The end card comes in on its own']] : TXS;
+  txOpen = i; chip.classList.add('sel');
+  txPop = document.createElement('div'); txPop.className = 'txpop'; txPop.setAttribute('role', 'dialog'); txPop.setAttribute('aria-label', 'Transition');
+  txPop.innerHTML = `<div class="txh"><span>${esc(prev ? prev.label : 'Intro')} <em>→</em> ${esc(sc.label)}</span><button data-x aria-label="Close">✕</button></div>
+    <div class="txg">${opts.map(([k, n, d]) => `<button class="txo${own && k === cur ? ' on' : ''}" data-k="${k}" title="${esc(d)}"><span class="txm tm-${k === 'zoomThrough' ? 'zoom' : end && k === 'cut' ? 'fade' : k}"><i class="a"></i><i class="b"></i></span>${n}</button>`).join('')}</div>
+    <button class="txdef${own ? '' : ' on'}" data-k="">The look's own · ${esc(viaName(sc))}</button>
+    <p class="note">Each choice plays here as soon as you make it.</p>`;
+  document.body.appendChild(txPop);
+  const r = chip.getBoundingClientRect(), w = txPop.offsetWidth, h = txPop.offsetHeight;
+  txPop.style.left = clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px';
+  txPop.style.top = (r.top - h - 10 > 8 ? r.top - h - 10 : r.bottom + 10) + 'px';
+  $('[data-x]', txPop).onclick = closeTxPop;
+  $$('[data-k]', txPop).forEach((b) => b.addEventListener('click', () => {
+    if (!setVia(i, b.dataset.k)) return;
+    $$('[data-k]', txPop).forEach((x) => x.classList.toggle('on', x === b));
+    // The live preview has the edit at once; give it a moment to build, then play the change.
+    setTimeout(() => previewSpan(sc.s - 1, sc.s + 1.2), 450);
+  }));
+  previewSpan(sc.s - 1, sc.s + 1.2);
+}
+addEventListener('pointerdown', (e) => { if (txPop && !txPop.contains(e.target) && !e.target.closest('.txc')) closeTxPop(); }, true);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && txPop) closeTxPop(); });
+
 function moveAction(a, line, anchor) {
   const there = ((specLine(line) || {}).do || {})[anchor] || {};
   if (there[a.kind] !== undefined) { toast(`“${anchor}” already has a ${a.kind}`); return; }

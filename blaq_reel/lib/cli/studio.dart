@@ -331,7 +331,7 @@ class Studio {
     final live = _liveBuild.prepare() == null;
     unawaited(
       _liveBuild
-          .start()
+          .start(ifStale: true)
           .then((_) => _worker.start())
           .then((_) => _frames.start()),
     );

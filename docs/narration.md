@@ -109,6 +109,7 @@ written by the engine and the studio, never by hand.
 | `hold` | seconds | silence after the line (0 to 3) |
 | `chapter` | text | a chapter starts here: a step label (`STEP 02  CHECK IT`), a YouTube chapter, a mark in the MP4 |
 | `look` | look id | the look from this line until another line sets one or the next chapter starts |
+| `via` | `push`, `morph`, `zoomThrough`, `cut`, `fly` | how the line's screen arrives when the line cuts to it; the look's when absent |
 | `borrow` | `{slot: look id}` | slots borrowed from this line, held the same way; `{}` clears what was carried |
 | `reveal` | `spoken`, `type`, `mask`, `swap` | how this line's words arrive |
 
@@ -123,7 +124,8 @@ match. Typed text is written as the app writes it (`"R842"`).
 
 **Screens.** A line whose `screen` differs from the one showing, with no
 `go` bringing it, cuts to it as the line starts (the plan marks that `go`
-`implicit`). A line starts best on the screen the one before left on.
+`implicit`), by the line's own `via` when it has one (`push`, `morph`,
+`zoomThrough`, `cut` or `fly`), else the look's. A line starts best on the screen the one before left on.
 
 **Every action fires `actionLead` (0.08 s) before its anchor's first word.**
 A line comes on 0.3 s before its first word and stays until the next line's

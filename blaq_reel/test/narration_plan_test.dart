@@ -68,6 +68,30 @@ void main() {
       expect(_n(plan['length']), closeTo(25.089 + endCardMin, 1e-3));
     });
 
+    test('when a line cuts to its screen with its own via, then the scene '
+        'arrives by it', () {
+      // Given the second line asking, with a morph, for a screen nothing
+      // brings it to
+      final spec = _spec();
+      final lines = (spec['lines']! as List).cast<Map<String, Object?>>();
+      lines[1] = {...lines[1], 'screen': 'draft', 'via': 'morph'}
+        ..remove('do');
+      lines[2] = {...lines[2], 'screen': 'draft'};
+      // When it is planned
+      final p = narrationPlan(spec, _take(), format: 'wide');
+      // Then the cut to it carries the morph, and so does its scene
+      final cut = _list(
+        p,
+        'actions',
+      ).firstWhere((a) => a['kind'] == 'go' && a['implicit'] == true);
+      expect(cut['via'], 'morph');
+      final scene = _list(
+        p,
+        'scenes',
+      ).firstWhere((s) => s['screen'] == 'draft');
+      expect(scene['via'], 'morph');
+    });
+
     test('fires every action 0.08 s before its first word', () {
       final actions = _list(plan, 'actions');
       final tap = actions.firstWhere((a) => a['anchor'] == 'mic');

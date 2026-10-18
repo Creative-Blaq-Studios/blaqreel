@@ -77,8 +77,10 @@ class LiveBuild {
     return null;
   }
 
-  /// Builds it, or builds it again once the build under way is done.
-  Future<void> start() async {
+  /// Builds it, or builds it again once the build under way is done. At
+  /// the studio's start ([ifStale]) a build newer than every source it was
+  /// made from is kept as it is.
+  Future<void> start({bool ifStale = false}) async {
     if (_process != null) {
       _again = true;
       return;
@@ -87,6 +89,12 @@ class LiveBuild {
     if (why != null) {
       state = 'off';
       error = why;
+      return;
+    }
+    if (ifStale && _fresh()) {
+      state = 'ready';
+      build++;
+      stdout.writeln('studio: live preview is up to date');
       return;
     }
     do {
@@ -129,6 +137,7 @@ class LiveBuild {
       final old = Directory(dir);
       if (old.existsSync()) old.deleteSync(recursive: true);
       Directory(next).renameSync(dir);
+      File('$dir/.built').writeAsStringSync(DateTime.now().toIso8601String());
       build++;
       seconds = watch.elapsedMilliseconds / 1000;
       state = 'ready';
@@ -142,6 +151,46 @@ class LiveBuild {
     } finally {
       _process = null;
     }
+  }
+
+  /// Whether the last build is newer than every Dart file it was made from:
+  /// the app's `lib/` and `app_reels/`, the packages it resolves from local
+  /// folders (BlaqReel's own, by path), and its lockfile.
+  bool _fresh() {
+    final stamp = File('$dir/.built');
+    if (!stamp.existsSync()) return false;
+    final built = stamp.lastModifiedSync();
+    bool newer(FileSystemEntity f) => f.statSync().modified.isAfter(built);
+    final lock = File('${project.root.path}/pubspec.lock');
+    if (lock.existsSync() && newer(lock)) return false;
+    for (final root in _sources()) {
+      final d = Directory(root);
+      if (!d.existsSync()) continue;
+      for (final f in d.listSync(recursive: true, followLinks: false)) {
+        if (f is! File || !f.path.endsWith('.dart')) continue;
+        if (f.path.contains('/out/') || f.path.contains('/build/')) continue;
+        if (newer(f)) return false;
+      }
+    }
+    return true;
+  }
+
+  /// Where the preview's Dart comes from, beside the pub cache's packages,
+  /// which do not change under it.
+  List<String> _sources() {
+    final out = ['${project.root.path}/lib', project.reels];
+    for (final root in LiveFiles(project).roots) {
+      // Pub's cache and the Flutter SDK's own packages never change under it.
+      if (root.contains('/.pub-cache/') ||
+          File('$root/../../bin/flutter').existsSync()) {
+        continue;
+      }
+      if (Directory('$root/lib').existsSync() &&
+          File('$root/pubspec.yaml').existsSync()) {
+        out.add('$root/lib');
+      }
+    }
+    return out;
   }
 
   /// The compiler's errors from a failed build's log, or its last lines.
