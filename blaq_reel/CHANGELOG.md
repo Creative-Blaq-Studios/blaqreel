@@ -39,10 +39,12 @@
   over every look the reel wears; a background that turns a light look dark
   turns its type to read on it. The spoken line's `words` gains `accent`,
   `marker` and `plate` (`false` for no box). The spoken words' panel
-  (click them on the frame) sets their colour, highlight and box, or none;
-  the Reel panel and a look's panel set the background, one colour. Each is
-  a colour well and the app's own swatches, the preview following the well
-  as it moves.
+  (click them on the frame) sets their colour, highlight and box, or none,
+  each a colour well and the app's own swatches. The Reel panel and a
+  look's panel set the background: a gradient editor (click the bar to add
+  a colour, drag one along or off, a direction, presets in the app's
+  colours), the preview following every drag. A `Backdrop` draws a
+  gradient of any number of `colors` at `stops` and an `angle`.
 - **Text styles change the words.** Picking one borrows the look's type
   (face, case, size, place) with its reveal and captions, where it used to
   leave the type as it was.

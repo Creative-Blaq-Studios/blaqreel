@@ -1,7 +1,6 @@
 import 'dart:ui';
 
 import '../backdrop.dart';
-import '../ground.dart';
 import '../packs/brand.dart';
 import 'look.dart';
 
@@ -9,8 +8,8 @@ import 'look.dart';
 ///
 /// ```json
 /// "colors": {
-///   "ground": ["#0F1A2B", "#05080F"],
-///   "glow": "#FFD97A",
+///   "ground": {"colors": ["#1E3A8A", "#7C3AED", "#0B1220"],
+///              "stops": [0, 0.55, 1], "angle": 160},
 ///   "ink": "#FFFFFF",
 ///   "accent": "#FFD97A",
 ///   "marker": "#FFD97A",
@@ -19,19 +18,23 @@ import 'look.dart';
 /// }
 /// ```
 ///
-/// `ground` is the background, one colour or a top and a bottom; a look's
-/// own movement, glows and vignette stay, in these colours. `glow` tints the
-/// look's soft lights. `ink` is the type, `accent` the anchors' marks and
-/// the step label's number, `marker` the band under anchor words, `plate`
-/// the box behind the spoken line (and cards), `label` the step label's
-/// box. Each is `#RRGGBB`, or `#RRGGBBAA` with its opacity. A background
-/// that turns a light look dark (or a dark one light) turns its type and
-/// plate to read on it, unless `ink` and `plate` say otherwise.
+/// `ground` is the background: one colour, a list of colours run evenly top
+/// to bottom, or a gradient of `colors` at `stops` (fractions along it) at
+/// `angle` (degrees as CSS writes them: 180 top to bottom, 90 left to
+/// right). It is drawn as given, under the look's vignette: the look's own
+/// moving pattern, glows and picture stand aside (`glow` keeps its glows,
+/// in that colour). `ink` is the type, `accent` the anchors' marks and the
+/// step label's number, `marker` the band under anchor words, `plate` the
+/// box behind the spoken line (and cards), `label` the step label's box.
+/// Each is `#RRGGBB`, or `#RRGGBBAA` with its opacity. A background that
+/// turns a light look dark (or a dark one light) turns its type and plate
+/// to read on it, unless `ink` and `plate` say otherwise.
 class ReelColors {
   /// Colours; any left null keep the look's.
   const ReelColors({
-    this.top,
-    this.bottom,
+    this.ground,
+    this.groundStops,
+    this.groundAngle = 180,
     this.glow,
     this.ink,
     this.accent,
@@ -40,8 +43,14 @@ class ReelColors {
     this.label,
   });
 
-  /// The background's top and bottom.
-  final Color? top, bottom;
+  /// The background's colours, in order along it; null keeps the look's.
+  final List<Color>? ground;
+
+  /// Where each of [ground] sits, 0 to 1; null spaces them evenly.
+  final List<double>? groundStops;
+
+  /// The background's direction, in degrees as CSS writes it.
+  final double groundAngle;
 
   /// The soft lights' colour.
   final Color? glow;
@@ -61,6 +70,12 @@ class ReelColors {
   /// The step label's box.
   final Color? label;
 
+  /// The background's first colour.
+  Color? get top => ground?.first;
+
+  /// The background's last colour.
+  Color? get bottom => ground?.last;
+
   /// A colour as a spec writes it: `#RRGGBB` or `#RRGGBBAA`; null otherwise.
   static Color? color(Object? v) {
     if (v is! String) return null;
@@ -75,16 +90,29 @@ class ReelColors {
   static ReelColors? of(Object? v) {
     if (v is! Map) return null;
     final g = v['ground'];
-    Color? top, bottom;
-    if (g is List && g.isNotEmpty) {
-      top = color(g.first);
-      bottom = color(g.length > 1 ? g[1] : g.first) ?? top;
-    } else {
-      top = bottom = color(g);
+    List<Color>? ground;
+    List<double>? stops;
+    var angle = 180.0;
+    if (g is String) {
+      final c = color(g);
+      if (c != null) ground = [c];
+    } else if (g is List) {
+      ground = [for (final x in g) ?color(x)];
+    } else if (g is Map) {
+      ground = [for (final x in (g['colors'] as List?) ?? const []) ?color(x)];
+      final at = g['stops'];
+      if (at is List &&
+          at.length == ground.length &&
+          at.every((x) => x is num)) {
+        stops = [for (final x in at) (x as num).toDouble().clamp(0.0, 1.0)];
+      }
+      if (g['angle'] is num) angle = (g['angle']! as num).toDouble() % 360;
     }
+    if (ground != null && ground.isEmpty) ground = null;
     final out = ReelColors(
-      top: top,
-      bottom: bottom,
+      ground: ground,
+      groundStops: stops,
+      groundAngle: angle,
       glow: color(v['glow']),
       ink: color(v['ink']),
       accent: color(v['accent']),
@@ -105,11 +133,45 @@ class ReelColors {
         : out;
   }
 
-  /// Whether a ground from [top] to [bottom] is light, so type on it goes
-  /// dark.
-  static bool isLight(Color top, Color bottom) {
-    final mid = Color.lerp(top, bottom, 0.5)!;
-    return mid.computeLuminance() > 0.4;
+  /// Whether a ground of [colors] is light, so type on it goes dark: their
+  /// average is.
+  static bool isLight(List<Color> colors) =>
+      Backdrop(
+        top: colors.first,
+        bottom: colors.last,
+        colors: colors,
+      ).mid.computeLuminance() >
+      0.4;
+
+  /// The background as a backdrop, keeping [was]'s vignette; null when this
+  /// gives none.
+  Backdrop? backdrop([Backdrop? was]) {
+    final cs = ground;
+    if (cs == null) return null;
+    final light = isLight(cs);
+    final vignette = was?.vignette ?? 0.35;
+    return Backdrop(
+      top: cs.first,
+      bottom: cs.last,
+      colors: cs.length > 1 ? cs : null,
+      stops: cs.length > 1 ? groundStops : null,
+      angle: groundAngle,
+      glows: glow == null || was == null
+          ? const []
+          : [
+              for (final g in was.glows)
+                Glow(
+                  glow!.withValues(alpha: g.color.a),
+                  center: g.center,
+                  radius: g.radius,
+                  drift: g.drift,
+                  period: g.period,
+                  strength: g.strength,
+                ),
+            ],
+      vignette: light ? vignette.clamp(0, 0.15) : vignette,
+      light: light,
+    );
   }
 
   /// [look] in these colours, its end card too. The phone keeps the body the
@@ -131,49 +193,13 @@ class ReelColors {
 
   LookTokens _dress(LookTokens t, Brand brand, {bool ownInk = true}) {
     var ground = t.ground, ink = t.ink, plate = t.plate;
-    final top = this.top, bottom = this.bottom ?? this.top;
-    if (top != null && bottom != null) {
-      final light = isLight(top, bottom);
-      final was = t.ground;
-      final glows = [
-        for (final g in was.glows)
-          glow == null
-              ? g
-              : Glow(
-                  glow!.withValues(alpha: g.color.a),
-                  center: g.center,
-                  radius: g.radius,
-                  drift: g.drift,
-                  period: g.period,
-                  strength: g.strength,
-                ),
-      ];
-      final motion = was.motion;
-      ground = Backdrop(
-        top: top,
-        bottom: bottom,
-        glows: glows,
-        vignette: light ? was.vignette.clamp(0, 0.15) : was.vignette,
-        floor: was.floor == null ? null : Color.lerp(bottom, top, 0.15),
-        motion: motion == null
-            ? null
-            : GroundMotion(
-                pattern: motion.pattern,
-                colours: [glow ?? Color.lerp(top, bottom, 0.5)!, top, bottom],
-                speed: motion.speed,
-                seed: motion.seed,
-                bpm: motion.bpm,
-                light: light,
-                grain: motion.grain,
-                ink: motion.ink,
-              ),
-        light: light,
-        image: was.image,
-        imageDim: was.imageDim,
-      );
+    final mine = backdrop(t.ground);
+    if (mine != null) {
+      ground = mine;
       // Turned light or dark: the type and plate turned to read on it.
-      if ((was.light ?? true) != light) {
+      if ((t.ground.light ?? true) != mine.light) {
         const white = Color(0xFFFFFFFF), black = Color(0xFF000000);
+        final light = mine.light!;
         ink = light ? brand.ink : brand.paper;
         plate = light
             ? Color.lerp(brand.paper, white, 0.6)!.withValues(alpha: 0.94)

@@ -312,6 +312,23 @@ mark { background: rgba(255,107,0,.18); color: var(--text); border-bottom: 1px s
 .insp-body { flex: 1; overflow: auto; padding: 6px 16px 16px; }
 .field { padding: 12px 0; border-bottom: 1px solid var(--line); display: grid; gap: 8px; min-width: 0; }
 .crow2 { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gwrap { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: start; }
+.gthumb { width: 34px; height: 60px; border-radius: 7px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+.gthumb.unset, .gbar.unset { background: repeating-conic-gradient(#3a3a42 0% 25%, #26262b 0% 50%) 50% / 10px 10px; }
+.gbox { position: relative; padding-bottom: 22px; }
+.gbar { height: 30px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); cursor: copy; }
+.gstops { position: absolute; left: 0; right: 0; top: 24px; height: 22px; }
+.gstop { position: absolute; top: 0; width: 16px; height: 20px; margin-left: -8px; border-radius: 4px 4px 6px 6px; background: var(--c); box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px rgba(255,255,255,.5); cursor: ew-resize; touch-action: none; }
+.gstop::before { content: ''; position: absolute; left: 50%; top: -6px; transform: translateX(-50%); border: 4px solid transparent; border-bottom-color: rgba(255,255,255,.7); }
+.gstop.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+.gstop.on::before { border-bottom-color: var(--accent); }
+.gstop.gone { opacity: .35; transform: translateY(8px); }
+.gpresets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gpre { width: 34px; height: 24px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.gpre:hover { box-shadow: 0 0 0 2px var(--accent); }
+.garrow { width: 28px; height: 28px; border-radius: 7px; background: var(--panel2); color: var(--text2); font-size: 14px; border: 1px solid transparent; }
+.garrow:hover { color: var(--text); }
+.garrow.on { border-color: var(--accent); color: var(--text); }
 .cpick { width: 30px; height: 30px; border-radius: 8px; flex: none; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); position: relative; cursor: pointer; }
 .cpick.unset { background: repeating-conic-gradient(#3a3a42 0% 25%, #26262b 0% 50%) 50% / 10px 10px; }
 .cpick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
@@ -2013,8 +2030,9 @@ function drawInspector() {
 }
 function reelInspector(b) {
   reelInspectorBase(b);
-  b.insertAdjacentHTML('beforeend', backgroundField() + groundFields());
-  wireColours(b);
+  // A gradient of the reel's own is drawn as it is: the moving pattern is for the look's.
+  b.insertAdjacentHTML('beforeend', backgroundField() + (groundGet() ? '' : groundFields()));
+  wireBackground(b);
   wireGround();
 }
 function reelInspectorBase(b) {
@@ -2239,7 +2257,7 @@ function lookInspector(b, i) {
     <div class="field"><div class="lab">Borrow a move <span>whole reel</span></div>${sel1('bCam', CAMERAS.map(([k, n]) => [k, 'Camera: ' + n]), bo.camera || '', 'Camera')}${sel1('bRev', REVEALS.map(([k, n]) => [k, 'Words: ' + n]), bo.reveal || '', 'Reveal')}${sel1('bTy', TYPES.map(([k, n]) => [k, 'Type: ' + n]), bo.type || '', 'Type')}${sel1('bTr', TRANSITIONS.map(([k, n]) => [k, 'Transition: ' + n]), bo.transition || '', 'Transition')}</div>
     <div class="field"><div class="two"><button class="btn2" id="splitB">New look at the playhead</button><button class="btn2" id="wholeB">Whole reel</button></div>${tg.line != null ? '<button class="btn2 danger" id="rmLookB">Remove this change of look</button>' : ''}</div>`;
   b.insertAdjacentHTML('beforeend', backgroundField());
-  wireColours(b);
+  wireBackground(b);
   on('openLooksB', 'click', () => setTab('looks'));
   on('bCam', 'change', (e) => setBorrow('camera', e.target.value));
   on('bRev', 'change', (e) => setBorrow('reveal', e.target.value));
@@ -3845,7 +3863,6 @@ function wordsSet(s, key, v) {
   if (Object.keys(w).length) s.words = w; else delete s.words;
 }
 const COLOUR = {
-  ground: { get: () => ((S.spec || {}).colors || {}).ground, set: (s, v) => { const c = s.colors && typeof s.colors === 'object' ? s.colors : {}; if (v) c.ground = v; else delete c.ground; if (Object.keys(c).length) s.colors = c; else delete s.colors; } },
   text: { get: () => ((S.spec || {}).words || {}).color, set: (s, v) => wordsSet(s, 'color', v) },
   marker: { get: () => ((S.spec || {}).words || {}).marker, set: (s, v) => wordsSet(s, 'marker', v) },
   box: { get: () => ((S.spec || {}).words || {}).plate, set: (s, v) => wordsSet(s, 'plate', v) },
@@ -3882,8 +3899,128 @@ function wireColours(b) {
   $$('[data-cnone]', b).forEach((d) => d.addEventListener('click', () => edit((s) => COLOUR[d.dataset.cnone].set(s, false))));
   $$('[data-creset]', b).forEach((d) => d.addEventListener('click', () => edit((s) => COLOUR[d.dataset.creset].set(s, ''))));
 }
+/* ---------- The background: a gradient of as many colours as you like ---------- */
+// colors.ground as the editor edits it: colours, where each sits (0 to 1) and an angle.
+function groundGet() {
+  const g = ((S.spec || {}).colors || {}).ground;
+  const even = (n) => Array.from({ length: n }, (_, i) => (n < 2 ? 0 : i / (n - 1)));
+  if (!g) return null;
+  if (typeof g === 'string') return { colors: [g], stops: [0], angle: 180 };
+  if (Array.isArray(g)) return g.length ? { colors: [...g], stops: even(g.length), angle: 180 } : null;
+  const cs = Array.isArray(g.colors) ? g.colors : [];
+  if (!cs.length) return null;
+  return { colors: [...cs], stops: Array.isArray(g.stops) && g.stops.length === cs.length ? [...g.stops] : even(cs.length), angle: typeof g.angle === 'number' ? g.angle : 180 };
+}
+function groundSorted(g) { return g.colors.map((c, i) => [g.stops[i], c]).sort((x, y) => x[0] - y[0]); }
+function groundPut(s, g) {
+  const c = s.colors && typeof s.colors === 'object' ? s.colors : {};
+  if (!g || !g.colors.length) delete c.ground;
+  else if (g.colors.length === 1) c.ground = g.colors[0];
+  else { const o = groundSorted(g); c.ground = { colors: o.map((x) => x[1]), stops: o.map((x) => Math.round(clamp(x[0], 0, 1) * 1000) / 1000), angle: Math.round(g.angle) % 360 }; }
+  if (Object.keys(c).length) s.colors = c; else delete s.colors;
+}
+function gradientCss(g, angle) {
+  if (g.colors.length === 1) return g.colors[0];
+  return `linear-gradient(${angle}deg, ${groundSorted(g).map(([p, c]) => `${c} ${Math.round(p * 1000) / 10}%`).join(', ')})`;
+}
+function hexMix(a, b, t) {
+  const n = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [x, y] = [n(a), n(b)];
+  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+function colourAt(g, p) {
+  const o = groundSorted(g);
+  if (p <= o[0][0]) return o[0][1];
+  for (let i = 1; i < o.length; i++) if (p <= o[i][0]) return hexMix(o[i - 1][1], o[i][1], (p - o[i - 1][0]) / Math.max(1e-6, o[i][0] - o[i - 1][0]));
+  return o[o.length - 1][1];
+}
+// Gradients to start from, in the app's own colours.
+function groundPresets() {
+  const pal = (S.brand || {}).palette || {}, src = pal.source || {}, out = [];
+  for (const [side, mood] of [['light', 'match'], ['light', 'lifted'], ['light', 'bold'], ['dark', 'match'], ['dark', 'deep'], ['dark', 'bold']]) {
+    const m = (pal[side] || {})[mood];
+    if (m && m.base && m.baseDeep) out.push({ colors: [m.glow || m.base, m.base, m.baseDeep].map((c) => c.toUpperCase()), stops: [0, 0.45, 1], angle: 180 });
+  }
+  if (src.accent && src.ink) out.push({ colors: [src.accent.toUpperCase(), src.ink.toUpperCase()], stops: [0, 1], angle: 160 });
+  return out.length ? out : [{ colors: ['#F1F1F3', '#DDDDDF'], stops: [0, 1], angle: 180 }, { colors: ['#1E3A8A', '#0B1220'], stops: [0, 1], angle: 180 }];
+}
+var gStop = 0;
+const ARROWS = [[0, '↑'], [45, '↗'], [90, '→'], [135, '↘'], [180, '↓'], [225, '↙'], [270, '←'], [315, '↖']];
 function backgroundField() {
-  return `<div class="sec-t">Background</div>${colourField('ground', 'Colour')}<span class="note">One colour behind every look in the reel; the type turns to read on it. Left empty, it is the look's own.</span>`;
+  const g = groundGet();
+  if (g && gStop >= g.colors.length) gStop = 0;
+  const order = g ? groundSorted(g) : [];
+  const selHex = g ? String(g.colors[gStop]).toUpperCase() : '';
+  return `<div class="sec-t">Background</div>
+  <div class="field"><div class="lab">Gradient <span>${g ? `${g.colors.length} colour${g.colors.length > 1 ? 's' : ''} · ${Math.round(g.angle)}°` : "the look's"}</span></div>
+    <div class="gwrap"><div class="gthumb${g ? '' : ' unset'}" style="${g ? `background:${gradientCss(g, g.angle)}` : ''}"></div>
+      <div class="gbox"><div class="gbar${g ? '' : ' unset'}" id="gBar" style="${g ? `background:${gradientCss(g, 90)}` : ''}" title="Click to add a colour here"></div>
+        <div class="gstops" id="gStops">${g ? g.colors.map((c, i) => `<button class="gstop${i === gStop ? ' on' : ''}" data-gi="${i}" style="left:${g.stops[i] * 100}%;--c:${c}" aria-label="Colour ${i + 1}: ${esc(c)}, drag to move it"></button>`).join('') : ''}</div></div></div>
+    <span class="note">${g ? 'Click the bar to add a colour; drag one along to move it, or down off the bar to remove it.' : 'Start from one of these, or click the bar.'}</span>
+    <div class="gpresets">${groundPresets().map((pr, i) => `<button class="gpre" data-gp="${i}" style="background:${gradientCss(pr, pr.angle)}" title="Use this gradient" aria-label="Gradient ${i + 1}"></button>`).join('')}${g ? `<button class="chip-t" id="gLook" title="Back to the look's own background">Look's</button>` : ''}</div>
+  </div>
+  ${g ? `<div class="field"><div class="lab">This colour <span>${selHex} · at ${Math.round(g.stops[gStop] * 100)}%</span></div><div class="crow2">
+    <label class="cpick" style="--c:${selHex}" title="Pick a colour"><input type="color" id="gWell" value="${selHex.slice(0, 7)}" aria-label="This colour"></label>
+    ${brandSwatches().map((c) => `<button class="cdot${selHex === c ? ' on' : ''}" data-gc="${c}" style="background:${c}" title="${c}" aria-label="This colour: ${c}"></button>`).join('')}
+    ${g.colors.length > 1 ? '<button class="chip-t" id="gDel">Remove</button>' : ''}</div></div>
+  <div class="field"><div class="lab">Direction <span>${Math.round(g.angle)}°</span></div><div class="crow2">${ARROWS.map(([a, t]) => `<button class="garrow${Math.round(g.angle) === a ? ' on' : ''}" data-ga="${a}" aria-label="${a} degrees">${t}</button>`).join('')}</div></div>` : ''}
+  <span class="note">Behind every look in the reel, drawn as it is here; the words turn to read on it.</span>`;
+}
+// Edits the gradient live while it is dragged or picked, then saves once, as one undo.
+function wireBackground(b) {
+  let base = null;
+  const live = (g) => { if (base == null) base = JSON.stringify(S.spec); groundPut(S.spec, g); liveSpecChanged(); };
+  const done = (g) => {
+    const before = base != null ? base : JSON.stringify(S.spec); base = null;
+    groundPut(S.spec, g); S.undo.push(before); if (S.undo.length > 60) S.undo.shift();
+    scheduleSave(); drawInspector();
+  };
+  const put = (g) => { base = null; edit((s) => groundPut(s, g)); };
+  const bar = $('#gBar', b);
+  if (bar) bar.addEventListener('click', (e) => {
+    const r = bar.getBoundingClientRect(), p = clamp((e.clientX - r.left) / r.width, 0, 1);
+    let g = groundGet();
+    if (!g) { const pr = groundPresets()[0]; g = { colors: [...pr.colors], stops: [...pr.stops], angle: pr.angle }; gStop = 0; put(g); return; }
+    g.colors.push(colourAt(g, p)); g.stops.push(Math.round(p * 1000) / 1000); gStop = g.colors.length - 1;
+    // Its place after sorting, so the new colour stays the selected one.
+    const sorted = groundSorted(g); gStop = sorted.findIndex(([q, c]) => q === g.stops[g.stops.length - 1] && c === g.colors[g.colors.length - 1]);
+    put(g);
+  });
+  $$('.gstop', b).forEach((h) => h.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const i = +h.dataset.gi, g = groundGet(), r = bar.getBoundingClientRect(), y0 = e.clientY;
+    if (gStop !== i) { gStop = i; $$('.gstop', b).forEach((x) => x.classList.toggle('on', x === h)); }
+    let moved = false, gone = false;
+    h.setPointerCapture(e.pointerId);
+    const mv = (ev) => {
+      moved = true;
+      gone = g.colors.length > 1 && ev.clientY - y0 > 36;
+      h.classList.toggle('gone', gone);
+      g.stops[i] = Math.round(clamp((ev.clientX - r.left) / r.width, 0, 1) * 1000) / 1000;
+      h.style.left = g.stops[i] * 100 + '%';
+      bar.style.background = gradientCss(g, 90);
+      live(gone ? { colors: g.colors.filter((_, k) => k !== i), stops: g.stops.filter((_, k) => k !== i), angle: g.angle } : g);
+    };
+    const up = () => {
+      h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up);
+      if (!moved) { drawInspector(); return; }
+      if (gone) { g.colors.splice(i, 1); g.stops.splice(i, 1); gStop = 0; done(g); return; }
+      const c = g.colors[i], q = g.stops[i];
+      gStop = groundSorted(g).findIndex(([p2, c2]) => p2 === q && c2 === c);
+      done(g);
+    };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up);
+  }));
+  const well = $('#gWell', b);
+  if (well) {
+    well.addEventListener('input', () => { const g = groundGet(); g.colors[gStop] = well.value.toUpperCase(); live(g); well.parentElement.style.setProperty('--c', well.value); });
+    well.addEventListener('change', () => { const g = groundGet(); g.colors[gStop] = well.value.toUpperCase(); done(g); });
+  }
+  $$('[data-gc]', b).forEach((d) => d.addEventListener('click', () => { const g = groundGet(); g.colors[gStop] = d.dataset.gc; put(g); }));
+  on('gDel', 'click', () => { const g = groundGet(); g.colors.splice(gStop, 1); g.stops.splice(gStop, 1); gStop = 0; put(g); });
+  $$('[data-ga]', b).forEach((d) => d.addEventListener('click', () => { const g = groundGet(); g.angle = +d.dataset.ga; put(g); }));
+  $$('[data-gp]', b).forEach((d) => d.addEventListener('click', () => { const pr = groundPresets()[+d.dataset.gp]; gStop = 0; put({ colors: [...pr.colors], stops: [...pr.stops], angle: pr.angle }); }));
+  on('gLook', 'click', () => { gStop = 0; put(null); });
 }
 
 // The reel's moving ground, in the app's own colours: a pattern and a mood, no hexes.

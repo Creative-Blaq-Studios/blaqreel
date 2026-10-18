@@ -733,8 +733,10 @@ dart run blaq_reel studio [<reel>]     # http://localhost:4455
   computer) and it goes there at the playhead, for three seconds.
 - **Colour.** Click the spoken words on the frame for their **Colour**,
   **Highlight** and **Box behind the words** (or **None**); the Reel panel
-  and a look's panel hold the **Background**, one colour behind every look
-  the reel wears. Each is a colour well and the app's own swatches, and the
+  and a look's panel hold the **Background**: a gradient of as many colours
+  as you like behind every look the reel wears. Click its bar to add a
+  colour, drag one along to move it or down off the bar to remove it, pick
+  its direction, or start from a gradient in the app's own colours. Each is a colour well and the app's own swatches, and the
   preview follows the well as it moves. A text style from the library
   changes the words' face, case and size as well as how they come in.
   Paused, the intro's logo and words, the end card's logo, line and

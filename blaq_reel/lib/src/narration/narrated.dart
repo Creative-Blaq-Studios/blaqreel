@@ -2260,9 +2260,7 @@ class NarratedReel {
         ? spec['words']! as Map
         : const <String, Object?>{};
     final colors = ReelColors.of(spec['colors']);
-    final reelGround = colors?.top == null
-        ? null
-        : Backdrop(top: colors!.top!, bottom: colors.bottom ?? colors.top!);
+    final reelGround = colors?.backdrop();
     double? n(Object? v) => v is num ? v.toDouble() : null;
     final place = (own['places'] as Map?)?[format.name];
     final p = place is Map ? place : const <String, Object?>{};

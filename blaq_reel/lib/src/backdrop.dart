@@ -69,6 +69,18 @@ class Backdrop {
   /// 0 to 1, so screens and words stand clear of it.
   final double imageDim;
 
+  /// A gradient of more than two colours, or at an angle: its colours, at
+  /// [stops] (fractions along it, one each; null spaces them evenly), at
+  /// [angle]. Null draws [top] to [bottom].
+  final List<Color>? colors;
+
+  /// Where each of [colors] sits along the gradient, 0 to 1.
+  final List<double>? stops;
+
+  /// The gradient's direction in degrees, as CSS writes it: 180 runs top to
+  /// bottom, 90 left to right.
+  final double angle;
+
   /// Grounds this one hands over to later, in time order, each crossfading
   /// or wiping in: a narrated reel changing look. Their own [changes] and
   /// [image] are not drawn.
@@ -85,6 +97,9 @@ class Backdrop {
     this.light,
     this.image,
     this.imageDim = 0,
+    this.colors,
+    this.stops,
+    this.angle = 180,
     this.changes = const [],
   });
 
@@ -128,12 +143,27 @@ class Backdrop {
       light: first.light,
       image: first.image,
       imageDim: first.imageDim,
+      colors: first.colors,
+      stops: first.stops,
+      angle: first.angle,
       changes: changes,
     );
   }
 
-  /// Its colour on average: the middle of its gradient.
-  Color get mid => Color.lerp(top, bottom, 0.5)!;
+  /// Its colour on average: the middle of its gradient, or of all its
+  /// [colors].
+  Color get mid {
+    final cs = colors;
+    if (cs == null || cs.length < 2) return Color.lerp(top, bottom, 0.5)!;
+    double avg(double Function(Color) f) =>
+        cs.map(f).reduce((a, b) => a + b) / cs.length;
+    return Color.from(
+      alpha: 1,
+      red: avg((c) => c.r),
+      green: avg((c) => c.g),
+      blue: avg((c) => c.b),
+    );
+  }
 
   /// Whether [a] and [b] differ in lightness so much that a crossfade
   /// between them would pass through grey: their middles stand 3:1 apart.
@@ -293,13 +323,20 @@ class BackdropPainter extends CustomPainter {
 
   void _paint(Canvas canvas, Size size, Backdrop backdrop) {
     final rect = Offset.zero & size;
+    final cs = backdrop.colors;
+    // Its direction, as CSS turns it: 0° up, 90° right, 180° down.
+    final a = backdrop.angle * math.pi / 180;
+    final dir = Alignment(math.sin(a), -math.cos(a));
     canvas.drawRect(
       rect,
       Paint()
         ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [backdrop.top, backdrop.bottom],
+          begin: cs == null ? Alignment.topCenter : -dir,
+          end: cs == null ? Alignment.bottomCenter : dir,
+          colors: cs == null || cs.length < 2
+              ? [backdrop.top, backdrop.bottom]
+              : cs,
+          stops: cs != null && cs.length >= 2 ? backdrop.stops : null,
         ).createShader(rect),
     );
 
