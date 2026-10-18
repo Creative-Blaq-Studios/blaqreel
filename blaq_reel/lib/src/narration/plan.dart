@@ -131,17 +131,58 @@ double _r(double x) => (x * 1000).roundToDouble() / 1000;
 /// words, else an estimate (paced for reading when the spec's `timing` is
 /// `read`). `stale` is true when [timing] was given but no longer fits: the
 /// words changed since it was voiced.
+///
+/// [cps] is the reading speed for a reel with no voice, when the plan has
+/// fitted it to the reel's `length` ([fittedReadingCps]); else its pace's.
 ({Timing timing, bool stale}) usableTiming(
   NarrationScript script,
-  Timing? timing,
-) {
-  if (timing != null && timing.words.isNotEmpty && timing.fits(script)) {
+  Timing? timing, {
+  double? cps,
+}) {
+  // A take that fits is used as it is; a reading estimate handed in gives
+  // way to the fitted speed.
+  final estimated = timing?.source == 'read' || timing?.source == 'estimate';
+  if (timing != null &&
+      timing.words.isNotEmpty &&
+      timing.fits(script) &&
+      !(cps != null && estimated)) {
     return (timing: timing, stale: false);
   }
   final fallback = script.timing == 'read'
-      ? readingTiming(script)
+      ? readingTiming(script, cps: cps)
       : estimateTiming(script);
   return (timing: fallback, stale: timing != null);
+}
+
+/// The reading speed (characters a second) that makes a reel with no voice
+/// run its spec's `length` in seconds, intro and end card included; null
+/// when it has no `length`, is voiced, or has a take that fits. Its pace
+/// sets the speed otherwise. Worked out from the plan at its own pace and
+/// corrected once, within 6 to 40 characters a second (a fifth to nearly
+/// three times the default), so a length too short or too long for the
+/// words gets as close as reading allows.
+double? fittedReadingCps(
+  Map<String, Object?> spec,
+  NarrationScript script,
+  Timing? timing, {
+  String format = 'vertical',
+}) {
+  final target = spec['length'];
+  if (target is! num || target <= 0 || script.timing != 'read') return null;
+  // A real take that fits sets the times; a reading estimate does not.
+  final taken =
+      timing != null && timing.source != 'read' && timing.source != 'estimate';
+  if (taken && timing.words.isNotEmpty && timing.fits(script)) return null;
+  double wordTime(Timing t) => t.words.fold(0.0, (sum, w) => sum + (w.e - w.s));
+  var cps = (script.pace / 10).clamp(6.0, 40.0);
+  for (var pass = 0; pass < 2; pass++) {
+    final plan = _plan(spec, timing, format: format, cps: cps);
+    final length = (plan['length']! as num).toDouble();
+    final words = wordTime(readingTiming(script, cps: cps));
+    final want = words + (target.toDouble() - length);
+    cps = (cps * words / math.max(words * 0.2, want)).clamp(6.0, 40.0);
+  }
+  return cps;
 }
 
 /// How long [spec]'s intro (`open`) runs before the voice starts, in
@@ -169,8 +210,54 @@ double introLength(Map<String, Object?> spec) {
       ? o['length']! as num
       : lines == 0
       ? 2.6
-      : lines * 1.4 + (logo ? 2.0 : 0.2);
+      : lines * 1.4 + (logo ? _logoFor(o) : 0.2);
   return s.toDouble().clamp(1.2, 12);
+}
+
+/// How long the intro's logo holds after its lines (`open.logoFor`), 2 s
+/// unless given.
+double _logoFor(Object? o) => o is Map && o['logoFor'] is num
+    ? (o['logoFor']! as num).toDouble().clamp(0.6, 8.0)
+    : 2.0;
+
+/// The intro's pieces and when each is on screen, by the rule its Glass
+/// Layers opening draws them by: its scene runs the intro plus the 0.8 s it
+/// overlaps the first screen; the logo holds its `logoFor` at the end; the
+/// lines share the time before it, each arriving 0.12 s into its share and
+/// leaving 0.33 s before the next. `[{kind: "line", i, text, s, e}, {kind:
+/// "logo", s, e}]`; empty with no intro or a hero opening.
+List<Map<String, Object?>> introParts(Map<String, Object?> spec) {
+  final o = spec['open'];
+  final intro = introLength(spec);
+  if (intro <= 0 || o is! Map || o['hero'] != null) return const [];
+  final key = o.containsKey('logo') ? o['logo'] : 'mark';
+  final logo = !(key == null || key == false || key == 'none');
+  final lines = [
+    for (final l
+        in o['lines'] is List ? o['lines']! as List : const <Object?>[])
+      if ('$l'.trim().isNotEmpty) '$l',
+  ];
+  final n = lines.length, length = intro + 0.8;
+  final hold = _logoFor(o).clamp(0.6, math.max(0.6, length - 0.4 * n));
+  final logoAt = !logo || n == 0 ? 0.0 : length - hold;
+  final each = n == 0 ? 0.0 : (logo ? logoAt : length) / n;
+  return [
+    for (var i = 0; i < n; i++)
+      {
+        'kind': 'line',
+        'i': i,
+        'text': lines[i],
+        's': _r(each * i + 0.12),
+        'e': _r(
+          i < n - 1
+              ? each * (i + 1) - 0.33
+              : logo
+              ? logoAt - 0.45
+              : length - 0.5,
+        ),
+      },
+    if (logo) {'kind': 'logo', 's': _r(logoAt), 'e': _r(intro)},
+  ];
 }
 
 /// When each word of [text] appears, typed while [spoken] is said: a word
@@ -407,7 +494,38 @@ Map<String, Object?> narrationPlan(
   final script =
       NarrationScript.fromSpec(spec) ??
       (throw const FormatException('Not a narrated spec: it has no lines'));
-  final used = usableTiming(script, timing);
+  // A reel with no voice and a `length` reads at the speed that fits it.
+  final cps = fittedReadingCps(spec, script, timing, format: format);
+  final plan = _plan(
+    spec,
+    timing,
+    format: format,
+    name: name,
+    labels: labels,
+    cps: cps,
+  );
+  if (cps != null) {
+    plan['fit'] = {
+      'length': spec['length'],
+      'cps': _r(cps),
+      'pace': (cps * 10).round(),
+    };
+  }
+  return plan;
+}
+
+Map<String, Object?> _plan(
+  Map<String, Object?> spec,
+  Timing? timing, {
+  String format = 'vertical',
+  String? name,
+  Map<String, String> labels = const {},
+  double? cps,
+}) {
+  final script =
+      NarrationScript.fromSpec(spec) ??
+      (throw const FormatException('Not a narrated spec: it has no lines'));
+  final used = usableTiming(script, timing, cps: cps);
   final t = used.timing;
   final o = introLength(spec);
   final lines = script.lines;
@@ -485,6 +603,7 @@ Map<String, Object?> narrationPlan(
               if (x.box != null) 'box': x.box,
               if (x.part != null) 'part': {...x.part!}..remove('press'),
               if (x.press) 'press': true,
+              if (x.kind == ActionKind.lift) ...x.options,
               if (x.kind == ActionKind.focus)
                 'style':
                     x.options['style'] ??
@@ -929,6 +1048,11 @@ Map<String, Object?> narrationPlan(
     final kind = a['kind'];
     if (kind != 'focus' && kind != 'lift' && kind != 'orbit') continue;
     final l = a['line']! as int;
+    // A lift may wait after its word (its own `delay`).
+    final wait = kind == 'lift' && a['delay'] is num
+        ? (a['delay']! as num).toDouble().clamp(0.0, 10.0)
+        : 0.0;
+    if (wait > 0) a['t'] = _r(tOf(a) + wait);
     final at = tOf(a);
     double e;
     if (kind == 'orbit') {
@@ -949,7 +1073,9 @@ Map<String, Object?> narrationPlan(
           ? tOf(next)
           : spans[l].e + focusHold;
     } else {
-      e = spans[l].e + liftHold;
+      // Up for its own `hold` when it has one, else to its line's end.
+      final hold = a['hold'];
+      e = hold is num ? at + hold.toDouble() : spans[l].e + liftHold;
     }
     a['e'] = _r(math.max(at + 0.2, math.min(e, nextCut(at))));
   }
@@ -1064,6 +1190,7 @@ Map<String, Object?> narrationPlan(
         : _move(mix.reel, 'hand'),
     'length': _r(length),
     'intro': _r(o),
+    'introParts': introParts(spec),
     'timing': {
       'source': t.source,
       'audio': t.audio,

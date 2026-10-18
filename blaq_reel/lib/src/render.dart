@@ -15,6 +15,7 @@ import 'ground.dart';
 import 'narration/model.dart';
 import 'narration/outputs.dart';
 import 'reel.dart';
+import 'mark.dart';
 import 'media.dart';
 import 'scene.dart';
 import 'stage.dart';
@@ -35,8 +36,9 @@ class ReelRenderer {
   /// The test's tester.
   final WidgetTester tester;
 
-  /// The reel.
-  final Reel reel;
+  /// The reel: the one it was made with, or the last [swap]ped in.
+  Reel get reel => _reel;
+  Reel _reel;
 
   /// How the app's screens are drawn.
   final ReelHost host;
@@ -69,14 +71,15 @@ class ReelRenderer {
   /// A renderer.
   ReelRenderer(
     this.tester,
-    this.reel, {
+    Reel reel, {
     required this.host,
     int? fps,
     this.ffmpeg = 'ffmpeg',
     this.sfxDir = 'app_reels/sound',
     this.loudness,
     this.defaultLoudness = standardLoudness,
-  }) : fps = fps ?? reel.fps;
+  }) : _reel = reel,
+       fps = fps ?? reel.fps;
 
   /// The clock frames are drawn on.
   ReelClock get clock => ReelClock(fps);
@@ -96,6 +99,48 @@ class ReelRenderer {
   Future<void> close() async {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(minutes: 1));
+  }
+
+  /// The stage, [shown] or not. Keyed by the reel, so a reel swapped in
+  /// builds its own.
+  Widget _stageOf(double shown) => RepaintBoundary(
+    key: _boundary,
+    child: Opacity(
+      opacity: shown,
+      child: ReelStage(
+        key: ObjectKey(_reel),
+        reel: _reel,
+        host: host,
+        time: _time,
+      ),
+    ),
+  );
+
+  /// Draws [next] in place of the reel, in the same format, without
+  /// mounting afresh: the host stays ready (its fonts, its caches), so only
+  /// the reel's own widgets are built. The studio's live frames swap in each
+  /// edit of the spec this way.
+  Future<void> swap(Reel next) async {
+    _reel = next;
+    _last = const Duration(microseconds: -1);
+    _heard.clear();
+    debugDisableShadows = false;
+    try {
+      await tester.pumpWidget(_stageOf(1));
+      _stage.prime();
+      for (var i = 0; i < 30 && !_stage.ready; i++) {
+        await tester.pump();
+      }
+      if (!_stage.ready) {
+        throw StateError(
+          'These lifts matched nothing in their screens: '
+          '${_stage.missing.join(', ')}',
+        );
+      }
+      await host.settle?.call(tester);
+    } finally {
+      debugDisableShadows = true;
+    }
   }
 
   /// Sizes the test view to the format, loads the faces BlaqReel bundles
@@ -118,16 +163,9 @@ class ReelRenderer {
       // screen that waits out of sight (one the camera flies to) would
       // otherwise be painted first in the test's plain font, whose wide
       // glyphs overflow a row that fits in the app's own.
-      Widget stage(double shown) => RepaintBoundary(
-        key: _boundary,
-        child: Opacity(
-          opacity: shown,
-          child: ReelStage(reel: reel, host: host, time: _time),
-        ),
-      );
-      await tester.pumpWidget(stage(0));
+      await tester.pumpWidget(_stageOf(0));
       await host.ready?.call(tester);
-      await tester.pumpWidget(stage(1));
+      await tester.pumpWidget(_stageOf(1));
       _stage.prime();
 
       for (var i = 0; i < 30 && !_stage.ready; i++) {
@@ -202,17 +240,40 @@ class ReelRenderer {
   }
 
   /// Saves the frame at [t] in the video (at the reel's pace) as a PNG at
-  /// [path].
-  Future<void> still(Duration t, String path) async {
+  /// [path], at [scale] of the format's size: the studio asks for half, to
+  /// show the frame at the playhead quickly.
+  ///
+  /// With [marks], where each marked piece of the frame landed (the logos,
+  /// the lines: see [ReelMark]) is written beside it, `<name>.marks.json`.
+  Future<void> still(
+    Duration t,
+    String path, {
+    double scale = 1,
+    bool marks = false,
+  }) async {
     _stage.renderScale = 1;
     await seek(reel.atVideo(t));
-    await save(path);
+    // A still jumps straight to its moment: a part lifted there is copied
+    // on that one frame, and the copy's own entrances (rows easing in) start
+    // there. In the video they have played since the lift began; here the
+    // app's clock runs on a second (the reel's own does not move) so they
+    // have too.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await save(path, scale: scale);
+    if (marks) {
+      final found = marksIn(_boundary.currentContext!);
+      File(
+        path.replaceFirst(RegExp(r'\.png$'), '.marks.json'),
+      ).writeAsStringSync(jsonEncode({'marks': found}));
+    }
   }
 
-  /// Saves the frame as it was last drawn, at the format's size, as a PNG at
-  /// [path].
-  Future<void> save(String path) async {
-    final image = await capture();
+  /// Saves the frame as it was last drawn, at [scale] of the format's size,
+  /// as a PNG at [path].
+  Future<void> save(String path, {double scale = 1}) async {
+    final image = await capture(scale: scale);
     await tester.runAsync(() async {
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
@@ -253,16 +314,37 @@ class ReelRenderer {
   /// for the quickest look, but soft.
   ///
   /// With [scene], only that scene (by name), without sound: a look at the
-  /// opening or the end on its own. With [captions], the reel's captions are
-  /// written beside it, as for [video] (for a quick final, not a preview).
+  /// opening or the end on its own. With [from] or [to] (in the video, at
+  /// its pace), only that stretch, without sound: the studio's look at the
+  /// line being edited. With [captions], the reel's captions are written
+  /// beside it, as for [video] (for a quick final, not a preview).
   Future<void> preview(
     String path, {
     String? scene,
+    Duration? from,
+    Duration? to,
     bool half = false,
     bool captions = false,
   }) {
     final scale = half ? 0.5 : 1.0;
     final crf = half ? 24 : 22;
+    if (from != null || to != null) {
+      final end = reel.playedLength;
+      final a = from == null || from < Duration.zero ? Duration.zero : from;
+      final b = to == null || to > end ? end : to;
+      if (b <= a) throw ArgumentError.value(to, 'to', 'not after $a');
+      return _encode(
+        path,
+        scale: scale,
+        crf: crf,
+        preset: 'veryfast',
+        audio: false,
+        from: a,
+        to: b,
+        // A working look: soft is fine, quick matters.
+        blurred: !half,
+      );
+    }
     if (scene == null) {
       return _encode(
         path,

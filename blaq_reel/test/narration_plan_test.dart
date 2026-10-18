@@ -234,6 +234,86 @@ void main() {
       expect(_list(plan, 'looks').first['part'], 'Intro');
     });
 
+    test(
+      'a reel with no voice and a length reads at the speed that fits it',
+      () {
+        // Given the example read with no voice, at its own pace and fitted to
+        // 40 s and to 26 s
+        Map<String, Object?> read([num? length]) => {
+          ..._spec(),
+          'timing': 'read',
+          'length': ?length,
+        };
+        final own = narrationPlan(read(), null);
+        final long = narrationPlan(read(40), null);
+        final short = narrationPlan(read(26), null);
+        // Then each runs its length, and says the speed it read at
+        expect(own['fit'], isNull);
+        expect(_n(long['length']), closeTo(40, 0.3));
+        expect(_n(short['length']), closeTo(26, 0.3));
+        final slow = (long['fit']! as Map)['cps']! as num;
+        final fast = (short['fit']! as Map)['cps']! as num;
+        expect(slow, lessThan(fast));
+      },
+    );
+
+    test('a lift waits, rises and stays up for its own times', () {
+      // Given the example's first lift with its own delay and hold
+      final spec = _spec();
+      final lines = (spec['lines']! as List).cast<Map<String, Object?>>();
+      final before = _list(narrationPlan(spec, null), 'actions');
+      final lift = before.firstWhere((a) => a['kind'] == 'lift');
+      final line = lines[lift['line']! as int];
+      final d = (line['do']! as Map).cast<String, Object?>();
+      final target = d[lift['anchor']]! as Map;
+      d[lift['anchor']! as String] = {
+        ...target.cast<String, Object?>(),
+        'lift': {
+          ...((target['lift'] is Map ? target['lift'] : {'box': target['lift']})
+                  as Map)
+              .cast<String, Object?>(),
+          'delay': 0.5,
+          'hold': 1.2,
+          'rise': 0.8,
+        },
+      };
+      // When it is planned
+      final after = _list(
+        narrationPlan(spec, null),
+        'actions',
+      ).firstWhere((a) => a['kind'] == 'lift');
+      // Then it starts half a second after its word and is up 1.2 s
+      expect(_n(after['t']), closeTo(_n(lift['t']) + 0.5, 1e-3));
+      expect(_n(after['e']) - _n(after['t']), closeTo(1.2, 1e-3));
+      expect(after['rise'], 0.8);
+    });
+
+    test('lists the intro\'s lines and logo with when each is on screen', () {
+      // Given an intro of two lines and the mark, its logo held 3 s
+      final spec = {
+        ..._spec(),
+        'open': {
+          'logo': 'mark',
+          'lines': ['Who paid?', 'Not again.'],
+          'logoFor': 3,
+        },
+      };
+      // When it is planned
+      final plan = narrationPlan(spec, null);
+      final intro = _n(plan['intro']);
+      final parts = _list(plan, 'introParts');
+      // Then its length makes room for the longer hold
+      expect(intro, closeTo(2 * 1.4 + 3, 1e-9));
+      // And the lines share the time before the logo, which holds 3 s
+      expect(parts.map((p) => p['kind']), ['line', 'line', 'logo']);
+      final logoAt = intro + 0.8 - 3;
+      expect(_n(parts.last['s']), closeTo(logoAt, 1e-3));
+      expect(_n(parts[0]['s']), closeTo(0.12, 1e-3));
+      expect(_n(parts[1]['s']), closeTo(logoAt / 2 + 0.12, 1e-3));
+      expect(_n(parts[1]['e']), closeTo(logoAt - 0.45, 1e-3));
+      expect(parts.first['text'], 'Who paid?');
+    });
+
     test('a line on a screen nothing brings cuts to it as it starts', () {
       final plan = narrationPlan({
         'lines': [

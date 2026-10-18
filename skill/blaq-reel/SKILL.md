@@ -1,6 +1,6 @@
 ---
 name: blaq-reel
-description: Use when someone wants a promo video, reel, Short, launch film, ad, narrated walkthrough, tutorial or explainer made from a Flutter app's real screens (social, YouTube, website — not App Store previews). Sets BlaqReel up in the app if needed, then guides the person step by step. For a promo — the brief, the screens and parts, the ground, the intro and end card, length and sound. For a narrated reel — how it will be voiced (a generated voice, their own recording, or silent), the script with actions on its words, the look, voicing and aligning, captions, chapters, a poster and a loop. Writes the reel as a spec the BlaqReel studio can open, checks it with stills, and renders MP4s in every format. Also for editing an existing reel, translating one, cleaning up renders, or answering how BlaqReel works.
+description: Use when someone wants a promo video, reel, Short, launch film, ad, narrated walkthrough, tutorial or explainer made from a Flutter app's real screens (social, YouTube, website — not App Store previews). Sets BlaqReel up in the app (init, the host's theme, fonts and no-backend baseline, the kit's logos, address and palette), proves it draws, stages the screens the brief names and starts the reel from them (a line per feature, in the brief's format and length), then opens the BlaqReel studio on that reel, where the person refines and renders it. With no features named, the studio opens empty for the person to find and stage the screens. Builds the reel from the terminal only when the person asks for that. Also for editing an existing reel, translating one, cleaning up renders, or answering how BlaqReel works.
 ---
 
 # BlaqReel: videos from a Flutter app's real screens
@@ -19,27 +19,32 @@ transitions, what is banned. Read it before writing any move.
 
 ## How you work
 
-- **The person decides; you do the work.** Ask about what only they can
-  know (what the video is for, what it should say, how it should sound and
-  feel). Infer the rest from the app and say what you assumed.
-- **One decision at a time.** End each step with a clear question and stop.
-  Don't stack decisions, and don't choose for them unless they say "you
-  pick". Say which step you are on ("Step N3 of 7: the look").
-- **Look before you show.** Render stills and look at them yourself before
-  asking the person to look. Fix what reads badly first.
-- **Iterate fast: check, draft, final once.** `dart run blaq_reel check
-  <reel> -f wide` first (stills at every action, and the faults the engine
-  finds itself, in seconds), then `render <reel> --draft` to see it move,
-  and the final render only once both are clean. Never re-render a whole
-  video to find out whether a tap landed.
-- **Write the reel as a spec,** `app_reels/specs/<name>.json`, the file the
-  studio opens, so the person can fine-tune it later by hand
-  (`dart run blaq_reel studio`). Write Dart (`app_reels/cuts/`) only for
-  what specs can't do yet, and say so.
+- **You set up; the studio is where the reel is made.** Do what the studio
+  cannot (Step 0), stage what the brief asked for and start the reel from
+  it (Step 1), then open the studio on that reel and hand over (Step 2).
+  Refining the parts, the ground, the words, previews and the render all
+  happen in the studio, where the person sees them.
+- **Start from what they asked for.** When the brief names features or
+  screens ("sharing a wallet, adding by voice, scanning a receipt"), the
+  studio opens with a screen staged for each and a starter reel with a line
+  per feature, in their order. Never hand over an empty kit to someone who
+  has already said what to show.
+- **Don't open pages for the person to choose from.** No `map`, `looks`,
+  `storyboard` or `stills` pages unless they ask: the studio has all of it.
+- **Don't add screens they didn't ask for.** Stage only what the brief
+  names. When it names nothing, hand over an empty kit: the studio's **Add
+  from the app** takes the inventory of the app's screens and components,
+  and the person picks.
+- **Demo data belongs to its screen.** The host carries only what every
+  screen needs (theme, fonts, no backend). What one screen needs to look
+  its best (an override, a fixture id) is staged with that screen.
 - **Never touch `lib/`.** Everything goes in `app_reels/`.
 - **Only true claims.** Words on screen and in the voice come from what the
   app really does: `app_reels/copy.md`, its store listing, its screens. No
   invented numbers, testimonials or awards.
+- **Build it from the terminal only when asked** ("you make it", "do it all
+  for me"): then follow **Making a promo** or **Making a narrated reel**
+  below, one decision at a time.
 
 Commands run from the app's folder as `dart run blaq_reel <command>`.
 
@@ -61,32 +66,129 @@ Commands run from the app's folder as `dart run blaq_reel <command>`.
 - **ElevenLabs' free plan is not for commercial use.** Say so if they pick
   it.
 
-## Step 0: is BlaqReel set up?
+## Step 0: set BlaqReel up
 
-Check, in order, and fix what's missing (see `reference.md` → Setting up):
+Check, in order, and fix what's missing (see `reference.md` → Setting up).
+Ask nothing here that the app can answer.
 
 1. `pubspec.yaml` has `blaq_reel` under `dev_dependencies` (from git or a
    local path), and `flutter pub get` has run.
-2. `app_reels/` exists (`dart run blaq_reel init`), and
-   `dart run blaq_reel doctor` passes (FFmpeg with libx264, Flutter).
-3. `app_reels/host.dart` wraps a screen the way the app draws it: theme,
-   **fonts** (or every letter draws as a box), providers, demo data, no
-   network. Model it on the app's widget tests or store-screenshot set-up.
-4. `app_reels/kit.dart` lists the screens a reel can use (`ReelKit`), with
-   the app's logos and web address, and `render_test.dart` passes it to
-   `blaqReelMain(kit: kit, ...)`. `init` does not write this file: write it.
-   Give it `palette:` from the app's real theme tokens
-   (`ReelPalette.fromTokens(page:, card:, ink:, inkSoft:, accent:,
-   onAccent:)`, or `ReelPalette.fromTheme(theme)`): every ground's colours
-   come from it, so the reel looks like the app.
-5. `app_reels/copy.md` says what the app does, in its own words.
+2. `dart run blaq_reel init` has written `app_reels/` (it keeps existing
+   files), and `dart run blaq_reel doctor` passes (FFmpeg with libx264,
+   Flutter).
+3. `app_reels/host.dart` draws any screen the way the app does: its theme,
+   its **fonts** (or every letter draws as a box), and **no backend**: the
+   providers that would reach a server, a database or a platform plugin
+   replaced, as the app's widget tests do (reuse their overrides and fakes).
+   Nothing screen-specific: that comes with staging.
+4. `app_reels/kit.dart` (`init` writes it with no screens): fill in the
+   app's `logos` (its real mark and wordmark widgets, animated from the
+   clock), `url` (the app's website), and `palette:` from the app's real
+   theme tokens (`ReelPalette.fromTokens(page:, card:, ink:, inkSoft:,
+   accent:, onAccent:)`, or `ReelPalette.fromTheme(theme)`). Leave `screens`
+   empty.
+5. `app_reels/reel.yaml`'s `brand` has the app's real colours and font
+   families (`init` only guesses them), and `app_reels/copy.md` says what
+   the app does, in its own words.
+6. **Prove it draws.** Stage the app's main screen for a moment (in
+   `screens` and a one-beat `specs/_setup.json`), run `dart run blaq_reel
+   stills _setup --at 2`, and look: real fonts, the app's theme, data on
+   the screen, no error in `app_reels/out/last.log`. Then delete the
+   `_setup` spec, and the screen too unless the brief asks for it.
 
-Prove it works with one still of one screen before going on. For a voiced
-narrated reel, `doctor`'s "Narration (optional)" section must also show
-whisper.cpp, its models and (for Kokoro) the Kokoro voice: if not, run
-`dart run blaq_reel voice setup` and ask before `brew install whisper-cpp`.
+For a voiced narrated reel, `doctor`'s "Narration (optional)" section must
+also show whisper.cpp, its models and (for Kokoro) the Kokoro voice: if
+not, run `dart run blaq_reel voice setup` and ask before `brew install
+whisper-cpp`.
 
-## Step 1: what kind of video
+## Step 1: stage what the brief names, and start the reel
+
+Skip this step only when the brief names no feature or screen.
+
+1. **A screen for each feature.** Find it with `dart run blaq_reel
+   inventory --find "<the feature>"`, or take it from the app's own
+   store-screenshot or golden-test set-up when it has one: those already
+   stage each screen at its best, and reusing them keeps the reel and the
+   store listing showing the same thing. Choose the screen where the
+   feature's result shows (the invite code, a sentence already heard, a slip
+   already read, a question already answered), not an empty form. Where
+   that set-up's data suits the whole reel (a demo household), the host may
+   use it; anything one screen alone needs stays with that screen.
+2. **Stage them** in `kit.dart`, each with the demo state it needs (a
+   nested `ProviderScope` with its overrides, a fixture id), under a label
+   the person recognises ("Invite someone · code").
+3. **Write the starter reel for the studio's editor,**
+   `app_reels/specs/<name>.json`, as a script (`lines`): the editor at `/`
+   opens only reels with lines, and it is the studio people use. Never write
+   a starter as `beats`: the studio does not open them.
+   - **One line per feature, in their order,** each on its screen, with a
+     `chapter`, and a `lift` or `focus` on the part that shows the feature,
+     anchored on the words that name it. The last line is on `end` with
+     `"go": "end"`; the end card has the logo, a closing line and the
+     website.
+   - **A promo** (an ad, a launch, a feed post): `"timing": "read"` (no
+     voice: the words carry it), music (`"sound": "all"`, `"beats": true`),
+     an intro (`"open": {"logo": "mark", "lines": [...]}`), and a look that
+     fits the format: `glass` in every format, `kinetic` in wide and square.
+     Lines short and punchy, from `copy.md`. Adjust the lines' `hold` until
+     `dart run blaq_reel list` shows the length the brief asked for.
+   - **A walkthrough or explainer:** the voice they choose (Step N1), and
+     the script drafted on these screens (Step N2).
+   - Targets come from the map: run `dart run blaq_reel map <reel>` without
+     `--open` and read `app_reels/out/map/<reel>/map.json`, where each part
+     has the `name` and `text` a part target copies.
+4. **Look at it yourself.** `dart run blaq_reel check <reel> -f <format>`
+   renders a still at every action and names the faults it finds; look at
+   its stills and fix what reads badly: a part that matched nothing, words
+   over a busy screen, a card cut off.
+
+## Step 2: open the studio and hand over
+
+Start `dart run blaq_reel studio <reel>` in the background: it opens the
+editor at `/` on that reel. Give the person its address. Then tell them, in
+a few lines:
+
+- What is staged, and the starter reel line by line (the words, the
+  screen and the part that lifts), with the format, length, look and sound
+  you took from the brief.
+- Where to change it, all in the editor: on the timeline (drag a line's
+  edge for its pacing, double-click it for its words, drag a move to
+  another word, right-click for looks, cameras, transitions, text styles
+  and moves), **Parts** (P) to see every part of the screen and give one
+  a move, the preview in **Real** (the real frame at the playhead; R
+  renders the line moving), the intro and end card, the music; the
+  **Screens** panel for anything else in the app (tick it, **Stage with
+  Claude**, or **Ask Claude to find it**).
+- With no brief to start from (Step 1 skipped): `/` → **New reel**, the
+  **Screens** panel to stage what to show, and **Draft the script** with
+  the brief.
+- What is a placeholder (the synthesized music pad, a `say` draft voice)
+  and any licence duty (below).
+
+Then stop. Stay available: when they ask, fix a screen that draws badly,
+change the host or the kit, or take over any step from the terminal.
+
+## When the person asks you to build it
+
+Then you make the choices with them, from the terminal:
+
+- **One decision at a time.** End each step with a clear question and stop.
+  Don't stack decisions, and don't choose for them unless they say "you
+  pick". Say which step you are on ("Step N3 of 7: the look").
+- **Look before you show.** Render stills and look at them yourself before
+  asking the person to look. Fix what reads badly first.
+- **Iterate fast: check, draft, final once.** `dart run blaq_reel check
+  <reel> -f wide` first (stills at every action, and the faults the engine
+  finds itself, in seconds), then `render <reel> --draft` to see it move,
+  and the final render only once both are clean.
+- **Write the reel as a spec,** `app_reels/specs/<name>.json`, so the
+  person can open it in the studio later. Write Dart (`app_reels/cuts/`)
+  only for what specs can't do yet, and say so.
+- Screens come from the brief (Step 1), or from the inventory (`dart run
+  blaq_reel inventory`) when it named none: agree which to show, then
+  stage them in `kit.dart`, each with its own demo data.
+
+### What kind of video
 
 Ask what the video is for, then recommend one kind:
 

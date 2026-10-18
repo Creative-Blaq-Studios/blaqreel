@@ -288,6 +288,7 @@ its own for it.
 | `voice` | `provider` (`kokoro` default, `openai`, `azure`, `elevenlabs`, `say` drafts only, `file`), `voice`, `model` (OpenAI: `gpt-4o-mini-tts`, `tts-1-hd`, `tts-1`), `speed`, `pace` (words a minute, 150), `tone`, `names` (names and brands the listener must spell right), `audio` |
 | `arc` | `walkthrough`, `tutorial`, `explainer`, `feature`, `launch` |
 | `look`, `borrow`, `formats`, `chapters` | the [look](#looks) and how it mixes |
+| `words` | the spoken line moved and sized from where the look puts it: `{"scale": 1.2, "weight": 800, "color": "#17181A", "places": {"vertical": {"dx": 0, "dy": -6, "width": 85}}}` |
 | `reveal` | how every line's words arrive: `spoken`, `type`, `mask`, `swap` |
 | `hand` | `"cursor"` for a desktop pointer instead of the fingertip |
 | `focusStyle` | `ring`, `brackets`, `spot` |
@@ -301,7 +302,7 @@ its own for it.
 | `language`, `hooks` | the reel's own language; [alternative openings](#languages-and-hooks) |
 | `format`, `ground`, `sound`, `media`, `fps`, `motionBlur` | as for a promo |
 
-`length` and `pace` are not read: the voice sets the length.
+The voice sets the length. With no voice (`"timing": "read"`), `length` fits the reel, intro and end card included, to that many seconds: the reading pace follows (the plan's `fit` says at what pace); without one, `voice.pace` sets the reading speed.
 
 ### A line
 
@@ -327,7 +328,7 @@ check (`part`) and turned into the part by the studio.
 | `tap` | part or point; `"press": true` presses the real button | fingertip (or cursor) presses and ripples |
 | `type` | `"text"`, `{"text", "into": part}` (the real field, key by key), `{"text", "into": box}` (drawn over the screen as said). Typed as the app writes it (`R842`) | |
 | `focus` | part or box; `"style": "ring"\|"brackets"\|"spot"` beside it or inside | camera closes in ×1.55, the rest dimmed; held to the next focus, the line's end + 0.7 s, or the next screen |
-| `lift` | part or box | rises toward the camera; held to the line's end + 1 s |
+| `lift` | part or box; its own motion and timing beside the part: `z`, `scale`, `tilt`, `turn`, `roll`, `delay`, `rise`, `hold` (seconds) | rises toward the camera; held to the line's end + 1 s, or for its `hold` |
 | `go` | screen id or `end`; `"via": "push"\|"morph"\|"zoomThrough"\|"cut"\|"fly"` | the next screen (0.34 s after a tap on the same anchor) |
 | `scroll` | offset, or `{"to"}` | the screen's first list scrolls |
 | `count` | `{"to", "from", "box" or "part", "prefix", "suffix", "decimals", "group", "point", "bg", "color", "hold"}` | the figure counts up over the anchor; no currency assumed |
@@ -497,7 +498,7 @@ ask.)
 | `render … [--quick \| --half \| --4k] [--loudness -16\|social]` | a quick look, a quicker soft one, or 2160p; the master level |
 | `render … [--no-chapters] [--no-thumbnail] [--loop 4.2-10.6\|off] [--loop-width 800] [--loop-fps 20]` | chapters, the poster image, a silent loop |
 | `render … [--lang fr,pt\|all] [--hooks]` | languages; one video per hook |
-| `studio [<reel>] [-f wide] [--port 4455] [--no-watch] [--no-open]` | the studio in the browser (the editor at `/`, the Library and builder at `/classic`); it re-renders when files change unless `--no-watch` |
+| `studio [<reel>] [-f wide] [--port 4455] [--no-watch] [--no-open]` | the studio in the browser (the editor at `/`: the app's screens, sheets, dialogs and components, the reel, its renders); it re-renders when files change unless `--no-watch` |
 | `draft <reel> "<brief>" [--arc walkthrough\|explainer] [--length 30] [--pace 150] [--tone "…"] [--format wide] [--from <reel>] [--force] [--hooks 3]` | a narrated script drafted with Claude Code and checked against the app; prints the voice script and the problems left. `--brief` instead of the positional brief |
 | `script <reel> [--pace 150] [--tags] [--lang fr]` | `voice-script.txt`, `tts.txt` and an estimated `timing.json` in `app_reels/voice/<reel>/` |
 | `voice <reel> [--provider kokoro\|openai\|azure\|elevenlabs\|say\|file] [--voice v] [--model m] [--speed 1] [--line N] [--audio f] [--lang fr] [--hooks]` | voice the script and time every word |

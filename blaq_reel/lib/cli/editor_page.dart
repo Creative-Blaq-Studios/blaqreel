@@ -77,7 +77,7 @@ input, select, textarea { font: inherit; color: inherit; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mono { font-family: var(--mono); }
-.shell { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 54px minmax(0, 1fr) minmax(250px, 39%); gap: 10px; padding: 10px; }
+.shell { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 54px minmax(0, 1fr) minmax(170px, var(--tlH, 39%)); gap: 10px; padding: 10px; }
 .panel { background: var(--panel); border-radius: var(--r-lg); border: 1px solid var(--line); min-width: 0; min-height: 0; }
 
 /* Top bar */
@@ -116,7 +116,39 @@ a { color: inherit; }
 .vlangs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 
 /* Middle row */
-.mid { display: grid; grid-template-columns: 58px 300px minmax(0, 1fr) 300px; gap: 10px; min-height: 0; }
+.mid { --railW: 58px; --libW: 300px; --inspW: 300px; display: grid; grid-template-columns: var(--railW) var(--libW) minmax(0, 1fr) var(--inspW); gap: 10px; min-height: 0; position: relative; }
+/* Drag the gaps to size the library, the inspector and the timeline */
+.rz { position: absolute; top: 0; bottom: 0; width: 10px; cursor: col-resize; z-index: 6; touch-action: none; }
+.rz-lib { left: calc(var(--railW) + 10px + var(--libW)); }
+.rz-insp { right: var(--inspW); }
+.rz-tl { position: absolute; left: 0; right: 0; top: 0; height: 7px; cursor: row-resize; z-index: 9; touch-action: none; }
+.rz::after, .rz-tl::after { content: ""; position: absolute; border-radius: 2px; background: var(--accent); opacity: 0; transition: opacity .12s; }
+.rz::after { left: 4px; width: 2px; top: 18px; bottom: 18px; }
+.rz-tl::after { top: 1px; height: 2px; left: 24px; right: 24px; }
+.rz:hover::after, .rz:focus-visible::after, .rz.on::after, .rz-tl:hover::after, .rz-tl:focus-visible::after, .rz-tl.on::after { opacity: .9; }
+.rz:focus-visible, .rz-tl:focus-visible { outline: none; }
+body.sizing, body.sizing * { user-select: none !important; }
+/* Dragging on the preview or the timeline never selects page text */
+.pv-stage, .tl, .marks, .parts, #lanes, .act, .clip { -webkit-user-select: none; user-select: none; }
+/* A piece being dragged carries its own pixels; where it was is veiled until the next frame */
+.marks .mk.carry { background-repeat: no-repeat; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.marks .hole { position: absolute; pointer-events: none; background: rgba(120,120,120,.35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 4px; }
+.pv-frame.old { filter: none; }
+/* The intro's pieces on the Words track */
+.clip.words.intro { background: rgba(255,107,0,.16); border-color: rgba(255,107,0,.55); }
+.clip.words.intro .ti { background: var(--accent); color: #111; }
+.parts .pt.hl { background: rgba(255,107,0,.25); border-color: var(--accent); z-index: 4; }
+.parts .pt.hl b { opacity: 1; }
+.prow { display: grid; gap: 6px; padding: 9px 10px; border-radius: 10px; background: var(--panel2); border: 1px solid transparent; }
+.prow:hover { border-color: var(--line2); }
+.prow .ph { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; min-width: 0; }
+.prow .ph b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow .ph small { color: var(--text3); font: 500 10.5px var(--mono); white-space: nowrap; }
+.prow .pm { display: flex; gap: 5px; flex-wrap: wrap; }
+.prow .pm button { font: 600 10.5px/1 var(--mono); letter-spacing: .04em; padding: 5px 7px; border-radius: 6px; background: rgba(255,107,0,.16); color: var(--accent2); }
+.prow .pm button.add { background: var(--panel3); color: var(--text2); }
+body.sizing.cols, body.sizing.cols * { cursor: col-resize !important; }
+body.sizing.rows, body.sizing.rows * { cursor: row-resize !important; }
 .rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; }
 .rail button { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: var(--text3); position: relative; }
 .rail button:hover { color: var(--text); background: var(--panel2); }
@@ -136,7 +168,7 @@ a { color: inherit; }
 .lib-tabs button { padding: 5px 10px; border-radius: 8px; font-size: 12px; color: var(--text2); background: var(--panel2); }
 .lib-tabs button.on { background: var(--panel3); color: var(--text); box-shadow: inset 0 0 0 1px var(--line2); }
 .lib-body { flex: 1; overflow: auto; padding: 4px 14px 14px; }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; }
 .asset { border-radius: var(--r-md); background: var(--panel2); overflow: hidden; text-align: left; display: grid; border: 1px solid transparent; }
 .asset:hover { border-color: var(--line2); }
 .asset.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -175,7 +207,7 @@ a { color: inherit; }
 mark { background: rgba(255,107,0,.18); color: var(--text); border-bottom: 1px solid var(--accent); padding: 0 2px; border-radius: 3px; }
 
 /* Preview */
-.preview { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+.preview { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; overflow: hidden; }
 .pv-h { display: flex; align-items: center; gap: 8px; padding: 10px 12px; flex-wrap: wrap; }
 .seg { display: flex; background: var(--panel2); border-radius: 10px; padding: 3px; gap: 2px; }
 .seg button { padding: 5px 10px; border-radius: 8px; font-size: 12px; color: var(--text2); white-space: nowrap; }
@@ -198,9 +230,18 @@ mark { background: rgba(255,107,0,.18); color: var(--text); border-bottom: 1px s
 .tbtn.play:hover { background: #ffe9db; }
 .tbtn.play svg { width: 16px; height: 16px; }
 .transport { display: flex; gap: 8px; align-items: center; margin: 0 auto; }
-.stalebar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 9; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-radius: 11px; background: rgba(12,12,14,.88); border: 1px solid var(--line2); font-size: 12.5px; color: var(--text2); white-space: nowrap; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
-.stalebar b { color: var(--warn); font-weight: 600; }
-.stalebar.fresh b { color: var(--ok); }
+.pv-status { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 12px; color: var(--text3); min-width: 0; }
+.pv-status .pvd { width: 7px; height: 7px; border-radius: 50%; background: var(--line2); flex: none; }
+.pv-status #staleText { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-status b { color: var(--text2); font-weight: 600; }
+.pv-status[data-tone="ok"] .pvd { background: var(--ok); }
+.pv-status[data-tone="ok"] b { color: var(--ok); }
+.pv-status[data-tone="busy"] .pvd { background: var(--accent); animation: pvd 1s ease-in-out infinite; }
+.pv-status[data-tone="busy"] b { color: var(--accent2); }
+.pv-status[data-tone="warn"] .pvd { background: var(--warn); }
+.pv-status[data-tone="warn"] b { color: var(--warn); }
+.pv-status .btn2.sm { flex: none; padding: 3px 9px; font-size: 11.5px; }
+@keyframes pvd { 50% { opacity: .35; } }
 
 /* The stage: a live sketch of the reel, or the rendered preview video */
 .stage { position: relative; width: 100%; aspect-ratio: 16 / 9; container-type: inline-size; overflow: hidden; background: var(--k-paper); --pw: 22.26cqw; --ph: 48.4cqw; border-radius: 10px; box-shadow: 0 20px 50px rgba(0,0,0,.45); }
@@ -404,6 +445,54 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 .irow small { display: block; color: var(--text3); font-size: 11.5px; }
 .irow.staged { opacity: .55; }
 .ilist { display: grid; gap: 6px; max-height: 40vh; overflow: auto; }
+.ilist.inv { max-height: none; overflow: visible; }
+.ilist.inv .irow { cursor: pointer; }
+.busy-note { display: flex; gap: 8px; align-items: center; justify-content: space-between; color: var(--accent2); }
+.vlist { display: grid; gap: 8px; max-height: 60vh; overflow: auto; margin: 6px 0 12px; }
+.vrow { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px; border-radius: 10px; background: var(--panel2); font-size: 13px; }
+.vrow small { display: block; color: var(--text3); font-size: 11.5px; margin-top: 3px; }
+.vrow .bts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.vthumb { display: block; padding: 0; border: 0; cursor: pointer; width: 96px; height: 54px; border-radius: 6px; overflow: hidden; background: var(--panel3); }
+.vthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* The real preview: a frame from the renderer, and what the preview shows */
+.pv-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 4; }
+.pv-frame.old { filter: saturate(.55) brightness(.75); }
+/* Marks: the intro, end card and spoken words, picked and moved on the real frame */
+.marks { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.marks .mk { position: absolute; pointer-events: auto; cursor: move; border: 1px dashed transparent; border-radius: 4px; touch-action: none; }
+.marks .mk:hover { border-color: rgba(95,176,255,.95); background: rgba(95,176,255,.07); }
+.marks .mk.on, .marks .mk.moving { border: 1.5px solid var(--accent); background: rgba(255,107,0,.07); }
+.marks .mk b { position: absolute; left: -1px; bottom: 100%; font: 600 9.5px/1.35 var(--mono); padding: 1px 5px; border-radius: 3px 3px 0 0; background: rgba(28,72,130,.95); color: #fff; white-space: nowrap; opacity: 0; pointer-events: none; }
+.marks .mk:hover b, .marks .mk.on b { opacity: 1; }
+.marks .mk.on b { background: var(--accent); color: #111; }
+.marks .mk i { position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px; border-radius: 3px; background: var(--accent); border: 2px solid #111; cursor: nwse-resize; display: none; }
+.marks .mk:hover i, .marks .mk.on i { display: block; }
+.xy { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; align-items: center; }
+.xy input { width: 100%; }
+.swatch { display: flex; gap: 6px; align-items: center; }
+.swatch input[type=color] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--line2); border-radius: 6px; background: none; }
+/* Parts: every named part of the screen, over the flat phone */
+.parts { position: absolute; inset: 0; z-index: 5; }
+.parts .pt { position: absolute; border: 1px solid rgba(95,176,255,.9); border-radius: 3px; background: rgba(95,176,255,.06); cursor: pointer; padding: 0; }
+.parts .pt:hover, .parts .pt:focus-visible { background: rgba(95,176,255,.22); outline: none; z-index: 3; }
+.parts .pt.used { border: 1.5px solid var(--accent); background: rgba(255,107,0,.12); z-index: 2; }
+.parts .pt b { position: absolute; left: -1px; bottom: 100%; font: 600 max(7px, 1.05cqw)/1.3 var(--mono); color: #fff; background: rgba(28,72,130,.95); padding: 1px 4px; border-radius: 3px 3px 0 0; white-space: nowrap; pointer-events: none; opacity: 0; }
+.parts .pt:hover b, .parts .pt:focus-visible b, .parts .pt.used b { opacity: 1; }
+.parts .pt.used b { background: var(--accent); color: #111; }
+/* Timeline editing: a line's pause, words in place, moves dragged to a word */
+.clip .tail { position: absolute; top: 0; bottom: 0; right: 0; background: repeating-linear-gradient(135deg, rgba(255,255,255,.14) 0 3px, transparent 3px 7px); border-left: 1px dashed rgba(255,255,255,.35); pointer-events: none; }
+.clip .grip { position: absolute; top: 0; bottom: 0; right: 0; width: 10px; cursor: ew-resize; z-index: 3; }
+.clip .grip::after { content: ""; position: absolute; right: 3px; top: 22%; bottom: 22%; width: 2px; border-radius: 1px; background: rgba(255,255,255,.7); opacity: 0; transition: opacity .12s; }
+.clip:hover .grip::after, .clip.sel .grip::after { opacity: 1; }
+.tl-tip { position: fixed; z-index: 80; pointer-events: none; font: 600 11px/1 var(--mono); padding: 6px 8px; border-radius: 7px; background: #000; color: var(--text); border: 1px solid var(--line2); white-space: nowrap; }
+.wedit { position: fixed; z-index: 80; height: 30px; font: 500 13px var(--ui); background: var(--panel); color: var(--text); border: 1px solid var(--accent); border-radius: 8px; padding: 0 9px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.act.ghost { pointer-events: none; z-index: 5; }
+.actspan { position: absolute; top: 50%; height: 6px; margin-top: -3px; background: rgba(255,107,0,.22); border-radius: 3px; pointer-events: none; }
+.actspan.focus { background: rgba(95,176,255,.2); }
+.act.ghost i { background: var(--accent); }
+.act.dragging { opacity: .3; }
+.pick { position: fixed; z-index: 75; width: 330px; max-height: min(72vh, 580px); overflow: auto; background: var(--panel); border: 1px solid var(--line2); border-radius: 12px; padding: 10px 12px 12px; box-shadow: 0 20px 50px rgba(0,0,0,.55); }
+.pick h4 { margin: 2px 2px 10px; font: 600 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text3); }
 .claude-log { position: fixed; right: 16px; top: 72px; width: 340px; max-width: calc(100vw - 32px); max-height: calc(100vh - 100px); overflow: auto; z-index: 50; background: #141417; border: 1px solid var(--line2); border-radius: 14px; padding: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.5); display: grid; gap: 8px; font-size: 12.5px; }
 .claude-log h4 { margin: 0; font: 700 13px var(--ui); display: flex; justify-content: space-between; gap: 8px; }
 .claude-log ol { margin: 0; padding-left: 18px; color: var(--text2); display: grid; gap: 4px; }
@@ -502,13 +591,13 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 
 /* Narrower: the inspector and library slim down; then everything stacks */
 @media (max-width: 1280px) {
-  .mid { grid-template-columns: 58px 250px minmax(0, 1fr) 270px; }
+  .mid { --libW: 250px; --inspW: 270px; }
   .project { max-width: 28%; }
   .chip.status { max-width: 190px; }
 }
 @media (max-width: 1100px) {
-  .mid { grid-template-columns: 52px 220px minmax(0, 1fr) 250px; }
-  .chip.claude span:last-child, .chip.classic span:last-child { display: none; }
+  .mid { --railW: 52px; --libW: 220px; --inspW: 250px; }
+  .chip.claude span:last-child, .chip.renders span:last-child { display: none; }
   .tl-bar .note { display: none; }
 }
 @media (max-width: 860px) {
@@ -518,6 +607,7 @@ button.pill:hover { background: rgba(255,107,0,.3); }
   .project { order: 5; max-width: 100%; width: 100%; margin: 0; }
   .chip.status { max-width: 100%; }
   .mid { grid-template-columns: minmax(0, 1fr); }
+  .rz, .rz-tl { display: none; }
   .rail { flex-direction: row; justify-content: center; flex-wrap: wrap; padding: 6px; }
   .rail button.on::before, .rail .tipl { display: none; }
   .lib { max-height: 380px; }
@@ -541,7 +631,7 @@ button.pill:hover { background: rgba(255,107,0,.3); }
     <button class="chip variant" id="varBtn" title="Languages and hooks" aria-haspopup="menu" hidden><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><b id="varText">EN</b></button>
     <span class="chip status" id="statusChip" title="What the studio is doing"><span class="dot" id="statusDot"></span><span id="statusText">Starting</span></span>
     <button class="chip claude" id="claudeBtn" title="The Claude Code panel"><span class="dot" id="claudeDot"></span><span id="claudeText">Claude Code</span></button>
-    <a class="chip classic" href="/classic" title="The Library and builder, as before"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Classic studio</span></a>
+    <button class="chip renders" id="rendersBtn" title="Every rendered video of this app"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg><span>Renders</span></button>
     <button class="btn-export" id="exportBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 15V3M7 8l5-5 5 5M5 15v4a2 2 0 002 2h10a2 2 0 002-2v-4"/></svg>Render</button>
   </header>
 
@@ -551,22 +641,25 @@ button.pill:hover { background: rgba(255,107,0,.3); }
     <section class="panel preview" aria-label="Preview">
       <div class="pv-h">
         <div class="seg" id="fmtSeg" role="group" aria-label="Format"><button data-f="wide">16:9</button><button data-f="vertical">9:16</button><button data-f="square">1:1</button><button data-f="portrait">4:5</button></div>
-        <div class="seg" id="modeSeg" role="group" aria-label="What the preview shows"><button data-m="sketch" title="A live sketch, drawn in the page from the plan">Sketch</button><button data-m="render" title="The rendered preview video">Render</button></div>
+        <div class="seg" id="modeSeg" role="group" aria-label="What the preview shows" hidden><button data-m="sketch" title="A quick sketch from the plan: flat, without the look">Sketch</button><button data-m="render" title="What the reel will show: the real frame when you stop, rendered lines when you play">Real</button></div>
         <span class="sp"></span>
+        <button class="toggle" id="partsT" title="Every part of the screen, named: click one to give it a move (P)"><span class="sw"></span>Parts</button>
         <button class="toggle" id="safeT"><span class="sw"></span>Safe zone</button>
         <button class="toggle on" id="soundT"><span class="sw"></span>Sound</button>
       </div>
+      <div class="pv-status" id="staleBar" role="status" aria-live="polite"><span class="pvd" aria-hidden="true"></span><span id="staleText"></span><button class="btn2 sm" id="renderLineB" title="Render the line at the playhead, moving (R)">Render line</button><button class="btn2 pri sm" id="renderPvB" title="Render the whole preview (Shift R)">Render all</button></div>
       <div class="pv-stage" id="pvStage">
-        <div class="stalebar" id="staleBar" hidden><span id="staleText"></span><button class="btn2 pri sm" id="renderPvB">Render preview</button></div>
         <div class="stage" id="stage">
           <div class="k-ground" id="kGround"></div>
           <div class="k-copy" id="kCopy"><div class="k-chap" id="kChap"></div><div class="k-line" id="kLine"></div></div>
           <div class="rig" id="rig"><div class="phone" id="phone">
             <div id="scrs"></div>
-            <div class="typed" id="typed"></div><div class="heard" id="heard"></div><div class="dim" id="dim"></div><div class="liftc" id="liftc"></div><div class="spot" id="spot"></div><div class="ring" id="ring"></div><div class="tap" id="tap"></div>
+            <div class="typed" id="typed"></div><div class="heard" id="heard"></div><div class="dim" id="dim"></div><div class="liftc" id="liftc"></div><div class="spot" id="spot"></div><div class="ring" id="ring"></div><div class="tap" id="tap"></div><div class="parts" id="partsLayer" hidden></div>
           </div></div>
           <div class="k-end" id="kEnd"><div class="mk" id="kEndMark"></div><p id="kEndLine"></p></div>
           <video id="pvVideo" playsinline preload="auto" hidden></video>
+          <img class="pv-frame" id="pvFrame" alt="The real frame at the playhead" hidden>
+          <div class="marks" id="marksLayer"></div>
           <div class="safe" id="safe" hidden></div>
           <div class="sel-box" id="selBox"><i></i><i></i><i></i><i></i></div>
         </div>
@@ -585,9 +678,12 @@ button.pill:hover { background: rgba(255,107,0,.3); }
       </div>
     </section>
     <aside class="panel insp" aria-label="Inspector"><div class="insp-h" id="inspH"></div><div class="insp-body" id="inspBody"></div></aside>
+    <div class="rz rz-lib" data-rz="lib" role="separator" aria-orientation="vertical" aria-label="Library width: drag, or use the arrow keys; double-click to reset" tabindex="0" title="Drag to resize · double-click to reset"></div>
+    <div class="rz rz-insp" data-rz="insp" role="separator" aria-orientation="vertical" aria-label="Inspector width: drag, or use the arrow keys; double-click to reset" tabindex="0" title="Drag to resize · double-click to reset"></div>
   </div>
 
   <section class="panel tl" aria-label="Timeline">
+    <div class="rz-tl" data-rz="tl" role="separator" aria-orientation="horizontal" aria-label="Timeline height: drag, or use the arrow keys; double-click to reset" tabindex="0" title="Drag to resize · double-click to reset"></div>
     <div class="tl-bar">
       <div class="grp">
         <button class="ibtn" title="Add a line after the playhead's" id="addLineB" aria-label="Add a line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -595,7 +691,7 @@ button.pill:hover { background: rgba(255,107,0,.3); }
       </div>
       <div class="grp">
         <button class="ibtn" title="Re-voice the selected line" id="revoiceB" aria-label="Re-voice the selected line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
-        <button class="ibtn on" title="While watching the render: render it again on every save" id="watchB" aria-label="Re-render on save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button class="ibtn on" title="In Real: render the line you are on after each edit" id="watchB" aria-label="Render the line after each edit" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
         <button class="ibtn" title="Copy the playhead's time (C)" id="copyB" aria-label="Copy the time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 012-2h10"/></svg></button>
       </div>
       <span class="note" id="tlHint">Click a clip to edit it. Right-click for more. Drag the ruler to scrub.</span>
@@ -758,6 +854,8 @@ const lookBg = (k) => { const m = lookOf(k).mini.match(/class="mf[^"]*" style="b
 /* ---------- State ---------- */
 const S = {
   reel: null, spec: null, plan: null, rough: false, planNote: '', catalogue: null, brand: null, appName: '',
+  inv: null, invKind: 'all', invPick: new Set(), invBusy: '', invAuto: false,
+  ver: 0, frames: new Map(), ranges: [], parts: false, modeChosen: false, pendingAct: null,
   format: 'wide', mode: 'sketch', peaks: null, take: null, voiceAt: 0, preview: null,
   sel: null, tab: 'script', lookFilter: 'All', search: '', undo: [], state: null, specs: [], videos: [],
   watch: true, loop: false, soundOn: true, safe: false, jobs: {}, pick: null,
@@ -976,14 +1074,15 @@ function afterLoad() {
   drawVariantChip();
   $$('#fmtSeg button').forEach((b) => b.classList.toggle('on', b.dataset.f === S.format));
   $('#emptyStage').hidden = true; $('#stage').hidden = false;
-  if (S.preview && S.preview.exists && !S.preview.stale && !FIX) S.mode = 'render';
-  else if (S.mode === 'render' && !(S.preview && S.preview.exists)) S.mode = 'sketch';
+  // The preview is the live reel: the renderer's own frame at the playhead.
+  S.mode = FIX ? 'sketch' : 'render';
+  S.frames.clear(); S.ranges = [];
   buildScreens(); setFormat(S.format, false); setTab(S.tab); drawTimeline(); drawInspector(); drawPreviewState();
 }
 function showEmpty() {
   $('#stage').hidden = true;
   const e = $('#emptyStage'); e.hidden = false;
-  e.innerHTML = `<h3>No narrated reel yet</h3><p class="note">A narrated reel is a spec with <b>lines</b>: what is said, on which screen, with actions on the words in [brackets]. Start one here, or keep working on the other reels in the classic studio.</p><div style="display:flex;gap:8px;justify-content:center"><button class="btn2 pri" id="newReelB">New narrated reel</button><a class="btn2" href="/classic">Classic studio</a></div>`;
+  e.innerHTML = `<h3>No reel yet</h3><p class="note">A reel is a script of <b>lines</b>: what is said or shown, on which screen, with actions on the words in [brackets]. Start one here; the Screens panel lists everything in the app to put it on.</p><div style="display:flex;gap:8px;justify-content:center"><button class="btn2 pri" id="newReelB">New reel</button></div>`;
   $('#newReelB').onclick = newReel;
   $('#reelName').textContent = 'none';
   setTab('script'); drawInspector();
@@ -1004,6 +1103,7 @@ async function newReel() {
 let saveTimer = null, fixtureNoted = false;
 function edit(fn, opts = {}) {
   if (!S.spec) return;
+  clearTimeout(autoTimer);
   S.undo.push(JSON.stringify(S.spec)); if (S.undo.length > 60) S.undo.shift();
   fn(S.spec);
   if (opts.redraw !== false) drawInspector();
@@ -1022,21 +1122,23 @@ function scheduleSave() {
     fixtureNoted = true; return;
   }
   if (/\.hook\d+$/.test(S.reel || '')) { toast('A hook is previewed here, not saved: change it in the reel’s hooks'); return; }
-  clearTimeout(saveTimer);
+  clearTimeout(saveTimer); S.dirty = true;
   saveTimer = setTimeout(save, 450);
 }
 async function save() {
-  setStatus('Saving', true);
+  setStatus('Saving', true); S.dirty = false;
   const r = await fetch('/api/spec?name=' + encodeURIComponent(S.reel), { method: 'PUT', body: JSON.stringify(S.spec) });
   if (!r.ok) { toast('Could not save: ' + (await r.text())); setStatus('Save failed', false, true); return; }
   const t = now();
   await loadPlan();
   drawTimeline(); drawLib(); renderAt(t); drawPreviewState();
-  if (S.sel) { S.sel = fixSel(S.sel); drawInspector(); }
+  if (S.sel) { S.sel = fixSel(S.sel); drawInspector(); } else drawInspector();
+  if (S.pendingAct) { const k = S.pendingAct, ai = (S.plan.actions || []).findIndex((a) => a.line === k.line && a.anchor === k.anchor && a.kind === k.kind); S.pendingAct = null; if (ai >= 0) select('act', ai, { seek: false }); }
+  S.ver++;
   setStatus('Saved');
   if (S.problems.length) recheck();
-  // Watching the render: render it again.
-  if (S.watch && S.mode === 'render') renderPreview(true);
+  // In Real: the frame at the playhead with the edit in, then (with the eye on) the line moving.
+  if (S.mode === 'render') wantFrame(true);
 }
 // After the plan changes, keep the selection on the same thing where it can.
 function fixSel(sel) {
@@ -1045,7 +1147,7 @@ function fixSel(sel) {
     const i = (S.plan.actions || []).findIndex((a) => a.line === sel.key.line && a.anchor === sel.key.anchor && a.kind === sel.key.kind);
     return i < 0 ? null : { ...sel, i };
   }
-  const n = { look: (S.plan.looks || []).length, scene: (S.plan.scenes || []).length, voice: lines().length, words: lines().length, sfx: (S.plan.sfx || []).length, music: 1 }[sel.type];
+  const n = { look: (S.plan.looks || []).length, scene: (S.plan.scenes || []).length, voice: lines().length, words: lines().length, sfx: (S.plan.sfx || []).length, music: 1, intro: 1, mark: 1, parts: 1 }[sel.type];
   return sel.i < n ? sel : null;
 }
 
@@ -1078,8 +1180,9 @@ function renderSketch(t) {
   if (!S.plan || !D) return;
   const band = bandAt(t);
   if (band.look !== shownLook) {
-    shownLook = band.look; const dark = DARK.includes(band.look);
-    kGround.style.background = band.look ? lookBg(band.look) : 'var(--k-paper)';
+    // The sketch never wears the look: it would look like the video and not be it. Real shows the look.
+    shownLook = band.look; const dark = false;
+    kGround.style.background = 'var(--k-paper)';
     stage.style.setProperty('--k-ink', dark ? '#ffffff' : '');
     $('#kCopy').style.color = dark ? '#fff' : '';
     stage.style.setProperty('--hl', dark ? 'rgba(255,255,255,.28)' : 'var(--k-hl)');
@@ -1143,7 +1246,9 @@ function renderSketch(t) {
   kChap.innerHTML = chp && !endOn ? `<b>Step ${String(chp.n).padStart(2, '0')}</b><span>${esc(chp.name)}</span>` : '';
 }
 function renderAt(t) {
-  if (S.mode === 'sketch') renderSketch(t);
+  const show = drawReal(t);
+  if (S.mode === 'sketch' || show === 'sketch') renderSketch(t);
+  drawParts();
   $('#time').innerHTML = `${tc(t)} <span>/ ${tc(L())}</span>`;
   head.style.left = (t * PX) + 'px';
   const li = lineAt(t);
@@ -1170,23 +1275,20 @@ function previewFresh() { return !!(S.preview && S.preview.exists && !S.preview.
 function drawPreviewState() {
   const pv = S.preview, bar = $('#staleBar'), render = S.mode === 'render';
   $$('#modeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.m === S.mode));
-  const has = !!(pv && pv.exists);
-  video.hidden = !render || !has;
-  if (render && has && pv.url && !video.src.endsWith(pv.url)) { video.src = pv.url; video.load(); }
-  ['k-ground', 'k-copy', 'rig', 'k-end'].forEach((c) => { const el = $('.' + c, stage) || $('#' + c); if (el) el.style.visibility = render && has ? 'hidden' : ''; });
-  stage.classList.toggle('stale', render && has && !!pv.stale);
-  const rendering = !!(pv && pv.rendering) || renderingPreview;
-  let text = '';
-  if (FIX) text = render ? '<b>Fixture</b>: there is no rendered preview here' : '';
-  else if (rendering) text = '<b>Rendering the preview…</b>';
-  else if (!has) text = render ? '<b>No preview yet</b>: render one to see the real frames' : '';
-  else if (pv.stale) text = `<b>Stale</b>: the reel changed since this preview${render ? '' : ' was rendered'}`;
-  else if (render) text = `<b>Fresh</b>: rendered ${new Date(pv.rendered).toLocaleTimeString()}`;
-  bar.hidden = !text;
-  bar.classList.toggle('fresh', has && !pv.stale && !rendering);
+  const rendering = !!(pv && pv.rendering) || renderingPreview, t = now();
+  let text = '', tone = '', lineB = false, allB = false;
+  if (FIX) text = render ? '<b>Fixture</b>: real frames are drawn in the studio' : 'Sketch: flat, without the look';
+  else if (rangeBusy) { tone = 'busy'; text = `<b>Rendering line ${rangeBusy.i + 1}</b> moving…`; }
+  else if (rendering) { tone = 'busy'; text = '<b>Rendering the whole preview…</b>'; }
+  else if (!render) text = 'Sketch: flat, without the look. <b>Real</b> shows the reel as it will be.';
+  else if (S.parts) { const pid = partsScreen(), psc = pid && screenOf(pid); text = psc ? `<b>Parts</b> of the ${esc(psc.label || pid)} screen, from the app's own widgets: click one to edit its move or give it one` : '<b>Parts</b>: move the playhead onto a screen'; }
+  else if (frameBusy) { tone = 'busy'; text = S.state && S.state.renderer === false && S.state.frames === false ? '<b>Starting the renderer</b>: the first frame after the studio starts waits for the app to build, about half a minute' : `<b>Drawing the real frame</b> at ${t.toFixed(2)} s…`; }
+  else ({ text, tone, lineB, allB } = realNow);
+  bar.dataset.tone = tone;
   $('#staleText').innerHTML = text;
-  $('#renderPvB').hidden = FIX || (has && !pv.stale) || rendering;
-  if (has && !pv.stale && !rendering && render) $('#renderPvB').hidden = true;
+  $('#staleText').title = $('#staleText').textContent;
+  $('#renderLineB').hidden = FIX || !lineB || !!rangeBusy;
+  $('#renderPvB').hidden = FIX || !allB || rendering;
 }
 let renderingPreview = false;
 async function renderPreview(quiet) {
@@ -1201,13 +1303,14 @@ async function renderPreview(quiet) {
 let playing = false, clockT = 0, base = 0, t0 = 0, loopScene = null;
 const now = () => (playing ? clamp(base + (performance.now() - t0) / 1000, 0, L()) : clockT);
 function soundSource() {
-  if (S.mode === 'render' && previewFresh() && !video.hidden) return video;
+  if (S.mode === 'render' && previewFresh() && !video.hidden && vidOff === 0) return video;
   return S.take && audio.src ? audio : null;
 }
 function syncMedia(force) {
   const t = now(), src = soundSource(), vidOn = S.mode === 'render' && !video.hidden;
   if (vidOn && video.readyState > 0) {
-    if (force || Math.abs(video.currentTime - t) > .2) { try { video.currentTime = Math.min(t, (video.duration || t) - .01); } catch (e) {} }
+    const vt = t - vidOff;
+    if (force || Math.abs(video.currentTime - vt) > .2) { try { video.currentTime = clamp(vt, 0, (video.duration || vt + 1) - .01); } catch (e) {} }
     video.muted = src !== video || !S.soundOn;
     if (playing && video.paused) video.play().catch(() => {}); else if (!playing && !video.paused) video.pause();
   }
@@ -1225,7 +1328,7 @@ function frame() {
   // The sound keeps the time when it is playing: the page's clock follows it.
   const src = soundSource();
   if (src && !src.paused && !src.seeking && src.readyState > 2) {
-    const mt = src === audio ? audio.currentTime + S.voiceAt : video.currentTime;
+    const mt = src === audio ? audio.currentTime + S.voiceAt : video.currentTime + vidOff;
     if (Math.abs(mt - now()) < .5) { base = mt; t0 = performance.now(); }
   }
   let t = now();
@@ -1236,21 +1339,24 @@ function frame() {
 }
 function play() {
   if (!S.plan) return;
+  liveUrl = null; liveFps = 0;
   if (clockT >= L() - .05) clockT = 0;
   const scenes = S.plan.scenes || []; loopScene = scenes[sceneIndexAt(clockT)] || null;
   base = clockT; t0 = performance.now(); playing = true;
   $('#playIco').outerHTML = ICON.pause.replace('<svg', '<svg id="playIco"');
   syncMedia(true); requestAnimationFrame(frame);
+  livePlay();
 }
 function stop() {
   if (playing) clockT = now();
-  playing = false; audio.pause(); video.pause();
+  playing = false; audio.pause(); video.pause(); wantFrame();
   const ico = $('#playIco'); if (ico) ico.outerHTML = ICON.play.replace('<svg', '<svg id="playIco"');
 }
 function seek(t) {
   clockT = clamp(t, 0, L());
   if (playing) { base = clockT; t0 = performance.now(); }
   syncMedia(true); renderAt(clockT);
+  if (!playing) wantFrame();
 }
 const scenesList = () => (S.plan && S.plan.scenes) || [];
 $('#playB').addEventListener('click', () => (playing ? stop() : play()));
@@ -1262,9 +1368,10 @@ $('#safeT').addEventListener('click', (e) => { S.safe = !S.safe; e.currentTarget
 $('#fmtSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.f !== S.format) setFormat(b.dataset.f); });
 $('#modeSeg').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  S.mode = b.dataset.m; drawPreviewState(); setFormat(S.format, false); syncMedia(true);
+  S.mode = b.dataset.m; S.modeChosen = true; drawPreviewState(); setFormat(S.format, false); syncMedia(true); renderAt(now()); wantFrame();
 });
 $('#renderPvB').addEventListener('click', () => renderPreview(false));
+$('#renderLineB').addEventListener('click', () => renderLine(lineAt(now()), false));
 $('#stillB').addEventListener('click', still);
 $('#undoB').addEventListener('click', undo);
 video.addEventListener('loadedmetadata', () => syncMedia(true));
@@ -1364,15 +1471,20 @@ function drawTimeline() {
   const lane = (tr, html) => `<div class="lane${hidden.has(tr.k) ? ' off' : ''}" style="--h:${tr.h}px" data-k="${tr.k}">${html}</div>`;
   const out = [];
   out.push(lane(TRACKS[0], (p.looks || []).map((m, i) => { const lk = lookOf(m.look); return clip('look', m.s, m.e, `<span class="lk"><div class="mini" data-k="${esc(m.look)}" style="position:absolute;inset:0">${lk.mini}</div></span>${esc(lk.n)}${m.part ? ' · ' + esc(m.part) : ''}`, `data-type="look" data-i="${i}"`); }).join('')));
-  out.push(lane(TRACKS[1], (p.scenes || []).map((s, i) => clip('scene', s.s, s.e, s.screen === 'end' ? '<span>End card</span>' : `<img src="${screenImg(s.screen)}" alt=""><span>${esc(s.label || screenLabel(s.screen))}</span>`, `data-type="scene" data-i="${i}"`)).join('')));
-  const stale = !S.take || (S.take && S.take.stale);
-  out.push(lane(TRACKS[2], lines().map((ln, i) => clip('voice' + (stale ? ' stale' : ''), ln.s, Math.max(ln.e, ln.s + .2), `<canvas data-i="${i}"></canvas><span>Line ${i + 1}</span>`, `data-type="voice" data-i="${i}" title="${stale ? 'Not voiced yet, or the words changed: re-voice it' : 'Line ' + (i + 1)}"`)).join('')));
-  out.push(lane(TRACKS[3], lines().map((ln, i) => clip('words', ln.s, Math.max(ln.e, ln.s + .2), `<span class="ti">T</span>${esc(ln.text)}`, `data-type="words" data-i="${i}"`)).join('')));
-  out.push(lane(TRACKS[4], (p.actions || []).map((a, i) => `<div class="act${i % 2 ? ' l2' : ''}${a.beat ? ' onbeat' : ''}" style="left:${x(a.t)}px" data-type="act" data-i="${i}" title="${esc(a.kind)} on “${esc(a.anchor)}”${(a.kind === 'type' || a.kind === 'hear') && a.text ? ': ' + esc(a.text) : ''}${a.beat ? ` · on the beat (was ${a.beat.was.toFixed(2)} s)` : ''}"><i></i><span>${esc(a.kind === 'go' ? 'go ' + a.screen : a.kind)}</span></div>`).join('')));
+  out.push(lane(TRACKS[1], (p.intro > 0 ? clip('scene intro', 0, p.intro, '<span>Intro</span>', 'data-type="intro" data-i="0" title="The intro: its lines and logo. Click to edit"') : '') + (p.scenes || []).map((s, i) => clip('scene', s.s, s.e, s.screen === 'end' ? '<span>End card</span>' : `<img src="${screenImg(s.screen)}" alt=""><span>${esc(s.label || screenLabel(s.screen))}</span>`, `data-type="scene" data-i="${i}"`)).join('')));
+  const stale = !S.take || (S.take && S.take.stale), reading = isReading();
+  const hb = $('#heads .th[data-k="voice"] b'); if (hb) hb.innerHTML = `<i style="background:var(--c-voice)"></i>${reading ? 'Reading' : 'Voice'}`;
+  // Each line runs to the end of its pause: the hatched tail, dragged by its grip.
+  const tail = (h) => (h > 0 ? `<b class="tail" style="width:${h * PX}px"></b>` : '');
+  const grip = (i) => `<i class="grip" data-grip="${i}" title="Drag: the pause after line ${i + 1}"></i>`;
+  out.push(lane(TRACKS[2], lines().map((ln, i) => { const e = Math.max(ln.e, ln.s + .2), h = holdOf(i); return clip('voice' + (reading ? ' read' : stale ? ' stale' : ''), ln.s, e + h, `${reading ? '' : `<canvas data-i="${i}"></canvas>`}<span>Line ${i + 1}${reading ? ` · ${(e - ln.s).toFixed(1)} s to read` : ''}</span>${tail(h)}${grip(i)}`, `data-type="voice" data-i="${i}" title="${reading ? 'No voice: paced for reading. Drag the right edge for the pause after it' : stale ? 'Not voiced yet, or the words changed: re-voice it' : 'Line ' + (i + 1)}"`); }).join('')));
+  const introPieces = (p.introParts || []).map((q) => clip('words intro', q.s, Math.max(q.e, q.s + .3), q.kind === 'logo' ? '<span class="ti">◆</span>Intro logo' : `<span class="ti">T</span>${esc(q.text.replace(/[{}]/g, ''))}`, `data-type="intro" data-i="0" data-mark="${q.kind === 'logo' ? 'open.logo' : 'open.lines'}" data-seek="${((q.s + Math.max(q.e, q.s + .3)) / 2).toFixed(2)}" ${q.kind === 'line' ? `data-introline="${q.i}"` : ''} title="${q.kind === 'logo' ? "The intro's logo: click to show and edit it" : "One of the intro's lines (its own, not a spoken line): click to show and edit it, double-click to change its words"}"`)).join('');
+  out.push(lane(TRACKS[3], introPieces + lines().map((ln, i) => { const e = Math.max(ln.e, ln.s + .2), h = holdOf(i); return clip('words', ln.s, e + h, `<span class="ti">T</span>${esc(ln.text)}${tail(h)}${grip(i)}`, `data-type="words" data-i="${i}" title="Double-click to edit the words; drag the right edge for the pause after them"`); }).join('')));
+  out.push(lane(TRACKS[4], (p.actions || []).filter((a) => a.e != null && (a.kind === 'lift' || a.kind === 'focus')).map((a) => `<div class="actspan ${a.kind}" style="left:${x(a.t)}px;width:${Math.max(4, x(a.e - a.t))}px" title="${esc(a.kind)} up ${(a.e - a.t).toFixed(1)} s"></div>`).join('') + (p.actions || []).map((a, i) => `<div class="act${i % 2 ? ' l2' : ''}${a.beat ? ' onbeat' : ''}" style="left:${x(a.t)}px" data-type="act" data-i="${i}" title="${esc(a.kind)} on “${esc(a.anchor)}”${(a.kind === 'type' || a.kind === 'hear') && a.text ? ': ' + esc(a.text) : ''}${a.beat ? ` · on the beat (was ${a.beat.was.toFixed(2)} s)` : ''}"><i></i><span>${esc(a.kind === 'go' ? 'go ' + a.screen : a.kind)}</span></div>`).join('')));
   if (musicOn()) {
-    const duck = (p.speech || []).map((sp) => `L${x(sp.s - .2)},24 L${x(sp.s)},31 L${x(sp.e)},31 L${x(sp.e + .6)},24`).join(' ');
+    const duck = (reading ? [] : p.speech || []).map((sp) => `L${x(sp.s - .2)},24 L${x(sp.s)},31 L${x(sp.e)},31 L${x(sp.e + .6)},24`).join(' ');
     const name = musicFile() ? musicFile().split('/').pop() : "The app's music", bpm = S.beats && S.beats.available && S.beats.bpm ? ` · ${S.beats.bpm.toFixed(0)} BPM` : '';
-    out.push(lane(TRACKS[5], clip('music', 0, len, `<svg class="wave" preserveAspectRatio="none" viewBox="0 0 ${x(len)} 34">${Array.from({ length: Math.floor(x(len) / 4) }, (_, j) => { const h = 4 + 9 * Math.abs(Math.sin(j * .37) * Math.cos(j * .11)); return `<rect x="${j * 4}" y="${17 - h / 2}" width="2" height="${h}" fill="rgba(232,69,124,.55)"/>`; }).join('')}${beatTicks(len, x)}<path d="M0,24 ${duck} L${x(len)},24" fill="none" stroke="#fff" stroke-width="1.2" stroke-opacity=".7" vector-effect="non-scaling-stroke"/></svg><span>${esc(name)}${bpm} · ducks under the voice</span>`, 'data-type="music" data-i="0"')));
+    out.push(lane(TRACKS[5], clip('music', 0, len, `<svg class="wave" preserveAspectRatio="none" viewBox="0 0 ${x(len)} 34">${Array.from({ length: Math.floor(x(len) / 4) }, (_, j) => { const h = 4 + 9 * Math.abs(Math.sin(j * .37) * Math.cos(j * .11)); return `<rect x="${j * 4}" y="${17 - h / 2}" width="2" height="${h}" fill="rgba(232,69,124,.55)"/>`; }).join('')}${beatTicks(len, x)}<path d="M0,24 ${duck} L${x(len)},24" fill="none" stroke="#fff" stroke-width="1.2" stroke-opacity=".7" vector-effect="non-scaling-stroke"/></svg><span>${esc(name)}${bpm}${reading ? '' : ' · ducks under the voice'}</span>`, 'data-type="music" data-i="0"')));
   } else out.push(lane(TRACKS[5], `<span class="note" style="position:absolute;left:10px;top:50%;transform:translateY(-50%)">No music${S.spec && S.spec.sound === 'silent' ? ': silent' : ''}</span>`));
   out.push(lane(TRACKS[6], S.spec && S.spec.sound === 'silent' ? '' : (p.sfx || []).map((f, i) => clip(`sfx ${f.sound === 'tap' ? 'r1' : 'r2'}`, f.t, f.t + .9, esc(f.sound), `data-type="sfx" data-i="${i}" title="${esc(f.sound)}"`)).join('')));
   lanes.innerHTML = r + out.join('');
@@ -1406,12 +1518,22 @@ let scrub = false;
 lanesWrap.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   if (e.target.closest('.ruler') || e.target.closest('.head')) { scrub = true; seek(tFromEvent(e)); return; }
+  const g = e.target.closest('.grip'), gl = g && g.closest('.lane');
+  if (g && !locked.has(gl.dataset.k)) { startHoldDrag(e, +g.dataset.grip); return; }
+  const ip = e.target.closest('[data-mark]');
+  if (ip && !locked.has('words')) { seek(+ip.dataset.seek); selectMark(ip.dataset.mark); wantFrame(); return; }
+  const ac = e.target.closest('.act[data-type]');
+  if (ac && !locked.has('act')) { select('act', +ac.dataset.i); startActDrag(e, +ac.dataset.i); return; }
   const c = e.target.closest('[data-type]'), laneEl = e.target.closest('.lane');
   if (c && laneEl && !locked.has(laneEl.dataset.k)) select(c.dataset.type, +c.dataset.i);
   else if (laneEl) { select(null); seek(tFromEvent(e)); }
 });
 addEventListener('pointermove', (e) => { if (scrub) seek(tFromEvent(e)); });
 addEventListener('pointerup', () => { scrub = false; });
+lanesWrap.addEventListener('dblclick', (e) => {
+  const il = e.target.closest('[data-introline]'); if (il) { editIntroLineInPlace(il, +il.dataset.introline); return; }
+  const c = e.target.closest('.clip.words, .clip.voice'); if (c && !e.target.closest('.grip') && !c.dataset.mark) editWordsInPlace(+c.dataset.i);
+});
 $('#heads').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const k = b.closest('.th').dataset.k, set = b.dataset.act === 'eye' ? hidden : locked;
@@ -1477,12 +1599,20 @@ ctx.addEventListener('click', (e) => { const b = e.target.closest('button'); if 
 addEventListener('pointerdown', (e) => { if (!e.target.closest('.ctx')) ctx.hidden = true; if (!e.target.closest('.menu') && !e.target.closest('#projBtn')) closeReelMenu(); });
 lanesWrap.addEventListener('contextmenu', (e) => {
   const c = e.target.closest('[data-type]');
-  if (!c) { const t = tFromEvent(e); openMenu(e, [['Move the playhead here', '', '', () => seek(t)], ['Add a line here', '', '', () => addLine(lineAt(t))], ['hr'], ['Copy the time', 'C', '', copyTime], ['Render a still', 'S', '', still]]); return; }
+  const at = { x: e.clientX, y: e.clientY };
+  if (!c) { const t = tFromEvent(e); openMenu(e, [['Move the playhead here', '', '', () => seek(t)], ['Add a line here', '', '', () => addLine(lineAt(t))], ['Add a move here…', '', '', () => pickMove(at, lineAt(t))], ['hr'], ['Copy the time', 'C', '', copyTime], ['Render a still', 'S', '', still]]); return; }
   const type = c.dataset.type, i = +c.dataset.i; select(type, i);
+  if (type === 'intro') { openMenu(e, [['Edit the intro', '', '', () => select('intro', 0)], ['Look for the intro…', '', '', () => pickLook(at, { intro: true })], ['Write it with Claude…', '', '', () => aiAction('intro')], ['hr'], ['Remove the intro', '', 'danger', S.spec.open ? () => edit((s) => { delete s.open; }) : null]]); return; }
   const T = { voice: 1, words: 1 };
   const items = T[type] ? [
     ['Re-voice line', '', '', () => revoice(i)],
-    ['Edit the words', '', '', () => { select('voice', i); setTimeout(() => { const ta = $('#sayT'); if (ta) ta.focus(); }, 0); }],
+    ['Edit the words', 'double-click', '', () => editWordsInPlace(i)],
+    ['Add a move…', '', '', () => pickMove(at, i)],
+    ['Pick a part on the screen', 'P', '', () => { select('voice', i, { seek: false }); setParts(true); }],
+    ['Look from this line…', '', '', () => pickLook(at, { line: i })],
+    ['Text style…', '', '', () => pickBorrow(at, { line: i }, 'reveal')],
+    ['Render this line', 'R', '', () => { S.mode = 'render'; drawPreviewState(); renderLine(i, false); }],
+    ['hr'],
     ['Add a line after', '', '', () => addLine(i)],
     ['Move up', '', '', i > 0 ? () => moveLine(i, -1) : null],
     ['Move down', '', '', i < lines().length - 1 ? () => moveLine(i, 1) : null],
@@ -1490,19 +1620,23 @@ lanesWrap.addEventListener('contextmenu', (e) => {
     ['Copy the text', '', '', () => navigator.clipboard && navigator.clipboard.writeText(lines()[i].text).then(() => toast('Copied'))],
     ['Delete line', '⌫', 'danger', lines().length > 1 ? () => deleteLine(i) : null],
   ] : type === 'look' ? [
-    ['Change look…', '', '', () => setTab('looks')],
+    ['Change look…', '', '', () => pickLook(at, { band: i })],
     ['New look from the line at the playhead', '', '', () => splitLook()],
     ['Apply to the whole reel', '', '', () => wholeReelLook(i)],
     ['hr'],
     ['Remove this change of look', '', 'danger', lookTarget(i).line != null ? () => edit((s) => { delete s.lines[lookTarget(i).line].look; }) : null],
   ] : type === 'act' ? [
     ['Move to another word…', '', '', () => { const el = $('#ancS'); if (el) el.focus(); }],
-    ['Change action…', '', '', () => { const el = $('#kindOpts button'); if (el) el.focus(); }],
+    ['Change the move…', '', '', () => pickKind(at, i)],
+    ['Pick its part on the screen', 'P', '', ['tap', 'focus', 'lift'].includes(S.plan.actions[i].kind) ? () => setParts(true) : null],
     ['hr'],
     ['Delete', '⌫', 'danger', () => deleteAction(i)],
   ] : type === 'scene' ? [
     ['Go to its start', '', '', () => seek(S.plan.scenes[i].s + .02)],
     ['Use another screen…', '', '', () => setTab('screens')],
+    ['Look for this scene…', '', '', () => pickLook(at, { scene: i })],
+    ['Camera…', '', '', () => pickBorrow(at, { scene: i }, 'camera')],
+    ['Transition into it…', '', '', () => pickBorrow(at, { scene: i }, 'transition')],
     ['Render a still here', 'S', '', still],
   ] : [['Copy the time', 'C', '', copyTime], ['Render a still', 'S', '', still]];
   openMenu(e, items);
@@ -1554,7 +1688,15 @@ function setActionAnchor(a, anchor) {
   edit((s) => { const from = doOf(s, a.line, a.anchor), v = from[a.kind]; delete from[a.kind]; doOf(s, a.line, anchor)[a.kind] = v; tidyDo(s.lines[a.line]); });
   S.sel.key = { line: a.line, anchor, kind: a.kind };
 }
-function setActionValue(a, value) { edit((s) => { doOf(s, a.line, a.anchor)[a.kind] = value; }); }
+function setActionValue(a, value) { edit((s) => { const d = doOf(s, a.line, a.anchor); d[a.kind] = keepOwn(a.kind, d[a.kind], value); }); }
+// A move's own settings survive a new target: a focus's style, a tap's real press, a lift's motion.
+var OWN_KEYS = { lift: ['z', 'scale', 'tilt', 'turn', 'roll', 'delay', 'rise', 'hold'], focus: ['style'], tap: ['press'] };
+function keepOwn(kind, old, nw) {
+  const keys = OWN_KEYS[kind]; if (!keys || !old || Array.isArray(old) || typeof old !== 'object') return nw;
+  const extra = {}; keys.forEach((k) => { if (old[k] != null && !(nw && typeof nw === 'object' && !Array.isArray(nw) && k in nw)) extra[k] = old[k]; });
+  if (!Object.keys(extra).length) return nw;
+  return Array.isArray(nw) ? (kind === 'lift' ? { box: nw, ...extra } : nw) : { ...nw, ...extra };
+}
 function setActionTarget(a, box) {
   const d = ((specLine(a.line) || {}).do || {})[a.anchor] || {};
   if (a.kind === 'type') { const v = d.type; setActionValue(a, { text: typeof v === 'string' ? v : (v && v.text) || '', into: box }); }
@@ -1576,6 +1718,7 @@ function deleteAction(i) {
 // Where a band on the Look track comes from: a line's look, the end card's, or the reel's.
 function lookTarget(i) {
   const b = (S.plan.looks || [])[i]; if (!b) return { reel: true };
+  if (b.part === 'Intro' && b.s < .01) return { intro: true };
   const bands = S.plan.looks || [];
   if (S.spec.end && S.spec.end.look === b.look && i === bands.length - 1 && i > 0) return { end: true };
   const k = lines().findIndex((ln) => Math.abs(ln.s - b.s) < .06);
@@ -1583,7 +1726,7 @@ function lookTarget(i) {
   if (k > 0) { const j = lines().findIndex((ln, n) => n <= k && specLine(n) && specLine(n).look === b.look); if (j >= 0) return { line: j }; }
   return { reel: true };
 }
-function targetName(tg) { return tg.end ? 'the end card' : tg.line != null ? `line ${tg.line + 1} onward` : 'the whole reel'; }
+function targetName(tg) { return tg.intro ? 'the intro' : tg.end ? 'the end card' : tg.line != null ? `line ${tg.line + 1} onward` : 'the whole reel'; }
 function applyLook(k) {
   let tg;
   if (S.sel && S.sel.type === 'look') tg = lookTarget(S.sel.i);
@@ -1591,6 +1734,7 @@ function applyLook(k) {
   else { const bi = (S.plan.looks || []).indexOf(bandAt(now())); tg = bi >= 0 ? lookTarget(bi) : { reel: true }; }
   edit((s) => {
     if (tg.end) { s.end = s.end || {}; s.end.look = k; }
+    else if (tg.intro) { s.chapters = s.chapters || {}; s.chapters.intro = { ...(s.chapters.intro || {}), look: k }; }
     else if (tg.line != null) s.lines[tg.line].look = k;
     else s.look = k;
   });
@@ -1691,7 +1835,7 @@ async function startJob(kind, body) {
     const j = await getJson('/api/n/job?id=' + encodeURIComponent(r.body.id));
     if (!j.ok) return;
     S.jobs[key] = j.body; if (S.sel == null || (S.sel.type === 'voice' && body.line === S.sel.i)) drawInspector();
-    if (j.body.state === 'done') { toast(kind === 'voice' ? 'Voiced: the timeline follows the take' : 'Aligned: every word has its time'); await loadPlan(); drawTimeline(); drawPreviewState(); if (S.watch && S.mode === 'render') renderPreview(true); }
+    if (j.body.state === 'done') { toast(kind === 'voice' ? 'Voiced: the timeline follows the take' : 'Aligned: every word has its time'); await loadPlan(); drawTimeline(); S.ver++; drawPreviewState(); if (S.mode === 'render') wantFrame(); }
     else if (j.body.state === 'failed') toast(j.body.error || 'It failed');
     else setTimeout(poll, 900);
   };
@@ -1722,7 +1866,7 @@ const onOpts = (id, fn) => { const el = document.getElementById(id); if (el) el.
 function drawInspector() {
   const b = $('#inspBody');
   if (!S.spec) { hdr('var(--accent)', 'Reel', ''); b.innerHTML = '<p class="note" style="margin-top:12px">Open or start a narrated reel to edit it.</p>'; return; }
-  if (!S.sel) return reelInspector(b);
+  if (!S.sel) return S.parts ? partsInspector(b) : reelInspector(b);
   const { type, i } = S.sel;
   if (type === 'voice') return lineInspector(b, i);
   if (type === 'words') return wordsInspector(b, i);
@@ -1731,19 +1875,28 @@ function drawInspector() {
   if (type === 'look') return lookInspector(b, i);
   if (type === 'music') return musicInspector(b);
   if (type === 'sfx') return sfxInspector(b, i);
+  if (type === 'intro') return introInspector(b);
+  if (type === 'parts') return partsInspector(b);
+  if (type === 'mark') return markInspector(b, S.sel.id);
 }
 function reelInspector(b) {
+  reelInspectorBase(b);
+  b.insertAdjacentHTML('beforeend', groundFields());
+  wireGround();
+}
+function reelInspectorBase(b) {
   const s = S.spec, v = s.voice || {}, tk = S.take, tm = (S.plan && S.plan.timing) || {};
   hdr('var(--accent)', 'Reel', S.reel);
   const prov = v.provider || (v.audio ? 'file' : 'kokoro'), P = PROVIDERS.find((x) => x.p === prov) || PROVIDERS[0];
   b.innerHTML = `${drNotes(null)}<div class="field"><div class="lab">Arc</div>${sel1('arcS', ARCS, s.arc || 'walkthrough', 'Arc')}</div>
     <div class="field"><div class="lab">Timing <span>${esc(tm.source || '')}</span></div>${optsRow('timingO', TIMINGS, s.timing || 'voice')}</div>
-    <div class="two"><div class="field"><div class="lab">Length</div><div class="inp mono">${L().toFixed(1)} s</div></div><div class="field"><div class="lab">Lines</div><div class="inp mono">${(s.lines || []).length}</div></div></div>
+    <div class="two"><div class="field"><div class="lab">Length${s.timing === 'read' ? ` <span>${s.length ? 'fitted' : 'by its pace'}</span>` : ''}</div>${s.timing === 'read' ? `<div class="inp mono"><input type="number" id="lenI" min="5" max="600" step="0.5" value="${s.length || L().toFixed(1)}" aria-label="Length in seconds"><em>s</em></div>` : `<div class="inp mono">${L().toFixed(1)} s</div>`}</div><div class="field"><div class="lab">Lines</div><div class="inp mono">${(s.lines || []).length}</div></div></div>
+    ${s.timing === 'read' ? `<div class="field"><span class="note">${s.length ? `Fitted to ${s.length} s: the words read at ${S.plan && S.plan.fit ? S.plan.fit.pace : '…'} wpm, whatever you change. Now ${L().toFixed(1)} s.` : 'Type a length to fit the reel to it: the reading pace follows. The intro and end card are in it.'}</span>${s.length ? '<button class="btn2 sm" id="lenOffB">Let the pace set it</button>' : ''}</div>` : ''}
     <div class="field"><div class="lab">Voice</div>${sel1('provS', PROVIDERS.map((x) => [x.p, x.n + (x.warn ? ' · drafts only' : '')]), prov, 'Voice provider')}
       <div class="inp"><input type="text" id="voiceI" list="voiceL" value="${esc(v.voice || '')}" placeholder="${esc(P.voices[0] || 'voice id')}" aria-label="Voice"><datalist id="voiceL">${P.voices.map((x) => `<option value="${esc(x)}">`).join('')}</datalist><em>voice</em></div>
       ${prov === 'file' || s.timing === 'audio' ? `<div class="inp"><input type="text" id="audioI" value="${esc(v.audio || '')}" placeholder="app_reels/voice/recording.wav" aria-label="Recording"><em>file</em></div>` : ''}
       <span class="note${P.warn ? ' warn' : ''}">${esc(P.d)}</span></div>
-    ${rangeF('paceR', 'Pace', v.pace || 150, ' wpm', 100, 210, 5)}
+    ${s.timing === 'read' && s.length ? '' : rangeF('paceR', 'Pace', v.pace || 150, ' wpm', s.timing === 'read' ? 60 : 100, s.timing === 'read' ? 400 : 210, 5)}
     ${rangeF('speedR', 'Speed', v.speed || 1, '×', .7, 1.4, .05)}
     ${textF('toneI', 'Tone', v.tone, 'warm, unhurried')}
     <div class="field"><div class="lab">Take <span>${tk ? esc(tk.source || 'take') : 'none yet'}</span></div>
@@ -1765,6 +1918,8 @@ function reelInspector(b) {
   on('audioI', 'change', (e) => setVoice('audio', e.target.value.trim()));
   on('toneI', 'change', (e) => setVoice('tone', e.target.value.trim()));
   rangeLive('paceR', (x) => setVoice('pace', +x));
+  on('lenI', 'change', (e) => { const v = Math.round(+e.target.value * 10) / 10; if (v >= 5) { setReel('length', v); toast(`Fitting the reel to ${v} s`); } });
+  on('lenOffB', 'click', () => setReel('length', null));
   rangeLive('speedR', (x) => setVoice('speed', +x === 1 ? null : +x));
   on('voiceAllB', 'click', () => startJob('voice', { provider: (S.spec.voice || {}).provider, voice: (S.spec.voice || {}).voice, speed: (S.spec.voice || {}).speed }));
   on('alignB', 'click', () => { const a = prompt('The recording to time, relative to the app (empty: the take already there):', (S.spec.voice || {}).audio || ''); if (a !== null) startJob('align', a.trim() ? { audio: a.trim() } : {}); });
@@ -1791,7 +1946,7 @@ function lineInspector(b, i) {
       return `<div class="anc-row"><b title="${esc(a)}">${esc(a)}</b><span class="acts">${mine.map(([x, k]) => `<button class="pill" data-act="${k}">${esc(x.kind === 'go' ? 'go ' + x.screen : x.kind)}</button>`).join('')}<select class="addAct" data-anchor="${esc(a)}" aria-label="Add an action on ${esc(a)}"><option value="">＋</option>${Object.entries(KINDS).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></span></div>`;
     }).join('') : '<span class="note">None yet: put [brackets] round the words an action should land on.</span>'}</div>
     <div class="field"><div class="lab">Screen</div>${sel1('scrS', screenOpts(true), sl.screen, 'Screen')}</div>
-    ${rangeF('holdR', 'Pause after', sl.hold || 0, ' s', 0, 3, .1)}
+    ${rangeF('holdR', 'Pause after', sl.hold || 0, ' s', 0, 8, .1)}
     ${textF('chapI', 'Chapter', sl.chapter, 'starts a step: “Check it”')}
     <div class="field"><div class="lab">Look from this line</div>${sel1('lnLookS', lookOpts('Keep the look before'), sl.look || '', 'Look')}</div>
     <div class="field"><div class="lab">Voice</div><button class="btn2 pri" id="revB">Re-voice this line</button><span class="note">With ${esc(((S.spec.voice || {}).provider) || 'kokoro')}${(S.spec.voice || {}).voice ? ' · ' + esc(S.spec.voice.voice) : ''}; the rest of the take is kept.</span></div>
@@ -1812,6 +1967,11 @@ function lineInspector(b, i) {
   on('downB', 'click', () => moveLine(i, 1));
 }
 function wordsInspector(b, i) {
+  wordsInspectorBase(b, i);
+  b.insertAdjacentHTML('beforeend', `<div class="sec-t">Spoken words · whole reel, ${esc(S.format)}</div>${spokenFields()}`);
+  wireSpoken();
+}
+function wordsInspectorBase(b, i) {
   const ln = lines()[i] || {}, sl = specLine(i) || {}, bo = S.spec.borrow || {}, lb = lineBorrowAt(S.spec, i);
   hdr('var(--c-words)', 'Words', `line ${i + 1}`);
   b.innerHTML = `<div class="field"><div class="lab">Line ${i + 1}</div><div class="marked">${marked(sl.say)}</div><button class="btn2" id="editLineB">Edit the line</button></div>
@@ -1825,6 +1985,30 @@ function wordsInspector(b, i) {
   on('chapI', 'change', (e) => setLine(i, 'chapter', e.target.value.trim()));
 }
 function actionInspector(b, i) {
+  actionInspectorBase(b, i);
+  const a = (S.plan.actions || [])[i];
+  if (a && a.kind === 'lift' && S.sel && S.sel.type === 'act') { b.insertAdjacentHTML('beforeend', liftFields(a)); wireLift(a); }
+}
+// A lift's own motion over the look's, as Classic's part inspector set it.
+var LIFT_FIELDS = [['z', 'Height', 0, 400, 5, 150, ''], ['scale', 'Size', .6, 2, .02, 1.1, '×'], ['tilt', 'Tilt', -45, 45, 1, 0, '°'], ['turn', 'Turn', -45, 45, 1, 0, '°'], ['roll', 'Roll', -45, 45, 1, 0, '°'], ['delay', 'Starts after its word', 0, 3, .05, 0, ' s'], ['rise', 'Rises over', .1, 2, .05, .45, ' s'], ['hold', 'Stays up', .3, 8, .1, 2, ' s']];
+function liftFields(a) {
+  const own = LIFT_FIELDS.some(([k]) => a[k] != null);
+  return `<div class="sec-t">Its motion and timing <span style="opacity:.6">· ${own ? 'its own' : "the look's"}</span></div>` + LIFT_FIELDS.map(([k, n, lo, hi, st, d, u]) => `<div class="field"><label for="lf-${k}">${n} <span data-unit="${u}">${a[k] != null ? a[k] + u : "the look's"}</span></label><input class="rng" id="lf-${k}" type="range" min="${lo}" max="${hi}" step="${st}" value="${a[k] != null ? a[k] : d}"></div>`).join('') +
+    `<div class="field"><button class="btn2 sm" id="lfReset"${own ? '' : ' disabled'}>Use the look's motion</button><span class="note">How high it rises (the screen's units), its size and angles while it is up, and when: after its word, how long it takes to rise, how long it stays up. The look's where not set; the Actions track shows its time.</span></div>`;
+}
+function setLiftMotion(a, key, v) {
+  edit((s) => {
+    const d = doOf(s, a.line, a.anchor), old = d.lift;
+    const o = Array.isArray(old) ? { box: old } : { ...(old || {}) };
+    if (key === '*') LIFT_FIELDS.forEach(([k]) => delete o[k]); else if (v == null) delete o[key]; else o[key] = v;
+    d.lift = !LIFT_FIELDS.some(([k]) => o[k] != null) && o.box && Object.keys(o).length === 1 ? o.box : o;
+  });
+}
+function wireLift(a) {
+  LIFT_FIELDS.forEach(([k]) => rangeLive(`lf-${k}`, (v) => setLiftMotion(a, k, +v)));
+  on('lfReset', 'click', () => setLiftMotion(a, '*'));
+}
+function actionInspectorBase(b, i) {
   const a = (S.plan.actions || [])[i]; if (!a) { S.sel = null; return drawInspector(); }
   const sl = specLine(a.line) || {}, scr = (scenesList()[sceneIndexAt(a.t + .01)] || {}).screen;
   hdr('var(--c-act)', a.kind === 'go' ? `Go to ${screenLabel(a.screen)}` : KINDS[a.kind] ? KINDS[a.kind][0] : a.kind, `on “${a.anchor.length > 22 ? a.anchor.slice(0, 20) + '…' : a.anchor}” · ${a.t.toFixed(2)} s`);
@@ -1894,6 +2078,7 @@ function sceneInspector(b, i) {
   const inScene = lines().map((ln, k) => [ln, k]).filter(([ln]) => ln.s >= sc.s - .05 && ln.s < sc.e - .05);
   const ks = sc.screen === 'end' ? [] : inScene.map(([, k]) => k), cut = lineAtCut(sc);
   const end = S.spec.end || {}, logos = Object.keys((S.catalogue && S.catalogue.logos) || {});
+  if (sc.screen === 'end') return endInspector(b, null);
   b.innerHTML = (sc.screen === 'end' ? `${textF('endLineI', 'Closing line', end.line, 'Spend, say it, done.')}
       <div class="field"><div class="lab">Logo</div>${sel1('endLogoS', [['', 'None'], ...logos.map((x) => [x, x])].concat(end.logo && !logos.includes(end.logo) ? [[end.logo, end.logo]] : []), end.logo || '', 'Logo')}</div>
       ${textF('endUrlI', 'Address', end.url, 'your site')}
@@ -1970,17 +2155,21 @@ function setTab(k) { S.tab = k; S.search = ''; $$('#rail button').forEach((b) =>
 function drawLib() {
   const k = S.tab, t = TABS.find((x) => x.k === k), H = $('#libH'), B = $('#libBody');
   const screens = (S.catalogue && S.catalogue.screens) || [];
-  const counts = { screens: FIX ? 'placeholders' : `${screens.length}`, looks: `${LOOKS.length}`, motion: `${Object.keys(KINDS).length} actions`, text: `${STYLES.length}`, voice: `${PROVIDERS.length} providers`, audio: '', media: '', script: `${((S.spec && S.spec.lines) || []).length} lines`, ai: 'Claude Code' };
+  const counts = { screens: FIX ? 'placeholders' : `${screens.length} staged${S.inv && S.inv.items.length ? ` · ${S.inv.items.length} in the app` : ''}`, looks: `${LOOKS.length}`, motion: `${Object.keys(KINDS).length} actions`, text: `${STYLES.length}`, voice: `${PROVIDERS.length} providers`, audio: '', media: '', script: `${((S.spec && S.spec.lines) || []).length} lines`, ai: 'Claude Code' };
   const searchable = ['screens', 'looks'].includes(k);
-  H.innerHTML = `<h2>${t.n}<small>${counts[k]}</small></h2>${searchable ? `<label class="search">${ICON.search}<input type="search" id="libSearch" placeholder="Search ${t.n.toLowerCase()}" value="${esc(S.search)}" aria-label="Search ${t.n.toLowerCase()}"></label>` : ''}${k === 'looks' ? `<div class="lib-tabs" id="lookTabs">${['All', 'Packs', 'New', 'Light', 'Dark'].map((f) => `<button class="${f === S.lookFilter ? 'on' : ''}">${f}</button>`).join('')}</div>` : ''}`;
+  H.innerHTML = `<h2>${t.n}<small>${counts[k]}</small></h2>${searchable ? `<label class="search">${ICON.search}<input type="search" id="libSearch" placeholder="Search ${t.n.toLowerCase()}" value="${esc(S.search)}" aria-label="Search ${t.n.toLowerCase()}"></label>` : ''}${k === 'screens' ? `<div class="lib-tabs" id="invKinds">${INV_KINDS.map(([v, n]) => `<button data-v="${v}" class="${v === S.invKind ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}${k === 'looks' ? `<div class="lib-tabs" id="lookTabs">${['All', 'Packs', 'New', 'Light', 'Dark'].map((f) => `<button class="${f === S.lookFilter ? 'on' : ''}">${f}</button>`).join('')}</div>` : ''}`;
   const sq = S.search.toLowerCase();
   if (k === 'screens') {
     const ids = FIX ? [...new Set(scenesList().map((s) => s.screen).filter((x) => x !== 'end'))].map((id) => ({ id, label: screenLabel(id), kind: 'screen' })) : screens;
-    const list = ids.filter((s) => !sq || `${s.id} ${s.label}`.toLowerCase().includes(sq));
+    const kind = S.invKind, comp = (s) => (s.kind || 'screen') === 'component';
+    const list = ids.filter((s) => (kind === 'all' || (kind === 'component' ? comp(s) : !comp(s))) && (!sq || `${s.id} ${s.label}`.toLowerCase().includes(sq)));
     const used = new Set(scenesList().map((s) => s.screen));
     const cur = S.sel && S.sel.type === 'scene' ? S.plan.scenes[S.sel.i].screen : S.sel && (S.sel.type === 'voice' || S.sel.type === 'words') ? (specLine(S.sel.i) || {}).screen : null;
-    B.innerHTML = (list.length ? `<div class="grid2">${list.map((s) => `<button class="asset${cur === s.id ? ' on' : ''}" data-s="${esc(s.id)}" title="${used.has(s.id) ? 'In the reel: click to jump to it' : 'Click to use it for the selected line'}"><div class="thumb"><img src="${screenImg(s.id)}" alt="" loading="lazy"></div><div class="cap"><b>${esc(s.label || s.id)}</b>${s.kind === 'component' ? '<span class="badge">part</span>' : used.has(s.id) ? '<span class="badge ok">in reel</span>' : ''}</div></button>`).join('')}</div>` : `<p class="note">${S.catalogue ? 'No screens match.' : 'Drawing the app’s screens… this takes a minute the first time.'}</p>`) +
-      `<button class="lib-cta" id="addScreenB">${ICON.plus}Add from the app</button><p class="note" style="margin-top:10px">Drawn from the live widgets by the app's kit. Click one in the reel to jump to it; with a line selected, click another to put that line on it.</p>`;
+    const tile = (s) => `<button class="asset${cur === s.id ? ' on' : ''}" data-s="${esc(s.id)}" title="${used.has(s.id) ? 'In the reel: click to jump to it' : 'Click to use it for the selected line'}"><div class="thumb"><img src="${screenImg(s.id)}" alt="" loading="lazy"></div><div class="cap"><b>${esc(s.label || s.id)}</b>${comp(s) ? '<span class="badge">part</span>' : used.has(s.id) ? '<span class="badge ok">in reel</span>' : ''}</div></button>`;
+    const groups = [['Screens', list.filter((s) => !comp(s))], ['Components', list.filter(comp)]].filter(([, l]) => l.length);
+    const staged = list.length ? groups.map(([n, l]) => `<div class="sec-t" style="margin-top:4px">${n} in the studio · ${l.length}</div><div class="grid2">${l.map(tile).join('')}</div>`).join('') : `<p class="note">${!S.catalogue ? 'Drawing the app’s screens… this takes a minute the first time.' : screens.length ? 'None in the studio match.' : 'Nothing staged yet: pick from the app below and Claude stages it.'}</p>`;
+    B.innerHTML = staged + (FIX ? '' : invPanel(sq));
+    if (!FIX && !S.inv) loadInventory();
   } else if (k === 'script') {
     const sl = (S.spec && S.spec.lines) || [];
     B.innerHTML = (S.problems.length ? `<div class="drafted"><span><b>${S.problems.length} to put right</b> from the drafter. Each sits on its line and clears when you fix it.</span>${probs(null).map((x) => `<span>${esc(x.message)}</span>`).join('')}</div>` : '') + sl.map((ln, i) => { const p = lines()[i], ps = probs(i); return `<button class="script-line${S.sel && (S.sel.type === 'voice' || S.sel.type === 'words') && S.sel.i === i ? ' on' : ''}${ps.length ? ' flag' : ''}" data-i="${i}"><div class="meta"><span>${String(i + 1).padStart(2, '0')} · ${esc(ln.screen)}${ln.chapter ? ' · ' + esc(ln.chapter) : ''}</span><span>${p ? tc(p.s) : ''}</span></div>${marked(ln.say)}${ps.map((x) => `<span class="why">${esc(x.message)}</span>`).join('')}</button>`; }).join('') +
@@ -2016,7 +2205,7 @@ function drawLib() {
     const s = S.spec || {}, media = Array.isArray(s.media) ? s.media : s.media ? [s.media] : [];
     B.innerHTML = `<div class="sec-t" style="margin-top:4px">Over the reel</div>${media.length ? media.map((m) => `<div class="row-item"><span class="ic">${ICON.media}</span><span><b>${esc(m.file || m.path || m.type || 'media')}</b><small>${esc(JSON.stringify(m).slice(0, 80))}</small></span><span></span></div>`).join('') : '<p class="note">No pictures or clips over the reel.</p>'}
       <div class="sec-t">Hand</div><p class="note">${s.hand ? esc(JSON.stringify(s.hand)) : 'A fingertip draws the taps.'}</p>
-      <a class="lib-cta" href="/classic#build-${encodeURIComponent(S.reel || '')}" style="text-decoration:none">${ICON.plus}Add media in the classic studio</a>
+      <p class="note">Pictures and clips over the reel go in the spec's <span class="mono">"media"</span> (README → Media).</p>
       <div class="sec-t">3D hero clips</div><div id="heroList"><p class="note">${FIX ? 'Hero scenes are listed in the studio.' : 'Reading app_reels/hero/…'}</p></div>
       <p class="note">Rendered in Chrome from <span class="mono">app_reels/hero/</span>; a draft takes seconds. Place one with <span class="mono">"open": {"hero": …}</span> or the <b>3D hero clip</b> action on a word.</p>`;
     B.innerHTML += `<div class="sec-t">Device clips</div><div id="clipList"><p class="note">${FIX ? 'Device clips are listed in the studio.' : 'Reading app_reels/clips/…'}</p></div>
@@ -2028,7 +2217,7 @@ function drawLib() {
   const si = $('#libSearch'); if (si) si.addEventListener('input', () => { S.search = si.value; const pos = si.selectionStart; drawLib(); const n = $('#libSearch'); n.focus(); n.setSelectionRange(pos, pos); });
   renderAt(now());
 }
-$('#libH').addEventListener('click', (e) => { const b = e.target.closest('#lookTabs button'); if (b) { S.lookFilter = b.textContent; drawLib(); } });
+$('#libH').addEventListener('click', (e) => { const b = e.target.closest('#lookTabs button'); if (b) { S.lookFilter = b.textContent; drawLib(); } const v = e.target.closest('#invKinds button'); if (v) { S.invKind = v.dataset.v; drawLib(); } });
 $('#libBody').addEventListener('click', (e) => {
   const el = (sel) => e.target.closest(sel);
   if (el('[data-look]')) { applyLook(el('[data-look]').dataset.look); drawLib(); return; }
@@ -2040,7 +2229,11 @@ $('#libBody').addEventListener('click', (e) => {
     else toast('Select a line or a scene to put it on this screen');
     return;
   }
-  if (el('#addScreenB')) { addScreens(); return; }
+  if (el('#invStageB')) { stageScreens(); return; }
+  if (el('#invScanB')) { scanInventory(); return; }
+  if (el('#invFindB')) { findInApp(); return; }
+  if (el('#invDrawB')) { drawScreensAgain(); return; }
+  if (el('#invWatchB')) { openClaude(); return; }
   if (el('.script-line')) { select('voice', +el('.script-line').dataset.i); return; }
   if (el('#addLineL')) { addLine((S.spec.lines || []).length - 1); drawLib(); return; }
   if (el('#scriptL')) { writeScript(); return; }
@@ -2062,7 +2255,11 @@ $('#libBody').addEventListener('click', (e) => {
   if (el('[data-ai]')) { aiAction(el('[data-ai]').dataset.ai); return; }
 });
 $('#libBody').addEventListener('click', (e) => { const b = e.target.closest('#soundL button'); if (b) { setReel('sound', b.dataset.v === 'all' ? null : b.dataset.v); drawTimeline(); drawLib(); } });
-$('#libBody').addEventListener('change', (e) => { if (e.target.id === 'paceL') setVoice('pace', +e.target.value); });
+$('#libBody').addEventListener('change', (e) => {
+  if (e.target.id === 'paceL') setVoice('pace', +e.target.value);
+  if (e.target.dataset.inv != null) { const n = e.target.dataset.inv; if (e.target.checked) S.invPick.add(n); else S.invPick.delete(n); const b = $('#invStageB'); if (b) { b.disabled = !S.invPick.size || !!S.invBusy; b.textContent = stageLabel(); } }
+});
+$('#libBody').addEventListener('keydown', (e) => { if (e.target.id === 'invFindI' && e.key === 'Enter') findInApp(); });
 $('#libBody').addEventListener('input', (e) => { if (e.target.id === 'paceL') $('#paceN').textContent = e.target.value; });
 const mio = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('play', e.isIntersecting)), { rootMargin: '40px' });
 function observeMinis() { $$('#libBody .asset.look').forEach((el) => mio.observe(el)); }
@@ -2128,32 +2325,109 @@ $('#libBody').addEventListener('click', async (e) => {
 });
 
 /* ---------- Screens from the app ---------- */
-async function addScreens() {
-  if (FIX) { toast('Fixture: screens come from the app’s kit in the studio'); return; }
-  const inv = (await getJson('/api/inventory')).body || { items: [] }, unstaged = (await getJson('/api/screens/unstaged')).body || [];
-  const items = inv.items.length ? inv.items : unstaged.map((u) => ({ name: u.name, file: u.file, kind: 'screen' }));
-  const picked = new Set();
-  const bg = modal(`<h3>Add screens from the app<button aria-label="Close" data-x style="color:var(--text3)">✕</button></h3>
-    <span class="note">${inv.taken ? `${inv.items.length} places in the app, read ${new Date(inv.taken).toLocaleString()}.` : 'Screen widgets in lib/ the kit does not stage yet.'} Claude Code stages the ones you pick, then the catalogue is drawn again.</span>
-    <div class="ilist">${items.length ? items.map((i, k) => `<label class="irow${i.staged ? ' staged' : ''}"><input type="checkbox" data-k="${k}" ${i.staged ? 'disabled' : ''}><span><b>${esc(i.name)}</b><small>${esc(i.description || i.file || i.route || '')}</small></span><span class="badge">${i.staged ? 'in studio' : esc(i.kind || 'screen')}</span></label>`).join('') : '<p class="note">Nothing listed yet: read the app, or describe what to find.</p>'}</div>
-    <div class="inp"><input type="text" id="findI" placeholder="Describe a screen to find: the receipt scanner…" aria-label="Describe a screen"></div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn2" id="scanB">Read the app again</button><button class="btn2" id="findB">Ask Claude to find it</button><button class="btn2 pri" id="stageB" disabled>Stage with Claude</button></div>`);
-  $$('input[type=checkbox]', bg).forEach((c) => c.addEventListener('change', () => { if (c.checked) picked.add(+c.dataset.k); else picked.delete(+c.dataset.k); $('#stageB', bg).disabled = !picked.size; $('#stageB', bg).textContent = picked.size ? `Stage ${picked.size} with Claude` : 'Stage with Claude'; }));
-  $('#scanB', bg).onclick = async () => { bg.remove(); toast('Claude is reading the app'); openClaude(); await getJson('/api/inventory/scan', { method: 'POST' }); addScreens(); };
-  $('#findB', bg).onclick = async () => { const d = $('#findI', bg).value.trim(); if (!d) return toast('Describe what to look for'); bg.remove(); toast('Claude is looking'); openClaude(); const r = await getJson('/api/inventory/find', { method: 'POST', body: JSON.stringify({ description: d }) }); toast(r.body && r.body.added && r.body.added.length ? 'Found: ' + r.body.added.map((i) => i.name).join(', ') : 'Nothing matched that'); addScreens(); };
-  $('#stageB', bg).onclick = async () => {
-    const chosen = [...picked].map((k) => items[k]); bg.remove(); toast(`Claude is staging ${chosen.length}; a few minutes`); openClaude();
-    const r = await getJson('/api/screens/stage', { method: 'POST', body: JSON.stringify({ items: chosen }) });
-    if (r.ok && r.body.ok) { S.catalogue = (await getJson('/api/catalogue')).body; drawLib(); toast('Staged: ' + String(r.body.summary || '').split('\n')[0]); }
-    else toast('Could not stage them: ' + ((r.body && r.body.error) || 'see the log'));
-  };
+// Everything in the app worth showing, from app_reels/inventory.json: what the
+// kit stages already sits in the grid above; the rest is listed here to stage.
+const INV_KINDS = [['all', 'All'], ['screen', 'Screens'], ['sheet', 'Sheets'], ['dialog', 'Dialogs'], ['component', 'Components']];
+const INV_BUSY = { scan: 'Claude is reading the app for its screens, sheets, dialogs and components…', find: 'Claude is looking for it…', stage: 'Claude is staging them, then the screens are drawn again: a few minutes.', draw: 'Drawing the screens again…' };
+function stageLabel() { return S.invBusy === 'stage' ? 'Staging…' : S.invPick.size ? `Stage ${S.invPick.size} with Claude` : 'Stage with Claude'; }
+function invPanel(sq) {
+  const inv = S.inv, kind = S.invKind;
+  const rest = inv ? inv.items.filter((i) => !i.staged && (kind === 'all' || (i.kind || 'screen') === kind) && (!sq || [i.name, i.description, i.route, i.file].some((v) => String(v || '').toLowerCase().includes(sq)))) : [];
+  const waiting = !inv ? 'Reading the inventory…' : !inv.taken && !S.invBusy ? 'No inventory yet.' : '';
+  return `<div class="sec-t">In the app · not staged${inv ? ` · ${rest.length}` : ''}</div>
+    ${S.invBusy ? `<p class="note busy-note">${INV_BUSY[S.invBusy]} <button class="btn2 sm" id="invWatchB">Watch</button></p>` : ''}
+    ${waiting ? `<p class="note">${waiting}</p>` : `<div class="ilist inv">${rest.map((i) => `<label class="irow"><input type="checkbox" data-inv="${esc(i.name)}" ${S.invPick.has(i.name) ? 'checked' : ''}><span><b>${esc(i.name)}</b><small>${esc(i.description || i.route || i.file || '')}</small></span><span class="badge">${esc(i.kind || 'screen')}</span></label>`).join('') || `<p class="note">${sq || kind !== 'all' ? 'Nothing here matches.' : 'Everything the app has is staged.'}</p>`}</div>`}
+    <button class="btn2 pri" id="invStageB" style="width:100%;margin-top:10px" ${!S.invPick.size || S.invBusy ? 'disabled' : ''}>${stageLabel()}</button>
+    <div class="inp" style="margin-top:10px"><input type="text" id="invFindI" placeholder="Not listed? Describe it: the sheet that confirms a payment" aria-label="Describe something in the app"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn2 sm" id="invFindB" ${S.invBusy ? 'disabled' : ''}>Ask Claude to find it</button><button class="btn2 sm" id="invScanB" ${S.invBusy ? 'disabled' : ''}>Read the app again</button><button class="btn2 sm" id="invDrawB" ${S.invBusy ? 'disabled' : ''}>Draw the screens again</button></div>
+    <p class="note" style="margin-top:10px">${inv && inv.taken ? `${inv.items.length} places, read ${new Date(inv.taken).toLocaleString()}. ` : ''}Staging puts a screen in the kit with the demo state it needs; then it is drawn from its live widgets, and a line can go on it.</p>`;
 }
+async function loadInventory() {
+  if (S.invLoading) return; S.invLoading = true;
+  const r = await getJson('/api/inventory'); S.invLoading = false;
+  S.inv = (r.body && r.body.items) ? r.body : { items: [], taken: null };
+  // A new project: read the app once, by itself, so the panel lists it.
+  if (!S.inv.taken && !S.invAuto) { S.invAuto = true; scanInventory(); return; }
+  if (S.tab === 'screens') drawLib();
+}
+async function invJob(kind, run) {
+  if (S.invBusy) return; S.invBusy = kind; if (S.tab === 'screens') drawLib();
+  try { await run(); } finally { S.invBusy = ''; if (S.tab === 'screens') drawLib(); }
+}
+function scanInventory() {
+  if (FIX) { toast('Fixture: the app is read in the studio'); return; }
+  return invJob('scan', async () => {
+    openClaude();
+    const r = await getJson('/api/inventory/scan', { method: 'POST' });
+    if (r.body && r.body.items) S.inv = r.body; else { toast('Could not read the app: see the log'); S.inv = (await getJson('/api/inventory')).body; }
+    toast(`${(S.inv.items || []).length} places in the app`);
+  });
+}
+function findInApp() {
+  const box = $('#invFindI'), d = box ? box.value.trim() : '';
+  if (!d) { toast('Describe what to look for'); if (box) box.focus(); return; }
+  return invJob('find', async () => {
+    openClaude();
+    const r = await getJson('/api/inventory/find', { method: 'POST', body: JSON.stringify({ description: d }) });
+    if (r.body && r.body.items) S.inv = r.body;
+    const added = (r.body && r.body.added) || [];
+    added.forEach((i) => S.invPick.add(i.name)); S.invKind = 'all'; S.search = '';
+    toast(added.length ? 'Found: ' + added.map((i) => i.name).join(', ') + ' (ticked, ready to stage)' : 'Nothing matched that');
+  });
+}
+function stageScreens() {
+  const items = ((S.inv && S.inv.items) || []).filter((i) => S.invPick.has(i.name) && !i.staged);
+  if (!items.length) return;
+  return invJob('stage', async () => {
+    toast(`Claude is staging ${items.length}; a few minutes`); openClaude();
+    const r = await getJson('/api/screens/stage', { method: 'POST', body: JSON.stringify({ items }) });
+    if (r.ok && r.body.ok) {
+      S.invPick.clear();
+      S.catalogue = (await getJson('/api/catalogue')).body; S.inv = (await getJson('/api/inventory')).body;
+      toast('Staged: ' + String(r.body.summary || '').split('\n')[0]);
+    } else toast('Could not stage them: ' + ((r.body && r.body.error) || 'see the log'));
+  });
+}
+function drawScreensAgain() {
+  return invJob('draw', async () => {
+    await getJson('/api/catalogue', { method: 'POST' });
+    // The drawing is a job of the studio's: wait for it, then read it.
+    for (let n = 0; n < 240; n++) { await new Promise((r) => setTimeout(r, 1500)); const st = (await getJson('/api/state')).body || {}; if (st.job !== 'Drawing the screens') break; }
+    S.catalogue = (await getJson('/api/catalogue')).body; toast('Screens drawn again');
+  });
+}
+
+/* ---------- Every render ---------- */
+async function rendersDialog() {
+  if (FIX) { toast('Fixture: renders are listed in the studio'); return; }
+  const size = (b) => b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+  const bg = modal(`<h3>Every render<button aria-label="Close" data-x style="color:var(--text3)">✕</button></h3><div id="vPlay" hidden style="margin:6px 0 10px"><video controls playsinline style="width:100%;max-height:46vh;border-radius:10px;background:#000"></video><span class="note"></span></div><div id="vList" class="vlist"><p class="note">Reading app_reels/out/…</p></div><div style="display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap"><span class="note" id="cleanNote"></span><label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cleanF"> Older finals too</label><button class="btn2" id="cleanB">Clean up…</button></div>`);
+  const draw = async () => {
+    const vs = ((await getJson('/api/library')).body || {}).videos || [];
+    $('#vList', bg).innerHTML = vs.length ? vs.map((v) => `<div class="vrow"><button class="vthumb" data-play="${esc(v.file)}" title="Play it here"><img src="/thumbs/${encodeURIComponent(v.file.replace(/\.mp4$/, '.jpg'))}" alt="" loading="lazy"></button><span><b>${esc(v.file)}</b><small>${esc(v.reel)} · ${esc(v.format)}${v.duration ? ' · ' + v.duration.toFixed(1) + ' s' : ''} · ${size(v.bytes)} · ${new Date(v.modified).toLocaleString()}</small></span><span class="bts"><button class="btn2 sm" data-play="${esc(v.file)}">Watch</button><button class="btn2 sm" data-open="${esc(v.file)}">Open</button><button class="btn2 sm" data-reveal="${esc(v.file)}">Reveal</button></span></div>`).join('') : '<p class="note">Nothing rendered yet.</p>';
+    $$('[data-open]', bg).forEach((b) => (b.onclick = () => fetch('/api/openfile?file=' + encodeURIComponent(b.dataset.open), { method: 'POST' })));
+    $$('[data-reveal]', bg).forEach((b) => (b.onclick = () => fetch('/api/reveal?file=' + encodeURIComponent(b.dataset.reveal), { method: 'POST' })));
+    $$('[data-play]', bg).forEach((b) => (b.onclick = () => { const pl = $('#vPlay', bg); pl.hidden = false; const v = pl.querySelector('video'); v.src = '/out/' + encodeURIComponent(b.dataset.play); v.play().catch(() => {}); pl.querySelector('span').textContent = b.dataset.play; }));
+  };
+  $('#cleanB', bg).onclick = async () => {
+    const finals = $('#cleanF', bg).checked;
+    const plan = (await getJson('/api/clean' + (finals ? '?finals=1' : ''))).body || { items: [], total: 0 };
+    if (!plan.items.length) { $('#cleanNote', bg).textContent = 'Nothing to clean up: drafts, previews and stills are already gone.'; return; }
+    if (!confirm(`Remove ${plan.items.length} files (${size(plan.total)})? ${finals ? 'Older finals go too; the newest of each stays.' : 'Finished videos stay.'}`)) return;
+    const r = await getJson('/api/clean' + (finals ? '?finals=1' : ''), { method: 'POST' });
+    $('#cleanNote', bg).textContent = r.ok ? `Freed ${size(r.body.freed || 0)}.` : 'Could not clean up: see the log';
+    draw();
+  };
+  draw();
+}
+$('#rendersBtn').addEventListener('click', rendersDialog);
 
 /* ---------- AI ---------- */
 async function aiAction(kind) {
   if (kind === 'draft') { draftDialog(); return; }
   if (FIX) { toast('Fixture: Claude Code runs in the studio'); return; }
-  if (kind === 'find' || kind === 'scan') { addScreens(); return; }
+  if (kind === 'find') { setTab('screens'); setTimeout(() => { const b = $('#invFindI'); if (b) b.focus(); }, 50); return; }
+  if (kind === 'scan') { setTab('screens'); scanInventory(); return; }
   if (kind === 'intro') {
     const asks = prompt('What should the intro do? (empty: a strong opening)', '');
     if (asks === null) return;
@@ -2340,12 +2614,12 @@ $('#projBtn').addEventListener('click', async () => {
   const nar = S.specs.filter((x) => x.spec && Array.isArray(x.spec.lines) && x.spec.lines.length), other = S.specs.filter((x) => !nar.includes(x));
   reelMenu = document.createElement('div'); reelMenu.className = 'menu'; reelMenu.setAttribute('role', 'menu');
   reelMenu.innerHTML = `<h4>Narrated reels</h4>${FIX ? `<button class="on">${esc(S.reel)}<span>fixture</span></button>` : nar.map((x) => `<button data-reel="${esc(x.name)}" class="${x.name === S.reel ? 'on' : ''}">${esc(x.name)}<span>${x.spec.lines.length} lines</span></button>`).join('') || '<p class="note" style="margin:4px 10px">None yet.</p>'}
-    ${FIX ? '' : `<button data-new>＋ New narrated reel<span></span></button>`}
-    ${other.length ? `<h4>In the classic studio</h4>${other.map((x) => `<a href="/classic#build-${encodeURIComponent(x.name)}">${esc(x.name)}<span>${esc((x.spec && x.spec.pack) || 'beats')}</span></a>`).join('')}` : ''}
-    <h4>Finished videos</h4><a href="/classic">Every render, in the Library<span>/classic</span></a>`;
+    ${FIX ? '' : `<button data-new>＋ New narrated reel<span></span></button><button data-rename>Rename this reel…<span>${esc(S.reel || '')}</span></button>`}
+    ${other.length ? `<h4>Beats reels · render from the terminal</h4>${other.map((x) => `<p class="note" style="margin:4px 10px" title="dart run blaq_reel render ${esc(x.name)}">${esc(x.name)} <span class="mono">${esc((x.spec && x.spec.pack) || 'beats')}</span></p>`).join('')}` : ''}
+    <h4>Finished videos</h4><button data-renders>Every render<span>${FIX ? 'fixture' : 'watch, reveal, clean up'}</span></button>`;
   document.body.appendChild(reelMenu);
   const r = $('#projBtn').getBoundingClientRect(); reelMenu.style.left = Math.max(8, Math.min(innerWidth - reelMenu.offsetWidth - 8, r.left)) + 'px'; reelMenu.style.top = r.bottom + 6 + 'px';
-  reelMenu.addEventListener('click', (e) => { const b = e.target.closest('[data-reel]'); if (b) { closeReelMenu(); loadReel(b.dataset.reel); } if (e.target.closest('[data-new]')) { closeReelMenu(); newReel(); } });
+  reelMenu.addEventListener('click', (e) => { const b = e.target.closest('[data-reel]'); if (b) { closeReelMenu(); loadReel(b.dataset.reel); } if (e.target.closest('[data-new]')) { closeReelMenu(); newReel(); } if (e.target.closest('[data-renders]')) { closeReelMenu(); rendersDialog(); } if (e.target.closest('[data-rename]')) { closeReelMenu(); renameReel(); } });
 });
 
 /* ---------- Languages and hooks ---------- */
@@ -2535,7 +2809,7 @@ function toast(msg) { let t = $('.toast'); if (!t) { t = document.createElement(
 $('#addLineB').addEventListener('click', () => S.spec && addLine(lineAt(now())));
 $('#delB').addEventListener('click', delSelected);
 $('#revoiceB').addEventListener('click', () => { const i = S.sel && (S.sel.type === 'voice' || S.sel.type === 'words') ? S.sel.i : lineAt(now()); revoice(i); });
-$('#watchB').addEventListener('click', (e) => { S.watch = !S.watch; e.currentTarget.classList.toggle('on', S.watch); toast(S.watch ? 'The preview renders again on every save' : 'Render the preview by hand (R)'); });
+$('#watchB').addEventListener('click', (e) => { S.watch = !S.watch; e.currentTarget.classList.toggle('on', S.watch); toast(S.watch ? 'In Real, the line you are on renders after each edit' : 'Render lines by hand (R)'); });
 function delSelected() {
   if (!S.sel) { toast('Select an action or a line first'); return; }
   if (S.sel.type === 'act') deleteAction(S.sel.i);
@@ -2556,11 +2830,684 @@ addEventListener('keydown', (e) => {
   else if (k === 'l' || k === 'L') $('#loopB').click();
   else if (k === 's' || k === 'S') still();
   else if (k === 'c' || k === 'C') copyTime();
-  else if (k === 'r' || k === 'R') renderPreview(false);
+  else if (k === 'r' || k === 'R') $('#exportBtn').click();
+  else if (k === 'p' || k === 'P') setParts(!S.parts);
   else if (k === 'Backspace' || k === 'Delete') { e.preventDefault(); delSelected(); }
   else if (k === 'Escape') { select(null); ctx.hidden = true; closeReelMenu(); }
 });
-addEventListener('resize', () => { fitStage(); drawTimeline(); drawSelBox(); });
+/* ---------- Real: the renderer's frames and rendered lines ---------- */
+// Paused, the preview is the renderer's frame at the playhead, drawn with every saved edit (about a
+// second, half size). Playing, it is a rendered line where one is fresh, else the whole preview, else
+// the sketch. Frames and lines belong to a version of the spec (S.ver, one per save).
+var realNow = { text: '', tone: '', lineB: false, allB: false };
+var vidOff = 0, frameTimer = null, frameAsk = 0, frameBusy = false, rangeBusy = null, rangeNext = null, autoLine = false, lastShow = '';
+function fkey(t) { return `${S.ver}|${S.format}|${(Math.round(t * 30) / 30).toFixed(3)}`; }
+function realSrc(t) {
+  const r = S.ranges.find((x) => x.ver === S.ver && x.fmt === S.format && t >= x.from - 1e-3 && t <= x.to - .02);
+  if (r) return { url: r.url, off: r.from, fresh: true, range: r };
+  const pv = S.preview;
+  return pv && pv.exists && pv.url ? { url: pv.url, off: 0, fresh: !pv.stale } : null;
+}
+function drawReal(t = now()) {
+  const img = $('#pvFrame');
+  let show = 'sketch', st = { text: '', tone: '', lineB: false, allB: false };
+  if (S.mode === 'render' && !FIX && !S.parts) {
+    const src = realSrc(t), fr = S.frames.get(fkey(t)), url = fr && fr.url, li = lineAt(t) + 1;
+    const said = (s2) => (s2.range ? { text: `<b>Rendered</b> · line ${s2.range.i + 1}, every edit in`, tone: 'ok', lineB: false, allB: false } : { text: '<b>Rendered video</b> · every edit in', tone: 'ok', lineB: false, allB: false });
+    if (playing && src && src.fresh) { show = 'video'; st = said(src); }
+    else if (playing && liveUrl) { show = 'live'; st = { text: `<b>Live</b> · playing the reel as it draws, ${liveFps ? liveFps.toFixed(0) + ' frames a second' : 'starting…'}`, tone: 'ok', lineB: false, allB: false }; if (img.getAttribute('src') !== liveUrl) { img.src = liveUrl; img.dataset.t = liveT; } }
+    else if (!playing && url) { show = 'frame'; st = { text: `<b>Live</b> · ${t.toFixed(2)} s, every edit in`, tone: 'ok', lineB: false, allB: false }; if (img.getAttribute('src') !== url) { img.src = url; img.dataset.t = t; } }
+    else if (!playing && src && src.fresh) { show = 'video'; st = said(src); }
+    else if (!playing && img.getAttribute('src') && Math.abs((+img.dataset.t || 0) - t) < .05) { show = 'frame-old'; st = { text: frameBusy ? `<b>Drawing the real frame</b> with your change…` : '', tone: frameBusy ? 'busy' : '', lineB: false, allB: false }; }
+    else st = { text: S.state && S.state.renderer === false && S.state.frames === false ? '<b>Starting the live preview</b>: the first frame waits for the app to build, about half a minute after the studio starts' : '<b>Drawing the frame…</b>', tone: 'busy', lineB: false, allB: false };
+    if (show === 'video' && video.dataset.src !== src.url) { video.dataset.src = src.url; vidOff = src.off; video.src = src.url; video.load(); }
+  }
+  video.hidden = show !== 'video';
+  img.hidden = !(show.startsWith('frame') || show === 'live');
+  img.classList.toggle('old', show === 'frame-old');
+  ['k-ground', 'k-copy', 'rig', 'k-end'].forEach((c) => { const el = $('.' + c, stage) || $('#' + c); if (el) el.style.visibility = show === 'sketch' ? '' : 'hidden'; });
+  realNow = st;
+  if (show === 'frame') { marksHeld = false; drawMarks((S.frames.get(fkey(t)) || {}).marks); } else if (show !== 'frame-old') { marksHeld = false; drawMarks(null); }
+  if (show + st.text !== lastShow) { lastShow = show + st.text; drawPreviewState(); }
+  return show;
+}
+// Asks for the frame at the playhead once it rests: only the newest ask is drawn.
+function wantFrame(now_) {
+  if (FIX || S.mode !== 'render' || playing || S.parts || !S.reel || !S.plan) return;
+  clearTimeout(frameTimer);
+  const t = now(), src = realSrc(t);
+  // Paused, a frame is wanted even over a fresh render: it carries the marks to pick.
+  if (S.frames.has(fkey(t))) { drawReal(t); return; }
+  // Right after a save the frame is asked for at once; a scrub asks as the playhead slows.
+  if (now_ === true) askFrame(); else frameTimer = setTimeout(askFrame, 60);
+}
+async function askFrame() {
+  if (playing || (saveTimer && S.dirty)) return; // playing shows video; a save brings its own frame
+  const t = Math.round(now() * 30) / 30, key = fkey(t), id = ++frameAsk, ver = S.ver;
+  frameBusy = true; drawReal(); drawPreviewState();
+  const r = await getJson('/api/n/frame', { method: 'POST', body: JSON.stringify({ reel: S.reel, format: S.format, t }) });
+  if (id === frameAsk) frameBusy = false;
+  if (r.ok && r.body && r.body.ok) {
+    S.frames.set(key, { url: r.body.url, marks: r.body.marks || [] });
+    if (S.frames.size > 160) S.frames.delete(S.frames.keys().next().value);
+    // With the eye on, the line just edited renders moving once its frame is in.
+    if (autoLine && ver === S.ver && !playing) { autoLine = false; clearTimeout(autoTimer); autoTimer = setTimeout(() => { if (!playing && !S.dirty && ver === S.ver && !rangeBusy) renderLine(lineAt(now()), true); }, 2500); }
+  } else if (r.body && !r.body.superseded && id === frameAsk) toast((r.body && r.body.error) || 'The real frame failed: see the log');
+  if (!playing) renderAt(now());
+  drawPreviewState();
+}
+// Renders line i (a little before it to the next line's start) moving, soft and silent.
+async function renderLine(i, auto) {
+  if (FIX) { toast('Fixture: lines render in the studio'); return; }
+  const ls = lines(); if (!ls.length || i == null) return;
+  i = clamp(i, 0, ls.length - 1);
+  if (rangeBusy) { rangeNext = i; return; }
+  const ln = ls[i], nx = ls[i + 1];
+  const from = Math.max(0, ln.s - .3), to = Math.min(L(), nx ? nx.s + .25 : L());
+  rangeBusy = { i, from, to, ver: S.ver }; drawPreviewState();
+  if (!auto) toast(`Rendering line ${i + 1} moving`);
+  const r = await getJson('/api/n/range', { method: 'POST', body: JSON.stringify({ reel: S.reel, format: S.format, from, to, label: `line ${i + 1}` }) });
+  const job = rangeBusy; rangeBusy = null;
+  if (r.ok && r.body && r.body.ok) {
+    S.ranges = S.ranges.filter((x) => !(x.fmt === S.format && x.from < r.body.to && x.to > r.body.from));
+    S.ranges.push({ i, from: r.body.from, to: r.body.to, url: r.body.url, ver: job.ver, fmt: S.format });
+    if (!auto) toast(`Line ${i + 1} rendered in ${(r.body.seconds || 0).toFixed(1)} s: press play`);
+  } else if (!auto) toast((r.body && r.body.error) || 'Could not render it: see the log');
+  renderAt(now()); drawPreviewState();
+  if (rangeNext != null) { const n = rangeNext; rangeNext = null; renderLine(n, true); }
+}
+video.addEventListener('ended', () => { if (playing) renderAt(now()); });
+
+/* ---------- Live play: the renderer's frames, one after another, while the clock runs ---------- */
+var liveUrl = null, liveT = 0, liveFps = 0, liveRun = 0;
+async function livePlay() {
+  if (FIX || S.mode !== 'render') return;
+  const run = ++liveRun, started = performance.now(); let n = 0;
+  while (playing && run === liveRun) {
+    const src = realSrc(now());
+    if (src && src.fresh) { await new Promise((r) => setTimeout(r, 120)); continue; } // a fresh render plays itself
+    const t = Math.round(now() * 30) / 30;
+    const r = await getJson('/api/n/frame', { method: 'POST', body: JSON.stringify({ reel: S.reel, format: S.format, t, scale: .34 }) });
+    if (!playing || run !== liveRun) break;
+    if (r.ok && r.body && r.body.ok) { liveUrl = r.body.url; liveT = t; n++; liveFps = n / ((performance.now() - started) / 1000); }
+    else await new Promise((res) => setTimeout(res, 150));
+  }
+}
+
+/* ---------- Parts: the screen's named parts, and moves on them ---------- */
+function setParts(on) {
+  S.parts = !!on; $('#partsT').classList.toggle('on', S.parts);
+  // Parts opens on its own inspector; a move already picked stays picked.
+  if (S.parts && !(S.sel && S.sel.type === 'act')) S.sel = { type: 'parts', i: 0 };
+  if (!S.parts && S.sel && S.sel.type === 'parts') S.sel = null;
+  partsShown = ''; renderAt(now()); drawPreviewState();
+  if (!S.parts) wantFrame();
+  markSel(); drawInspector();
+}
+$('#partsT').addEventListener('click', () => setParts(!S.parts));
+function partsScreen() { const sc = scenesList()[sceneIndexAt(now())]; return sc && sc.screen !== 'end' ? sc.screen : null; }
+function sameBox(a, b) { return !!(a && b && a.length === 4 && b.length === 4 && a.every((v, k) => Math.abs(v - b[k]) < 1e-4)); }
+var partsShown = '';
+function drawParts() {
+  const layer = $('#partsLayer');
+  if (!S.parts || !S.plan) { layer.hidden = true; partsShown = ''; return; }
+  const id = partsScreen(), s = id && screenOf(id);
+  const used = (S.plan.actions || []).filter((a) => a.part && ['tap', 'focus', 'lift', 'type'].includes(a.kind) && (lines()[a.line] || {}).screen === id);
+  const sa = selAction(), key = `${id}|${used.map((a) => a.kind + a.line + JSON.stringify(a.part)).join()}|${sa ? sa.kind + sa.line : ''}`;
+  if (key === partsShown) return; partsShown = key;
+  layer.hidden = !s;
+  if (!s) { layer.innerHTML = ''; return; }
+  const order = (s.parts || []).map((p, j) => [p, j, partRect(s, p)]).sort((a, b) => b[2][2] * b[2][3] - a[2][2] * a[2][3]);
+  layer.innerHTML = order.map(([p, j, r]) => {
+    const us = used.filter((a) => sameBox(partBox(id, a.part), r));
+    const lab = us.length ? us.map((a) => `${a.kind} · line ${a.line + 1}`).join(' · ') : partLabel(p);
+    return `<button class="pt${us.length ? ' used' : ''}" data-p="${j}" style="left:${r[0] * 100}%;top:${r[1] * 100}%;width:${r[2] * 100}%;height:${r[3] * 100}%" title="${esc(partLabel(p))}${us.length ? ' · ' + esc(lab) : ''}" aria-label="${esc(partLabel(p))}"><b>${esc(lab)}</b></button>`;
+  }).join('');
+}
+// The line a move on this screen goes on: the selected one, the one at the playhead, or its first.
+function lineForParts(id) {
+  const on = (k) => (lines()[k] || {}).screen === id;
+  const sel = S.sel && (S.sel.type === 'voice' || S.sel.type === 'words') ? S.sel.i : null;
+  if (sel != null && on(sel)) return sel;
+  const at = lineAt(now()); if (at != null && on(at)) return at;
+  const k = lines().findIndex((_, n) => on(n)); return k < 0 ? null : k;
+}
+$('#partsLayer').addEventListener('pointerdown', (e) => { if (e.target.closest('.pt')) e.stopPropagation(); });
+$('#partsLayer').addEventListener('contextmenu', (e) => { const b = e.target.closest('.pt'); if (!b) return; e.preventDefault(); partMenu(e, +b.dataset.p); });
+$('#partsLayer').addEventListener('click', (e) => {
+  const b = e.target.closest('.pt'); if (!b) return; e.stopPropagation();
+  const id = partsScreen(), sc = screenOf(id), p = sc && sc.parts[+b.dataset.p]; if (!p) return;
+  const key = partKey(p), a = selAction(), li = lineForParts(id), items = [];
+  if (S.pickKind && li != null) { const k = S.pickKind; S.pickKind = null; addMoveOnLine(li, k, key); return; }
+  // A part a move already uses: open that move to edit it (right-click for the menu).
+  const usedBy = movesOnPart(id, sc, p);
+  if (usedBy.length && e.type === 'click') { select('act', usedBy[0], { seek: false }); toast(`${usedBy.length > 1 ? `${usedBy.length} moves use it: ` : ''}editing the ${S.plan.actions[usedBy[0]].kind} on line ${S.plan.actions[usedBy[0]].line + 1}`); return; }
+  if (a && ['tap', 'focus', 'lift'].includes(a.kind)) items.push([`Use it for the selected ${a.kind}`, `line ${a.line + 1}`, '', () => setActionValue(a, a.kind === 'tap' && a.press ? { ...key, press: true } : key)], ['hr']);
+  if (li != null) {
+    items.push([`Lift it`, `line ${li + 1}`, '', () => addMoveOnLine(li, 'lift', key)],
+      [`Focus on it`, `line ${li + 1}`, '', () => addMoveOnLine(li, 'focus', key)],
+      [`Tap it`, `line ${li + 1}`, '', () => addMoveOnLine(li, 'tap', key)],
+      [`Press it for real`, `line ${li + 1}`, '', () => addMoveOnLine(li, 'tap', { ...key, press: true })]);
+  } else items.push(['No line is on this screen', '', '', null]);
+  items.push(['hr'], ['Copy how a spec names it', '', '', () => navigator.clipboard && navigator.clipboard.writeText(JSON.stringify(key)).then(() => toast('Copied'))]);
+  openMenu(e, items);
+});
+
+/* ---------- Parts: where they come from, and every move on them ---------- */
+var autoTimer = null;
+// The moves (indexes into the plan's actions) that use part p of screen id.
+function movesOnPart(id, sc, p) {
+  const r = partRect(sc, p);
+  return (S.plan.actions || []).map((a, i) => [a, i]).filter(([a]) => a.part && ['tap', 'focus', 'lift', 'type'].includes(a.kind) && (lines()[a.line] || {}).screen === id && sameBox(partBox(id, a.part), r)).map(([, i]) => i);
+}
+function partMenu(e, j) {
+  const id = partsScreen(), sc = screenOf(id), p = sc && sc.parts[j]; if (!p) return;
+  const key = partKey(p), li = lineForParts(id), used = movesOnPart(id, sc, p);
+  const items = used.map((ai) => { const a = S.plan.actions[ai]; return [`Edit its ${a.kind}`, `line ${a.line + 1}`, '', () => select('act', ai, { seek: false })]; });
+  if (used.length) items.push(['hr']);
+  if (li != null) items.push(['Lift it', `line ${li + 1}`, '', () => addMoveOnLine(li, 'lift', key)], ['Focus on it', `line ${li + 1}`, '', () => addMoveOnLine(li, 'focus', key)], ['Tap it', `line ${li + 1}`, '', () => addMoveOnLine(li, 'tap', key)], ['Press it for real', `line ${li + 1}`, '', () => addMoveOnLine(li, 'tap', { ...key, press: true })]);
+  openMenu(e, items);
+}
+// The Parts inspector: the screen's named widgets, the moves on each, and adding one.
+function partsInspector(b) {
+  const id = partsScreen(), sc = id && screenOf(id);
+  hdr('var(--c-act)', 'Parts', sc ? `${sc.label || id} · ${(sc.parts || []).length}` : 'no screen here');
+  if (!sc) { b.innerHTML = '<p class="note" style="margin-top:12px">Move the playhead onto a screen to see its parts.</p>'; return; }
+  const li = lineForParts(id);
+  b.innerHTML = `<p class="note" style="margin:10px 0">The named widgets on the <b>${esc(sc.label || id)}</b> screen, read from the app's own screen as the kit stages it (<span class="mono">${esc(id)}</span>). A move on a line lifts, focuses or taps one${li != null ? `; new ones go on line ${li + 1}, the one on this screen at the playhead` : ''}.</p>
+    <div style="display:grid;gap:8px">${(sc.parts || []).map((p, j) => {
+      const used = movesOnPart(id, sc, p);
+      return `<div class="prow" data-prow="${j}"><div class="ph"><b>${esc(p.text ? String(p.text).slice(0, 40) : p.name)}</b><small>${esc(p.name)}</small></div><div class="pm">${used.map((ai) => { const a = S.plan.actions[ai]; return `<button data-editact="${ai}" title="Edit it: motion, timing, which word">${esc(a.kind)} · line ${a.line + 1} · “${esc(a.anchor.length > 18 ? a.anchor.slice(0, 16) + '…' : a.anchor)}”</button>`; }).join('')}${li != null ? ['lift', 'focus', 'tap'].map((k) => `<button class="add" data-addmove="${k}" data-part="${j}">+ ${k}</button>`).join('') : ''}</div></div>`;
+    }).join('') || '<p class="note">The catalogue names no parts on this screen.</p>'}</div>`;
+  $$('[data-editact]', b).forEach((x) => x.addEventListener('click', () => select('act', +x.dataset.editact, { seek: false })));
+  $$('[data-addmove]', b).forEach((x) => x.addEventListener('click', () => { const p = sc.parts[+x.dataset.part]; addMoveOnLine(li, x.dataset.addmove, partKey(p)); }));
+  $$('[data-prow]', b).forEach((x) => {
+    x.addEventListener('mouseenter', () => { const pt = $(`#partsLayer .pt[data-p="${x.dataset.prow}"]`); if (pt) pt.classList.add('hl'); });
+    x.addEventListener('mouseleave', () => { $$('#partsLayer .pt.hl').forEach((pt) => pt.classList.remove('hl')); });
+  });
+}
+// An intro line's words, typed in place on the timeline.
+function editIntroLineInPlace(c, k) {
+  const o = (S.spec && S.spec.open) || {}, lns = Array.isArray(o.lines) ? o.lines : []; if (k >= lns.length) return;
+  const r = c.getBoundingClientRect(), inp = document.createElement('input');
+  inp.className = 'wedit'; inp.value = lns[k]; inp.setAttribute('aria-label', `Intro line ${k + 1}, {braces} for the accent`);
+  inp.style.left = Math.max(8, Math.min(innerWidth - 420, r.left)) + 'px'; inp.style.top = (r.top + r.height / 2 - 15) + 'px'; inp.style.width = Math.max(380, Math.min(720, r.width)) + 'px';
+  document.body.appendChild(inp); inp.focus(); inp.select();
+  let done = false;
+  const finish = (keep) => { if (done) return; done = true; const v = inp.value.trim(); inp.remove(); if (keep && v !== lns[k]) edit((s) => { s.open = s.open || {}; const l = [...(s.open.lines || [])]; if (v) l[k] = v; else l.splice(k, 1); s.open.lines = l; }); };
+  inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); finish(true); } else if (ev.key === 'Escape') { ev.preventDefault(); finish(false); } });
+  inp.addEventListener('blur', () => finish(true));
+}
+
+/* ---------- Editing on the timeline ---------- */
+function isReading() { return !!(S.spec && S.spec.timing === 'read'); }
+function holdOf(i) { return +((specLine(i) || {}).hold || 0); }
+var tipEl = null;
+function tlTip(e, text) {
+  if (!e) { if (tipEl) { tipEl.remove(); tipEl = null; } return; }
+  if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'tl-tip'; document.body.appendChild(tipEl); }
+  tipEl.textContent = text; tipEl.style.left = (e.clientX + 14) + 'px'; tipEl.style.top = (e.clientY - 30) + 'px';
+}
+// Pacing: drag a line's right edge to set the pause after it (0 to 8 s, in tenths).
+function startHoldDrag(e, i) {
+  e.preventDefault(); e.stopPropagation();
+  const x0 = e.clientX, h0 = holdOf(i), els = $$(`#lanes .clip[data-i="${i}"]`).filter((c) => c.matches('.voice, .words')), w0 = els.map((c) => c.offsetWidth);
+  let h = h0; document.body.classList.add('sizing', 'cols');
+  const mv = (ev) => {
+    h = Math.round(clamp(h0 + (ev.clientX - x0) / PX, 0, 8) * 10) / 10;
+    els.forEach((c, k) => { c.style.width = Math.max(6, w0[k] + (h - h0) * PX) + 'px'; let tl = c.querySelector('.tail'); if (!tl) { tl = document.createElement('b'); tl.className = 'tail'; c.insertBefore(tl, c.querySelector('.grip')); } tl.style.width = h * PX + 'px'; });
+    tlTip(ev, `Pause after line ${i + 1}: ${h.toFixed(1)} s`);
+  };
+  const up = () => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
+    document.body.classList.remove('sizing', 'cols'); tlTip(null);
+    if (Math.abs(h - h0) >= .05) { setLine(i, 'hold', h || ''); toast(h ? `Line ${i + 1}: ${h.toFixed(1)} s pause after it` : `Line ${i + 1}: no pause after it`); }
+    else drawTimeline();
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
+// Moves: drag a move along the Actions track onto another [anchor], in any line.
+function startActDrag(e, i) {
+  const a = (S.plan.actions || [])[i]; if (!a) return;
+  const x0 = e.clientX, cands = [];
+  lines().forEach((ln, li) => (ln.anchors || []).forEach((an) => cands.push({ line: li, anchor: an.label, t: an.s })));
+  let ghost = null, target = null;
+  const mv = (ev) => {
+    if (!ghost && Math.abs(ev.clientX - x0) < 5) return;
+    if (!ghost) {
+      document.body.classList.add('sizing', 'cols');
+      ghost = document.createElement('div'); ghost.className = 'act ghost'; ghost.innerHTML = '<i></i><span></span>';
+      $('#lanes .lane[data-k="act"]').appendChild(ghost);
+      const el = $(`#lanes .act[data-i="${i}"]`); if (el) el.classList.add('dragging');
+    }
+    const t = tFromEvent(ev); target = null;
+    cands.forEach((c) => { if (!target || Math.abs(c.t - t) < Math.abs(target.t - t)) target = c; });
+    if (!target) return;
+    ghost.style.left = (target.t - .08) * PX + 'px';
+    ghost.querySelector('span').textContent = `${a.kind} → “${target.anchor}”`;
+    tlTip(ev, `${a.kind}: line ${target.line + 1}, on “${target.anchor}”`);
+  };
+  const up = () => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up); tlTip(null);
+    document.body.classList.remove('sizing', 'cols');
+    if (!ghost) return;
+    ghost.remove(); const el = $(`#lanes .act[data-i="${i}"]`); if (el) el.classList.remove('dragging');
+    if (target && (target.line !== a.line || target.anchor !== a.anchor)) moveAction(a, target.line, target.anchor);
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
+function moveAction(a, line, anchor) {
+  const there = ((specLine(line) || {}).do || {})[anchor] || {};
+  if (there[a.kind] !== undefined) { toast(`“${anchor}” already has a ${a.kind}`); return; }
+  edit((s) => { const from = doOf(s, a.line, a.anchor), v = from[a.kind]; delete from[a.kind]; tidyDo(s.lines[a.line]); doOf(s, line, anchor)[a.kind] = v; });
+  S.sel = null; S.pendingAct = { line, anchor, kind: a.kind };
+  toast(`${(KINDS[a.kind] || [a.kind])[0]} moved to “${anchor}”${line !== a.line ? `, line ${line + 1}` : ''}`);
+}
+// Words: double-click a line on the timeline and type; [brackets] mark where moves land.
+function editWordsInPlace(i) {
+  const c = $(`#lanes .clip.words[data-i="${i}"]`), ln = specLine(i); if (!c || !ln) return;
+  select('words', i, { seek: false });
+  const r = c.getBoundingClientRect(), inp = document.createElement('input');
+  inp.className = 'wedit'; inp.value = ln.say || ''; inp.setAttribute('aria-label', `Line ${i + 1}: the words, with [brackets] where moves land`);
+  inp.style.left = Math.max(8, Math.min(innerWidth - 420, r.left)) + 'px'; inp.style.top = (r.top + r.height / 2 - 15) + 'px';
+  inp.style.width = Math.max(380, Math.min(720, r.width)) + 'px';
+  document.body.appendChild(inp); inp.focus(); inp.select();
+  let done = false;
+  const finish = (keep) => { if (done) return; done = true; const v = inp.value.trim(); inp.remove(); if (keep && v && v !== ln.say) setSay(i, v); };
+  inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); finish(true); } else if (ev.key === 'Escape') { ev.preventDefault(); finish(false); } });
+  inp.addEventListener('blur', () => finish(true));
+}
+// A move on line li: on the [anchor] at the playhead, else its first free one; a line with no anchor
+// becomes one whole anchor. value is the target (a part), or the kind's default to place by hand.
+function addMoveOnLine(li, kind, value) {
+  const ln = specLine(li); if (!ln) return;
+  const an = anchorsOf(ln.say), d = ln.do || {}, t = now(), pl = lines()[li];
+  const free = an.filter((x) => !(d[x] && d[x][kind] !== undefined));
+  const here = pl && (pl.anchors || []).find((x) => t >= x.s - .1 && t <= x.e + .1);
+  let anchor = here && free.includes(here.label) ? here.label : free[0];
+  if (!an.length) {
+    const say = String(ln.say || '').trim(); if (!say) { toast('Write the line first'); return; }
+    anchor = say;
+    edit((s) => { s.lines[li].say = `[${say}]`; doOf(s, li, say)[kind] = value !== undefined ? value : defaultFor(kind, null, say); });
+  } else if (!anchor) { toast(`Every [anchor] of line ${li + 1} already has a ${kind}: bracket more of its words`); return; }
+  else edit((s) => { doOf(s, li, anchor)[kind] = value !== undefined ? value : defaultFor(kind, null, anchor); });
+  S.pendingAct = { line: li, anchor, kind };
+  toast(`${(KINDS[kind] || [kind])[0]} on “${anchor}”${value !== undefined ? '' : ': place it on the phone'}`);
+}
+
+/* ---------- Marks: the intro, the end card and the spoken words, on the real frame ---------- */
+// The renderer reports where each lands in the frame at the playhead; each is outlined there to pick,
+// drag (its place for this format, percent of the frame) and resize (its size), as Classic did.
+var MARK_NAMES = { 'open.logo': 'Intro logo', 'open.lines': 'Intro words', 'end.logo': 'End logo', 'end.line': 'End line', 'end.url': 'Address', words: 'Spoken words' };
+// The size Glass Layers draws each text at in this format, in a spec's units (80 = a 9:16 beat word).
+var FRAME_SIZES = { vertical: [80, 34], portrait: [64, 30], square: [54, 26], wide: [66, 28] };
+function textDefault(id) {
+  const [w, l] = FRAME_SIZES[S.format] || FRAME_SIZES.vertical, tall = S.format === 'vertical' || S.format === 'portrait';
+  return Math.round(id === 'open.lines' ? 80 * (tall ? .6 : .72) : id === 'end.url' ? 80 * l * .42 / w : 80 * l / w);
+}
+var marksShown = '', marksHeld = false;
+function drawMarks(marks) {
+  const layer = $('#marksLayer'); marks = marks || [];
+  if (marksHeld && !marks.length) return; // a drop waiting for its frame keeps what was dragged
+  marksHeld = false;
+  const key = JSON.stringify(marks) + '|' + (S.sel && S.sel.type === 'mark' ? S.sel.id : '');
+  if (key === marksShown) return; marksShown = key;
+  layer.innerHTML = marks.map((m) => `<div class="mk${S.sel && S.sel.type === 'mark' && S.sel.id === m.id ? ' on' : ''}" data-id="${esc(m.id)}" style="left:${m.rect[0] * 100}%;top:${m.rect[1] * 100}%;width:${m.rect[2] * 100}%;height:${m.rect[3] * 100}%" title="${esc(MARK_NAMES[m.id] || m.id)}: drag to move, the corner to resize"><b>${esc(MARK_NAMES[m.id] || m.id)}</b><i data-rs></i></div>`).join('');
+}
+function selectMark(id) { S.sel = { type: 'mark', i: 0, id }; marksShown = ''; markSel(); drawInspector(); drawReal(); }
+$('#marksLayer').addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.mk'); if (!el || e.button !== 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const id = el.dataset.id, resize = !!e.target.closest('[data-rs]');
+  if (!(S.sel && S.sel.type === 'mark' && S.sel.id === id)) selectMark(id);
+  const live = $(`#marksLayer .mk[data-id="${CSS.escape(id)}"]`) || el, sr = stage.getBoundingClientRect();
+  const x0 = e.clientX, y0 = e.clientY, r0 = { l: live.offsetLeft, t: live.offsetTop, w: live.offsetWidth, h: live.offsetHeight };
+  let dx = 0, dy = 0, k = 1, moved = false;
+  const frameUrl = !$('#pvFrame').hidden && $('#pvFrame').getAttribute('src');
+  const carry = () => { // the piece's own pixels, cut from the frame, move with the pointer; its old place is veiled
+    if (!frameUrl) return;
+    const sz = `${sr.width * k}px ${sr.height * k}px`, pos = `${-r0.l * k}px ${-r0.t * k}px`;
+    Object.assign(live.style, { backgroundImage: `url("${frameUrl}")`, backgroundSize: sz, backgroundPosition: pos });
+    live.classList.add('carry');
+    if (!$('#marksLayer .hole')) $('#marksLayer').insertAdjacentHTML('afterbegin', `<div class="hole" style="left:${r0.l}px;top:${r0.t}px;width:${r0.w}px;height:${r0.h}px"></div>`);
+  };
+  document.body.classList.add('sizing', resize ? 'rows' : 'cols');
+  const mv = (ev) => {
+    dx = ev.clientX - x0; dy = ev.clientY - y0;
+    if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+    if (!moved) carry();
+    moved = true; live.classList.add('moving');
+    if (resize) { k = clamp(Math.max((r0.w + dx) / r0.w, (r0.h + dy) / r0.h), .2, 5); live.style.width = r0.w * k + 'px'; live.style.height = r0.h * k + 'px'; if (frameUrl) { live.style.backgroundSize = `${sr.width * k}px ${sr.height * k}px`; live.style.backgroundPosition = `${-r0.l * k}px ${-r0.t * k}px`; } tlTip(ev, `${MARK_NAMES[id]}: ×${k.toFixed(2)}`); }
+    else { live.style.left = r0.l + dx + 'px'; live.style.top = r0.t + dy + 'px'; tlTip(ev, `${MARK_NAMES[id]}: ${(dx / sr.width * 100).toFixed(1)}%, ${(dy / sr.height * 100).toFixed(1)}%`); }
+  };
+  const up = () => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up); tlTip(null);
+    document.body.classList.remove('sizing', 'rows', 'cols');
+    if (!moved) return;
+    // The moved piece stays where it was put, carrying its pixels, until the next real frame replaces it.
+    marksHeld = true;
+    if (resize) scaleMark(id, k); else moveMark(id, dx / sr.width * 100, dy / sr.height * 100);
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+});
+function r1(v) { return Math.round(v * 10) / 10; }
+function r2(v) { return Math.round(v * 100) / 100; }
+function isLogoMark(id) { return id === 'open.logo' || id === 'end.logo'; }
+// The object that holds a mark's settings in spec s, made if missing.
+function markObj(s, id) {
+  const sec = (k) => (s[k] = s[k] && typeof s[k] === 'object' ? s[k] : {});
+  if (id === 'open.logo') return sec('open');
+  if (id === 'end.logo') return sec('end');
+  if (id === 'open.lines') { const o = sec('open'); return (o.words = o.words || {}); }
+  if (id === 'end.line') { const o = sec('end'); return (o.lineWords = o.lineWords || {}); }
+  if (id === 'end.url') { const o = sec('end'); return (o.urlWords = o.urlWords || {}); }
+  return (s.words = s.words || {});
+}
+function markGet(id) { const s = JSON.parse(JSON.stringify(S.spec || {})); return markObj(s, id); }
+function placeOf(o, id) { const k = isLogoMark(id) ? 'logoPlaces' : 'places'; o[k] = o[k] || {}; return (o[k][S.format] = o[k][S.format] || {}); }
+function saveNow() { if (!FIX && S.dirty) { clearTimeout(saveTimer); save(); } }
+function moveMark(id, dx, dy) {
+  edit((s) => { const p = placeOf(markObj(s, id), id); p.dx = r1((p.dx || 0) + dx); p.dy = r1((p.dy || 0) + dy); });
+  saveNow();
+  toast(`${MARK_NAMES[id]} moved (${S.format})`);
+}
+function scaleMark(id, k) {
+  edit((s) => {
+    const o = markObj(s, id);
+    if (isLogoMark(id)) o.logoScale = r2(clamp((o.logoScale || 1) * k, .3, 2.5));
+    else if (id === 'words') o.scale = r2(clamp((o.scale || 1) * k, .3, 4));
+    else o.size = Math.round(clamp((o.size || textDefault(id)) * k, 10, 200));
+  });
+  saveNow();
+  toast(`${MARK_NAMES[id]} resized`);
+}
+function setMark(id, key, v) { edit((s) => { const o = markObj(s, id); if (v === '' || v == null) delete o[key]; else o[key] = v; }); }
+function setMarkPlace(id, key, v) { edit((s) => { const p = placeOf(markObj(s, id), id); if (v === '' || v == null || Number.isNaN(v)) delete p[key]; else p[key] = v; }); }
+function resetMarkPlace(id) { edit((s) => { const o = markObj(s, id), k = isLogoMark(id) ? 'logoPlaces' : 'places'; if (o[k]) { delete o[k][S.format]; if (!Object.keys(o[k]).length) delete o[k]; } }); }
+// X/Y in percent of the frame for this format, and a way back to where the look puts it.
+function placeFields(id) {
+  const o = markGet(id), p = ((isLogoMark(id) ? o.logoPlaces : o.places) || {})[S.format] || {};
+  return `<div class="field"><div class="lab">Place <span>${esc(S.format)} · % of the frame</span></div><div class="xy"><div class="inp"><input type="number" step="0.5" id="mkX-${id}" value="${p.dx ?? 0}" aria-label="Across"></div><div class="inp"><input type="number" step="0.5" id="mkY-${id}" value="${p.dy ?? 0}" aria-label="Down"></div><button class="btn2 sm" id="mkR-${id}">Reset</button></div><span class="note">Or drag it on the real frame.</span></div>`;
+}
+function wirePlace(id) {
+  on(`mkX-${id}`, 'change', (e) => setMarkPlace(id, 'dx', r1(+e.target.value)));
+  on(`mkY-${id}`, 'change', (e) => setMarkPlace(id, 'dy', r1(+e.target.value)));
+  on(`mkR-${id}`, 'click', () => resetMarkPlace(id));
+}
+// A text's style, as Classic set it: size, weight, colour, accent, width, plate.
+function textFields(id) {
+  const o = markGet(id), p = (o.places || {})[S.format] || {};
+  return `${rangeF(`tS-${id}`, 'Size', o.size || textDefault(id), '', 10, 200, 1)}
+    <div class="field"><div class="lab">Weight</div>${sel1(`tW-${id}`, [['', "The look's"], ['400', 'Regular'], ['500', 'Medium'], ['600', 'Semibold'], ['700', 'Bold'], ['800', 'Extra bold'], ['900', 'Black']], o.weight || '', 'Weight')}</div>
+    <div class="field"><div class="lab">Colour</div><div class="swatch"><input type="color" id="tC-${id}" value="${esc(o.color || '#17181A')}" aria-label="Colour"><button class="btn2 sm" id="tCr-${id}">${o.color ? "The look's" : "Using the look's"}</button>${id !== 'end.url' ? `<input type="color" id="tA-${id}" value="${esc(o.accent || '#FFD97A')}" aria-label="Accent"><button class="btn2 sm" id="tAr-${id}">Accent: the look's</button>` : ''}</div></div>
+    ${rangeF(`tWd-${id}`, 'Width', p.width || 90, '%', 20, 100, 1)}
+    <div class="field"><div class="lab">Plate</div>${optsRow(`tP-${id}`, [['', "The look's"], ['none', 'None'], ['soft', 'Soft'], ['solid', 'Solid']], o.plate || '')}</div>
+    ${placeFields(id)}`;
+}
+function wireText(id) {
+  rangeLive(`tS-${id}`, (v) => setMark(id, 'size', +v));
+  on(`tW-${id}`, 'change', (e) => setMark(id, 'weight', e.target.value ? +e.target.value : ''));
+  on(`tC-${id}`, 'change', (e) => setMark(id, 'color', e.target.value.toUpperCase()));
+  on(`tCr-${id}`, 'click', () => setMark(id, 'color', ''));
+  on(`tA-${id}`, 'change', (e) => setMark(id, 'accent', e.target.value.toUpperCase()));
+  on(`tAr-${id}`, 'click', () => setMark(id, 'accent', ''));
+  rangeLive(`tWd-${id}`, (v) => setMarkPlace(id, 'width', +v));
+  onOpts(`tP-${id}`, (v) => setMark(id, 'plate', v));
+  wirePlace(id);
+}
+// A logo: which, its size, where, and whether it zooms in.
+function logoFields(id, cur) {
+  const o = markGet(id), logos = Object.keys((S.catalogue && S.catalogue.logos) || {});
+  return `<div class="field"><div class="lab">Logo</div>${sel1(`lgS-${id}`, [['none', 'None'], ...logos.map((x) => [x, x])], cur, 'Logo')}</div>
+    ${rangeF(`lgZ-${id}`, 'Size', o.logoScale || 1, '×', .3, 2.5, .05)}
+    <div class="field"><label class="toggle${o.entrance === 'zoom' ? ' on' : ''}" id="lgE-${id}"><span class="sw"></span>Zooms in as it arrives</label></div>
+    ${placeFields(id)}`;
+}
+function wireLogo(id, sec) {
+  on(`lgS-${id}`, 'change', (e) => edit((s) => { s[sec] = s[sec] || {}; s[sec].logo = e.target.value === 'none' ? null : e.target.value; }));
+  rangeLive(`lgZ-${id}`, (v) => setMark(id, 'logoScale', +v === 1 ? '' : +v));
+  on(`lgE-${id}`, 'click', () => edit((s) => { s[sec] = s[sec] || {}; if (s[sec].entrance === 'zoom') delete s[sec].entrance; else s[sec].entrance = 'zoom'; }));
+  wirePlace(id);
+}
+// The spoken words, for the whole reel: the look places them; these move and size them per format.
+function spokenFields() {
+  const o = markGet('words'), p = (o.places || {})[S.format] || {};
+  return `${rangeF('swS', 'Size', o.scale || 1, '×', .5, 2.5, .05)}
+    <div class="field"><div class="lab">Weight</div>${sel1('swW', [['', "The look's"], ['400', 'Regular'], ['500', 'Medium'], ['600', 'Semibold'], ['700', 'Bold'], ['800', 'Extra bold'], ['900', 'Black']], o.weight || '', 'Weight')}</div>
+    <div class="field"><div class="lab">Colour</div><div class="swatch"><input type="color" id="swC" value="${esc(o.color || '#17181A')}" aria-label="Colour"><button class="btn2 sm" id="swCr">${o.color ? "The look's" : "Using the look's"}</button></div></div>
+    ${rangeF('swWd', 'Width', p.width || 90, '%', 20, 100, 1)}
+    ${placeFields('words')}
+    <span class="note">The look sets where the spoken line sits; these move and size it from there, in <b>words</b>.</span>`;
+}
+function wireSpoken() {
+  rangeLive('swS', (v) => setMark('words', 'scale', +v === 1 ? '' : +v));
+  on('swW', 'change', (e) => setMark('words', 'weight', e.target.value ? +e.target.value : ''));
+  on('swC', 'change', (e) => setMark('words', 'color', e.target.value.toUpperCase()));
+  on('swCr', 'click', () => setMark('words', 'color', ''));
+  rangeLive('swWd', (v) => setMarkPlace('words', 'width', +v));
+  wirePlace('words');
+}
+function markInspector(b, id) {
+  if (id.startsWith('open.')) return introInspector(b, id);
+  if (id.startsWith('end.')) return endInspector(b, id);
+  hdr('var(--c-words)', 'Spoken words', `whole reel · ${S.format}`);
+  b.innerHTML = spokenFields(); wireSpoken();
+}
+// The intro: its lines, how they arrive, how long, the logo, and every piece's place and style.
+function introInspector(b, focus) {
+  const o = (S.spec && S.spec.open) || null;
+  hdr('var(--accent)', 'Intro', o ? `${(S.plan && S.plan.intro || 0).toFixed(1)} s` : 'none');
+  if (!o) {
+    b.innerHTML = `<p class="note" style="margin-top:12px">No intro: the reel opens on its first line.</p><div class="field"><div class="two"><button class="btn2 pri" id="introAddB">Add an intro</button><button class="btn2" id="introAiB">Write it with Claude</button></div></div>`;
+    on('introAddB', 'click', () => edit((s) => { s.open = { logo: Object.keys((S.catalogue && S.catalogue.logos) || {})[0] || 'mark', lines: [] }; }));
+    on('introAiB', 'click', () => aiAction('intro'));
+    return;
+  }
+  const lns = Array.isArray(o.lines) ? o.lines : [];
+  const pieces = (S.plan && S.plan.introParts) || [];
+  const piecesHtml = pieces.length ? `<div class="field"><div class="lab">On screen <span>click Show to see and drag it</span></div>${pieces.map((q, k) => `<div class="row-item" style="grid-template-columns:minmax(0,1fr) auto"><span><b>${q.kind === 'logo' ? 'The logo' : esc(q.text.replace(/[{}]/g, ''))}</b><small>${q.s.toFixed(1)}–${q.e.toFixed(1)} s${q.kind === 'line' ? ` · line ${q.i + 1} of the intro` : ''}</small></span><button class="btn2 sm" data-showpiece="${k}">Show</button></div>`).join('')}<span class="note">The intro is its own: these lines are written here, not on the timeline's spoken lines, and appear on the Words track in orange.</span></div>` : '';
+  b.innerHTML = piecesHtml + `<div class="field"><label for="inL">Lines <span>one a line · {braces} for the accent</span></label><textarea class="textarea" id="inL" spellcheck="true">${esc(lns.join('\n'))}</textarea></div>
+    <div class="field"><div class="lab">They arrive</div>${optsRow('inRv', [['', "The look's"], ['words', 'Words'], ['letters', 'Letters'], ['typewriter', 'Typed'], ['fade', 'Fade']], o.reveal || '')}</div>
+    ${rangeF('inLen', 'Length', o.length || (S.plan && S.plan.intro) || 3, ' s', 1.2, 12, .1)}
+    ${rangeF('inLogoFor', 'The logo holds for', o.logoFor || 2, ' s', .6, 8, .1)}
+    <div class="field"><button class="btn2 sm" id="inLenR">Length by its lines</button><button class="btn2 sm" id="introAiB">Write it with Claude</button><span class="note">The lines share the time before the logo; the logo holds its own at the end.</span></div>
+    <div class="sec-t">${focus === 'open.lines' ? '▸ ' : ''}The words</div>${textFields('open.lines')}
+    <div class="sec-t">${focus === 'open.logo' ? '▸ ' : ''}The logo</div>${logoFields('open.logo', o.logo === null ? 'none' : o.logo || '')}
+    <div class="field"><button class="btn2 danger" id="introRmB">Remove the intro</button></div>`;
+  on('inL', 'change', (e) => edit((s) => { s.open = s.open || {}; s.open.lines = e.target.value.split('\n').map((x) => x.trim()).filter(Boolean); }));
+  onOpts('inRv', (v) => edit((s) => { s.open = s.open || {}; if (v) s.open.reveal = v; else delete s.open.reveal; }));
+  rangeLive('inLen', (v) => edit((s) => { s.open = s.open || {}; s.open.length = +v; }));
+  on('inLenR', 'click', () => edit((s) => { if (s.open) delete s.open.length; }));
+  rangeLive('inLogoFor', (v) => edit((s) => { s.open = s.open || {}; if (+v === 2) delete s.open.logoFor; else s.open.logoFor = +v; }));
+  $$('[data-showpiece]', b).forEach((x) => x.addEventListener('click', () => { const q = pieces[+x.dataset.showpiece]; seek((q.s + q.e) / 2); selectMark(q.kind === 'logo' ? 'open.logo' : 'open.lines'); wantFrame(); }));
+  on('introAiB', 'click', () => aiAction('intro'));
+  on('introRmB', 'click', () => edit((s) => { delete s.open; }));
+  wireText('open.lines'); wireLogo('open.logo', 'open');
+  if (focus) { const sec = [...$$('.sec-t', b)].find((x) => x.textContent.startsWith('▸')); if (sec) sec.scrollIntoView({ block: 'start' }); }
+}
+// The end card: its words, the logo, the address, the look, and every piece's place and style.
+var GLASS_END = ['clean', 'glass', 'story', 'steps', 'type', 'bleed', 'spot', 'pills', 'words', 'hero'];
+function endInspector(b, focus) {
+  const end = (S.spec && S.spec.end) || {}, bands = (S.plan && S.plan.looks) || [];
+  const lk = end.look || (bands[bands.length - 1] || {}).look || '', glassy = !lk || GLASS_END.includes(lk);
+  hdr('var(--c-scene)', 'End card', end.off ? 'off' : lookOf(lk).n);
+  const cta = typeof end.cta === 'object' && end.cta ? end.cta.text : end.cta || '';
+  b.innerHTML = `${textF('endLineI', 'Closing line', end.line, 'Spend, say it, done.')}
+    <div class="field"><label for="endUrlI">Address</label><div class="inp"><input type="text" id="endUrlI" value="${esc(typeof end.url === 'string' ? end.url : '')}" placeholder="${end.url === false ? 'none' : "the kit's address"}"></div><label class="toggle${end.url === false ? '' : ' on'}" id="endUrlT"><span class="sw"></span>Show an address</label></div>
+    <div class="field"><div class="lab">Look</div>${sel1('endLookS', lookOpts('Keep the look before'), end.look || '', 'End card look')}<span class="note">A <b>go: "end"</b> action on the last line brings it in.</span></div>
+    ${textF('endCtaI', 'Button', cta, 'Get the app (empty: none)')}
+    <div class="field"><label class="toggle${end.morph ? ' on' : ''}" id="endMorphT"><span class="sw"></span>The phone folds into the logo</label></div>
+    <div class="sec-t">${focus === 'end.logo' ? '▸ ' : ''}The logo</div>${logoFields('end.logo', end.logo === null || end.logo === 'none' ? 'none' : end.logo || 'wordmark')}
+    ${glassy ? `<div class="sec-t">${focus === 'end.line' ? '▸ ' : ''}The closing line</div>${textFields('end.line')}
+    <div class="sec-t">${focus === 'end.url' ? '▸ ' : ''}The address</div>${textFields('end.url')}
+    <div class="sec-t">Behind it</div><div class="field"><label class="toggle${end.fan === false ? '' : ' on'}" id="endFanT"><span class="sw"></span>The reel's screens fanned behind</label></div>${rangeF('endBlur', 'Their blur', end.blur ?? 2, '', 0, 4, .1)}` : `<p class="note">${esc(lookOf(lk).n)} draws its own end card: the closing line's and address's style, the fan and the blur are Glass-card settings. The logo moves and sizes in every look.</p>`}
+    <div class="field"><label class="toggle${end.off ? ' on' : ''}" id="endOffT"><span class="sw"></span>No end card</label></div>`;
+  on('endLineI', 'change', (e) => edit((s) => { s.end = { ...(s.end || {}), line: e.target.value }; }));
+  on('endUrlI', 'change', (e) => edit((s) => { s.end = { ...(s.end || {}) }; if (e.target.value.trim()) s.end.url = e.target.value.trim(); else delete s.end.url; }));
+  on('endUrlT', 'click', () => edit((s) => { s.end = { ...(s.end || {}) }; if (s.end.url === false) delete s.end.url; else s.end.url = false; }));
+  on('endLookS', 'change', (e) => edit((s) => { s.end = { ...(s.end || {}) }; if (e.target.value) s.end.look = e.target.value; else delete s.end.look; }));
+  on('endCtaI', 'change', (e) => edit((s) => { s.end = { ...(s.end || {}) }; if (e.target.value.trim()) s.end.cta = e.target.value.trim(); else delete s.end.cta; }));
+  on('endMorphT', 'click', () => edit((s) => { s.end = { ...(s.end || {}) }; if (s.end.morph) delete s.end.morph; else s.end.morph = true; }));
+  on('endFanT', 'click', () => edit((s) => { s.end = { ...(s.end || {}) }; if (s.end.fan === false) delete s.end.fan; else s.end.fan = false; }));
+  rangeLive('endBlur', (v) => edit((s) => { s.end = { ...(s.end || {}), blur: +v }; }));
+  on('endOffT', 'click', () => edit((s) => { s.end = { ...(s.end || {}) }; if (s.end.off) delete s.end.off; else s.end.off = true; }));
+  wireLogo('end.logo', 'end');
+  if (glassy) { wireText('end.line'); wireText('end.url'); }
+  if (focus) { const sec = [...$$('.sec-t', b)].find((x) => x.textContent.startsWith('▸')); if (sec) sec.scrollIntoView({ block: 'start' }); }
+}
+// The reel's moving ground, in the app's own colours: a pattern and a mood, no hexes.
+var GROUND_PRESETS = ['drift', 'aurora', 'breathe', 'orbit', 'sweep', 'bokeh', 'grid', 'mesh', 'silk', 'ribbons', 'rays'];
+function groundFields() {
+  const g = (S.spec && typeof S.spec.ground === 'object' && S.spec.ground) || {}, pre = g.preset || g.pattern || '';
+  return `<div class="sec-t">Ground · moving, in the app's colours</div>
+    <div class="field"><div class="lab">Pattern</div>${sel1('gPre', [['', "The look's own"], ...GROUND_PRESETS.map((x) => [x, x[0].toUpperCase() + x.slice(1)])], pre, 'Ground pattern')}<span class="note">It dresses the reel's own look; a look with its own scenery keeps it.</span></div>
+    ${pre ? `<div class="field"><div class="lab">Mood</div>${optsRow('gMood', [['match', 'Match'], ['lifted', 'Lifted'], ['deep', 'Deep'], ['bold', 'Bold']], g.mood || 'match')}</div>
+    ${rangeF('gSpeed', 'Speed', g.speed || 1, '×', .25, 3, .05)}
+    <div class="field"><label class="toggle${g.grain ? ' on' : ''}" id="gGrain"><span class="sw"></span>Film grain</label></div>
+    <div class="field"><label for="gSeed">Variation</label><div class="inp"><input type="number" id="gSeed" value="${g.seed ?? 7}" min="0" step="1"></div></div>` : ''}`;
+}
+function wireGround() {
+  const set = (fn) => edit((s) => { const g = s.ground && typeof s.ground === 'object' ? { ...s.ground } : {}; fn(g); if (g.preset || g.pattern) s.ground = g; else delete s.ground; });
+  on('gPre', 'change', (e) => set((g) => { delete g.pattern; if (e.target.value) { g.preset = e.target.value; g.mood = g.mood || 'match'; } else { delete g.preset; } }));
+  onOpts('gMood', (v) => set((g) => { g.mood = v; }));
+  rangeLive('gSpeed', (v) => set((g) => { g.speed = +v; }));
+  on('gGrain', 'click', () => set((g) => { if (g.grain) delete g.grain; else g.grain = true; }));
+  on('gSeed', 'change', (e) => set((g) => { g.seed = Math.max(0, Math.round(+e.target.value || 0)); }));
+}
+// A reel by another name: the spec saved under it, the old one gone.
+async function renameReel() {
+  if (FIX || !S.reel) return;
+  const name = (prompt('A new name for the reel (letters, numbers, - and _):', S.reel) || '').trim();
+  if (!name || name === S.reel) return;
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(name)) { toast('Letters, numbers, - and _ only'); return; }
+  if ((S.specs || []).some((x) => x.name === name)) { toast(`There is already a reel called ${name}`); return; }
+  const r = await fetch(`/api/spec?name=${encodeURIComponent(name)}&from=${encodeURIComponent(S.reel)}`, { method: 'PUT', body: JSON.stringify(S.spec) });
+  if (!r.ok) { toast('Could not rename it: ' + (await r.text())); return; }
+  toast(`Renamed to ${name}`); S.specs = (await getJson('/api/specs')).body || S.specs; loadReel(name);
+}
+
+/* ---------- Pickers: looks, cameras, transitions, text styles and moves, from the timeline ---------- */
+var pickEl = null;
+function closePick() { if (pickEl) { pickEl.remove(); pickEl = null; } }
+function pickFrom(pos, title, items, cur, onPick, tiles) {
+  closePick();
+  const el = pickEl = document.createElement('div'); el.className = 'pick'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title);
+  el.innerHTML = `<h4>${esc(title)}</h4>` + (tiles
+    ? `<div class="grid2">${items.map((it, j) => `<button class="asset look play${it.k === cur ? ' on' : ''}" data-j="${j}" title="${esc(it.d || '')}"><div class="thumb wide"><div class="mini" data-k="${esc(it.k)}" style="position:absolute;inset:0">${it.mini || ''}</div></div><div class="cap"><b>${esc(it.n)}</b>${it.k === cur ? '<span class="badge ok">now</span>' : ''}</div></button>`).join('')}</div>`
+    : items.map((it, j) => `<button class="row-item${it.k === cur ? ' on' : ''}" data-j="${j}" style="grid-template-columns:minmax(0,1fr) auto"><span><b>${esc(it.n)}</b>${it.d ? `<small>${esc(it.d)}</small>` : ''}</span><span class="badge${it.k === cur ? ' ok' : ''}">${it.k === cur ? 'now' : ''}</span></button>`).join(''));
+  document.body.appendChild(el);
+  el.style.left = Math.max(8, Math.min(innerWidth - el.offsetWidth - 8, pos.x)) + 'px';
+  el.style.top = Math.max(8, Math.min(innerHeight - el.offsetHeight - 8, pos.y - 20)) + 'px';
+  el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-j]'); if (!b) return; closePick(); onPick(items[+b.dataset.j]); });
+  const f = el.querySelector('button.on') || el.querySelector('button'); if (f) f.focus();
+}
+addEventListener('pointerdown', (e) => { if (pickEl && !e.target.closest('.pick')) closePick(); }, true);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && pickEl) { e.stopPropagation(); closePick(); } }, true);
+function pickLook(pos, where) {
+  pickLookBase(pos, where);
+  if (FIX || !S.reel || !pickEl) return;
+  // Real frames: the playhead's moment in each look, drawn by the renderer one after another.
+  const t = Math.round(now() * 100) / 100, el = pickEl, h = el.querySelector('h4');
+  h.insertAdjacentHTML('afterend', `<div style="display:flex;gap:8px;align-items:center;margin:-4px 0 10px"><button class="btn2 sm" id="lkReal">Real frames at ${t.toFixed(2)} s</button><span class="note" id="lkProg"></span></div>`);
+  // Each tile takes the format's shape once it holds a real frame, the picker a column wider.
+  const shape = { vertical: '9 / 16', portrait: '4 / 5', square: '1 / 1', wide: '16 / 9' }[S.format] || '16 / 9';
+  const fill = (k, url) => { const m = el.querySelector(`.mini[data-k="${CSS.escape(k)}"]`); if (!m) return; m.innerHTML = `<img src="${url}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000">`; m.parentElement.style.aspectRatio = shape; m.parentElement.style.height = 'auto'; if (el.style.width !== '560px') { el.style.width = '560px'; el.style.left = Math.max(8, Math.min(innerWidth - 568, parseFloat(el.style.left) || 8)) + 'px'; } };
+  const key = (k) => `${S.ver}|${S.format}|${t}|${k}`;
+  S.lookFrames = S.lookFrames || new Map();
+  LOOKS.forEach((l) => { const u = S.lookFrames.get(key(l.k)); if (u) fill(l.k, u); });
+  el.querySelector('#lkReal').addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    const todo = LOOKS.filter((l) => !S.lookFrames.has(key(l.k)));
+    for (let n = 0; n < todo.length; n++) {
+      if (pickEl !== el) return; // closed: stop asking
+      el.querySelector('#lkProg').textContent = `Drawing ${todo[n].n}, ${n + 1} of ${todo.length}…`;
+      const r = await getJson('/api/n/lookframe', { method: 'POST', body: JSON.stringify({ reel: S.reel, format: S.format, t, look: todo[n].k }) });
+      if (r.ok && r.body && r.body.ok) { S.lookFrames.set(key(todo[n].k), r.body.url); fill(todo[n].k, r.body.url); }
+    }
+    if (pickEl === el) el.querySelector('#lkProg').textContent = 'Every look at this moment, as it will render.';
+  });
+}
+function pickLookBase(pos, where) {
+  const items = LOOKS.map((l) => ({ k: l.k, n: l.n, d: l.d, mini: l.mini }));
+  const sc = where.scene != null ? S.plan.scenes[where.scene] : null;
+  const t0 = where.intro ? 0 : sc ? sc.s : where.line != null ? lines()[where.line].s : S.plan.looks[where.band].s;
+  const title = where.intro ? 'Look · the intro' : sc ? `Look · ${sc.screen === 'end' ? 'the end card' : screenLabel(sc.screen)}` : where.line != null ? `Look from line ${where.line + 1}` : 'Look for this band';
+  pickFrom(pos, title, items, (bandAt(t0 + .01) || {}).look, (it) => {
+    if (sc) {
+      if (sc.screen === 'end') { edit((s) => { s.end = { ...(s.end || {}), look: it.k }; }); }
+      else { const ls = linesOfScene(sc); if (!ls.length) { toast('No line in this scene'); return; } setLinesLook(ls[0], ls[ls.length - 1], it.k); }
+    } else if (where.intro) { edit((s) => { s.chapters = s.chapters || {}; s.chapters.intro = { ...(s.chapters.intro || {}), look: it.k }; }); }
+    else if (where.line != null) { select('voice', where.line, { seek: false }); applyLook(it.k); }
+    else { select('look', where.band, { seek: false }); applyLook(it.k); }
+    toast(`Look: ${it.n}`); drawLib();
+  }, true);
+}
+function pickBorrow(pos, where, key) {
+  if (where.scene != null) select('scene', where.scene, { seek: false }); else if (where.line != null) select('voice', where.line, { seek: false });
+  const list = key === 'camera' ? CAMERAS : key === 'transition' ? TRANSITIONS : [['', "The look's own"], ...STYLES.map((x) => [x[0], x[1], x[2]])];
+  const name = { camera: 'Camera', transition: 'Transition into it', reveal: 'Text style' }[key];
+  pickFrom(pos, `${name} · ${scope() ? scope().name : 'whole reel'}`, list.map(([k, n, d]) => ({ k, n, d })), borrowNow(key), (it) => {
+    if (key === 'reveal') { borrowHere('reveal', it.k); borrowHere('captions', it.k); } else borrowHere(key, it.k);
+    toast(`${name}: ${it.n}`); drawLib();
+  });
+}
+function pickMove(pos, li) {
+  if (li == null || !specLine(li)) { toast('Add a line first'); return; }
+  const parts = ['tap', 'focus', 'lift'];
+  const items = Object.entries(KINDS).map(([k, [n, d]]) => ({ k, n: parts.includes(k) ? `${n} a part…` : n, d }));
+  pickFrom(pos, `Add a move · line ${li + 1}`, items, '', (it) => {
+    if (parts.includes(it.k)) { select('voice', li, { seek: false }); S.pickKind = it.k; setParts(true); toast(`Click the part to ${it.k}`); return; }
+    addMoveOnLine(li, it.k);
+  });
+}
+function pickKind(pos, i) {
+  const a = (S.plan.actions || [])[i]; if (!a) return;
+  pickFrom(pos, `Change the move · line ${a.line + 1}`, Object.entries(KINDS).map(([k, [n, d]]) => ({ k, n, d })), a.kind, (it) => { select('act', i, { seek: false }); setActionKind(a, it.k); });
+}
+
+/* ---------- Panel sizes ---------- */
+// The library, the inspector and the timeline size by dragging the gaps
+// beside them (or arrow keys on a focused gap); double-click resets one.
+// Remembered in this browser only.
+const SIZES_KEY = 'blaqreel-editor-sizes';
+const sizeVar = { lib: '--libW', insp: '--inspW', tl: '--tlH' };
+let sizes = {}; try { sizes = JSON.parse(localStorage.getItem(SIZES_KEY) || '{}') || {}; } catch (e) { sizes = {}; }
+function sizeBounds(k) {
+  const mid = $('.mid').getBoundingClientRect(), shell = $('.shell').getBoundingClientRect();
+  const lib = $('.lib').getBoundingClientRect().width, insp = $('.insp').getBoundingClientRect().width, rail = $('.rail').getBoundingClientRect().width;
+  // The preview keeps at least 320px; the middle row at least 240px.
+  if (k === 'lib') return [200, Math.max(200, Math.min(720, mid.width - rail - insp - 30 - 320))];
+  if (k === 'insp') return [240, Math.max(240, Math.min(640, mid.width - rail - lib - 30 - 320))];
+  return [170, Math.max(170, shell.height - 20 - 54 - 20 - 240)];
+}
+function setSize(k, px, save) {
+  const el = k === 'tl' ? $('.shell') : $('.mid');
+  if (px == null) { el.style.removeProperty(sizeVar[k]); delete sizes[k]; }
+  else { const [lo, hi] = sizeBounds(k); px = Math.round(Math.max(lo, Math.min(hi, px))); el.style.setProperty(sizeVar[k], px + 'px'); sizes[k] = px; }
+  if (save) { try { localStorage.setItem(SIZES_KEY, JSON.stringify(sizes)); } catch (e) {} }
+  if (k === 'tl' || save) requestAnimationFrame(() => { drawTimeline(); drawSelBox(); });
+}
+function curSize(k) { return k === 'lib' ? $('.lib').getBoundingClientRect().width : k === 'insp' ? $('.insp').getBoundingClientRect().width : $('.tl').getBoundingClientRect().height; }
+function applySizes() { if (innerWidth <= 860) return; Object.keys(sizeVar).forEach((k) => { if (sizes[k] != null) setSize(k, sizes[k], false); }); }
+$$('[data-rz]').forEach((h) => {
+  const k = h.dataset.rz;
+  h.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return; e.preventDefault(); h.setPointerCapture(e.pointerId);
+    const x0 = e.clientX, y0 = e.clientY, w0 = curSize(k);
+    h.classList.add('on'); document.body.classList.add('sizing', k === 'tl' ? 'rows' : 'cols');
+    const move = (ev) => setSize(k, k === 'lib' ? w0 + ev.clientX - x0 : k === 'insp' ? w0 - (ev.clientX - x0) : w0 - (ev.clientY - y0), false);
+    const up = () => { h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); h.classList.remove('on'); document.body.classList.remove('sizing', 'rows', 'cols'); setSize(k, curSize(k), true); };
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  });
+  h.addEventListener('dblclick', () => setSize(k, null, true));
+  h.addEventListener('keydown', (e) => {
+    const step = e.shiftKey ? 64 : 16, grow = { lib: 'ArrowRight', insp: 'ArrowLeft', tl: 'ArrowUp' }[k], shrink = { lib: 'ArrowLeft', insp: 'ArrowRight', tl: 'ArrowDown' }[k];
+    if (e.key === grow || e.key === shrink) { e.preventDefault(); e.stopPropagation(); setSize(k, curSize(k) + (e.key === grow ? step : -step), true); }
+    else if (e.key === 'Enter' || e.key === 'Home') { e.preventDefault(); setSize(k, null, true); }
+  });
+});
+applySizes();
+addEventListener('resize', () => { applySizes(); fitStage(); drawTimeline(); drawSelBox(); });
 new ResizeObserver(() => { fitStage(); drawSelBox(); }).observe($('#pvStage'));
 init().catch((e) => { console.error(e); toast('The editor could not start: ' + e.message); });
 </script>

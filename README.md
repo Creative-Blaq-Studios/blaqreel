@@ -91,7 +91,6 @@ of this README is for people.
   - [3D hero clips](#3d-hero-clips)
   - [Device clips](#device-clips)
 - [The studio](#the-studio)
-- [The builder, step by step](#the-builder-step-by-step)
 - [Promos as data: the spec](#promos-as-data-the-spec), including [media](#media)
 - [Reels as code](#reels-as-code)
 - [The command line](#the-command-line)
@@ -281,8 +280,9 @@ final host = ReelHost(
 
 The studio, the drafter and every spec work from a **kit**: the screens and
 components a reel can use, the logos, and touches every reel of the app
-shares. Write `app_reels/kit.dart` and pass it to `blaqReelMain` in
-`app_reels/render_test.dart`:
+shares. `init` writes `app_reels/kit.dart` with no screens and passes it to
+`blaqReelMain` in `app_reels/render_test.dart`; the studio fills it. Filled
+in, it looks like this:
 
 ```dart
 final kit = ReelKit(
@@ -326,10 +326,11 @@ void main() {
 }
 ```
 
-`init` does not write `kit.dart` yet. Ask Claude Code to "set BlaqReel up
-in this app" (the skill writes it), or write it by hand. Once it exists,
-the studio's **Screens → Add from the app** finds more screens and stages
-them for you.
+Fill in the logos, the web address and the palette by hand (or ask Claude
+Code to "set BlaqReel up in this app"). Leave `screens` to the studio:
+**Screens → Add from the app** takes the inventory of the app's screens and
+components, and staging the ones you choose adds them to the kit, each with
+its own demo data.
 
 ### 5. Tell the AI what the app does
 
@@ -368,7 +369,7 @@ the reel: a background, stickers, a looping clip.
 
 | Way | Best for | Start with |
 | --- | --- | --- |
-| **The studio** | Making it yourself: the editor for narrated reels, the builder for promos, the AI drafting as much or as little as you want | `dart run blaq_reel studio` |
+| **The studio** | Making it yourself: the editor for narrated reels and promos, the AI drafting as much or as little as you want | `dart run blaq_reel studio` |
 | **An AI agent** (Claude Code, Codex, Cursor…) | Describing it and deciding at each step | "Make a narrated walkthrough of adding an expense" |
 | **Dart** | Full control, custom scenes, new packs | a file in `app_reels/cuts/` |
 
@@ -699,16 +700,39 @@ dart run blaq_reel studio [<reel>]     # http://localhost:4455
 | `--[no-]watch` | on | render again when a file under `app_reels/` or `lib/` changes |
 | `--[no-]open` | on | open the browser |
 
-**The editor** (`/`) is for narrated reels. The script is the timeline:
+**The editor** (`/`) is the studio. The script is the timeline:
 
-- **Left**, a library: Screens (with **Add from the app**), Script (every
+- **Left**, a library: Screens, Script (every
   line; click to edit), Looks (all 24 as moving previews), Motion, Text
   styles, Voices, Audio, Media (hero clips and device clips, with Draft,
   Record and Play), and AI.
-- **Middle**, the preview in 16:9, 9:16, 1:1 or 4:5 with a safe zone:
-  **Sketch** draws the reel live from the plan; **Render** plays the
-  rendered preview in step with the timeline and marks it stale when the
-  script or the take changes.
+- **Screens** is everything in the app. On top, what the kit stages, drawn
+  from its live widgets, Screens then Components: click one to put the
+  selected line on it. Below, every other screen, sheet, dialog and
+  component from `app_reels/inventory.json`, with a search and a kind
+  filter: tick some and **Stage with Claude** puts them in the kit, each
+  with the demo state it needs, and draws them. **Ask Claude to find it**
+  looks for something not listed; **Read the app again** lists the app
+  afresh (a new project is read by itself the first time the panel
+  opens); **Draw the screens again** redraws the staged ones.
+- **Middle**, the preview in 16:9, 9:16, 1:1 or 4:5 with a safe zone: the
+  live reel. The studio keeps the reel mounted in a renderer of its own,
+  so a frame at the playhead takes about a tenth of a second and an edit
+  (a colour, a width, a drag) shows in about a third, the app's screens
+  carried across as they are. Playing draws the reel as fast as the
+  renderer goes (about 10 frames a second, softer), or plays a rendered
+  video where one is up to date. Videos are made only when you ask:
+  **Render** (R). **Parts** (P) shows the screen flat with every
+  part the catalogue names outlined: what a move already uses is marked
+  with its move and line; click a part to edit its move, or give it one.
+  Paused, the intro's logo and words, the end card's logo, line and
+  address, and the spoken words are outlined where the renderer drew them:
+  click one to edit it, drag it to move it (its place in this format, in
+  percent of the frame), drag its corner to size it. The look picker's
+  **Real frames** draws the playhead's moment in every look. A reel with
+  no voice takes a **Length** in the reel inspector and reads at the pace
+  that fits it. A selected lift has its own height, size, angles and
+  timing, its span drawn on the Actions track.
 - **Right**, the inspector for what is selected: the reel (voice, pace,
   tone, the take, the look per format), a line (its words and anchors, its
   actions, screen, pause, chapter and look, **Re-voice this line**), an
@@ -718,8 +742,18 @@ dart run blaq_reel studio [<reel>]     # http://localhost:4455
   cue, from the host's own), a scene, the end card, the music (snap to the
   beat). Sketch marks what the app has heard in a dashed strip on the
   phone.
-- **Foot**, the timeline: Look, Scenes, Voice (with the take's waveform),
-  Words, Actions, Music (the duck drawn in, beats and bars) and Effects.
+- **Foot**, the timeline: Look, Scenes, Voice (with the take's waveform;
+  **Reading** for a reel with no voice), Words, Actions, Music (the duck
+  drawn in when there is a voice, beats and bars) and Effects. It edits
+  like a video editor: drag a line's right edge for the pause after it
+  (its pacing, drawn as a hatched tail), double-click a line to change its
+  words in place (`[brackets]` mark where moves land), drag a move along
+  the Actions track onto another word, in any line. Right-click a scene
+  for its look, camera and transition; a line for a move, a part, its
+  look from there, its text style or a render of it; a look band to
+  change it; a move to change its kind or its part; empty space to add a
+  move there. Each picker lists what BlaqReel draws (the 24 looks moving,
+  every camera, transition, text style and move).
 - **Top**: the reel menu, **the language switcher** (the reel's own
   language, each translation, **Translate…**, and the hooks), the Claude
   Code panel, and **Render** (formats, quality, 4K, chapters, poster image,
@@ -738,90 +772,27 @@ lines they concern until fixed.
 | `[` `]` | previous, next scene |
 | S | a full-size still at the playhead |
 | C | copy the time |
-| R | render the preview |
+| R | Render: the video, in the formats you choose |
+| P | Parts: the screen's named parts, to give a move |
 | L | loop the scene |
 | ⌫ | delete the selected action or line |
 | ⌘Z | undo |
 
-**The classic studio** (`/classic`) holds the **Library** (every rendered
-video and every reel, previews, **Reveal in Finder**, **Open**, **Clean
-up…**) and the **builder** for promos. Whenever the studio asks Claude Code
-for something, it runs a headless session on your own Claude Code in the
-app's folder, and a **Claude Code** panel shows each step live.
+**Renders** (top right, or the reel menu → **Every render**) lists every
+video in `app_reels/out/`, newest first, to watch, **Open**, **Reveal in
+Finder**, and **Clean up…** (drafts, previews and stills; finished videos
+stay). Whenever the studio asks Claude Code for something, it runs a
+headless session on your own Claude Code in the app's folder, and a
+**Claude Code** panel shows each step live.
 
-<p align="center">
-  <img src="docs/media/studio-builder.jpg" width="100%" alt="The BlaqReel studio's builder: the app's screens as cards to pick from, a panel of beats down the right, and steps across the top from Screens to Preview">
-</p>
-
-## The builder, step by step
-
-The builder makes promos, in the classic studio (`/classic`, then **Build**).
-
-1. **Screens.** Every screen and component the kit offers, drawn for real.
-   Each one you add becomes a beat. **Add from the app** lists what the AI
-   found in the app and stages the ones you pick.
-
-2. **Brief & style.** Name, style pack, frame, **Length** (say 30 s; every
-   beat stays and plays faster to fit), **Sound** (Music & effects,
-   Effects only, Silent), what the reel should get across, and who writes
-   the story: the AI, you then the AI, or you.
-
-3. **Ground.** What the screens sit on: a look (ink, mesh, butter, echo,
-   studio, grid) or a moving ground, one of eleven patterns (drift, aurora,
-   breathe, orbit, light sweep, bokeh, grid flow, liquid mesh, silk,
-   ribbons, light rays) in a palette, at a pace, with film grain or a pulse
-   on the beat. The palettes are the app's own in each mood (Match, Lifted,
-   Deep, Bold), worked out from its theme as the renderer does; **Generate**
-   shuffles them with patterns and paces, and never turns a hue. A beat can
-   have its own.
-
-4. **Parts.** Each beat in two modes. **Pick**: the screen with its cards,
-   rows, fields and photos numbered; click what to feature, in order.
-   **Animate**: the timeline editor.
-   - **The frame.** The beat plays live in its real frame (9:16, 4:5, 1:1,
-     16:9) using the renderer's own camera, timing and word layout, so
-     what you set is what renders. **Safe** shows the platform's safe zone.
-   - **The move.** Start from one (Lift, Lift + scan, Spread, Fan, Zoom
-     in, Tap, Pop, Orbit). Then give each part its own landing place (drag
-     it), height, size, tilt, turn, roll, start, rise time, scan line, and
-     layer (bring forward, send back).
-   - **Typing.** A part holding a text field can type into it, as a
-     keyboard does: "5000" in a money field shows R5,000.00.
-   - **The words.** Colour, accent (`{braces}`), size, weight, reveal,
-     timing, and a place per frame: drag them (they snap to the safe zone
-     and the centre), anchor them, set a width, a plate, or put them behind
-     the phone. The editor warns when they cover a part.
-   - **The timeline.** Drag a bar to retime it; drag the beat's end to set
-     its length. Numbers scrub like a design tool's: drag the label, or ↑ ↓,
-     with Shift ×10 and Alt ×0.1. `[` `]` step through beats; Space plays.
-   - **Warnings.** A part the screen no longer has, or one inside another
-     lifted part (it would show twice), gets a ⚠ and a one-click remove.
-   - **Render.** The editor sketches from a flat shot of each screen, which
-     cannot show what the app itself does (formatting, taps). **Render**
-     renders just this beat with the real screens in about five seconds
-     and plays it over the frame.
-   - **Skip** leaves a beat out of the video and keeps it in the reel.
-   - **Intro and Outro** sit either side of the beats. The intro can say
-     up to three hook lines before the logo, written by you or by the AI
-     from a description. The outro is the end card: logo, line, address,
-     the reel's screens fanned behind it, and how soft they are. Every
-     piece can be clicked, dragged and styled like the beat's words, and
-     each logo plays its own animation (or zooms in). Both keep the exact
-     seconds you give them.
-
-5. **Story.** The words per beat and the end card; for a Story Ad, the
-   hook, problem and proof. **Draft with the AI** writes them from the brief,
-   the parts and `copy.md`; **Let the AI build it** picks screens, parts and
-   words from the brief alone.
-
-6. **Preview.** The reel plays in a theatre at its own shape, with a scrub
-   bar marked at each beat (click a chip to jump, double-click to edit that
-   beat). **Export**: tick the formats, choose the sound and Full or Quick,
-   and **Render N finals**.
+The studio edits reels written as a script (`lines`), promos included (a
+script with `"timing": "read"` and no voice). A spec written as `beats`
+(a style pack's promo) is rendered from the terminal (`dart run blaq_reel
+render <reel>`).
 
 ## Promos as data: the spec
 
-A promo the builder makes is `app_reels/specs/<name>.json`. Parts are found
+A promo is `app_reels/specs/<name>.json`. Parts are found
 by the names the map gives them, so a spec needs no Dart. Specs whose name
 starts with `_` are the studio's scratch files and stay out of the lists.
 (A narrated reel's spec is in [`docs/narration.md`](docs/narration.md).)
@@ -1167,7 +1138,6 @@ packages are up to date.
 
 | Render | About |
 | --- | --- |
-| one beat, from the builder | 5 s |
 | the intro or the outro | 3–6 s |
 | `check`, a narrated reel | the app's build, then seconds to a minute |
 | a draft (`--draft`) | a fraction of the final: half the pixels, half the frames, hardware encode |
@@ -1209,7 +1179,7 @@ about 2.8 times as long a frame, Orbit Rings 2, Neon Tech 1.7.
 | `doctor` says FFmpeg is missing or lacks libx264 | `brew install ffmpeg`, and set `ffmpeg:` in reel.yaml to its path |
 | A render hangs with no error | Something awaits real I/O inside the fake clock: wrap it in `tester.runAsync` |
 | A screen draws blank or throws | The host's wrap is missing a provider, theme or demo data that screen needs; the full error is in `app_reels/out/last.log` |
-| The studio's Screens are empty | There is no kit: write `app_reels/kit.dart` and pass it to `blaqReelMain` |
+| The studio's Screens are empty | Nothing is staged yet: **Screens → Add from the app**. With no `app_reels/kit.dart` at all, run `init` again (it keeps your files) or pass a kit to `blaqReelMain` |
 | A part lands in the wrong place, or twice | Check the editor's ⚠ warnings; refresh the catalogue (Screens) after the app changes |
 | AI buttons or `draft` fail | Install Claude Code and sign in; the studio runs `claude -p` in the app's folder |
 | "Kokoro is not set up" | `dart run blaq_reel voice setup` |

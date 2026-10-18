@@ -123,6 +123,14 @@ void blaqReelMain({
   );
   // One scene of the reel, by name: the studio's look at the opening or end.
   const scene = String.fromEnvironment('BLAQ_REEL_SCENE');
+  // A stretch of the video (seconds), a file to write it to, and a smaller
+  // size and folder for stills: the studio's real frames and line previews.
+  const from = String.fromEnvironment('BLAQ_REEL_FROM');
+  const to = String.fromEnvironment('BLAQ_REEL_TO');
+  const outPath = String.fromEnvironment('BLAQ_REEL_PATH');
+  const stillScale = String.fromEnvironment('BLAQ_REEL_SCALE');
+  const stillDir = String.fromEnvironment('BLAQ_REEL_DIR');
+  const stillMarks = bool.fromEnvironment('BLAQ_REEL_MARKS');
   const long = Timeout(Duration(minutes: 60));
 
   if (task == 'serve') {
@@ -232,7 +240,12 @@ void blaqReelMain({
             final stem = ReelVariant.parse(
               n,
             ).stem(format: f == config.format ? null : f.name);
-            await r.still(s.s, '${config.out}/stills/$stem-${s}s.png');
+            await r.still(
+              s.s,
+              '${stillDir.isEmpty ? '${config.out}/stills' : stillDir}/$stem-${s}s.png',
+              scale: double.tryParse(stillScale) ?? 1,
+              marks: stillMarks,
+            );
           }
           await r.close();
         }, timeout: long);
@@ -261,12 +274,17 @@ void blaqReelMain({
           final r = renderer(tester, reel);
           await r.mount();
           final dir = '${config.out}/studio';
+          final range = from.isNotEmpty || to.isNotEmpty;
           await r.preview(
-            '$dir/$n-${f.name}.mp4',
+            outPath.isNotEmpty ? outPath : '$dir/$n-${f.name}.mp4',
             scene: scene.isEmpty ? null : scene,
+            from: from.isEmpty ? null : double.parse(from).s,
+            to: to.isEmpty ? null : double.parse(to).s,
             half: half,
           );
           await r.close();
+          // A stretch is a look at one line, not the reel's preview.
+          if (range || outPath.isNotEmpty) return;
           _writeJson('$dir/$n-${f.name}.json', {
             ...describeReel(reel, fps: r.fps),
             'video': '$n-${f.name}.mp4',
@@ -318,11 +336,17 @@ Future<void> _serve(
   required ReelKit? kit,
   required Map<String, ReelBuilder> Function() reels,
 }) async {
-  final dir = Directory('${config.out}/studio/jobs')
+  // The studio's folder for this renderer (renders or frames), and how many
+  // jobs it serves before a fresh one takes over.
+  const jobs = String.fromEnvironment('BLAQ_REEL_JOBS');
+  const serves = int.fromEnvironment('BLAQ_REEL_SERVES', defaultValue: 40);
+  final dir = Directory(jobs.isEmpty ? '${config.out}/studio/jobs' : jobs)
     ..createSync(recursive: true);
-  final alive = File('${dir.path}/alive');
+  // The studio that started this renderer names its own heartbeat file.
+  const name = String.fromEnvironment('BLAQ_REEL_ALIVE', defaultValue: 'alive');
+  final alive = File('${dir.path}/$name');
   debugPrintSynchronously('blaq_reel: serving');
-  for (var served = 0; served < 40;) {
+  for (var served = 0; served < serves;) {
     final next = await tester.runAsync(() async {
       final jobs =
           dir
@@ -332,7 +356,7 @@ Future<void> _serve(
               .toList()
             ..sort((a, b) => a.path.compareTo(b.path));
       if (jobs.isNotEmpty) return jobs.first;
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await Future<void>.delayed(const Duration(milliseconds: 15));
       return null;
     });
     if (next == null) {
@@ -376,6 +400,24 @@ Future<void> _serve(
 }
 
 /// One of the studio's jobs, as `_serve` reads it.
+/// The studio's live reel: which reel and format, kept mounted between
+/// frames, and the spec it was built from (`_specStamp`).
+({String key, ReelRenderer renderer, String stamp})? _live;
+
+/// What a reel is built from, as it stands: its spec's and its voice
+/// timing's modification times and sizes. A change swaps the live reel.
+String _specStamp(String specs, String name) {
+  String of(File f) => f.existsSync()
+      ? '${f.lastModifiedSync().microsecondsSinceEpoch}:${f.lengthSync()}'
+      : '-';
+  final base = name.split('.').first;
+  return [
+    of(File('$specs/$base.json')),
+    of(File('$specs/$name.json')),
+    of(File('${Directory(specs).parent.path}/voice/$base/timing.json')),
+  ].join('|');
+}
+
 Future<void> _job(
   WidgetTester tester,
   Map<String, Object?> job, {
@@ -404,6 +446,44 @@ Future<void> _job(
   final fps = (job['fps'] as num?)?.toInt();
   final half = job['half'] == true, fourK = job['fourK'] == true;
   final level = job['loudness'];
+  // The studio's live frames: one reel kept mounted, its spec swapped in as
+  // it changes, so a frame is a seek and a picture, not a mount.
+  if (task == 'stills' && job['live'] == true && formats.length <= 1) {
+    final f = formats.isEmpty ? config.format : formats.first;
+    final key = '$n|${f.name}', stamp = _specStamp(specs, n);
+    var live = _live;
+    if (live == null || live.key != key) {
+      final r = ReelRenderer(
+        tester,
+        build(f),
+        host: localized,
+        fps: fps,
+        ffmpeg: config.ffmpeg,
+        sfxDir: config.sound,
+      );
+      await r.mount();
+      live = _live = (key: key, renderer: r, stamp: stamp);
+    } else if (live.stamp != stamp) {
+      await live.renderer.swap(build(f));
+      live = _live = (key: key, renderer: live.renderer, stamp: stamp);
+    }
+    final stem = ReelVariant.parse(
+      n,
+    ).stem(format: f == config.format ? null : f.name);
+    final dir = job['dir'] as String? ?? '${config.out}/stills';
+    for (final s in (job['at'] as List? ?? const [0.5])) {
+      final at = (s as num).toDouble();
+      await live.renderer.still(
+        at.s,
+        '$dir/$stem-${at}s.png',
+        scale: (job['scale'] as num?)?.toDouble() ?? 1,
+        marks: job['marks'] == true,
+      );
+    }
+    return;
+  }
+  // Any other job draws its own reel over the live one.
+  _live = null;
   for (final f in formats.isEmpty ? [config.format] : formats) {
     final reel = build(f);
     final r = ReelRenderer(
@@ -425,16 +505,24 @@ Future<void> _job(
     switch (task) {
       case 'preview':
         final dir = '${config.out}/studio';
+        final from = (job['from'] as num?)?.toDouble();
+        final to = (job['to'] as num?)?.toDouble();
+        final path = job['path'] as String?;
         await r.preview(
-          '$dir/$n-${f.name}.mp4',
+          path ?? '$dir/$n-${f.name}.mp4',
           scene: job['scene'] as String?,
+          from: from?.s,
+          to: to?.s,
           half: half,
         );
-        _writeJson('$dir/$n-${f.name}.json', {
-          ...describeReel(reel, fps: r.fps),
-          'video': '$n-${f.name}.mp4',
-          'rendered': DateTime.now().toIso8601String(),
-        });
+        // A stretch is a look at one line, not the reel's preview.
+        if (from == null && to == null && path == null) {
+          _writeJson('$dir/$n-${f.name}.json', {
+            ...describeReel(reel, fps: r.fps),
+            'video': '$n-${f.name}.mp4',
+            'rendered': DateTime.now().toIso8601String(),
+          });
+        }
       case 'video':
         if (job['quick'] == true || half) {
           await r.preview(video, half: half, captions: true);
@@ -442,9 +530,16 @@ Future<void> _job(
           await r.video(video, audio: job['audio'] != false, fourK: fourK);
         }
       case 'stills':
+        final dir = job['dir'] as String? ?? '${config.out}/stills';
+        final scale = (job['scale'] as num?)?.toDouble() ?? 1;
         for (final s in (job['at'] as List? ?? const [0.5])) {
           final at = (s as num).toDouble();
-          await r.still(at.s, '${config.out}/stills/$stem-${at}s.png');
+          await r.still(
+            at.s,
+            '$dir/$stem-${at}s.png',
+            scale: scale,
+            marks: job['marks'] == true,
+          );
         }
       default:
         throw ArgumentError.value(task, 'task');

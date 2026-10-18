@@ -235,3 +235,33 @@ class LookMix {
     );
   }
 }
+
+/// [spec] in the look [id] alone: every other choice of look left out (its
+/// lines', chapters', formats', end card's looks and every borrow). A render
+/// comparing looks wears each in turn, and so does the studio's comparison.
+Map<String, Object?> specWearing(Map<String, Object?> spec, String id) => {
+  for (final e in spec.entries)
+    if (!const {'look', 'chapters', 'borrow'}.contains(e.key))
+      e.key: switch (e.key) {
+        'lines' => [
+          for (final l in (e.value as List? ?? const []))
+            if (l is Map)
+              ({...l}
+                ..remove('look')
+                ..remove('borrow'))
+            else
+              l,
+        ],
+        'end' when e.value is Map => {...(e.value! as Map)}..remove('look'),
+        'formats' when e.value is Map => {
+          for (final f in (e.value! as Map).entries)
+            f.key: f.value is Map
+                ? ({...(f.value as Map)}
+                    ..remove('look')
+                    ..remove('borrow'))
+                : f.value,
+        },
+        _ => e.value,
+      },
+  'look': id,
+};

@@ -279,6 +279,10 @@ class Layer {
   /// motion. For set pieces — a floor, a frame — that should stay crisp.
   final bool ignoreFocus;
 
+  /// A name the studio finds it by in a frame (`open.logo`): see
+  /// [ReelMark]. Null for none.
+  final String? mark;
+
   /// A widget in 3D.
   Layer(
     this.child, {
@@ -289,6 +293,7 @@ class Layer {
     this.glass,
     this.radius = 0,
     this.ignoreFocus = false,
+    this.mark,
   }) : motion = motion ?? Motion(),
        builder = null,
        device = null,
@@ -315,6 +320,7 @@ class Layer {
     this.glass,
     this.radius = 0,
     this.ignoreFocus = false,
+    this.mark,
   }) : motion = motion ?? Motion(),
        child = const SizedBox.shrink(),
        device = null,
@@ -355,6 +361,7 @@ class Layer {
        radius = device.radius,
        builder = null,
        ignoreFocus = false,
+       mark = null,
        motion = motion ?? Motion();
 
   /// A piece of the app on its own — a button, a card, a spinner — at

@@ -598,6 +598,9 @@ class ReelSpec {
       openLogoOffset: open == null ? Offset.zero : _logoAt(open, format),
       openLogoScale: open == null ? 1 : _num(open['logoScale'], 1),
       openLogoZoom: open?['entrance'] == 'zoom',
+      openLogoFor: open?['logoFor'] is num
+          ? ((open!['logoFor']! as num) * 1000).round().ms
+          : null,
       openMedia: open == null ? const [] : _media(open['media']),
       end: end == null
           ? null

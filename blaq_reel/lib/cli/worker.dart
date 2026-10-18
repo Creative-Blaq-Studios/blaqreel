@@ -22,10 +22,20 @@ class RenderWorker {
   Timer? _heartbeat;
   var _count = 0;
 
-  /// A worker for [project]; it starts on [start] or the first [run].
-  RenderWorker(this.project);
+  /// Its own folder of jobs under `out/studio/`: the studio runs one for
+  /// renders (`jobs`) and one for real frames (`jobs-frames`), so a frame
+  /// never waits behind a render.
+  final String lane;
 
-  String get _jobs => '${project.out}/studio/jobs';
+  /// How many jobs it serves before it hands over to a fresh one.
+  final int serves;
+
+  var _stopped = false;
+
+  /// A worker for [project]; it starts on [start] or the first [run].
+  RenderWorker(this.project, {this.lane = 'jobs', this.serves = 40});
+
+  String get _jobs => '${project.out}/studio/$lane';
 
   /// Whether it is up and waiting for work.
   bool get ready => _up?.isCompleted == true && _process != null;
@@ -50,6 +60,9 @@ class RenderWorker {
       try {
         p = _process = await project.startRenderTest({
           'BLAQ_REEL_TASK': 'serve',
+          'BLAQ_REEL_ALIVE': _alive,
+          'BLAQ_REEL_JOBS': _jobs,
+          'BLAQ_REEL_SERVES': '$serves',
         });
         final lines = [
           for (final s in [p.stdout, p.stderr])
@@ -61,9 +74,14 @@ class RenderWorker {
         await p.exitCode;
         await Future.wait(lines);
       } finally {
+        // One that served and handed over (or fell over) is replaced at
+        // once, so the next job finds it compiled; one that never came up
+        // is not tried again until asked.
+        final served = up.isCompleted;
         if (identical(_process, p)) _process = null;
         if (identical(_up, up)) _up = null;
         if (!up.isCompleted) up.complete(false);
+        if (served && !_stopped && _up == null) unawaited(start());
         // A job it was on is run again the usual way.
         _pending.removeWhere((_, job) {
           if (job.$1 != run) return false;
@@ -75,9 +93,14 @@ class RenderWorker {
     return up.future;
   }
 
+  /// This studio's own heartbeat file: a renderer left by another studio
+  /// (killed, say) finds its own one stale and stops, instead of living on
+  /// this one's.
+  String get _alive => 'alive-$pid';
+
   void _touch() {
     try {
-      File('$_jobs/alive').writeAsStringSync('${DateTime.now()}');
+      File('$_jobs/$_alive').writeAsStringSync('${DateTime.now()}');
     } on FileSystemException {
       // The out folder went away; the next start makes it again.
     }
@@ -143,6 +166,7 @@ class RenderWorker {
 
   /// Stops it for good.
   void stop() {
+    _stopped = true;
     _heartbeat?.cancel();
     _process?.kill();
   }

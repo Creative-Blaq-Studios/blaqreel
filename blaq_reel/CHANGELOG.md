@@ -111,8 +111,120 @@
   a red app, must keep its coloured pixels within 35° of the accent or its
   companions, and sit at least 3 tones off the screens' page.
 
+### Removed
+
+- **The classic studio.** `/classic`, its Library and its builder for
+  beats promos (`studio_page.dart`, `builder_page.dart`,
+  `animator_page.dart`) are gone, with the endpoints only they used
+  (`/api/spec/preview`, `/api/ai`, `/api/styles`, `/api/looks`,
+  `/api/meta`, `/api/select`, `/api/render`, `/api/beat`) and the beats
+  drafter behind `/api/ai`. A reel written as `beats` renders from the
+  terminal; the studio edits reels written as `lines`, promos included.
+
 ### Changed
 
+- **The app, in the editor's Screens panel.** What the kit stages, drawn,
+  Screens then Components; below it every other screen, sheet, dialog and
+  component in `app_reels/inventory.json`, with a search and a kind
+  filter, ticked to **Stage with Claude**; **Ask Claude to find it**,
+  **Read the app again** and **Draw the screens again** beside them. A
+  project with no inventory is read the first time the panel opens. It
+  replaces the editor's **Add from the app** dialog and the classic
+  builder's picker.
+- **Real, the default preview.** Paused, the preview is the renderer's
+  own frame at the playhead with every saved edit in it, half size, in
+  about a second (`POST /api/n/frame`; asks that pile up while scrubbing
+  are replaced, not queued). **Render this line** (R) renders the line at
+  the playhead moving, half size and silent, in a few seconds
+  (`POST /api/n/range`; a reel's `preview` takes `from`, `to` and a
+  `path`, and `stills` a `scale` and a `dir`); with the eye on, it renders
+  by itself after each edit, and playback switches to it where it is
+  fresh. **Render all** is ⇧R. Sketch no longer wears the look's ground:
+  it is flat, so it is never mistaken for the video. What the preview
+  shows, and its render buttons, sit in a status row of their own above
+  the frame, never over it; the first frame after the studio starts says
+  it is waiting for the renderer to build the app.
+- **Parts.** The screen flat with every part the catalogue names
+  outlined, the ones a move uses marked with the move and its line; click
+  one to lift it, focus on it, tap it or press it for real on a line, or
+  to give it to the selected move.
+- **The timeline edits.** Drag a line's right edge for the pause after
+  it; double-click a line to change its words in place; drag a move onto
+  another word, in any line; right-click a scene, line, look band, move or
+  empty space for pickers of looks, cameras, transitions, text styles and
+  moves. A reel with no voice shows a **Reading** lane, and its music no
+  longer claims to duck under a voice.
+- **Classic's direct editing, on the real frame.** Paused in Real, the
+  intro's logo and words, the end card's logo, line and address, and the
+  spoken words are outlined where the renderer drew them (each frame now
+  reports them: `ReelMark`, `marksIn`, `/api/n/frame`'s `marks`). Click
+  one to edit it; drag it to move it (`open.logoPlaces`,
+  `open.words.places`, `end.logoPlaces`, `end.lineWords.places`,
+  `end.urlWords.places`, `words.places`, per format); drag its corner to
+  size it (`logoScale`, `size`, `words.scale`).
+- **The intro and end card inspectors.** The intro's lines, how they
+  arrive, its length, its logo (which, size, place, zoom) and its words'
+  style (size, weight, colour, accent, width, plate, place), with an
+  **Intro** clip on the Scenes track and the intro band's look its own
+  (`chapters.intro.look`). The end card's line, address (or none), look,
+  button, fold, logo (or none), line and address styles, fan, blur, and
+  turning it off.
+- **The spoken line's own place and size.** A narrated reel's `words`
+  (`scale`, `weight`, `color`, `places` per format) moves and sizes the
+  spoken line from where the look puts it; edited in the Words inspector
+  or by dragging it.
+- **A reel with no voice reads at its pace** (`voice.pace`, 150 by
+  default: the reading speed it always had).
+- **A lift's own motion.** A `lift` on a part can carry `z` (how high),
+  `scale`, `tilt`, `turn` and `roll`, over the look's, as Classic's part
+  inspector set them; the action inspector has a slider for each and
+  **Use the look's motion**. A new part or box for a move keeps its own
+  settings (a focus's style, a tap's real press, a lift's motion).
+- **Fit a reel with no voice to a length.** Its `length` (seconds, intro
+  and end card in) sets the reading speed: the plan solves it
+  (`fittedReadingCps`) and says so (`fit: {length, cps, pace}`), and the
+  render reads at the same. The reel inspector's **Length** sets it.
+- **A lift's timing.** `delay` after its word, `rise` (how long it rises)
+  and `hold` (how long it stays up), beside its motion; the Actions track
+  draws each lift's and focus's span.
+- **Looks compared on the real frame.** The look picker's **Real frames**
+  draws the playhead's moment in every look (`POST /api/n/lookframe`, the
+  reel wearing each look alone: `specWearing`, now in `looks/mix.dart`).
+- **The preview is the live reel.** The frames' renderer keeps the reel
+  mounted (`job['live']`) and swaps a changed spec in place
+  (`ReelRenderer.swap`), the app's screens carried across by their keys
+  instead of built again: a frame at the playhead is about 0.12 s, an
+  edit shows in about 0.35 s (from about 1 s and 1–2.4 s). Playing draws
+  the live reel at about 10 frames a second, or a rendered video where one
+  is up to date. Sketch and the Sketch/Real switch are gone (the flat
+  phone stays under Parts), and nothing renders a video until **Render**:
+  no line renders after edits. The renderer looks for work every 15 ms.
+- **Frames on a renderer of their own.** Real frames and look frames run
+  on a second renderer (`jobs-frames`, 400 jobs before it hands over), so
+  a frame never waits behind a line or a preview render; a renderer that
+  hands over (or falls over) is replaced at once, warm for the next job.
+  A drop on the real frame saves and asks for its frame at once (about a
+  second), the dragged piece carrying its own pixels meanwhile, its old
+  place veiled; the last frame stays up (no dimming, no sketch) while the
+  next draws. The line's own render waits until editing stops.
+- **The intro on the timeline.** Its lines and its logo on the Words track
+  (orange), each where it is on screen (the plan's `introParts`); click one
+  to show and select it, double-click a line to change its words. The
+  intro inspector lists them with **Show**, and `open.logoFor` sets how
+  long the logo holds after the lines.
+- **Parts says where they come from.** Parts opens its own inspector: the
+  current screen's named widgets (read from the app's screen as the kit
+  stages it), the moves on each (click one to edit it), and **+ lift**,
+  **+ focus**, **+ tap**. Clicking a part with a move opens the move;
+  right-click for the menu.
+- Dragging on the preview or the timeline no longer selects page text.
+- **Moving grounds in the reel inspector** (pattern, mood, speed, grain,
+  variation); **Rename this reel…** in the reel menu; the renders list
+  plays a video in place and can clean up older finals too.
+
+- **Renders, in the editor.** Every video in `out/` (watch, open, reveal)
+  and **Clean up…**, from the header or the reel menu, where the classic
+  Library was.
 - The script drafter asks for named parts, with a point or box only where
   nothing can be named; for the camera to look at what each line names;
   and for a `hear` (or `type`) wherever the person speaks (or types), so
@@ -157,6 +269,23 @@
   the same Dart derivation, served with `/api/brand`, or the kit's own
   theme once the catalogue has run): no fixed lilac, coral, violet or blue,
   and Generate no longer turns hues at random. It sketches `silk` too.
+
+### Fixed
+
+- A still (and a studio frame, and `check`'s stills) jumped straight to
+  its moment drew a part lifted there blank: the copy's own entrances had
+  not played. The app's clock now runs on a second before the picture is
+  taken, as it has in the video by then.
+- The end card's **None** logo drew the wordmark (it wrote no key, which
+  means the wordmark); it now writes `null`. The address can be turned
+  off (`url: false`). The renders list's thumbnails asked for a video,
+  not a picture. A line's pause slider stopped at 3 s while its grip went
+  to 8. Picking a look on the intro's band changed the whole reel's.
+- **A studio's renderer no longer outlives it.** Stopping the studio
+  (Ctrl-C or a kill) stops its renderer, and each studio keeps its own
+  heartbeat file (`alive-<pid>`), so a renderer left by a studio that was
+  killed outright stops by itself instead of living on the next studio's
+  heartbeat and taking its jobs with old code.
 
 ## 0.6.0 — 2026-10-17
 

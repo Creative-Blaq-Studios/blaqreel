@@ -491,6 +491,37 @@ void main() {
       expect(spoken.first.accent, _ink);
     });
 
+    test('moves, widens, sizes and colours the spoken line by its words', () {
+      // Given the parts spec, and the same with its spoken words set for wide
+      final plain = _build(partsSpec(), Format.wide);
+      final spec = partsSpec()
+        ..['words'] = {
+          'scale': 1.5,
+          'weight': 800,
+          'color': '#112233',
+          'places': {
+            'wide': {'dx': 4, 'dy': -10, 'width': 60},
+          },
+        };
+      // When it is built
+      final reel = _build(spec, Format.wide);
+      List<Words> spokenOf(Reel r) => [
+        for (final w in r.scenes.first.words)
+          if (w.reveal == Reveal.spoken) w,
+      ];
+      final before = spokenOf(plain).first, after = spokenOf(reel).first;
+      // Then the line is moved from where the look puts it, narrower, larger,
+      // heavier and in its colour, and marked for the studio
+      expect(after.offset.dx - before.offset.dx, closeTo(0.04, 1e-9));
+      expect(after.offset.dy - before.offset.dy, closeTo(-0.10, 1e-9));
+      expect(after.maxWidth, closeTo(0.6, 1e-9));
+      expect(after.style.fontSize, closeTo(before.style.fontSize! * 1.5, 1e-6));
+      expect(after.style.fontWeight, FontWeight.w800);
+      expect(after.style.color, const Color(0xFF112233));
+      expect(after.mark, 'words');
+      expect(before.mark, 'words');
+    });
+
     testWidgets('morphs between screens and folds into the end card', (
       tester,
     ) async {

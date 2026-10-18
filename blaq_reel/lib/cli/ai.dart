@@ -18,25 +18,6 @@ class Drafter {
   /// A drafter.
   Drafter(this.project, {this.onUpdate});
 
-  static const _packRules = {
-    'glass':
-        'Each beat has "word": one or two words ending in a full stop '
-        '("Share.", "Say it."). Verbs the person does, not features.',
-    'kinetic':
-        'Each beat has "line": a short line of at most six words with its key '
-        'part in braces ("Split the {bill}.").',
-    'glow':
-        'Each beat has "word": a title of two or three words with the key '
-        'part in braces ("Shared {money}"), and "line": one plain sentence '
-        'under ten words.',
-    'story':
-        'Each beat has "word" as for Glass Layers. Also write "hook": three '
-        'short questions a user of this app asks themselves, the key word '
-        'in braces; "problem": two short lines, key part in braces; '
-        '"meetLine": "Meet {AppName}."; "proof": two short lines that are '
-        'true from the copy below, key part in braces.',
-  };
-
   /// What the app says about itself: `app_reels/copy.md`, else
   /// `app_reels/REELS.md`, else nothing. The claims a draft may make.
   String copy() {
@@ -45,114 +26,6 @@ class Drafter {
       if (file.existsSync()) return file.readAsStringSync();
     }
     return '';
-  }
-
-  /// The prompt for [spec] and [brief]; [all] asks for screens and parts
-  /// too, from [catalogue].
-  String prompt({
-    required Map<String, Object?> spec,
-    required String brief,
-    required bool all,
-    required Map<String, Object?>? catalogue,
-  }) {
-    final pack = '${spec['pack'] ?? 'glass'}';
-    final screens = [
-      for (final s
-          in (catalogue?['screens'] as List? ?? const [])
-              .cast<Map<String, Object?>>())
-        {
-          'id': s['id'],
-          'label': s['label'],
-          'kind': s['kind'] ?? 'screen',
-          'parts': [
-            for (final p in (s['parts']! as List).cast<Map<String, Object?>>())
-              {'type': p['name'], 'text': p['text']},
-          ],
-        },
-    ];
-    // The person's own beats, each with its screen's parts to choose from.
-    final byId = {for (final sc in screens) '${sc['id']}': sc};
-    final chosen = [
-      for (final b
-          in (spec['beats'] as List? ?? const []).cast<Map<String, Object?>>())
-        {
-          'screen': b['screen'],
-          'kind': byId['${b['screen']}']?['kind'] ?? 'screen',
-          'partsChosen': b['parts'] ?? const [],
-          'partsToChooseFrom': byId['${b['screen']}']?['parts'] ?? const [],
-        },
-    ];
-    return '''
-You are writing a promo reel for the Flutter app "${project.name}" with BlaqReel.
-Pack: $pack. Format: ${spec['format'] ?? 'vertical'}.
-
-The person's brief:
-${brief.isEmpty ? '(none given: make the strongest case for the app)' : brief}
-
-What the app really does, in its own words (use only claims found here):
-${copy()}
-
-${all && chosen.isNotEmpty
-        ? '''The person chose these screens, in this order. Keep every beat: the same screen, in the same order, one answer per beat. For each, pick 1 to 3 of that screen's parts to feature (keep the parts already chosen, if any), copying "type" and "text" exactly as listed; choose a "move"; and write its words. A "component" beat has no parts: leave "parts" empty.
-
-Beats, each with its screen's parts:
-${const JsonEncoder.withIndent(' ').convert(chosen)}'''
-        : all
-        ? '''Choose 4 to 6 beats. For each beat pick one screen by "id" from the screens below, and 1 to 3 of that screen's parts to feature, copying "type" and "text" exactly as listed. Each part should show what its beat is about; prefer cards, rows and photos over buttons and bars. A "component" is one piece of the app shown large on its own (a button going into its loading state, a loading placeholder): its beat has no parts, so leave "parts" empty, and use one only where the brief is about how the app feels.
-
-Screens:
-${const JsonEncoder.withIndent(' ').convert(screens)}'''
-        : '''The beats are chosen already (screens and parts below). Keep them, in order, and write their words.
-
-Beats:
-${const JsonEncoder.withIndent(' ').convert(spec['beats'] ?? [])}'''}
-
-Rules: ${_packRules[pack] ?? _packRules['glass']}
-Each beat may have "move", how its parts leave the screen: "lift" (straight up), "sweep" (up, with a scan line reading the first: for a receipt or a document), "spread" (pulled apart round the phone: for showing several things at once), "fan" (gathered and fanned like cards: for a set of similar items), "zoom" (the first comes forward large: for one figure or answer), "tap" (a finger picks the first: for something you press), "pop" (one by one with a spring: for quick wins), "orbit" (the camera circles while they lift: for a big moment). Vary them; don't use one move for every beat.
-Also write "end": {"line": a closing line of at most six words}.
-No numbers, testimonials or claims the copy above does not make. Plain, warm, direct.
-
-Reply with one JSON object and nothing else:
-{"beats":[{"screen":"…","parts":[{"type":"…","text":"…"}],"move":"…","word":"…","line":"…"}],"hook":[],"problem":[],"meetLine":"","proof":[],"end":{"line":"…"}}
-''';
-  }
-
-  /// Asks Claude; returns its JSON object, or throws with what went wrong.
-  Future<Map<String, Object?>> draft({
-    required Map<String, Object?> spec,
-    required String brief,
-    required bool all,
-    required Map<String, Object?>? catalogue,
-  }) async {
-    final text = prompt(
-      spec: spec,
-      brief: brief,
-      all: all,
-      catalogue: catalogue,
-    );
-    final run = await runClaude(
-      project,
-      task: all ? 'Drafting the whole reel' : 'Drafting the words',
-      prompt: text,
-      timeout: const Duration(minutes: 3),
-      onUpdate: onUpdate,
-    );
-    if (!run.ok) {
-      throw CliError('Claude did not answer: ${run.error ?? run.result}');
-    }
-    final result = run.result ?? '';
-    final start = result.indexOf('{');
-    final end = result.lastIndexOf('}');
-    if (start < 0 || end <= start) {
-      throw CliError('Claude answered without a draft: $result');
-    }
-    final draft =
-        jsonDecode(result.substring(start, end + 1)) as Map<String, Object?>;
-    final beats = (draft['beats'] as List?)?.length ?? 0;
-    run.result = all ? 'Drafted $beats beats' : 'Drafted the words';
-    run.steps.add(ClaudeStep(run.result!, 'note'));
-    onUpdate?.call(run);
-    return draft;
   }
 
   /// Writes the reel's intro from what the person [asks] for: the lines it
@@ -241,7 +114,7 @@ Add $wanted to this Flutter app's BlaqReel kit, so the studio can use them in pr
 
 1. Find each widget in lib/ (or the app's shared UI package). If a description fits several, take the one a person would mean. A sheet or a dialog is staged open, the way the app shows it: over the screen it opens from, or on its own if that reads better.
    A component is a piece of the app shown on its own, large, with no phone around it: register it with `ReelScreen.component(widget, label: …, size: Size(w, h), taps: […])`. The widget is used the way the app uses it, centred (`Center(child: …)`), on no background; `size` is the box it is laid out in, a little larger than the widget. If it has a state worth seeing, bring it out: a button that shows a spinner while its onTap's future runs gets an onTap that waits about 1.8 seconds and `taps: [Tap(where: Pick.type<TheButton>(), at: 2.s, press: true)]`; something that animates by itself (a pulsing placeholder) needs nothing. Use the values the app's component showcase (a playground or widgetbook) gives it, if it has one.
-2. Stage it the way the other screens in app_reels/screens.dart and app_reels/kit.dart are staged: the real widget in a good demo moment, using the store-screenshot harnesses' demo data under app_shots/ if there is any (ids, fake data), the test fakes, and no network. If its constructor needs arguments, use the demo data's ids. If it needs a provider overridden to show something worth seeing, wrap it in a ProviderScope with that override, as sayItScreen does.
+2. Stage it the way the other screens in app_reels/screens.dart and app_reels/kit.dart are staged (if there are none yet, this is the first): the real widget in a good demo moment, using the store-screenshot harnesses' demo data under app_shots/ if there is any (ids, fake data), the test fakes, and no network. If its constructor needs arguments, use the demo data's ids. If it needs a provider overridden to show something worth seeing, wrap that screen in a ProviderScope with the override, so the demo data is the screen's own; app_reels/host.dart keeps only what every screen needs (theme, fonts, no backend).
 3. Register each in the `screens` map in app_reels/kit.dart with a short lowercase id and a label people would recognise.
 4. Run `dart analyze app_reels` from this folder and fix what it reports.
 

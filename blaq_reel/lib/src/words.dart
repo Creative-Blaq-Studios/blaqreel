@@ -148,7 +148,51 @@ class Words {
     this.unspoken = 0.2,
     this.markerBox = false,
     this.spokenReveal = SpokenReveal.light,
+    this.mark,
   }) : assert(reveal != Reveal.spoken || times != null);
+
+  /// A name the studio finds them by in a frame (`words`, `open.lines`):
+  /// see [ReelMark]. Null for none.
+  final String? mark;
+
+  /// These words with what is given changed.
+  Words copyWith({
+    TextStyle? style,
+    Alignment? align,
+    TextAlign? textAlign,
+    double? maxWidth,
+    Offset? offset,
+    Color? accent,
+    String? mark,
+  }) => Words(
+    text,
+    at: at,
+    style: style ?? this.style,
+    until: until,
+    highlight: highlight,
+    accent: accent ?? this.accent,
+    marker: marker,
+    markerColor: markerColor,
+    align: align ?? this.align,
+    textAlign: textAlign ?? this.textAlign,
+    maxWidth: maxWidth ?? this.maxWidth,
+    reveal: reveal,
+    stagger: stagger,
+    rise: rise,
+    sound: sound,
+    fit: fit,
+    floor: floor,
+    offset: offset ?? this.offset,
+    plate: plate,
+    plateBlur: plateBlur,
+    plateRadius: plateRadius,
+    behind: behind,
+    times: times,
+    unspoken: unspoken,
+    markerBox: markerBox,
+    spokenReveal: spokenReveal,
+    mark: mark ?? this.mark,
+  );
 
   /// These words sized for a line of [maxWidth]: with [fit], shrunk to
   /// sit on one line; otherwise shrunk only if a single word is longer than
@@ -184,40 +228,14 @@ class Words {
   }
 
   /// These words with their type at [size], tracking scaled with it.
-  Words _sized(double size) {
-    return Words(
-      text,
-      at: at,
-      style: style.copyWith(
-        fontSize: size,
-        letterSpacing: style.letterSpacing == null
-            ? null
-            : style.letterSpacing! * size / (style.fontSize ?? 14),
-      ),
-      until: until,
-      highlight: highlight,
-      accent: accent,
-      marker: marker,
-      markerColor: markerColor,
-      align: align,
-      textAlign: textAlign,
-      maxWidth: maxWidth,
-      reveal: reveal,
-      stagger: stagger,
-      rise: rise,
-      sound: sound,
-      offset: offset,
-      plate: plate,
-      plateBlur: plateBlur,
-      plateRadius: plateRadius,
-      behind: behind,
-      times: times,
-      unspoken: unspoken,
-      markerBox: markerBox,
-      spokenReveal: spokenReveal,
-      floor: floor,
-    );
-  }
+  Words _sized(double size) => copyWith(
+    style: style.copyWith(
+      fontSize: size,
+      letterSpacing: style.letterSpacing == null
+          ? null
+          : style.letterSpacing! * size / (style.fontSize ?? 14),
+    ),
+  );
 
   /// The text with the braces taken out.
   String get plain => text.replaceAll('{', '').replaceAll('}', '');

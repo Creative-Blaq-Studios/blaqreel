@@ -213,6 +213,10 @@ class GlassLayers {
   /// How long the opening runs.
   final Duration openLength;
 
+  /// How long the opening's logo holds at its end, after its lines (the
+  /// lines share the time before it).
+  final Duration openLogoFor;
+
   /// Lines the opening says before its logo, one after another, large in
   /// the middle: a hook. `{braces}` take the accent.
   final List<String> openLines;
@@ -279,6 +283,7 @@ class GlassLayers {
     this.open,
     this.openSize = const Size(160, 160),
     this.openLength = const Duration(milliseconds: 2600),
+    this.openLogoFor = const Duration(milliseconds: 2000),
     this.openLines = const [],
     this.openReveal = Reveal.words,
     this.openWords,
@@ -553,6 +558,7 @@ class GlassLayers {
     bool small = false,
     FontWeight? weight,
     Color? glow,
+    String? mark,
   }) {
     final f = _frame;
     final s = w?.size == null ? size : w!.size! * f.wordSize / 80;
@@ -587,6 +593,7 @@ class GlassLayers {
       plate: plate == null || plate.a == 0 ? null : plate,
       plateBlur: w?.plateBlur ?? 0,
       behind: w?.behind ?? false,
+      mark: mark,
       style: base.copyWith(
         fontWeight: fw,
         fontVariations: fw == null
@@ -605,9 +612,14 @@ class GlassLayers {
     // The lines share the time before the logo, which keeps 2 s for its
     // own animation; with no logo they have all of it.
     final n = openLines.length;
-    final logoAt = open == null || n == 0
-        ? Duration.zero
-        : length - const Duration(milliseconds: 2000);
+    // The logo holds its own time at the end, leaving each line 0.4 s.
+    final hold = Duration(
+      microseconds: openLogoFor.inMicroseconds.clamp(
+        600000,
+        math.max(600000, (length - (400.ms * n)).inMicroseconds),
+      ),
+    );
+    final logoAt = open == null || n == 0 ? Duration.zero : length - hold;
     final each = n == 0
         ? Duration.zero
         : (open == null ? length : logoAt) * (1 / n);
@@ -627,6 +639,7 @@ class GlassLayers {
               f.stage.width * openLogoOffset.dx,
               f.stage.height * (openLogoOffset.dy - 0.02),
             ),
+            mark: 'open.logo',
             motion: openLogoZoom
                 ? Motion(
                     z: Track.from(
@@ -668,6 +681,7 @@ class GlassLayers {
             maxWidth: wide ? 0.72 : 0.9,
             size: f.wordSize * (wide ? 0.72 : 0.6),
             color: _inkOn(null),
+            mark: 'open.lines',
           ),
       ],
       cues: [
@@ -1142,6 +1156,7 @@ class GlassLayers {
             size: f.lineSize,
             color: _inkOn(null),
             tracking: -0.02,
+            mark: 'end.line',
           ),
         if (end.url != null)
           _styled(
@@ -1159,6 +1174,7 @@ class GlassLayers {
             glow: (_lightOf(null) ? brand.paper : brand.ink).withValues(
               alpha: 0.9,
             ),
+            mark: 'end.url',
           ),
       ],
       cues: const [Cue(Duration(milliseconds: 900), 'chime')],

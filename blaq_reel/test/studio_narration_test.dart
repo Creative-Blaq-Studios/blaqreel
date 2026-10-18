@@ -10,7 +10,6 @@ import 'package:blaq_reel/cli/narration_draft.dart';
 import 'package:blaq_reel/cli/narration_inventory.dart';
 import 'package:blaq_reel/cli/project.dart';
 import 'package:blaq_reel/cli/studio.dart';
-import 'package:blaq_reel/cli/studio_page.dart';
 import 'package:blaq_reel/cli/voice/voice.dart';
 import 'package:blaq_reel/narration.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -184,17 +183,122 @@ void main() {
   });
 
   test('Given the studio, when / and /classic are asked for, then the editor '
-      'and the old Library are served', () async {
+      'is served and there is no classic studio', () async {
     await start();
     final (code, body, headers) = await call('GET', '/');
     expect(code, 200);
     expect(headers.contentType?.mimeType, 'text/html');
     expect(body, editorPage);
     expect(body, contains('id="lanes"'));
-    final (code2, classic, _) = await call('GET', '/classic');
-    expect(code2, 200);
-    expect(classic, studioPage);
-    expect(classic, contains('id="tabBuild"'));
+    expect(body, isNot(contains('/classic')));
+    final (code2, _, _) = await call('GET', '/classic');
+    expect(code2, 404);
+  });
+
+  test('Given an inventory and a kit staging one of its screens, when the '
+      'inventory is asked for, then every place is listed and the staged one '
+      'is marked', () async {
+    final reels = '${app.path}/app_reels';
+    File('$reels/kit.dart').writeAsStringSync(
+      "final kit = ReelKit(screens: {'home': ReelScreen(HomeScreen())});\n",
+    );
+    File('$reels/inventory.json').writeAsStringSync(
+      jsonEncode({
+        'taken': '2026-10-18T12:00:00.000',
+        'items': [
+          {'name': 'HomeScreen', 'kind': 'screen'},
+          {'name': 'ConfirmSheet', 'kind': 'sheet'},
+          {'name': 'DeleteDialog', 'kind': 'dialog'},
+          {'name': 'AppBtn', 'kind': 'component'},
+        ],
+      }),
+    );
+    await start();
+    final (code, body, _) = await call('GET', '/api/inventory');
+    expect(code, 200);
+    final items = ((jsonDecode(body) as Map)['items'] as List)
+        .cast<Map<String, Object?>>();
+    expect(
+      {for (final i in items) i['name']: i['staged']},
+      {
+        'HomeScreen': true,
+        'ConfirmSheet': false,
+        'DeleteDialog': false,
+        'AppBtn': false,
+      },
+    );
+    expect(
+      editorPage,
+      allOf(contains('id="invKinds"'), contains("['sheet', 'Sheets']")),
+    );
+  });
+
+  test(
+    'Given a request for a real frame or a rendered stretch without '
+    'its time, then the studio says what it needs before rendering',
+    () async {
+      await start();
+      final (c1, b1, _) = await call(
+        'POST',
+        '/api/n/frame',
+        body: {'reel': 'say-it', 'format': 'wide'},
+      );
+      expect(c1, 400);
+      expect(b1, contains('a time'));
+      final (c2, _, _) = await call(
+        'POST',
+        '/api/n/frame',
+        body: {'reel': 'say-it', 'format': 'cinema', 't': 2},
+      );
+      expect(c2, 400);
+      final (c4, b4, _) = await call(
+        'POST',
+        '/api/n/lookframe',
+        body: {'reel': 'say-it', 'format': 'wide', 't': 2, 'look': 'nope'},
+      );
+      expect(c4, 400);
+      expect(b4, contains('No look'));
+      final (c3, b3, _) = await call(
+        'POST',
+        '/api/n/range',
+        body: {'reel': 'say-it', 'format': 'wide', 'from': 3, 'to': 2},
+      );
+      expect(c3, 400);
+      expect(b3, contains('from and to'));
+    },
+  );
+
+  test('Given the editor, then its preview is Real by default, with the '
+      'Parts view, a line render and the timeline pickers', () {
+    expect(
+      editorPage,
+      allOf([
+        contains('data-m="render"'),
+        contains('>Real</button>'),
+        contains('id="partsT"'),
+        contains('id="renderLineB"'),
+        contains("'/api/n/frame'"),
+        contains("'/api/n/range'"),
+        contains('function pickLook('),
+        contains('function startHoldDrag('),
+        contains('function editWordsInPlace('),
+      ]),
+    );
+  });
+
+  test('Given a finished video, when the library is asked for, then it is '
+      'listed with its reel and format', () async {
+    final out = Directory('${app.path}/app_reels/out')
+      ..createSync(recursive: true);
+    File('${out.path}/say-it-wide.mp4').writeAsBytesSync([0, 0, 0]);
+    await start();
+    final (code, body, _) = await call('GET', '/api/library');
+    expect(code, 200);
+    final videos = ((jsonDecode(body) as Map)['videos'] as List)
+        .cast<Map<String, Object?>>();
+    expect(videos.single['file'], 'say-it-wide.mp4');
+    expect(videos.single['reel'], 'say-it');
+    expect(videos.single['format'], 'wide');
   });
 
   test('Given narrationPlan is not built, when the plan is asked for, then '

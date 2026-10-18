@@ -25,7 +25,6 @@ import 'narration_check.dart';
 import 'narration_draft.dart';
 import 'narration_inventory.dart';
 import 'project.dart';
-import 'studio_page.dart';
 import 'translate.dart';
 import 'variants_studio.dart';
 import 'voice/voice.dart';
@@ -42,18 +41,15 @@ const _jobVerb = {
 /// The formats a rendered file's name can end in.
 const _formats = reelFormats;
 
-/// The studio: every reel and every rendered video of an app in one page.
+/// The studio: an app's reels, its screens and its rendered videos in one
+/// page, the editor (`editor_page.dart`) at `/`.
 ///
-/// `/` is the editor (`editor_page.dart`) for narrated reels: the script as
-/// the timeline, with its plan, voice, preview and render. `/classic` is the
-/// Library and builder as before, for every reel.
-///
-/// Pick a reel and a format to work on it: a quick preview renders, with a
-/// scrubber, frame stepping, the timeline of scenes, words and cues, and
-/// full-size stills on demand, and it renders again whenever a file under
-/// `app_reels/` or `lib/` changes. Pick a finished video to watch it with
-/// the same timeline. Render a finished video of what you are working on
-/// from the page.
+/// A reel is its script as the timeline, with its plan, voice, preview and
+/// render; the preview renders again whenever a file under `app_reels/` or
+/// `lib/` changes. The Screens panel lists everything in the app (screens,
+/// sheets, dialogs, components) from `app_reels/inventory.json`, and stages
+/// what the person picks into the kit. Every rendered video is listed, to
+/// watch, reveal or clean up.
 class Studio {
   /// The app.
   final Project project;
@@ -152,6 +148,22 @@ class Studio {
   /// The renderer, kept running so renders skip compiling the app.
   late final RenderWorker _worker = RenderWorker(project);
 
+  /// A renderer of its own for real frames, so a frame never waits behind
+  /// a render; it serves many before handing over.
+  late final RenderWorker _frames = RenderWorker(
+    project,
+    lane: 'jobs-frames',
+    serves: 400,
+  );
+
+  /// Frames run one after another on their own renderer, beside renders.
+  Future<void> _frameQueue = Future.value();
+  Future<void> _framed(Future<void> Function() job) {
+    final next = _frameQueue.then((_) => job());
+    _frameQueue = next.catchError((Object _) {});
+    return next;
+  }
+
   /// The 3D hero clips' endpoints.
   late final HeroStudio _hero = HeroStudio(project);
 
@@ -201,10 +213,6 @@ class Studio {
     );
   }
 
-  /// The last beat rendered on its own: which, in what frame, and whether it
-  /// is rendering, rendered or failed.
-  Map<String, Object?>? _beat;
-
   /// A studio.
   Studio(
     this.project, {
@@ -240,153 +248,63 @@ class Studio {
 
   String get _specs => '${project.reels}/specs';
 
+  /// The newest frame asked for and not yet drawn, and whether a job to draw
+  /// it is queued: frames asked for while one waits replace it, so scrubbing
+  /// never queues a frame per stop.
+  ({String reel, String format, double t, double scale, Completer<File?> done})?
+  _frameNext;
+  var _frameQueued = false;
+
+  /// Draws the frame at [t] of [r] in [f] at [scale]; null when a newer ask
+  /// replaced it before it was drawn.
+  Future<File?> _frame(String r, String f, double t, double scale) {
+    _frameNext?.done.complete(null);
+    final done = Completer<File?>();
+    _frameNext = (reel: r, format: f, t: t, scale: scale, done: done);
+    if (!_frameQueued) {
+      _frameQueued = true;
+      unawaited(
+        _framed(() async {
+          final ask = _frameNext!;
+          _frameNext = null;
+          _frameQueued = false;
+          final dir = '$_dir/frames';
+          final stem = ask.format == project.format
+              ? ask.reel
+              : '${ask.reel}-${ask.format}';
+          var drawn = File('');
+          try {
+            final code = await _run(
+              {
+                'BLAQ_REEL_TASK': 'stills',
+                'BLAQ_REEL_NAME': ask.reel,
+                'BLAQ_REEL_FORMATS': ask.format,
+                'BLAQ_REEL_AT': '${ask.t}',
+                'BLAQ_REEL_SCALE': '${ask.scale}',
+                'BLAQ_REEL_DIR': dir,
+                'BLAQ_REEL_MARKS': 'true',
+                'BLAQ_REEL_LIVE': 'true',
+              },
+              log: false,
+              on: _frames,
+            );
+            if (code == 0) drawn = File('$dir/$stem-${ask.t}s.png');
+          } finally {
+            // Always answered: a frame that failed reads as not drawn.
+            ask.done.complete(drawn);
+          }
+        }).catchError((Object _) {}),
+      );
+    }
+    return done.future;
+  }
+
   /// Draws every screen the app's kit offers, with its parts, for the
-  /// builder's Screens and Parts steps.
+  /// editor's Screens panel and the drafter.
   Future<void> catalogue() => _serial('Drawing the screens', () async {
     final code = await _run({'BLAQ_REEL_TASK': 'catalogue'}, log: false);
     if (code == 0) _library++;
   });
-
-  /// The four styles, each drawn on [spec]'s first two beats: short
-  /// previews to choose a style by eye. Written as hidden specs (`_style-…`)
-  /// and rendered as studio previews.
-  Future<bool> styles(Map<String, Object?> spec) {
-    var ok = true;
-    return _serial('Rendering the style previews', () async {
-      final catalogue = _json('$_dir/catalogue/map.json');
-      final screens = {
-        for (final s
-            in (catalogue?['screens'] as List? ?? const [])
-                .cast<Map<String, Object?>>())
-          '${s['id']}': s,
-      };
-      final beats = [
-        for (final b
-            in (spec['beats'] as List? ?? const [])
-                .take(2)
-                .cast<Map<String, Object?>>())
-          _sampleBeat(b, screens),
-      ];
-      if (beats.isEmpty) {
-        ok = false;
-        return;
-      }
-      String brief() {
-        final b = '${spec['brief'] ?? ''}'.trim();
-        if (b.isEmpty) return 'Your story starts {here}.';
-        final first = b.split(RegExp(r'(?<=[.!?])\s')).first;
-        return first.length > 48 ? '${first.substring(0, 46)}…' : first;
-      }
-
-      Directory(_specs).createSync(recursive: true);
-      void write(String pack, Map<String, Object?> extra) =>
-          File('$_specs/_style-$pack.json').writeAsStringSync(
-            jsonEncode({
-              'pack': pack,
-              'look': spec['look'] ?? 'mesh',
-              'music': 'none',
-              'beats': beats,
-              ...extra,
-            }),
-          );
-      write('glass', {});
-      write('story', {
-        'hook': [brief()],
-      });
-      write('kinetic', {'look': spec['look'] ?? 'mesh'});
-      write('glow', {'look': 'ink'});
-      for (final (names, format) in [
-        ('_style-glass,_style-story', 'vertical'),
-        ('_style-kinetic,_style-glow', 'wide'),
-      ]) {
-        _status = 'Rendering the style previews ($format)';
-        final code = await _run({
-          'BLAQ_REEL_TASK': 'preview',
-          'BLAQ_REEL_NAME': names,
-          'BLAQ_REEL_FORMATS': format,
-        });
-        if (code != 0) ok = false;
-      }
-      _status = ok ? 'Style previews rendered' : 'A style preview failed';
-    }).then((_) => ok);
-  }
-
-  /// A beat for a style preview: its own words and parts if it has them,
-  /// otherwise the screen's name and its biggest card.
-  Map<String, Object?> _sampleBeat(
-    Map<String, Object?> b,
-    Map<String, Map<String, Object?>> screens,
-  ) {
-    final screen = screens['${b['screen']}'];
-    final label = '${screen?['label'] ?? b['screen']}'
-        .split(RegExp(r'[ ·]'))
-        .first;
-    var parts = (b['parts'] as List?) ?? const [];
-    if (parts.isEmpty && screen != null) {
-      final candidates =
-          (screen['parts']! as List).cast<Map<String, Object?>>().where((p) {
-            final n = '${p['name']}';
-            return !n.contains('Btn') &&
-                !n.contains('Island') &&
-                !n.contains('Segmented') &&
-                !n.contains('Bar');
-          }).toList()..sort((a, c) {
-            double area(Map<String, Object?> p) {
-              final r = (p['rect']! as List).cast<num>();
-              return (r[2] * r[3]).toDouble();
-            }
-
-            return area(c).compareTo(area(a));
-          });
-      parts = [
-        if (candidates.isNotEmpty)
-          {'type': candidates.first['name'], 'text': candidates.first['text']},
-      ];
-    }
-    final word = '${b['word'] ?? ''}'.trim();
-    final line = '${b['line'] ?? ''}'.trim();
-    return {
-      'screen': b['screen'],
-      'parts': parts,
-      'word': word.isNotEmpty ? word : '$label.',
-      'line': line.isNotEmpty ? line : 'This is {$label}.',
-      'length': 4.6,
-      if (b['move'] != null) 'move': b['move'],
-    };
-  }
-
-  /// Renders [look]s of spec [name] at [at] seconds into
-  /// `studio/looks/<name>/`, one still each.
-  Future<bool> looks(
-    String name,
-    String format,
-    double at,
-    List<String> looks,
-  ) {
-    var ok = true;
-    return _serial('Rendering the grounds', () async {
-      final dir = Directory('$_dir/looks/$name')..createSync(recursive: true);
-      final stem = format == project.format ? name : '$name-$format';
-      for (final look in looks) {
-        _status = 'Rendering $name on $look';
-        final code = await _run({
-          'BLAQ_REEL_TASK': 'stills',
-          'BLAQ_REEL_NAME': name,
-          'BLAQ_REEL_FORMATS': format,
-          'BLAQ_REEL_AT': '$at',
-          'BLAQ_REEL_LOOK': look,
-        });
-        if (code != 0) {
-          ok = false;
-          return;
-        }
-        File(
-          '${project.out}/stills/$stem-${at}s.png',
-        ).renameSync('${dir.path}/$look.png');
-      }
-      _status = 'Grounds rendered';
-    }).then((_) => ok);
-  }
 
   /// Serves until the process is stopped.
   Future<Uri> serve({void Function(Uri)? onReady}) async {
@@ -399,9 +317,10 @@ class Studio {
     onReady?.call(uri);
     if (watch) _watch();
     if (!render) return uri;
-    unawaited(_describe());
     // Compiled while the page loads, ready for the first render.
-    unawaited(_worker.start());
+    // The frames' renderer builds once the renders' has: two builds of one
+    // app at once clash.
+    unawaited(_worker.start().then((_) => _frames.start()));
     if (!File('$_dir/catalogue/map.json').existsSync()) unawaited(catalogue());
     // A preview from an earlier session is shown as it is; saving a file
     // renders a fresh one.
@@ -410,7 +329,13 @@ class Studio {
   }
 
   /// Stops serving.
-  Future<void> close() async => _server?.close(force: true);
+  Future<void> close() async {
+    // The renderer too, or it outlives the studio and takes the next
+    // studio's jobs with the code it was compiled with.
+    _worker.stop();
+    _frames.stop();
+    await _server?.close(force: true);
+  }
 
   /// Runs [job] after every job before it: one render at a time.
   Future<void> _serial(String name, Future<void> Function() job) {
@@ -429,7 +354,15 @@ class Studio {
     return next;
   }
 
-  Future<int> _run(Map<String, String> defines, {bool log = true}) async {
+  Future<int> _run(
+    Map<String, String> defines, {
+    bool log = true,
+    RenderWorker? on,
+  }) async {
+    // Until the frames' renderer has built, the renders' one (warm) draws.
+    final worker = identical(on, _frames) && !_frames.ready && _worker.ready
+        ? _worker
+        : on ?? _worker;
     void onLine(String line) {
       // `blaq_reel: promo frame 120/309`: how far the render is.
       final m = RegExp(r'frame (\d+)/(\d+)').firstMatch(line);
@@ -457,7 +390,7 @@ class Studio {
       var code = 0;
       var taken = true;
       for (final name in list(defines['BLAQ_REEL_NAME'])) {
-        final c = await _worker.run({
+        final c = await worker.run({
           'task': task,
           'name': name,
           'formats': list(defines['BLAQ_REEL_FORMATS']),
@@ -474,6 +407,19 @@ class Studio {
             'scene': defines['BLAQ_REEL_SCENE'],
           if (defines['BLAQ_REEL_FPS'] != null)
             'fps': int.parse(defines['BLAQ_REEL_FPS']!),
+          // A stretch of the video, a file to write it to, and a size and
+          // folder for stills: real frames and line previews.
+          if (defines['BLAQ_REEL_FROM'] != null)
+            'from': double.parse(defines['BLAQ_REEL_FROM']!),
+          if (defines['BLAQ_REEL_TO'] != null)
+            'to': double.parse(defines['BLAQ_REEL_TO']!),
+          if (defines['BLAQ_REEL_PATH'] != null)
+            'path': defines['BLAQ_REEL_PATH'],
+          if (defines['BLAQ_REEL_SCALE'] != null)
+            'scale': double.parse(defines['BLAQ_REEL_SCALE']!),
+          if (defines['BLAQ_REEL_DIR'] != null) 'dir': defines['BLAQ_REEL_DIR'],
+          if (defines['BLAQ_REEL_MARKS'] == 'true') 'marks': true,
+          if (defines['BLAQ_REEL_LIVE'] == 'true') 'live': true,
           if (task == 'video')
             ...DeliverOptions.fromDefines(
               chapters: defines['BLAQ_REEL_CHAPTERS'] ?? '',
@@ -495,19 +441,11 @@ class Studio {
     return project.renderTest(defines, quiet: true, onLine: onLine);
   }
 
-  /// Reads every reel's timeline in every format, for the library.
-  Future<void> _describe() => _serial('Reading the reels', () async {
-    await _run({
-      'BLAQ_REEL_TASK': 'describe',
-      'BLAQ_REEL_FORMATS': 'all',
-    }, log: false);
-    _library++;
-  });
-
   /// Renders the preview of the reel being worked on. Asking while one is
   /// waiting to start does not queue another.
   Future<void> preview() {
-    if (_previewQueued) return Future.value();
+    // No reel yet (a new project): nothing to render until one is started.
+    if (reel.isEmpty || _previewQueued) return Future.value();
     _previewQueued = true;
     return _serial('Rendering the preview', () async {
       _previewQueued = false;
@@ -529,97 +467,6 @@ class Studio {
       }
       stdout.writeln('studio: $_status');
     });
-  }
-
-  /// Renders beat [index] of [spec] on its own, as the reel would draw it,
-  /// in [format]: the real screens, so what the editor only sketches (text
-  /// typed into a field, a tap) shows as it will. Written as the hidden
-  /// spec `_beat` and rendered as a studio preview, `_beat-<format>.mp4`.
-  Future<void> beat(
-    Map<String, Object?> spec,
-    Object index,
-    String format, {
-    double? pace,
-  }) {
-    final beats = (spec['beats'] as List? ?? const []);
-    // The opening or the end: the reel as it is, only that scene drawn.
-    final bookend = index == 'intro' || index == 'outro';
-    if (!bookend && (index is! int || index < 0 || index >= beats.length)) {
-      return Future.value();
-    }
-    final b = bookend
-        ? const <String, Object?>{}
-        : (beats[index as int] as Map).cast<String, Object?>();
-    final name = index == 'intro'
-        ? 'The intro'
-        : index == 'outro'
-        ? 'The outro'
-        : 'Beat ${(index as int) + 1} · ${b['word'] ?? ''}';
-    final version = ((_beat?['version'] as int?) ?? 0) + 1;
-    final about = {
-      'reel': spec['name'],
-      'index': index,
-      'word': bookend ? name : b['word'],
-      'format': format,
-      'version': version,
-    };
-    _beat = {...about, 'state': 'queued'};
-    return _serial(
-      'Rendering ${name.toLowerCase().startsWith('the') ? name.toLowerCase() : name}',
-      () async {
-        _beat = {...about, 'state': 'rendering'};
-        Directory(_specs).createSync(recursive: true);
-        // Where the beat plays among the beats that play: an odd one swings
-        // the other way in its reel, and alone it still does.
-        final place = bookend
-            ? 0
-            : beats
-                  .take(index as int)
-                  .where((x) => (x as Map)['skip'] != true)
-                  .length;
-        final one = bookend
-            ? ({...spec, 'music': 'none'}..remove('name'))
-            : ({
-                  ...spec,
-                  'beats': [
-                    {...b}..remove('skip'),
-                  ],
-                  'music': 'none',
-                  'flip': place.isOdd,
-                  // At the speed the beats play at in the whole reel: the
-                  // reel's length is for the whole reel, not this beat.
-                  'pace': ?pace,
-                }
-                // The beat alone: no opening, ending, story around it or music.
-                ..remove('name')
-                ..remove('open')
-                ..remove('end')
-                ..remove('hook')
-                ..remove('problem')
-                ..remove('meetLine')
-                ..remove('proof')
-                ..remove('length'));
-        File('$_specs/_beat.json').writeAsStringSync(jsonEncode(one));
-        final watch = Stopwatch()..start();
-        final code = await _run({
-          'BLAQ_REEL_TASK': 'preview',
-          'BLAQ_REEL_NAME': '_beat',
-          'BLAQ_REEL_FORMATS': format,
-          if (index == 'intro') 'BLAQ_REEL_SCENE': 'open',
-          if (index == 'outro') 'BLAQ_REEL_SCENE': 'end',
-        });
-        _beat = {
-          ...about,
-          'state': code == 0 ? 'done' : 'failed',
-          'video': '/files/_beat-$format.mp4?v=$version',
-          'seconds': watch.elapsed.inSeconds,
-          'rendered': DateTime.now().toIso8601String(),
-        };
-        _status = code == 0
-            ? '$name rendered in ${watch.elapsed.inSeconds}s'
-            : '$name failed to render — see the log';
-      },
-    );
   }
 
   /// Renders the finished video of the reel being worked on: quick, full
@@ -667,8 +514,13 @@ class Studio {
       debounce = Timer(const Duration(milliseconds: 700), () {
         stdout.writeln('studio: ${path.split('/').last} changed');
         // The worker runs the code it was compiled with.
-        if (path.endsWith('.dart')) unawaited(_worker.restart());
-        unawaited(_describe());
+        if (path.endsWith('.dart')) {
+          unawaited(() async {
+            await _worker.restart();
+            await _worker.start();
+            await _frames.restart();
+          }());
+        }
         unawaited(preview());
       });
     }
@@ -690,37 +542,6 @@ class Studio {
     }
   }
 
-  /// The reels, by the timelines `describe` wrote.
-  List<Map<String, Object?>> _reels() {
-    final dir = Directory('$_dir/describe');
-    final byName = <String, List<Map<String, Object?>>>{};
-    if (dir.existsSync()) {
-      for (final f in dir.listSync().whereType<File>()) {
-        if (!f.path.endsWith('.json')) continue;
-        final meta = _json(f.path);
-        if (meta == null || '${meta['name']}'.startsWith('_')) continue;
-        (byName['${meta['name']}'] ??= []).add({
-          'format': meta['format'],
-          'length': meta['length'],
-          'scenes': (meta['scenes'] as List?)?.length ?? 0,
-        });
-      }
-    }
-    return [
-      for (final name in byName.keys.toList()..sort())
-        {
-          'name': name,
-          'formats': byName[name]!
-            ..sort(
-              (a, b) => _formats
-                  .indexOf('${a['format']}')
-                  .compareTo(_formats.indexOf('${b['format']}')),
-            ),
-        },
-    ];
-  }
-
-  /// What a rendered file is: its reel and format, from its name.
   (String, String) _parse(String file) {
     var stem = file.substring(0, file.length - 4);
     if (stem.endsWith('-4k')) stem = stem.substring(0, stem.length - 3);
@@ -790,8 +611,6 @@ class Studio {
       switch (path) {
         case '/' || '/editor':
           _send(req, 'text/html; charset=utf-8', utf8.encode(editorPage));
-        case '/classic':
-          _send(req, 'text/html; charset=utf-8', utf8.encode(studioPage));
         case '/api/brand':
           _sendJson(req, project.brand);
         case '/api/state':
@@ -808,7 +627,10 @@ class Studio {
             'format': format,
             'preview': _json('$_dir/$reel-$format.json'),
             'agent': _agent?.toJson(),
-            'beat': _beat,
+            // Whether the renderer is compiled and waiting: until it is,
+            // the first frame waits on the app's build.
+            'renderer': _worker.ready,
+            'frames': _frames.ready,
           });
         case '/api/catalogue' when req.method == 'GET':
           _sendJson(req, _json('$_dir/catalogue/map.json'));
@@ -882,28 +704,6 @@ class Studio {
             if (old.existsSync()) old.deleteSync();
           }
           _sendJson(req, {'ok': true});
-        case '/api/spec/preview' when req.method == 'POST':
-          // Read the reels again (a new spec is a new reel), then work on it.
-          reel = _safe(q['name']);
-          format = q['format'] ?? format;
-          unawaited(_describe());
-          unawaited(preview());
-          _version++;
-          _sendJson(req, {'ok': true});
-        case '/api/ai' when req.method == 'POST':
-          final body =
-              jsonDecode(await utf8.decodeStream(req)) as Map<String, Object?>;
-          try {
-            final draft = await _drafter.draft(
-              spec: (body['spec'] as Map?)?.cast<String, Object?>() ?? {},
-              brief: '${body['brief'] ?? ''}',
-              all: body['all'] == true,
-              catalogue: _json('$_dir/catalogue/map.json'),
-            );
-            _sendJson(req, {'ok': true, 'draft': draft});
-          } on CliError catch (e) {
-            _sendJson(req, {'ok': false, 'error': e.message});
-          }
         case '/api/ai/intro' when req.method == 'POST':
           final body =
               jsonDecode(await utf8.decodeStream(req)) as Map<String, Object?>;
@@ -922,31 +722,6 @@ class Studio {
           } on CliError catch (e) {
             _sendJson(req, {'ok': false, 'error': e.message});
           }
-        case '/api/styles':
-          if (req.method == 'POST') {
-            final spec =
-                jsonDecode(await utf8.decodeStream(req))
-                    as Map<String, Object?>;
-            final ok = await styles(spec);
-            if (!ok) {
-              _sendJson(req, {'ok': false});
-              return;
-            }
-          }
-          final stamp = DateTime.now().millisecondsSinceEpoch;
-          _sendJson(req, {
-            'ok': true,
-            'clips': {
-              for (final (pack, format) in [
-                ('glass', 'vertical'),
-                ('kinetic', 'wide'),
-                ('glow', 'wide'),
-                ('story', 'vertical'),
-              ])
-                if (File('$_dir/_style-$pack-$format.mp4').existsSync())
-                  pack: '/files/_style-$pack-$format.mp4?v=$stamp',
-            },
-          });
         case '/api/screens/unstaged':
           _sendJson(req, _unstaged());
         case '/api/inventory' when req.method == 'GET':
@@ -997,15 +772,6 @@ class Studio {
             'summary': summary,
             'error': error,
           });
-        case '/api/looks' when req.method == 'POST':
-          final name = _safe(q['name']);
-          final ok = await looks(
-            name,
-            q['format'] ?? project.format,
-            double.parse(q['at'] ?? '4.2'),
-            (q['looks'] ?? 'ink,mesh,butter,studio,grid').split(','),
-          );
-          _sendJson(req, {'ok': ok});
         case '/api/reveal' || '/api/openfile' when req.method == 'POST':
           // Only a file in the output folder, by its name.
           final name = q['file'] ?? '';
@@ -1040,37 +806,7 @@ class Studio {
             });
           }
         case '/api/library':
-          _sendJson(req, {'reels': _reels(), 'videos': _videos()});
-        case '/api/meta':
-          _sendJson(
-            req,
-            _json('$_dir/describe/${q['reel']}-${q['format']}.json'),
-          );
-        case '/api/select' when req.method == 'POST':
-          reel = q['reel'] ?? reel;
-          format = q['format'] ?? format;
-          _version++;
-          if (!File('$_dir/$reel-$format.mp4').existsSync()) {
-            unawaited(preview());
-          }
-          _sendJson(req, {'ok': true});
-        case '/api/render' when req.method == 'POST':
-          unawaited(preview());
-          _sendJson(req, {'ok': true});
-        case '/api/beat' when req.method == 'POST':
-          final body =
-              jsonDecode(await utf8.decodeStream(req)) as Map<String, Object?>;
-          unawaited(
-            beat(
-              (body['spec']! as Map).cast<String, Object?>(),
-              body['index'] is num
-                  ? (body['index']! as num).toInt()
-                  : '${body['index']}',
-              '${body['format'] ?? format}',
-              pace: (body['pace'] as num?)?.toDouble(),
-            ),
-          );
-          _sendJson(req, {'ok': true});
+          _sendJson(req, {'videos': _videos()});
         case '/api/final' when req.method == 'POST':
           // Any reel, in one or more formats (`formats=vertical,wide`),
           // quick, full or 4K (`quality`), mastered to `loudness` when
@@ -1151,8 +887,6 @@ class Studio {
             );
           } else if (path.startsWith('/catalogue/')) {
             await _file(req, File('$_dir/catalogue/${path.substring(11)}'));
-          } else if (path.startsWith('/looks/')) {
-            await _file(req, File('$_dir/looks/${path.substring(7)}'));
           } else if (path.startsWith('/thumbs/')) {
             await _thumb(req, path.substring(8));
           } else {
@@ -1295,8 +1029,8 @@ class Studio {
       _error(
         req,
         HttpStatus.badRequest,
-        '"$reel" is not narrated: it has no lines. Open it in the classic '
-        'studio.',
+        '"$reel" has no lines: the studio edits reels written as a script. '
+        'Render it from the terminal (`dart run blaq_reel render $reel`).',
       );
       return null;
     }
@@ -1653,6 +1387,164 @@ class Studio {
           _peaks[key] = (modified, peaks);
         }
         _sendJson(req, peaks.toJson());
+      case 'frame' when req.method == 'POST':
+        // The real frame at a moment, drawn by the renderer at half size:
+        // what the reel will show there, with every edit saved so far.
+        final body = await _body(req);
+        final r = _safe('${body['reel'] ?? q['reel'] ?? reel}');
+        final f = '${body['format'] ?? q['format'] ?? format}';
+        final t = (body['t'] as num?)?.toDouble();
+        if (!_formats.contains(f) || t == null || t < 0) {
+          _error(
+            req,
+            HttpStatus.badRequest,
+            'A frame needs a format and a time.',
+          );
+          return;
+        }
+        final scale = ((body['scale'] as num?)?.toDouble() ?? 0.5).clamp(
+          0.25,
+          1.0,
+        );
+        final drawing = Stopwatch()..start();
+        final file = await _frame(
+          r,
+          f,
+          double.parse(t.toStringAsFixed(2)),
+          scale,
+        );
+        if (file == null) {
+          _sendJson(req, {'ok': false, 'superseded': true});
+        } else if (!file.existsSync()) {
+          _sendJson(req, {
+            'ok': false,
+            'error': 'The frame was not drawn: see the log.',
+          });
+        } else {
+          final name = file.path.substring(_dir.length + 1);
+          // Where the logos and lines landed, for the editor to outline.
+          final marks = _json(
+            file.path.replaceFirst(RegExp(r'\.png$'), '.marks.json'),
+          );
+          _sendJson(req, {
+            'ok': true,
+            't': t,
+            'marks': marks?['marks'] ?? const <Object?>[],
+            'ms': drawing.elapsedMilliseconds,
+            'url':
+                '/files/$name?v=${file.lastModifiedSync().millisecondsSinceEpoch}',
+          });
+        }
+      case 'lookframe' when req.method == 'POST':
+        // The real frame at a moment in another look: the reel wearing it
+        // alone, drawn small, to compare looks on the frame being edited.
+        final body = await _body(req);
+        final r = _safe('${body['reel'] ?? q['reel'] ?? reel}');
+        final f = '${body['format'] ?? q['format'] ?? format}';
+        final t = (body['t'] as num?)?.toDouble();
+        final look = '${body['look'] ?? ''}';
+        if (!_formats.contains(f) || t == null || t < 0) {
+          _error(
+            req,
+            HttpStatus.badRequest,
+            'A frame needs a format and a time.',
+          );
+          return;
+        }
+        if (!lookCatalogue.any((l) => l.id == look)) {
+          _error(req, HttpStatus.badRequest, 'No look "$look".');
+          return;
+        }
+        final spec = _json('$_specs/$r.json');
+        if (spec == null) {
+          _error(req, HttpStatus.notFound, 'No reel called "$r".');
+          return;
+        }
+        final name = '_look-$r-$look', at = double.parse(t.toStringAsFixed(2));
+        final copy = File('$_specs/$name.json');
+        final voiced = File('${project.reels}/voice/$r/timing.json');
+        final voice = Directory('${project.reels}/voice/$name');
+        final dir = '$_dir/looks';
+        var code = 1;
+        await _framed(() async {
+          try {
+            copy.writeAsStringSync(jsonEncode(specWearing(spec, look)));
+            // A voiced reel's own times, so the frame is on the same word.
+            if (voiced.existsSync()) {
+              voice.createSync(recursive: true);
+              voiced.copySync('${voice.path}/timing.json');
+            }
+            code = await _run(
+              {
+                'BLAQ_REEL_TASK': 'stills',
+                'BLAQ_REEL_NAME': name,
+                'BLAQ_REEL_FORMATS': f,
+                'BLAQ_REEL_AT': '$at',
+                'BLAQ_REEL_SCALE': '0.4',
+                'BLAQ_REEL_DIR': dir,
+              },
+              log: false,
+              on: _frames,
+            );
+          } finally {
+            if (copy.existsSync()) copy.deleteSync();
+            if (voice.existsSync()) voice.deleteSync(recursive: true);
+          }
+        });
+        final stem = f == project.format ? name : '$name-$f';
+        final png = File('$dir/$stem-${at}s.png');
+        _sendJson(req, {
+          'ok': code == 0 && png.existsSync(),
+          'look': look,
+          't': at,
+          if (png.existsSync())
+            'url':
+                '/files/looks/${png.uri.pathSegments.last}?v=${png.lastModifiedSync().millisecondsSinceEpoch}',
+        });
+      case 'range' when req.method == 'POST':
+        // A stretch of the reel rendered on its own, soft and silent: the
+        // line being edited, moving as it will in the video.
+        final body = await _body(req);
+        final r = _safe('${body['reel'] ?? q['reel'] ?? reel}');
+        final f = '${body['format'] ?? q['format'] ?? format}';
+        final from = (body['from'] as num?)?.toDouble();
+        final to = (body['to'] as num?)?.toDouble();
+        if (!_formats.contains(f) || from == null || to == null || to <= from) {
+          _error(
+            req,
+            HttpStatus.badRequest,
+            'A range needs a format, from and to.',
+          );
+          return;
+        }
+        final a = from.toStringAsFixed(2), b = to.toStringAsFixed(2);
+        final file = File('$_dir/ranges/$r-$f-$a-$b.mp4');
+        var code = 1;
+        final watch = Stopwatch()..start();
+        await _serial('Rendering ${body['label'] ?? '$a–$b s'}', () async {
+          _status = 'Rendering $r · $a–$b s';
+          code = await _run({
+            'BLAQ_REEL_TASK': 'preview',
+            'BLAQ_REEL_NAME': r,
+            'BLAQ_REEL_FORMATS': f,
+            'BLAQ_REEL_HALF': 'true',
+            'BLAQ_REEL_FROM': a,
+            'BLAQ_REEL_TO': b,
+            'BLAQ_REEL_PATH': file.path,
+          });
+          _status = code == 0
+              ? 'Rendered $a–$b s in ${watch.elapsed.inSeconds}s'
+              : 'Render failed — see the log';
+        });
+        _sendJson(req, {
+          'ok': code == 0 && file.existsSync(),
+          'from': double.parse(a),
+          'to': double.parse(b),
+          'seconds': watch.elapsed.inMilliseconds / 1000,
+          if (file.existsSync())
+            'url':
+                '/files/ranges/${file.uri.pathSegments.last}?v=${file.lastModifiedSync().millisecondsSinceEpoch}',
+        });
       case 'preview' when req.method == 'GET':
         _sendJson(req, _previewState(_safe(q['reel']), q['format'] ?? format));
       case 'preview' when req.method == 'POST':

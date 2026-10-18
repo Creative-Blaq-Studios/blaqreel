@@ -148,8 +148,8 @@ red error screen: a missing provider or demo data, see
 
 Tell the person BlaqReel is ready, and offer the ways to make a reel: with
 you, by conversation (follow `SKILL.md`), or themselves in the studio
-(`dart run blaq_reel studio`: the editor for narrated reels, `/classic` and
-**Build** for promos). Mention that `app_reels/out/` holds the videos and
+(`dart run blaq_reel studio`: the editor, with every screen, sheet,
+dialog and component of the app in its Screens panel). Mention that `app_reels/out/` holds the videos and
 `dart run blaq_reel clean` clears it out.
 
 If they asked for a video, go straight on with `SKILL.md`, from step 1. If

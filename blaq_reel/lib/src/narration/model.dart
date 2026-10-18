@@ -198,6 +198,21 @@ class NarrationAction {
   /// The settings a pill keeps beside its text and place.
   static const pillKeys = ['tick', 'glow', 'hold', 'place'];
 
+  /// A lift's own motion: `z` (how high, the screen's units), `scale`,
+  /// and `tilt`, `turn`, `roll` in degrees; and its timing: `delay` after
+  /// its word, `rise` (how long it takes to rise) and `hold` (how long it
+  /// stays up), in seconds. The look's where not given.
+  static const liftKeys = [
+    'z',
+    'scale',
+    'tilt',
+    'turn',
+    'roll',
+    'delay',
+    'rise',
+    'hold',
+  ];
+
   /// The settings a tip keeps beside its text and place.
   static const tipKeys = ['hold', 'place'];
 
@@ -312,12 +327,26 @@ class NarrationAction {
           options: {if (m['style'] is String) 'style': m['style']},
         );
       case ActionKind.tap:
-      case ActionKind.lift:
         return NarrationAction(
           k,
           box: nums(v),
           part: partOf(v),
           press: v is Map && v['press'] == true,
+        );
+      case ActionKind.lift:
+        // Its own motion over the look's, as Classic set a part's: how high
+        // it rises (`z`), its size, and its angles in degrees.
+        final part = partOf(v);
+        return NarrationAction(
+          k,
+          box: nums(v) ?? nums(m['box']),
+          part: part == null
+              ? null
+              : ({...part}..removeWhere((key, _) => liftKeys.contains(key))),
+          options: {
+            for (final key in liftKeys)
+              if (m[key] is num) key: m[key],
+          },
         );
       case ActionKind.count:
         return NarrationAction(
@@ -414,6 +443,8 @@ class NarrationAction {
       box == null && part == null && options.isEmpty
           ? (text ?? true)
           : {'text': ?text, 'at': ?(box ?? part), ...options},
+    ActionKind.lift when options.isNotEmpty =>
+      part != null ? {...?part, ...options} : {'box': ?box, ...options},
     _ => box ?? {...?part, if (press) 'press': true},
   };
 }
@@ -801,12 +832,14 @@ Timing estimateTiming(
 }
 
 /// Times for a captions-only cut: each word at [cps] characters a second,
-/// and a [beat] after every line so the screen can act.
+/// and a [beat] after every line so the screen can act. Without [cps], the
+/// reel's pace sets it: 15 at the default 150 (`voice.pace`), so a faster
+/// pace reads faster.
 Timing readingTiming(
   NarrationScript script, {
-  double cps = 15,
+  double? cps,
   double beat = 0.6,
-}) => _paced(script, cps, 0.4, beat, 'read');
+}) => _paced(script, cps ?? (script.pace / 10).clamp(6, 40), 0.4, beat, 'read');
 
 Timing _paced(
   NarrationScript script,

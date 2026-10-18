@@ -6,6 +6,7 @@ import 'package:blaq_reel/cli/cli.dart';
 /// dependency.
 Future<void> main(List<String> args) async {
   exitCode = await runCli(args);
-  // The studio's server and watchers keep the process alive until Ctrl-C.
-  if (args.isEmpty || args.first != 'studio') exit(exitCode);
+  // The studio returns only once it is stopped (Ctrl-C or a kill) and has
+  // stopped its renderer; its file watchers would keep the process alive.
+  exit(exitCode);
 }

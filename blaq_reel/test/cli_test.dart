@@ -56,8 +56,8 @@ const paper = Color(0xFFF5F5F5);
       contains('ProviderScope'),
     );
     expect(
-      File('${app.path}/app_reels/cuts/first.dart').readAsStringSync(),
-      contains('HomeScreen'),
+      File('${app.path}/app_reels/kit.dart').readAsStringSync(),
+      contains('ReelKit('),
     );
     expect(initReels(project), isEmpty);
     expect(initReels(project, force: true), isNotEmpty);

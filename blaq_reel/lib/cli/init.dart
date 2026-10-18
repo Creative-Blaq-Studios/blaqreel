@@ -126,15 +126,16 @@ class AppSurvey {
 List<String> initReels(Project project, {bool force = false}) {
   final s = AppSurvey.of(project);
   final ffmpeg = _which('ffmpeg') ?? 'ffmpeg';
-  final first = s.screens.isEmpty ? null : s.screens.first;
   final files = <String, String>{
     'reel.yaml': _reelYaml(s, ffmpeg),
     'host.dart': _host(s),
+    'kit.dart': _kit(s),
     'render_test.dart': _renderTest(s),
-    'cuts/first.dart': _firstCut(s, first),
     'REELS.md': _guide(s),
     // The studio's scratch reel: a beat, the intro or the outro on its own.
     '.gitignore': 'out/\nsound/\nspecs/_beat.json\n',
+    'specs/.gitkeep': '',
+    'cuts/.gitkeep': '',
     'music/.gitkeep': '',
     'voice/.gitkeep': '',
     'scenes/.gitkeep': '',
@@ -259,59 +260,46 @@ Future<void> loadFonts() async {
 String _renderTest(AppSurvey s) =>
     '''
 // Renders ${s.name}'s reels. Outside test/, so the normal `flutter test` run
-// never picks it up. Use the CLI from the app's root:
+// never picks it up. Every spec in specs/ is a reel; use the CLI from the
+// app's root:
 //
-//   dart run blaq_reel render first
-//   dart run blaq_reel studio first
+//   dart run blaq_reel studio
+//   dart run blaq_reel render <reel>
 import 'package:blaq_reel/blaq_reel.dart';
 
-import 'cuts/first.dart';
 import 'host.dart';
+import 'kit.dart';
 
 void main() {
   final config = ReelConfig.load('app_reels/reel.yaml');
-  blaqReelMain(
-    config: config,
-    host: host,
-    reels: {'first': (format) => first(config, format)},
-  );
+  // Reels written in Dart (cuts/) are added to `reels` by name.
+  blaqReelMain(config: config, host: host, kit: kit, reels: {});
 }
 ''';
 
-String _firstCut(AppSurvey s, (String, String)? screen) {
-  final import = screen == null ? '' : "import '${screen.$2}';\n";
-  final widget = screen == null
-      ? 'const Placeholder()'
-      : 'const ${screen.$1}()';
-  // The note sits on its own line: after the widget it would swallow the
-  // comma that ends the argument.
-  final note = screen == null
-      ? 'a screen of the app'
-      : 'set up ${screen.$1} with demo data, if it needs any';
-  return '''
-// A first reel: one Glass Layers beat. Add beats, pick what lifts, and look
-// at stills before rendering: `dart run blaq_reel stills first --at 1,3`.
+/// The kit with nothing staged yet: the studio's inventory finds the app's
+/// screens, and staging one adds it here with its own demo data.
+String _kit(AppSurvey s) =>
+    '''
+// What a reel can use: ${s.name}'s screens, its logos and its web address.
+// The studio fills `screens`: take the inventory, choose what to show, and
+// stage it; each staged screen brings its own demo data. Fill in the rest.
 import 'package:blaq_reel/blaq_reel.dart';
-import 'package:blaq_reel/packs.dart';
-import 'package:flutter/material.dart';
-$import
-Reel first(ReelConfig config, Format format) => GlassLayers(
-  brand: Brand.from(config),
-  format: format,
-  fps: config.fps,
-  music: config.music == null ? null : Music(config.music!),
-  beats: [
-    GlassBeat(
-      'Hello.',
-      // TODO: $note.
-      screen: $widget,
-      // TODO: what lifts off the screen, e.g. Pick.type<Card>().
-      lift: [Pick.type<Card>()],
-    ),
-  ],
-).build('first');
+
+final kit = ReelKit(
+  // Staged by the studio: 'home': ReelScreen(HomeScreen(), label: 'Home').
+  screens: {},
+  // The app's logos, built from the clock so they animate:
+  // 'mark': (t, color) => AppMark(color: color),
+  logos: {},
+  // The app's web address, on the end card.
+  url: null,
+  // The app's theme, which every ground takes its colours from:
+  // ReelPalette.fromTokens(page:, card:, ink:, inkSoft:, accent:, onAccent:)
+  // or ReelPalette.fromTheme(AppTheme.light). Null uses reel.yaml's brand.
+  palette: null,
+);
 ''';
-}
 
 String _guide(AppSurvey s) =>
     '''
@@ -325,18 +313,21 @@ ships in the app.
 
 | | |
 | --- | --- |
+| `dart run blaq_reel studio` | the studio: find and stage screens, build a reel, preview and render it |
 | `dart run blaq_reel list` | the reels, their scenes and lengths |
 | `dart run blaq_reel stills <reel> --at 1,3.5` | PNGs at those seconds, in `out/stills/` |
-| `dart run blaq_reel studio <reel>` | a scrubber in the browser that re-renders when a scene changes |
 | `dart run blaq_reel render <reel> [--format all]` | the MP4s, in `out/` |
 | `dart run blaq_reel sfx` | the built-in sounds and the placeholder pad, in `sound/` |
 
 ## Files
 
 - `reel.yaml`: brand colours and faces, fps, format, music, FFmpeg.
-- `host.dart`: the one adapter. Given a screen, return it drawable with
-  demo data. State management found: **${s.state}**.
-- `cuts/`: whole reels, usually a style pack (`GlassLayers`) with beats.
+- `host.dart`: the one adapter: the app's theme and fonts, and no backend.
+  State management found: **${s.state}**.
+- `kit.dart`: the screens a reel can use (staged from the studio, each with
+  its own demo data), the logos, the web address and the palette.
+- `specs/`: the reels, one JSON file each, made and edited in the studio.
+- `cuts/`: reels written in Dart, for what a spec cannot do.
 - `scenes/`: scenes written straight from the blocks, when no pack fits.
 - `music/`, `voice/`: tracks and voice-over lines.
 - `out/`, `sound/`: generated; git-ignored.
@@ -345,9 +336,11 @@ ships in the app.
 
 ${s.screens.isEmpty ? '_None found._' : s.screens.map((e) => '- `${e.$1}`, `${e.$2}`').join('\n')}
 
-## How a reel is written
+## How a reel is made
 
-A reel is Dart: a pack (`GlassLayers(beats: [...])`) or scenes built from
+Open the studio (`dart run blaq_reel studio`), take the inventory of the
+app's screens, stage the ones to show, and build the reel there; it saves a
+spec in `specs/`. For what a spec cannot do, a reel can also be Dart: a pack (`GlassLayers(beats: [...])`) or scenes built from
 the blocks: `Layer`, `Layer.screen`, `Lift`, `Tap`, `Scroll`, `TypeText`,
 `Camera`, `Words`, `Backdrop`, `Transition`, `Soundtrack`. Pick widgets in a
 screen with `Pick`: `Pick.type<WalletCard>()`, `Pick.text('Done')`,

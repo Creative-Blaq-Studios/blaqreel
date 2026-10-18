@@ -5,8 +5,8 @@ import 'package:blaq_reel/cli/project.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// What `init` writes must be Dart that parses, whatever the app has: a
-/// `// TODO` after an argument once swallowed the comma that ends it, and the
-/// first cut did not compile. Each file is read by `dart format`, which
+/// `// TODO` after an argument once swallowed the comma that ends it, and a
+/// generated reel did not compile. Each file is read by `dart format`, which
 /// stops at the first syntax error. Skipped where `dart` is not on the PATH.
 final _hasDart = () {
   try {
@@ -65,29 +65,23 @@ void main() {
     }, skip: !_hasDart);
   }
 
-  test('Given a screen, then the first cut names it and its note is on a line '
-      'of its own', () {
+  test('Given init, then the kit has no screens and render_test passes '
+      'it, so the studio stages what the person chooses', () {
     final project = scratch(['flutter_riverpod'], screen: true);
-    initReels(project);
-    final first = File(
-      '${app.path}/app_reels/cuts/first.dart',
+    final written = initReels(project);
+    expect(written, contains('app_reels/kit.dart'));
+    expect(
+      written.where(
+        (f) => f.startsWith('app_reels/cuts/') && f.endsWith('.dart'),
+      ),
+      isEmpty,
+    );
+    final kit = File('${app.path}/app_reels/kit.dart').readAsStringSync();
+    expect(kit, contains('  screens: {},\n'));
+    final main = File(
+      '${app.path}/app_reels/render_test.dart',
     ).readAsStringSync();
-    expect(first, contains('      screen: const HomeScreen(),\n'));
-    // No line has code and then a note: a note ends its line.
-    for (final line in first.split('\n')) {
-      if (line.contains('// TODO')) {
-        expect(line.trimLeft(), startsWith('//'), reason: line);
-      }
-    }
-  });
-
-  test('Given no screen, then the first cut has a placeholder to replace', () {
-    final project = scratch(<String>[], screen: false);
-    initReels(project);
-    final first = File(
-      '${app.path}/app_reels/cuts/first.dart',
-    ).readAsStringSync();
-    expect(first, contains('      screen: const Placeholder(),\n'));
-    expect(first, contains('// TODO: a screen of the app.'));
+    expect(main, contains("import 'kit.dart';"));
+    expect(main, contains('kit: kit'));
   });
 }

@@ -120,8 +120,9 @@ class _Init extends Command<int> {
         'paper ${survey.paper}',
       )
       ..writeln(
-        'Next: fill in app_reels/host.dart, then '
-        '`dart run blaq_reel stills first --at 1,3`.',
+        'Next: fill in app_reels/host.dart (theme, fonts, no backend) and '
+        "the kit's logos, address and palette, then "
+        '`dart run blaq_reel studio` to find and stage the screens.',
       );
     final ignore = File('${project.root.path}/.gitignore');
     if (ignore.existsSync() &&
@@ -751,9 +752,9 @@ class _Studio extends Command<int> {
 
   @override
   String get description =>
-      'Every reel and rendered video in the browser: preview one live '
-      '(re-rendered on save), watch finished videos, scrub, step frames, '
-      'take stills, render finals.';
+      'The editor in the browser: every screen, sheet, dialog and '
+      'component of the app to stage, the reel as a timeline, a live '
+      'preview (re-rendered on save), stills, renders and finals.';
 
   @override
   String get invocation => 'blaq_reel studio [<reel>]';
@@ -780,8 +781,11 @@ class _Studio extends Command<int> {
                 .toList()
               ..sort())
           : <String>[];
-      if (names.isEmpty) throw const CliError('No reels found in app_reels/.');
-      reel = names.first;
+      // A new project has none yet: the studio opens anyway, to start one.
+      if (names.isEmpty) {
+        stdout.writeln('No reels yet: start one in the studio.');
+      }
+      reel = names.isEmpty ? '' : names.first;
     }
     final studio = Studio(
       project,
@@ -796,7 +800,12 @@ class _Studio extends Command<int> {
         if (r['open'] as bool) unawaited(_open('$uri'));
       },
     );
-    await ProcessSignal.sigint.watch().first;
+    // Ctrl-C, or a kill: either way the renderer stops with the studio.
+    await Future.any([
+      ProcessSignal.sigint.watch().first,
+      if (!Platform.isWindows) ProcessSignal.sigterm.watch().first,
+    ]);
+    await studio.close();
     return 0;
   }
 }

@@ -38,6 +38,7 @@ import '../spec.dart';
 import '../time.dart';
 import '../words.dart';
 import '../looks/look.dart';
+import '../mark.dart';
 import '../looks/registry.dart';
 import 'deliver.dart';
 import 'journey.dart';
@@ -323,6 +324,9 @@ class NarratedReel {
   /// Whether the intro's logo zooms in.
   final bool openLogoZoom;
 
+  /// How long the intro's logo holds after its lines (`open.logoFor`).
+  final Duration? openLogoFor;
+
   /// Pictures in the intro.
   final List<Media> openMedia;
 
@@ -363,6 +367,7 @@ class NarratedReel {
     this.openLogoOffset = Offset.zero,
     this.openLogoScale = 1,
     this.openLogoZoom = false,
+    this.openLogoFor,
     this.openMedia = const [],
     this.end,
     this.openLogo,
@@ -391,33 +396,10 @@ class NarratedReel {
   /// BLAQ_REEL_LOOK, which the end card's Glass Layers reads as a ground.
   static const _override = String.fromEnvironment('BLAQ_REEL_NARRATED_LOOK');
 
-  /// [spec] in the look [id] alone: every other choice of look left out.
-  static Map<String, Object?> wearing(Map<String, Object?> spec, String id) => {
-    for (final e in spec.entries)
-      if (!const {'look', 'chapters', 'borrow'}.contains(e.key))
-        e.key: switch (e.key) {
-          'lines' => [
-            for (final l in (e.value as List? ?? const []))
-              if (l is Map)
-                ({...l}
-                  ..remove('look')
-                  ..remove('borrow'))
-              else
-                l,
-          ],
-          'end' when e.value is Map => {...(e.value! as Map)}..remove('look'),
-          'formats' when e.value is Map => {
-            for (final f in (e.value! as Map).entries)
-              f.key: f.value is Map
-                  ? ({...(f.value as Map)}
-                      ..remove('look')
-                      ..remove('borrow'))
-                  : f.value,
-          },
-          _ => e.value,
-        },
-    'look': id,
-  };
+  /// [spec] in the look [id] alone: every other choice of look left out
+  /// ([specWearing]).
+  static Map<String, Object?> wearing(Map<String, Object?> spec, String id) =>
+      specWearing(spec, id);
 
   /// The reel.
   Reel build(String name) {
@@ -449,6 +431,7 @@ class NarratedReel {
         openLogoOffset: openLogoOffset,
         openLogoScale: openLogoScale,
         openLogoZoom: openLogoZoom,
+        openLogoFor: openLogoFor,
         openMedia: openMedia,
         end: end,
         openLogo: openLogo,
@@ -456,8 +439,14 @@ class NarratedReel {
       ).build(name);
     }
     final script = NarrationScript.fromSpec(spec)!;
-    final used = usableTiming(script, timing);
     final p = plan(name);
+    // The plan's reading speed, when it fitted the reel to its `length`.
+    final fit = p['fit'] is Map ? (p['fit']! as Map)['cps'] : null;
+    final used = usableTiming(
+      script,
+      timing,
+      cps: fit is num ? fit.toDouble() : null,
+    );
     final layout = poster?.titled == true
         ? _posterLayout(format)
         : _Layout.of(format);
@@ -657,6 +646,7 @@ class NarratedReel {
           open: logoIn(openLogo, open, look),
           openSize: openSize,
           openLength: openLength ?? 2.s,
+          openLogoFor: openLogoFor ?? 2.s,
           openLines: openLines,
           openReveal: openReveal,
           openWords: openWords,
@@ -679,7 +669,9 @@ class NarratedReel {
     Scene? plainCard;
     String? cardUrl;
     if (card != null) {
-      final logo = logoIn(endLogo, card.logo, endLook)!;
+      // Marked, so the studio can find it in a frame whatever the look.
+      final bare = logoIn(endLogo, card.logo, endLook)!;
+      Widget logo(Duration t) => ReelMark(id: 'end.logo', child: bare(t));
       cardUrl = cta?['url'] as String? ?? card.url;
       final lift = cta == null ? 0.0 : ctaLift(format);
       final fitted = GlassEnd(
@@ -1086,7 +1078,9 @@ class NarratedReel {
             );
           case 'lift':
             final until = before(local(n(a['e'] ?? t + 1.5)), at, 100.ms);
-            final height = look.camera.liftHeight;
+            // Its own motion where the spec gives it, else the look's.
+            double? own(String key) => a[key] is num ? n(a[key]) : null;
+            final height = own('z') ?? look.camera.liftHeight;
             lifted.add((at, until));
             // It rises where it sits; or flies out to the callout spot by the
             // spoken line; or fans out beside the phone, one card of a hand.
@@ -1102,7 +1096,11 @@ class NarratedReel {
               LiftStyle.fan => layout.fan[fanned++ % layout.fan.length],
             };
             final sign = place != null && place.dx < 0.5 ? -1.0 : 1.0;
-            final over = style == LiftStyle.rise ? 450.ms : 620.ms;
+            final over = own('rise') != null
+                ? (own('rise')!.clamp(0.1, 5.0) * 1000).round().ms
+                : style == LiftStyle.rise
+                ? 450.ms
+                : 620.ms;
             final back = style == LiftStyle.rise ? 300.ms : 350.ms;
             Track around(double to, [double rest = 0]) => Track.from(rest)
                 .hold(at)
@@ -1116,11 +1114,22 @@ class NarratedReel {
               y: Track.from(
                 0,
               ).hold(at).to(at + over, -10).hold(until).to(until + back, 0),
-              scale: style == LiftStyle.rise
+              scale: own('scale') != null
+                  ? around(own('scale')!, 1)
+                  : style == LiftStyle.rise
                   ? null
                   : around(fan ? 1.06 : 1.14, 1),
-              roll: fan ? around(sign * 9) : null,
-              turn: place == null ? null : around(sign * (fan ? 12 : 8)),
+              tilt: own('tilt') == null ? null : around(own('tilt')!),
+              roll: own('roll') != null
+                  ? around(own('roll')!)
+                  : fan
+                  ? around(sign * 9)
+                  : null,
+              turn: own('turn') != null
+                  ? around(own('turn')!)
+                  : place == null
+                  ? null
+                  : around(sign * (fan ? 12 : 8)),
               // Only while it is up: the copy sits exactly on the screen.
               opacity: onShow(
                 Track([
@@ -1459,16 +1468,19 @@ class NarratedReel {
       final until = turn >= endAt - 1e-3
           ? (endMorph ? endAt - 0.2 : null)
           : turn - 0.15;
-      final spoken = _spoken(
-        lineLook(l),
-        layout,
-        _marked(script.lines[l], [for (final w in ws) '${w['w']}']),
-        [for (final w in ws) local(n(w['s']))],
-        at: local(at),
-        until: until == null ? null : local(until),
-        // The plan's: the line's own, the spec's, else the look's.
-        reveal: SpokenReveal.of(line['reveal'] as String?),
-      );
+      final spoken = [
+        for (final w in _spoken(
+          lineLook(l),
+          layout,
+          _marked(script.lines[l], [for (final w in ws) '${w['w']}']),
+          [for (final w in ws) local(n(w['s']))],
+          at: local(at),
+          until: until == null ? null : local(until),
+          // The plan's: the line's own, the spec's, else the look's.
+          reveal: SpokenReveal.of(line['reveal'] as String?),
+        ))
+          _ownWords(w),
+      ];
       words.addAll(spoken);
       lineBoxes.add(_boxOf(spoken.first));
     }
@@ -2228,6 +2240,51 @@ class NarratedReel {
         }
         return out;
     }
+  }
+
+  /// The spoken line with the reel's own say over it (`"words"`): its type
+  /// at `scale` of the look's size, its `weight` and `color`, and per
+  /// format (`places`) moved by `dx`/`dy` (percent of the frame) from where
+  /// the look puts it and `width` percent of the safe area wide. Marked
+  /// `words`, so the studio can find it in a frame.
+  Words _ownWords(Words w) {
+    final own = spec['words'];
+    if (own is! Map) return w.copyWith(mark: 'words');
+    double? n(Object? v) => v is num ? v.toDouble() : null;
+    final place = (own['places'] as Map?)?[format.name];
+    final p = place is Map ? place : const <String, Object?>{};
+    final scale = n(own['scale']), weight = n(own['weight']);
+    final hex = own['color'];
+    final color = hex is String && RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(hex)
+        ? Color(0xFF000000 | int.parse(hex.substring(1), radix: 16))
+        : null;
+    final fw = weight == null
+        ? null
+        : FontWeight.values[((weight / 100).round() - 1).clamp(0, 8)];
+    var style = w.style;
+    if (scale != null && scale > 0) {
+      final size = (style.fontSize ?? 14) * scale.clamp(0.3, 4);
+      style = style.copyWith(
+        fontSize: size,
+        letterSpacing: style.letterSpacing == null
+            ? null
+            : style.letterSpacing! * size / (style.fontSize ?? 14),
+      );
+    }
+    if (fw != null) {
+      style = style.copyWith(
+        fontWeight: fw,
+        fontVariations: [FontVariation('wght', fw.value.toDouble())],
+      );
+    }
+    if (color != null) style = style.copyWith(color: color);
+    final dx = n(p['dx']) ?? 0, dy = n(p['dy']) ?? 0, width = n(p['width']);
+    return w.copyWith(
+      style: style,
+      offset: w.offset + Offset(dx / 100, dy / 100),
+      maxWidth: width == null ? null : (width / 100).clamp(0.1, 1),
+      mark: 'words',
+    );
   }
 
   /// Where [place] puts the line: its own alignment with its offset from it,

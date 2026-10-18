@@ -10,6 +10,7 @@ import 'backdrop.dart';
 import 'camera.dart';
 import 'layer.dart';
 import 'lens.dart';
+import 'mark.dart';
 import 'media.dart';
 import 'moves/brackets.dart';
 import 'moves/cursor.dart';
@@ -192,15 +193,35 @@ class ReelStageState extends State<ReelStage> {
           if (!_pieces.containsKey((i, d, p))) '${s.name}/diagram $d/part $p',
   ];
 
+  /// The keys of the app screens on the last stage built, by the screen's
+  /// widget and which of its uses it is. A stage built for a new version of
+  /// the same reel (the studio swapping in an edit) takes the same keys for
+  /// the same screens, so Flutter moves those screens across as they are,
+  /// already built and settled, instead of building them again.
+  static Map<(Object, int), (GlobalKey, GlobalKey)> _kept = {};
+
   @override
   void initState() {
     super.initState();
     final scenes = widget.reel.scenes;
+    final kept = <(Object, int), (GlobalKey, GlobalKey)>{};
+    final uses = <Object, int>{};
     for (var i = 0; i < scenes.length; i++) {
       for (var j = 0; j < scenes[i].layers.length; j++) {
         final layer = scenes[i].layers[j];
-        _keys[(i, j)] = GlobalKey();
-        _shots[(i, j)] = GlobalKey();
+        if (layer.isScreen) {
+          final use = (
+            layer.child,
+            uses[layer.child] = (uses[layer.child] ?? -1) + 1,
+          );
+          final keys = _kept[use] ?? (GlobalKey(), GlobalKey());
+          kept[use] = keys;
+          _keys[(i, j)] = keys.$1;
+          _shots[(i, j)] = keys.$2;
+        } else {
+          _keys[(i, j)] = GlobalKey();
+          _shots[(i, j)] = GlobalKey();
+        }
         _contents[(i, j)] = layer.isScreen
             ? MediaQuery(
                 data: layer.device!.media,
@@ -209,6 +230,7 @@ class ReelStageState extends State<ReelStage> {
             : layer.child;
       }
     }
+    _kept = kept;
     widget.time.addListener(_act);
   }
 
@@ -2050,11 +2072,14 @@ class ReelStageState extends State<ReelStage> {
       position: layer.position,
       motion: motion,
     );
-    final child = layer.isScreen
+    final drawn = layer.isScreen
         ? _screen(key, layer, t)
         : layer.builder != null
         ? KeyedSubtree(key: _keys[key], child: layer.builder!(t))
         : KeyedSubtree(key: _keys[key], child: _contents[key]!);
+    final child = layer.mark == null
+        ? drawn
+        : ReelMark(id: layer.mark!, shown: motion.opacity > 0.05, child: drawn);
     into.add((
       motion.z,
       into.length,
@@ -2370,7 +2395,17 @@ class ReelStageState extends State<ReelStage> {
               words.offset.dx * stage.width,
               words.offset.dy * stage.height,
             ),
-            child: text,
+            child: words.mark == null
+                ? text
+                : ReelMark(
+                    id: words.mark!,
+                    // On screen from when they start to arrive until they
+                    // have gone.
+                    shown:
+                        local >= words.at &&
+                        (words.until == null || local < words.until! + 450.ms),
+                    child: text,
+                  ),
           ),
         ),
       ),

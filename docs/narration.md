@@ -73,7 +73,9 @@ Full example: [`narration-spec.example.json`](narration-spec.example.json).
 | --- | --- | --- |
 | `lines` | a list of [lines](#lines-and-anchors) | makes the spec narrated |
 | `arc` | `walkthrough`, `tutorial`, `explainer`, `feature`, `launch` | what kind of script: read by the drafter (`walkthrough`, `explainer`) and shown in the studio |
-| `timing` | `voice` (default), `audio`, `read` | where the times come from: a voice reads it, a recording (`voice.audio`), or no voice (paced for reading). `audio` is the default when `voice.audio` is set |
+| `timing` | `voice` (default), `audio`, `read` | where the times come from: a voice reads it, a recording (`voice.audio`), or no voice (paced for reading, at `voice.pace`: 150 by default). `audio` is the default when `voice.audio` is set |
+| `open.logoFor` | seconds, 2 by default | how long the intro's logo holds after its lines; the lines share the time before it. The plan's `introParts` says when each line and the logo are on screen |
+| `words` | `{scale, weight, color, places}` | the spoken line, moved and sized from where the look puts it: `scale` of the look's size, `weight` 100–900, `color` `#RRGGBB`, and per format `places: {"vertical": {"dx", "dy", "width"}}` (`dx`/`dy` percent of the frame, `width` percent of the safe area) |
 | `voice` | a [voice map](#the-voice-map) | who reads it, at what pace, in what tone |
 | `look` | a look id | the reel's look (`clean` when none): [Looks and mixing](#looks-and-mixing) |
 | `borrow` | `{slot: look id}` | one slot taken from another look |
@@ -94,7 +96,7 @@ Full example: [`narration-spec.example.json`](narration-spec.example.json).
 | `hooks` | a list of [hooks](#hooks) | alternative openings, one video each |
 | `format`, `ground`, `media`, `fps`, `motionBlur` | as for a pack | a spec's `ground` dresses the reel's own look only |
 
-`length` and `pace` are not read: the voice sets the length. `beatGrid` is
+The voice sets the length; with no voice (`"timing": "read"`), `length` fits the reel (intro and end card included) to that many seconds, the reading speed solved for it (the plan's `fit`: `{length, cps, pace}`), and without one `voice.pace` sets the reading speed (15 characters a second at 150). `beatGrid` is
 written by the engine and the studio, never by hand.
 
 ## Lines and anchors
@@ -166,7 +168,7 @@ used should get a still picture for the second.
 | `tap` | part or `[x, y]`; `"press": true` makes it real | a fingertip (or the cursor) arrives, presses on the anchor, ripples. With `press` the app's own button is pressed and its code runs |
 | `type` | `"text"`; `{"text", "into": part}`; `{"text", "into": box}` | into a real field key by key, through its formatters, over the time the anchor is said; or drawn into a box over the screen word by word with the voice, in quotes, behind a caret. Text alone types into the screen's first field |
 | `focus` | part or box; `"style"` | the camera closes in ×1.55, pulling the part toward the middle, the rest dimmed and the part ringed (or bracketed, or lit alone); held until the next focus in the line, the line's end + 0.7 s, or the next screen |
-| `lift` | part, or a box (a cut of the screen) | it rises toward the camera with its shadow while the screen dims; the camera closes in ×1.28; held until the line's end + 1 s or the next screen |
+| `lift` | part, or a box (a cut of the screen) | it rises toward the camera with its shadow while the screen dims; the camera closes in ×1.28; held until the line's end + 1 s or the next screen. Beside the part (or `{"box": […]}`), its own motion over the look's: `z` (how high, the screen's units), `scale`, `tilt`, `turn`, `roll` (degrees); and its timing: `delay` after its word, `rise` (seconds to rise), `hold` (seconds up) |
 | `go` | screen id, or `end`; `"via"` | the next screen arrives (0.34 s after a tap on the same anchor, else on the anchor), by the look's transition or its own `via`; `end` brings the end card |
 | `scroll` | offset, or `{"to"}` | the screen's first list scrolls there over 0.8 s |
 | `count` | `{"to", "from", "box" or "part", …}` | a figure counts up over the real one while the anchor is said |
@@ -1127,7 +1129,7 @@ them with it.
 
 `dart run blaq_reel studio` opens on the editor (`/`, also `/editor`;
 `?reel=<name>` opens that reel; `/?fixture=1` opens the example plan with
-no app); the Library and builder are at `/classic`. Beside the studio's
+no app). Beside the studio's
 `/api/spec`, `/api/still`, `/api/final`, `/api/catalogue` and the rest:
 
 | Endpoint | |
@@ -1143,6 +1145,9 @@ no app); the Library and builder are at `/classic`. Beside the studio's
 | `GET /api/n/audio?reel=`, `GET /api/n/peaks?reel=&n=480` | the take; its waveform |
 | `GET /api/n/beats?reel=` | the music's beats, or why not |
 | `GET /api/n/preview?reel=&format=`, `POST /api/n/preview {reel, format}` | the preview video's state; render it |
+| `POST /api/n/frame {reel, format, t, scale}` | the real frame at `t` (seconds in the video), drawn by the renderer at `scale` of the format's size (0.5 by default) into `out/studio/frames/`; `{ok, url, marks}`, `marks` where the intro's logo and words (`open.logo`, `open.lines`), the end card's logo, line and address (`end.logo`, `end.line`, `end.url`) and the spoken line (`words`) were drawn: `[{id, rect: [left, top, width, height]}]` in fractions of the frame. Asks that arrive while one waits replace it: the older answers `{ok: false, superseded: true}` |
+| `POST /api/n/lookframe {reel, format, t, look}` | the real frame at `t` with the reel wearing `look` alone (`specWearing`), small, into `out/studio/looks/`; `{ok, look, t, url}`: the look picker's comparison |
+| `POST /api/n/range {reel, format, from, to, label}` | that stretch of the video rendered on its own, half size and silent, into `out/studio/ranges/`; `{ok, url, from, to, seconds}` |
 | `GET /api/n/outputs?reel=` | the finals and what sits beside them |
 | `GET /api/hero?format=`, `POST /api/hero/render`, `GET /api/clips`, `POST /api/clips/record` | hero clips and device clips |
 | `GET /api/brand` | reel.yaml's `ink`, `accent`, `paper` and `fonts`, with `palette` (the roles on each side in each mood, and the `source` tokens) and `grounds` (the named palettes the ground editor offers: Match, Lifted, Deep, Deep lifted, Bold), from the kit's theme when the catalogue has written `out/studio/catalogue/palette.json`, else from reel.yaml |

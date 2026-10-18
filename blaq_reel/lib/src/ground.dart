@@ -9,9 +9,7 @@ import 'palette/derive.dart' show fromOklab, oklabOf;
 /// How a ground moves: one of eleven patterns, drawn over the backdrop's
 /// gradient in place of its glows. Each is a pure function of the reel's
 /// time and the seed, and moves slower than the screens do (cycles of 12 to
-/// 30 seconds at speed 1). The studio's editor draws the same patterns the
-/// same way (`cli/animator_page.dart`), so keep the two in step; `silk` and
-/// `mesh` are shaders here, which the editor sketches.
+/// 30 seconds at speed 1). `silk` and `mesh` are shaders here.
 enum GroundPattern {
   /// Soft fields of colour wandering slowly.
   drift,

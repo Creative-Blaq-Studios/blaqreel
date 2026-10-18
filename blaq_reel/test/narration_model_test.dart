@@ -101,6 +101,18 @@ void main() {
       },
     );
 
+    test('a reel with no voice reads at its pace', () {
+      // Given the same script at the default pace and twice as fast
+      final spec = _spec();
+      final slow = NarrationScript.fromSpec(spec)!;
+      final fast = NarrationScript.fromSpec({
+        ...spec,
+        'voice': {...?(spec['voice'] as Map<String, Object?>?), 'pace': 300},
+      })!;
+      // Then the faster one reads in less time
+      expect(readingTiming(fast).length, lessThan(readingTiming(slow).length));
+    });
+
     test('reading pace is slower than speaking pace', () {
       final s = NarrationScript.fromSpec(_spec())!;
       expect(readingTiming(s).length, greaterThan(estimateTiming(s).length));
