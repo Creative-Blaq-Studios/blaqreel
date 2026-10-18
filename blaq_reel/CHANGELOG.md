@@ -16,6 +16,20 @@
   preview's first mode, beside Sketch and Render, which shows the
   renderer's own frames as a check. `package:blaq_reel/live.dart` holds
   it; a `ReelHost` gains `prepare`, what `ready` loads without a tester.
+- **A timeline in three groups.** Video (the scenes, the look as a strip
+  over them, and a chip at every screen change), Layers (captions, and
+  actions as bars from start to letting go, packed in rows) and Audio
+  (voice, music, sound). A chip opens a picker of push, morph, zoom
+  through, cut and fly, each with a moving thumbnail, and the change plays
+  in the live preview at once; dragging an action bar's end sets its
+  `hold`, a lift's start its `delay`. With no voice, the captions keep the
+  pace and the Reading lane is gone.
+- **A line's own `via`.** How its screen arrives when the line cuts to it
+  (no `go` brings it), beside a go's `via`.
+- **Parts on the live preview.** The stage's `partsAt` reports the named
+  parts of the screens showing and where it draws them; the editor
+  outlines them over the live preview, and a click lifts, focuses or taps
+  one.
 
 - **`check <reel>`, stills before a render.** One still at every action's
   word time (a narrated reel's own; a reel without a script, its taps and
