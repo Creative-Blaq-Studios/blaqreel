@@ -208,7 +208,7 @@ class ReelSpec {
     Duration? secs(Object? x) =>
         x is num ? Duration(milliseconds: (x * 1000).round()) : null;
     return [
-      for (final m in v)
+      for (final (i, m) in v.indexed)
         if (m is Map && (m['image'] is String || m['frames'] is String))
           () {
             final box = m['box'];
@@ -235,6 +235,7 @@ class ReelSpec {
               ),
               opacity: (n(m['opacity']) ?? 1).clamp(0, 1),
               loop: m['loop'] != false,
+              index: i,
             );
           }(),
     ];

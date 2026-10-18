@@ -24,6 +24,15 @@
   in the live preview at once; dragging an action bar's end sets its
   `hold`, a lift's start its `delay`. With no voice, the captions keep the
   pace and the Reading lane is gone.
+- **A media bin.** The Media panel offers the app's logos (the
+  catalogue's drawing of each, in dark and light, which draws itself on)
+  and the pictures in `app_reels/media/`, with **Add a picture**. Drag one
+  onto the preview, or drop a picture from the computer, and it becomes an
+  entry in the spec's `media` where it was dropped, at the playhead, for
+  three seconds; it shows on a Media track, where it moves and trims, and
+  on the frame, where it drags and resizes like the logo (each spec
+  picture is marked `media.<index>`). Its inspector sets when it comes and
+  goes, its entrance, in front or behind, its fit and opacity.
 - **A line's own `via`.** How its screen arrives when the line cuts to it
   (no `go` brings it), beside a go's `via`.
 - **Parts on the live preview.** The stage's `partsAt` reports the named

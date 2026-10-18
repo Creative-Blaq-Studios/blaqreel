@@ -61,7 +61,7 @@ const _editorBase = r'''<!doctype html>
   --text: #f3f3f5; --text2: #a3a3ad; --text3: #8a8a94;
   --accent: #FF6B00; --accent2: #ff8a3d;
   --ok: #22C55E; --warn: #FBBF24; --bad: #EF4444;
-  --c-look: #c9c9d1; --c-scene: #8b5cf6; --c-voice: #3b9eff; --c-words: #1fb6c9; --c-act: #FF6B00; --c-music: #e8457c; --c-sfx: #f5b83d;
+  --c-look: #c9c9d1; --c-scene: #8b5cf6; --c-voice: #3b9eff; --c-words: #1fb6c9; --c-act: #FF6B00; --c-music: #e8457c; --c-sfx: #f5b83d; --c-media: #22C55E;
   --r-lg: 18px; --r-md: 12px; --r-sm: 8px;
   --ui: 'Outfit', 'Helvetica Neue', Arial, sans-serif; --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
   --k-ink: #17181A; --k-paper: #F1F1F3; --k-hl: #FFD97A;
@@ -381,6 +381,23 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 /* The groups: Video, Layers, Audio. */
 .heads .tg, .lanes .lg { height: 20px; border-bottom: 1px solid var(--line); background: var(--app); }
 .heads .tg { font: 600 9.5px/20px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text3); padding-left: 12px; }
+.clip.media { background: rgba(34,197,94,.16); border-color: rgba(34,197,94,.55); color: #c8f7d8; cursor: grab; }
+.clip.media img { height: 22px; width: auto; max-width: 40px; object-fit: contain; flex: none; border-radius: 3px; background: rgba(255,255,255,.08); }
+.clip.media .mh { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; z-index: 2; }
+.clip.media .mh.l { left: 0; } .clip.media .mh.r { right: 0; }
+.bin { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; }
+.bin-it { display: grid; gap: 6px; padding: 6px; border-radius: 10px; background: var(--panel2); border: 1px solid transparent; text-align: left; font-size: 11px; color: var(--text2); cursor: grab; min-width: 0; }
+.bin-it span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bin-it:hover { border-color: var(--line2); color: var(--text); }
+.bin-th { height: 54px; border-radius: 7px; background: repeating-conic-gradient(#e9e9ee 0% 25%, #f7f7f9 0% 50%) 50% / 12px 12px; display: grid; place-items: center; overflow: hidden; }
+.bin-th img { max-width: 86%; max-height: 80%; object-fit: contain; }
+.bin-it.light .bin-th { background: repeating-conic-gradient(#2a2a30 0% 25%, #222227 0% 50%) 50% / 12px 12px; }
+.bin-it.add .bin-th { background: var(--panel3); color: var(--text2); font-size: 22px; }
+.bin-it.add { cursor: pointer; }
+.media-pv { height: 90px; border-radius: 10px; background: repeating-conic-gradient(#e9e9ee 0% 25%, #f7f7f9 0% 50%) 50% / 14px 14px; display: grid; place-items: center; overflow: hidden; }
+.media-pv.light { background: repeating-conic-gradient(#2a2a30 0% 25%, #222227 0% 50%) 50% / 14px 14px; }
+.media-pv img { max-width: 80%; max-height: 80%; object-fit: contain; }
+.stage.drop::after { content: 'Drop it here'; position: absolute; inset: 8px; border: 2px dashed var(--accent); border-radius: 10px; z-index: 20; display: grid; place-items: end center; padding-bottom: 12px; font: 600 11px var(--mono); color: #fff; text-shadow: 0 1px 4px #000; pointer-events: none; }
 .lane-note { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); white-space: nowrap; }
 /* Scenes: the look as a strip over them, and a chip at each change. */
 .clip.look.strip { top: 3px; bottom: auto; height: 17px; border-radius: 6px; font-size: 10px; padding: 0 6px; gap: 5px; }
@@ -902,6 +919,7 @@ let CAMERAS = [], TRANSITIONS = [], REVEALS = [], TYPES = [], STYLES = [];
 const TRACKS = [
   { k: 'scene', n: 'Scenes', g: 'Video', c: 'var(--c-scene)', h: 66 },
   { k: 'words', n: 'Captions', g: 'Layers', c: 'var(--c-words)', h: 36 },
+  { k: 'media', n: 'Media', g: 'Layers', c: 'var(--c-media)', h: 36 },
   { k: 'act', n: 'Actions', g: 'Layers', c: 'var(--c-act)', h: 44 },
   { k: 'voice', n: 'Voice', g: 'Audio', c: 'var(--c-voice)', h: 44 },
   { k: 'music', n: 'Music', g: 'Audio', c: 'var(--c-music)', h: 36 },
@@ -1537,7 +1555,7 @@ function drawTimeline() {
   (p.chapters || []).forEach((c) => { r += `<div class="chap" style="left:${Math.max(0, c.t) * PX}px">${String(c.n).padStart(2, '0')} ${esc(c.name)}</div>`; });
   r += '</div>';
   const x = (t) => t * PX;
-  const clip = (cls, s, e, inner, data) => `<div class="clip ${cls}" style="left:${x(s)}px;width:${Math.max(6, x(e - s) - 3)}px" ${data}>${inner}</div>`;
+  const clip = (cls, s, e, inner, data, st = '') => `<div class="clip ${cls}" style="left:${x(s)}px;width:${Math.max(6, x(e - s) - 3)}px;${st}" ${data}>${inner}</div>`;
   let lastG = null;
   const lane = (tr, html) => { const g = tr.g !== lastG ? '<div class="lg"></div>' : ''; lastG = tr.g; return `${g}<div class="lane${hidden.has(tr.k) ? ' off' : ''}" style="--h:${tr.h}px" data-k="${tr.k}">${html}</div>`; };
   const out = [];
@@ -1552,6 +1570,15 @@ function drawTimeline() {
   const grip = (i) => `<i class="grip" data-grip="${i}" title="Drag: the pause after line ${i + 1}"></i>`;
   const introPieces = (p.introParts || []).map((q) => clip('words intro', q.s, Math.max(q.e, q.s + .3), q.kind === 'logo' ? '<span class="ti">◆</span>Intro logo' : `<span class="ti">T</span>${esc(q.text.replace(/[{}]/g, ''))}`, `data-type="intro" data-i="0" data-mark="${q.kind === 'logo' ? 'open.logo' : 'open.lines'}" data-seek="${((q.s + Math.max(q.e, q.s + .3)) / 2).toFixed(2)}" ${q.kind === 'line' ? `data-introline="${q.i}"` : ''} title="${q.kind === 'logo' ? "The intro's logo: click to show and edit it" : "One of the intro's lines (its own, not a spoken line): click to show and edit it, double-click to change its words"}"`)).join('');
   out.push(lane(TRACK.words, introPieces + lines().map((ln, i) => { const e = Math.max(ln.e, ln.s + .2), h = holdOf(i); return clip('words', ln.s, e + h, `<span class="ti">T</span>${esc(ln.text)}${tail(h)}${grip(i)}`, `data-type="words" data-i="${i}" title="Double-click to edit the words; drag the right edge for the pause after them"`); }).join('')));
+  // Media: the pictures and logos over the reel, each from when it comes to when it goes.
+  const mEnds = [], mClips = specMedia().map(({ m, i }) => {
+    const s0 = +m.at || 0, e0 = Math.max(m.until != null ? +m.until : len, s0 + .3);
+    let r = mEnds.findIndex((end) => end <= s0 - .02); if (r < 0) { r = mEnds.length; mEnds.push(e0); } else mEnds[r] = e0;
+    return clip('media', s0, e0, `<i class="mh l"></i>${mediaThumb(m) ? `<img src="${esc(mediaThumb(m))}" alt="">` : ''}<span>${esc(mediaName(m))}</span><i class="mh r"></i>`, `data-type="media" data-i="${i}" title="${esc(mediaName(m))}: drag to move it in time, its ends to trim; drag it on the frame to place it"`, `top:${4 + r * 26}px;bottom:auto;height:22px`);
+  });
+  const mediaH = Math.max(TRACK.media.h, mEnds.length * 26 + 8);
+  out.push(lane({ ...TRACK.media, h: mediaH }, mClips.join('') || `<span class="note lane-note">Drag a logo or a picture from Media onto the frame.</span>`));
+  const mh = $('#heads .th[data-k="media"]'); if (mh) mh.style.setProperty('--h', mediaH + 'px');
   // Actions: each a bar from when it starts to when it lets go, packed into rows.
   // Screen changes are the chips on Scenes, not bars here.
   const ends = [], bars = (p.actions || []).map((a, i) => ({ a, i })).filter(({ a }) => a.kind !== 'go').map(({ a, i }) => {
@@ -1607,6 +1634,11 @@ lanesWrap.addEventListener('pointerdown', (e) => {
   if (ip && !locked.has('words')) { seek(+ip.dataset.seek); selectMark(ip.dataset.mark); wantFrame(); return; }
   const tx = e.target.closest('.txc');
   if (tx && !locked.has('scene')) { openTxPop(+tx.dataset.tx, tx); return; }
+  const mc = e.target.closest('.clip.media[data-type]');
+  if (mc && !locked.has('media')) {
+    const i = +mc.dataset.i, side = e.target.classList.contains('r') && e.target.classList.contains('mh') ? 'r' : e.target.classList.contains('l') && e.target.classList.contains('mh') ? 'l' : 'm';
+    select('media', i, { seek: false }); startMediaDrag(e, i, side); return;
+  }
   const ab = e.target.closest('.abar[data-type]');
   if (ab && !locked.has('act')) {
     const i = +ab.dataset.i, side = e.target.classList.contains('hr') ? 'r' : e.target.classList.contains('hl') ? 'l' : null;
@@ -1637,7 +1669,7 @@ $('#heads').addEventListener('click', (e) => {
 function selAction() { const s = S.sel; return s && s.type === 'act' ? (S.plan.actions || [])[s.i] : null; }
 function selTime(type, i) {
   const p = S.plan;
-  return { act: () => p.actions[i].t, look: () => p.looks[i].s, scene: () => p.scenes[i].s, sfx: () => p.sfx[i].t, voice: () => lines()[i].s, words: () => lines()[i].s }[type];
+  return { media: () => (((S.spec || {}).media || [])[i] || {}).at || 0, act: () => p.actions[i].t, look: () => p.looks[i].s, scene: () => p.scenes[i].s, sfx: () => p.sfx[i].t, voice: () => lines()[i].s, words: () => lines()[i].s }[type];
 }
 function select(type, i, opts = {}) {
   S.sel = type ? { type, i } : null;
@@ -1967,7 +1999,8 @@ function drawInspector() {
   if (type === 'sfx') return sfxInspector(b, i);
   if (type === 'intro') return introInspector(b);
   if (type === 'parts') return partsInspector(b);
-  if (type === 'mark') return markInspector(b, S.sel.id);
+  if (type === 'mark') return /^media\.\d+$/.test(S.sel.id) ? mediaInspector(b, +S.sel.id.split('.')[1]) : markInspector(b, S.sel.id);
+  if (type === 'media') return mediaInspector(b, i);
 }
 function reelInspector(b) {
   reelInspectorBase(b);
@@ -2292,15 +2325,29 @@ function drawLib() {
       <div class="sec-t">Sound</div>${optsRow('soundL', SOUNDS, s.sound || 'all')}
       <div class="sec-t">Effects</div><div class="lib-tabs">${['tap', 'whoosh', 'chime'].map((x) => `<button>${x}</button>`).join('')}</div><p class="note">They follow the actions: taps, screen changes and the end card.</p>`;
   } else if (k === 'media') {
-    const s = S.spec || {}, media = Array.isArray(s.media) ? s.media : s.media ? [s.media] : [];
-    B.innerHTML = `<div class="sec-t" style="margin-top:4px">Over the reel</div>${media.length ? media.map((m) => `<div class="row-item"><span class="ic">${ICON.media}</span><span><b>${esc(m.file || m.path || m.type || 'media')}</b><small>${esc(JSON.stringify(m).slice(0, 80))}</small></span><span></span></div>`).join('') : '<p class="note">No pictures or clips over the reel.</p>'}
+    const s = S.spec || {}, bin = S.bin || { logos: [], files: [] };
+    const tile = (it, kind) => `<button class="bin-it${it.tone === 'light' ? ' light' : ''}" draggable="true" data-bin="${kind}" data-id="${esc(kind === 'logo' ? it.id : it.path)}" title="Drag onto the frame, or click to add it at the playhead"><span class="bin-th"><img src="${esc(it.url)}" alt="" loading="lazy"></span><span>${esc(kind === 'logo' ? `${it.name} · ${it.tone}` : it.name)}</span></button>`;
+    B.innerHTML = `<p class="note" style="margin:2px 0 10px">Drag one onto the frame: it lands where you drop it, at the playhead, and its clip shows on the Media track.</p>
+      <div class="sec-t" style="margin-top:4px">Brand</div>${bin.logos.length ? `<div class="bin">${bin.logos.map((l) => tile(l, 'logo')).join('')}</div>` : `<p class="note">${S.bin ? 'The catalogue has drawn no logos: add them to the kit, then draw the screens again.' : 'Reading…'}</p>`}
+      <div class="sec-t">Pictures</div><div class="bin">${bin.files.map((f) => tile(f, 'file')).join('')}<button class="bin-it add" id="binAddB" title="Add a picture from your computer"><span class="bin-th">+</span><span>Add a picture</span></button></div>
+      <input type="file" id="binFile" accept="image/png,image/jpeg,image/webp" multiple hidden>
+      <p class="note">Or drop pictures from your computer onto the frame. They are kept in <span class="mono">app_reels/media/</span>.</p>
+      <div class="sec-t">Over the reel</div>${specMedia().length ? specMedia().map(({ m, i }) => `<button class="row-item" data-media="${i}"><span class="ic">${mediaThumb(m) ? `<img src="${esc(mediaThumb(m))}" alt="" style="max-width:26px;max-height:26px">` : ICON.media}</span><span><b>${esc(mediaName(m))}</b><small>${(m.at || 0).toFixed(1)}–${m.until != null ? (+m.until).toFixed(1) + ' s' : 'the end'}${m.behind ? ' · behind' : ''}</small></span><span></span></button>`).join('') : '<p class="note">No pictures or clips over the reel yet.</p>'}
       <div class="sec-t">Hand</div><p class="note">${s.hand ? esc(JSON.stringify(s.hand)) : 'A fingertip draws the taps.'}</p>
       <p class="note">Pictures and clips over the reel go in the spec's <span class="mono">"media"</span> (README → Media).</p>
       <div class="sec-t">3D hero clips</div><div id="heroList"><p class="note">${FIX ? 'Hero scenes are listed in the studio.' : 'Reading app_reels/hero/…'}</p></div>
       <p class="note">Rendered in Chrome from <span class="mono">app_reels/hero/</span>; a draft takes seconds. Place one with <span class="mono">"open": {"hero": …}</span> or the <b>3D hero clip</b> action on a word.</p>`;
     B.innerHTML += `<div class="sec-t">Device clips</div><div id="clipList"><p class="note">${FIX ? 'Device clips are listed in the studio.' : 'Reading app_reels/clips/…'}</p></div>
       <p class="note">The real app, recorded on a simulator from a Maestro flow in <span class="mono">app_reels/clips/</span>, for what widgets can’t draw. Place one with the <b>Device clip</b> action on a word.</p>`;
-    if (!FIX) { loadHeroes(); loadClips(); }
+    if (!FIX) { loadHeroes(); loadClips(); if (!S.bin) loadBin(); }
+    const add = $('#binAddB'), fi = $('#binFile');
+    if (add) add.onclick = () => fi.click();
+    if (fi) fi.onchange = async () => { for (const f of fi.files) await uploadPicture(f); fi.value = ''; };
+    $$('.bin-it[data-bin]', B).forEach((t) => {
+      t.addEventListener('dragstart', (e) => { e.dataTransfer.setData('application/x-blaq-media', JSON.stringify({ kind: t.dataset.bin, id: t.dataset.id })); e.dataTransfer.effectAllowed = 'copy'; });
+      t.addEventListener('click', () => addMediaAt({ kind: t.dataset.bin, id: t.dataset.id }, .5, .3));
+    });
+    $$('[data-media]', B).forEach((r) => r.addEventListener('click', () => select('media', +r.dataset.media)));
   } else if (k === 'ai') {
     B.innerHTML = [['intro', 'Write the intro', 'Up to three hook lines before the voice'], ['find', 'Find a screen in the app', 'Describe it; Claude looks and adds it to the inventory'], ['scan', 'Read the app again', 'List every screen, sheet and dialog'], ['draft', 'Draft the script', 'Lines, screens and actions from a brief']].map(([kk, n, d]) => `<button class="row-item" data-ai="${kk}"><span class="ic">${ICON.ai}</span><span><b>${n}</b><small>${d}</small></span><span></span></button>`).join('') + `<p class="note" style="margin-top:6px">Runs on your own Claude Code in the app’s folder; each step shows live in the Claude Code panel.</p>`;
   }
@@ -3345,6 +3392,107 @@ function startActTrim(e, i, side) {
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
 
+/* ---------- Media: logos and pictures over the reel ---------- */
+// The spec's pictures and clips (not 3D hero clips, which come from their own scenes), with their places in it.
+function specMedia() { const m = (S.spec || {}).media; return (Array.isArray(m) ? m : []).map((x, i) => ({ m: x, i })).filter(({ m }) => m && (m.image || m.frames)); }
+function mediaName(m) { const p = String(m.image || m.frames || ''); const last = p.split('/').pop() || 'picture'; return m.frames && /^logo-/.test(last) ? last.replace(/^logo-/, '').replace(/-ink$/, ' · dark').replace(/-paper$/, ' · light') : last; }
+function mediaThumb(m) {
+  const p = String(m.image || m.frames || '');
+  let r = /(?:^|\/)app_reels\/media\/brand\/(logo-[a-z0-9_-]+)$/.exec(p); if (r) return `/catalogue/${r[1]}.png`;
+  r = /(?:^|\/)app_reels\/media\/([^/]+\.(?:png|jpe?g|webp))$/i.exec(p); if (r) return `/media/${r[1]}`;
+  return '';
+}
+async function loadBin() { const r = await getJson('/api/media'); S.bin = r.ok ? r.body : { logos: [], files: [] }; if (S.tab === 'media') drawLib(); }
+async function uploadPicture(file) {
+  if (FIX) { toast('Fixture: pictures are kept in the studio'); return null; }
+  const r = await fetch('/api/media?name=' + encodeURIComponent(file.name), { method: 'POST', body: file });
+  if (!r.ok) { toast('Could not keep ' + file.name); return null; }
+  const got = await r.json(); await loadBin(); toast(`${got.name} is in app_reels/media/`); return got;
+}
+// A picture or logo onto the frame at (fx, fy), fractions of it, from the playhead for three seconds.
+async function addMediaAt(item, fx, fy) {
+  if (FIX || !S.spec) return;
+  let entry = null, w = 0, h = 0;
+  if (item.kind === 'logo') {
+    const r = await getJson('/api/media/brand?id=' + encodeURIComponent(item.id), { method: 'POST' });
+    if (!r.ok) { toast((r.body && r.body.error) || 'Could not use that logo'); return; }
+    entry = { frames: r.body.frames, fps: r.body.fps, loop: false, move: 'none' }; w = r.body.w; h = r.body.h;
+  } else {
+    const f = ((S.bin || {}).files || []).find((x) => x.path === item.id) || item.file;
+    if (!f) return;
+    entry = { image: f.path, move: 'pop' }; w = f.w; h = f.h;
+    if (!w || !h) { const im = await new Promise((res) => { const i2 = new Image(); i2.onload = () => res(i2); i2.onerror = () => res(null); i2.src = f.url; }); if (im) { w = im.naturalWidth; h = im.naturalHeight; } }
+  }
+  const [fw, fh] = FMT_BOX[S.format] || [16, 9], bw = item.kind === 'logo' ? 34 : 42;
+  const bh = w && h ? bw * (h / w) * (fw / fh) : bw;
+  const at = r2(clamp(now(), 0, L() - .3));
+  entry = { ...entry, box: [r1(clamp(fx * 100 - bw / 2, -20, 100)), r1(clamp(fy * 100 - bh / 2, -20, 100)), r1(bw), r1(bh)], at, until: r2(Math.min(L(), at + 3)) };
+  let idx = 0;
+  edit((s) => { s.media = Array.isArray(s.media) ? s.media : s.media ? [s.media] : []; s.media.push(entry); idx = s.media.length - 1; });
+  S.sel = { type: 'media', i: idx }; drawTimeline(); drawInspector(); if (S.tab === 'media') drawLib();
+  toast(`${mediaName(entry)} added at ${at.toFixed(2)} s: drag it on the frame, or its clip on the Media track`);
+}
+function setMedia(i, fn) { edit((s) => { const m = s.media && s.media[i]; if (m) fn(m); }); drawTimeline(); }
+function deleteMedia(i) { edit((s) => { s.media.splice(i, 1); if (!s.media.length) delete s.media; }); S.sel = null; drawTimeline(); drawInspector(); if (S.tab === 'media') drawLib(); toast('Removed: ⌘Z brings it back'); }
+// Moves a picture's clip in time, or trims one of its ends.
+function startMediaDrag(e, i, side) {
+  const m = ((S.spec || {}).media || [])[i], el = $(`#lanes .clip.media[data-i="${i}"]`); if (!m || !el) return;
+  e.preventDefault();
+  const x0 = e.clientX, a0 = +m.at || 0, u0 = m.until != null ? +m.until : L();
+  let moved = false, a = a0, u = u0;
+  document.body.classList.add('sizing', 'cols');
+  const mv = (ev) => {
+    const dt = (ev.clientX - x0) / PX; if (!moved && Math.abs(ev.clientX - x0) < 3) return; moved = true;
+    if (side === 'm') { a = clamp(a0 + dt, 0, L() - (u0 - a0)); u = a + (u0 - a0); }
+    else if (side === 'l') a = clamp(a0 + dt, 0, u0 - .3);
+    else u = clamp(u0 + dt, a0 + .3, L());
+    el.style.left = a * PX + 'px'; el.style.width = Math.max(6, (u - a) * PX - 3) + 'px';
+    tlTip(ev, `${mediaName(m)}: ${a.toFixed(2)}–${u.toFixed(2)} s`); seek(side === 'r' ? u - .05 : a + .3);
+  };
+  const up = () => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up); tlTip(null);
+    document.body.classList.remove('sizing', 'cols');
+    if (!moved) { seek(a0 + .3); return; }
+    setMedia(i, (x) => { x.at = r2(a); x.until = r2(u); });
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
+const MEDIA_MOVES = [['none', 'Still'], ['pop', 'Pop'], ['rise', 'Rise'], ['float', 'Float'], ['drift', 'Drift'], ['zoom', 'Zoom'], ['spin', 'Spin']];
+function mediaInspector(b, i) {
+  const m = ((S.spec || {}).media || [])[i];
+  if (!m) { S.sel = null; return reelInspector(b); }
+  hdr('var(--c-media)', m.frames ? 'Logo' : 'Picture', mediaName(m));
+  const th = mediaThumb(m);
+  b.innerHTML = `${th ? `<div class="field"><div class="media-pv${/paper|light/.test(mediaName(m)) ? ' light' : ''}"><img src="${esc(th)}" alt=""></div></div>` : ''}
+    <div class="two"><div class="field"><div class="lab">From</div><div class="inp mono"><input type="number" id="mAt" min="0" step="0.05" value="${(+m.at || 0).toFixed(2)}" aria-label="From, in seconds"><em>s</em></div></div><div class="field"><div class="lab">Until</div><div class="inp mono"><input type="number" id="mUntil" min="0" step="0.05" value="${m.until != null ? (+m.until).toFixed(2) : ''}" placeholder="the end" aria-label="Until, in seconds"><em>s</em></div></div></div>
+    <div class="field"><div class="lab">Comes in</div>${optsRow('mMove', MEDIA_MOVES, m.move || 'none')}</div>
+    <div class="field"><div class="lab">Where</div>${optsRow('mBehind', [['', 'In front'], ['behind', 'Behind the screens']], m.behind ? 'behind' : '')}</div>
+    <div class="field"><div class="lab">Fit in its box</div>${optsRow('mFit', [['contain', 'Whole'], ['cover', 'Fill, cropped'], ['fill', 'Stretch']], m.fit || 'contain')}</div>
+    ${rangeF('mOp', 'Opacity', Math.round((m.opacity != null ? +m.opacity : 1) * 100), '%', 5, 100, 5)}
+    <div class="field"><span class="note">Drag it on the frame to place it; its corner resizes it. On the Media track, drag it in time or trim its ends.</span><button class="btn2" id="mDel" style="justify-self:start">Remove it</button></div>`;
+  const num = (id, key) => { const el = $('#' + id, b); el.addEventListener('change', () => { const v = parseFloat(el.value); setMedia(i, (x) => { if (Number.isNaN(v)) delete x[key]; else x[key] = r2(Math.max(0, v)); }); }); };
+  num('mAt', 'at'); num('mUntil', 'until');
+  onOpts('mMove', (v) => { setMedia(i, (x) => { if (v === 'none') delete x.move; else x.move = v; }); drawInspector(); seek((+m.at || 0) + .02); });
+  onOpts('mBehind', (v) => { setMedia(i, (x) => { if (v) x.behind = true; else delete x.behind; }); drawInspector(); });
+  onOpts('mFit', (v) => { setMedia(i, (x) => { if (v === 'contain') delete x.fit; else x.fit = v; }); drawInspector(); });
+  const op = $('#mOp', b); op.addEventListener('input', () => { op.previousElementSibling.querySelector('span').textContent = op.value + '%'; });
+  op.addEventListener('change', () => setMedia(i, (x) => { const v = +op.value / 100; if (v >= 1) delete x.opacity; else x.opacity = v; }));
+  $('#mDel', b).onclick = () => deleteMedia(i);
+}
+// The frame takes drops: a logo or picture from the bin, or pictures from the computer.
+function stageDropAt(e) { const r = stage.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1)]; }
+$('#pvStage').addEventListener('dragover', (e) => { if (FIX || !S.spec) return; const t = e.dataTransfer.types; if (t.includes('application/x-blaq-media') || t.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; stage.classList.add('drop'); } });
+$('#pvStage').addEventListener('dragleave', (e) => { if (!e.relatedTarget || !$('#pvStage').contains(e.relatedTarget)) stage.classList.remove('drop'); });
+$('#pvStage').addEventListener('drop', async (e) => {
+  stage.classList.remove('drop');
+  const d = e.dataTransfer.getData('application/x-blaq-media'), files = [...(e.dataTransfer.files || [])].filter((f) => /^image\/(png|jpeg|webp)$/.test(f.type));
+  if (!d && !files.length) return;
+  e.preventDefault();
+  const [fx, fy] = stageDropAt(e);
+  if (d) { await addMediaAt(JSON.parse(d), fx, fy); return; }
+  for (const [n, f] of files.entries()) { const got = await uploadPicture(f); if (got) await addMediaAt({ kind: 'file', id: got.path, file: got }, clamp(fx + n * .04, 0, 1), clamp(fy + n * .04, 0, 1)); }
+});
+
 /* ---------- Transitions: how each scene arrives ---------- */
 const TXS = [['push', 'Push', 'The next screen slides in from the right, as a phone does'], ['morph', 'Morph', 'The phone folds into a shape that opens as the next screen'], ['zoomThrough', 'Zoom through', 'The screen grows past the camera as the next comes up'], ['cut', 'Cut', 'Straight from one to the next'], ['fly', 'Fly', 'One take: the camera flies to the next screen']];
 const TXN = { push: 'Push', morph: 'Morph', zoomThrough: 'Zoom', cut: 'Cut', fly: 'Fly' };
@@ -3466,8 +3614,9 @@ function drawMarks(marks) {
   marksHeld = false;
   const key = JSON.stringify(marks) + '|' + (S.sel && S.sel.type === 'mark' ? S.sel.id : '');
   if (key === marksShown) return; marksShown = key;
-  layer.innerHTML = marks.map((m) => `<div class="mk${S.sel && S.sel.type === 'mark' && S.sel.id === m.id ? ' on' : ''}" data-id="${esc(m.id)}" style="left:${m.rect[0] * 100}%;top:${m.rect[1] * 100}%;width:${m.rect[2] * 100}%;height:${m.rect[3] * 100}%" title="${esc(MARK_NAMES[m.id] || m.id)}: drag to move, the corner to resize"><b>${esc(MARK_NAMES[m.id] || m.id)}</b><i data-rs></i></div>`).join('');
+  layer.innerHTML = marks.map((m) => `<div class="mk${S.sel && S.sel.type === 'mark' && S.sel.id === m.id ? ' on' : ''}" data-id="${esc(m.id)}" style="left:${m.rect[0] * 100}%;top:${m.rect[1] * 100}%;width:${m.rect[2] * 100}%;height:${m.rect[3] * 100}%" title="${esc(markName(m.id))}: drag to move, the corner to resize"><b>${esc(markName(m.id))}</b><i data-rs></i></div>`).join('');
 }
+function markName(id) { if (/^media\.\d+$/.test(id)) { const m = ((S.spec || {}).media || [])[+id.split('.')[1]]; return m ? mediaName(m) : 'Picture'; } return MARK_NAMES[id] || id; }
 function selectMark(id) { S.sel = { type: 'mark', i: 0, id }; marksShown = ''; markSel(); drawInspector(); drawReal(); }
 $('#marksLayer').addEventListener('pointerdown', (e) => {
   const el = e.target.closest('.mk'); if (!el || e.button !== 0) return;
@@ -3521,11 +3670,13 @@ function markGet(id) { const s = JSON.parse(JSON.stringify(S.spec || {})); retur
 function placeOf(o, id) { const k = isLogoMark(id) ? 'logoPlaces' : 'places'; o[k] = o[k] || {}; return (o[k][S.format] = o[k][S.format] || {}); }
 function saveNow() { if (!FIX && S.dirty) { clearTimeout(saveTimer); save(); } }
 function moveMark(id, dx, dy) {
+  if (/^media\.\d+$/.test(id)) { const i = +id.split('.')[1]; edit((s) => { const m = s.media[i], b = m.box || [0, 0, 100, 100]; m.box = [r1(b[0] + dx), r1(b[1] + dy), b[2], b[3]]; }); saveNow(); toast(`${markName(id)} moved`); return; }
   edit((s) => { const p = placeOf(markObj(s, id), id); p.dx = r1((p.dx || 0) + dx); p.dy = r1((p.dy || 0) + dy); });
   saveNow();
   toast(`${MARK_NAMES[id]} moved (${S.format})`);
 }
 function scaleMark(id, k) {
+  if (/^media\.\d+$/.test(id)) { const i = +id.split('.')[1]; edit((s) => { const m = s.media[i], b = m.box || [0, 0, 100, 100]; m.box = [b[0], b[1], r1(clamp(b[2] * k, 2, 200)), r1(clamp(b[3] * k, 2, 200))]; }); saveNow(); toast(`${markName(id)} resized`); return; }
   edit((s) => {
     const o = markObj(s, id);
     if (isLogoMark(id)) o.logoScale = r2(clamp((o.logoScale || 1) * k, .3, 2.5));

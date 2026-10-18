@@ -22,6 +22,7 @@ import 'editor_page.dart';
 import 'files.dart';
 import 'hero.dart';
 import 'live_build.dart';
+import 'media_bin.dart';
 import 'narration_check.dart';
 import 'narration_draft.dart';
 import 'narration_inventory.dart';
@@ -153,6 +154,9 @@ class Studio {
 
   /// What the live preview may read, at `/api/fs`.
   late final LiveFiles _liveFiles = LiveFiles(project);
+
+  /// The logos and pictures the editor drags onto a reel.
+  late final MediaBin _media = MediaBin(project, '$_dir/catalogue');
 
   late final RenderWorker _worker = RenderWorker(project);
 
@@ -656,6 +660,24 @@ class Studio {
           });
         case '/api/fs':
           await _liveFiles.handle(req);
+        case '/api/media' when req.method == 'GET':
+          _sendJson(req, _media.list());
+        case '/api/media' when req.method == 'POST':
+          final bytes = await req.fold<BytesBuilder>(
+            BytesBuilder(copy: false),
+            (b, d) => b..add(d),
+          );
+          _sendJson(
+            req,
+            _media.upload(q['name'] ?? 'picture.png', bytes.takeBytes()),
+          );
+        case '/api/media/brand' when req.method == 'POST':
+          final logo = _media.brand(q['id'] ?? '');
+          if (logo == null) {
+            _error(req, HttpStatus.notFound, 'The catalogue has no such logo');
+          } else {
+            _sendJson(req, logo);
+          }
         case '/api/catalogue' when req.method == 'GET':
           _sendJson(req, _json('$_dir/catalogue/map.json'));
         case '/api/catalogue' when req.method == 'POST':
@@ -900,6 +922,8 @@ class Studio {
               // A spec or a name that does not read: say what, as JSON.
               _error(req, HttpStatus.unprocessableEntity, e.message);
             }
+          } else if (path.startsWith('/media/')) {
+            await _file(req, File('${_media.dir}/${path.substring(7)}'));
           } else if (path.startsWith('/live/')) {
             await _liveFile(req, path.substring(6));
           } else if (path.startsWith('/files/')) {

@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import 'time.dart';
+import 'mark.dart';
 
 /// A picture from a file, drawn in a reel: a generated background, a hand,
 /// a texture, one frame of a clip.
@@ -185,6 +186,10 @@ class Media {
   /// holds its last frame (a hero clip, which plays once).
   final bool loop;
 
+  /// Its place in the spec's `media` list, when a spec placed it: it is
+  /// marked `media.<index>` on the stage, for the studio to drag.
+  final int? index;
+
   /// A picture or a clip in the frame.
   const Media({
     this.image,
@@ -198,6 +203,7 @@ class Media {
     this.move = MediaMove.none,
     this.opacity = 1,
     this.loop = true,
+    this.index,
   }) : assert(image != null || frames != null);
 
   static final Map<String, List<String>> _runs = {};
@@ -265,23 +271,25 @@ class Media {
       box.width * stage.width,
       box.height * stage.height,
     );
-    return Positioned.fromRect(
-      rect: r,
-      child: IgnorePointer(
-        child: Opacity(
-          opacity: (opacity * fadeIn * (1 - fadeOut)).clamp(0, 1),
-          child: Transform.translate(
-            offset: Offset(dx, dy),
-            child: Transform.rotate(
-              angle: turn,
-              child: Transform.scale(
-                scale: scale,
-                child: ReelImage(pathAt(local), fit: fit),
-              ),
+    final index = this.index;
+    final drawn = IgnorePointer(
+      child: Opacity(
+        opacity: (opacity * fadeIn * (1 - fadeOut)).clamp(0, 1),
+        child: Transform.translate(
+          offset: Offset(dx, dy),
+          child: Transform.rotate(
+            angle: turn,
+            child: Transform.scale(
+              scale: scale,
+              child: ReelImage(pathAt(local), fit: fit),
             ),
           ),
         ),
       ),
+    );
+    return Positioned.fromRect(
+      rect: r,
+      child: index == null ? drawn : ReelMark(id: 'media.$index', child: drawn),
     );
   }
 }

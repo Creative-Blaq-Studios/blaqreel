@@ -268,13 +268,17 @@ void main() {
     },
   );
 
-  test('Given the editor, then its preview is Real by default, with the '
-      'Parts view, a line render and the timeline pickers', () {
+  test('Given the editor, then its preview is Live first, Render as a '
+      'check, with the Parts view, a line render and the timeline pickers', () {
     expect(
       editorPage,
       allOf([
+        contains('data-m="live"'),
+        contains('>Live</button>'),
+        contains('id="pvLive"'),
+        contains('function liveLoad('),
         contains('data-m="render"'),
-        contains('>Real</button>'),
+        contains('>Render</button>'),
         contains('id="partsT"'),
         contains('id="renderLineB"'),
         contains("'/api/n/frame'"),
@@ -284,6 +288,78 @@ void main() {
         contains('function editWordsInPlace('),
       ]),
     );
+  });
+
+  test('Given the editor, then its timeline is grouped, with transition '
+      'chips, action bars, a Media track and the media bin', () {
+    expect(
+      editorPage,
+      allOf([
+        contains("g: 'Video'"),
+        contains("g: 'Layers'"),
+        contains("g: 'Audio'"),
+        contains('function openTxPop('),
+        contains('function setVia('),
+        contains('function startActTrim('),
+        contains("k: 'media', n: 'Media'"),
+        contains('function addMediaAt('),
+        contains("'/api/media'"),
+        contains('function drawLiveParts('),
+      ]),
+    );
+  });
+
+  test('Given the live preview, when it reads files through the studio, '
+      'then the app\'s own come and anything outside it is refused', () async {
+    await start();
+    final root = app.resolveSymbolicLinksSync();
+    String fs(String p, [String more = '']) =>
+        '/api/fs?p=${Uri.encodeQueryComponent(p)}$more';
+    var (code, body, _) = await call(
+      'GET',
+      fs('$root/app_reels/specs/say-it.json'),
+    );
+    expect(code, 200);
+    expect(jsonDecode(body), containsPair('lines', isA<List<Object?>>()));
+    (code, body, _) = await call('GET', fs('$root/app_reels/specs', '&list=1'));
+    expect(code, 200);
+    expect([
+      for (final e in jsonDecode(body) as List) (e as Map)['name'],
+    ], containsAll(['say-it.json', 'old.json']));
+    (code, body, _) = await call('GET', fs('$root/app_reels', '&type=1'));
+    expect(body, 'directory');
+    // Not there: an answer, not an error.
+    (code, _, _) = await call('GET', fs('$root/app_reels/nope.json'));
+    expect(code, 204);
+    (code, _, _) = await call('GET', fs('/etc/hosts'));
+    expect(code, 403);
+    (code, _, _) = await call('GET', fs('$root/..'));
+    expect(code, 403);
+  });
+
+  test('Given a picture added to the media bin, then it is kept under a safe '
+      'name in app_reels/media and listed with its size', () async {
+    await start();
+    final req = await client.openUrl(
+      'POST',
+      base.resolve(
+        '/api/media?name=${Uri.encodeQueryComponent('My Logo!.PNG')}',
+      ),
+    );
+    req.add(base64Decode(_onePixelPng));
+    final res = await req.close();
+    final kept = jsonDecode(await utf8.decodeStream(res)) as Map;
+    expect(res.statusCode, 200);
+    expect(kept['path'], 'app_reels/media/my-logo-.png');
+    expect(
+      File('${app.path}/app_reels/media/my-logo-.png').existsSync(),
+      isTrue,
+    );
+    final (code, body, _) = await call('GET', '/api/media');
+    expect(code, 200);
+    final file = ((jsonDecode(body) as Map)['files'] as List).single as Map;
+    expect(file['name'], 'my-logo-.png');
+    expect((file['w'], file['h']), (1, 1));
   });
 
   test('Given a finished video, when the library is asked for, then it is '
@@ -883,3 +959,7 @@ void main() {
     );
   });
 }
+
+/// A one-pixel PNG.
+const _onePixelPng =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';

@@ -704,8 +704,9 @@ dart run blaq_reel studio [<reel>]     # http://localhost:4455
 
 - **Left**, a library: Screens, Script (every
   line; click to edit), Looks (all 24 as moving previews), Motion, Text
-  styles, Voices, Audio, Media (hero clips and device clips, with Draft,
-  Record and Play), and AI.
+  styles, Voices, Audio, Media (the app's logos and your pictures to drag
+  onto the frame, hero clips and device clips, with Draft, Record and
+  Play), and AI.
 - **Screens** is everything in the app. On top, what the kit stages, drawn
   from its live widgets, Screens then Components: click one to put the
   selected line on it. Below, every other screen, sheet, dialog and
@@ -715,20 +716,26 @@ dart run blaq_reel studio [<reel>]     # http://localhost:4455
   looks for something not listed; **Read the app again** lists the app
   afresh (a new project is read by itself the first time the panel
   opens); **Draw the screens again** redraws the staged ones.
-- **Middle**, the preview in 16:9, 9:16, 1:1 or 4:5 with a safe zone: the
-  live reel. The studio keeps the reel mounted in a renderer of its own,
-  so a frame at the playhead takes about a tenth of a second and an edit
-  (a colour, a width, a drag) shows in about a third, the app's screens
-  carried across as they are. Playing draws the reel as fast as the
-  renderer goes (about 10 frames a second, softer), or plays a rendered
-  video where one is up to date. Videos are made only when you ask:
-  **Render** (R). **Parts** (P) shows the screen flat with every
-  part the catalogue names outlined: what a move already uses is marked
+- **Middle**, the preview in 16:9, 9:16, 1:1 or 4:5 with a safe zone.
+  **Live** is the real reel drawn in the page: the studio builds the app's
+  `app_reels/live.dart` for the web (written for it when missing; the app
+  needs the web platform) and shows the app's own screens, the look and
+  every move at the browser's frame rate, about 60 a second. An edit goes
+  into it as you make it, before it is saved; a change to the app's code
+  builds it again while the last build stays on screen. The preview reads
+  the app's files through the studio, read-only. **Render** shows the
+  renderer's own frames instead, as a check that the file will match, and
+  **Sketch** a flat plan. Videos are made only when you ask: **Render**
+  (R). **Parts** (P) outlines every named part of the screen showing,
+  where the live preview draws it: what a move already uses is marked
   with its move and line; click a part to edit its move, or give it one.
+  Drop a logo or a picture on the frame (from Media, or from your
+  computer) and it goes there at the playhead, for three seconds.
   Paused, the intro's logo and words, the end card's logo, line and
   address, and the spoken words are outlined where the renderer drew them:
   click one to edit it, drag it to move it (its place in this format, in
-  percent of the frame), drag its corner to size it. The look picker's
+  percent of the frame), drag its corner to size it. Pictures on the reel
+  are outlined and dragged the same way. The look picker's
   **Real frames** draws the playhead's moment in every look. A reel with
   no voice takes a **Length** in the reel inspector and reads at the pace
   that fits it. A selected lift has its own height, size, angles and
@@ -742,13 +749,20 @@ dart run blaq_reel studio [<reel>]     # http://localhost:4455
   cue, from the host's own), a scene, the end card, the music (snap to the
   beat). Sketch marks what the app has heard in a dashed strip on the
   phone.
-- **Foot**, the timeline: Look, Scenes, Voice (with the take's waveform;
-  **Reading** for a reel with no voice), Words, Actions, Music (the duck
-  drawn in when there is a voice, beats and bars) and Effects. It edits
-  like a video editor: drag a line's right edge for the pause after it
-  (its pacing, drawn as a hatched tail), double-click a line to change its
-  words in place (`[brackets]` mark where moves land), drag a move along
-  the Actions track onto another word, in any line. Right-click a scene
+- **Foot**, the timeline, in three groups. **Video**: the scenes, with the
+  look as a strip over them and a chip at every screen change; click a
+  chip to pick how the next screen arrives (push, morph, zoom through, cut
+  or fly, each with a moving thumbnail), and it plays in the preview at
+  once. **Layers**: Captions, Media (each picture from when it comes to
+  when it goes) and Actions, each a bar from when it starts to when it
+  lets go. **Audio**: Voice (with the take's waveform), Music (the duck
+  drawn in when there is a voice, beats and bars) and Sound. It edits like
+  a video editor: drag a line's right edge for the pause after it (its
+  pacing, drawn as a hatched tail), double-click a line to change its
+  words in place (`[brackets]` mark where moves land), drag an action bar
+  onto another phrase, in any line, drag its end for how long it holds
+  (a lift's start for how long it waits after its word), drag a picture's
+  clip in time or trim its ends. Right-click a scene
   for its look, camera and transition; a line for a move, a part, its
   look from there, its text style or a render of it; a look band to
   change it; a move to change its kind or its part; empty space to add a
