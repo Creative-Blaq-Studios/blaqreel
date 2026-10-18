@@ -272,3 +272,9 @@ String readableSize(int bytes) {
   }
   return '${(bytes / 1024 / 1024 / 1024).toStringAsFixed(2)} GB';
 }
+
+/// [d] as `9 min 56 s`, or `42 s` under a minute.
+String readableDuration(Duration d) {
+  final s = d.inSeconds;
+  return s < 60 ? '$s s' : '${s ~/ 60} min ${s % 60} s';
+}

@@ -67,6 +67,42 @@ class ReelStage extends StatefulWidget {
   State<ReelStage> createState() => ReelStageState();
 }
 
+/// A part the reel acts on (a tap's, a focus's), looked for in its screen.
+class PartCheck {
+  /// What acts on it: `tap` or `focus`.
+  final String kind;
+
+  /// When, on the reel's clock.
+  final Duration at;
+
+  /// Its scene and layer.
+  final int scene, layer;
+
+  /// The widget the layer's screen is, for a message.
+  final String screen;
+
+  /// For a tap: whether the app is meant to receive it.
+  final bool press;
+
+  /// Whether the part is on the screen's widget tree at all.
+  final bool found;
+
+  /// Whether it sits on the screen, not scrolled out of it.
+  final bool onScreen;
+
+  /// A part checked.
+  const PartCheck({
+    required this.kind,
+    required this.at,
+    required this.scene,
+    required this.layer,
+    required this.screen,
+    required this.press,
+    required this.found,
+    required this.onScreen,
+  });
+}
+
 /// The stage's state: the screens it has built and what it has found in
 /// them.
 class ReelStageState extends State<ReelStage> {
@@ -1052,8 +1088,13 @@ class ReelStageState extends State<ReelStage> {
   }
 
   /// The presses whose moment falls after [from] and at or before [to], on
-  /// the stage, for the renderer to make.
-  List<Press> pressesBetween(Duration from, Duration to) {
+  /// the stage, for the renderer to make. A press whose part is not on its
+  /// screen is made by nobody; [onMiss] hears of it, with its moment.
+  List<Press> pressesBetween(
+    Duration from,
+    Duration to, {
+    void Function(Duration at)? onMiss,
+  }) {
     final out = <Press>[];
     for (final span in widget.reel.timeline) {
       for (var j = 0; j < span.scene.layers.length; j++) {
@@ -1064,7 +1105,10 @@ class ReelStageState extends State<ReelStage> {
           if (tap.spot case final spot?) {
             final root = _keys[(span.index, j)]?.currentContext
                 ?.findRenderObject();
-            if (root is! RenderBox || !root.hasSize) continue;
+            if (root is! RenderBox || !root.hasSize) {
+              onMiss?.call(at);
+              continue;
+            }
             out.add(
               Press(
                 root.localToGlobal(
@@ -1076,9 +1120,148 @@ class ReelStageState extends State<ReelStage> {
           }
           final e = _find((span.index, j), tap.where);
           final box = e?.findRenderObject();
-          if (box is! RenderBox || !box.hasSize) continue;
+          if (box is! RenderBox || !box.hasSize) {
+            onMiss?.call(at);
+            continue;
+          }
           out.add(Press(box.localToGlobal(tap.point.alongSize(box.size))));
         }
+      }
+    }
+    return out;
+  }
+
+  // ── Checking the reel's parts ────────────────────────────────────────
+
+  /// The taps and named focuses whose moment is within [within] of [t], each
+  /// looked for in its screen as the screen is now: whether the part is
+  /// there at all, and whether it sits on the screen rather than scrolled
+  /// out of it. What a render would draw silently wrong (a finger that
+  /// never arrives, a focus that closes in on nothing), this says.
+  List<PartCheck> checkParts(
+    Duration t, {
+    Duration within = const Duration(milliseconds: 40),
+  }) {
+    final out = <PartCheck>[];
+    for (final span in widget.reel.timeline) {
+      if (!span.shows(t)) continue;
+      for (var j = 0; j < span.scene.layers.length; j++) {
+        final layer = span.scene.layers[j];
+        final screen = Offset.zero & layer.size;
+        final name = layer.child.runtimeType.toString();
+        PartCheck look(
+          String kind,
+          Duration at,
+          Pick? where, {
+          bool press = false,
+          bool fixed = false,
+        }) {
+          // A place on the screen, not a part: nothing to find.
+          if (fixed) {
+            return PartCheck(
+              kind: kind,
+              at: at,
+              scene: span.index,
+              layer: j,
+              screen: name,
+              press: press,
+              found: true,
+              onScreen: true,
+            );
+          }
+          final match = where == null ? null : _find((span.index, j), where);
+          final rect = match == null ? null : _rectIn((span.index, j), match);
+          return PartCheck(
+            kind: kind,
+            at: at,
+            scene: span.index,
+            layer: j,
+            screen: name,
+            press: press,
+            found: rect != null,
+            onScreen: rect != null && _mostlyIn(rect, screen),
+          );
+        }
+
+        for (final tap in layer.taps) {
+          final at = span.start + tap.at;
+          if ((at - t).abs() > within) continue;
+          out.add(
+            look(
+              'tap',
+              at,
+              tap.where,
+              press: tap.press,
+              fixed: tap.spot != null,
+            ),
+          );
+        }
+        for (final spot in layer.spotlights) {
+          // A dim over the whole screen, or a box, names no part.
+          if (spot.where == null) continue;
+          final at = span.start + spot.at;
+          if ((at - t).abs() > within) continue;
+          out.add(look('focus', at, spot.where));
+        }
+      }
+    }
+    return out;
+  }
+
+  /// Whether most of [rect] is inside [screen], or its middle is (a part
+  /// taller than the screen still counts as on it).
+  static bool _mostlyIn(Rect rect, Rect screen) {
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    final seen = rect.intersect(screen);
+    if (seen.width <= 0 || seen.height <= 0) return false;
+    return seen.width * seen.height >= rect.width * rect.height * 0.4 ||
+        screen.contains(rect.center);
+  }
+
+  /// A picture, as one number, of what screen [key] is showing: the widgets
+  /// on screen and the text they hold. A page the app has gone to is a
+  /// different number; the same page is the same.
+  int structureOf(LayerKey key) {
+    final root = _keys[key]?.currentContext;
+    if (root is! Element) return 0;
+    final out = StringBuffer();
+    void visit(Element e) {
+      final w = e.widget;
+      out.write(w.runtimeType);
+      if (w is Text) out.write(w.data ?? w.textSpan?.toPlainText() ?? '');
+      e.debugVisitOnstageChildren(visit);
+    }
+
+    root.debugVisitOnstageChildren(visit);
+    return out.toString().hashCode;
+  }
+
+  /// The screens showing at [t] whose app is on its splash: no screen of
+  /// the reel's is a splash itself, but the app inside it has not left the
+  /// one it opens on. Each is the screen's widget, as "Layer 0 (AppFlow)".
+  List<String> splashLayers(Duration t) {
+    final splash = RegExp('splash', caseSensitive: false);
+    final out = <String>[];
+    for (final span in widget.reel.timeline) {
+      if (!span.shows(t)) continue;
+      for (var j = 0; j < span.scene.layers.length; j++) {
+        final layer = span.scene.layers[j];
+        final name = layer.child.runtimeType.toString();
+        if (!layer.isScreen || splash.hasMatch(name)) continue;
+        final root = _keys[(span.index, j)]?.currentContext;
+        if (root is! Element) continue;
+        var found = false;
+        void visit(Element e) {
+          if (found) return;
+          if (splash.hasMatch(e.widget.runtimeType.toString())) {
+            found = true;
+            return;
+          }
+          e.debugVisitOnstageChildren(visit);
+        }
+
+        root.debugVisitOnstageChildren(visit);
+        if (found) out.add('layer $j ($name)');
       }
     }
     return out;

@@ -27,6 +27,11 @@ transitions, what is banned. Read it before writing any move.
   pick". Say which step you are on ("Step N3 of 7: the look").
 - **Look before you show.** Render stills and look at them yourself before
   asking the person to look. Fix what reads badly first.
+- **Iterate fast: check, draft, final once.** `dart run blaq_reel check
+  <reel> -f wide` first (stills at every action, and the faults the engine
+  finds itself, in seconds), then `render <reel> --draft` to see it move,
+  and the final render only once both are clean. Never re-render a whole
+  video to find out whether a tap landed.
 - **Write the reel as a spec,** `app_reels/specs/<name>.json`, the file the
   studio opens, so the person can fine-tune it later by hand
   (`dart run blaq_reel studio`). Write Dart (`app_reels/cuts/`) only for
@@ -300,10 +305,22 @@ Then render stills and **look at them yourself** before showing anyone:
 dart run blaq_reel stills <reel> -f wide --at 2,6,11,17
 ```
 
-Check that each tap, focus and screen change lands on its word (compare
-the times in `app_reels/voice/<reel>/timing.json`), the spoken line reads,
-nothing covers what is being named, and the end card is whole. Fix and
-repeat. A quick moving check: `dart run blaq_reel render <reel> --quick`.
+Better, for a narrated reel, start with `check`, which draws a still at
+every action's word and tells you what is wrong without anyone looking:
+
+```bash
+dart run blaq_reel check <reel> -f wide     # out/check/<reel>-wide/index.html
+```
+
+It exits non-zero and says which line and word when a tap's part is not on
+its screen, a real press changes nothing, a focus is off screen, or the app
+is still on its splash. Fix those, then look at the page: each tap, focus
+and screen change lands on its word (the times are in
+`app_reels/voice/<reel>/timing.json`), the spoken line reads, nothing covers
+what is being named, and the end card is whole. Fix and repeat. For motion,
+render a draft (`dart run blaq_reel render <reel> --draft`: half size, 15 fps,
+hardware encoder, in `out/drafts/`) and only then the final, all formats at
+once (`render <reel> -f all`; `--jobs N` caps how many run together).
 
 ### Step N6: extras, only if wanted
 

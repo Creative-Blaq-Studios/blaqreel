@@ -2051,6 +2051,7 @@ class NarratedReel {
       media: [...media, ...heroes],
       hand: hand,
       captions: captionCues(script, used.timing, offset: intro),
+      narration: p,
       soundtrack: Soundtrack(
         music: sound == 'all' ? placed : null,
         voice: [

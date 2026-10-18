@@ -569,6 +569,47 @@ Every render writes, beside each MP4:
 a fast look at preview quality; `--half` is quicker and soft.
 `--no-chapters`, `--no-thumbnail` and `--loop off` turn the extras off.
 
+### Iterate fast
+
+A final takes minutes a format, and most faults (a tap that missed its
+button, a focus on a part that is not on the screen) show in one frame. So:
+**check, then draft, then the final once.**
+
+```bash
+dart run blaq_reel check <reel> -f wide        # stills at every action, in seconds
+dart run blaq_reel render <reel> --draft       # the whole video, small and quick
+dart run blaq_reel render <reel> -f all        # the final, once, formats at once
+```
+
+- **`check <reel>`** draws one still at every action's word time (a
+  narrated reel's `tap`, `focus`, `lift`, `hear`, `go`…; a reel without a
+  script, its taps and named focuses), and the first and last frames, in
+  one test process, moving forward through the reel once. They land in
+  `out/check/<reel>-<format>/NN-<action>-<t>s.png` with an `index.html`
+  beside them that lists each still with its line, word and action. It
+  also reports what the engine can see for itself, and exits non-zero on
+  any of it:
+  - a tap or press whose part was not found on its screen (or sits off it);
+  - a real press (`"press": true`) after which the screen looks the same;
+  - a focus on a part that is not on its screen, or is scrolled off it;
+  - the app still on its splash after the reel's first scene.
+
+  The app is moved on in strides rather than every frame, so a long
+  animation can be caught earlier or later than the render shows it. A
+  press that finds nothing is also reported by `render`, as it happens.
+- **`render --draft`** is half size, 15 fps and no motion blur, encoded
+  with the Mac's hardware encoder when FFmpeg has it (`h264_videotoolbox`;
+  else libx264 `ultrafast`), into `out/drafts/`, with the soundtrack. It
+  writes no chapters, poster or loops. Finals are unchanged: libx264, the
+  same settings and the same bytes as before.
+- **`render -f vertical,wide` (or `all`)** runs one process per format at
+  once, up to `--jobs N` (default from the core count: 1 under four cores,
+  2 up to eleven, then 3; more formats than jobs share a process). Each has
+  its own `last-<format>.log` and its lines are tagged `[wide]`. A process
+  starts once the one before it is past the app's build and drawing, since
+  two builds of one app write over each other's native assets. With
+  `--jobs 1` it is one process, as before.
+
 
 ### Languages and hooks
 
@@ -995,8 +1036,9 @@ spec's name (or a Dart reel's); a variant is named with dots (`say-it.fr`,
 | `init` | Write `app_reels/`. `--force` overwrites; `--no-ai` skips the inventory. |
 | `doctor` | Check FFmpeg, Flutter and `app_reels/`, and the optional tools: narration (whisper.cpp, its models, Python, Kokoro, whether each API key is set), loops, Chrome, Maestro and the simulators. |
 | `list` | The reels, their scenes and lengths. |
-| `render <reel>` | Render to MP4 and print where each video and what sits beside it went. `-f vertical,wide` or `-f all`, `--fps`, `--no-audio`, `--open`, `--reveal` (show it in Finder), `--quick`, `--half`, `--4k`, `--loudness <LUFS\|social>`, `--[no-]chapters`, `--[no-]thumbnail`, `--loop <FROM-TO\|off>`, `--loop-width` (800), `--loop-fps` (20), `--lang <fr\|fr,pt\|all>`, `--hooks`. |
+| `render <reel>` | Render to MP4 and print where each video and what sits beside it went. `-f vertical,wide` or `-f all`, `--fps`, `--no-audio`, `--open`, `--reveal` (show it in Finder), `--quick`, `--half`, `--draft`, `--jobs N`, `--4k`, `--loudness <LUFS\|social>`, `--[no-]chapters`, `--[no-]thumbnail`, `--loop <FROM-TO\|off>`, `--loop-width` (800), `--loop-fps` (20), `--lang <fr\|fr,pt\|all>`, `--hooks`. |
 | `stills <reel> --at 1,3.5` | PNG stills at those seconds. `-f`, `--fps`, `--open`, `--lang`, `--hooks`. |
+| `check <reel>` | Stills at every action's word, the first and last frames, and what the engine finds wrong in them (a tap that misses, a press that changes nothing, a focus off screen, the app on its splash), in `out/check/<reel>-<format>/` with an `index.html`. Exits 1 on a problem. `-f`, `--fps`, `--open`. See *Iterate fast*. |
 | `studio [<reel>]` | The studio, above. `-f`, `--port`, `--[no-]watch`, `--[no-]open`. |
 | `draft <reel> "<brief>"` | Draft a narrated reel with Claude Code. `--brief`, `--arc walkthrough\|explainer`, `--length` (30), `--pace` (150), `--tone`, `--format`, `--from <reel>` (revise), `--force`, `--hooks <N>`. |
 | `script <reel>` | Write the voice script, the TTS text and an estimated timing. `--pace`, `--tags` (ElevenLabs v3 pauses), `--lang`. |
@@ -1127,6 +1169,8 @@ packages are up to date.
 | --- | --- |
 | one beat, from the builder | 5 s |
 | the intro or the outro | 3–6 s |
+| `check`, a narrated reel | the app's build, then seconds to a minute |
+| a draft (`--draft`) | a fraction of the final: half the pixels, half the frames, hardware encode |
 | a 30-second narrated reel, `--quick`, wide | about a minute |
 | a full 1080p final | longer: motion blur draws extra frames |
 | a 4K final | about four times the 1080p one |

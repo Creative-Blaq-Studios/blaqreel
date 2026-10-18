@@ -14,6 +14,7 @@ import 'packs/brand.dart';
 import 'reel.dart';
 import 'render.dart';
 import 'camera.dart';
+import 'check_run.dart';
 import 'clips/clip.dart' show ClipError;
 import 'hero/clip.dart' show HeroClipError;
 import 'deliver.dart';
@@ -29,6 +30,9 @@ import 'spec.dart';
 import 'stage.dart';
 import 'time.dart';
 
+/// The frame rate of a draft unless a render says otherwise.
+const draftFps = 15;
+
 /// Builds a reel for a format: the same scenes laid out for each frame.
 typedef ReelBuilder = Reel Function(Format format);
 
@@ -43,11 +47,13 @@ typedef ReelBuilder = Reel Function(Format format);
 /// ```
 ///
 /// The `blaq_reel` CLI picks what runs with dart-defines:
-/// `BLAQ_REEL_TASK` (`video`, `stills`, `preview`, `describe`),
+/// `BLAQ_REEL_TASK` (`video`, `stills`, `check`, `preview`, `describe`),
 /// `BLAQ_REEL_NAME`, `BLAQ_REEL_FORMATS` (comma-separated, or `all`),
 /// `BLAQ_REEL_AT` (seconds, comma-separated), `BLAQ_REEL_FPS`,
 /// `BLAQ_REEL_AUDIO` (`off` for none), `BLAQ_REEL_4K` (`true` for 2160p
 /// finals), `BLAQ_REEL_HALF` (`true` for half-size quick renders),
+/// `BLAQ_REEL_DRAFT` (`true` for a draft: half size, 15 fps unless
+/// `BLAQ_REEL_FPS` says, the quickest encoder, into `<out>/drafts/`),
 /// `BLAQ_REEL_LOUDNESS` (LUFS, or `social`). A video also makes what sits
 /// beside it: `BLAQ_REEL_CHAPTERS` and `BLAQ_REEL_THUMBNAIL` (`off` for
 /// none), `BLAQ_REEL_LOOP` (`4.5-9.2`, or `off`; the spec's `loop` when
@@ -99,6 +105,9 @@ void blaqReelMain({
   const half = bool.fromEnvironment('BLAQ_REEL_HALF');
   // Finals at twice the size each way: 3840×2160 for wide.
   const fourK = bool.fromEnvironment('BLAQ_REEL_4K');
+  // A draft to look at while the reel is being made: small, slow-moving and
+  // quickly encoded. Never a final.
+  const draft = bool.fromEnvironment('BLAQ_REEL_DRAFT');
   // The master level of this render, over the reel's and reel.yaml's.
   const loudnessDefine = String.fromEnvironment('BLAQ_REEL_LOUDNESS');
   final loudness = loudnessDefine.isEmpty
@@ -174,7 +183,7 @@ void blaqReelMain({
     tester,
     reel,
     host: hostOf(reel.name),
-    fps: fps == 0 ? null : fps,
+    fps: fps != 0 ? fps : (draft ? draftFps : null),
     ffmpeg: config.ffmpeg,
     sfxDir: config.sound,
     loudness: loudness,
@@ -188,15 +197,21 @@ void blaqReelMain({
         testWidgets('$label video', (tester) async {
           final r = renderer(tester, reels[n]!(f));
           await r.mount();
-          final video = quick || half
+          final video = draft
+              ? '${config.out}/drafts/${ReelVariant.parse(n).stem(format: f == config.format ? null : f.name)}.mp4'
+              : quick || half
               ? file(n, f, 'mp4')
               : file(n, f, 'mp4', suffix: fourK ? '-4k' : '');
-          if (quick || half) {
+          if (draft) {
+            await r.draft(video, audio: audio != 'off');
+          } else if (quick || half) {
             await r.preview(video, half: half, captions: true);
           } else {
             await r.video(video, audio: audio != 'off', fourK: fourK);
           }
           await r.close();
+          // A draft is only to look at: no chapters, poster or loops.
+          if (draft) return;
           await deliverBeside(
             tester,
             video,
@@ -219,6 +234,24 @@ void blaqReelMain({
             ).stem(format: f == config.format ? null : f.name);
             await r.still(s.s, '${config.out}/stills/$stem-${s}s.png');
           }
+          await r.close();
+        }, timeout: long);
+      }
+      if (task == 'check') {
+        testWidgets('$label check', (tester) async {
+          final r = renderer(tester, reels[n]!(f));
+          await r.mount();
+          final watch = Stopwatch()..start();
+          final stem = ReelVariant.parse(n).stem(format: f.name);
+          final dir = '${config.out}/check/$stem';
+          final report = await runCheck(tester, r, dir: dir, format: f.name);
+          _writeJson('$dir/report.json', report.toJson());
+          final problems = report.problems.length;
+          debugPrintSynchronously(
+            'blaq_reel: check $stem → $dir  ${report.stills.length} stills in '
+            '${watch.elapsed.inSeconds} s, '
+            '${problems == 0 ? 'no problems' : '$problems problems'}',
+          );
           await r.close();
         }, timeout: long);
       }

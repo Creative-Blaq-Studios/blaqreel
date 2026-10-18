@@ -4,6 +4,25 @@
 
 ### Added
 
+- **`check <reel>`, stills before a render.** One still at every action's
+  word time (a narrated reel's own; a reel without a script, its taps and
+  named focuses) plus the first and last frames, drawn in one test process
+  into `out/check/<reel>-<format>/NN-<action>-<t>s.png` with an `index.html`
+  of each still's line, word and action. It reports what the engine can see
+  itself and exits 1: a tap or press whose part is not on screen (or is
+  off it), a real press that changed nothing, a focus on a part that is not
+  there or is scrolled off, the app on its splash after the first scene.
+  A press that finds nothing is now also reported by `render`, as it
+  happens, where it used to be skipped silently.
+- **`render --draft`.** Half size, 15 fps, no motion blur, the Mac's
+  hardware encoder when FFmpeg has it (else libx264 `ultrafast`), into
+  `out/drafts/`. Finals are unchanged.
+- **Formats render at once.** `render -f vertical,wide` (or `all`) runs one
+  process per format, up to `--jobs N` (from the core count, at most 3),
+  each with its own log (`last-<format>.log`) and its lines tagged, each
+  started once the one before is drawing (two builds of one app clash). The
+  built-in sounds are written whole before they are put in place, so two
+  processes never read a half-made one.
 - **A lens keeps the focused part sharp.** While a part is in focus, only
   what is behind it goes through the lens: the part is drawn live (a copy
   of the real widget, clipped to it) and every layer above it, the hand

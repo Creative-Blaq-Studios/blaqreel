@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'audio.dart';
+import 'encoder.dart';
 import 'fonts.dart';
 import 'ground.dart';
 import 'narration/model.dart';
@@ -83,6 +84,13 @@ class ReelRenderer {
   ReelStageState get _stage =>
       tester.state<ReelStageState>(find.byType(ReelStage));
 
+  /// The stage, for checks that look at what is on it.
+  ReelStageState get stage => _stage;
+
+  /// When each real press ([Tap.press]) found nothing to press, on the
+  /// reel's clock, so far: a tap that did not land.
+  final missedPresses = <Duration>[];
+
   /// Takes the stage down and lets the app's pending timers run out — the
   /// work a pressed button is waiting on, say — so the test ends clean.
   Future<void> close() async {
@@ -140,7 +148,19 @@ class ReelRenderer {
   /// Moves the stage to [t] and draws it. Any real press due since the last
   /// frame is made first.
   Future<void> seek(Duration t, {Duration? step}) async {
-    for (final press in _stage.pressesBetween(_last, t)) {
+    final presses = _stage.pressesBetween(
+      _last,
+      t,
+      onMiss: (at) {
+        missedPresses.add(at);
+        debugPrint(
+          'blaq_reel: ${reel.name}: the press at '
+          '${secondsOf(reel.played(at)).toStringAsFixed(1)} s found nothing '
+          'to press',
+        );
+      },
+    );
+    for (final press in presses) {
       await tester.tapAt(press.at);
     }
     // What the app has heard by now goes into its own seams, before the
@@ -186,6 +206,12 @@ class ReelRenderer {
   Future<void> still(Duration t, String path) async {
     _stage.renderScale = 1;
     await seek(reel.atVideo(t));
+    await save(path);
+  }
+
+  /// Saves the frame as it was last drawn, at the format's size, as a PNG at
+  /// [path].
+  Future<void> save(String path) async {
     final image = await capture();
     await tester.runAsync(() async {
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -263,6 +289,58 @@ class ReelRenderer {
     );
   }
 
+  /// A draft: half size, no motion blur, and the quickest encode the machine
+  /// has (the Mac's video hardware when FFmpeg can use it, else libx264 at
+  /// `ultrafast`), with the soundtrack unless [audio] is off. For finding
+  /// faults before the final render, not for keeping; set the frame rate
+  /// with [fps] (the draft command makes it 15).
+  Future<void> draft(String path, {bool audio = true}) async {
+    final size = videoSize(reel.format.pixels, 0.5);
+    final encoder = await tester.runAsync(
+      () =>
+          _draftEncoder(width: size.width.round(), height: size.height.round()),
+    );
+    debugPrint('blaq_reel: ${reel.name} draft with ${encoder!.codec}');
+    return _encode(
+      path,
+      scale: 0.5,
+      crf: 28,
+      preset: 'ultrafast',
+      audio: audio,
+      encoder: encoder,
+      blurred: false,
+    );
+  }
+
+  /// [draftEncoder] for what this machine's FFmpeg has, and can run.
+  Future<VideoEncoder> _draftEncoder({
+    required int width,
+    required int height,
+  }) async {
+    final list = await Process.run(ffmpeg, ['-hide_banner', '-encoders']);
+    final encoders = '${list.stdout}';
+    var works = hasVideoEncoder(encoders, 'h264_videotoolbox');
+    if (works) {
+      // Listed is not usable: a machine without the hardware lists it too.
+      final trial = await Process.run(ffmpeg, [
+        '-loglevel', 'error', //
+        '-f', 'lavfi',
+        '-i', 'color=c=black:s=${width}x$height:d=0.2:r=$fps',
+        '-pix_fmt', 'yuv420p',
+        '-c:v', 'h264_videotoolbox',
+        '-f', 'null', '-',
+      ]);
+      works = trial.exitCode == 0;
+    }
+    return draftEncoder(
+      encoders,
+      width: width,
+      height: height,
+      fps: fps,
+      hardwareWorks: works,
+    );
+  }
+
   Future<void> _encode(
     String path, {
     required double scale,
@@ -272,8 +350,10 @@ class ReelRenderer {
     bool captions = false,
     Duration from = Duration.zero,
     Duration? to,
+    VideoEncoder? encoder,
+    bool blurred = true,
   }) async {
-    final blur = reel.motionBlur < 1 ? 1 : reel.motionBlur;
+    final blur = !blurred || reel.motionBlur < 1 ? 1 : reel.motionBlur;
     _stage.renderScale = scale;
     final size = videoSize(reel.format.pixels, scale);
     final w = size.width.round(), h = size.height.round();
@@ -296,6 +376,15 @@ class ReelRenderer {
       if (!GroundShaders.ready)
         'noise=alls=${(2 + (reel.backdrop.motion?.grain ?? 0) * 10).round()}:allf=t',
     ].join(',');
+    // A final is always libx264; only a draft brings its own encoder.
+    final codec =
+        encoder?.args ??
+        [
+          '-c:v', 'libx264', //
+          '-preset', preset,
+          '-crf', '$crf',
+          '-profile:v', 'high',
+        ];
     final process = (await tester.runAsync(() async {
       final p = await Process.start(ffmpeg, [
         '-y',
@@ -307,10 +396,7 @@ class ReelRenderer {
         '-i', 'pipe:0',
         '-vf', filters,
         '-r', '$fps',
-        '-c:v', 'libx264',
-        '-preset', preset,
-        '-crf', '$crf',
-        '-profile:v', 'high',
+        ...codec,
         '-colorspace', 'bt709',
         '-color_primaries', 'bt709',
         '-color_trc', 'bt709',

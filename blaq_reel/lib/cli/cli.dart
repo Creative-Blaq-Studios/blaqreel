@@ -6,6 +6,7 @@ import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 import 'package:yaml/yaml.dart';
 
+import '../src/check.dart';
 import '../src/looks/catalogue.dart';
 import '../src/loudness.dart';
 import '../src/narration/deliver.dart';
@@ -26,6 +27,7 @@ import 'narration_check.dart';
 import 'narration_draft.dart';
 import 'narration_inventory.dart';
 import 'pages.dart';
+import 'parallel.dart';
 import 'project.dart';
 import 'studio.dart';
 import 'variants_cli.dart';
@@ -45,6 +47,7 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(_List())
         ..addCommand(_Render())
         ..addCommand(_Stills())
+        ..addCommand(_Check())
         ..addCommand(_Studio())
         ..addCommand(_Sfx())
         ..addCommand(_Voice())
@@ -389,6 +392,23 @@ class _Render extends _ReelCommand {
             'soft. Implies --quick.',
       )
       ..addFlag(
+        'draft',
+        negatable: false,
+        help:
+            'A draft to find faults with: half size, 15 frames a second, no '
+            'motion blur, the Mac\'s hardware encoder when FFmpeg has it '
+            '(else libx264 ultrafast), into <out>/drafts/. Never a final: run '
+            '`check` first, then this, then the real render once.',
+      )
+      ..addOption(
+        'jobs',
+        abbr: 'j',
+        valueHelp: 'N',
+        help:
+            'Several formats: how many renders run at once, one process '
+            'each. Default: from the core count, at most 3.',
+      )
+      ..addFlag(
         'reveal',
         negatable: false,
         help: 'Show the video in Finder (or Explorer) when it is done.',
@@ -457,12 +477,30 @@ class _Render extends _ReelCommand {
     final reel = reelName();
     final r = argResults!;
     final fourK = r['4k'] as bool, half = r['half'] as bool;
+    final draft = r['draft'] as bool;
     if (fourK && (half || r['quick'] as bool)) {
       throw UsageException(
         'A quick render is not a 4K one: use --4k alone, or --quick/--half.',
         usage,
       );
     }
+    if (draft && (fourK || half || r['quick'] as bool)) {
+      throw UsageException(
+        '--draft is its own quick look: use it without --4k, --quick or '
+        '--half.',
+        usage,
+      );
+    }
+    final List<String> formats;
+    try {
+      formats = splitFormats(_formats(r));
+    } on FormatException catch (e) {
+      throw UsageException(e.message, usage);
+    }
+    final jobs = r['jobs'] == null
+        ? defaultJobs(Platform.numberOfProcessors)
+        : int.tryParse(r['jobs'] as String) ??
+              (throw UsageException('--jobs takes a whole number.', usage));
     double? loudness;
     if (r['loudness'] != null) {
       try {
@@ -502,24 +540,68 @@ class _Render extends _ReelCommand {
         await voiceHooks(project, base, log: (m) => stdout.writeln('  $m'));
       }
     }
-    stdout.writeln('Rendering ${names.join(', ')}${fourK ? ' in 4K' : ''}…');
+    stdout.writeln(
+      'Rendering ${names.join(', ')}${fourK ? ' in 4K' : ''}'
+      '${draft ? ' as a draft' : ''}…',
+    );
     final started = DateTime.now();
-    final code = await project.renderTest({
+    Map<String, String> defines(String formats) => {
       'BLAQ_REEL_TASK': 'video',
       'BLAQ_REEL_NAME': names.join(','),
-      if (_formats(r).isNotEmpty) 'BLAQ_REEL_FORMATS': _formats(r),
+      if (formats.isNotEmpty) 'BLAQ_REEL_FORMATS': formats,
       if (r['fps'] != null) 'BLAQ_REEL_FPS': r['fps'] as String,
       if (!(r['audio'] as bool)) 'BLAQ_REEL_AUDIO': 'off',
       if (fourK) 'BLAQ_REEL_4K': 'true',
       if (half) 'BLAQ_REEL_HALF': 'true',
+      if (draft) 'BLAQ_REEL_DRAFT': 'true',
       if (r['quick'] as bool) 'BLAQ_REEL_QUICK': 'true',
       if (loudness != null) 'BLAQ_REEL_LOUDNESS': '$loudness',
       ...deliver.toDefines(),
-    });
+    };
+    // Several formats and room to run them at once: a process each (or a
+    // share of them), each with its own log and its lines tagged. They
+    // write different files, so they do not meet; the sounds they share are
+    // written whole, then put in place, by whichever needs them first.
+    final groups = formats.length > 1 && jobs > 1
+        ? partitionFormats(formats, jobs)
+        : [formats];
+    var code = 0;
+    if (groups.length == 1) {
+      code = await project.renderTest(defines(groups.first.join(',')));
+    } else {
+      stdout.writeln(
+        '  ${groups.length} processes at once: '
+        '${groups.map((g) => g.join('+')).join(', ')}',
+      );
+      await project.resolvePackages();
+      // Each is started once the one before it is past its build and
+      // drawing: two builds of the app at once write over each other.
+      final runs = <Future<int>>[];
+      for (final g in groups) {
+        final running = Completer<void>();
+        runs.add(
+          project.renderTest(
+            defines(g.join(',')),
+            tag: g.join('+'),
+            running: running,
+          ),
+        );
+        await running.future;
+      }
+      code = (await Future.wait(
+        runs,
+      )).firstWhere((c) => c != 0, orElse: () => 0);
+    }
     if (code != 0) return code;
+    final took = DateTime.now().difference(started);
+    stdout.writeln('  done in ${readableDuration(took)}');
     // Where each video landed: its path, and a link most terminals open.
+    final madeIn = Directory(draft ? '${project.out}/drafts' : project.out);
     final made = [
-      for (final f in Directory(project.out).listSync().whereType<File>())
+      for (final f
+          in madeIn.existsSync()
+              ? madeIn.listSync().whereType<File>()
+              : const <File>[])
         if (names.any((n) => isRenderOf(f.uri.pathSegments.last, n)) &&
             !f.lastModifiedSync().isBefore(started))
           f,
@@ -597,6 +679,61 @@ class _Stills extends _ReelCommand {
       if (r['open'] as bool) await _open('${project.out}/stills');
     }
     return code;
+  }
+}
+
+class _Check extends _ReelCommand {
+  @override
+  String get name => 'check';
+
+  @override
+  String get description =>
+      'Stills of a reel at every action, and what the engine finds wrong in '
+      'them (a tap that misses, a focus off screen, the app on its splash), '
+      'in seconds: run it before any render.';
+
+  @override
+  String get invocation => 'blaq_reel check <reel> [--format wide]';
+
+  @override
+  Future<int> run() async {
+    final project = Project.find();
+    final reel = reelName();
+    final r = argResults!;
+    stdout.writeln('Checking $reel…');
+    final started = DateTime.now().subtract(const Duration(seconds: 1));
+    final code = await project.renderTest({
+      'BLAQ_REEL_TASK': 'check',
+      'BLAQ_REEL_NAME': reel,
+      if (_formats(r).isNotEmpty) 'BLAQ_REEL_FORMATS': _formats(r),
+      if (r['fps'] != null) 'BLAQ_REEL_FPS': r['fps'] as String,
+    });
+    if (code != 0) return code;
+    final dirs = Directory('${project.out}/check');
+    var problems = 0;
+    String? first;
+    for (final d
+        in dirs.existsSync()
+            ? dirs.listSync().whereType<Directory>().toList()
+            : const <Directory>[]) {
+      final file = File('${d.path}/report.json');
+      if (!file.existsSync() || file.lastModifiedSync().isBefore(started)) {
+        continue;
+      }
+      final report = CheckReport.parse(file.readAsStringSync());
+      if (report.reel != reel) continue;
+      final page = File('${d.path}/index.html')
+        ..writeAsStringSync(checkIndexHtml(report));
+      first ??= page.path;
+      problems += report.problems.length;
+      checkSummary(report, page: fileLink(page.path)).forEach(stdout.writeln);
+    }
+    if (first == null) {
+      stderr.writeln('The check wrote no report: see ${project.out}/last.log');
+      return 1;
+    }
+    if (r['open'] as bool) await _open(first);
+    return problems == 0 ? 0 : 1;
   }
 }
 

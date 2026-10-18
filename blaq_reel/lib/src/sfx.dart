@@ -37,6 +37,9 @@ abstract final class Sfx {
     final file = File('$dir/$sound.wav');
     if (!file.existsSync()) {
       file.parent.createSync(recursive: true);
+      // Made whole in a file of its own, then put in place: two renders at
+      // once (one per format) never read the other's half-written sound.
+      final part = '${file.path}.$pid.part.wav';
       _run(ffmpeg, [
         '-y',
         '-loglevel',
@@ -47,8 +50,9 @@ abstract final class Sfx {
         source,
         '-ac',
         '2',
-        file.path,
+        part,
       ]);
+      File(part).renameSync(file.path);
     }
     return file.path;
   }
@@ -77,6 +81,8 @@ abstract final class Sfx {
     }
     final expr = '0.045*(${terms.join('+')})*(1+0.08*sin(2*PI*0.25*t))';
     File(path).parent.createSync(recursive: true);
+    // Written whole beside it, then put in place (see `resolve`).
+    final part = '$path.$pid.part.m4a';
     _run(ffmpeg, [
       '-y',
       '-loglevel',
@@ -94,8 +100,9 @@ abstract final class Sfx {
       'aac',
       '-b:a',
       '192k',
-      path,
+      part,
     ]);
+    File(part).renameSync(path);
   }
 
   static void _run(String ffmpeg, List<String> args) {

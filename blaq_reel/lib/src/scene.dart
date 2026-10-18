@@ -392,6 +392,11 @@ class Reel {
   /// `.srt` and `.vtt`. Empty for a reel with nothing said.
   final List<CaptionCue> captions;
 
+  /// For a narrated reel, its plan (see `narrationPlan`): the lines, and the
+  /// moment of every action on them. Null for any other reel. The `check`
+  /// command reads the actions' times and words from it.
+  final Map<String, Object?>? narration;
+
   /// A reel.
   Reel({
     required this.name,
@@ -407,6 +412,7 @@ class Reel {
     this.media = const [],
     this.hand,
     this.captions = const [],
+    this.narration,
   }) : assert(pace > 0);
 
   /// This reel with some of its settings changed.
@@ -433,6 +439,7 @@ class Reel {
     media: media ?? this.media,
     hand: hand ?? this.hand,
     captions: captions ?? this.captions,
+    narration: narration,
   );
 
   /// This reel at [pace], [steady] scenes keeping their own speed.

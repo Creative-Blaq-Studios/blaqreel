@@ -149,14 +149,38 @@ class Project {
   String _abs(String path) =>
       path.startsWith('/') ? path : '${root.path}/$path';
 
+  /// Resolves the packages if they have not been since a pubspec changed.
+  /// Run it once before starting several tests at once, which would
+  /// otherwise each resolve them over the others.
+  Future<void> resolvePackages() async {
+    if (_resolved) return;
+    final flutter = Platform.environment['FLUTTER'] ?? 'flutter';
+    final r = await Process.run(flutter, [
+      'pub',
+      'get',
+    ], workingDirectory: root.path);
+    if (r.exitCode != 0) throw CliError('flutter pub get failed:\n${r.stderr}');
+  }
+
   /// Runs `flutter test app_reels/render_test.dart` with [defines], echoing
   /// BlaqReel's progress lines and any error, and keeping the whole log in
   /// `<out>/last.log`. Returns the exit code.
+  ///
+  /// With a [tag] (several of these running at once), every line echoed
+  /// carries it (`[wide]`) and the log is `<out>/last-<tag>.log`, so
+  /// the runs neither interleave nor overwrite each other. [running]
+  /// completes once the test is past its build and has begun (or when it
+  /// ends): two builds of one app at once write over each other's native
+  /// assets, so the next one waits for it.
   Future<int> renderTest(
     Map<String, String> defines, {
     void Function(String line)? onLine,
     bool quiet = false,
+    String? tag,
+    Completer<void>? running,
   }) async {
+    final mark = tag == null ? '' : '[$tag] ';
+    final logName = tag == null ? 'last' : 'last-${tag.replaceAll('+', '-')}';
     final flutter = Platform.environment['FLUTTER'] ?? 'flutter';
     final args = [
       'test',
@@ -172,7 +196,7 @@ class Project {
         '--dart-define=$key=$value',
     ];
     Directory(out).createSync(recursive: true);
-    final log = File('$out/last.log').openWrite();
+    final log = File('$out/$logName.log').openWrite();
     final process = await Process.start(
       flutter,
       args,
@@ -182,16 +206,21 @@ class Project {
     void handle(String line) {
       log.writeln(line);
       onLine?.call(line);
+      if (line.contains('blaq_reel:') && !(running?.isCompleted ?? true)) {
+        running!.complete();
+      }
       if (quiet) return;
       if (line.contains('blaq_reel:')) {
-        stdout.writeln('  ${line.substring(line.indexOf('blaq_reel:') + 11)}');
+        stdout.writeln(
+          '  $mark${line.substring(line.indexOf('blaq_reel:') + 11)}',
+        );
       } else if (line.contains('EXCEPTION CAUGHT') ||
           line.contains('[E]') ||
           line.contains('Error:')) {
         failing = true;
-        stderr.writeln(line);
+        stderr.writeln('$mark$line');
       } else if (failing && line.trim().isNotEmpty && !line.startsWith('  ')) {
-        stderr.writeln(line);
+        stderr.writeln('$mark$line');
       }
     }
 
@@ -208,8 +237,9 @@ class Project {
     final code = await process.exitCode;
     await Future.wait(done);
     await log.close();
+    if (!(running?.isCompleted ?? true)) running!.complete();
     if (code != 0 && !quiet) {
-      stderr.writeln('Render failed. Full log: $out/last.log');
+      stderr.writeln('${mark}Render failed. Full log: $out/$logName.log');
     }
     return code;
   }

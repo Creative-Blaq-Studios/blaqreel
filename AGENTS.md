@@ -215,7 +215,7 @@ changelog.
 - **The editor in the studio mirrors the renderer** (camera, timing, word
   layout, pace): change one, change the other, and check them side by side
   with a still and a screenshot.
-- **Look at stills before calling a reel done.**
+- **Look at stills before calling a reel done.** `dart run blaq_reel check <reel>` draws one at every action and flags taps that miss; then `render --draft`; then the final once.
 
 ## Conventions
 

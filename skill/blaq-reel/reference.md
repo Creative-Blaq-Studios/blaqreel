@@ -490,7 +490,10 @@ ask.)
 | `looks <reel> --narrated --at 4,9 [--looks clean,violet]` | a narrated reel's moments in each look |
 | `storyboard <reel>` | a frame per scene, with notes |
 | `stills <reel> --at 1,3.5 [-f wide] [--lang fr] [--hooks]` | PNGs in `out/stills/` |
+| `check <reel> [-f wide] [--open]` | stills at every action's word time, plus the first and last frames, in `out/check/<reel>-<format>/` with an `index.html`; reports taps that miss, presses that change nothing, focuses off screen, the app on its splash; exits 1 on any |
 | `render <reel> [-f vertical,wide \| all] [--fps 60] [--no-audio] [--open] [--reveal]` | MP4s; prints each path and link, and what it wrote beside them |
+| `render … --draft` | half size, 15 fps, hardware encoder, into `out/drafts/`: for finding faults, never a final |
+| `render … [-f vertical,wide] [--jobs N]` | one process per format at once, `N` at a time (default from the core count, at most 3) |
 | `render … [--quick \| --half \| --4k] [--loudness -16\|social]` | a quick look, a quicker soft one, or 2160p; the master level |
 | `render … [--no-chapters] [--no-thumbnail] [--loop 4.2-10.6\|off] [--loop-width 800] [--loop-fps 20]` | chapters, the poster image, a silent loop |
 | `render … [--lang fr,pt\|all] [--hooks]` | languages; one video per hook |
