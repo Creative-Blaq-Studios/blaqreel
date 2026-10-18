@@ -311,20 +311,14 @@ mark { background: rgba(255,107,0,.18); color: var(--text); border-bottom: 1px s
 .insp-h small { color: var(--text3); font: 400 11px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .insp-body { flex: 1; overflow: auto; padding: 6px 16px 16px; }
 .field { padding: 12px 0; border-bottom: 1px solid var(--line); display: grid; gap: 8px; min-width: 0; }
-.crow { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; grid-template-areas: "p n x" "p d d"; column-gap: 10px; row-gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.cpick { grid-area: p; align-self: start; width: 30px; height: 30px; border-radius: 8px; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); position: relative; cursor: pointer; }
+.crow2 { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cpick { width: 30px; height: 30px; border-radius: 8px; flex: none; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); position: relative; cursor: pointer; }
 .cpick.unset { background: repeating-conic-gradient(#3a3a42 0% 25%, #26262b 0% 50%) 50% / 10px 10px; }
 .cpick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.crow.off .cpick { opacity: .35; }
-.cname { grid-area: n; min-width: 0; }
-.cname b { display: block; font-size: 12.5px; font-weight: 600; }
-.cname small { display: block; font: 10.5px var(--mono); color: var(--text3); }
-.cclear { grid-area: x; width: 22px; height: 22px; border-radius: 6px; color: var(--text3); }
-.cclear:hover { color: var(--text); background: var(--panel3); }
-.cdots { grid-area: d; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
-.cdot { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); }
-.cdot:hover { transform: scale(1.15); }
-.chip-t { font-size: 11px; padding: 3px 8px; border-radius: 7px; background: var(--panel2); color: var(--text2); border: 1px solid transparent; margin-left: 4px; }
+.cdot { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); flex: none; }
+.cdot:hover { transform: scale(1.12); }
+.cdot.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--accent); }
+.chip-t { font-size: 11px; padding: 4px 9px; border-radius: 7px; background: var(--panel2); color: var(--text2); border: 1px solid transparent; }
 .chip-t.on { border-color: var(--accent); color: var(--text); }
 .field:last-child { border-bottom: 0; }
 .field > label, .field > .lab { font: 600 12px var(--ui); color: var(--text2); display: flex; justify-content: space-between; gap: 8px; }
@@ -2019,8 +2013,8 @@ function drawInspector() {
 }
 function reelInspector(b) {
   reelInspectorBase(b);
-  b.insertAdjacentHTML('beforeend', colorsFields() + groundFields());
-  wireColors(b);
+  b.insertAdjacentHTML('beforeend', backgroundField() + groundFields());
+  wireColours(b);
   wireGround();
 }
 function reelInspectorBase(b) {
@@ -2244,8 +2238,8 @@ function lookInspector(b, i) {
     <div class="field"><div class="lab">Set on <span>${tg.end ? 'end.look' : tg.line != null ? `lines[${tg.line}].look` : 'look'}</span></div><span class="note">This band comes from ${tg.end ? "the end card's look" : tg.line != null ? `line ${tg.line + 1}'s look` : "the reel's look"}. Pick any look in the library to change it.</span><button class="btn2" id="openLooksB">${small(ICON.looks)}Open looks</button></div>
     <div class="field"><div class="lab">Borrow a move <span>whole reel</span></div>${sel1('bCam', CAMERAS.map(([k, n]) => [k, 'Camera: ' + n]), bo.camera || '', 'Camera')}${sel1('bRev', REVEALS.map(([k, n]) => [k, 'Words: ' + n]), bo.reveal || '', 'Reveal')}${sel1('bTy', TYPES.map(([k, n]) => [k, 'Type: ' + n]), bo.type || '', 'Type')}${sel1('bTr', TRANSITIONS.map(([k, n]) => [k, 'Transition: ' + n]), bo.transition || '', 'Transition')}</div>
     <div class="field"><div class="two"><button class="btn2" id="splitB">New look at the playhead</button><button class="btn2" id="wholeB">Whole reel</button></div>${tg.line != null ? '<button class="btn2 danger" id="rmLookB">Remove this change of look</button>' : ''}</div>`;
-  b.insertAdjacentHTML('beforeend', colorsFields());
-  wireColors(b);
+  b.insertAdjacentHTML('beforeend', backgroundField());
+  wireColours(b);
   on('openLooksB', 'click', () => setTab('looks'));
   on('bCam', 'change', (e) => setBorrow('camera', e.target.value));
   on('bRev', 'change', (e) => setBorrow('reveal', e.target.value));
@@ -3757,7 +3751,9 @@ function spokenFields() {
   const o = markGet('words'), p = (o.places || {})[S.format] || {};
   return `${rangeF('swS', 'Size', o.scale || 1, '×', .5, 2.5, .05)}
     <div class="field"><div class="lab">Weight</div>${sel1('swW', [['', "The look's"], ['400', 'Regular'], ['500', 'Medium'], ['600', 'Semibold'], ['700', 'Bold'], ['800', 'Extra bold'], ['900', 'Black']], o.weight || '', 'Weight')}</div>
-    <div class="field"><div class="lab">Colour</div><div class="swatch"><input type="color" id="swC" value="${esc(o.color || '#17181A')}" aria-label="Colour"><button class="btn2 sm" id="swCr">${o.color ? "The look's" : "Using the look's"}</button></div></div>
+    ${colourField('text', 'Colour')}
+    ${colourField('marker', 'Highlight', true)}
+    ${colourField('box', 'Box behind the words', true)}
     ${rangeF('swWd', 'Width', p.width || 90, '%', 20, 100, 1)}
     ${placeFields('words')}
     <span class="note">The look sets where the spoken line sits; these move and size it from there, in <b>words</b>.</span>`;
@@ -3765,8 +3761,6 @@ function spokenFields() {
 function wireSpoken() {
   rangeLive('swS', (v) => setMark('words', 'scale', +v === 1 ? '' : +v));
   on('swW', 'change', (e) => setMark('words', 'weight', e.target.value ? +e.target.value : ''));
-  on('swC', 'change', (e) => setMark('words', 'color', e.target.value.toUpperCase()));
-  on('swCr', 'click', () => setMark('words', 'color', ''));
   rangeLive('swWd', (v) => setMarkPlace('words', 'width', +v));
   wirePlace('words');
 }
@@ -3774,7 +3768,7 @@ function markInspector(b, id) {
   if (id.startsWith('open.')) return introInspector(b, id);
   if (id.startsWith('end.')) return endInspector(b, id);
   hdr('var(--c-words)', 'Spoken words', `whole reel · ${S.format}`);
-  b.innerHTML = spokenFields(); wireSpoken();
+  b.innerHTML = spokenFields(); wireSpoken(); wireColours(b);
 }
 // The intro: its lines, how they arrive, how long, the logo, and every piece's place and style.
 function introInspector(b, focus) {
@@ -3838,69 +3832,58 @@ function endInspector(b, focus) {
   if (glassy) { wireText('end.line'); wireText('end.url'); }
   if (focus) { const sec = [...$$('.sec-t', b)].find((x) => x.textContent.startsWith('▸')); if (sec) sec.scrollIntoView({ block: 'start' }); }
 }
-/* ---------- Colours: the reel's own, over every look it wears ---------- */
-// The spec's `colors` (the ground, glow, type, accent, highlight, plate and the
-// step label's box) and the spoken line's `words.plate`; empty keeps the look's.
-const COLOR_ROWS = [
-  ['top', 'Background · top', 'The ground at the top of the frame'],
-  ['bottom', 'Background · bottom', 'The ground at the foot of the frame'],
-  ['glow', 'Glow', "The look's soft lights"],
-  ['text', 'Spoken words', 'The words of each line, and the highlighted ones unless they have their own'],
-  ['accent', 'Accent', 'The step number, the anchors and the caret'],
-  ['marker', 'Highlight', 'The band under the highlighted words'],
-  ['plate', 'Box behind the words', "The spoken line's box, and cards"],
-  ['label', 'Step label box', 'Behind the step label'],
-];
+/* ---------- Colour: one control for each thing that has one ---------- */
+// The background, over every look the reel wears (colors.ground), and the spoken
+// words' own colour, highlight band and box (words.color, .marker, .plate).
 function brandSwatches() {
-  const pal = (S.brand || {}).palette || {}, src = pal.source || {}, dark = (pal.dark || {}).match || {};
-  return [...new Set([src.ink, src.inkSoft, src.page, src.card, src.accent, dark.base, dark.baseDeep, '#000000', '#FFFFFF'].filter(Boolean).map((c) => c.toUpperCase()))];
+  const src = (((S.brand || {}).palette || {}).source) || {};
+  return [...new Set([src.ink, src.page, src.card, src.accent, '#000000', '#FFFFFF'].filter(Boolean).map((c) => c.toUpperCase()))];
 }
-function colorGet(k) {
-  if (k === 'text') return ((S.spec || {}).words || {}).color || '';
-  const c = (S.spec || {}).colors || {};
-  if (k === 'top' || k === 'bottom') { const g = c.ground; if (!g) return ''; const a = Array.isArray(g) ? g : [g, g]; return (k === 'top' ? a[0] : a[1] || a[0]) || ''; }
-  return c[k] || '';
+function wordsSet(s, key, v) {
+  const w = s.words && typeof s.words === 'object' ? s.words : {};
+  if (v === '' || v == null) delete w[key]; else w[key] = v;
+  if (Object.keys(w).length) s.words = w; else delete s.words;
 }
-function colorSet(s, k, v) {
-  if (k === 'text') {
-    const w = s.words && typeof s.words === 'object' ? s.words : {};
-    if (v) w.color = v; else delete w.color;
-    if (Object.keys(w).length) s.words = w; else delete s.words;
-    return;
-  }
-  const c = s.colors && typeof s.colors === 'object' ? s.colors : {};
-  if (k === 'top' || k === 'bottom') {
-    const a = Array.isArray(c.ground) ? [...c.ground] : c.ground ? [c.ground, c.ground] : [null, null];
-    a[k === 'top' ? 0 : 1] = v || null;
-    if (!a[0] && !a[1]) delete c.ground;
-    else { if (!a[0]) a[0] = a[1]; if (!a[1]) a[1] = a[0]; c.ground = a[0] === a[1] ? a[0] : a; }
-  } else if (v) c[k] = v; else delete c[k];
-  if (Object.keys(c).length) s.colors = c; else delete s.colors;
+const COLOUR = {
+  ground: { get: () => ((S.spec || {}).colors || {}).ground, set: (s, v) => { const c = s.colors && typeof s.colors === 'object' ? s.colors : {}; if (v) c.ground = v; else delete c.ground; if (Object.keys(c).length) s.colors = c; else delete s.colors; } },
+  text: { get: () => ((S.spec || {}).words || {}).color, set: (s, v) => wordsSet(s, 'color', v) },
+  marker: { get: () => ((S.spec || {}).words || {}).marker, set: (s, v) => wordsSet(s, 'marker', v) },
+  box: { get: () => ((S.spec || {}).words || {}).plate, set: (s, v) => wordsSet(s, 'plate', v) },
+};
+// A colour well, the app's swatches, None where it has one, and back to the look's.
+function colourField(k, label, none = false) {
+  let v = COLOUR[k].get(); if (Array.isArray(v)) v = v[0];
+  const off = v === false || v === 'none', hex = typeof v === 'string' && v.startsWith('#') ? v.toUpperCase() : '';
+  return `<div class="field"><div class="lab">${esc(label)} <span>${off ? 'none' : hex || "the look's"}</span></div><div class="crow2">
+    <label class="cpick${hex ? '' : ' unset'}" style="--c:${hex || 'transparent'}" title="Pick a colour"><input type="color" data-cc="${k}" value="${(hex || '#888888').slice(0, 7)}" aria-label="${esc(label)}"></label>
+    ${brandSwatches().map((c) => `<button class="cdot${hex === c ? ' on' : ''}" data-cc="${k}" data-c="${c}" style="background:${c}" title="${c}" aria-label="${esc(label)}: ${c}"></button>`).join('')}
+    ${none ? `<button class="chip-t${off ? ' on' : ''}" data-cnone="${k}">None</button>` : ''}
+    ${hex || off ? `<button class="chip-t" data-creset="${k}" title="Back to the look's own">Look's</button>` : ''}
+  </div></div>`;
 }
-// While the picker is dragged, the preview follows without a save; letting go saves once, as one undo.
-var colorBase = null;
-function colorInput(k, v) { if (colorBase == null) colorBase = JSON.stringify(S.spec); colorSet(S.spec, k, v); liveSpecChanged(); }
-function colorCommit(k, v) {
-  const before = colorBase != null ? colorBase : JSON.stringify(S.spec); colorBase = null;
-  colorSet(S.spec, k, v);
-  S.undo.push(before); if (S.undo.length > 60) S.undo.shift();
-  scheduleSave(); drawInspector();
-}
-function colorsFields() {
-  const sw = brandSwatches(), w = (S.spec || {}).words || {}, noBox = w.plate === false || w.plate === 'none';
-  return `<div class="sec-t">Colours · over every look</div><p class="note" style="margin:-2px 0 6px">Your own colours, on every look the reel wears. Left empty, a colour is the look's.</p>` + COLOR_ROWS.map(([k, n, d]) => {
-    const v = colorGet(k), box = k === 'plate';
-    return `<div class="crow${box && noBox ? ' off' : ''}"><label class="cpick${v ? '' : ' unset'}" style="--c:${v || 'transparent'}" title="${esc(d)}: pick a colour"><input type="color" data-ck="${k}" value="${(v || '#888888').slice(0, 7)}" aria-label="${esc(n)}"></label><span class="cname"><b>${esc(n)}</b><small>${box && noBox ? 'no box' : v ? esc(v.toUpperCase()) : "the look's"}</small></span>${v ? `<button class="cclear" data-clear="${k}" title="Back to the look's own" aria-label="${esc(n)}: back to the look's own">✕</button>` : '<span></span>'}<span class="cdots">${sw.map((c) => `<button class="cdot" data-ck="${k}" data-c="${c}" style="background:${c}" title="${c}" aria-label="${esc(n)}: ${c}"></button>`).join('')}${box ? `<button class="chip-t${noBox ? ' on' : ''}" id="noBoxB" title="No box behind the spoken line">No box</button>` : ''}</span></div>`;
-  }).join('');
-}
-function wireColors(b) {
-  $$('input[data-ck]', b).forEach((el) => {
-    el.addEventListener('input', () => { colorInput(el.dataset.ck, el.value.toUpperCase()); el.parentElement.style.setProperty('--c', el.value); el.parentElement.classList.remove('unset'); });
-    el.addEventListener('change', () => colorCommit(el.dataset.ck, el.value.toUpperCase()));
+// While the well is dragged the preview follows without a save; letting go saves once.
+var colourBase = null;
+function wireColours(b) {
+  $$('input[data-cc]', b).forEach((el) => {
+    const k = el.dataset.cc;
+    el.addEventListener('input', () => {
+      if (colourBase == null) colourBase = JSON.stringify(S.spec);
+      COLOUR[k].set(S.spec, el.value.toUpperCase()); liveSpecChanged();
+      el.parentElement.style.setProperty('--c', el.value); el.parentElement.classList.remove('unset');
+    });
+    el.addEventListener('change', () => {
+      const before = colourBase != null ? colourBase : JSON.stringify(S.spec); colourBase = null;
+      COLOUR[k].set(S.spec, el.value.toUpperCase());
+      S.undo.push(before); if (S.undo.length > 60) S.undo.shift();
+      scheduleSave(); drawInspector();
+    });
   });
-  $$('.cdot', b).forEach((d) => d.addEventListener('click', () => { colorBase = null; edit((s) => colorSet(s, d.dataset.ck, d.dataset.c)); }));
-  $$('[data-clear]', b).forEach((d) => d.addEventListener('click', () => { colorBase = null; edit((s) => colorSet(s, d.dataset.clear, '')); }));
-  on('noBoxB', 'click', () => edit((s) => { s.words = s.words && typeof s.words === 'object' ? s.words : {}; if (s.words.plate === false || s.words.plate === 'none') delete s.words.plate; else s.words.plate = false; if (!Object.keys(s.words).length) delete s.words; }));
+  $$('.cdot[data-cc]', b).forEach((d) => d.addEventListener('click', () => { colourBase = null; edit((s) => COLOUR[d.dataset.cc].set(s, d.dataset.c)); }));
+  $$('[data-cnone]', b).forEach((d) => d.addEventListener('click', () => edit((s) => COLOUR[d.dataset.cnone].set(s, false))));
+  $$('[data-creset]', b).forEach((d) => d.addEventListener('click', () => edit((s) => COLOUR[d.dataset.creset].set(s, ''))));
+}
+function backgroundField() {
+  return `<div class="sec-t">Background</div>${colourField('ground', 'Colour')}<span class="note">One colour behind every look in the reel; the type turns to read on it. Left empty, it is the look's own.</span>`;
 }
 
 // The reel's moving ground, in the app's own colours: a pattern and a mood, no hexes.

@@ -38,9 +38,11 @@
   highlight band, the box behind the spoken line and the step label's box,
   over every look the reel wears; a background that turns a light look dark
   turns its type to read on it. The spoken line's `words` gains `accent`,
-  `marker` and `plate` (`false` for no box). The Reel panel and a look's
-  panel have a **Colours** section: a picker and the app's own swatches
-  for each, the preview following the picker as it moves, and **No box**.
+  `marker` and `plate` (`false` for no box). The spoken words' panel
+  (click them on the frame) sets their colour, highlight and box, or none;
+  the Reel panel and a look's panel set the background, one colour. Each is
+  a colour well and the app's own swatches, the preview following the well
+  as it moves.
 - **Text styles change the words.** Picking one borrows the look's type
   (face, case, size, place) with its reveal and captions, where it used to
   leave the type as it was.

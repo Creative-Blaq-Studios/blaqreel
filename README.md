@@ -731,11 +731,11 @@ dart run blaq_reel studio [<reel>]     # http://localhost:4455
   with its move and line; click a part to edit its move, or give it one.
   Drop a logo or a picture on the frame (from Media, or from your
   computer) and it goes there at the playhead, for three seconds.
-- **Colours**, in the Reel panel and a look's panel: the background (top
-  and bottom), the glow, the spoken words, the accent, the highlight, the
-  box behind the words (or **No box**) and the step label's box, each from
-  a picker or the app's own swatches, over every look the reel wears. The
-  preview follows the picker as it moves. A text style from the library
+- **Colour.** Click the spoken words on the frame for their **Colour**,
+  **Highlight** and **Box behind the words** (or **None**); the Reel panel
+  and a look's panel hold the **Background**, one colour behind every look
+  the reel wears. Each is a colour well and the app's own swatches, and the
+  preview follows the well as it moves. A text style from the library
   changes the words' face, case and size as well as how they come in.
   Paused, the intro's logo and words, the end card's logo, line and
   address, and the spoken words are outlined where the renderer drew them:
