@@ -33,6 +33,17 @@
   on the frame, where it drags and resizes like the logo (each spec
   picture is marked `media.<index>`). Its inspector sets when it comes and
   goes, its entrance, in front or behind, its fit and opacity.
+- **The reel's own colours.** A spec's `colors` sets the background (one
+  colour or a top and a bottom), the glow, the type, the accent, the
+  highlight band, the box behind the spoken line and the step label's box,
+  over every look the reel wears; a background that turns a light look dark
+  turns its type to read on it. The spoken line's `words` gains `accent`,
+  `marker` and `plate` (`false` for no box). The Reel panel and a look's
+  panel have a **Colours** section: a picker and the app's own swatches
+  for each, the preview following the picker as it moves, and **No box**.
+- **Text styles change the words.** Picking one borrows the look's type
+  (face, case, size, place) with its reveal and captions, where it used to
+  leave the type as it was.
 - **A line's own `via`.** How its screen arrives when the line cuts to it
   (no `go` brings it), beside a go's `via`.
 - **Parts on the live preview.** The stage's `partsAt` reports the named

@@ -151,8 +151,10 @@ final class _StudioFiles extends IOOverrides {
   Directory getSystemTempDirectory() => _Directory(this, '/tmp');
 
   @override
-  Future<FileSystemEntityType> fseGetType(String path, bool followLinks) async =>
-      type(path);
+  Future<FileSystemEntityType> fseGetType(
+    String path,
+    bool followLinks,
+  ) async => type(path);
 
   @override
   FileSystemEntityType fseGetTypeSync(String path, bool followLinks) =>
@@ -163,8 +165,7 @@ final class _StudioFiles extends IOOverrides {
       abs(path1) == abs(path2);
 
   @override
-  bool fseIdenticalSync(String path1, String path2) =>
-      abs(path1) == abs(path2);
+  bool fseIdenticalSync(String path1, String path2) => abs(path1) == abs(path2);
 }
 
 Never _cannot(String what, String path) => throw UnsupportedError(
@@ -210,8 +211,7 @@ class _File implements File {
   Future<Uint8List> readAsBytes() async => _data;
 
   @override
-  String readAsStringSync({Encoding encoding = utf8}) =>
-      encoding.decode(_data);
+  String readAsStringSync({Encoding encoding = utf8}) => encoding.decode(_data);
 
   @override
   Future<String> readAsString({Encoding encoding = utf8}) async =>
@@ -331,8 +331,7 @@ class _Directory implements Directory {
   );
 
   @override
-  bool operator ==(Object other) =>
-      other is _Directory && other._abs == _abs;
+  bool operator ==(Object other) => other is _Directory && other._abs == _abs;
 
   @override
   int get hashCode => _abs.hashCode;

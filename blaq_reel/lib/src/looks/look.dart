@@ -398,6 +398,26 @@ class LookDevice {
     this.fillAlign = 0,
     this.arrive = LookArrival.always,
   });
+
+  /// This phone with its [body] in another colour.
+  LookDevice copyWith({Color? body}) => LookDevice(
+    body: body ?? this.body,
+    shadow: shadow,
+    glow: glow,
+    scale: scale,
+    at: at,
+    tilt: tilt,
+    turn: turn,
+    roll: roll,
+    sway: sway,
+    period: period,
+    morph: morph,
+    radius: radius,
+    bare: bare,
+    fill: fill,
+    fillAlign: fillAlign,
+    arrive: arrive,
+  );
 }
 
 /// How a lifted part leaves its screen.

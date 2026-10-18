@@ -46,6 +46,7 @@ import 'languages.dart';
 import 'model.dart';
 import 'plan.dart';
 import 'variants.dart';
+import '../looks/colors.dart';
 
 /// Where the command line keeps a narrated reel's word times, relative to
 /// the app's folder: `app_reels/voice/<reel>/timing.json`.
@@ -459,13 +460,18 @@ class NarratedReel {
     final mix = LookMix.of(spec, format: format.name)..check(lookRegistry.keys);
     final ctx = LookContext(format: format, ground: ground, app: app);
     final parts = <String, Look>{}, built = <String, Look>{};
-    Look lookOf(LookPick pick) => built[pick.key] ??= buildPick(
-      pick,
-      brand,
-      ctx,
-      reelLook: mix.reel.look,
-      cache: parts,
-    );
+    // The reel's own colours (`colors`), over every look it wears.
+    final colors = ReelColors.of(spec['colors']);
+    Look lookOf(LookPick pick) => built[pick.key] ??= () {
+      final look = buildPick(
+        pick,
+        brand,
+        ctx,
+        reelLook: mix.reel.look,
+        cache: parts,
+      );
+      return colors == null ? look : colors.on(look, brand);
+    }();
     final bands = [
       for (final b in list('looks'))
         _Band(
@@ -2243,13 +2249,20 @@ class NarratedReel {
   }
 
   /// The spoken line with the reel's own say over it (`"words"`): its type
-  /// at `scale` of the look's size, its `weight` and `color`, and per
+  /// at `scale` of the look's size, its `weight` and `color`, the colour of
+  /// its highlighted words (`accent`, else `color`), the band under them
+  /// (`marker`, or `false`), the box behind it (`plate`, or `false`), and per
   /// format (`places`) moved by `dx`/`dy` (percent of the frame) from where
   /// the look puts it and `width` percent of the safe area wide. Marked
   /// `words`, so the studio can find it in a frame.
   Words _ownWords(Words w) {
-    final own = spec['words'];
-    if (own is! Map) return w.copyWith(mark: 'words');
+    final own = spec['words'] is Map
+        ? spec['words']! as Map
+        : const <String, Object?>{};
+    final colors = ReelColors.of(spec['colors']);
+    final reelGround = colors?.top == null
+        ? null
+        : Backdrop(top: colors!.top!, bottom: colors.bottom ?? colors.top!);
     double? n(Object? v) => v is num ? v.toDouble() : null;
     final place = (own['places'] as Map?)?[format.name];
     final p = place is Map ? place : const <String, Object?>{};
@@ -2277,13 +2290,35 @@ class NarratedReel {
         fontVariations: [FontVariation('wght', fw.value.toDouble())],
       );
     }
-    if (color != null) style = style.copyWith(color: color);
     final dx = n(p['dx']) ?? 0, dy = n(p['dy']) ?? 0, width = n(p['width']);
+    // The box behind it: a colour, or none (`false`); the highlighted words
+    // in their own colour, else the text's; the band under them.
+    final plate = own['plate'];
+    final marker = own['marker'];
+    // A box given its colour (here or in the reel's colors) with no colour
+    // for the type: the type turned to read on it.
+    final boxColor = ReelColors.color(plate) ?? colors?.plate;
+    final readable =
+        color == null &&
+            colors?.ink == null &&
+            boxColor != null &&
+            w.plate != null &&
+            plate != false &&
+            plate != 'none'
+        ? _readableOn(boxColor, over: reelGround)
+        : null;
+    final ink = color ?? readable;
+    if (ink != null) style = style.copyWith(color: ink);
     return w.copyWith(
       style: style,
       offset: w.offset + Offset(dx / 100, dy / 100),
       maxWidth: width == null ? null : (width / 100).clamp(0.1, 1),
       mark: 'words',
+      accent: ReelColors.color(own['accent']) ?? ink,
+      plate: ReelColors.color(plate),
+      noPlate: plate == false || plate == 'none',
+      marker: marker == false || marker == 'none' ? false : null,
+      markerColor: ReelColors.color(marker),
     );
   }
 

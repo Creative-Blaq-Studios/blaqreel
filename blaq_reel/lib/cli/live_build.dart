@@ -168,7 +168,13 @@ class LiveBuild {
       if (!d.existsSync()) continue;
       for (final f in d.listSync(recursive: true, followLinks: false)) {
         if (f is! File || !f.path.endsWith('.dart')) continue;
-        if (f.path.contains('/out/') || f.path.contains('/build/')) continue;
+        // Not built into the preview: the build's own output, and the
+        // studio's command-line code.
+        if (f.path.contains('/out/') ||
+            f.path.contains('/build/') ||
+            f.path.contains('/lib/cli/')) {
+          continue;
+        }
         if (newer(f)) return false;
       }
     }

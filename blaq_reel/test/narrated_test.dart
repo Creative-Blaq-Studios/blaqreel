@@ -522,6 +522,71 @@ void main() {
       expect(before.mark, 'words');
     });
 
+    test('takes the highlighted words in the text\'s colour, and drops the '
+        'box behind the line when the words say so', () {
+      // Given the parts spec in vertical, where the line sits on a plate
+      final plain = _build(partsSpec(), Format.vertical);
+      final spec = partsSpec()
+        ..['words'] = {'color': '#112233', 'plate': false, 'marker': '#00FF00'};
+      // When it is built
+      final reel = _build(spec, Format.vertical);
+      List<Words> spokenOf(Reel r) => [
+        for (final w in r.scenes.first.words)
+          if (w.reveal == Reveal.spoken) w,
+      ];
+      final before = spokenOf(plain).first, after = spokenOf(reel).first;
+      // Then the line had a box, and has none now
+      expect(before.plate, isNotNull);
+      expect(after.plate, isNull);
+      // And its highlighted words follow its colour, over a green band
+      expect(after.accent, const Color(0xFF112233));
+      expect(after.markerColor, const Color(0xFF00FF00));
+    });
+
+    test('wears the reel\'s own colours over its look: a dark ground turns '
+        'the type light, and the box is the reel\'s', () {
+      // Given the parts spec on a near-black ground, with a red box
+      final spec = partsSpec()
+        ..['colors'] = {
+          'ground': ['#101010', '#000000'],
+          'plate': '#CC0000CC',
+        };
+      // When it is built in vertical
+      final reel = _build(spec, Format.vertical);
+      final spoken = [
+        for (final w in reel.scenes.first.words)
+          if (w.reveal == Reveal.spoken) w,
+      ];
+      // Then the reel sits on the ground, which is dark
+      expect(reel.backdrop.top, const Color(0xFF101010));
+      expect(reel.backdrop.light, isFalse);
+      // And the line is set to read on it, on the red box
+      expect(spoken.first.style.color, Brand.from(narratedConfig).paper);
+      expect(spoken.first.plate, const Color(0xCCCC0000));
+    });
+
+    test('sets the line to read on a light box given on a dark ground, and '
+        'keeps the phone\'s body when the type is given its own colour', () {
+      // Given a dark ground with a butter box and no colour for the type
+      final boxed = partsSpec()
+        ..['colors'] = {'ground': '#101010', 'plate': '#FFD97A'};
+      final spoken = [
+        for (final w in _build(boxed, Format.vertical).scenes.first.words)
+          if (w.reveal == Reveal.spoken) w,
+      ];
+      // Then the line is dark, to read on the box
+      expect(spoken.first.style.color, Brand.from(narratedConfig).ink);
+      // Given the type a colour of its own instead
+      final inked = partsSpec()
+        ..['colors'] = {'ground': '#101010', 'ink': '#FDE68A'};
+      final line = [
+        for (final w in _build(inked, Format.vertical).scenes.first.words)
+          if (w.reveal == Reveal.spoken) w,
+      ].first;
+      // Then the line wears it
+      expect(line.style.color, const Color(0xFFFDE68A));
+    });
+
     testWidgets('morphs between screens and folds into the end card', (
       tester,
     ) async {
