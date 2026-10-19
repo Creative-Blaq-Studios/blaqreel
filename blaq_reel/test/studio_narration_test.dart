@@ -305,6 +305,9 @@ void main() {
         contains('function motionFields('),
         contains("optsRow('mvEase', EASES"),
         contains("'Move it in 3D'"),
+        contains('data-scenetrim='),
+        contains('function startSceneTrim('),
+        contains('function sceneEnder('),
       ]),
     );
   });

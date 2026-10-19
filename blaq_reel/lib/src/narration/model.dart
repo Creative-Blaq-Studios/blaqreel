@@ -465,6 +465,10 @@ class NarrationAction {
             k,
             screen: '${v['screen'] ?? v['to'] ?? ''}',
             via: v['via'] as String?,
+            options: {
+              if (v['delay'] is num && (v['delay']! as num) > 0)
+                'delay': v['delay'],
+            },
           );
         }
         return NarrationAction(k, screen: '$v');
@@ -598,7 +602,10 @@ class NarrationAction {
 
   /// This action as a spec writes it, keyed by [kind]'s name.
   Object? toJson() => switch (kind) {
-    ActionKind.go => via == null ? screen : {'screen': screen, 'via': via},
+    ActionKind.go =>
+      via == null && options.isEmpty
+          ? screen
+          : {'screen': screen, 'via': ?via, ...options},
     ActionKind.orbit => {
       'items': [for (final i in items) i.toJson()],
       'lines': lines,

@@ -432,7 +432,7 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 .lane[data-k="scene"] .clip.scene.after span { padding-left: 26px; }
 .lane[data-k="scene"] .clip.scene.after img + span { padding-left: 0; }
 .lane[data-k="scene"] .clip.scene.after img { margin-left: 26px; }
-.txc { position: absolute; top: 44px; transform: translate(-50%, -50%); z-index: 3; background: #0c0c0e; border: 1px solid rgba(255,255,255,.3); color: var(--text2); font: 600 9px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: 5px 7px; border-radius: 99px; white-space: nowrap; }
+.txc { position: absolute; top: 25px; transform: translate(-50%, -50%); z-index: 3; background: #0c0c0e; border: 1px solid rgba(255,255,255,.3); color: var(--text2); font: 600 9px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: 5px 7px; border-radius: 99px; white-space: nowrap; }
 .txc:hover { border-color: #fff; color: #fff; }
 .txc.own { color: #fff; border-color: rgba(255,255,255,.7); }
 .txc.sel { background: #fff; color: #000; border-color: #fff; }
@@ -490,6 +490,9 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 .clip.sel::before, .clip.sel::after { content: ""; position: absolute; top: 50%; width: 4px; height: 50%; transform: translateY(-50%); background: #fff; border-radius: 2px; }
 .clip.sel::before { left: 2px; } .clip.sel::after { right: 2px; }
 .clip.scene { background: linear-gradient(180deg, #9d74ff, #7c4ded); }
+/* A scene's right edge: drag it to hold the screen longer or shorter. */
+.clip.scene .st { position: absolute; top: 0; bottom: 0; right: 0; width: 9px; cursor: ew-resize; z-index: 2; border-right: 3px solid rgba(255,255,255,.55); border-radius: 0 6px 6px 0; }
+.clip.scene .st:hover, .clip.scene.trimming .st { border-right-color: #fff; background: linear-gradient(90deg, transparent, rgba(255,255,255,.18)); }
 .clip.scene img { height: 34px; width: auto; flex: none; border-radius: 4px; box-shadow: 0 0 0 1px rgba(0,0,0,.3); }
 .clip.look { background: rgba(201,201,209,.12); color: var(--text); border: 1px solid var(--line2); font-weight: 500; }
 .clip.look.live { border-color: var(--accent); background: rgba(255,107,0,.12); }
@@ -1614,7 +1617,7 @@ function drawTimeline() {
   const out = [];
   // Scenes: the look as a strip over them, and between each two, how the next arrives.
   const looks = (p.looks || []).map((m, i) => { const lk = lookOf(m.look); return clip('look strip', m.s, m.e, `<span class="lk"><div class="mini" data-k="${esc(m.look)}" style="position:absolute;inset:0">${lk.mini}</div></span>${esc(lk.n)}${m.part ? ' · ' + esc(m.part) : ''}`, `data-type="look" data-i="${i}" title="The look here: click to change it"`); }).join('');
-  const scenes = (p.intro > 0 ? clip('scene intro', 0, p.intro, '<span>Intro</span>', 'data-type="intro" data-i="0" title="The intro: its lines and logo. Click to edit"') : '') + (p.scenes || []).map((s, i) => clip('scene' + (i ? ' after' : ''), s.s, s.e, s.screen === 'end' ? '<span>End card</span>' : `<img src="${screenImg(s.screen)}" alt=""><span>${esc(s.label || screenLabel(s.screen))}</span>`, `data-type="scene" data-i="${i}"`)).join('');
+  const scenes = (p.intro > 0 ? clip('scene intro', 0, p.intro, '<span>Intro</span>', 'data-type="intro" data-i="0" title="The intro: its lines and logo. Click to edit"') : '') + (p.scenes || []).map((s, i) => clip('scene' + (i ? ' after' : ''), s.s, s.e, (s.screen === 'end' ? '<span>End card</span>' : `<img src="${screenImg(s.screen)}" alt=""><span>${esc(s.label || screenLabel(s.screen))}</span>`) + `<i class="st" data-scenetrim="${i}" title="Drag: how long ${esc(s.screen === 'end' ? 'the end card' : s.label || screenLabel(s.screen))} stays on screen"></i>`, `data-type="scene" data-i="${i}"`)).join('');
   const chips = (p.scenes || []).map((sc, i) => (i === 0 ? '' : `<button class="txc${viaOwn(i) ? ' own' : ''}${txOpen === i ? ' sel' : ''}" data-tx="${i}" style="left:${x(sc.s)}px" title="How ${esc(sc.label || 'the next scene')} arrives: click to change it">${esc(viaName(sc))}</button>`)).join('');
   out.push(lane(TRACK.scene, looks + scenes + chips));
   const stale = !S.take || (S.take && S.take.stale), reading = isReading();
@@ -1699,6 +1702,8 @@ lanesWrap.addEventListener('pointerdown', (e) => {
   if (g && !locked.has(gl.dataset.k)) { startHoldDrag(e, +g.dataset.grip); return; }
   const ip = e.target.closest('[data-mark]');
   if (ip && !locked.has('words')) { seek(+ip.dataset.seek); selectMark(ip.dataset.mark); wantFrame(); return; }
+  const stt = e.target.closest('[data-scenetrim]');
+  if (stt && !locked.has('scene')) { startSceneTrim(e, +stt.dataset.scenetrim); return; }
   const tx = e.target.closest('.txc');
   if (tx && !locked.has('scene')) { openTxPop(+tx.dataset.tx, tx); return; }
   const mc = e.target.closest('.clip.media[data-type]');
@@ -3413,6 +3418,60 @@ function tlTip(e, text) {
   tipEl.textContent = text; tipEl.style.left = (e.clientX + 14) + 'px'; tipEl.style.top = (e.clientY - 30) + 'px';
 }
 // Pacing: drag a line's right edge to set the pause after it (0 to 8 s, in tenths).
+// A scene's right edge: how long its screen stays. What ends it decides what the drag sets: the
+// pause after its last line when the next line brings the next screen, the go's own `delay` when a
+// word sends it, or the end card's `hold`.
+function sceneEnder(i) {
+  const sc = S.plan.scenes[i], next = S.plan.scenes[i + 1];
+  if (!sc) return null;
+  // The end card's hold counts from its start: the drag starts from how long it runs now.
+  if (!next) return sc.screen === 'end' ? { kind: 'end', now: Math.round(Math.max(+((S.spec.end || {}).hold) || 0, sc.e - sc.s) * 10) / 10 } : null;
+  const go = (S.plan.actions || []).find((a) => a.kind === 'go' && a.screen === next.screen && Math.abs(a.t - next.s) < .05) || (S.plan.actions || []).filter((a) => a.kind === 'go' && a.t <= next.s + .05).pop();
+  if (!go) return null;
+  if (go.implicit || go.anchor == null) return go.line > 0 ? { kind: 'hold', line: go.line - 1, now: holdOf(go.line - 1) } : null;
+  const v = (((specLine(go.line) || {}).do || {})[go.anchor] || {}).go;
+  // A word sends it: the go waits, and the line's pause grows by as much, so the next line still
+  // starts on the next screen.
+  return { kind: 'delay', go, value: v, now: v && typeof v === 'object' ? +v.delay || 0 : 0, line: go.line, hold: holdOf(go.line) };
+}
+function startSceneTrim(e, i) {
+  e.preventDefault(); e.stopPropagation();
+  const sc = S.plan.scenes[i], how = sceneEnder(i);
+  if (!how) { toast('This scene ends with the reel: its length follows the lines'); return; }
+  const el = $(`#lanes .clip.scene[data-i="${i}"]`), next = $(`#lanes .clip.scene[data-i="${i + 1}"]`), chip = $(`#lanes .txc[data-tx="${i + 1}"]`);
+  const x0 = e.clientX, w0 = el.offsetWidth, l1 = next ? next.offsetLeft : 0, w1 = next ? next.offsetWidth : 0, c0 = chip ? chip.offsetLeft : 0;
+  const len = sc.e - sc.s;
+  let v = how.now;
+  el.classList.add('trimming'); document.body.classList.add('sizing', 'cols');
+  const mv = (ev) => {
+    const dx = (ev.clientX - x0) / PX;
+    v = Math.round(clamp(how.now + dx, 0, how.kind === 'end' ? 20 : 8) * 10) / 10;
+    const d = (v - how.now) * PX;
+    el.style.width = Math.max(6, w0 + d) + 'px';
+    if (next) { next.style.left = l1 + d + 'px'; next.style.width = Math.max(6, w1) + 'px'; }
+    if (chip) chip.style.left = c0 + d + 'px';
+    tlTip(ev, `${sc.screen === 'end' ? 'End card' : esc(sc.label || screenLabel(sc.screen))}: ${(len + v - how.now).toFixed(1)} s on screen`);
+    seek(Math.min(L(), sc.e + v - how.now - .05));
+  };
+  const up = () => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up); tlTip(null);
+    el.classList.remove('trimming'); document.body.classList.remove('sizing', 'cols');
+    if (Math.abs(v - how.now) < .05) { drawTimeline(); return; }
+    if (how.kind === 'hold') setLine(how.line, 'hold', v || '');
+    else if (how.kind === 'end') edit((s) => { s.end = s.end || {}; if (v) s.end.hold = v; else delete s.end.hold; });
+    else {
+      const old = how.value, base = old && typeof old === 'object' ? { ...old } : { screen: old };
+      if (v) base.delay = v; else delete base.delay;
+      const hold = Math.max(0, Math.round((how.hold + v - how.now) * 10) / 10);
+      edit((s) => {
+        const d = doOf(s, how.go.line, how.go.anchor); d.go = Object.keys(base).length === 1 ? base.screen : base;
+        const l = s.lines[how.go.line]; if (hold) l.hold = hold; else delete l.hold;
+      });
+    }
+    toast(`${sc.screen === 'end' ? 'End card' : sc.label || screenLabel(sc.screen)}: ${(len + v - how.now).toFixed(1)} s on screen`);
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
 function startHoldDrag(e, i) {
   e.preventDefault(); e.stopPropagation();
   const x0 = e.clientX, h0 = holdOf(i), els = $$(`#lanes .clip[data-i="${i}"]`).filter((c) => c.matches('.voice, .words')), w0 = els.map((c) => c.offsetWidth);

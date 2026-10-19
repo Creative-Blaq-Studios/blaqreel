@@ -596,7 +596,12 @@ Map<String, Object?> _plan(
       final at = math.max(0.0, span.s + o - actionLead);
       final tapped = a.actions.any((x) => x.kind == ActionKind.tap);
       for (final x in a.actions) {
-        final when = x.kind == ActionKind.go && tapped ? at + goAfterTap : at;
+        // A go waits for its tap to land, and for its own `delay`: the
+        // screen held longer before the next arrives.
+        final when = x.kind == ActionKind.go
+            ? (tapped ? at + goAfterTap : at) +
+                  ((x.options['delay'] as num?)?.toDouble() ?? 0)
+            : at;
         final base = <String, Object?>{
           't': _r(when),
           'kind': x.kind.name,
@@ -955,14 +960,24 @@ Map<String, Object?> _plan(
   }
   double length;
   if (cuts.last.screen == 'end') {
-    final hold = math.max(endCardMin, cta == null ? 0.0 : endCardCta);
+    // The card's own `hold` when it gives one, never shorter than it needs.
+    final own = endRaw is Map && endRaw['hold'] is num
+        ? (endRaw['hold']! as num).toDouble()
+        : 0.0;
+    final hold = math.max(
+      math.max(endCardMin, cta == null ? 0.0 : endCardCta),
+      own,
+    );
     length = math.max(voiceEnd, cuts.last.s + cardDelay + hold);
   } else if (hasEndCard) {
     final held = lastWord + lines.last.hold;
     final at = beats?.end(held + 0.4, after: held + 0.2) ?? held + 0.4;
     cuts.add((s: at, screen: 'end', via: endMorph ? 'morph' : null));
     endSounds(at);
-    final hold = math.max(endCardAfter, cta == null ? 0.0 : endCardCta);
+    final hold = math.max(
+      math.max(endCardAfter, cta == null ? 0.0 : endCardCta),
+      endRaw['hold'] is num ? (endRaw['hold']! as num).toDouble() : 0.0,
+    );
     length = at + cardDelay + hold;
   } else {
     length = voiceEnd;

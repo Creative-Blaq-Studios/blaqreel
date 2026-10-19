@@ -14,6 +14,13 @@
 
 ### Added
 
+- **Drag a scene's edge to hold its screen longer.** Each scene on the
+  Scenes track has a handle on its right edge (the transition chip now sits
+  on the track's top edge, out of its way). Dragging it sets what ends the
+  scene: the pause after its last line when the next line brings the next
+  screen; when a word sends it, that `go`'s new `delay` and the line's pause
+  together; for the end card, its new `end.hold` (seconds, never shorter
+  than the card needs).
 - **Motion on a word: `camera`, `lens` and `move`.** Three actions that
   move things as keyframes, the way a motion designer would: the camera
   zooms, turns, tilts, rolls and travels on top of the look's own; the

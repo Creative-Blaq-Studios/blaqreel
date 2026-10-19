@@ -270,6 +270,52 @@ void main() {
       expect(lifts.single.motion.at((_n(move['t']) - 0.1).s).opacity, 0);
     });
 
+    test('a go waits its own delay, and the end card holds its own hold, so '
+        'a scene runs as long as it is dragged', () {
+      // Given the draft's save sending the wallet screen, and the end card
+      Map<String, Object?> spec({double? delay, double? hold}) {
+        final s = partsSpec();
+        final lines = (s['lines']! as List).cast<Map<String, Object?>>();
+        final first = (lines[0]['do']! as Map).cast<String, Object?>();
+        return {
+          ...s,
+          'lines': [
+            {
+              ...lines[0],
+              // The line's pause grows with it, as the studio's drag does.
+              'hold': ?delay,
+              'do': {
+                ...first,
+                'save': {
+                  ...(first['save']! as Map).cast<String, Object?>(),
+                  if (delay != null) 'go': {'screen': 'wallet', 'delay': delay},
+                },
+              },
+            },
+            lines[1],
+          ],
+          'end': {...(s['end']! as Map).cast<String, Object?>(), 'hold': ?hold},
+        };
+      }
+
+      List<Map<String, Object?>> scenes(Map<String, Object?> s) =>
+          (_reel(s).plan('x')['scenes']! as List).cast<Map<String, Object?>>();
+      final plain = scenes(spec());
+      // When the go waits 1.5 s and the end card holds 9 s
+      final held = scenes(spec(delay: 1.5, hold: 9));
+      // Then the draft stays 1.5 s longer, and the card runs 9 s
+      expect(_n(held[0]['e']) - _n(plain[0]['e']), closeTo(1.5, 1e-3));
+      expect(_n(held.last['e']) - _n(held.last['s']), greaterThanOrEqualTo(9));
+      // And the delay is written back as it was given
+      expect(
+        NarrationAction.fromJson('go', {
+          'screen': 'wallet',
+          'delay': 1.5,
+        }).toJson(),
+        {'screen': 'wallet', 'delay': 1.5},
+      );
+    });
+
     testWidgets('draws a reel with motion at every moment', (tester) async {
       final reel = _reel(motionSpec()).build('motion');
       final r = ReelRenderer(tester, reel, host: narratedHost);

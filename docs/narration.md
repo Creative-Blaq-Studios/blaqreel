@@ -87,7 +87,7 @@ Full example: [`narration-spec.example.json`](narration-spec.example.json).
 | `focusStyle` | `ring`, `brackets`, `spot` | how every focus marks its part, over the look's |
 | `tips` | `true`, `false` | a tooltip on every tap, over the look's |
 | `open` | an intro, as for a pack (`logo`, `lines`, `length`), or `{"hero": "<scene>"}` | played before the voice; the voice starts as it ends |
-| `end` | an end card: `logo`, `line`, `url`, `look`, `borrow`, `morph`, `cta` | drawn by its look's card; a `go: "end"` action brings it in |
+| `end` | an end card: `logo`, `line`, `url`, `look`, `borrow`, `morph`, `cta`, `hold` (seconds it runs, never shorter than it needs) | drawn by its look's card; a `go: "end"` action brings it in |
 | `thumbnail` | a time, `{"line", "at", "title"}`, or `false` | the [poster image](#poster-images) |
 | `loop` | `{"from", "to"}` | a [silent loop](#loops) made with every render |
 | `beats` | `true`, or `{"snap", "within"}` | screen and look changes and the end card [snap to the music's beats](#beats) |
@@ -172,7 +172,7 @@ used should get a still picture for the second.
 | `type` | `"text"`; `{"text", "into": part}`; `{"text", "into": box}` | into a real field key by key, through its formatters, over the time the anchor is said; or drawn into a box over the screen word by word with the voice, in quotes, behind a caret. Text alone types into the screen's first field |
 | `focus` | part or box; `"style"` | the camera closes in ×1.55, pulling the part toward the middle, the rest dimmed and the part ringed (or bracketed, or lit alone); held until the next focus in the line or the line's end + 0.7 s, and let go 0.45 s before the next screen starts to arrive |
 | `lift` | part, or a box (a cut of the screen) | it rises toward the camera with its shadow while the screen dims; the camera closes in ×1.28; held until the line's end + 1 s, and down 0.5 s before the next screen starts to arrive (rising quicker if it must). Beside the part (or `{"box": […]}`), its own motion over the look's: `z` (how high, the screen's units), `scale`, `tilt`, `turn`, `roll` (degrees); and its timing: `delay` after its word, `rise` (seconds to rise), `hold` (seconds up) |
-| `go` | screen id, or `end`; `"via"` | the next screen arrives (0.34 s after a tap on the same anchor, else on the anchor), by the look's transition or its own `via`; `end` brings the end card |
+| `go` | screen id, or `end`; `"via"`, `"delay"` | the next screen arrives (0.34 s after a tap on the same anchor, else on the anchor, then its own `delay` in seconds later), by the look's transition or its own `via`; `end` brings the end card |
 | `scroll` | offset, or `{"to"}` | the screen's first list scrolls there over 0.8 s |
 | `count` | `{"to", "from", "box" or "part", …}` | a figure counts up over the real one while the anchor is said |
 | `pill` | `"text"`, or `{"text", "at", …}` | a pill pops beside a part, with a tick if asked, and a `pop` |
