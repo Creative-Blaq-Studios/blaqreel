@@ -308,6 +308,8 @@ void main() {
         contains('data-scenetrim='),
         contains('function startSceneTrim('),
         contains('function sceneEnder('),
+        contains('function scrubify('),
+        contains('class="rng mvR"'),
       ]),
     );
   });

@@ -14,6 +14,13 @@
 
 ### Added
 
+- **Sliders in place of number boxes.** Every range in the studio's panels
+  is a slider row: its name on the left, its value on the right, filled to
+  the value (from zero, for values either side of it). Drag anywhere on the
+  row (Shift for fine steps), use the arrow keys, or double-click to type.
+  A camera, lens or part move's values and timing are sliders too: an unset
+  one says what it does (`0 · at rest`, `to its line's end`), and typing a
+  list sets its keyframes.
 - **Drag a scene's edge to hold its screen longer.** Each scene on the
   Scenes track has a handle on its right edge (the transition chip now sits
   on the track's top edge, out of its way). Dragging it sets what ends the

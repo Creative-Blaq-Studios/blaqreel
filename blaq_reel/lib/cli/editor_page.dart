@@ -350,6 +350,23 @@ mark { background: rgba(255,107,0,.18); color: var(--text); border-bottom: 1px s
 .rng { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 2px; background: var(--panel3); outline: 0; }
 .rng::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(255,107,0,.35); cursor: pointer; }
 .rng::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; }
+/* A slider row: the label on the left, the value on the right, filled to the value; drag anywhere on it. */
+.field.scrubbed > label { display: none; }
+.field.scrubbed > input.rng { display: none; }
+.scrub { position: relative; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); cursor: ew-resize; user-select: none; touch-action: none; overflow: hidden; outline: 0; }
+.scrub:hover { border-color: var(--line2); }
+.scrub:focus-visible { border-color: var(--accent); }
+.scrub .sfill { position: absolute; top: 0; bottom: 0; background: var(--panel3); border-radius: 11px; transition: background .15s; }
+.scrub.unset .sfill { background: transparent; }
+.scrub .sgrip { position: absolute; top: 11px; bottom: 11px; width: 2px; margin-left: -9px; border-radius: 1px; background: rgba(255,255,255,.45); }
+.scrub.drag .sgrip, .scrub:hover .sgrip { background: #fff; }
+.scrub.unset .sgrip { opacity: 0; }
+.scrub .szero { position: absolute; top: 12px; bottom: 12px; width: 1px; background: var(--line2); }
+.scrub .slab { position: relative; font: 500 13px var(--ui, inherit); color: var(--text2); white-space: nowrap; }
+.scrub .sdots { position: relative; flex: 1; height: 4px; background: radial-gradient(circle, var(--text3) 1.2px, transparent 1.7px) center / 22px 4px repeat-x; opacity: .45; }
+.scrub .sval { position: relative; font: 600 13px var(--mono); color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scrub.unset .sval { color: var(--text3); font-weight: 500; }
+.scrub input.sedit { position: relative; width: 120px; text-align: right; background: transparent; border: 0; outline: 0; color: var(--text); font: 600 13px var(--mono); }
 .opts { display: flex; flex-wrap: wrap; gap: 6px; }
 .opts button { padding: 6px 10px; border-radius: 8px; background: var(--panel2); font-size: 12px; color: var(--text2); border: 1px solid transparent; }
 .opts button.on { color: var(--text); border-color: var(--accent); background: rgba(255,107,0,.1); }
@@ -2126,6 +2143,84 @@ function reelInspectorBase(b) {
   onOpts('formatO', (x) => { setReel('format', x); setFormat(x); });
   onOpts('soundO', (x) => { setReel('sound', x === 'all' ? null : x); drawTimeline(); });
 }
+// Sliders: every range in a field becomes a slider row (label, dots, value), the range kept as the
+// source of truth so its own listeners still hear 'input' while dragging and 'change' on release.
+// Drag anywhere to move it (Shift for fine steps), arrows to step, double-click to type a value. A
+// range with data-unset shows that text until it is moved; one with data-text hands typed text to
+// a 'scrubtext' event (a list of keyframes, or empty to clear it).
+function scrubify(root) {
+  $$('.field > input.rng', root).forEach((inp) => {
+    const field = inp.parentElement; if (field.classList.contains('scrubbed')) return;
+    const lab = field.querySelector(':scope > label'), unitEl = lab && lab.querySelector('span[data-unit]');
+    const name = lab ? [...lab.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim() : inp.id;
+    const unit = unitEl ? unitEl.dataset.unit : (inp.dataset.unit || '');
+    const min = +inp.min, max = +inp.max, step = +inp.step || 1, dec = ((String(inp.step).split('.')[1]) || '').length;
+    const zero = min < 0 && max > 0 ? 0 : min;
+    const box = document.createElement('div');
+    box.className = 'scrub'; box.tabIndex = 0; box.setAttribute('role', 'slider'); box.setAttribute('aria-label', name);
+    box.innerHTML = `<div class="sfill"></div>${min < 0 && max > 0 ? '<i class="szero"></i>' : ''}<i class="sgrip"></i><span class="slab"></span><span class="sdots"></span><span class="sval"></span>`;
+    box.querySelector('.slab').textContent = name;
+    field.classList.add('scrubbed'); field.insertBefore(box, inp);
+    let unset = inp.dataset.unset != null;
+    const pct = (v) => (v - min) / (max - min) * 100;
+    const show = () => {
+      const v = +inp.value, a = pct(Math.min(v, zero)), b = pct(Math.max(v, zero));
+      const f = box.querySelector('.sfill'); f.style.left = a + '%'; f.style.width = (b - a) + '%';
+      box.querySelector('.sgrip').style.left = `calc(${pct(v)}% + ${v > zero || zero === min ? 0 : 18}px)`;
+      const z = box.querySelector('.szero'); if (z) z.style.left = pct(zero) + '%';
+      box.classList.toggle('unset', unset);
+      box.querySelector('.sval').textContent = unset ? inp.dataset.unset : (inp.dataset.list ? inp.dataset.list.replace(/[^,]+$/, '') + ' ' : '') + v.toFixed(dec) + unit;
+      box.setAttribute('aria-valuenow', v);
+    };
+    const set = (v, fire) => {
+      v = Math.round(clamp(v, min, max) / step) * step; v = +v.toFixed(Math.max(dec, 0));
+      if (+inp.value === v && !unset) return;
+      unset = false; inp.value = v; show();
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      if (fire) inp.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    box.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('.sedit')) return;
+      e.preventDefault(); box.focus(); box.setPointerCapture(e.pointerId);
+      const x0 = e.clientX, v0 = +inp.value, w = box.clientWidth; let moved = false;
+      const mv = (ev) => {
+        const dx = ev.clientX - x0; if (!moved && Math.abs(dx) < 3) return;
+        moved = true; box.classList.add('drag');
+        set(v0 + dx / w * (max - min) * (ev.shiftKey ? .2 : 1), false);
+      };
+      const up = () => {
+        box.removeEventListener('pointermove', mv); box.removeEventListener('pointerup', up); box.classList.remove('drag');
+        if (moved) inp.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      box.addEventListener('pointermove', mv); box.addEventListener('pointerup', up);
+    });
+    box.addEventListener('keydown', (e) => {
+      const k = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+      if (k) { e.preventDefault(); set(+inp.value + k * step * (e.shiftKey ? 10 : 1), true); }
+      if (e.key === 'Enter') { e.preventDefault(); edit1(); }
+    });
+    const edit1 = () => {
+      const val = box.querySelector('.sval'); if (box.querySelector('.sedit')) return;
+      const ed = document.createElement('input'); ed.className = 'sedit';
+      ed.value = unset ? '' : (inp.dataset.list || inp.value); ed.placeholder = inp.dataset.unset || '';
+      val.replaceWith(ed); ed.focus(); ed.select();
+      let done = false;
+      const end = (keep) => {
+        if (done) return; done = true; ed.replaceWith(val);
+        if (!keep) return show();
+        const t = ed.value.trim();
+        if (inp.dataset.text != null) { inp.dispatchEvent(new CustomEvent('scrubtext', { detail: t, bubbles: true })); return; }
+        if (t === '' || !isFinite(+t)) return show();
+        set(+t, true);
+      };
+      ed.addEventListener('keydown', (e) => { if (e.key === 'Enter') end(true); if (e.key === 'Escape') end(false); e.stopPropagation(); });
+      ed.addEventListener('blur', () => end(true));
+    };
+    box.addEventListener('dblclick', edit1);
+    show();
+  });
+}
+new MutationObserver(() => scrubify(document)).observe(document.body, { childList: true, subtree: true });
 function rangeLive(id, commit) {
   const el = document.getElementById(id); if (!el) return;
   el.addEventListener('input', () => { const s = el.parentElement.querySelector('label span'); if (s) s.textContent = el.value + s.dataset.unit; });
@@ -2192,15 +2287,28 @@ function motionFields(a) {
   const own = (((specLine(a.line) || {}).do || {})[a.anchor] || {})[a.kind] || {};
   const val = (v) => (v == null ? '' : Array.isArray(v) ? v.join(', ') : String(v));
   return `<div class="sec-t">What it changes <span style="opacity:.6">· from where it is</span></div>` +
-    MOTION[a.kind].map(([k, n, u, rest]) => `<div class="field"><label for="mv-${k}">${n} <span>${u === '%' ? '% of the frame' : u || ''}</span></label><div class="inp mono"><input type="text" id="mv-${k}" class="mvI" data-k="${k}" value="${esc(val(own[k]))}" placeholder="${rest} at rest"><em>${esc(k)}</em></div></div>`).join('') +
-    `<span class="note">One value is where it goes; a list (<span class="mono">0, 120, 80</span>) is every keyframe it passes through, the first where it starts. ${a.kind === 'camera' ? 'On top of the look’s own camera.' : a.kind === 'lens' ? 'Depth in the screen’s points: a part moved to z 120 is sharp at 120.' : 'In the screen’s points, from where the part sits.'}</span>
+    MOTION[a.kind].map(([k, n, u, rest]) => {
+      const [lo, hi, st] = MOTION_RANGE[a.kind][k], v = own[k], last = Array.isArray(v) ? v[v.length - 1] : v;
+      return `<div class="field"><label for="mv-${k}">${n} <span data-unit="${u === '%' ? '%' : u}"></span></label><input class="rng mvR" id="mv-${k}" data-k="${k}" data-text type="range" min="${Math.min(lo, last ?? rest)}" max="${Math.max(hi, last ?? rest)}" step="${st}" value="${last ?? rest}"${v == null ? ` data-unset="${rest}${u === '%' ? '%' : u} · at rest"` : ''}${Array.isArray(v) ? ` data-list="${esc(v.join(', '))}"` : ''}></div>`;
+    }).join('') +
+    `<span class="note">Drag a row to set where it goes (Shift for fine steps). Double-click to type: a list (<span class="mono">0, 120, 80</span>) is every keyframe it passes through, the first where it starts; empty puts it back at rest. ${a.kind === 'camera' ? 'On top of the look’s own camera.' : a.kind === 'lens' ? 'Depth in the screen’s points: a part moved to z 120 is sharp at 120.' : 'In the screen’s points, from where the part sits.'}</span>
     <div class="sec-t">Timing</div>
     <div class="field"><div class="lab">Ease</div>${optsRow('mvEase', EASES, own.ease || 'cinematic')}<span class="note">Cinematic sets off and stops without a jolt.</span></div>
-    <div class="field"><label for="mv-for">Takes <span>s</span></label><div class="inp mono"><input type="text" id="mv-for" class="mvT" data-k="for" value="${esc(val(own.for))}" placeholder="1"><em>for</em></div></div>
-    <div class="field"><label for="mv-delay">Starts after its word <span>s</span></label><div class="inp mono"><input type="text" id="mv-delay" class="mvT" data-k="delay" value="${esc(val(own.delay))}" placeholder="0"><em>delay</em></div></div>
+    ${timeF('for', 'Takes', own.for, 1, '1 s', .1, 5)}
+    ${timeF('delay', 'Starts after its word', own.delay, 0, '0 s', 0, 5)}
     <div class="field"><label class="toggle${own.stay ? ' on' : ''}" id="mvStay"><span class="sw"></span>Stays there (until another move takes over)</label></div>
-    ${own.stay ? '' : `<div class="field"><label for="mv-hold">Holds once there <span>s</span></label><div class="inp mono"><input type="text" id="mv-hold" class="mvT" data-k="hold" value="${esc(val(own.hold))}" placeholder="to its line's end"><em>hold</em></div></div>
-    <div class="field"><label for="mv-back">Goes back over <span>s</span></label><div class="inp mono"><input type="text" id="mv-back" class="mvT" data-k="back" value="${esc(val(own.back))}" placeholder="as long as it took"><em>back</em></div></div>`}`;
+    ${own.stay ? '' : timeF('hold', 'Holds once there', own.hold, a.e != null ? Math.max(0, a.e - a.t - (+a.for || 1)) : 1, "to its line's end", 0, 10) + timeF('back', 'Goes back over', own.back, +a.back || 1, 'as long as it took', .1, 5)}`;
+}
+// The range each motion value's slider covers (a value beyond it widens it): min, max, step.
+const MOTION_RANGE = {
+  camera: { zoom: [.5, 2, .01], turn: [-45, 45, 1], tilt: [-45, 45, 1], roll: [-30, 30, 1], x: [-50, 50, 1], y: [-50, 50, 1] },
+  lens: { focus: [0, 300, 5], aperture: [0, 10, .1], blur: [0, 20, .1] },
+  move: { z: [-200, 400, 5], x: [-300, 300, 5], y: [-600, 600, 5], turn: [-60, 60, 1], tilt: [-60, 60, 1], roll: [-60, 60, 1], scale: [.3, 2.5, .01], opacity: [0, 1, .01] },
+};
+// A timing slider: seconds, showing what it does when unset.
+function timeF(k, n, own, shown, unset, lo, hi) {
+  const v = own != null ? +own : shown;
+  return `<div class="field"><label for="mv-${k}">${n} <span data-unit=" s"></span></label><input class="rng mvT" id="mv-${k}" data-k="${k}" data-text type="range" min="${Math.min(lo, v)}" max="${Math.max(hi, v)}" step=".05" value="${v}"${own == null ? ` data-unset="${esc(unset)}"` : ''}></div>`;
 }
 function setMotion(a, key, v) {
   edit((s) => {
@@ -2211,15 +2319,25 @@ function setMotion(a, key, v) {
 }
 function wireMotion(a) {
   const nums = (t) => String(t).split(/[,\s]+/).filter(Boolean).map(Number);
-  $$('.mvI').forEach((el) => el.addEventListener('change', () => {
-    const vs = nums(el.value);
-    if (vs.some((v) => !isFinite(v))) { toast('Write a number, or numbers with commas'); return; }
-    setMotion(a, el.dataset.k, vs.length === 1 ? vs[0] : vs);
-  }));
-  $$('.mvT').forEach((el) => el.addEventListener('change', () => {
-    const v = el.value.trim(); if (v !== '' && !(isFinite(+v) && +v >= 0)) { toast('Seconds: a number from 0'); return; }
-    setMotion(a, el.dataset.k, v === '' ? null : +v);
-  }));
+  $$('.mvR').forEach((el) => {
+    // Dragged: a list keeps its keyframes, the last one moving.
+    el.addEventListener('change', () => {
+      const list = el.dataset.list ? nums(el.dataset.list) : null;
+      setMotion(a, el.dataset.k, list && list.length > 1 ? [...list.slice(0, -1), +el.value] : +el.value);
+    });
+    el.addEventListener('scrubtext', (e) => {
+      const vs = nums(e.detail);
+      if (vs.some((v) => !isFinite(v))) { toast('Write a number, or numbers with commas'); return; }
+      setMotion(a, el.dataset.k, !vs.length ? null : vs.length === 1 ? vs[0] : vs);
+    });
+  });
+  $$('.mvT').forEach((el) => {
+    el.addEventListener('change', () => setMotion(a, el.dataset.k, +el.value));
+    el.addEventListener('scrubtext', (e) => {
+      const t = e.detail; if (t !== '' && !(isFinite(+t) && +t >= 0)) { toast('Seconds: a number from 0'); return; }
+      setMotion(a, el.dataset.k, t === '' ? null : +t);
+    });
+  });
   onOpts('mvEase', (v) => setMotion(a, 'ease', v === 'cinematic' ? null : v));
   on('mvStay', 'click', () => setMotion(a, 'stay', a.stay ? null : true));
 }
