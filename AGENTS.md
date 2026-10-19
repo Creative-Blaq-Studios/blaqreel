@@ -37,7 +37,7 @@ When you change any of the following, update the files listed against it:
 | A narrated spec key, action, reveal, transition or plan field (`lib/src/narration/`) | `docs/narration.md` first (it is the contract), then `reference.md` → Narrated reels and `README.md` → Narrated walkthroughs; `narration-plan.example.json` if the plan's shape changed |
 | A look (`lib/src/looks/`) | `docs/looks.md`, the look tables in `README.md` and `reference.md`; `docs/contributing-looks.md` if a look can now set something new |
 | The engine's public API (`lib/src/`, `lib/src/packs/`) | `reference.md` → Reels in Dart; `README.md` → The building blocks |
-| The studio or its editor (`lib/cli/studio*.dart`, `editor_page.dart`) | `README.md` → The studio; `docs/narration.md` → The studio's endpoints; `SKILL.md` if it changes how a person and an agent work together |
+| The studio or its editor (`lib/cli/studio*.dart`, `editor_page.dart`, `editor/`) | `README.md` → The studio; `docs/narration.md` → The studio's endpoints; `SKILL.md` if it changes how a person and an agent work together |
 | A voice provider, a setup step or an environment variable (`lib/cli/voice/`) | `INSTALL.md` step 11; `docs/narration.md` → Voice and timing; `README.md` → Requirements |
 | Where files go (`app_reels/out/`, `app_reels/media/`) | `reference.md` → Output; `README.md` → Output |
 | Setting up in an app (`init`, the host, the kit) | `INSTALL.md`; `SKILL.md` → Step 0; `reference.md` → Setting up; `README.md` → Set it up in an app |
@@ -145,7 +145,13 @@ From an app that uses BlaqReel: `dart run blaq_reel <command>`; see
   `flutter test` on the app's `render_test.dart`.
   - `studio.dart`: the studio's server, its render worker and endpoints
     (`/api/n/*` for narration).
-  - `editor_page.dart`: the narration editor, the studio's main page.
+  - `editor_page.dart`: the hand-written narration editor, served at
+    `/old` while the React editor reaches parity.
+  - `editor_app.dart`: finds the React editor's build (`lib/editor/`).
+- `editor/`: the studio's editor, a React + Vite + TypeScript app
+  (`npm run dev` against a running studio, `npm run build` into
+  `lib/editor/`, which is committed; `npm test` runs Vitest). See
+  `editor/README.md`.
   - `voice/`: voicing (Kokoro, OpenAI, Azure, ElevenLabs, say), listening
     with whisper.cpp, aligning, `voice setup`.
   - `narration_draft.dart`, `narration_check.dart`,

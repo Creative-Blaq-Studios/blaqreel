@@ -18,6 +18,7 @@ import 'ai.dart';
 import 'beats_command.dart';
 import 'claude_run.dart';
 import 'clips.dart';
+import 'editor_app.dart';
 import 'editor_page.dart';
 import 'files.dart';
 import 'hero.dart';
@@ -44,7 +45,9 @@ const _jobVerb = {
 const _formats = reelFormats;
 
 /// The studio: an app's reels, its screens and its rendered videos in one
-/// page, the editor (`editor_page.dart`) at `/`.
+/// page, the editor at `/`: the React app built into `lib/editor/`
+/// ([editorAppDir]), or the hand-written page (`editor_page.dart`), which
+/// is always at `/old` and is at `/` too with [oldEditor] or no build.
 ///
 /// A reel is its script as the timeline, with its plan, voice, preview and
 /// render; the preview renders again whenever a file under `app_reels/` or
@@ -106,6 +109,12 @@ class Studio {
     void Function(String message)? log,
   })
   scripter;
+
+  /// Whether `/` serves the hand-written page rather than the built editor.
+  final bool oldEditor;
+
+  /// The built editor's folder, or null to serve the hand-written page.
+  final String? _editorDir;
 
   /// Translates a reel for `POST /api/n/translate`: [translateReel] with
   /// the person's Claude Code, or a stand-in in tests.
@@ -238,7 +247,9 @@ class Studio {
     this.aligner = alignReel,
     this.scripter = draftNarration,
     this.translator = _translate,
-  });
+    this.oldEditor = false,
+    String? editorDir,
+  }) : _editorDir = oldEditor ? null : editorDir ?? editorAppDir();
 
   static Future<List<TranslateOutcome>> _translate(
     Project project,
@@ -634,7 +645,9 @@ class Studio {
     final q = req.uri.queryParameters;
     try {
       switch (path) {
-        case '/' || '/editor':
+        case '/' || '/editor' when _editorDir != null:
+          await _webFile(req, _editorDir, 'index.html');
+        case '/' || '/editor' || '/old':
           _send(req, 'text/html; charset=utf-8', utf8.encode(editorPage));
         case '/api/brand':
           _sendJson(req, project.brand);
@@ -922,6 +935,8 @@ class Studio {
               // A spec or a name that does not read: say what, as JSON.
               _error(req, HttpStatus.unprocessableEntity, e.message);
             }
+          } else if (path.startsWith('/assets/') && _editorDir != null) {
+            await _webFile(req, _editorDir, path.substring(1));
           } else if (path.startsWith('/media/')) {
             await _file(req, File('${_media.dir}/${path.substring(7)}'));
           } else if (path.startsWith('/live/')) {
@@ -983,12 +998,25 @@ class Studio {
 
   /// A file of the live preview's build. Never its service worker: a page
   /// that caches itself would keep showing an old build after the next.
-  Future<void> _liveFile(HttpRequest req, String rel) async {
+  Future<void> _liveFile(HttpRequest req, String rel) => _webFile(
+    req,
+    _liveBuild.dir,
+    rel.isEmpty ? 'index.html' : rel,
+    refuse: (name) => name.endsWith('flutter_service_worker.js'),
+  );
+
+  /// The file [name] of a web build in [dir]: the live preview's or the
+  /// editor's. Never cached, so a new build shows at once.
+  Future<void> _webFile(
+    HttpRequest req,
+    String dir,
+    String name, {
+    bool Function(String name)? refuse,
+  }) async {
     final res = req.response;
-    final name = rel.isEmpty ? 'index.html' : rel;
-    final file = File('${_liveBuild.dir}/$name');
+    final file = File('$dir/$name');
     if (name.contains('..') ||
-        name.endsWith('flutter_service_worker.js') ||
+        (refuse?.call(name) ?? false) ||
         !file.existsSync()) {
       res.statusCode = HttpStatus.notFound;
       await res.close();

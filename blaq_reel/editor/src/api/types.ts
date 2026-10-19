@@ -1,0 +1,107 @@
+// The shapes the studio's endpoints answer with (`lib/cli/studio.dart`) and
+// the plan the engine works out (`docs/narration.md` → The plan). Only what
+// the editor reads is typed; the rest passes through as it came.
+
+/** A reel's spec: JSON in `app_reels/specs/<reel>.json` (`docs/narration.md`). */
+export type Spec = Record<string, unknown> & {
+  format?: Format;
+  look?: string;
+  timing?: string;
+  lines?: SpecLine[];
+};
+
+/** A line of a narrated spec. */
+export type SpecLine = Record<string, unknown> & {
+  screen?: string;
+  say?: string;
+  chapter?: string;
+  hold?: number;
+  do?: Record<string, Record<string, unknown>>;
+};
+
+export type Format = 'wide' | 'vertical' | 'square' | 'portrait';
+export const FORMATS: Format[] = ['wide', 'vertical', 'square', 'portrait'];
+export const FORMAT_NAME: Record<Format, string> = { wide: '16:9', vertical: '9:16', square: '1:1', portrait: '4:5' };
+export const FORMAT_RATIO: Record<Format, number> = { wide: 16 / 9, vertical: 9 / 16, square: 1, portrait: 4 / 5 };
+
+/** `GET /api/specs`: every reel, the most recently changed first. */
+export type SpecEntry = { name: string; spec: Spec | null };
+
+/** The live preview's build, in `GET /api/state`. */
+export type LiveBuildState = {
+  state: 'off' | 'building' | 'ready' | 'failed' | string;
+  ready: boolean;
+  build: number;
+  error: string | null;
+  seconds: number | null;
+  root: string;
+};
+
+/** `GET /api/state`: what the studio is doing. */
+export type StudioState = {
+  version: number;
+  library: number;
+  job: string | null;
+  progress: number | null;
+  jobStarted: string | null;
+  status: string;
+  renderedAt: string | null;
+  log: string[];
+  reel: string;
+  format: Format;
+  renderer: boolean;
+  frames: boolean;
+  live: LiveBuildState | null;
+  agent: { done?: boolean; ok?: boolean } | null;
+};
+
+export type PlanWord = { w: string; s: number; e: number; anchor: string | null };
+export type PlanAnchor = { label: string; s: number; e: number };
+
+export type PlanLine = {
+  i: number;
+  s: number;
+  e: number;
+  show?: { s: number; e: number };
+  screen: string;
+  say: string;
+  text: string;
+  hold: number;
+  chapter: string | null;
+  reveal?: string;
+  words: PlanWord[];
+  anchors: PlanAnchor[];
+};
+
+export type PlanScene = { i: number; s: number; e: number; screen: string; label: string; via?: string };
+
+export type PlanAction = Record<string, unknown> & {
+  t: number;
+  e?: number;
+  kind: string;
+  line: number;
+  anchor: string;
+};
+
+export type PlanLook = { s: number; e: number; look: string; part: string; borrow?: Record<string, string> };
+
+/** `GET /api/n/plan`: every moment the engine draws, on the video's clock. */
+export type Plan = {
+  format: Format;
+  length: number;
+  intro: number;
+  lines: PlanLine[];
+  scenes: PlanScene[];
+  actions: PlanAction[];
+  looks: PlanLook[];
+  sfx: { t: number; sound: string }[];
+  chapters: { t: number; n: number; name: string }[];
+  timing: { source?: string; stale?: boolean };
+  studio?: {
+    reel: string;
+    format: Format;
+    voiceAt: number;
+    take: { exists: boolean; url: string | null; length: number | null; stale: boolean };
+    unknownLooks: string[];
+  };
+};

@@ -501,7 +501,7 @@ ask.)
 | `render … [--quick \| --half \| --4k] [--loudness -16\|social]` | a quick look, a quicker soft one, or 2160p; the master level |
 | `render … [--no-chapters] [--no-thumbnail] [--loop 4.2-10.6\|off] [--loop-width 800] [--loop-fps 20]` | chapters, the poster image, a silent loop |
 | `render … [--lang fr,pt\|all] [--hooks]` | languages; one video per hook |
-| `studio [<reel>] [-f wide] [--port 4455] [--no-watch] [--no-open]` | the studio in the browser (the editor at `/`: the app's screens, sheets, dialogs and components, the reel, its renders); it re-renders when files change unless `--no-watch` |
+| `studio [<reel>] [-f wide] [--port 4455] [--no-watch] [--no-open] [--old-editor]` | the studio in the browser (the editor at `/`, the hand-written one at `/old`, or at `/` with `--old-editor`: the app's screens, sheets, dialogs and components, the reel, its renders); it re-renders when files change unless `--no-watch` |
 | `draft <reel> "<brief>" [--arc walkthrough\|explainer] [--length 30] [--pace 150] [--tone "…"] [--format wide] [--from <reel>] [--force] [--hooks 3]` | a narrated script drafted with Claude Code and checked against the app; prints the voice script and the problems left. `--brief` instead of the positional brief |
 | `script <reel> [--pace 150] [--tags] [--lang fr]` | `voice-script.txt`, `tts.txt` and an estimated `timing.json` in `app_reels/voice/<reel>/` |
 | `voice <reel> [--provider kokoro\|openai\|azure\|elevenlabs\|say\|file] [--voice v] [--model m] [--speed 1] [--line N] [--audio f] [--lang fr] [--hooks]` | voice the script and time every word |

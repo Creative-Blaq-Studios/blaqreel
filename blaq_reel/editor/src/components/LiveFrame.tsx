@@ -1,0 +1,69 @@
+import { useEffect, useRef } from 'react';
+import { useStudioState } from '@/api/queries';
+import { live, useLive } from '@/live/bridge';
+import { clock, useClock } from '@/store/clock';
+import { useEditor } from '@/store/editor';
+
+/**
+ * The live preview in its frame, filling the stage: the real reel, with the
+ * app's own screens, drawn as the editor plays and edits it.
+ */
+export function LiveFrame() {
+  const ref = useRef<HTMLIFrameElement>(null);
+  const { data: state } = useStudioState();
+  const build = useLive((s) => s.build);
+  const up = useLive((s) => s.up);
+  const loaded = useLive((s) => s.loaded);
+  const reel = useEditor((s) => s.reel);
+  const format = useEditor((s) => s.format);
+  const spec = useEditor((s) => s.spec);
+  const l = state?.live;
+
+  // A new build: the frame opens it.
+  useEffect(() => {
+    live.attach(ref.current);
+    if (!l?.ready || l.build === build || !ref.current) return;
+    live.booted(l.build);
+    ref.current.src = `/live/index.html?root=${encodeURIComponent(l.root)}&b=${l.build}`;
+  }, [l?.ready, l?.build, l?.root, build]);
+
+  useEffect(() => {
+    const on = (e: MessageEvent) => {
+      const kind = live.receive(e);
+      if (kind === 'loaded') {
+        const c = useClock.getState();
+        live.time(c.t, c.playing, false);
+      }
+    };
+    addEventListener('message', on);
+    return () => removeEventListener('message', on);
+  }, []);
+
+  // The spec as it is edited, unsaved edits and all; at once when the
+  // frame comes up, else a moment after the last edit.
+  useEffect(() => {
+    if (!up || !reel || !spec) return;
+    const t = setTimeout(() => live.load(reel, format, spec, clock.now()), 40);
+    return () => clearTimeout(t);
+  }, [up, reel, format, spec]);
+
+  // The playhead, every frame while playing.
+  useEffect(() => {
+    if (!loaded) return;
+    const c = useClock.getState();
+    live.time(c.t, c.playing, false);
+    return useClock.subscribe((s, was) => {
+      if (s.t !== was.t || s.playing !== was.playing) live.time(s.t, s.playing, false);
+    });
+  }, [loaded]);
+
+  return (
+    <iframe
+      ref={ref}
+      title="The live preview"
+      tabIndex={-1}
+      className="pointer-events-none absolute inset-0 block size-full border-0 bg-app"
+      style={{ visibility: loaded ? 'visible' : 'hidden' }}
+    />
+  );
+}

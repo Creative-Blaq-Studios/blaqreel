@@ -744,7 +744,14 @@ class _Studio extends Command<int> {
       ..addOption('format', abbr: 'f', help: 'The format to preview.')
       ..addOption('port', defaultsTo: '4455')
       ..addFlag('watch', defaultsTo: true, help: 'Re-render on changes.')
-      ..addFlag('open', defaultsTo: true, help: 'Open the browser.');
+      ..addFlag('open', defaultsTo: true, help: 'Open the browser.')
+      ..addFlag(
+        'old-editor',
+        negatable: false,
+        help:
+            'Serve the hand-written editor at / (it is always at /old) '
+            'instead of the React one.',
+      );
   }
 
   @override
@@ -793,6 +800,7 @@ class _Studio extends Command<int> {
       format: r['format'] as String? ?? project.format,
       port: int.parse(r['port'] as String),
       watch: r['watch'] as bool,
+      oldEditor: r['old-editor'] as bool,
     );
     await studio.serve(
       onReady: (uri) {

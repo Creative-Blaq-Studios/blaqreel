@@ -1,0 +1,98 @@
+@import 'tailwindcss';
+
+/* The studio's look: soft rounded panels on near-black, one orange accent.
+   The same tokens the hand-written page used, as Tailwind theme values. */
+@theme {
+  --color-app: #0c0c0e;
+  --color-panel: #161619;
+  --color-panel2: #1e1e22;
+  --color-panel3: #26262b;
+  --color-line: #2b2b31;
+  --color-line2: #35353d;
+  --color-ink: #f3f3f5;
+  --color-ink2: #a3a3ad;
+  --color-ink3: #8a8a94;
+  --color-accent: #ff6b00;
+  --color-accent2: #ff8a3d;
+  --color-ok: #22c55e;
+  --color-warn: #fbbf24;
+  --color-bad: #ef4444;
+  --color-track-look: #c9c9d1;
+  --color-track-scene: #8b5cf6;
+  --color-track-voice: #3b9eff;
+  --color-track-words: #1fb6c9;
+  --color-track-act: #ff6b00;
+  --color-track-music: #e8457c;
+  --color-track-sfx: #f5b83d;
+  --color-track-media: #22c55e;
+  --color-track-motion: #a3e635;
+  --font-ui: 'Outfit', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --radius-lg: 18px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-app);
+  color: var(--color-ink);
+  font: 400 14px/1.45 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Slim scroll bars, as the old page had. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3a3a42 transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #3a3a42;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@keyframes pulse-dot {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.dot-busy {
+  animation: pulse-dot 1s ease-in-out infinite;
+}

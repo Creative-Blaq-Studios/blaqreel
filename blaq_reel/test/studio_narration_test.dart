@@ -132,6 +132,7 @@ void main() {
       void Function(String)? log,
     })?
     scripter,
+    bool oldEditor = false,
   }) async {
     studio = Studio(
       Project(app),
@@ -143,6 +144,7 @@ void main() {
       planner: planner ?? narrationPlan,
       voicer: voicer ?? voiceReel,
       scripter: scripter ?? draftNarration,
+      oldEditor: oldEditor,
     );
     base = await studio.serve();
   }
@@ -182,17 +184,35 @@ void main() {
     app.deleteSync(recursive: true);
   });
 
-  test('Given the studio, when / and /classic are asked for, then the editor '
-      'is served and there is no classic studio', () async {
+  test('Given the studio, when / is asked for, then the built editor is '
+      'served with its assets, the hand-written page is at /old, and there is '
+      'no classic studio', () async {
     await start();
     final (code, body, headers) = await call('GET', '/');
     expect(code, 200);
     expect(headers.contentType?.mimeType, 'text/html');
-    expect(body, editorPage);
-    expect(body, contains('id="lanes"'));
-    expect(body, isNot(contains('/classic')));
+    expect(body, contains('<div id="root">'));
+    final script = RegExp(r'src="/(assets/[^"]+\.js)"').firstMatch(body)![1]!;
+    final (codeJs, _, jsHeaders) = await call('GET', '/$script');
+    expect(codeJs, 200);
+    expect(jsHeaders.contentType?.mimeType, 'text/javascript');
+    final (codeOld, old, _) = await call('GET', '/old');
+    expect(codeOld, 200);
+    expect(old, editorPage);
+    expect(old, contains('id="lanes"'));
+    expect(old, isNot(contains('/classic')));
     final (code2, _, _) = await call('GET', '/classic');
     expect(code2, 404);
+    final (code3, _, _) = await call('GET', '/assets/../pubspec.yaml');
+    expect(code3, 404);
+  });
+
+  test('Given the studio started with --old-editor, when / is asked for, '
+      'then the hand-written page is served', () async {
+    await start(oldEditor: true);
+    final (code, body, _) = await call('GET', '/');
+    expect(code, 200);
+    expect(body, editorPage);
   });
 
   test('Given an inventory and a kit staging one of its screens, when the '

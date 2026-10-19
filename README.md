@@ -699,8 +699,14 @@ dart run blaq_reel studio [<reel>]     # http://localhost:4455
 | `--port` | 4455 | |
 | `--[no-]watch` | on | render again when a file under `app_reels/` or `lib/` changes |
 | `--[no-]open` | on | open the browser |
+| `--old-editor` | off | serve the hand-written editor at `/` (it is always at `/old`) |
 
-**The editor** (`/`) is the studio. The script is the timeline:
+**The editor** (`/`) is the studio. It is being rebuilt as a React app
+(`blaq_reel/editor/`, built into `blaq_reel/lib/editor/`): today it has the
+reel picker, the live preview with play, scrubbing and the four formats,
+and the script. Until it does everything below, the hand-written editor is
+at `/old` (or at `/` with `--old-editor`). What follows is the hand-written
+one. The script is the timeline:
 
 - **Left**, a library: Screens, Script (every
   line; click to edit), Looks (all 24 as moving previews), Motion, Text
@@ -1032,7 +1038,7 @@ spec's name (or a Dart reel's); a variant is named with dots (`say-it.fr`,
 | `render <reel>` | Render to MP4 and print where each video and what sits beside it went. `-f vertical,wide` or `-f all`, `--fps`, `--no-audio`, `--open`, `--reveal` (show it in Finder), `--quick`, `--half`, `--draft`, `--jobs N`, `--4k`, `--loudness <LUFS\|social>`, `--[no-]chapters`, `--[no-]thumbnail`, `--loop <FROM-TO\|off>`, `--loop-width` (800), `--loop-fps` (20), `--lang <fr\|fr,pt\|all>`, `--hooks`. |
 | `stills <reel> --at 1,3.5` | PNG stills at those seconds. `-f`, `--fps`, `--open`, `--lang`, `--hooks`. |
 | `check <reel>` | Stills at every action's word, the first and last frames, and what the engine finds wrong in them (a tap that misses, a press that changes nothing, a focus off screen, the app on its splash), in `out/check/<reel>-<format>/` with an `index.html`. Exits 1 on a problem. `-f`, `--fps`, `--open`. See *Iterate fast*. |
-| `studio [<reel>]` | The studio, above. `-f`, `--port`, `--[no-]watch`, `--[no-]open`. |
+| `studio [<reel>]` | The studio, above. `-f`, `--port`, `--[no-]watch`, `--[no-]open`, `--old-editor`. |
 | `draft <reel> "<brief>"` | Draft a narrated reel with Claude Code. `--brief`, `--arc walkthrough\|explainer`, `--length` (30), `--pace` (150), `--tone`, `--format`, `--from <reel>` (revise), `--force`, `--hooks <N>`. |
 | `script <reel>` | Write the voice script, the TTS text and an estimated timing. `--pace`, `--tags` (ElevenLabs v3 pauses), `--lang`. |
 | `voice <reel>` | Voice a narrated reel and time every word. `--provider kokoro\|openai\|azure\|elevenlabs\|say\|file`, `--voice`, `--model` (OpenAI), `--speed`, `--line <N>`, `--audio` (with `file`), `--lang`, `--hooks`. |

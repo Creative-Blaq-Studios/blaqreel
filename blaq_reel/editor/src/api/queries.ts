@@ -1,0 +1,27 @@
+import { useQuery } from '@tanstack/react-query';
+import { api } from './client';
+import type { Format } from './types';
+
+/** What the studio is doing, asked again every second and a half. */
+export const useStudioState = () =>
+  useQuery({ queryKey: ['state'], queryFn: api.state, refetchInterval: 1500, retry: false });
+
+/** Every reel in `app_reels/specs/`. */
+export const useSpecs = () => useQuery({ queryKey: ['specs'], queryFn: api.specs });
+
+/** The app's brand colours. */
+export const useBrand = () => useQuery({ queryKey: ['brand'], queryFn: api.brand, staleTime: Infinity });
+
+/**
+ * The plan of [reel] in [format], worked out by the engine from the saved
+ * spec; [saved] counts saves, so each one asks again. The last plan stays
+ * shown while the next is worked out.
+ */
+export const usePlan = (reel: string | null, format: Format, saved: number) =>
+  useQuery({
+    queryKey: ['plan', reel, format, saved],
+    queryFn: () => api.plan(reel!, format),
+    enabled: !!reel,
+    placeholderData: (prev) => prev,
+    retry: false,
+  });

@@ -1184,8 +1184,10 @@ them with it.
 ## The studio's endpoints
 
 `dart run blaq_reel studio` opens on the editor (`/`, also `/editor`;
-`?reel=<name>` opens that reel; `/?fixture=1` opens the example plan with
-no app). Beside the studio's
+`?reel=<name>` opens that reel): the React app built into
+`blaq_reel/lib/editor/` (its files at `/assets/`), or with `--old-editor`
+or no build the hand-written page, which is always at `/old` (`/old?fixture=1`
+opens the example plan with no app). Beside the studio's
 `/api/spec`, `/api/still`, `/api/final`, `/api/catalogue` and the rest:
 
 | Endpoint | |
