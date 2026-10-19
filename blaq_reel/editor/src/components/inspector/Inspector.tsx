@@ -2,6 +2,7 @@ import { useEditor } from '@/store/editor';
 import { ActionInspector } from './ActionInspector';
 import { Body, Head } from './common';
 import { LineInspector } from './LineInspector';
+import { LookInspector, MusicInspector, SfxInspector } from './LookInspector';
 import { ReelInspector } from './ReelInspector';
 import { SceneInspector } from './SceneInspector';
 
@@ -24,6 +25,12 @@ export function Inspector() {
         <ActionInspector key={`a${sel.key.line}${sel.key.anchor}${sel.key.kind}`} k={sel.key} />
       ) : sel?.type === 'scene' ? (
         <SceneInspector key={`s${sel.i}`} i={sel.i} />
+      ) : sel?.type === 'look' ? (
+        <LookInspector key={`k${sel.i}`} i={sel.i} />
+      ) : sel?.type === 'music' ? (
+        <MusicInspector />
+      ) : sel?.type === 'sfx' ? (
+        <SfxInspector key={`f${sel.i}`} i={sel.i} />
       ) : (
         <ReelInspector />
       )}

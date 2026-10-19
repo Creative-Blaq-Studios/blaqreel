@@ -1,5 +1,6 @@
 import { TABS, type Tab } from './Rail';
 import { ScriptPanel } from './ScriptPanel';
+import { AudioTab, LooksTab, MotionTab, TextTab, VoicesTab } from './library/tabs';
 
 /** The library panel: the section the rail chose. */
 export function Library({ tab }: { tab: Tab }) {
@@ -10,7 +11,21 @@ export function Library({ tab }: { tab: Tab }) {
         <h2 className="m-0 text-[15px] leading-tight font-bold">{name}</h2>
       </div>
       <div className="flex-1 overflow-auto px-3.5 pt-1 pb-3.5">
-        {tab === 'script' ? <ScriptPanel /> : <p className="text-xs text-ink3">Not built in the new editor yet.</p>}
+        {tab === 'script' ? (
+          <ScriptPanel />
+        ) : tab === 'looks' ? (
+          <LooksTab />
+        ) : tab === 'motion' ? (
+          <MotionTab />
+        ) : tab === 'text' ? (
+          <TextTab />
+        ) : tab === 'voice' ? (
+          <VoicesTab />
+        ) : tab === 'audio' ? (
+          <AudioTab />
+        ) : (
+          <p className="text-xs text-ink3">Not built in the new editor yet.</p>
+        )}
       </div>
     </aside>
   );

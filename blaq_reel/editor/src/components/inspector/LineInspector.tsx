@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { useCatalogue } from '@/api/queries';
 import { KINDS } from '@/spec/kinds';
-import { addAction, addLine, anchorsOf, defaultFor, deleteLine, moveLine, setLine, setSay } from '@/spec/ops';
+import { addAction, addLine, anchorsOf, defaultFor, deleteLine, lineBorrowAt, moveLine, setLine, setLinesBorrow, setSay } from '@/spec/ops';
+import { useLooks } from '@/api/queries';
+import { textStyles } from '../library/tabs';
 import { screenOptions } from '@/spec/parts';
 import { change, useEditor } from '@/store/editor';
 import { usePlanNow } from '@/store/session';
@@ -16,6 +18,8 @@ import { JobNote, voice } from './Voicing';
 /** A line: what it says, its anchors and their actions, its screen, pause and chapter. */
 export function LineInspector({ i }: { i: number }) {
   const sl = useEditor((s) => s.spec?.lines?.[i]);
+  const spec = useEditor((s) => s.spec);
+  const looks = useLooks().data?.looks ?? [];
   const count = useEditor((s) => s.spec?.lines?.length ?? 0);
   const select = useEditor((s) => s.select);
   const plan = usePlanNow();
@@ -102,6 +106,19 @@ export function LineInspector({ i }: { i: number }) {
         </Field>
         <Field label="Chapter">
           <TextInput label="Chapter" value={String(sl.chapter ?? '')} placeholder="starts a step: “Check it”" onCommit={(x) => change((d) => setLine(d, i, 'chapter', x.trim()))} />
+        </Field>
+        <Field label="Text style" hint="this line">
+          <Choice
+            label="Text style"
+            value={lineBorrowAt(spec!, i).reveal ?? ''}
+            options={[['', "The look's own"], ...textStyles(looks).map((t): [string, string] => [t.id, t.name])]}
+            onChange={(x) =>
+              change((d) => {
+                for (const k of ['reveal', 'captions', 'type']) setLinesBorrow(d, i, i, k, x);
+              })
+            }
+          />
+          <Note>How the words arrive and sit is the look's; this borrows another look's for this line.</Note>
         </Field>
         <Field label="Look from this line">
           <Choice label="Look from this line" value={String(sl.look ?? '')} options={looksOr('Keep the look before')} onChange={(x) => change((d) => setLine(d, i, 'look', x))} />

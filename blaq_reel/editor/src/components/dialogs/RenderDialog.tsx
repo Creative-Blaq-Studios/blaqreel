@@ -58,7 +58,10 @@ export function RenderDialog() {
     if (!plan || !sel) return null;
     if (sel.type === 'line') return [plan.lines[sel.i].s, plan.lines[sel.i].e];
     if (sel.type === 'scene') return [plan.scenes[sel.i].s, plan.scenes[sel.i].e];
-    const a = plan.actions.find((x) => sameKey(x, sel.key));
+    if (sel.type === 'look') return [plan.looks[sel.i].s, plan.looks[sel.i].e];
+    if (sel.type !== 'action') return null;
+    const k = sel.key;
+    const a = plan.actions.find((x) => sameKey(x, k));
     return a ? [a.t, typeof a.e === 'number' ? a.e : a.t + 3] : null;
   };
 

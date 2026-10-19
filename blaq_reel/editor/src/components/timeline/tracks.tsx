@@ -24,6 +24,8 @@ function useIsSelected(k: ActionKey) {
 
 export function LookLane() {
   const { plan, px } = useTL();
+  const sel = useEditor((s) => s.selection);
+  const select = useEditor((s) => s.select);
   const looks = useLooks().data?.looks ?? [];
   const name = (id: string) => looks.find((l) => l.id === id)?.name ?? id;
   return (
@@ -32,9 +34,16 @@ export function LookLane() {
         <div
           key={i}
           data-hit
-          onClick={() => clock.seek(m.s + 0.02)}
+          onClick={() => {
+            select({ type: 'look', i });
+            clock.seek(m.s + 0.02);
+          }}
           title={`${name(m.look)} · ${m.part}${m.borrow ? ` · borrows ${Object.entries(m.borrow).map(([k, v]) => `${k} from ${name(v)}`).join(', ')}` : ''}`}
-          className="absolute inset-y-1 cursor-pointer truncate rounded-[6px] border border-track-look/35 bg-track-look/10 px-1.5 text-[10.5px] leading-[16px] text-ink2 hover:border-track-look/70"
+          className={cn(
+            'absolute inset-y-1 cursor-pointer truncate rounded-[6px] border border-track-look/35 bg-track-look/10 px-1.5 text-[10.5px] leading-[16px] text-ink2 hover:border-track-look/70',
+            sel?.type === 'look' && sel.i === i && 'border-accent hover:border-accent',
+          )}
+          data-testid={`tl-look-${i}`}
           style={{ left: m.s * px + 1, width: Math.max(4, (m.e - m.s) * px - 2) }}
         >
           <b className="font-semibold text-ink">{name(m.look)}</b> <span className="font-mono text-[9.5px] text-ink3">{m.part}</span>
@@ -525,6 +534,8 @@ export function VoiceLane() {
 /** The music: its beats and bars when it has them. */
 export function MusicLane() {
   const { plan, spec, px } = useTL();
+  const sel = useEditor((s) => s.selection);
+  const select = useEditor((s) => s.select);
   const reel = useEditor((s) => s.reel);
   const m = spec.music;
   const on = m !== 'none' && spec.sound !== 'effects' && spec.sound !== 'silent';
@@ -536,7 +547,13 @@ export function MusicLane() {
   const dense = beats?.bpm ? (60 / beats.bpm) * px < 7 : false;
   return (
     <>
-      <div className="absolute inset-y-[5px] left-0 rounded-[6px] border border-track-music/40 bg-track-music/10" style={{ width: plan.length * px }}>
+      <div
+        data-hit
+        onClick={() => select({ type: 'music' })}
+        className={cn('absolute inset-y-[5px] left-0 cursor-pointer rounded-[6px] border border-track-music/40 bg-track-music/10 hover:border-track-music', sel?.type === 'music' && 'border-accent')}
+        style={{ width: plan.length * px }}
+        data-testid="tl-music"
+      >
         <span className="absolute top-1/2 left-2 -translate-y-1/2 truncate text-[10.5px] text-ink2">
           {file ? file.split('/').pop() : "The app's music"}
           {beats && !beats.available && <span className="text-ink3"> · {beats.reason}</span>}
@@ -558,11 +575,21 @@ export function MusicLane() {
 /** The sound effects the actions bring. */
 export function EffectsLane() {
   const { plan, spec, px } = useTL();
+  const sel = useEditor((s) => s.selection);
+  const select = useEditor((s) => s.select);
   if (spec.sound === 'silent') return <Quiet>Silent</Quiet>;
   return (
     <>
       {plan.sfx.map((f, k) => (
-        <span key={k} title={`${f.sound} at ${f.t.toFixed(2)} s`} className="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-track-sfx" style={{ left: f.t * px }} />
+        <button
+          key={k}
+          data-hit
+          title={`${f.sound} at ${f.t.toFixed(2)} s`}
+          aria-label={`${f.sound} at ${f.t.toFixed(2)} s`}
+          onClick={() => select({ type: 'sfx', i: k })}
+          className={cn('absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-track-sfx hover:scale-125', sel?.type === 'sfx' && sel.i === k && 'ring-2 ring-accent')}
+          style={{ left: f.t * px }}
+        />
       ))}
     </>
   );

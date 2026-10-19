@@ -10,7 +10,13 @@ import type { ActionKey } from '@/spec/ops';
  * kind, so it stays selected when the plan is worked out again), or
  * nothing, which is the reel.
  */
-export type Selection = { type: 'line'; i: number } | { type: 'scene'; i: number } | { type: 'action'; key: ActionKey };
+export type Selection =
+  | { type: 'line'; i: number }
+  | { type: 'scene'; i: number }
+  | { type: 'action'; key: ActionKey }
+  | { type: 'look'; i: number }
+  | { type: 'music' }
+  | { type: 'sfx'; i: number };
 
 export type EditorState = {
   /** The reel open, by name; null before one is chosen. */

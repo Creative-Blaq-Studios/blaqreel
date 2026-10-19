@@ -1,0 +1,91 @@
+:root { --k-display: 'Outfit', sans-serif; --k-text: 'Outfit', sans-serif; --display: 'Outfit', sans-serif; }
+/* Look minis */
+.mf { position: absolute; inset: 0; }
+.mf .ph { position: absolute; border-radius: 9%/4.5%; background: #fff; box-shadow: 0 0 0 2px #17181A; }
+.mf .ph::before { content: ""; position: absolute; left: 10%; right: 10%; top: 9%; height: 14%; border-radius: 4px; background: #17181A; }
+.mf .ph::after { content: ""; position: absolute; left: 10%; right: 10%; top: 28%; height: 40%; background: repeating-linear-gradient(#e4e4e8 0 14%, transparent 14% 25%); }
+.mf .tx { position: absolute; font-family: var(--k-display); font-weight: 800; color: #17181A; line-height: 1; }
+.mf .card { position: absolute; border-radius: 6px; background: rgba(255,255,255,.85); box-shadow: 0 6px 14px rgba(0,0,0,.18); }
+.lk .mf .tx, .lk .mf .pill, .lk .mf .tip, .lk .mf .call, .lk .mf .sign, .lk .mf svg { display: none; }
+/* Look previews: each loops its signature move while on screen; still under reduced motion. */
+.mini * { animation-duration: 5s; animation-iteration-count: infinite; animation-timing-function: cubic-bezier(.45,0,.25,1); animation-play-state: paused; }
+.play .mini * { animation-play-state: running; }
+[data-k="glass"] .a { animation-name: lk-glass-ph; } [data-k="glass"] .b { animation-name: lk-glass-card; } [data-k="glass"] .c { animation-name: lk-fade-in; }
+@keyframes lk-glass-ph { 0%, 100% { transform: perspective(200px) rotateY(-22deg); } 50% { transform: perspective(200px) rotateY(-8deg); } }
+@keyframes lk-glass-card { 0%, 15% { transform: translate(14%, 10%) scale(.9); box-shadow: 0 2px 4px rgba(0,0,0,.08); } 45%, 80% { transform: translate(-12%, -40%) scale(1.15); box-shadow: 0 14px 22px rgba(0,0,0,.22); } 100% { transform: translate(14%, 10%) scale(.9); } }
+@keyframes lk-fade-in { 0%, 20% { opacity: 0; transform: translateY(18%); } 35%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+[data-k="kinetic"] .w { display: inline-block; animation-name: lk-word; } [data-k="kinetic"] .w2 { animation-delay: .35s; } [data-k="kinetic"] .w3 { animation-delay: .7s; } [data-k="kinetic"] .a { animation-name: lk-sweep; }
+@keyframes lk-word { 0%, 8% { opacity: 0; transform: translateY(60%); } 18%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; } }
+@keyframes lk-sweep { 0% { transform: translateX(120%) rotate(18deg); } 25%, 85% { transform: rotate(8deg); } 100% { transform: translateX(120%) rotate(18deg); } }
+[data-k="glow"] .a { animation-name: lk-pan; } [data-k="glow"] .c { animation-name: lk-fade-in; }
+@keyframes lk-pan { 0%, 10% { transform: none; } 55%, 65% { transform: translateX(-50%); } 100% { transform: none; } }
+[data-k="story"] .type, [data-k="violet"] .type { display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; animation-name: lk-type; animation-timing-function: steps(24, end); }
+[data-k="story"] .caret, [data-k="violet"] .caret { animation-name: lk-blink; animation-duration: 1s; animation-timing-function: steps(1); }
+@keyframes lk-type { 0% { max-width: 0; } 55%, 90% { max-width: 16em; } 100% { max-width: 0; } }
+@keyframes lk-blink { 50% { opacity: 0; } }
+[data-k="clean"] .a { animation-name: lk-cropzoom; } [data-k="clean"] .b { animation-name: lk-tap; } [data-k="clean"] .c { animation-name: lk-fade-in; }
+@keyframes lk-cropzoom { 0%, 30% { transform: none; } 50%, 80% { transform: scale(1.7); } 100% { transform: none; } }
+@keyframes lk-tap { 0%, 30% { opacity: 0; transform: scale(1.4); } 40% { opacity: 1; transform: scale(.8); } 55% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 6px rgba(23,24,26,.15); } 70%, 100% { opacity: 0; } }
+[data-k="steps"] .c { animation-name: lk-step; } [data-k="steps"] .a { animation-name: lk-bob; }
+@keyframes lk-step { 0% { opacity: 0; transform: translateY(30%); } 15%, 80% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: translateY(-30%); } }
+@keyframes lk-bob { 0%, 100% { transform: translateY(4%); } 50% { transform: translateY(-3%); } }
+[data-k="type"] .b { animation-name: lk-pop; } [data-k="type"] .draw { animation-name: lk-draw; }
+@keyframes lk-pop { 0%, 30% { transform: scale(0); } 40% { transform: scale(1.5); } 50%, 90% { transform: scale(1); } 100% { transform: scale(0); } }
+@keyframes lk-draw { 0%, 40% { stroke-dashoffset: 100; } 70%, 90% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 100; } }
+[data-k="bleed"] .b { animation-name: lk-cut; animation-timing-function: steps(1); } [data-k="bleed"] .c { animation-name: lk-punch; }
+@keyframes lk-cut { 0% { inset: 8% 30%; } 25% { inset: 0 0; border-radius: 0; } 50% { inset: 8% 30%; } 75% { inset: 4% 20%; } }
+@keyframes lk-punch { 0%, 100% { transform: scale(1); } 5% { transform: scale(1.25); } 25% { transform: scale(1); } 30% { transform: scale(1.2); } 50% { transform: scale(1); } 55% { transform: scale(1.25); } 75% { transform: scale(1); } 80% { transform: scale(1.2); } }
+[data-k="saas"] .a { animation-name: lk-drift; } [data-k="saas"] .b { animation-name: lk-float; } [data-k="saas"] .cur { animation-name: lk-cursor; } [data-k="saas"] .btn { animation-name: lk-press; } [data-k="saas"] .pill { animation-name: lk-glowpill; }
+@keyframes lk-drift { 0%, 100% { transform: perspective(300px) rotateY(18deg) rotateX(8deg) translateY(4%); } 50% { transform: perspective(300px) rotateY(8deg) rotateX(3deg) translateY(-4%); } }
+@keyframes lk-float { 0%, 100% { transform: translateY(6%); } 50% { transform: translateY(-6%); } }
+@keyframes lk-cursor { 0% { transform: translate(120%, 160%); } 35%, 45% { transform: translate(-40%, 40%); } 48% { transform: translate(-40%, 40%) scale(.85); } 52%, 70% { transform: translate(-40%, 40%); } 100% { transform: translate(120%, 160%); } }
+@keyframes lk-press { 0%, 46% { filter: none; transform: none; } 48% { transform: scale(.9); filter: brightness(1.3); } 55%, 100% { transform: none; filter: none; } }
+@keyframes lk-glowpill { 0%, 60% { opacity: 0; transform: translateY(40%); box-shadow: none; } 70%, 92% { opacity: 1; transform: none; box-shadow: 0 0 10px #8b6bff; } 100% { opacity: 0; } }
+[data-k="violet"] .pill { animation-name: lk-violetpill; }
+@keyframes lk-violetpill { 0%, 55% { opacity: 0; transform: scale(.8); } 65% { opacity: 1; transform: scale(1.05); box-shadow: 0 0 24px #b38bff; } 75%, 92% { opacity: 1; transform: none; box-shadow: 0 0 12px #a06bff; } 100% { opacity: 0; } }
+[data-k="blocks"] .blob1 { animation-name: lk-blob; } [data-k="blocks"] .blob2 { animation-name: lk-blob; animation-direction: reverse; } [data-k="blocks"] .c { animation-name: lk-fade-in; } [data-k="blocks"] .a { animation-name: lk-rise; }
+@keyframes lk-blob { 0%, 100% { border-radius: 50% 50% 50% 50%; transform: rotate(0); } 33% { border-radius: 62% 38% 55% 45%; transform: rotate(12deg) scale(1.06); } 66% { border-radius: 40% 60% 42% 58%; transform: rotate(-8deg); } }
+@keyframes lk-rise { 0% { transform: translateY(120%); } 25%, 85% { transform: none; } 100% { transform: translateY(120%); } }
+[data-k="wall"] .scroll { animation-name: lk-scroll; animation-timing-function: linear; } [data-k="wall"] .swap { animation-name: lk-swap; } [data-k="wall"] .a { animation-name: lk-bob; }
+@keyframes lk-scroll { from { transform: translateX(0); } to { transform: translateX(-38%); } }
+@keyframes lk-swap { 0% { clip-path: inset(0 0 100% 0); color: #b8fff0; } 15% { clip-path: inset(0 0 0 0); } 45% { color: #b8fff0; } 50%, 80% { color: #ffffff; clip-path: inset(0 0 0 0); } 100% { clip-path: inset(100% 0 0 0); color: #fff; } }
+[data-k="spot"] .dim { animation-name: lk-dim; } [data-k="spot"] .tip { animation-name: lk-tip; }
+@keyframes lk-dim { 0%, 15% { opacity: 0; } 30%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes lk-tip { 0%, 30% { opacity: 0; transform: translateX(20%); } 42%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+[data-k="tilt"] .a { animation-name: lk-tilt; } [data-k="tilt"] .b { animation-name: lk-prop; } [data-k="tilt"] .c { animation-name: lk-step; }
+@keyframes lk-tilt { 0%, 100% { transform: perspective(250px) rotateY(-30deg) rotateZ(6deg); } 50% { transform: perspective(250px) rotateY(-8deg) rotateZ(0deg); } }
+@keyframes lk-prop { 0%, 100% { transform: rotate(-12deg) translateY(0); } 50% { transform: rotate(-26deg) translate(-20%, -30%); } }
+[data-k="pills"] .a { animation-name: lk-slide; } [data-k="pills"] .p1 { animation-name: lk-p1; } [data-k="pills"] .p2 { animation-name: lk-p2; }
+@keyframes lk-slide { 0%, 45% { transform: none; } 55%, 95% { transform: translateX(-12%); } 100% { transform: none; } }
+@keyframes lk-p1 { 0%, 5% { opacity: 0; transform: translateY(30%); } 12%, 42% { opacity: 1; transform: none; } 50%, 100% { opacity: 0; } }
+@keyframes lk-p2 { 0%, 50% { opacity: 0; transform: translateY(30%); } 58%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+[data-k="macro"] .a { animation-name: lk-skim; animation-timing-function: linear; } [data-k="macro"] .c { animation-name: lk-fade-in; }
+@keyframes lk-skim { 0% { transform: perspective(220px) rotateX(38deg) rotateZ(-14deg) translateX(18%); filter: blur(1.5px); } 50% { filter: blur(0); } 100% { transform: perspective(220px) rotateX(38deg) rotateZ(-14deg) translateX(-18%); filter: blur(1.5px); } }
+[data-k="words"] .b { animation-name: lk-wordcard; animation-timing-function: steps(1); } [data-k="words"] .a { animation-name: lk-wordph; animation-timing-function: steps(1); }
+@keyframes lk-wordcard { 0% { opacity: 1; } 40% { opacity: 0; } 80% { opacity: 1; } }
+@keyframes lk-wordph { 0% { opacity: .25; transform: rotate(-14deg); } 40% { opacity: 1; transform: rotate(-14deg) translateX(-140%) scale(1.15); } 80% { opacity: .25; transform: rotate(-14deg); } }
+[data-k="shapes"] .dots { animation-name: lk-dots; } [data-k="shapes"] .dots2 { animation-name: lk-dots2; } [data-k="shapes"] .c { animation-name: lk-pop; }
+@keyframes lk-dots { 0%, 100% { transform: none; } 50% { transform: translate(10px, 6px); } }
+@keyframes lk-dots2 { 0%, 100% { transform: none; } 50% { transform: translate(-10px, -6px); } }
+[data-k="neon"] .ring { animation-name: lk-ring; } [data-k="neon"] .gem { animation-name: lk-gem; }
+@keyframes lk-ring { 0%, 100% { transform: scale(.92); opacity: .7; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes lk-gem { from { transform: rotate(45deg); } to { transform: rotate(405deg); } }
+[data-k="data"] .bars rect { transform-box: fill-box; transform-origin: bottom; animation-name: lk-bar; } [data-k="data"] .bars rect:nth-child(2) { animation-delay: .1s; } [data-k="data"] .bars rect:nth-child(3) { animation-delay: .2s; } [data-k="data"] .bars rect:nth-child(4) { animation-delay: .3s; } [data-k="data"] .bars rect:nth-child(5) { animation-delay: .4s; } [data-k="data"] .call { animation-name: lk-call; }
+@keyframes lk-bar { 0%, 10% { transform: scaleY(0); } 35%, 85% { transform: scaleY(1); } 100% { transform: scaleY(0); } }
+@keyframes lk-call { 0%, 40% { opacity: 0; transform: translate(-60%, 60%) scale(.6); } 52%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+[data-k="tunnel"] .a { animation-name: lk-fly; animation-timing-function: linear; } [data-k="tunnel"] .c { animation-name: lk-grow; }
+@keyframes lk-fly { from { transform: scale(1); opacity: 1; } 80% { transform: scale(2.2); opacity: .3; } to { transform: scale(2.6); opacity: 0; } }
+@keyframes lk-grow { 0% { transform: scale(.6); opacity: 0; } 30%, 80% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+[data-k="drawn"] .clouds { animation-name: lk-clouds; animation-timing-function: linear; } [data-k="drawn"] .a { animation-name: lk-wobble; } [data-k="drawn"] .sign { animation-name: lk-sign; }
+@keyframes lk-clouds { from { transform: translateX(6%); } to { transform: translateX(-6%); } }
+@keyframes lk-wobble { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(-1deg) translateY(-3%); } }
+@keyframes lk-sign { 0%, 100% { transform: rotate(8deg); } 25% { transform: rotate(-4deg) scale(1.1); } 50% { transform: rotate(10deg); } }
+[data-k="orbit"] .ring { animation-name: lk-orbitring; } [data-k="orbit"] .coin { animation-name: lk-coin; }
+@keyframes lk-orbitring { 0%, 100% { transform: rotate(-12deg); box-shadow: 0 0 6px rgba(199,240,74,.4); } 50% { transform: rotate(-4deg); box-shadow: 0 0 16px rgba(199,240,74,.9); } }
+@keyframes lk-coin { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(560%, 120%) scale(.7); } 100% { transform: translate(0, 0) scale(1); } }
+[data-k="hero"] .a { animation-name: lk-heroph; } [data-k="hero"] .b { animation-name: lk-herocard; } [data-k="hero"] .cube { animation-name: lk-cube; }
+@keyframes lk-heroph { 0%, 100% { transform: perspective(260px) rotateY(24deg); } 50% { transform: perspective(260px) rotateY(10deg); } }
+@keyframes lk-herocard { 0%, 100% { transform: perspective(260px) rotateY(18deg) translate(-30%, 10%); box-shadow: 2px 2px 0 #4a3bb0, 3px 4px 8px rgba(0,0,0,.2); } 50% { transform: perspective(260px) rotateY(6deg) translate(4%, -16%); box-shadow: 4px 5px 0 #4a3bb0, 10px 14px 22px rgba(0,0,0,.28); } }
+@keyframes lk-cube { 0%, 100% { transform: rotate(18deg) translateY(0); } 50% { transform: rotate(60deg) translateY(-30%); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
