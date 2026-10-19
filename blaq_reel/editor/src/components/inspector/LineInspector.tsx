@@ -11,6 +11,7 @@ import { Button } from '../ui/button';
 import { Choice, Field, Marked, Note, TextArea, TextInput } from '../ui/fields';
 import { SliderRow } from '../ui/slider-row';
 import { Body, Head, tc, useLookOptions } from './common';
+import { JobNote, voice } from './Voicing';
 
 /** A line: what it says, its anchors and their actions, its screen, pause and chapter. */
 export function LineInspector({ i }: { i: number }) {
@@ -105,6 +106,13 @@ export function LineInspector({ i }: { i: number }) {
         <Field label="Look from this line">
           <Choice label="Look from this line" value={String(sl.look ?? '')} options={looksOr('Keep the look before')} onChange={(x) => change((d) => setLine(d, i, 'look', x))} />
         </Field>
+        <Field label="Voice">
+          <Button variant="primary" onClick={() => voice(i)}>
+            Re-voice this line
+          </Button>
+          <Note>The rest of the take is kept.</Note>
+        </Field>
+        <JobNote k={`voice:${i}`} />
         <Field label="Line">
           <div className="grid grid-cols-2 gap-2">
             <Button

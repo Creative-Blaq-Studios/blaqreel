@@ -6,7 +6,11 @@ import { Library } from '@/components/Library';
 import { Preview } from '@/components/Preview';
 import { Rail, type Tab } from '@/components/Rail';
 import { Timeline } from '@/components/timeline/Timeline';
-import { TopBar } from '@/components/TopBar';
+import { JobBar, TopBar } from '@/components/TopBar';
+import { RenderDialog } from '@/components/dialogs/RenderDialog';
+import { RendersDialog } from '@/components/dialogs/RendersDialog';
+import { AlignDialog, NewReelDialog, RenameDialog, ScriptDialog, TranslateDialog } from '@/components/dialogs/ReelDialogs';
+import { still } from '@/components/Preview';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { clock, useClock } from '@/store/clock';
 import { useAutosave } from '@/store/autosave';
@@ -38,6 +42,14 @@ export function App() {
         </div>
         <Timeline />
       </div>
+      <JobBar />
+      <RenderDialog />
+      <RendersDialog />
+      <NewReelDialog onOpen={open} />
+      <RenameDialog onOpen={open} />
+      <AlignDialog />
+      <ScriptDialog />
+      <TranslateDialog onOpen={open} />
       <Toaster theme="dark" position="top-center" toastOptions={{ style: { background: '#1c1c20', border: '1px solid #35353d', color: '#f3f3f5', fontFamily: 'Outfit, sans-serif' } }} />
     </TooltipProvider>
   );
@@ -141,6 +153,7 @@ function useKeys() {
         clock.toggle();
       } else if (e.key === 'Escape') ed.select(null);
       else if (e.key === 'l' || e.key === 'L') clock.setLoop(!useClock.getState().loop);
+      else if (e.key === 's' || e.key === 'S') void still();
       else if (e.key === '[') clock.prevScene();
       else if (e.key === ']') clock.nextScene();
       else if (e.key === 'Delete' || e.key === 'Backspace') {

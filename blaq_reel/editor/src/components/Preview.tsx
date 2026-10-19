@@ -1,4 +1,6 @@
-import { Pause, Play, Redo2, Repeat, SkipBack, SkipForward, Undo2 } from 'lucide-react';
+import { Camera, Pause, Play, Redo2, Repeat, SkipBack, SkipForward, Undo2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { api } from '@/api/client';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { useStudioState } from '@/api/queries';
@@ -124,6 +126,22 @@ function LiveStatus() {
   );
 }
 
+/** Renders a full-size still at the playhead and opens it. */
+export async function still() {
+  const { reel, format } = useEditor.getState();
+  if (!reel) return;
+  const t = clock.now();
+  toast(`Rendering a still at ${t.toFixed(2)} s`);
+  try {
+    const r = await api.still(reel, format, t);
+    if (!r.ok) throw new Error('see the log');
+    toast.success(`Still saved: ${r.path.split('/').slice(-3).join('/')}`);
+    window.open(r.url, '_blank');
+  } catch (e) {
+    toast.error(`The still failed: ${(e as Error).message}`);
+  }
+}
+
 /** The time, play and scene skipping, and looping the scene. */
 function Transport() {
   const t = useClock((s) => s.t);
@@ -166,7 +184,12 @@ function Transport() {
           </button>
         </Tooltip>
       </div>
-      <div className="flex w-[120px] justify-end gap-1">
+      <div className="flex justify-end gap-1">
+        <Tooltip label="Render a full-size still at the playhead (S)">
+          <button className={round} onClick={still} aria-label="Still" data-testid="still">
+            <Camera className="size-[15px]" />
+          </button>
+        </Tooltip>
         <Tooltip label="Undo (⌘Z)">
           <button className={round} onClick={() => undo()} disabled={!canUndo} aria-label="Undo" data-testid="undo">
             <Undo2 className="size-[15px]" />

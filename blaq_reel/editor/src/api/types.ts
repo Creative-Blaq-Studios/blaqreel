@@ -156,3 +156,37 @@ export type Beats = {
   downbeats?: number[];
   beatsPerBar?: number;
 };
+
+/** A language of a reel, from `GET /api/n/variants`. */
+export type Variant = { id: string; lang: string; own: string; name?: string; take?: boolean; current?: boolean; problems?: unknown[]; appHasIt?: boolean };
+/** A hook of a reel: another opening line. */
+export type Hook = { id: string; n: number; say: string };
+/** `GET /api/n/variants`: the reel's languages and hooks, and the languages to offer. */
+export type Variants = {
+  reel: string;
+  own: string;
+  ownName: string;
+  languages: Variant[];
+  hooks: Hook[];
+  suggest: { lang: string; name: string; kokoro: boolean; appHasIt: boolean }[];
+};
+
+/** A job the studio runs for the editor: voicing, aligning, drafting, translating. */
+export type Job = {
+  id: string;
+  kind: string;
+  reel: string;
+  line?: number;
+  state: 'queued' | 'running' | 'done' | 'failed';
+  log: string[];
+  result?: Record<string, unknown>;
+  error?: string;
+  unimplemented?: boolean;
+};
+
+/** A file beside a render, from `GET /api/n/outputs`. */
+export type Output = { file: string; url: string; bytes: number; modified: string };
+/** A finished video, from `GET /api/library`. */
+export type Video = { file: string; path: string; reel: string; format: string; bytes: number; duration: number; modified: string };
+/** What cleaning up would remove, from `GET /api/clean`. */
+export type CleanPlan = { items: { path: string; bytes: number; why: string }[]; total: number };

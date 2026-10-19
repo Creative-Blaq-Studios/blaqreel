@@ -1,4 +1,4 @@
-import type { Beats, Catalogue, Format, Looks, Peaks, Plan, Spec, SpecEntry, StudioState } from './types';
+import type { Beats, Catalogue, CleanPlan, Format, Job, Looks, Output, Peaks, Plan, Spec, SpecEntry, StudioState, Variants, Video } from './types';
 
 /** A request the studio refused, with what it said. */
 export class StudioError extends Error {
@@ -37,12 +37,31 @@ export const api = {
   spec: (name: string) => call<Spec | null>(`/api/spec?name=${q(name)}`),
   saveSpec: (name: string, spec: Spec) =>
     call<{ ok: boolean }>(`/api/spec?name=${q(name)}`, { method: 'PUT', body: JSON.stringify(spec) }),
+  /** Saves [spec] as [name], moving it from [from]; refused when [name] is taken. */
+  renameSpec: (name: string, from: string, spec: Spec) =>
+    call<{ ok: boolean }>(`/api/spec?name=${q(name)}&from=${q(from)}`, { method: 'PUT', body: JSON.stringify(spec) }),
   plan: (reel: string, format: Format) => call<Plan>(`/api/n/plan?reel=${q(reel)}&format=${format}`),
   brand: () => call<Record<string, string>>('/api/brand'),
   catalogue: () => call<Catalogue | null>('/api/catalogue'),
   looks: () => call<Looks>('/api/n/looks'),
   peaks: (reel: string, n: number) => call<Peaks>(`/api/n/peaks?reel=${q(reel)}&n=${n}`),
   beats: (reel: string) => call<Beats>(`/api/n/beats?reel=${q(reel)}`),
+  variants: (reel: string) => call<Variants>(`/api/n/variants?reel=${q(reel)}`),
+  /** Starts a job (`voice`, `align`, `translate`, `draft`): its id. */
+  startJob: (kind: string, body: Record<string, unknown>) =>
+    call<{ ok: boolean; id: string; state: string }>(`/api/n/${kind}`, { method: 'POST', body: JSON.stringify(body) }),
+  job: (id: string) => call<Job>(`/api/n/job?id=${q(id)}`),
+  script: (reel: string) => call<{ ok: boolean; script: string; tts: string; files: string[] }>('/api/n/script', { method: 'POST', body: JSON.stringify({ reel }) }),
+  outputs: (reel: string) => call<Output[]>(`/api/n/outputs?reel=${q(reel)}`),
+  library: () => call<{ videos: Video[] }>('/api/library'),
+  cleanPlan: (finals: boolean) => call<CleanPlan>(`/api/clean${finals ? '?finals=1' : ''}`),
+  clean: (finals: boolean) => call<{ ok: boolean; freed: number }>(`/api/clean${finals ? '?finals=1' : ''}`, { method: 'POST' }),
+  reveal: (file: string) => call<{ ok: boolean }>(`/api/reveal?file=${q(file)}`, { method: 'POST' }),
+  openFile: (file: string) => call<{ ok: boolean }>(`/api/openfile?file=${q(file)}`, { method: 'POST' }),
+  /** Queues the finished video(s): the query is the render dialog's choices. */
+  final: (query: string) => call<{ ok: boolean }>(`/api/final?${query}`, { method: 'POST' }),
+  still: (reel: string, format: Format, t: number) =>
+    call<{ ok: boolean; url: string; path: string }>(`/api/still?t=${t.toFixed(2)}&reel=${q(reel)}&format=${format}`, { method: 'POST' }),
 };
 
 /** Whether a spec is a narrated reel the editor can open: one with lines. */

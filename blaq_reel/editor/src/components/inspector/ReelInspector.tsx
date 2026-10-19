@@ -6,6 +6,7 @@ import { usePlanNow } from '@/store/session';
 import { Choice, Field, Note, Options, TextInput } from '../ui/fields';
 import { SliderRow } from '../ui/slider-row';
 import { Body, Head, useLookOptions } from './common';
+import { TakeField } from './Voicing';
 
 type Voice = { provider?: string; voice?: string; audio?: string; pace?: number; speed?: number; tone?: string };
 
@@ -104,6 +105,7 @@ export function ReelInspector() {
             onChange={(x, final) => change((d) => setVoice(d, 'speed', x === 1 ? null : x), final)}
           />
         </Field>
+        <TakeField />
         <Field label="Tone">
           <TextInput label="Tone" value={v.tone ?? ''} placeholder="warm, unhurried" onCommit={(x) => change((d) => setVoice(d, 'tone', x.trim()))} />
         </Field>
