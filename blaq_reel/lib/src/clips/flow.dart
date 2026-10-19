@@ -157,6 +157,11 @@ String clipFlow(
           out.writeln('# The reel draws a ${x.kind.name} here.');
         case ActionKind.hear:
           out.writeln('# The app hears: ${x.text}');
+        case ActionKind.camera:
+        case ActionKind.lens:
+        case ActionKind.move:
+          // The reel's own motion, not something the app does.
+          break;
       }
     }
   }

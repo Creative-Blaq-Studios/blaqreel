@@ -74,8 +74,7 @@ void main() {
       // brings it to
       final spec = _spec();
       final lines = (spec['lines']! as List).cast<Map<String, Object?>>();
-      lines[1] = {...lines[1], 'screen': 'draft', 'via': 'morph'}
-        ..remove('do');
+      lines[1] = {...lines[1], 'screen': 'draft', 'via': 'morph'}..remove('do');
       lines[2] = {...lines[2], 'screen': 'draft'};
       // When it is planned
       final p = narrationPlan(spec, _take(), format: 'wide');

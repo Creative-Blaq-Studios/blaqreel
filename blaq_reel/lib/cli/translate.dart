@@ -183,6 +183,9 @@ ${hooks.isEmpty ? '' : '  "hooks": [{"lines": [the same shape as "lines"]}],\n'}
             'types into ${part(e.value is Map ? (e.value as Map)['into'] : null)}',
           'focus' => 'points at ${part(e.value)}',
           'lift' => 'lifts ${part(e.value)}',
+          'move' => 'moves ${part(e.value)}',
+          'camera' => 'moves the camera',
+          'lens' => 'changes the focus',
           'go' => 'goes to the screen "${e.value}"',
           'count' => 'counts up a figure',
           'pill' => 'shows a label',
@@ -445,7 +448,7 @@ Answer again with the whole translation, every problem put right and nothing els
               if ((e.value! as Map)['at'] != null)
                 'at': part((e.value! as Map)['at']),
             },
-            'tap' || 'focus' || 'lift' => part(e.value),
+            'tap' || 'focus' || 'lift' || 'move' => part(e.value),
             'count' when e.value is Map && (e.value! as Map)['part'] != null =>
               {
                 ...(e.value! as Map).cast<String, Object?>(),

@@ -182,9 +182,57 @@ used should get a still picture for the second.
 | `clip` | `"flow"`, or `{"flow" or "file", "fit", "speed", "from", "to", "hold"}` | a recording of the real app plays inside the phone's screen |
 | `hear` | `"text"`, or `{"text", "cue"}` | the app hears the anchor's words: the text (written as the phone's recogniser would, `842 at Fynbos Market`) goes into the app's own seam, the host's `cues` entry named `cue` (`speech` by default), a word at a time 0.45 s after each is said. The app's own code makes what follows: a record appears when its words do |
 | `diagram` | `{"collapse" \| "flow" \| "total" \| "compare": {…}}` | copies of the app's parts lift out and explain what the product does, beside the phone |
+| `camera` | `{"zoom", "turn", "tilt", "roll", "x", "y", …timing}` | the camera moves on top of the look's own, and comes back. See [Motion](#motion) |
+| `lens` | `{"focus", "aperture", "blur", …timing}` | what is sharp changes: a depth in focus, the rest softer, a focus pull. See [Motion](#motion) |
+| `move` | part or `{"box"}`, with `{"x", "y", "z", "turn", "tilt", "roll", "scale", "opacity", …timing}` | the part moves in 3D off its screen, its place left open, and comes back. See [Motion](#motion) |
 
 Shorthands read the same as the long form: `"style"` beside `"focus"`,
 `"via"` beside `"go"`, `"into"` beside `"type"`.
+
+### Motion
+
+The camera, the lens and any part of a screen move on a word, as
+keyframes: a value is where a property goes from wherever it is; a list is
+every keyframe it passes through, the first where it starts, spread evenly
+over the move.
+
+```json
+"do": {
+  "with a code.": {
+    "camera": {"zoom": 1.25, "turn": -12, "for": 1.2},
+    "move": {"type": "AppCard", "text": "INVITE CODE", "z": [0, 140], "turn": 14},
+    "lens": {"focus": 140, "aperture": 4}
+  }
+}
+```
+
+| Action | Changes | At rest |
+| --- | --- | --- |
+| `camera` | `zoom` (multiplies: 1.2 is a fifth closer), `turn` (degrees: the right side swings away), `tilt` (the top goes away), `roll` (clockwise), `x` and `y` (the camera travels, in percent of the frame's shorter side: `x: 10` goes right, so the picture slides left) | 1, 0 |
+| `lens` | `focus` (the depth that is sharp, in the screen's points toward the camera: a part moved to `z: 120` is sharp at `focus: 120`), `aperture` (blur per 100 points of depth from it), `blur` (everything at once: a focus pull) | 0 |
+| `move` | `x`, `y`, `z` (the screen's points; `z` toward the camera), `turn`, `tilt`, `roll` (degrees), `scale`, `opacity` (0 to 1) | 0, 1 for scale and opacity |
+
+Each is on top of what the look does: a camera move adds to the look's
+drift, focus and lift zooms; a lens adds to the look's depth blur. A moved
+part leaves its screen as a copy, its place left open, with a shadow that
+grows as it rises.
+
+Timing, beside what it changes:
+
+| Key | | Default |
+| --- | --- | --- |
+| `for` | seconds it takes | 1 |
+| `ease` | `cinematic` (sets off and stops with no jolt), `smooth`, `out`, `in`, `arrive`, `drift`, `pop`, `linear` | `cinematic` |
+| `delay` | seconds after its word | 0 |
+| `hold` | seconds it stays once there | to its line's end + 1 s |
+| `back` | seconds going back to rest | as long as `for` |
+| `stay` | `true`: it never goes back, until another move takes over | |
+
+A move that starts while another of the same thing is under way takes over
+from wherever that one has it. A part is back by the time its screen goes;
+the camera and the lens carry on across screens. A move written wrongly
+(a property it cannot change, a word for a number, an ease that does not
+exist, a `move` with no part) stops the plan with what to write instead.
 
 ### tap, cursor and hand
 
@@ -1026,7 +1074,8 @@ problem is `{line, rule, message}`.
 | Rule | |
 | --- | --- |
 | `shape`, `screen`, `continuity`, `brackets`, `anchor` | lines read; screens are the kit's; a line starts where the one before left; brackets pair; every `do` key is an anchor |
-| `action` | drafted actions are `tap`, `type`, `hear`, `focus`, `lift`, `go`; each with its text |
+| `action` | drafted actions are `tap`, `type`, `hear`, `focus`, `lift`, `go`, `camera`, `lens`, `move`; each with its text |
+| `motion` | a `camera`, `lens` or `move` written wrongly; the message says what it can change and how to write it |
 | `target` | a part the screen has, copied exactly; or a point or box inside the screen, on or beside a part |
 | `part` | a box on a `tap`, `focus` or `lift` sits on a listed part: the tightest part that covers at least 80% of the box and is at most three times its size. The message names the part to use instead |
 | `cue` | a `hear` feeds a cue the host does not offer. Read from `app_reels/host.dart`: `cues: {'speech': …}` written out there gives the names, a `ReelHost` with no `cues` offers none. When the file cannot tell (no file, `cues: someMap`, a spread) this rule is skipped |
@@ -1074,6 +1123,7 @@ run): [`narration-plan.example.json`](narration-plan.example.json).
 | `type` | `text`, `into`, `words: [{w, t}]` (each typed word appears 0.04 s before it is said) |
 | `focus` | `box` or `part`, `style`, `e` (when it lets go) |
 | `lift` | `box` or `part`, `e` |
+| `camera`, `lens`, `move` | what it changes as written (a number or a list), `for`, `back` (worked out), `ease`, `stay`, `e` (when it starts back); a `move` its `box` or `part` |
 | `go` | `screen`, `via` (when not the push), `implicit` (a line's own screen), `beat` (`{was, n, bar}` when snapped) |
 | `scroll` | `to` |
 | `count` | `e`, `box` or `part`, `from`, `to`, `prefix`, `suffix`, `decimals`, `group`, `point`, and `bg`, `color`, `hold` when given |
@@ -1090,7 +1140,7 @@ Also public in `package:blaq_reel/narration.dart`: `usableTiming`,
 `ttsText`, `revealOf`, `viaOf`, `ctaOf`, the diagram model (`DiagramForm`,
 `DiagramItem`, `DiagramSpec`, `diagramPlan`), and the timing constants
 (`actionLead` 0.08, `goAfterTap` 0.34, `pushLength` 0.42, `focusHold` 0.7,
-`liftHold` 1.0, `speechGap` 0.6, `endCardMin` 3.2, `endCardAfter` 3.0,
+`liftHold` 1.0, `motionFor` 1.0, `speechGap` 0.6, `endCardMin` 3.2, `endCardAfter` 3.0,
 `lineLead` 0.3, `lineLinger` 0.25, `typedLead` 0.04, `countMin` 0.8,
 `pillHold` 0.6, `tipLead` 0.45, `tipHold` 0.5, `heroLength` 4,
 `morphLength` 0.7, `endMorphLength` 0.75, `endMorphCard` 0.33, `ctaRise`

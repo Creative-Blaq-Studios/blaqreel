@@ -4,6 +4,21 @@
 
 ### Added
 
+- **Motion on a word: `camera`, `lens` and `move`.** Three actions that
+  move things as keyframes, the way a motion designer would: the camera
+  zooms, turns, tilts, rolls and travels on top of the look's own; the
+  lens changes which depth is sharp, how soft the rest goes, or blurs
+  everything for a focus pull; any part of a screen moves in 3D (across,
+  toward the camera, turning, growing, fading), its place left open. A
+  value is where it goes; a list is every keyframe it passes through. Each
+  takes `for`, `ease` (`cinematic` by default: no jolt as it sets off or
+  stops), `delay`, `hold`, `back` and `stay`, and a later move takes over
+  from an earlier one under way. A move written wrongly stops the plan
+  with what to write instead. In the studio they are the **Motion** track:
+  a row for the camera, the lens and each part moved, every move a bar
+  with a diamond at each keyframe, its start and end dragged for its delay
+  and hold, and an inspector for its values, ease and timing; a part's
+  menu offers **Move it in 3D**.
 - **A live preview in the studio.** The editor's preview is the real reel,
   drawn in the page as you play and edit: the app's own screens, the look,
   the lifts and the words, at the browser's frame rate (60 fps on the

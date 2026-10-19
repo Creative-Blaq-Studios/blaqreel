@@ -743,6 +743,15 @@ Map<String, Object?> _plan(
             });
           case ActionKind.scroll:
             actions.add({...base, 'to': x.to});
+          case ActionKind.camera:
+          case ActionKind.lens:
+          case ActionKind.move:
+            actions.add({
+              ...base,
+              if (x.box != null) 'box': x.box,
+              if (x.part != null) 'part': x.part,
+              ...x.options,
+            });
           case ActionKind.tip:
             break;
         }
@@ -1079,6 +1088,31 @@ Map<String, Object?> _plan(
       e = hold is num ? at + hold.toDouble() : spans[l].e + liftHold;
     }
     a['e'] = _r(math.max(at + 0.2, math.min(e, nextCut(at))));
+  }
+
+  // Motion: from its word (and its `delay`) over `for`, held for its `hold`
+  // or to its line's end, then back over `back`, unless it `stay`s. A part
+  // moves on its own screen, so it is back by the time the screen goes; the
+  // camera and the lens carry on across screens.
+  for (final a in actions) {
+    if (!isMotionKind(a['kind'])) continue;
+    double seconds(String key, double or, double lo, double hi) =>
+        a[key] is num ? (a[key]! as num).toDouble().clamp(lo, hi) : or;
+    final wait = seconds('delay', 0, 0, 10);
+    if (wait > 0) a['t'] = _r(tOf(a) + wait);
+    final at = tOf(a);
+    final travel = seconds('for', motionFor, 0.05, 30);
+    final hold = a['hold'];
+    final l = a['line']! as int;
+    final until = a['kind'] == 'move' ? nextCut(at) : length;
+    final e = a['stay'] == true
+        ? until
+        : hold is num
+        ? at + travel + hold.toDouble().clamp(0, 600)
+        : math.max(at + travel, spans[l].e + liftHold);
+    a['for'] = _r(travel);
+    a['back'] = _r(seconds('back', travel, 0.05, 30));
+    a['e'] = _r(math.max(at + 0.05, math.min(e, until)));
   }
 
   // ── When each line is on screen ──────────────────────────────────────

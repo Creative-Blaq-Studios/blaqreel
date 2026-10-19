@@ -44,6 +44,7 @@ import 'deliver.dart';
 import 'journey.dart';
 import 'languages.dart';
 import 'model.dart';
+import 'motion_moves.dart';
 import 'plan.dart';
 import 'variants.dart';
 import '../looks/colors.dart';
@@ -948,6 +949,8 @@ class NarratedReel {
         );
       }
       final clips = <ScreenClip>[];
+      // Parts the spec moves, each with its moves, by what names it.
+      final partMoves = <String, (Object?, List<MotionMove>)>{};
       var scroll = Track.from(0);
       var scrolled = false;
       for (final a in actions) {
@@ -1197,6 +1200,14 @@ class NarratedReel {
           case 'scroll':
             scroll = scroll.hold(at).to(at + 800.ms, n(a['to'] ?? 0));
             scrolled = true;
+          case 'move':
+            final target =
+                part ?? (box is List && box.length == 4 ? box : null);
+            if (target == null) break;
+            (partMoves[jsonEncode(target)] ??= (
+              target,
+              [],
+            )).$2.add(MotionMove.of(a, kind: 'move', local: local));
           case 'count':
             final cut = box is List && box.length == 4 ? rectOf(box) : null;
             if (cut == null && part == null) break;
@@ -1365,6 +1376,38 @@ class NarratedReel {
               ),
             );
         }
+      }
+      // Each moved part, one copy of it following all its moves.
+      for (final (target, ms) in partMoves.values) {
+        final m = motionOfPart(ms);
+        final motion = Motion(
+          x: m.x,
+          y: m.y,
+          z: m.z,
+          tilt: m.tilt,
+          turn: m.turn,
+          roll: m.roll,
+          scale: m.scale,
+          opacity: onShow(m.opacity),
+          blur: path?.blur,
+        );
+        final open = motionOpen(ms);
+        lifts.add(
+          target is List
+              ? Lift.box(
+                  rectOf(target),
+                  motion: motion,
+                  shadow: 0.3,
+                  open: open,
+                )
+              : Lift(
+                  where: pick(target),
+                  motion: motion,
+                  radius: kit.liftRadius,
+                  shadow: 0.3,
+                  open: open,
+                ),
+        );
       }
       final popped = pop == null
           ? scale
@@ -1731,7 +1774,40 @@ class NarratedReel {
     // Room the phone makes for product diagrams, filled in below.
     final rooms = <(double, double, DiagramRoom)>[];
     final short = math.min(stageSize.width, stageSize.height);
-    CameraPose poseOf(Look l, Duration t) {
+    // The spec's own camera and lens moves, on top of each look's.
+    List<MotionMove> movesOf(String kind) => [
+      for (final a in actions)
+        if (a['kind'] == kind) MotionMove.of(a, kind: kind, local: local),
+    ];
+    final cameraMoves = motionTracks(
+      movesOf('camera'),
+      rest: motionProperties['camera']!,
+    );
+    final lensMoves = motionTracks(
+      movesOf('lens'),
+      rest: motionProperties['lens']!,
+    );
+    CameraPose moved(CameraPose p, Duration t) {
+      if (cameraMoves.isEmpty && lensMoves.isEmpty) return p;
+      double cam(String k, double rest) => cameraMoves[k]?.at(t) ?? rest;
+      double lens(String k) => lensMoves[k]?.at(t) ?? 0;
+      return CameraPose(
+        tilt: p.tilt + cam('tilt', 0),
+        turn: p.turn + cam('turn', 0),
+        roll: p.roll + cam('roll', 0),
+        zoom: p.zoom * cam('zoom', 1),
+        // The camera travels right, so the picture slides left.
+        pan: p.pan - Offset(cam('x', 0), cam('y', 0)) * short / 100,
+        focus: p.focus + lens('focus'),
+        aperture: math.max(0, p.aperture + lens('aperture')),
+        depth: p.depth,
+        blur: math.max(0, p.blur + lens('blur')),
+        lens: p.lens,
+        distance: p.distance,
+      );
+    }
+
+    CameraPose lookPose(Look l, Duration t) {
       final d = l.device, c = l.camera;
       final w = d.period <= 0
           ? 0.0
@@ -1782,6 +1858,8 @@ class NarratedReel {
         lens: c.lens?.moved(-glide / short),
       );
     }
+
+    CameraPose poseOf(Look l, Duration t) => moved(lookPose(l, t), t);
 
     // ── Product diagrams, beside the phone ───────────────────────────────
     final diagrams = <FrameDiagram>[];
@@ -1896,6 +1974,7 @@ class NarratedReel {
           focus: _lerp(pa.focus, pb.focus, f),
           aperture: _lerp(pa.aperture, pb.aperture, f),
           depth: _lerp(pa.depth, pb.depth, f),
+          blur: _lerp(pa.blur, pb.blur, f),
           distance: pa.distance == null && pb.distance == null
               ? null
               : _lerp(pa.distance ?? 1100, pb.distance ?? 1100, f),

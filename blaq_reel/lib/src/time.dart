@@ -53,6 +53,35 @@ abstract final class Ease {
 
   /// Past the mark and back: something popping into place.
   static const Curve pop = Cubic(0.34, 1.56, 0.64, 1);
+
+  /// A camera operator's move: no jolt as it sets off or as it stops, its
+  /// speed and its acceleration both easing from and to nothing. The ease
+  /// a move gets when it names none.
+  static const Curve cinematic = _Smootherstep();
+
+  /// The eases a spec can name, by name: what [named] reads.
+  static const Map<String, Curve> byName = {
+    'cinematic': cinematic,
+    'smooth': inOut,
+    'out': out,
+    'in': leave,
+    'arrive': arrive,
+    'drift': drift,
+    'pop': pop,
+    'linear': linear,
+  };
+
+  /// The ease called [name]; [cinematic] for null or a name not in
+  /// [byName].
+  static Curve named(String? name) => byName[name] ?? cinematic;
+}
+
+/// Smootherstep: 6p⁵ − 15p⁴ + 10p³.
+class _Smootherstep extends Curve {
+  const _Smootherstep();
+
+  @override
+  double transformInternal(double p) => p * p * p * (p * (p * 6 - 15) + 10);
 }
 
 /// A value at a moment, reached from the keyframe before it along [ease].

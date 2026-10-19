@@ -338,6 +338,9 @@ check (`part`) and turned into the part by the studio.
 | `hero` | `"scene"`, or `{"scene", "box": "full"\|[l, t, w, h], "behind"}` | a rendered 3D hero clip plays |
 | `clip` | `"flow"`, or `{"flow" or "file", "fit": "screen"\|"frame", "speed": "fit"\|rate, "from", "to", "hold"}` | a device recording plays in the phone's screen until the next screen change |
 | `hear` | `"text"`, or `{"text", "cue"}`; the text as the phone's recogniser writes it (`842 at Fynbos Market`), in the order the app reads it; the cue one the host offers | the app hears the anchor's words through the host's `cues` seam (`speech`), a word at a time as said; its own code makes what follows. Use it wherever a line says the person speaks |
+| `camera` | `{"zoom", "turn", "tilt", "roll", "x", "y"}` over the look's camera: zoom multiplies, angles in degrees, `x`/`y` percent of the frame's shorter side; a value or a list of keyframes; timing `for` (1), `ease` (`cinematic`), `delay`, `hold`, `back`, `stay` | the camera moves from the word, holds to the line's end + 1 s (or its `hold`), and eases back |
+| `lens` | `{"focus", "aperture", "blur"}`: the sharp depth (the screen's points toward the camera), blur per 100 points from it, blur over everything; same timing | depth of field changes from the word: focus on a part moved to `z`, soften the rest, pull focus |
+| `move` | part or `{"box"}` with `{"x", "y", "z", "turn", "tilt", "roll", "scale", "opacity"}` (the screen's points, degrees); same timing | the part leaves its screen in 3D, its place left open, and comes back before the screen goes |
 | `diagram` | `{"collapse": {"from", "to", "label", "merge"}}`, `{"flow": [pieces]}` (or `{"nodes", "direction"}`), `{"total": {"rows", "label", "to", …}}`, `{"compare": {"before", "after", "labels", "style": "side"\|"wipe"}}`; every form takes `hold` | copies of the app's parts explain what it does, beside the phone |
 
 A diagram **piece** is `"screen/Type"` (every match), `{"part":

@@ -2277,8 +2277,12 @@ class ReelStageState extends State<ReelStage> {
       (m, k) => math.max(m, k.value),
     );
     final risen = top <= 0 ? 1.0 : (lift.motion.at(t).z / top).clamp(0.0, 1.0);
+    final open = lift.open?.at(t) ?? 0;
     return Curves.easeInOut.transform(
-      (math.max(risen, _travel(lift, t)) / 0.75).clamp(0.0, 1.0),
+      (math.max(math.max(risen, open), _travel(lift, t)) / 0.75).clamp(
+        0.0,
+        1.0,
+      ),
     );
   }
 
@@ -2739,9 +2743,12 @@ class ReelStageState extends State<ReelStage> {
     final height = math.max(0.0, own.z);
     final travel = _travel(lift, t);
     final up = math.max(height / math.min(lift.shadowHeight * 0.4, 48), travel);
-    final open =
-        Curves.easeOut.transform(up.clamp(0.0, 1.0)) *
-        own.opacity.clamp(0.0, 1.0);
+    // A part moved by its own `open` leaves its place open however faint
+    // it is; one lifted opens as it rises, and only while it shows.
+    final open = lift.open != null
+        ? Curves.easeOut.transform(lift.open!.at(t).clamp(0.0, 1.0))
+        : Curves.easeOut.transform(up.clamp(0.0, 1.0)) *
+              own.opacity.clamp(0.0, 1.0);
     if (open <= 0.01) return const SizedBox.shrink();
     final cut = Rect.lerp(lifted.rect, lifted.full, _reveal(lift, t))!;
     final toward = lift.to == null

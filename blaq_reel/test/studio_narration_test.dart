@@ -290,6 +290,25 @@ void main() {
     );
   });
 
+  test('Given the editor, then motion has its own track: a row for the '
+      'camera, the lens and each part moved, with keyframes, and an '
+      'inspector for its values, ease and timing', () {
+    expect(
+      editorPage,
+      allOf([
+        contains("{ k: 'motion', n: 'Motion', g: 'Layers'"),
+        contains("camera: ['Camera move'"),
+        contains("lens: ['Lens'"),
+        contains("move: ['Move a part'"),
+        contains('function motionRow('),
+        contains('class="kf"'),
+        contains('function motionFields('),
+        contains("optsRow('mvEase', EASES"),
+        contains("'Move it in 3D'"),
+      ]),
+    );
+  });
+
   test('Given the editor, then its timeline is grouped, with transition '
       'chips, action bars, a Media track and the media bin', () {
     expect(

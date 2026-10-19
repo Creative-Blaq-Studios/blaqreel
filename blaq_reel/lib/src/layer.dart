@@ -454,6 +454,12 @@ class Lift {
   /// name there, or a part that is not one widget.
   final Rect? box;
 
+  /// How far open the slot it leaves is, 0 to 1, moment by moment, whatever
+  /// its [motion]'s opacity: for a part moved across or faded, which leaves
+  /// its place without rising. Null works it out from how high it has risen
+  /// and how far it has travelled.
+  final Track? open;
+
   /// A lift.
   Lift({
     required this.where,
@@ -469,6 +475,7 @@ class Lift {
     this.to,
     this.travel,
     this.layer,
+    this.open,
   }) : motion = motion ?? Motion(),
        box = null;
 
@@ -483,6 +490,7 @@ class Lift {
     this.shadowHeight = 140,
     this.carry = false,
     this.glass,
+    this.open,
   }) : where = const Pick(_nothing),
        motion = motion ?? Motion(),
        hole = null,

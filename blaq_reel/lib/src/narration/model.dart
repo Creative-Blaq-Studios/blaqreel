@@ -61,7 +61,160 @@ enum ActionKind {
   /// app's own code makes whatever follows, so a record appears when its
   /// words do.
   hear,
+
+  /// The camera moves: zooms, turns, tilts, rolls or travels across, on
+  /// top of the look's own camera (see [motionProperties]).
+  camera,
+
+  /// The lens changes: which depth is sharp, how fast the rest softens, a
+  /// blur over everything (see [motionProperties]).
+  lens,
+
+  /// A part of the screen moves in 3D: toward the camera, across, turning,
+  /// growing or fading, and back (see [motionProperties]).
+  move,
 }
+
+/// What each motion action ([ActionKind.camera], [ActionKind.lens],
+/// [ActionKind.move]) can change, and the value each rests at.
+///
+/// A camera's are on top of the look's camera: `zoom` multiplies (1.2 is a
+/// fifth closer), `turn`, `tilt` and `roll` add degrees (turn swings the
+/// right side away, tilt takes the top away, roll spins clockwise), and `x`
+/// and `y` move the camera across, in percent of the frame's shorter side
+/// (`x: 10` travels right, so the picture slides left).
+///
+/// A lens's add to the look's: `focus` is the depth that is sharp, in the
+/// screen's points toward the camera (a part moved to `z: 120` is sharp at
+/// `focus: 120`); `aperture` is how soft things go outside it, a blur per
+/// 100 points of depth; `blur` softens everything at once, a focus pull.
+///
+/// A part's are from where it sits on its screen: `x`, `y` and `z` in the
+/// screen's points (`z` toward the camera), `turn`, `tilt` and `roll` in
+/// degrees, `scale` and `opacity`.
+const motionProperties = <String, Map<String, double>>{
+  'camera': {'zoom': 1, 'turn': 0, 'tilt': 0, 'roll': 0, 'x': 0, 'y': 0},
+  'lens': {'focus': 0, 'aperture': 0, 'blur': 0},
+  'move': {
+    'x': 0,
+    'y': 0,
+    'z': 0,
+    'turn': 0,
+    'tilt': 0,
+    'roll': 0,
+    'scale': 1,
+    'opacity': 1,
+  },
+};
+
+/// A motion action's timing, beside its properties: `for` (seconds it takes,
+/// 1 by default), `ease` (one of [motionEases]), `delay` (seconds after its
+/// word), `hold` (seconds it stays before going back; by default until its
+/// line ends), `back` (seconds going back; as long as `for` by default) and
+/// `stay` (true: it never goes back, until another move takes over).
+const motionTiming = ['for', 'ease', 'delay', 'hold', 'back', 'stay'];
+
+/// The eases a motion action can name. `cinematic`, the default, sets off
+/// and stops with no jolt; `smooth` is a plain ease in and out; `out`
+/// leaves fast and settles long; `in` gathers speed; `arrive` is under way
+/// at once and lands slowly; `drift` slows to a stop; `pop` overshoots and
+/// settles back; `linear` keeps one speed.
+const motionEases = [
+  'cinematic',
+  'smooth',
+  'out',
+  'in',
+  'arrive',
+  'drift',
+  'pop',
+  'linear',
+];
+
+/// How long a motion action takes when it does not say, in seconds.
+const motionFor = 1.0;
+
+/// Whether [kind] (an action's name) is a motion action.
+bool isMotionKind(Object? kind) => motionProperties.containsKey(kind);
+
+/// What is wrong with a motion action [kind] written as [v], and how to put
+/// it right; null when nothing is.
+String? motionProblem(String kind, Object? v) {
+  final props = motionProperties[kind];
+  if (props == null) return null;
+  final names = props.keys.join(', ');
+  final example = switch (kind) {
+    'camera' => '{"zoom": 1.2, "turn": -8, "for": 1.2}',
+    'lens' => '{"focus": 120, "aperture": 3}',
+    _ => '{"label": "Invite code", "z": [0, 120], "turn": 10}',
+  };
+  if (v is! Map) {
+    return '$kind takes an object of what to change and how: $example.';
+  }
+  const partKeys = ['type', 'label', 'text', 'nth', 'box'];
+  var changes = 0;
+  for (final MapEntry(:key, :value) in v.entries) {
+    final k = '$key';
+    if (props.containsKey(k)) {
+      changes++;
+      final vs = value is num
+          ? [value]
+          : value is List && value.isNotEmpty && value.every((x) => x is num)
+          ? value.cast<num>()
+          : null;
+      if (vs == null) {
+        return '$kind\'s "$k" is ${_shown(value)}: write a number, or a list '
+            'of numbers it passes through in turn (${k == 'zoom' || k == 'scale' ? '[1, 1.3, 1.1]' : '[0, 120, 80]'}).';
+      }
+      if ((k == 'zoom' || k == 'scale') && vs.any((x) => x <= 0)) {
+        return '$kind\'s "$k" must stay above 0: 1 is as it is, 1.2 a fifth '
+            'bigger, 0.8 a fifth smaller.';
+      }
+      if (k == 'opacity' && vs.any((x) => x < 0 || x > 1)) {
+        return '$kind\'s "opacity" runs from 0 (gone) to 1 (as it is).';
+      }
+      if ((k == 'aperture' || k == 'blur') && vs.any((x) => x < 0)) {
+        return '$kind\'s "$k" cannot go below 0.';
+      }
+    } else if (k == 'ease') {
+      if (!motionEases.contains(value)) {
+        return '$kind\'s ease ${_shown(value)} is not one of '
+            '${motionEases.join(', ')}. Leave it out for cinematic.';
+      }
+    } else if (k == 'stay') {
+      if (value is! bool) {
+        return '$kind\'s "stay" is true (it stays where it ends) or false.';
+      }
+    } else if (motionTiming.contains(k)) {
+      if (value is! num || value < 0 || (k == 'for' && value == 0)) {
+        return '$kind\'s "$k" is ${_shown(value)}: write seconds, a number '
+            '${k == 'for' ? 'above 0' : 'from 0'} (${k == 'for' ? '1.2' : '0.5'}).';
+      }
+    } else if (!(kind == 'move' && partKeys.contains(k))) {
+      return '$kind has "$k", which it cannot change. ${_cap(kind)} '
+          'changes $names; its timing is ${motionTiming.join(', ')}'
+          '${kind == 'move' ? '; the part is type, label, text and nth, or a box' : ''}.';
+    }
+  }
+  if (changes == 0) {
+    return '$kind changes nothing: give it at least one of $names, as in '
+        '$example.';
+  }
+  if (kind == 'move') {
+    final box = v['box'];
+    final hasBox = box is List && box.length == 4 && box.every((x) => x is num);
+    if (!hasBox && v['type'] is! String && v['label'] is! String) {
+      return 'move needs the part it moves: name it as a part is named '
+          '({"type": "AppCard", "text": "INVITE CODE"} or {"label": "Save"}), '
+          'or give a "box": [left, top, width, height] in fractions of the '
+          'screen.';
+    }
+  }
+  return null;
+}
+
+String _shown(Object? v) => v is String ? '"$v"' : '$v';
+
+String _cap(String s) => s[0].toUpperCase() + s.substring(1);
 
 /// How long after a word starts the app hears it, in seconds: a phone's
 /// recogniser writes a word a moment after it ends.
@@ -272,6 +425,40 @@ class NarrationAction {
         : null;
     final m = v is Map ? v.cast<String, Object?>() : const <String, Object?>{};
     switch (k) {
+      case ActionKind.camera:
+      case ActionKind.lens:
+      case ActionKind.move:
+        // Its properties (a value, or a list of values passed through in
+        // turn) and its timing; for a part, the part or the box beside them.
+        final problem = motionProblem(k.name, v);
+        if (problem != null) throw FormatException(problem);
+        final props = motionProperties[k.name]!;
+        final options = <String, Object?>{
+          for (final MapEntry(:key, :value) in m.entries)
+            if (props.containsKey(key) &&
+                (value is num ||
+                    (value is List &&
+                        value.isNotEmpty &&
+                        value.every((x) => x is num))))
+              key: value
+            else if (motionTiming.contains(key) && value != null)
+              key: value,
+        };
+        if (k != ActionKind.move) return NarrationAction(k, options: options);
+        final part = partOf(m);
+        return NarrationAction(
+          k,
+          box: nums(m['box']),
+          part: part == null
+              ? null
+              : ({...part}..removeWhere(
+                  (key, _) =>
+                      props.containsKey(key) ||
+                      motionTiming.contains(key) ||
+                      key == 'box',
+                )),
+          options: options,
+        );
       case ActionKind.go:
         if (v is Map) {
           return NarrationAction(
@@ -444,6 +631,9 @@ class NarrationAction {
           ? (text ?? true)
           : {'text': ?text, 'at': ?(box ?? part), ...options},
     ActionKind.lift when options.isNotEmpty =>
+      part != null ? {...?part, ...options} : {'box': ?box, ...options},
+    ActionKind.camera || ActionKind.lens => options,
+    ActionKind.move =>
       part != null ? {...?part, ...options} : {'box': ?box, ...options},
     _ => box ?? {...?part, if (press) 'press': true},
   };

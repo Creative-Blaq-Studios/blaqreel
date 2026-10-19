@@ -303,6 +303,25 @@ List<DraftProblem> checkNarration(
               }
             case 'go':
               break;
+            case 'camera' || 'lens' || 'move':
+              final problem = motionProblem('$key', value);
+              if (problem != null) {
+                add(i, 'motion', '$problem (on ${_q(label)})');
+                break;
+              }
+              // A part named by its widget, or a box: both can be checked
+              // against the screen (a label alone cannot).
+              if (key == 'move' &&
+                  value is Map &&
+                  (value['box'] is List || value['type'] is String)) {
+                looks = true;
+                final why = _checkTarget(
+                  value['box'] is List ? value['box'] : value,
+                  current,
+                  inventory,
+                );
+                if (why != null) add(i, 'target', 'move on ${_q(label)}: $why');
+              }
             case 'scroll':
               add(
                 i,
@@ -315,7 +334,7 @@ List<DraftProblem> checkNarration(
                 i,
                 'action',
                 '"$key" on ${_q(label)} is not an action. Use tap, type, '
-                    'hear, focus, lift or go.',
+                    'hear, focus, lift, go, camera, lens or move.',
               );
           }
         }

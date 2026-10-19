@@ -61,7 +61,7 @@ const _editorBase = r'''<!doctype html>
   --text: #f3f3f5; --text2: #a3a3ad; --text3: #8a8a94;
   --accent: #FF6B00; --accent2: #ff8a3d;
   --ok: #22C55E; --warn: #FBBF24; --bad: #EF4444;
-  --c-look: #c9c9d1; --c-scene: #8b5cf6; --c-voice: #3b9eff; --c-words: #1fb6c9; --c-act: #FF6B00; --c-music: #e8457c; --c-sfx: #f5b83d; --c-media: #22C55E;
+  --c-look: #c9c9d1; --c-scene: #8b5cf6; --c-voice: #3b9eff; --c-words: #1fb6c9; --c-act: #FF6B00; --c-music: #e8457c; --c-sfx: #f5b83d; --c-media: #22C55E; --c-motion: #A3E635;
   --r-lg: 18px; --r-md: 12px; --r-sm: 8px;
   --ui: 'Outfit', 'Helvetica Neue', Arial, sans-serif; --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
   --k-ink: #17181A; --k-paper: #F1F1F3; --k-hl: #FFD97A;
@@ -449,6 +449,12 @@ button.pill:hover { background: rgba(255,107,0,.3); }
 .abar .hr { right: 0; border-right: 2px solid color-mix(in srgb, var(--k) 80%, #fff); }
 .abar.k-focus { --k: #FBBF24; } .abar.k-tap { --k: #e9e9ee; } .abar.k-type, .abar.k-hear { --k: var(--c-voice); }
 .abar.k-pill, .abar.k-tip, .abar.k-count { --k: var(--c-words); } .abar.k-orbit, .abar.k-diagram, .abar.k-hero, .abar.k-clip { --k: var(--c-scene); }
+/* Motion: a bar from its word to its rest, a diamond at each keyframe. */
+.abar.k-camera, .abar.k-move { --k: var(--c-motion); } .abar.k-lens { --k: #5EEAD4; }
+.abar.mbar { height: 22px; padding-left: 9px; align-items: flex-start; line-height: 14px; }
+.abar.mbar.stays { border-right-style: dashed; }
+.abar .kf { position: absolute; bottom: 2px; width: 5px; height: 5px; margin-left: -2.5px; background: color-mix(in srgb, var(--k) 55%, #fff); transform: rotate(45deg); pointer-events: none; z-index: 1; }
+.abar .kl { position: absolute; bottom: 4px; height: 1px; background: color-mix(in srgb, var(--k) 55%, #fff); opacity: .7; pointer-events: none; }
 /* The transition picker. */
 .txpop { position: fixed; z-index: 90; width: 300px; background: #1c1c20; border: 1px solid var(--line2); border-radius: 14px; padding: 12px; display: grid; gap: 10px; box-shadow: 0 18px 50px rgba(0,0,0,.55); }
 .txh { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; }
@@ -905,7 +911,27 @@ const KINDS = {
   hero: ['3D hero clip', 'A rendered hero clip plays from the word'],
   diagram: ['Product diagram', "A collapse, flow, total or before and after beside the phone, made of the app's own parts"],
   clip: ['Device clip', 'A recording of the real app plays in the phone from the word'],
+  camera: ['Camera move', 'The camera zooms, turns, tilts or travels from the word, holds, and comes back'],
+  lens: ['Lens', 'What is sharp changes from the word: a depth in focus, the rest softer, a focus pull'],
+  move: ['Move a part', 'A part moves in 3D from the word: toward the camera, across, turning, and back'],
 };
+// Motion: what each kind changes (key, label, unit, its value at rest), and the eases.
+const MOTION = {
+  camera: [['zoom', 'Zoom', '×', 1], ['turn', 'Turn', '°', 0], ['tilt', 'Tilt', '°', 0], ['roll', 'Roll', '°', 0], ['x', 'Across', '%', 0], ['y', 'Down', '%', 0]],
+  lens: [['focus', 'Sharp at depth', '', 0], ['aperture', 'Softness', '', 0], ['blur', 'Blur everything', '', 0]],
+  move: [['z', 'Toward the camera', '', 0], ['x', 'Across', '', 0], ['y', 'Down', '', 0], ['turn', 'Turn', '°', 0], ['tilt', 'Tilt', '°', 0], ['roll', 'Roll', '°', 0], ['scale', 'Size', '×', 1], ['opacity', 'Opacity', '', 1]],
+};
+const EASES = [['cinematic', 'Cinematic'], ['smooth', 'Smooth'], ['out', 'Out'], ['in', 'In'], ['arrive', 'Arrive'], ['drift', 'Drift'], ['pop', 'Pop'], ['linear', 'Linear']];
+const MOTION_TIMING = ['for', 'ease', 'delay', 'hold', 'back', 'stay'];
+const isMotion = (k) => Object.prototype.hasOwnProperty.call(MOTION, k);
+// What a motion action changes, in a few words: "zoom 1.3 · turn −8°".
+function motionSummary(a) {
+  const fmt = (v) => Array.isArray(v) ? v.map((x) => +(+x).toFixed(2)).join('→') : +(+v).toFixed(2);
+  return (MOTION[a.kind] || []).filter(([k]) => a[k] != null).map(([k, , u]) => `${k} ${fmt(a[k])}${u === '%' ? '%' : u}`).join(' · ');
+}
+// Which row of the Motion track an action is on: the camera, the lens, or the part it moves.
+function motionRow(a) { return a.kind === 'move' ? 'move:' + JSON.stringify(a.part || a.box || '') : a.kind; }
+function motionName(a) { return a.kind === 'camera' ? 'Camera' : a.kind === 'lens' ? 'Lens' : a.part ? String(a.part.text || a.part.label || a.part.type) : 'A box'; }
 // A product diagram's forms, and what each starts as when chosen.
 const DIAGRAMS = [['collapse', 'Collapse'], ['flow', 'Flow'], ['total', 'Total'], ['compare', 'Before / after']];
 function diagramDefault(form, here) {
@@ -947,6 +973,7 @@ const TRACKS = [
   { k: 'words', n: 'Captions', g: 'Layers', c: 'var(--c-words)', h: 36 },
   { k: 'media', n: 'Media', g: 'Layers', c: 'var(--c-media)', h: 36 },
   { k: 'act', n: 'Actions', g: 'Layers', c: 'var(--c-act)', h: 44 },
+  { k: 'motion', n: 'Motion', g: 'Layers', c: 'var(--c-motion)', h: 32 },
   { k: 'voice', n: 'Voice', g: 'Audio', c: 'var(--c-voice)', h: 44 },
   { k: 'music', n: 'Music', g: 'Audio', c: 'var(--c-music)', h: 36 },
   { k: 'sfx', n: 'Sound', g: 'Audio', c: 'var(--c-sfx)', h: 32 },
@@ -1506,7 +1533,7 @@ $('#copyB').addEventListener('click', copyTime);
 // With an action selected, press on the phone to place a point or drag a box.
 let drag = null;
 phone.addEventListener('pointerdown', (e) => {
-  const a = selAction(); if (!a || S.mode !== 'sketch' || !['tap', 'focus', 'lift', 'type'].includes(a.kind)) return;
+  const a = selAction(); if (!a || S.mode !== 'sketch' || !['tap', 'focus', 'lift', 'type', 'move'].includes(a.kind)) return;
   e.preventDefault(); phone.setPointerCapture(e.pointerId);
   const r = phone.getBoundingClientRect(), at = (ev) => [clamp((ev.clientX - r.left) / r.width), clamp((ev.clientY - r.top) / r.height)];
   drag = { a, from: at(e), to: at(e), at };
@@ -1607,7 +1634,7 @@ function drawTimeline() {
   const mh = $('#heads .th[data-k="media"]'); if (mh) mh.style.setProperty('--h', mediaH + 'px');
   // Actions: each a bar from when it starts to when it lets go, packed into rows.
   // Screen changes are the chips on Scenes, not bars here.
-  const ends = [], bars = (p.actions || []).map((a, i) => ({ a, i })).filter(({ a }) => a.kind !== 'go').map(({ a, i }) => {
+  const ends = [], bars = (p.actions || []).map((a, i) => ({ a, i })).filter(({ a }) => a.kind !== 'go' && !isMotion(a.kind)).map(({ a, i }) => {
     const s0 = a.t, e0 = Math.max(a.e != null ? a.e : a.t + .7, s0 + .35);
     let r = ends.findIndex((end) => end <= s0 - .02); if (r < 0) { r = ends.length; ends.push(e0); } else ends[r] = e0;
     return { a, i, s0, e0, r };
@@ -1615,6 +1642,20 @@ function drawTimeline() {
   const actH = Math.max(TRACK.act.h, ends.length * 20 + 8);
   out.push(lane({ ...TRACK.act, h: actH }, bars.map(({ a, i, s0, e0, r }) => `<div class="abar k-${esc(a.kind)}${a.beat ? ' onbeat' : ''}" style="left:${x(s0)}px;width:${Math.max(16, x(e0 - s0) - 2)}px;top:${4 + r * 20}px" data-type="act" data-i="${i}" title="${esc(a.kind)} on “${esc(a.anchor)}”${actAim(a) ? ', at ' + esc(actAim(a)) : ''}. Drag it onto another phrase${TRIM.has(a.kind) ? '; drag its end for how long it holds' : ''}${a.kind === 'lift' ? ', its start for how long it waits' : ''}">${a.kind === 'lift' ? '<i class="hl"></i>' : ''}<span><b>${esc(a.kind)}</b>${actAim(a) ? ' → ' + esc(actAim(a)) : ''}</span>${TRIM.has(a.kind) ? '<i class="hr"></i>' : ''}</div>`).join('')));
   const ah = $('#heads .th[data-k="act"]'); if (ah) ah.style.setProperty('--h', actH + 'px');
+  // Motion: a row for the camera, the lens and each part moved; each move a bar from its word
+  // to its rest, a diamond where it sets off, arrives, lets go and is back.
+  const mRows = [], mBars = (p.actions || []).map((a, i) => ({ a, i })).filter(({ a }) => isMotion(a.kind));
+  mBars.forEach(({ a }) => { const k = motionRow(a); if (!mRows.includes(k)) mRows.push(k); });
+  mRows.sort((u, v) => (u === 'camera' ? 0 : u === 'lens' ? 1 : 2) - (v === 'camera' ? 0 : v === 'lens' ? 1 : 2));
+  const motionH = Math.max(TRACK.motion.h, mRows.length * 26 + 8);
+  out.push(lane({ ...TRACK.motion, h: motionH }, mBars.length ? mBars.map(({ a, i }) => {
+    const go = +a.for || 1, back = +a.back || go, rest = a.stay ? a.e : a.e + back, w = Math.max(.35, rest - a.t), r = mRows.indexOf(motionRow(a));
+    const kf = (t) => `<i class="kf" style="left:${((t - a.t) * PX).toFixed(1)}px"></i>`;
+    const kl = (t0, t1) => `<i class="kl" style="left:${((t0 - a.t) * PX).toFixed(1)}px;width:${Math.max(0, (t1 - t0) * PX).toFixed(1)}px"></i>`;
+    const held = Math.max(a.e, a.t + go), keys = [a.t, a.t + go].concat(a.stay ? [] : [held, held + back]);
+    return `<div class="abar mbar k-${esc(a.kind)}${a.stay ? ' stays' : ''}" style="left:${x(a.t)}px;width:${Math.max(16, x(w) - 2)}px;top:${4 + r * 26}px" data-type="act" data-i="${i}" title="${esc(motionName(a))}: ${esc(motionSummary(a) || 'nothing yet')}, on “${esc(a.anchor)}”, over ${go.toFixed(2)} s${a.stay ? ', and it stays' : `, back over ${back.toFixed(2)} s`}. Drag it onto another phrase; drag its start for how long it waits, its end for how long it holds">${kl(a.t, a.t + go)}${a.stay ? '' : kl(held, held + back)}${keys.map(kf).join('')}<i class="hl"></i><span><b>${esc(motionName(a))}</b> ${esc(motionSummary(a))}</span>${a.stay ? '' : '<i class="hr"></i>'}</div>`;
+  }).join('') : `<span class="note lane-note">Camera moves, lens changes and parts moving in 3D, on their words: add one from a line's anchors, or a part's menu.</span>`));
+  const mth = $('#heads .th[data-k="motion"]'); if (mth) mth.style.setProperty('--h', motionH + 'px');
   // Voice: the take in each line; with no voice, the captions keep the pace.
   out.push(lane(TRACK.voice, reading ? `<span class="note lane-note">No voice: the captions are paced for reading. Choose a voice in the Reel panel to voice them.</span>` : lines().map((ln, i) => { const e = Math.max(ln.e, ln.s + .2), h = holdOf(i); return clip('voice' + (stale ? ' stale' : ''), ln.s, e + h, `<canvas data-i="${i}"></canvas><span>Line ${i + 1}</span>${tail(h)}${grip(i)}`, `data-type="voice" data-i="${i}" title="${stale ? 'Not voiced yet, or the words changed: re-voice it' : 'Line ' + (i + 1)}"`); }).join('')));
   if (musicOn()) {
@@ -1666,7 +1707,7 @@ lanesWrap.addEventListener('pointerdown', (e) => {
     select('media', i, { seek: false }); startMediaDrag(e, i, side); return;
   }
   const ab = e.target.closest('.abar[data-type]');
-  if (ab && !locked.has('act')) {
+  if (ab && !locked.has(ab.closest('.lane').dataset.k)) {
     const i = +ab.dataset.i, side = e.target.classList.contains('hr') ? 'r' : e.target.classList.contains('hl') ? 'l' : null;
     select('act', i, { seek: !side });
     if (side) startActTrim(e, i, side); else startActDrag(e, i);
@@ -1708,7 +1749,7 @@ function select(type, i, opts = {}) {
 function markSel() {
   $$('#lanes .sel').forEach((x) => x.classList.remove('sel'));
   if (S.sel) { const el = $(`#lanes [data-type="${S.sel.type}"][data-i="${S.sel.i}"]`); if (el) el.classList.add('sel'); }
-  phone.classList.toggle('picking', !!selAction() && S.mode === 'sketch' && ['tap', 'focus', 'lift', 'type'].includes(selAction().kind));
+  phone.classList.toggle('picking', !!selAction() && S.mode === 'sketch' && ['tap', 'focus', 'lift', 'type', 'move'].includes(selAction().kind));
 }
 function drawSelBox() {
   const box = $('#selBox');
@@ -1776,7 +1817,7 @@ lanesWrap.addEventListener('contextmenu', (e) => {
   ] : type === 'act' ? [
     ['Move to another word…', '', '', () => { const el = $('#ancS'); if (el) el.focus(); }],
     ['Change the move…', '', '', () => pickKind(at, i)],
-    ['Pick its part on the screen', 'P', '', ['tap', 'focus', 'lift'].includes(S.plan.actions[i].kind) ? () => setParts(true) : null],
+    ['Pick its part on the screen', 'P', '', ['tap', 'focus', 'lift', 'move'].includes(S.plan.actions[i].kind) ? () => setParts(true) : null],
     ['hr'],
     ['Delete', '⌫', 'danger', () => deleteAction(i)],
   ] : type === 'scene' ? [
@@ -1821,7 +1862,7 @@ function defaultFor(kind, a, anchor) {
   const box = old && old.length === 4 ? old : [0.05, 0.4, 0.9, 0.08];
   const here = a ? (scenesList()[sceneIndexAt(a.t + .01)] || {}).screen : null;
   const ids = ((S.catalogue && S.catalogue.screens) || []).map((x) => x.id).concat(scenesList().map((x) => x.screen));
-  return { tap: centre, focus: box, lift: box, type: { text: a ? a.anchor : '', into: old && old.length === 4 ? old : [0.05, 0.1, 0.9, 0.1] }, go: ids.find((x) => x && x !== here && x !== 'end') || 'end', scroll: 240, hero: ((S.heroes && S.heroes.scenes[0]) || { name: 'orbit' }).name, clip: ((S.clips && S.clips.clips[0]) || { name: 'share' }).name , diagram: { flow: diagramDefault('flow') }, hear: a ? (a.kind === 'type' && a.text ? a.text : a.anchor) : (anchor || '') }[kind];
+  return { tap: centre, focus: box, lift: box, type: { text: a ? a.anchor : '', into: old && old.length === 4 ? old : [0.05, 0.1, 0.9, 0.1] }, go: ids.find((x) => x && x !== here && x !== 'end') || 'end', scroll: 240, hero: ((S.heroes && S.heroes.scenes[0]) || { name: 'orbit' }).name, clip: ((S.clips && S.clips.clips[0]) || { name: 'share' }).name , diagram: { flow: diagramDefault('flow') }, hear: a ? (a.kind === 'type' && a.text ? a.text : a.anchor) : (anchor || ''), camera: { zoom: 1.2, for: 1 }, lens: { blur: 3, for: 0.6 }, move: a && a.part ? { ...a.part, z: 80, for: 0.8 } : { box, z: 80, for: 0.8 } }[kind];
 }
 function setActionKind(a, kind) {
   if (kind === a.kind) return;
@@ -1838,12 +1879,12 @@ function setActionAnchor(a, anchor) {
 }
 function setActionValue(a, value) { edit((s) => { const d = doOf(s, a.line, a.anchor); d[a.kind] = keepOwn(a.kind, d[a.kind], value); }); }
 // A move's own settings survive a new target: a focus's style, a tap's real press, a lift's motion.
-var OWN_KEYS = { lift: ['z', 'scale', 'tilt', 'turn', 'roll', 'delay', 'rise', 'hold'], focus: ['style'], tap: ['press'] };
+var OWN_KEYS = { lift: ['z', 'scale', 'tilt', 'turn', 'roll', 'delay', 'rise', 'hold'], focus: ['style'], tap: ['press'], move: ['x', 'y', 'z', 'turn', 'tilt', 'roll', 'scale', 'opacity', 'for', 'ease', 'delay', 'hold', 'back', 'stay'] };
 function keepOwn(kind, old, nw) {
   const keys = OWN_KEYS[kind]; if (!keys || !old || Array.isArray(old) || typeof old !== 'object') return nw;
   const extra = {}; keys.forEach((k) => { if (old[k] != null && !(nw && typeof nw === 'object' && !Array.isArray(nw) && k in nw)) extra[k] = old[k]; });
   if (!Object.keys(extra).length) return nw;
-  return Array.isArray(nw) ? (kind === 'lift' ? { box: nw, ...extra } : nw) : { ...nw, ...extra };
+  return Array.isArray(nw) ? (kind === 'lift' || kind === 'move' ? { box: nw, ...extra } : nw) : { ...nw, ...extra };
 }
 function setActionTarget(a, box) {
   const d = ((specLine(a.line) || {}).do || {})[a.anchor] || {};
@@ -2139,6 +2180,43 @@ function actionInspector(b, i) {
   actionInspectorBase(b, i);
   const a = (S.plan.actions || [])[i];
   if (a && a.kind === 'lift' && S.sel && S.sel.type === 'act') { b.insertAdjacentHTML('beforeend', liftFields(a)); wireLift(a); }
+  if (a && isMotion(a.kind) && S.sel && S.sel.type === 'act') { $('#delActB').closest('.field').insertAdjacentHTML('beforebegin', motionFields(a)); wireMotion(a); }
+}
+// A motion action's values (one, or a list it passes through) and its timing.
+function motionFields(a) {
+  const own = (((specLine(a.line) || {}).do || {})[a.anchor] || {})[a.kind] || {};
+  const val = (v) => (v == null ? '' : Array.isArray(v) ? v.join(', ') : String(v));
+  return `<div class="sec-t">What it changes <span style="opacity:.6">· from where it is</span></div>` +
+    MOTION[a.kind].map(([k, n, u, rest]) => `<div class="field"><label for="mv-${k}">${n} <span>${u === '%' ? '% of the frame' : u || ''}</span></label><div class="inp mono"><input type="text" id="mv-${k}" class="mvI" data-k="${k}" value="${esc(val(own[k]))}" placeholder="${rest} at rest"><em>${esc(k)}</em></div></div>`).join('') +
+    `<span class="note">One value is where it goes; a list (<span class="mono">0, 120, 80</span>) is every keyframe it passes through, the first where it starts. ${a.kind === 'camera' ? 'On top of the look’s own camera.' : a.kind === 'lens' ? 'Depth in the screen’s points: a part moved to z 120 is sharp at 120.' : 'In the screen’s points, from where the part sits.'}</span>
+    <div class="sec-t">Timing</div>
+    <div class="field"><div class="lab">Ease</div>${optsRow('mvEase', EASES, own.ease || 'cinematic')}<span class="note">Cinematic sets off and stops without a jolt.</span></div>
+    <div class="field"><label for="mv-for">Takes <span>s</span></label><div class="inp mono"><input type="text" id="mv-for" class="mvT" data-k="for" value="${esc(val(own.for))}" placeholder="1"><em>for</em></div></div>
+    <div class="field"><label for="mv-delay">Starts after its word <span>s</span></label><div class="inp mono"><input type="text" id="mv-delay" class="mvT" data-k="delay" value="${esc(val(own.delay))}" placeholder="0"><em>delay</em></div></div>
+    <div class="field"><label class="toggle${own.stay ? ' on' : ''}" id="mvStay"><span class="sw"></span>Stays there (until another move takes over)</label></div>
+    ${own.stay ? '' : `<div class="field"><label for="mv-hold">Holds once there <span>s</span></label><div class="inp mono"><input type="text" id="mv-hold" class="mvT" data-k="hold" value="${esc(val(own.hold))}" placeholder="to its line's end"><em>hold</em></div></div>
+    <div class="field"><label for="mv-back">Goes back over <span>s</span></label><div class="inp mono"><input type="text" id="mv-back" class="mvT" data-k="back" value="${esc(val(own.back))}" placeholder="as long as it took"><em>back</em></div></div>`}`;
+}
+function setMotion(a, key, v) {
+  edit((s) => {
+    const o = actOpts(s, a);
+    if (v == null || v === '' || (Array.isArray(v) && !v.length)) delete o[key]; else o[key] = v;
+  });
+  S.pendingAct = { line: a.line, anchor: a.anchor, kind: a.kind };
+}
+function wireMotion(a) {
+  const nums = (t) => String(t).split(/[,\s]+/).filter(Boolean).map(Number);
+  $$('.mvI').forEach((el) => el.addEventListener('change', () => {
+    const vs = nums(el.value);
+    if (vs.some((v) => !isFinite(v))) { toast('Write a number, or numbers with commas'); return; }
+    setMotion(a, el.dataset.k, vs.length === 1 ? vs[0] : vs);
+  }));
+  $$('.mvT').forEach((el) => el.addEventListener('change', () => {
+    const v = el.value.trim(); if (v !== '' && !(isFinite(+v) && +v >= 0)) { toast('Seconds: a number from 0'); return; }
+    setMotion(a, el.dataset.k, v === '' ? null : +v);
+  }));
+  onOpts('mvEase', (v) => setMotion(a, 'ease', v === 'cinematic' ? null : v));
+  on('mvStay', 'click', () => setMotion(a, 'stay', a.stay ? null : true));
 }
 // A lift's own motion over the look's, as Classic's part inspector set it.
 var LIFT_FIELDS = [['z', 'Height', 0, 400, 5, 150, ''], ['scale', 'Size', .6, 2, .02, 1.1, '×'], ['tilt', 'Tilt', -45, 45, 1, 0, '°'], ['turn', 'Turn', -45, 45, 1, 0, '°'], ['roll', 'Roll', -45, 45, 1, 0, '°'], ['delay', 'Starts after its word', 0, 3, .05, 0, ' s'], ['rise', 'Rises over', .1, 2, .05, .45, ' s'], ['hold', 'Stays up', .3, 8, .1, 2, ' s']];
@@ -2171,7 +2249,7 @@ function actionInspectorBase(b, i) {
   const under = target ? partUnder(scr, target) : null;
   const cues = (S.plan.studio || {}).cues, cueKnown = Array.isArray(cues);
   const boxIn = (vals) => `<div class="${vals.length === 2 ? 'two' : 'four'}">${vals.map((v, k) => `<div class="inp mono"><input type="text" class="boxI" data-k="${k}" value="${(v * 100).toFixed(1)}" aria-label="${['x', 'y', 'w', 'h'][k] || ''}"><em>${vals.length === 2 ? ['x', 'y'][k] : ['l', 't', 'w', 'h'][k]}%</em></div>`).join('')}</div>`;
-  const where = ['tap', 'focus', 'lift', 'type'].includes(a.kind) ? `<div class="field"><div class="lab">${a.kind === 'type' ? 'Into' : 'Where'} <span>${target ? (target.length === 2 ? 'a point' : 'a box') : part ? 'a part' : 'not set'}</span></div>
+  const where = ['tap', 'focus', 'lift', 'type', 'move'].includes(a.kind) ? `<div class="field"><div class="lab">${a.kind === 'type' ? 'Into' : 'Where'} <span>${target ? (target.length === 2 ? 'a point' : 'a box') : part ? 'a part' : 'not set'}</span></div>
       ${target ? boxIn(target) : ''}
       ${parts.length ? `<div class="inp"><select id="partS" aria-label="Part"><option value="">${target ? 'A place on the screen' : 'Choose a part'}</option>${parts.map(([k, n]) => opt(k, n, curPart)).join('')}</select><em>part</em></div>` : part ? `<div class="inp">${esc(part.type)}${part.text ? ' · ' + esc(part.text) : ''}</div>` : ''}
       <span class="note">${S.mode === 'sketch' ? 'Press on the phone in the preview to place it' + (a.kind === 'tap' ? '.' : '; drag to draw the box (on a part, the part is used).') : 'Switch the preview to Sketch to place it by hand.'} Fractions of the screen.</span></div>
@@ -3140,7 +3218,7 @@ function liveTime(t) {
 // live stage draws them; click one to give it a move, as on the sketch.
 function liveMovesOn(p) {
   const id = partsScreen();
-  return (S.plan.actions || []).map((a, i) => [a, i]).filter(([a]) => a.part && ['tap', 'focus', 'lift', 'type'].includes(a.kind) && (lines()[a.line] || {}).screen === id && partIs(p, a.part)).map(([, i]) => i);
+  return (S.plan.actions || []).map((a, i) => [a, i]).filter(([a]) => a.part && ['tap', 'focus', 'lift', 'type', 'move'].includes(a.kind) && (lines()[a.line] || {}).screen === id && partIs(p, a.part)).map(([, i]) => i);
 }
 function drawLiveParts() {
   const layer = $('#livePartsLayer'), on = S.parts && liveShown() && !playing;
@@ -3162,9 +3240,10 @@ $('#livePartsLayer').addEventListener('click', (e) => {
   if (S.pickKind && li != null) { const k = S.pickKind; S.pickKind = null; addMoveOnLine(li, k, key); return; }
   const usedBy = liveMovesOn(p);
   if (usedBy.length) { select('act', usedBy[0], { seek: false }); toast(`${usedBy.length > 1 ? `${usedBy.length} moves use it: ` : ''}editing the ${S.plan.actions[usedBy[0]].kind} on line ${S.plan.actions[usedBy[0]].line + 1}`); return; }
-  if (a && ['tap', 'focus', 'lift'].includes(a.kind)) items.push([`Use it for the selected ${a.kind}`, `line ${a.line + 1}`, '', () => setActionValue(a, a.kind === 'tap' && a.press ? { ...key, press: true } : key)], ['hr']);
+  if (a && ['tap', 'focus', 'lift', 'move'].includes(a.kind)) items.push([`Use it for the selected ${a.kind}`, `line ${a.line + 1}`, '', () => setActionValue(a, a.kind === 'tap' && a.press ? { ...key, press: true } : key)], ['hr']);
   if (li != null) {
     items.push(['Lift it', `line ${li + 1}`, '', () => addMoveOnLine(li, 'lift', key)],
+      ['Move it in 3D', `line ${li + 1}`, '', () => addMoveOnLine(li, 'move', { ...key, z: 80, for: 0.8 })],
       ['Focus on it', `line ${li + 1}`, '', () => addMoveOnLine(li, 'focus', key)],
       ['Tap it', `line ${li + 1}`, '', () => addMoveOnLine(li, 'tap', key)],
       ['Press it for real', `line ${li + 1}`, '', () => addMoveOnLine(li, 'tap', { ...key, press: true })]);
@@ -3236,7 +3315,7 @@ function drawParts() {
   const layer = $('#partsLayer');
   if (!S.parts || !S.plan) { layer.hidden = true; partsShown = ''; return; }
   const id = partsScreen(), s = id && screenOf(id);
-  const used = (S.plan.actions || []).filter((a) => a.part && ['tap', 'focus', 'lift', 'type'].includes(a.kind) && (lines()[a.line] || {}).screen === id);
+  const used = (S.plan.actions || []).filter((a) => a.part && ['tap', 'focus', 'lift', 'type', 'move'].includes(a.kind) && (lines()[a.line] || {}).screen === id);
   const sa = selAction(), key = `${id}|${used.map((a) => a.kind + a.line + JSON.stringify(a.part)).join()}|${sa ? sa.kind + sa.line : ''}`;
   if (key === partsShown) return; partsShown = key;
   layer.hidden = !s;
@@ -3266,9 +3345,10 @@ $('#partsLayer').addEventListener('click', (e) => {
   // A part a move already uses: open that move to edit it (right-click for the menu).
   const usedBy = movesOnPart(id, sc, p);
   if (usedBy.length && e.type === 'click') { select('act', usedBy[0], { seek: false }); toast(`${usedBy.length > 1 ? `${usedBy.length} moves use it: ` : ''}editing the ${S.plan.actions[usedBy[0]].kind} on line ${S.plan.actions[usedBy[0]].line + 1}`); return; }
-  if (a && ['tap', 'focus', 'lift'].includes(a.kind)) items.push([`Use it for the selected ${a.kind}`, `line ${a.line + 1}`, '', () => setActionValue(a, a.kind === 'tap' && a.press ? { ...key, press: true } : key)], ['hr']);
+  if (a && ['tap', 'focus', 'lift', 'move'].includes(a.kind)) items.push([`Use it for the selected ${a.kind}`, `line ${a.line + 1}`, '', () => setActionValue(a, a.kind === 'tap' && a.press ? { ...key, press: true } : key)], ['hr']);
   if (li != null) {
     items.push([`Lift it`, `line ${li + 1}`, '', () => addMoveOnLine(li, 'lift', key)],
+      [`Move it in 3D`, `line ${li + 1}`, '', () => addMoveOnLine(li, 'move', { ...key, z: 80, for: 0.8 })],
       [`Focus on it`, `line ${li + 1}`, '', () => addMoveOnLine(li, 'focus', key)],
       [`Tap it`, `line ${li + 1}`, '', () => addMoveOnLine(li, 'tap', key)],
       [`Press it for real`, `line ${li + 1}`, '', () => addMoveOnLine(li, 'tap', { ...key, press: true })]);
@@ -3282,14 +3362,14 @@ var autoTimer = null;
 // The moves (indexes into the plan's actions) that use part p of screen id.
 function movesOnPart(id, sc, p) {
   const r = partRect(sc, p);
-  return (S.plan.actions || []).map((a, i) => [a, i]).filter(([a]) => a.part && ['tap', 'focus', 'lift', 'type'].includes(a.kind) && (lines()[a.line] || {}).screen === id && sameBox(partBox(id, a.part), r)).map(([, i]) => i);
+  return (S.plan.actions || []).map((a, i) => [a, i]).filter(([a]) => a.part && ['tap', 'focus', 'lift', 'type', 'move'].includes(a.kind) && (lines()[a.line] || {}).screen === id && sameBox(partBox(id, a.part), r)).map(([, i]) => i);
 }
 function partMenu(e, j) {
   const id = partsScreen(), sc = screenOf(id), p = sc && sc.parts[j]; if (!p) return;
   const key = partKey(p), li = lineForParts(id), used = movesOnPart(id, sc, p);
   const items = used.map((ai) => { const a = S.plan.actions[ai]; return [`Edit its ${a.kind}`, `line ${a.line + 1}`, '', () => select('act', ai, { seek: false })]; });
   if (used.length) items.push(['hr']);
-  if (li != null) items.push(['Lift it', `line ${li + 1}`, '', () => addMoveOnLine(li, 'lift', key)], ['Focus on it', `line ${li + 1}`, '', () => addMoveOnLine(li, 'focus', key)], ['Tap it', `line ${li + 1}`, '', () => addMoveOnLine(li, 'tap', key)], ['Press it for real', `line ${li + 1}`, '', () => addMoveOnLine(li, 'tap', { ...key, press: true })]);
+  if (li != null) items.push(['Lift it', `line ${li + 1}`, '', () => addMoveOnLine(li, 'lift', key)], ['Move it in 3D', `line ${li + 1}`, '', () => addMoveOnLine(li, 'move', { ...key, z: 80, for: 0.8 })], ['Focus on it', `line ${li + 1}`, '', () => addMoveOnLine(li, 'focus', key)], ['Tap it', `line ${li + 1}`, '', () => addMoveOnLine(li, 'tap', key)], ['Press it for real', `line ${li + 1}`, '', () => addMoveOnLine(li, 'tap', { ...key, press: true })]);
   openMenu(e, items);
 }
 // The Parts inspector: the screen's named widgets, the moves on each, and adding one.
@@ -3361,7 +3441,7 @@ function startActDrag(e, i) {
     if (!ghost) {
       document.body.classList.add('sizing', 'cols');
       ghost = document.createElement('div'); ghost.className = 'act ghost'; ghost.innerHTML = '<i></i><span></span>';
-      $('#lanes .lane[data-k="act"]').appendChild(ghost);
+      $(`#lanes .lane[data-k="${isMotion(a.kind) ? 'motion' : 'act'}"]`).appendChild(ghost);
       const el = $(`#lanes [data-type="act"][data-i="${i}"]`); if (el) el.classList.add('dragging');
     }
     const t = tFromEvent(ev); target = null;
@@ -3391,23 +3471,25 @@ function actOpts(s, a) {
 // What an action aims at, in a few words.
 function actAim(a) { return a.part ? (a.part.text || a.part.type || '') : a.kind === 'type' || a.kind === 'hear' || a.kind === 'pill' || a.kind === 'tip' ? (a.text || '') : a.box || a.at ? 'a box' : ''; }
 // The kinds whose end is their own `hold`.
-const TRIM = new Set(['lift', 'pill', 'tip', 'orbit']);
+const TRIM = new Set(['lift', 'pill', 'tip', 'orbit', 'camera', 'lens', 'move']);
 // Drags an action's end (how long it holds) or a lift's start (how long it waits after its word).
 function startActTrim(e, i, side) {
   const a = (S.plan.actions || [])[i], el = $(`#lanes .abar[data-i="${i}"]`); if (!a || !el) return;
   e.preventDefault(); e.stopPropagation();
   const x0 = e.clientX, end0 = a.e != null ? a.e : a.t + .7, base = a.t - (+a.delay || 0);
+  // A motion's bar runs on to its rest, and its hold counts from when it has arrived.
+  const motion = isMotion(a.kind), go = +a.for || 1, tail = motion && !a.stay ? +a.back || go : 0;
   let moved = false, val = null;
   document.body.classList.add('sizing', 'cols');
   const mv = (ev) => {
     const dx = ev.clientX - x0; if (!moved && Math.abs(dx) < 3) return; moved = true;
     if (side === 'r') {
-      const e2 = Math.max(a.t + .3, end0 + dx / PX); val = r2(e2 - a.t);
-      el.style.width = Math.max(16, (e2 - a.t) * PX - 2) + 'px';
-      tlTip(ev, `${a.kind}: up for ${val.toFixed(2)} s`); seek(e2 - .04);
+      const e2 = Math.max(a.t + (motion ? go : .3), end0 + dx / PX); val = r2(e2 - a.t - (motion ? go : 0));
+      el.style.width = Math.max(16, (e2 + tail - a.t) * PX - 2) + 'px';
+      tlTip(ev, motion ? `${a.kind}: holds ${val.toFixed(2)} s once there` : `${a.kind}: up for ${val.toFixed(2)} s`); seek(e2 - .04);
     } else {
       const t2 = clamp(a.t + dx / PX, base, end0 - .3); val = r2(t2 - base);
-      el.style.left = t2 * PX + 'px'; el.style.width = Math.max(16, (end0 - t2) * PX - 2) + 'px';
+      el.style.left = t2 * PX + 'px'; el.style.width = Math.max(16, (end0 + tail - t2) * PX - 2) + 'px';
       tlTip(ev, `${a.kind}: ${val.toFixed(2)} s after its word`); seek(t2 + .25);
     }
   };
@@ -3417,7 +3499,7 @@ function startActTrim(e, i, side) {
     if (!moved || val == null) return;
     edit((s) => { const o = actOpts(s, a); if (side === 'r') o.hold = val; else if (val > .005) o.delay = val; else delete o.delay; });
     S.pendingAct = { line: a.line, anchor: a.anchor, kind: a.kind };
-    toast(side === 'r' ? `${a.kind}: up for ${val.toFixed(2)} s` : `${a.kind}: ${val.toFixed(2)} s after its word`);
+    toast(side === 'r' ? (motion ? `${a.kind}: holds ${val.toFixed(2)} s once there` : `${a.kind}: up for ${val.toFixed(2)} s`) : `${a.kind}: ${val.toFixed(2)} s after its word`);
   };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }

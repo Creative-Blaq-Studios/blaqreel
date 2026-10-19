@@ -166,6 +166,7 @@ double shotOffset(CheckAction a) {
   final base = switch (a.kind) {
     'tap' => 0.0,
     'focus' || 'lift' || 'go' => 0.7,
+    'camera' || 'lens' || 'move' => 1.0,
     _ => 0.6,
   };
   return span != null && span > 0.1 && span < base ? span * 0.8 : base;
