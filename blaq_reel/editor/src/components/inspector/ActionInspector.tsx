@@ -72,9 +72,9 @@ export function ActionInspector({ k }: { k: ActionKey }) {
             value={k.kind}
             options={Object.entries(KINDS).map(([x, [n]]) => [x, n])}
             onChange={(kind) => {
-              const ok = useEditor.getState().edit((d) => setActionKind(d, k, kind, defaultFor(kind, { from: a, here, screens: screens.map(([id]) => id) })));
-              if (!ok) return toast(`“${k.anchor}” already has a ${kind}`);
-              select({ type: 'action', key: { ...k, kind } });
+              const nk = useEditor.getState().edit((d) => setActionKind(d, k, kind, defaultFor(kind, { from: a, here, screens: screens.map(([id]) => id) })));
+              if (!nk) return toast(`“${k.anchor}” already has a ${kind}`);
+              select({ type: 'action', key: nk });
             }}
           />
           <Note>{KINDS[k.kind]?.[1]}</Note>
@@ -85,12 +85,12 @@ export function ActionInspector({ k }: { k: ActionKey }) {
             value={k.anchor}
             options={anchorsOf(String(line.say ?? '')).map((x) => [x, x])}
             onChange={(anchor) => {
-              let ok = false;
+              let to: ActionKey | null = null;
               useEditor.getState().edit((d) => {
-                ok = setActionAnchor(d, k, anchor);
+                to = setActionAnchor(d, k, anchor);
               });
-              if (!ok) return toast(`“${anchor}” already has a ${k.kind}`);
-              select({ type: 'action', key: { ...k, anchor } });
+              if (!to) return toast(`“${anchor}” already has a ${k.kind}`);
+              select({ type: 'action', key: to });
             }}
           />
           <Note>It moves with this word whenever the voice changes; it fires 80 ms before it.</Note>

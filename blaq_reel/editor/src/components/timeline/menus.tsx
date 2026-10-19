@@ -6,7 +6,7 @@ import { cn } from '@/lib/cn';
 import { KINDS } from '@/spec/kinds';
 import { applyLook, lookTarget, wholeReelLook } from '@/spec/looks';
 import { addMoveOnLine } from '@/spec/marks';
-import { defaultFor, deleteAction, linesOfScene, setActionKind, setLinesBorrow, setLinesLook, setVia, type ActionKey } from '@/spec/ops';
+import { defaultFor, deleteAction, linesOfScene, sameKey, setActionKind, setLinesBorrow, setLinesLook, setVia, type ActionKey } from '@/spec/ops';
 import { clock } from '@/store/clock';
 import { change, useEditor } from '@/store/editor';
 import { usePreviewView } from '@/store/view';
@@ -132,7 +132,7 @@ export function LineMenu({ i, children }: { i: number; children: ReactNode }) {
     const res = useEditor.getState().edit((d) => addMoveOnLine(d, i, kind, defaultFor(kind, { here: ln.screen, screens: plan.scenes.map((x) => x.screen) }), here));
     if (!res) return;
     if ('error' in res) return toast(res.error);
-    select({ type: 'action', key: { line: i, anchor: res.anchor, kind } });
+    select({ type: 'action', key: res.key });
   };
   return (
     <Menu
@@ -186,10 +186,10 @@ export function ActionMenu({ k, children }: { k: ActionKey; children: ReactNode 
                 key={kind}
                 on={kind === k.kind}
                 onSelect={() => {
-                  const a = plan.actions.find((x) => x.line === k.line && x.anchor === k.anchor && x.kind === k.kind);
-                  const ok = useEditor.getState().edit((d) => setActionKind(d, k, kind, defaultFor(kind, { from: a, screens: plan.scenes.map((x) => x.screen) })));
-                  if (!ok) return toast(`“${k.anchor}” already has a ${kind}`);
-                  select({ type: 'action', key: { ...k, kind } });
+                  const a = plan.actions.find((x) => sameKey(x, k));
+                  const nk = useEditor.getState().edit((d) => setActionKind(d, k, kind, defaultFor(kind, { from: a, screens: plan.scenes.map((x) => x.screen) })));
+                  if (!nk) return toast(`“${k.anchor}” already has a ${kind}`);
+                  select({ type: 'action', key: nk });
                 }}
               >
                 {n}

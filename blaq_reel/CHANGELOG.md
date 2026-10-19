@@ -14,6 +14,13 @@
 
 ### Added
 
+- **Several lifts, moves, pills or counts on one word.** `"move": [{…},
+  {…}]` fires every item on the word, each with its own part, motion and
+  `delay`, so several parts of one screen move together; the plan numbers
+  them with `n`. In the studio a word offers another lift or move however
+  many it has, each is a pill of its own in the line's inspector and a row
+  of its own in the timeline, and adding one from the preview no longer
+  says every anchor is taken.
 - **A new studio editor, in React.** The studio serves a React + Vite app
   (`blaq_reel/editor/`, built into `lib/editor/`) at `/`, with everything
   the hand-written editor did: the live and rendered preview with marks to

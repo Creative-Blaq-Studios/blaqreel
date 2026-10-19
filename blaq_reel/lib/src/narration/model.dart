@@ -741,10 +741,38 @@ class NarratedLine {
       'do': {
         for (final a in anchors)
           if (a.actions.isNotEmpty)
-            a.label: {for (final x in a.actions) x.kind.name: x.toJson()},
+            a.label: {
+              for (final kind in {for (final x in a.actions) x.kind})
+                kind.name: () {
+                  final of = [
+                    for (final x in a.actions)
+                      if (x.kind == kind) x.toJson(),
+                  ];
+                  return of.length == 1 ? of.single : of;
+                }(),
+            },
       },
   };
 }
+
+/// The kinds one word may carry several of, written as a list: lift two
+/// parts at once, move three, put a pill or a count on each. The others are
+/// one a word: one finger taps, one camera focuses, one screen comes next.
+const severalKinds = {'lift', 'move', 'pill', 'count'};
+
+/// Whether [value] of action [kind] is several of it: a list whose every
+/// item is one written on its own (an object, a box of four numbers, or a
+/// pill's text). A single box (`[x, y, w, h]`) is one, not several.
+bool isSeveral(String kind, Object? value) =>
+    severalKinds.contains(kind) &&
+    value is List &&
+    value.isNotEmpty &&
+    value.every(
+      (x) =>
+          x is Map ||
+          (kind == 'pill' && x is String) ||
+          (x is List && x.length == 4 && x.every((e) => e is num)),
+    );
 
 /// The anchors in [say]: each bracketed run, with the actions [doMap] gives
 /// its label. A run with no entry in [doMap] is still an anchor (its words
@@ -797,7 +825,12 @@ List<Anchor> parseAnchors(String say, Map<String, Object?> doMap) {
       Anchor(label, first, last, [
         if (acts is Map)
           for (final e in acts.entries)
-            NarrationAction.fromJson('${e.key}', e.value),
+            // Several of a kind on one word: a list, each its own action.
+            if (isSeveral('${e.key}', e.value))
+              for (final v in e.value! as List)
+                NarrationAction.fromJson('${e.key}', v)
+            else
+              NarrationAction.fromJson('${e.key}', e.value),
       ]),
     );
   }

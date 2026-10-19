@@ -81,6 +81,8 @@ export type PlanAction = Record<string, unknown> & {
   kind: string;
   line: number;
   anchor: string;
+  /** Which of several of its kind on its word, when the spec writes them as a list. */
+  n?: number;
 };
 
 export type PlanLook = { s: number; e: number; look: string; part: string; borrow?: Record<string, string> };

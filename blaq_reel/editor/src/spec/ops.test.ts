@@ -76,21 +76,62 @@ describe('lines', () => {
   });
 });
 
+describe('several of a kind on one word', () => {
+  const two = (): Spec => ({ lines: [{ screen: 'a', say: '[One] and [two]', do: { One: { lift: [{ type: 'AppCard' }, { type: 'AppBtn', delay: 0.2 }] } } }] });
+  const second = { line: 0, anchor: 'One', kind: 'lift', n: 1 };
+
+  it('given a second lift added, then it joins a list and gets n 1', () => {
+    let k: unknown;
+    const s = edit(spec(), (d) => {
+      addAction(d, 0, 'with a code.', 'lift', { type: 'A' });
+      k = addAction(d, 0, 'with a code.', 'lift', { type: 'B' });
+    });
+    expect(s.lines![0].do!['with a code.'].lift).toEqual([{ type: 'A' }, { type: 'B' }]);
+    expect(k).toEqual({ line: 0, anchor: 'with a code.', kind: 'lift', n: 1 });
+  });
+
+  it('given the second of two edited, then only it changes and its own settings stay', () => {
+    const s = edit(two(), (d) => setActionValue(d, second, { type: 'AppChip' }));
+    expect(s.lines![0].do!.One.lift).toEqual([{ type: 'AppCard' }, { type: 'AppChip', delay: 0.2 }]);
+  });
+
+  it('given one of two deleted, then the other goes back to a single value', () => {
+    const s = edit(two(), (d) => deleteAction(d, { line: 0, anchor: 'One', kind: 'lift' }));
+    expect(s.lines![0].do!.One.lift).toEqual({ type: 'AppBtn', delay: 0.2 });
+  });
+
+  it('given one of two moved onto a word with a lift, then both words hold what they should', () => {
+    let k: unknown;
+    let s = edit(two(), (d) => void addAction(d, 0, 'two', 'lift', { type: 'X' }));
+    s = edit(s, (d) => {
+      k = moveAction(d, second, 0, 'two');
+    });
+    expect(s.lines![0].do!.One.lift).toEqual({ type: 'AppCard' });
+    expect(s.lines![0].do!.two.lift).toEqual([{ type: 'X' }, { type: 'AppBtn', delay: 0.2 }]);
+    expect(k).toEqual({ line: 0, anchor: 'two', kind: 'lift', n: 1 });
+  });
+
+  it("given the second's motion set, then it is written on the second only", () => {
+    const s = edit(two(), (d) => setLiftMotion(d, second, 'z', 120));
+    expect(s.lines![0].do!.One.lift).toEqual([{ type: 'AppCard' }, { type: 'AppBtn', delay: 0.2, z: 120 }]);
+  });
+});
+
 describe('actions', () => {
   it('given an action added on an anchor that has one of its kind, then it is refused', () => {
-    let ok = true;
+    let ok: unknown = true;
     edit(spec(), (d) => {
       ok = addAction(d, 0, 'with a code.', 'tap', [0.1, 0.1]);
     });
-    expect(ok).toBe(false);
+    expect(ok).toBeNull();
   });
 
   it('given an action changed to a kind its anchor already has, then nothing changes', () => {
-    let ok = true;
+    let ok: unknown = true;
     const s = edit(spec(), (d) => {
       ok = setActionKind(d, k0, 'camera', {});
     });
-    expect(ok).toBe(false);
+    expect(ok).toBeNull();
     expect(s.lines![0].do!['with a code.'].tap).toEqual([0.5, 0.4]);
   });
 

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { useCatalogue } from '@/api/queries';
 import { KINDS } from '@/spec/kinds';
-import { addAction, addLine, anchorsOf, defaultFor, deleteLine, lineBorrowAt, moveLine, setLine, setLinesBorrow, setSay } from '@/spec/ops';
+import { addAction, addLine, anchorsOf, defaultFor, deleteLine, isSeveral, lineBorrowAt, moveLine, setLine, setLinesBorrow, setSay, SEVERAL } from '@/spec/ops';
 import { useLooks } from '@/api/queries';
 import { textStyles } from '../library/tabs';
 import { screenOptions } from '@/spec/parts';
@@ -35,11 +35,11 @@ export function LineInspector({ i }: { i: number }) {
   const screens = screenOptions(cat, plan, true);
 
   const add = (anchor: string, kind: string) => {
-    const ok = useEditor.getState().edit((d) =>
+    const key = useEditor.getState().edit((d) =>
       addAction(d, i, anchor, kind, defaultFor(kind, { anchor, here: String(sl.screen ?? ''), screens: screens.map(([id]) => id) })),
     );
-    if (!ok) return toast(`“${anchor}” already has a ${kind}`);
-    select({ type: 'action', key: { line: i, anchor, kind } });
+    if (!key) return toast(`“${anchor}” already has a ${kind}`);
+    select({ type: 'action', key });
   };
 
   return (
@@ -74,23 +74,26 @@ export function LineInspector({ i }: { i: number }) {
         <Field label="Anchors" hint={anchors.length}>
           {anchors.length ? (
             anchors.map((a) => {
-              const mine = Object.keys(sl.do?.[a] ?? {});
+              const held = sl.do?.[a] ?? {};
+              const mine = Object.keys(held);
+              // One pill per action: a lift written as a list is a pill per lift.
+              const pills = mine.flatMap((k) => (isSeveral(k, held[k]) ? held[k].map((_, n) => ({ kind: k, n })) : [{ kind: k, n: undefined as number | undefined }]));
               return (
                 <div key={a} className="grid gap-1.5 rounded-[9px] bg-panel2 px-2.5 py-2">
                   <b className="truncate text-[12.5px] font-semibold" title={a}>
                     {a}
                   </b>
                   <div className="flex flex-wrap items-center gap-1">
-                    {mine.map((k) => (
+                    {pills.map(({ kind: k, n }) => (
                       <button
-                        key={k}
-                        onClick={() => select({ type: 'action', key: { line: i, anchor: a, kind: k } })}
+                        key={`${k}${n ?? ''}`}
+                        onClick={() => select({ type: 'action', key: { line: i, anchor: a, kind: k, ...(n != null ? { n } : {}) } })}
                         className="rounded-[6px] bg-accent/16 px-1.5 py-1 font-mono text-[10px] leading-none font-semibold tracking-[.05em] text-accent2 uppercase hover:bg-accent/30"
                       >
-                        {k === 'go' ? `go ${String(sl.do?.[a]?.go ?? '')}` : k}
+                        {k === 'go' ? `go ${String(held.go ?? '')}` : n != null ? `${k} ${n + 1}` : k}
                       </button>
                     ))}
-                    <AddAction onPick={(k) => add(a, k)} taken={mine} anchor={a} />
+                    <AddAction onPick={(k) => add(a, k)} taken={mine.filter((k) => !SEVERAL.has(k))} anchor={a} />
                   </div>
                 </div>
               );

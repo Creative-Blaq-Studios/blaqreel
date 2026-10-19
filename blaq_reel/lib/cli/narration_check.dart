@@ -229,113 +229,121 @@ List<DraftProblem> checkNarration(
           );
           continue;
         }
-        for (final MapEntry(:key, :value) in entry.entries) {
-          switch ('$key') {
-            case 'tap' || 'focus' || 'lift':
-              looks = true;
-              final why = _checkTarget(value, current, inventory);
-              if (why != null) {
-                add(i, 'target', '$key on ${_q(label)}: $why');
-                break;
-              }
-              final part = _partUnder(value, current, inventory);
-              if (part != null) {
-                add(
-                  i,
-                  'part',
-                  '$key on ${_q(label)}: the box ${_short(_nums(value))} sits '
-                      'on ${part.label}. Name the part instead, '
-                      '${jsonEncode(part.target)}: it fits the part and '
-                      'follows it wherever the app lays it out.',
-                );
-              }
-            case 'type':
-              final text = value is Map ? value['text'] : value;
-              if (text is! String || text.trim().isEmpty) {
-                add(i, 'action', 'type on ${_q(label)} has no "text".');
-                break;
-              }
-              if (value is Map && value['into'] != null) {
+        for (final MapEntry(:key, value: written) in entry.entries) {
+          // Several of a kind on one word: each is checked on its own.
+          for (final value
+              in isSeveral('$key', written) ? written as List : [written]) {
+            switch ('$key') {
+              case 'tap' || 'focus' || 'lift':
                 looks = true;
-                final why = _checkTarget(value['into'], current, inventory);
-                if (why != null) add(i, 'target', 'type on ${_q(label)}: $why');
-              }
-              if (_spellsNumber(label, text)) {
-                add(
-                  i,
-                  'typed',
-                  'type on ${_q(label)} spells a number out. Type it as the '
-                      'app writes it ("R842"); only the voice says it in '
-                      'words.',
-                );
-              }
-            case 'hear':
-              final text = value is Map ? value['text'] : value;
-              if (text is! String || text.trim().isEmpty) {
-                add(i, 'action', 'hear on ${_q(label)} has no "text".');
+                final why = _checkTarget(value, current, inventory);
+                if (why != null) {
+                  add(i, 'target', '$key on ${_q(label)}: $why');
+                  break;
+                }
+                final part = _partUnder(value, current, inventory);
+                if (part != null) {
+                  add(
+                    i,
+                    'part',
+                    '$key on ${_q(label)}: the box ${_short(_nums(value))} sits '
+                        'on ${part.label}. Name the part instead, '
+                        '${jsonEncode(part.target)}: it fits the part and '
+                        'follows it wherever the app lays it out.',
+                  );
+                }
+              case 'type':
+                final text = value is Map ? value['text'] : value;
+                if (text is! String || text.trim().isEmpty) {
+                  add(i, 'action', 'type on ${_q(label)} has no "text".');
+                  break;
+                }
+                if (value is Map && value['into'] != null) {
+                  looks = true;
+                  final why = _checkTarget(value['into'], current, inventory);
+                  if (why != null) {
+                    add(i, 'target', 'type on ${_q(label)}: $why');
+                  }
+                }
+                if (_spellsNumber(label, text)) {
+                  add(
+                    i,
+                    'typed',
+                    'type on ${_q(label)} spells a number out. Type it as the '
+                        'app writes it ("R842"); only the voice says it in '
+                        'words.',
+                  );
+                }
+              case 'hear':
+                final text = value is Map ? value['text'] : value;
+                if (text is! String || text.trim().isEmpty) {
+                  add(i, 'action', 'hear on ${_q(label)} has no "text".');
+                  break;
+                }
+                if (_spellsNumber(label, text)) {
+                  add(
+                    i,
+                    'typed',
+                    'hear on ${_q(label)} spells a number out. Write it as the '
+                        "phone's recogniser does (\"842 at Fynbos Market\"); "
+                        'only the voice says it in words.',
+                  );
+                }
+                final cue = value is Map && value['cue'] is String
+                    ? value['cue']! as String
+                    : 'speech';
+                final cues = inventory.cues;
+                if (cues != null && !cues.contains(cue)) {
+                  add(
+                    i,
+                    'cue',
+                    cues.isEmpty
+                        ? 'hear on ${_q(label)}: the app\'s host offers no cues '
+                              '(ReelHost.cues in app_reels/host.dart), so the app '
+                              'cannot hear it. Add the cue to the host, or type '
+                              'the words instead.'
+                        : 'hear on ${_q(label)}: the host offers no cue "$cue". '
+                              'It offers ${cues.map((c) => '"$c"').join(', ')}.',
+                  );
+                }
+              case 'go':
                 break;
-              }
-              if (_spellsNumber(label, text)) {
+              case 'camera' || 'lens' || 'move':
+                final problem = motionProblem('$key', value);
+                if (problem != null) {
+                  add(i, 'motion', '$problem (on ${_q(label)})');
+                  break;
+                }
+                // A part named by its widget, or a box: both can be checked
+                // against the screen (a label alone cannot).
+                if (key == 'move' &&
+                    value is Map &&
+                    (value['box'] is List || value['type'] is String)) {
+                  looks = true;
+                  final why = _checkTarget(
+                    value['box'] is List ? value['box'] : value,
+                    current,
+                    inventory,
+                  );
+                  if (why != null) {
+                    add(i, 'target', 'move on ${_q(label)}: $why');
+                  }
+                }
+              case 'scroll':
                 add(
                   i,
-                  'typed',
-                  'hear on ${_q(label)} spells a number out. Write it as the '
-                      "phone's recogniser does (\"842 at Fynbos Market\"); "
-                      'only the voice says it in words.',
+                  'action',
+                  'scroll on ${_q(label)}: drafts do not scroll, as the drafter '
+                      'cannot see how far a list runs.',
                 );
-              }
-              final cue = value is Map && value['cue'] is String
-                  ? value['cue']! as String
-                  : 'speech';
-              final cues = inventory.cues;
-              if (cues != null && !cues.contains(cue)) {
+              default:
                 add(
                   i,
-                  'cue',
-                  cues.isEmpty
-                      ? 'hear on ${_q(label)}: the app\'s host offers no cues '
-                            '(ReelHost.cues in app_reels/host.dart), so the app '
-                            'cannot hear it. Add the cue to the host, or type '
-                            'the words instead.'
-                      : 'hear on ${_q(label)}: the host offers no cue "$cue". '
-                            'It offers ${cues.map((c) => '"$c"').join(', ')}.',
+                  'action',
+                  '"$key" on ${_q(label)} is not an action. Use tap, type, '
+                      'hear, focus, lift, go, camera, lens or move.',
                 );
-              }
-            case 'go':
-              break;
-            case 'camera' || 'lens' || 'move':
-              final problem = motionProblem('$key', value);
-              if (problem != null) {
-                add(i, 'motion', '$problem (on ${_q(label)})');
-                break;
-              }
-              // A part named by its widget, or a box: both can be checked
-              // against the screen (a label alone cannot).
-              if (key == 'move' &&
-                  value is Map &&
-                  (value['box'] is List || value['type'] is String)) {
-                looks = true;
-                final why = _checkTarget(
-                  value['box'] is List ? value['box'] : value,
-                  current,
-                  inventory,
-                );
-                if (why != null) add(i, 'target', 'move on ${_q(label)}: $why');
-              }
-            case 'scroll':
-              add(
-                i,
-                'action',
-                'scroll on ${_q(label)}: drafts do not scroll, as the drafter '
-                    'cannot see how far a list runs.',
-              );
-            default:
-              add(
-                i,
-                'action',
-                '"$key" on ${_q(label)} is not an action. Use tap, type, '
-                    'hear, focus, lift, go, camera, lens or move.',
-              );
+            }
           }
         }
         // A go lands after the tap or type on the same anchor.

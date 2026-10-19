@@ -258,12 +258,12 @@ function useMoveToAnchor() {
         if (!target || (target.line === a.line && target.anchor === a.anchor)) return;
         const k = keyOf(a);
         const to = target;
-        let ok = false;
+        let nk: ActionKey | null = null;
         useEditor.getState().edit((d) => {
-          ok = moveAction(d, k, to.line, to.anchor);
+          nk = moveAction(d, k, to.line, to.anchor);
         });
-        if (!ok) return toast(`“${to.anchor}” already has a ${a.kind}`);
-        useEditor.getState().select({ type: 'action', key: { ...k, line: to.line, anchor: to.anchor } });
+        if (!nk) return toast(`“${to.anchor}” already has a ${a.kind}`);
+        useEditor.getState().select({ type: 'action', key: nk });
         toast(`${KINDS[a.kind]?.[0] ?? a.kind} moved to “${to.anchor}”${to.line !== a.line ? `, line ${to.line + 1}` : ''}`);
       },
     });

@@ -2,7 +2,7 @@
 // the end card's line, address and logo, the spoken words, pictures over
 // the reel): where each is set in the spec, and moving and sizing them.
 import type { Format, Spec } from '@/api/types';
-import { anchorsOf, defaultFor, doOf } from './ops';
+import { addAction, anchorsOf, defaultFor, SEVERAL, type ActionKey } from './ops';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -132,7 +132,7 @@ export function setWords(s: Spec, key: string, v: unknown) {
  * playhead if it is free, else the first free one; a line with no anchor
  * becomes one. Returns the anchor, or why not.
  */
-export function addMoveOnLine(s: Spec, li: number, kind: string, value: unknown, here?: string | null): { anchor: string } | { error: string } {
+export function addMoveOnLine(s: Spec, li: number, kind: string, value: unknown, here?: string | null): { anchor: string; key: ActionKey } | { error: string } {
   const ln = s.lines?.[li];
   if (!ln) return { error: 'No such line' };
   const an = anchorsOf(ln.say);
@@ -142,11 +142,13 @@ export function addMoveOnLine(s: Spec, li: number, kind: string, value: unknown,
     const say = String(ln.say ?? '').trim();
     if (!say) return { error: 'Write the line first' };
     ln.say = `[${say}]`;
-    doOf(s, li, say)[kind] = value ?? defaultFor(kind, { anchor: say });
-    return { anchor: say };
+    an.push(say);
+    free.push(say);
   }
-  const anchor = here && free.includes(here) ? here : free[0];
+  // A lift, move, pill or count joins the word at the playhead even when it has one.
+  const several = SEVERAL.has(kind);
+  const anchor = here && (several ? an.includes(here) : free.includes(here)) ? here : (free[0] ?? (several ? an[0] : undefined));
   if (!anchor) return { error: `Every [anchor] of line ${li + 1} already has a ${kind}: bracket more of its words` };
-  doOf(s, li, anchor)[kind] = value ?? defaultFor(kind, { anchor });
-  return { anchor };
+  const key = addAction(s, li, anchor, kind, value ?? defaultFor(kind, { anchor }));
+  return key ? { anchor, key } : { error: `“${anchor}” already has a ${kind}` };
 }

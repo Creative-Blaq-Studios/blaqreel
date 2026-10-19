@@ -168,7 +168,7 @@ export function PartsLayer() {
     const res = useEditor.getState().edit((d) => addMoveOnLine(d, lineHere, kind, value, here));
     if (!res) return;
     if ('error' in res) return toast(res.error);
-    select({ type: 'action', key: { line: lineHere, anchor: res.anchor, kind } });
+    select({ type: 'action', key: res.key });
     toast(`${KINDS[kind][0]} on “${res.anchor}”`);
   };
 

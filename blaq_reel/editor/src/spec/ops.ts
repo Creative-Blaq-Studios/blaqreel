@@ -6,11 +6,28 @@ import { LIFT_FIELDS, OWN_KEYS } from './kinds';
 
 type Obj = Record<string, unknown>;
 
-/** Which action of a line: on which anchor, of which kind. Stable across plans. */
-export type ActionKey = { line: number; anchor: string; kind: string };
+/**
+ * Which action of a line: on which anchor, of which kind, and which of
+ * several of that kind ([n], for a lift, move, pill or count written as a
+ * list). Stable across plans.
+ */
+export type ActionKey = { line: number; anchor: string; kind: string; n?: number };
 
-export const keyOf = (a: PlanAction): ActionKey => ({ line: a.line, anchor: a.anchor, kind: a.kind });
-export const sameKey = (a: ActionKey, b: ActionKey) => a.line === b.line && a.anchor === b.anchor && a.kind === b.kind;
+export const keyOf = (a: PlanAction): ActionKey => ({ line: a.line, anchor: a.anchor, kind: a.kind, ...(typeof a.n === 'number' ? { n: a.n } : {}) });
+export const sameKey = (a: ActionKey, b: ActionKey) => a.line === b.line && a.anchor === b.anchor && a.kind === b.kind && (a.n ?? 0) === (b.n ?? 0);
+
+/** The kinds one word may carry several of, as a list (as model.dart's severalKinds). */
+export const SEVERAL = new Set(['lift', 'move', 'pill', 'count']);
+
+/** Whether [v], written for [kind], is several of it (as model.dart's isSeveral). */
+export function isSeveral(kind: string, v: unknown): v is unknown[] {
+  return (
+    SEVERAL.has(kind) &&
+    Array.isArray(v) &&
+    v.length > 0 &&
+    v.every((x) => (!!x && typeof x === 'object' && !Array.isArray(x)) || (kind === 'pill' && typeof x === 'string') || (Array.isArray(x) && x.length === 4 && x.every((e) => typeof e === 'number')))
+  );
+}
 
 /** The words in [brackets]: where a line's actions land. */
 export const anchorsOf = (say: string | undefined) => [...String(say ?? '').matchAll(/\[([^\]]+)\]/g)].map((m) => m[1]);
@@ -137,38 +154,82 @@ export function defaultFor(kind: string, c: DefaultContext = {}): unknown {
 }
 
 /** The action [k] as the spec holds it; undefined when there is none. */
-export const actionValue = (s: Spec, k: ActionKey) => s.lines?.[k.line]?.do?.[k.anchor]?.[k.kind];
-
-/** Adds a [kind] on [anchor] of line [line]; false when the anchor has one already. */
-export function addAction(s: Spec, line: number, anchor: string, kind: string, value: unknown): boolean {
-  const d = doOf(s, line, anchor);
-  if (d[kind] !== undefined) return false;
-  d[kind] = value;
-  return true;
+export function actionValue(s: Spec, k: ActionKey): unknown {
+  const v = s.lines?.[k.line]?.do?.[k.anchor]?.[k.kind];
+  return isSeveral(k.kind, v) ? v[k.n ?? 0] : v;
 }
 
-/** Changes an action's kind, starting from [value]; false when its anchor has that kind already. */
-export function setActionKind(s: Spec, k: ActionKey, kind: string, value: unknown): boolean {
-  if (kind === k.kind) return true;
+/** How many of [kind] the anchor holds. */
+function countOf(d: Obj, kind: string) {
+  const v = d[kind];
+  return v === undefined ? 0 : isSeveral(kind, v) ? v.length : 1;
+}
+
+/** Writes [value] into the slot [k] names (one of a list, or the only one). */
+function putSlot(d: Obj, k: ActionKey, value: unknown) {
+  const v = d[k.kind];
+  if (isSeveral(k.kind, v)) v[k.n ?? 0] = value;
+  else d[k.kind] = value;
+}
+
+/** Takes the slot [k] names out; a list of one goes back to the one. */
+function takeSlot(d: Obj, k: ActionKey): unknown {
+  const v = d[k.kind];
+  if (!isSeveral(k.kind, v)) {
+    delete d[k.kind];
+    return v;
+  }
+  const [out] = v.splice(k.n ?? 0, 1);
+  if (v.length === 1) d[k.kind] = v[0];
+  else if (!v.length) delete d[k.kind];
+  return out;
+}
+
+/**
+ * Adds [value] as a [kind] on [anchor] of [d]; a kind one word may carry
+ * several of joins the list. Its key, or null when the anchor has one of a
+ * kind it may hold only one of.
+ */
+function addSlot(d: Obj, line: number, anchor: string, kind: string, value: unknown): ActionKey | null {
+  const has = countOf(d, kind);
+  if (has && !SEVERAL.has(kind)) return null;
+  if (!has) {
+    d[kind] = value;
+    return { line, anchor, kind };
+  }
+  d[kind] = has === 1 ? [d[kind], value] : [...(d[kind] as unknown[]), value];
+  return { line, anchor, kind, n: has };
+}
+
+/** Adds a [kind] on [anchor] of line [line]: its key, or null when the anchor holds the one it may. */
+export function addAction(s: Spec, line: number, anchor: string, kind: string, value: unknown): ActionKey | null {
+  return addSlot(doOf(s, line, anchor), line, anchor, kind, value);
+}
+
+/** Changes an action's kind, starting from [value]: its new key, or null when the anchor holds the one it may of that kind. */
+export function setActionKind(s: Spec, k: ActionKey, kind: string, value: unknown): ActionKey | null {
+  if (kind === k.kind) return k;
   const d = doOf(s, k.line, k.anchor);
-  if (d[kind] !== undefined) return false;
-  delete d[k.kind];
-  d[kind] = value;
-  return true;
+  if (countOf(d, kind) && !SEVERAL.has(kind)) return null;
+  takeSlot(d, k);
+  return addSlot(d, k.line, k.anchor, kind, value);
 }
 
-/** Moves an action to another anchor of its line; false when that anchor has one of its kind. */
-export function setActionAnchor(s: Spec, k: ActionKey, anchor: string): boolean {
-  if (anchor === k.anchor) return true;
-  const there = s.lines?.[k.line]?.do?.[anchor];
-  if (there && there[k.kind] !== undefined) return false;
-  const from = doOf(s, k.line, k.anchor);
-  const v = from[k.kind];
-  delete from[k.kind];
-  doOf(s, k.line, anchor)[k.kind] = v;
+/** Moves an action to [anchor] of line [line]: its new key, or null when that anchor holds the one it may of its kind. */
+export function moveAction(s: Spec, k: ActionKey, line: number, anchor: string): ActionKey | null {
+  if (line === k.line && anchor === k.anchor) return k;
+  const there = doOf(s, line, anchor);
+  if (countOf(there, k.kind) && !SEVERAL.has(k.kind)) {
+    tidyDo(linesOf(s)[line]);
+    return null;
+  }
+  const v = takeSlot(doOf(s, k.line, k.anchor), k);
   tidyDo(linesOf(s)[k.line]);
-  return true;
+  return addSlot(doOf(s, line, anchor), line, anchor, k.kind, v);
 }
+
+/** Moves an action to another anchor of its line. */
+export const setActionAnchor = (s: Spec, k: ActionKey, anchor: string) => moveAction(s, k, k.line, anchor);
 
 /** A new value with the old one's own settings kept (a lift's motion, a tap's press…). */
 export function keepOwn(kind: string, old: unknown, nw: unknown): unknown {
@@ -184,24 +245,24 @@ export function keepOwn(kind: string, old: unknown, nw: unknown): unknown {
 /** Sets what an action does or aims at, keeping its own settings. */
 export function setActionValue(s: Spec, k: ActionKey, value: unknown) {
   const d = doOf(s, k.line, k.anchor);
-  d[k.kind] = keepOwn(k.kind, d[k.kind], value);
+  putSlot(d, k, keepOwn(k.kind, actionValue(s, k), value));
 }
 
 export function deleteAction(s: Spec, k: ActionKey) {
   const l = s.lines?.[k.line];
   if (!l?.do?.[k.anchor]) return;
-  delete l.do[k.anchor][k.kind];
+  takeSlot(l.do[k.anchor], k);
   tidyDo(l);
 }
 
 /** An action's value as an object of settings: a box becomes `{box}`, text `{text}`. */
 export function actOpts(s: Spec, k: ActionKey): Obj {
   const d = doOf(s, k.line, k.anchor);
-  let v = d[k.kind];
+  let v = actionValue(s, k);
   if (v === true || v == null) v = {};
   else if (typeof v === 'string') v = { text: v };
   else if (Array.isArray(v)) v = { box: v };
-  d[k.kind] = v;
+  putSlot(d, k, v);
   return v as Obj;
 }
 
@@ -213,11 +274,11 @@ export function setMotion(s: Spec, k: ActionKey, key: string, v: unknown) {
 /** Sets a lift's own motion [key] (`*` clears them all); a lift with only a box goes back to the box. */
 export function setLiftMotion(s: Spec, k: ActionKey, key: string, v?: number | null) {
   const d = doOf(s, k.line, k.anchor);
-  const old = d.lift;
+  const old = actionValue(s, k);
   const o: Obj = Array.isArray(old) ? { box: old } : isObj(old) ? { ...old } : {};
   if (key === '*') for (const [f] of LIFT_FIELDS) delete o[f];
   else put(o, key, v);
-  d.lift = !LIFT_FIELDS.some(([f]) => o[f] != null) && o.box && Object.keys(o).length === 1 ? o.box : o;
+  putSlot(d, k, !LIFT_FIELDS.some(([f]) => o[f] != null) && o.box && Object.keys(o).length === 1 ? o.box : o);
 }
 
 /** Sets the reel's [key]; empty removes it. */
@@ -325,19 +386,6 @@ export function setSceneScreen(s: Spec, plan: Plan, i: number, id: string) {
   });
   for (const a of plan.actions)
     if (a.kind === 'go' && a.screen === old && Math.abs(a.t - sc.s) < 0.5) doOf(s, a.line, a.anchor).go = id;
-}
-
-/** Moves an action to [anchor] of line [line]; false when that anchor has one of its kind. */
-export function moveAction(s: Spec, k: ActionKey, line: number, anchor: string): boolean {
-  if (line === k.line && anchor === k.anchor) return true;
-  const there = s.lines?.[line]?.do?.[anchor];
-  if (there && there[k.kind] !== undefined) return false;
-  const from = doOf(s, k.line, k.anchor);
-  const v = from[k.kind];
-  delete from[k.kind];
-  tidyDo(linesOf(s)[k.line]);
-  doOf(s, line, anchor)[k.kind] = v;
-  return true;
 }
 
 /**

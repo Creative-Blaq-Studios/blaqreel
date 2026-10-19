@@ -595,7 +595,14 @@ Map<String, Object?> _plan(
       final span = t.anchorSpan(l, a);
       final at = math.max(0.0, span.s + o - actionLead);
       final tapped = a.actions.any((x) => x.kind == ActionKind.tap);
+      // Which of several of its kind on this word an action is.
+      final seen = <ActionKind, int>{};
+      final many = {
+        for (final k in ActionKind.values)
+          k: a.actions.where((x) => x.kind == k).length > 1,
+      };
       for (final x in a.actions) {
+        final n = seen[x.kind] = (seen[x.kind] ?? -1) + 1;
         // A go waits for its tap to land, and for its own `delay`: the
         // screen held longer before the next arrives.
         final when = x.kind == ActionKind.go
@@ -607,6 +614,7 @@ Map<String, Object?> _plan(
           'kind': x.kind.name,
           'line': l,
           'anchor': a.label,
+          if (many[x.kind]!) 'n': n,
         };
         switch (x.kind) {
           case ActionKind.tap:

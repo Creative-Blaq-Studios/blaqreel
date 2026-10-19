@@ -188,6 +188,25 @@ used should get a still picture for the second.
 Shorthands read the same as the long form: `"style"` beside `"focus"`,
 `"via"` beside `"go"`, `"into"` beside `"type"`.
 
+**Several of one kind on one word.** An anchor carries one of each action,
+except `lift`, `move`, `pill` and `count`, which may be a list: every item
+fires on the word, each with its own target, motion and `delay`, so
+several parts of one screen move together, or one after another.
+
+```json
+"do": {
+  "with a code.": {
+    "move": [
+      {"type": "AppCard", "text": "INVITE CODE", "z": 140, "turn": 14},
+      {"type": "AppBtn", "text": "Copy", "z": 80, "x": 40, "delay": 0.15}
+    ]
+  }
+}
+```
+
+One item is the same as writing it alone. In [the plan](#the-plan) each
+carries `n`, its place in the list.
+
 ### Motion
 
 The camera, the lens and any part of a screen move on a word, as
@@ -1109,7 +1128,7 @@ run): [`narration-plan.example.json`](narration-plan.example.json).
 | `timing` | `{source, audio, matched, total, stale}` |
 | `lines` | `{i, s, e, show: {s, e}, screen, say, text, hold, chapter, reveal, words: [{w, s, e, anchor}], anchors: [{label, s, e}]}` |
 | `scenes` | `{i, s, e, screen, label, via?, beat?}`: a run on one screen |
-| `actions` | `{t, kind, line, anchor, …}` and by kind (below) |
+| `actions` | `{t, kind, line, anchor, …}` and by kind (below); `n` when its word has several of its kind, its place in the list |
 | `looks` | `{s, e, look, part, borrow?, beat?}`: a band per run of lines in one look with the same borrows, from its first line's `show.s`; `part` is `Intro`, `Hook`, `Steps`, `Payoff`, `End card` |
 | `captions` | `{s, e, text}` |
 | `speech` | `{s, e}`: someone speaking (gaps under 0.6 s merged), for ducking |

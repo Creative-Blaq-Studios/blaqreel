@@ -343,6 +343,11 @@ check (`part`) and turned into the part by the studio.
 | `move` | part or `{"box"}` with `{"x", "y", "z", "turn", "tilt", "roll", "scale", "opacity"}` (the screen's points, degrees); same timing | the part leaves its screen in 3D, its place left open, and comes back before the screen goes |
 | `diagram` | `{"collapse": {"from", "to", "label", "merge"}}`, `{"flow": [pieces]}` (or `{"nodes", "direction"}`), `{"total": {"rows", "label", "to", …}}`, `{"compare": {"before", "after", "labels", "style": "side"\|"wipe"}}`; every form takes `hold` | copies of the app's parts explain what it does, beside the phone |
 
+**Several of one kind on one word**: `lift`, `move`, `pill` and `count`
+may be a list (`"move": [{…}, {…}]`), every item firing on the word with
+its own target, motion and `delay`, so several parts of a screen move at
+once; every other action is one per word.
+
 A diagram **piece** is `"screen/Type"` (every match), `{"part":
 "screen/Type", "nth": 2}` or `{"screen", "type", "text"}` (one),
 `{"screen": "id"}` (the whole screen), or words, a number, or `{"text",

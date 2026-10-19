@@ -9,7 +9,7 @@ import type { Look, Plan, Spec } from '@/api/types';
 import { cn } from '@/lib/cn';
 import { KINDS, PROVIDERS, SOUNDS } from '@/spec/kinds';
 import { applyLook, lookTarget, musicFile, setMusicFile, targetName, type LookTarget } from '@/spec/looks';
-import { addAction, anchorsOf, defaultFor, lineAtCut, lineBorrowAt, setBorrow, setLinesBorrow, setReel, setVoice } from '@/spec/ops';
+import { addAction, anchorsOf, defaultFor, lineAtCut, lineBorrowAt, setBorrow, setLinesBorrow, setReel, setVoice, type ActionKey } from '@/spec/ops';
 import { clock } from '@/store/clock';
 import { change, useEditor, type Selection } from '@/store/editor';
 import { usePlanNow } from '@/store/session';
@@ -196,12 +196,12 @@ export function MotionTab() {
     if (!an.length) return toast('That line has no [anchor] yet');
     const t = clock.now();
     const at = plan.lines[li]?.anchors.find((x) => t >= x.s - 0.1 && t <= x.e + 0.1)?.label ?? an[0];
-    let ok = false;
+    let key: ActionKey | null = null;
     useEditor.getState().edit((d) => {
-      ok = addAction(d, li, at, kind, defaultFor(kind, { anchor: at, here: String(spec.lines?.[li]?.screen ?? ''), screens: plan.scenes.map((x) => x.screen) }));
+      key = addAction(d, li, at, kind, defaultFor(kind, { anchor: at, here: String(spec.lines?.[li]?.screen ?? ''), screens: plan.scenes.map((x) => x.screen) }));
     });
-    if (!ok) return toast(`“${at}” already has a ${kind}`);
-    select({ type: 'action', key: { line: li, anchor: at, kind } });
+    if (!key) return toast(`“${at}” already has a ${kind}`);
+    select({ type: 'action', key });
     toast(`${KINDS[kind][0]} added on “${at}”`);
   };
   const cam = borrowNow(spec, plan, sel, 'camera');

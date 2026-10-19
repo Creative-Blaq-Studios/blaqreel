@@ -48,22 +48,34 @@ describe('a move on a part', () => {
     let s = produce(spec(), (d) => {
       at = addMoveOnLine(d, 0, 'lift', { type: 'AppCard' });
     });
-    expect(at).toEqual({ anchor: 'the mic.' });
+    expect(at).toMatchObject({ anchor: 'the mic.' });
     expect(s.lines![0].do!['the mic.'].lift).toEqual({ type: 'AppCard' });
     s = produce(s, (d) => {
       at = addMoveOnLine(d, 1, 'tap', { type: 'AppBtn' });
     });
     expect(s.lines![1].say).toBe('[Then talk.]');
-    expect(at).toEqual({ anchor: 'Then talk.' });
+    expect(at).toMatchObject({ anchor: 'Then talk.' });
   });
 
-  it('given every anchor taken for that kind, then it says so', () => {
+  it('given every anchor taken for a kind a word holds one of, then it says so', () => {
     let at: unknown;
     produce(spec(), (d) => {
-      addMoveOnLine(d, 0, 'lift', {});
-      at = addMoveOnLine(d, 0, 'lift', {});
+      addMoveOnLine(d, 0, 'tap', {});
+      at = addMoveOnLine(d, 0, 'tap', {});
     });
     expect(at).toHaveProperty('error');
+  });
+
+  it('given a second lift on the same word, then both are kept as a list, each with its own key', () => {
+    let a: unknown;
+    let b: unknown;
+    const s = produce(spec(), (d) => {
+      a = addMoveOnLine(d, 0, 'lift', { type: 'AppCard' });
+      b = addMoveOnLine(d, 0, 'lift', { type: 'AppBtn' });
+    });
+    expect(s.lines![0].do!['the mic.'].lift).toEqual([{ type: 'AppCard' }, { type: 'AppBtn' }]);
+    expect(a).toMatchObject({ key: { kind: 'lift' } });
+    expect(b).toMatchObject({ key: { kind: 'lift', n: 1 } });
   });
 });
 
