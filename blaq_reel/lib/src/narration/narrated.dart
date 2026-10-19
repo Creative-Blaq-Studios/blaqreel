@@ -899,7 +899,13 @@ class NarratedReel {
         layers.add(bodyLayer(flown(path, opacity: gated(shown), scale: pop)));
       }
       // A lifted part fades with its screen when the camera flies off.
-      Track onShow(Track own) => path == null ? own : own.times(path.opacity);
+      // Anything of it still lifted (a part that stays) is gone by the time
+      // the next screen starts to arrive, rather than hanging over it.
+      final leaving = e <= 120.ms
+          ? Track.constant(1)
+          : Track.from(1).hold(e - 120.ms).to(e, 0, Ease.linear);
+      Track onShow(Track own) =>
+          (path == null ? own : own.times(path.opacity)).times(leaving);
       // When the camera sets off for the next screen, if it flies there: a
       // focus lets go and a lifted part comes down a moment before.
       final departs = journey?.flights
@@ -1105,11 +1111,15 @@ class NarratedReel {
               LiftStyle.fan => layout.fan[fanned++ % layout.fan.length],
             };
             final sign = place != null && place.dx < 0.5 ? -1.0 : 1.0;
-            final over = own('rise') != null
+            final rising = own('rise') != null
                 ? (own('rise')!.clamp(0.1, 5.0) * 1000).round().ms
                 : style == LiftStyle.rise
                 ? 450.ms
                 : 620.ms;
+            // Up quicker when it must be down again sooner.
+            final over = until - at < rising && until > at
+                ? until - at
+                : rising;
             final back = style == LiftStyle.rise ? 300.ms : 350.ms;
             Track around(double to, [double rest = 0]) => Track.from(rest)
                 .hold(at)

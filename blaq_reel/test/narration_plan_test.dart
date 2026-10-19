@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:io';
 
 import 'package:blaq_reel/narration.dart';
@@ -125,25 +126,29 @@ void main() {
       expect(_n(at['t']), closeTo(8.86 - typedLead, 1e-3));
     });
 
-    test(
-      'holds a focus until the next in its line, or the line end + 0.7 s',
-      () {
-        final focus = [
-          for (final a in _list(plan, 'actions'))
-            if (a['kind'] == 'focus') a,
-        ];
-        expect(focus.map((f) => f['anchor']), ['amount', 'shop', 'wallet']);
-        expect(_n(focus[0]['e']), _n(focus[1]['t']));
-        expect(_n(focus[1]['e']), _n(focus[2]['t']));
-        expect(_n(focus[2]['e']), closeTo(16.1 + focusHold, 1e-3));
-        // And a lift lets go a second after its line, or at the next screen
-        final lift = _list(
-          plan,
-          'actions',
-        ).firstWhere((a) => a['kind'] == 'lift');
-        expect(_n(lift['e']), closeTo(24.06 + liftHold, 1e-3));
-      },
-    );
+    test('holds a focus until the next in its line, or the line end + 0.7 s, '
+        'and a lift until it must come down before the next screen', () {
+      final focus = [
+        for (final a in _list(plan, 'actions'))
+          if (a['kind'] == 'focus') a,
+      ];
+      expect(focus.map((f) => f['anchor']), ['amount', 'shop', 'wallet']);
+      expect(_n(focus[0]['e']), _n(focus[1]['t']));
+      expect(_n(focus[1]['e']), _n(focus[2]['t']));
+      expect(_n(focus[2]['e']), closeTo(16.1 + focusHold, 1e-3));
+      // And a lift lets go a second after its line, or in time to be down
+      // as the next screen (here the end card) starts to arrive
+      final lift = _list(
+        plan,
+        'actions',
+      ).firstWhere((a) => a['kind'] == 'lift');
+      final endCard = _n(_list(plan, 'scenes').last['s']);
+      expect(
+        _n(lift['e']),
+        closeTo(math.min(24.06 + liftHold, endCard - liftLand), 1e-3),
+      );
+      expect(_n(lift['e']), lessThan(24.06 + liftHold));
+    });
 
     test('merges speech across gaps under 0.6 s, and cues each screen', () {
       final speech = _list(plan, 'speech');

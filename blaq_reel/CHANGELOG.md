@@ -2,6 +2,16 @@
 
 ## Unreleased (render-3d)
 
+### Fixed
+
+- **Nothing a line lifts, focuses or moves hangs over the next screen.** A
+  lifted part held to the screen change and came down during it, drawn over
+  the screen pushing in; a focus let go as the next screen arrived. Now a
+  lift is down 0.5 s before the next screen starts to arrive (`liftLand`,
+  rising quicker if it must), a focus lets go 0.45 s before (`focusLand`),
+  and a camera, lens or part move is home by then, coming back quicker when
+  there is little room. A part that `stay`s is gone as its screen leaves.
+
 ### Added
 
 - **Motion on a word: `camera`, `lens` and `move`.** Three actions that

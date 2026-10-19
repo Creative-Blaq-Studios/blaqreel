@@ -34,6 +34,15 @@ const focusHold = 0.7;
 /// How long a lift stays past the end of its line.
 const liftHold = 1.0;
 
+/// How long before the next screen starts to arrive a lifted part sets off
+/// back down, so it is home as its screen leaves: nothing a line lifted is
+/// carried over the next screen.
+const liftLand = 0.5;
+
+/// How long before the next screen starts to arrive a focus lets go, so the
+/// camera is back as the screen leaves.
+const focusLand = 0.45;
+
 /// Gaps between spoken words shorter than this count as one stretch of
 /// speech, for ducking the music.
 const speechGap = 0.6;
@@ -1087,13 +1096,15 @@ Map<String, Object?> _plan(
       final hold = a['hold'];
       e = hold is num ? at + hold.toDouble() : spans[l].e + liftHold;
     }
-    a['e'] = _r(math.max(at + 0.2, math.min(e, nextCut(at))));
+    // Back by the time the next screen starts to arrive.
+    final land = kind == 'lift' ? liftLand : focusLand;
+    a['e'] = _r(math.max(at + 0.2, math.min(e, nextCut(at) - land)));
   }
 
   // Motion: from its word (and its `delay`) over `for`, held for its `hold`
-  // or to its line's end, then back over `back`, unless it `stay`s. A part
-  // moves on its own screen, so it is back by the time the screen goes; the
-  // camera and the lens carry on across screens.
+  // or to its line's end, then back over `back`, home by the time the next
+  // screen starts to arrive. One that `stay`s holds: a part until its screen
+  // goes (it leaves with it), the camera and the lens across screens.
   for (final a in actions) {
     if (!isMotionKind(a['kind'])) continue;
     double seconds(String key, double or, double lo, double hi) =>
@@ -1104,14 +1115,20 @@ Map<String, Object?> _plan(
     final travel = seconds('for', motionFor, 0.05, 30);
     final hold = a['hold'];
     final l = a['line']! as int;
-    final until = a['kind'] == 'move' ? nextCut(at) : length;
-    final e = a['stay'] == true
+    final stays = a['stay'] == true;
+    final cut = nextCut(at);
+    // Home by the time the next screen starts to arrive: with little room
+    // it comes back quicker, never late.
+    var back = seconds('back', travel, 0.05, 30);
+    if (!stays) back = math.max(0.2, math.min(back, cut - at - travel - 0.2));
+    final until = stays ? (a['kind'] == 'move' ? cut : length) : cut - back;
+    final e = stays
         ? until
         : hold is num
         ? at + travel + hold.toDouble().clamp(0, 600)
         : math.max(at + travel, spans[l].e + liftHold);
     a['for'] = _r(travel);
-    a['back'] = _r(seconds('back', travel, 0.05, 30));
+    a['back'] = _r(back);
     a['e'] = _r(math.max(at + 0.05, math.min(e, until)));
   }
 

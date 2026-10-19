@@ -142,16 +142,19 @@ void main() {
       final move = _action(plan, 'move');
       final focus = _action(plan, 'focus');
       final lines = (plan['lines']! as List).cast<Map<String, Object?>>();
-      // Then the camera sets off on its word and holds past its line
+      // Then the camera sets off on its word, and is home by the time the
+      // next screen starts to arrive
       expect(cam['t'], focus['t']);
       expect(cam['for'], 0.5);
       expect(cam['back'], 0.5);
-      expect(_n(cam['e']), greaterThan(_n(lines[0]['e'])));
+      final scenes = (plan['scenes']! as List).cast<Map<String, Object?>>();
+      final next = _n(scenes[1]['s']);
+      expect(_n(cam['e']) + _n(cam['back']), closeTo(next, 1e-3));
+      expect(_n(cam['e']), lessThan(_n(lines[0]['e']) + liftHold));
       // And the part waits its delay, and stays until its screen goes
       final lift = (_n(move['t']) * 100).round();
       expect(move['for'], 0.6);
       expect(lift, greaterThan(0));
-      final scenes = (plan['scenes']! as List).cast<Map<String, Object?>>();
       final wallet = scenes.firstWhere((s) => s['screen'] == 'wallet');
       expect(move['e'], wallet['e']);
     });

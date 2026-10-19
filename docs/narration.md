@@ -170,8 +170,8 @@ used should get a still picture for the second.
 | --- | --- | --- |
 | `tap` | part or `[x, y]`; `"press": true` makes it real | a fingertip (or the cursor) arrives, presses on the anchor, ripples. With `press` the app's own button is pressed and its code runs |
 | `type` | `"text"`; `{"text", "into": part}`; `{"text", "into": box}` | into a real field key by key, through its formatters, over the time the anchor is said; or drawn into a box over the screen word by word with the voice, in quotes, behind a caret. Text alone types into the screen's first field |
-| `focus` | part or box; `"style"` | the camera closes in ×1.55, pulling the part toward the middle, the rest dimmed and the part ringed (or bracketed, or lit alone); held until the next focus in the line, the line's end + 0.7 s, or the next screen |
-| `lift` | part, or a box (a cut of the screen) | it rises toward the camera with its shadow while the screen dims; the camera closes in ×1.28; held until the line's end + 1 s or the next screen. Beside the part (or `{"box": […]}`), its own motion over the look's: `z` (how high, the screen's units), `scale`, `tilt`, `turn`, `roll` (degrees); and its timing: `delay` after its word, `rise` (seconds to rise), `hold` (seconds up) |
+| `focus` | part or box; `"style"` | the camera closes in ×1.55, pulling the part toward the middle, the rest dimmed and the part ringed (or bracketed, or lit alone); held until the next focus in the line or the line's end + 0.7 s, and let go 0.45 s before the next screen starts to arrive |
+| `lift` | part, or a box (a cut of the screen) | it rises toward the camera with its shadow while the screen dims; the camera closes in ×1.28; held until the line's end + 1 s, and down 0.5 s before the next screen starts to arrive (rising quicker if it must). Beside the part (or `{"box": […]}`), its own motion over the look's: `z` (how high, the screen's units), `scale`, `tilt`, `turn`, `roll` (degrees); and its timing: `delay` after its word, `rise` (seconds to rise), `hold` (seconds up) |
 | `go` | screen id, or `end`; `"via"` | the next screen arrives (0.34 s after a tap on the same anchor, else on the anchor), by the look's transition or its own `via`; `end` brings the end card |
 | `scroll` | offset, or `{"to"}` | the screen's first list scrolls there over 0.8 s |
 | `count` | `{"to", "from", "box" or "part", …}` | a figure counts up over the real one while the anchor is said |
@@ -229,8 +229,11 @@ Timing, beside what it changes:
 | `stay` | `true`: it never goes back, until another move takes over | |
 
 A move that starts while another of the same thing is under way takes over
-from wherever that one has it. A part is back by the time its screen goes;
-the camera and the lens carry on across screens. A move written wrongly
+from wherever that one has it. **Nothing a line moves is carried over the
+next screen**: a part, the camera and the lens are all home by the time the
+next screen starts to arrive, coming back quicker than `back` when there is
+little room. One that `stay`s holds: a part until its screen starts to leave
+(then it is gone), the camera and the lens across screens. A move written wrongly
 (a property it cannot change, a word for a number, an ease that does not
 exist, a `move` with no part) stops the plan with what to write instead.
 
@@ -1140,7 +1143,7 @@ Also public in `package:blaq_reel/narration.dart`: `usableTiming`,
 `ttsText`, `revealOf`, `viaOf`, `ctaOf`, the diagram model (`DiagramForm`,
 `DiagramItem`, `DiagramSpec`, `diagramPlan`), and the timing constants
 (`actionLead` 0.08, `goAfterTap` 0.34, `pushLength` 0.42, `focusHold` 0.7,
-`liftHold` 1.0, `motionFor` 1.0, `speechGap` 0.6, `endCardMin` 3.2, `endCardAfter` 3.0,
+`liftHold` 1.0, `liftLand` 0.5, `focusLand` 0.45, `motionFor` 1.0, `speechGap` 0.6, `endCardMin` 3.2, `endCardAfter` 3.0,
 `lineLead` 0.3, `lineLinger` 0.25, `typedLead` 0.04, `countMin` 0.8,
 `pillHold` 0.6, `tipLead` 0.45, `tipHold` 0.5, `heroLength` 4,
 `morphLength` 0.7, `endMorphLength` 0.75, `endMorphCard` 0.33, `ctaRise`

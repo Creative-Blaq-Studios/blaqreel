@@ -271,11 +271,14 @@ void main() {
         spots.firstWhere((s) => s.zoom < 1.4).until,
         lessThan(arrives - 400.ms),
       );
-      // Pushing: held until the next screen, as before
+      // Pushing: held until it must let go for the next screen to arrive
+      // clear, and no sooner
       final clean = _screens(_wear('clean', Format.wide, spec: leaving()));
+      final held = clean.first.spotlights.firstWhere((s) => s.zoom > 1.4).until;
+      expect(held, lessThanOrEqualTo(arrives - (focusLand * 1000).round().ms));
       expect(
-        clean.first.spotlights.firstWhere((s) => s.zoom > 1.4).until,
-        greaterThanOrEqualTo(arrives - 10.ms),
+        held,
+        greaterThanOrEqualTo(arrives - (focusLand * 1000 + 10).round().ms),
       );
     });
 
@@ -480,7 +483,8 @@ void main() {
       expect(l.to!.dx, lessThan(-300));
       expect(l.travel!.at(Duration.zero), 0);
       final up = _screens(reel).first.spotlights.firstWhere((s) => s.zoom == 1);
-      expect(l.travel!.at(up.at + 900.ms), 1);
+      // All the way there before it comes back for the end card
+      expect(l.travel!.at(up.until), closeTo(1, 1e-6));
       final spots = _screens(reel).first.spotlights;
       final focus = spots.firstWhere((s) => s.zoom > 1);
       expect(focus.until, lessThan(up.at));

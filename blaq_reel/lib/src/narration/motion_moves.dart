@@ -64,7 +64,7 @@ class MotionMove {
     return MotionMove(
       at: local(t),
       travel: (travel * 1000).round().ms,
-      until: local(math.max(n(a['e'], t + travel), t + travel)),
+      until: local(n(a['e'], t + travel)),
       back: (n(a['back'], travel) * 1000).round().ms,
       stays: a['stay'] == true,
       ease: Ease.named(a['ease'] as String?),
@@ -120,10 +120,19 @@ Map<String, Track> motionTracks(
         );
       }
       if (m.stays) continue;
-      final hold = m.until > m.at + m.travel ? m.until : m.at + m.travel;
-      keys
-        ..add(Keyframe(hold, path.last, ease: Ease.linear))
-        ..add(Keyframe(hold + m.back, still, ease: m.ease));
+      // Called back before it has arrived (its screen is about to go): it
+      // turns back from wherever it has got to.
+      if (m.until < m.at + m.travel) {
+        final there = Track(keys).at(m.until);
+        keys = [
+          for (final k in keys)
+            if (k.at < m.until) k,
+          Keyframe(m.until, there, ease: m.ease),
+        ];
+      } else {
+        keys.add(Keyframe(m.until, path.last, ease: Ease.linear));
+      }
+      keys.add(Keyframe(m.until + m.back, still, ease: m.ease));
     }
     if (touched) out[name] = Track(keys);
   }
@@ -138,22 +147,29 @@ Track motionOpen(Iterable<MotionMove> moves) {
   var keys = <Keyframe>[const Keyframe(Duration.zero, 0, ease: Ease.linear)];
   for (final m in sorted) {
     final from = Track(keys).at(m.at);
+    // Open over the first 0.3 s of the way, or less if it is called back.
+    final opened =
+        m.at +
+        Duration(
+          microseconds: math.max(
+            1,
+            math.min(
+              math.min(m.travel.inMicroseconds, 300000),
+              (m.until - m.at).inMicroseconds,
+            ),
+          ),
+        );
     keys = [
       for (final k in keys)
         if (k.at < m.at) k,
       Keyframe(m.at, from, ease: Ease.linear),
-      Keyframe(
-        m.at +
-            Duration(microseconds: math.min(m.travel.inMicroseconds, 300000)),
-        1,
-        ease: Ease.out,
-      ),
+      Keyframe(opened, 1, ease: Ease.out),
     ];
     final done = m.done;
     if (done == null) continue;
-    final hold = m.until > m.at + m.travel ? m.until : m.at + m.travel;
+    final closing = m.until + m.back * 0.6;
     keys
-      ..add(Keyframe(hold + m.back * 0.6, 1, ease: Ease.linear))
+      ..add(Keyframe(closing > opened ? closing : opened, 1, ease: Ease.linear))
       ..add(Keyframe(done, 0, ease: Ease.linear));
   }
   return Track(keys);
