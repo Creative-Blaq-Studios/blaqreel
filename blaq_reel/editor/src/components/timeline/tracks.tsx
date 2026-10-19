@@ -11,6 +11,7 @@ import { useTL } from './context';
 import { startDrag } from './drag';
 import { nearestAnchor, packRows, spanOf, TRIM, type MotionRow } from './model';
 import { TransitionChip } from './TransitionPicker';
+import { mediaName, mediaThumb, setMediaSpan, specMedia } from '@/spec/media';
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
@@ -374,7 +375,10 @@ function ActionChip({
 function EdgeHandle({ side, onDown }: { side: 'l' | 'r'; onDown: (e: React.PointerEvent) => void }) {
   return (
     <span
-      onPointerDown={onDown}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        onDown(e);
+      }}
       className={cn('absolute inset-y-0 w-2 cursor-ew-resize hover:bg-white/40', side === 'l' ? 'left-0' : 'right-0')}
       aria-hidden
     />
@@ -599,3 +603,76 @@ function Quiet({ children }: { children: ReactNode }) {
   return <span className="absolute top-1/2 left-2 -translate-y-1/2 text-[11px] text-ink3">{children}</span>;
 }
 
+
+/* ---------- Media ---------- */
+
+/** Pictures and logos over the reel: drag one along to move it in time, or its ends to trim it. */
+export function MediaLane() {
+  const { spec, plan, px, tip } = useTL();
+  const sel = useEditor((s) => s.selection);
+  const select = useEditor((s) => s.select);
+  const [drag, setDrag] = useState<{ i: number; a: number; u: number } | null>(null);
+  const items = specMedia(spec);
+  if (!items.length) return <Quiet>Drag a logo or picture onto the frame to put it over the reel</Quiet>;
+
+  const grab = (e: React.PointerEvent, i: number, side: 'l' | 'm' | 'r') => {
+    const m = items.find((x) => x.i === i)!.m;
+    const a0 = +(m.at ?? 0) || 0;
+    const u0 = m.until != null ? +m.until : plan.length;
+    let a = a0;
+    let u = u0;
+    startDrag(e, {
+      cursor: side === 'm' ? 'grabbing' : 'ew-resize',
+      move: (dx, ev) => {
+        const dt = dx / px;
+        if (side === 'm') {
+          a = clamp(a0 + dt, 0, plan.length - (u0 - a0));
+          u = a + (u0 - a0);
+        } else if (side === 'l') a = clamp(a0 + dt, 0, u0 - 0.3);
+        else u = clamp(u0 + dt, a0 + 0.3, plan.length);
+        setDrag({ i, a, u });
+        tip(ev, `${mediaName(m)}: ${a.toFixed(2)}–${u.toFixed(2)} s`);
+        clock.seek(side === 'r' ? u - 0.05 : a + 0.3);
+      },
+      end: (moved) => {
+        tip(null);
+        setDrag(null);
+        if (!moved) {
+          select({ type: 'media', i });
+          return clock.seek(a0 + 0.3);
+        }
+        change((d) => setMediaSpan(d, i, a, u));
+      },
+    });
+  };
+
+  return (
+    <>
+      {items.map(({ m, i }) => {
+        const d = drag?.i === i ? drag : null;
+        const a = d ? d.a : +(m.at ?? 0) || 0;
+        const u = d ? d.u : m.until != null ? +m.until : plan.length;
+        const th = mediaThumb(m);
+        return (
+          <div
+            key={i}
+            data-hit
+            data-testid={`tl-media-${i}`}
+            onPointerDown={(e) => grab(e, i, 'm')}
+            title={`${mediaName(m)}: drag to move it in time, its ends to trim it`}
+            className={cn(
+              'absolute inset-y-[5px] flex cursor-grab items-center gap-1.5 overflow-hidden rounded-[7px] border border-track-media/50 bg-track-media/14 px-2 text-[10.5px] text-ink2 hover:border-track-media',
+              sel?.type === 'media' && sel.i === i && 'border-accent hover:border-accent',
+            )}
+            style={{ left: a * px, width: Math.max(8, (u - a) * px - 2) }}
+          >
+            {th && <img src={th} alt="" className="h-4 max-w-6 object-contain" draggable={false} />}
+            <span className="truncate">{mediaName(m)}</span>
+            <EdgeHandle side="l" onDown={(e) => grab(e, i, 'l')} />
+            <EdgeHandle side="r" onDown={(e) => grab(e, i, 'r')} />
+          </div>
+        );
+      })}
+    </>
+  );
+}

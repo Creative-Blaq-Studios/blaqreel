@@ -9,7 +9,7 @@ import { usePlanNow } from '@/store/session';
 import { Tooltip } from '../ui/tooltip';
 import { HEAD_W, TL, type TimelineContext } from './context';
 import { motionRows, tickLabel, tickStep } from './model';
-import { actionRows, ActionsLane, EffectsLane, LookLane, MotionRowLane, MotionSummaryLane, MusicLane, SceneLane, VoiceLane, WordsLane } from './tracks';
+import { actionRows, ActionsLane, EffectsLane, LookLane, MediaLane, MotionRowLane, MotionSummaryLane, MusicLane, SceneLane, VoiceLane, WordsLane } from './tracks';
 import { MAX_PX, MIN_PX, useTimelineView } from './view';
 
 type Row = { key: string; group?: string; name: ReactNode; colour?: string; h: number; lane?: ReactNode; sub?: boolean; testid?: string };
@@ -89,6 +89,7 @@ export function Timeline() {
     add('video', { key: 'scenes', name: 'Scenes', colour: 'var(--color-track-scene)', h: 50, lane: <SceneLane />, testid: 'track-scenes' });
     group('layers', 'On top');
     add('layers', { key: 'words', name: 'Words', colour: 'var(--color-track-words)', h: 40, lane: <WordsLane /> });
+    add('layers', { key: 'media', name: 'Media', colour: 'var(--color-track-media)', h: 30, lane: <MediaLane /> });
     add('layers', { key: 'actions', name: 'Actions', colour: 'var(--color-track-act)', h: 8 + act.count * 22, lane: <ActionsLane /> });
     add('layers', {
       key: 'motion',

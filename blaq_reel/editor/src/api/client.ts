@@ -1,4 +1,4 @@
-import type { Beats, Brand, Catalogue, CleanPlan, Format, Job, Looks, Output, Peaks, Plan, Spec, SpecEntry, StudioState, Variants, Video } from './types';
+import type { Beats, Bin, BinItem, ClipJob, DeviceClip, HeroScene, Brand, Catalogue, CleanPlan, Format, Job, Looks, Output, Peaks, Plan, Spec, SpecEntry, StudioState, Variants, Video } from './types';
 
 /** A request the studio refused, with what it said. */
 export class StudioError extends Error {
@@ -46,6 +46,15 @@ export const api = {
   looks: () => call<Looks>('/api/n/looks'),
   peaks: (reel: string, n: number) => call<Peaks>(`/api/n/peaks?reel=${q(reel)}&n=${n}`),
   beats: (reel: string) => call<Beats>(`/api/n/beats?reel=${q(reel)}`),
+  media: () => call<Bin>('/api/media'),
+  /** Keeps a picture in app_reels/media/. */
+  upload: (file: File) => call<BinItem>(`/api/media?name=${q(file.name)}`, { method: 'POST', body: file }),
+  /** A logo of the app as frames to place: its file, rate and size. */
+  brandLogo: (id: string) => call<{ frames: string; fps: number; w: number; h: number }>(`/api/media/brand?id=${q(id)}`, { method: 'POST' }),
+  heroes: (format: Format) => call<{ scenes: HeroScene[]; jobs: Record<string, ClipJob> }>(`/api/hero?format=${format}`),
+  draftHero: (name: string, format: Format) => call<{ ok: boolean }>('/api/hero/render', { method: 'POST', body: JSON.stringify({ name, format, draft: true }) }),
+  clips: () => call<{ clips: DeviceClip[]; jobs: Record<string, ClipJob> }>('/api/clips'),
+  recordClip: (name: string) => call<{ ok: boolean }>('/api/clips/record', { method: 'POST', body: JSON.stringify({ name }) }),
   variants: (reel: string) => call<Variants>(`/api/n/variants?reel=${q(reel)}`),
   /** Starts a job (`voice`, `align`, `translate`, `draft`): its id. */
   startJob: (kind: string, body: Record<string, unknown>) =>

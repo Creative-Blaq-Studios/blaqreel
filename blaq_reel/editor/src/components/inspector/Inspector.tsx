@@ -4,6 +4,7 @@ import { Body, Head } from './common';
 import { LineInspector } from './LineInspector';
 import { LookInspector, MusicInspector, SfxInspector } from './LookInspector';
 import { EndInspector, IntroInspector, markInspectorFor, SpokenWordsInspector } from './Marks';
+import { MediaInspector } from './MediaInspector';
 import { ReelInspector } from './ReelInspector';
 import { SceneInspector } from './SceneInspector';
 
@@ -38,6 +39,8 @@ export function Inspector() {
         ) : (
           <SpokenWordsInspector />
         )
+      ) : sel?.type === 'media' ? (
+        <MediaInspector key={`m${sel.i}`} i={sel.i} />
       ) : sel?.type === 'sfx' ? (
         <SfxInspector key={`f${sel.i}`} i={sel.i} />
       ) : (

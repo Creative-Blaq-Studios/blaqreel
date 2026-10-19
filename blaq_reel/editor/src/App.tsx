@@ -6,6 +6,7 @@ import { Library } from '@/components/Library';
 import { Preview } from '@/components/Preview';
 import { Rail, type Tab } from '@/components/Rail';
 import { Timeline } from '@/components/timeline/Timeline';
+import { BinDnd } from '@/components/media/BinDnd';
 import { JobBar, TopBar } from '@/components/TopBar';
 import { RenderDialog } from '@/components/dialogs/RenderDialog';
 import { RendersDialog } from '@/components/dialogs/RendersDialog';
@@ -33,6 +34,7 @@ export function App() {
 
   return (
     <TooltipProvider delayDuration={300}>
+      <BinDnd>
       <div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[54px_minmax(0,1fr)_minmax(200px,38%)] gap-2.5 p-2.5">
         <TopBar onOpen={open} />
         <div className="grid min-h-0 grid-cols-[58px_300px_minmax(0,1fr)_300px] gap-2.5">
@@ -43,6 +45,7 @@ export function App() {
         </div>
         <Timeline />
       </div>
+      </BinDnd>
       <JobBar />
       <RenderDialog />
       <RendersDialog />

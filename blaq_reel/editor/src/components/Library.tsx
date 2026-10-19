@@ -1,6 +1,7 @@
 import { TABS, type Tab } from './Rail';
 import { ScriptPanel } from './ScriptPanel';
 import { AudioTab, LooksTab, MotionTab, TextTab, VoicesTab } from './library/tabs';
+import { MediaTab } from './media/MediaTab';
 
 /** The library panel: the section the rail chose. */
 export function Library({ tab }: { tab: Tab }) {
@@ -23,6 +24,8 @@ export function Library({ tab }: { tab: Tab }) {
           <VoicesTab />
         ) : tab === 'audio' ? (
           <AudioTab />
+        ) : tab === 'media' ? (
+          <MediaTab />
         ) : (
           <p className="text-xs text-ink3">Not built in the new editor yet.</p>
         )}

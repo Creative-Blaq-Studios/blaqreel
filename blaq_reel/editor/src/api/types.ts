@@ -202,3 +202,13 @@ export type Brand = {
     dark?: Record<string, Record<string, string>>;
   };
 };
+
+/** A logo or picture in the media bin, from `GET /api/media`. */
+export type BinItem = { id?: string; name: string; tone?: string; url: string; path?: string; w?: number; h?: number };
+export type Bin = { logos: BinItem[]; files: BinItem[] };
+
+/** A 3D hero scene and its clip, from `GET /api/hero`. */
+export type HeroScene = { name: string; mood?: string; format?: string; status?: string; video?: string; draftVideo?: string };
+/** A device clip and its recording, from `GET /api/clips`. */
+export type DeviceClip = { name: string; recorded?: boolean; length?: number; device?: string; state?: string; video?: string; source?: string; command?: string };
+export type ClipJob = { state: string; done?: number; total?: number; error?: string; log?: string };

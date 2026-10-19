@@ -11,6 +11,8 @@ import { clock, timecode, useClock } from '@/store/clock';
 import { redo, undo, useEditor } from '@/store/editor';
 import { LiveFrame } from './LiveFrame';
 import { MarksLayer, PartsLayer } from './Overlays';
+import { useDroppable } from '@dnd-kit/core';
+import { dropFiles } from './media/add';
 import { usePreviewView } from '@/store/view';
 import { Segmented } from './ui/segmented';
 import { Toggle } from './ui/toggle';
@@ -64,12 +66,31 @@ function Stage({ format, safe }: { format: Format; safe: boolean }) {
   }, [ratio]);
 
   const safeInset = format === 'vertical' ? '8% 6% 20% 6%' : format === 'portrait' ? '6%' : '5% 6%';
+  // Logos and pictures from the bin land here; so do pictures from the computer.
+  const { setNodeRef, isOver } = useDroppable({ id: 'stage' });
+  const [filesOver, setFilesOver] = useState(false);
   return (
     <div ref={box} className="relative grid min-h-0 place-items-center overflow-hidden px-4 py-1.5 select-none">
       <div
-        className="relative overflow-hidden rounded-[10px] bg-app shadow-[0_20px_50px_rgba(0,0,0,.45)]"
+        ref={setNodeRef}
+        className={cn('relative overflow-hidden rounded-[10px] bg-app shadow-[0_20px_50px_rgba(0,0,0,.45)]', (isOver || filesOver) && 'outline-2 outline-offset-2 outline-accent outline-dashed')}
         style={{ width, aspectRatio: String(ratio) }}
         data-testid="stage"
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes('Files')) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+          setFilesOver(true);
+        }}
+        onDragLeave={() => setFilesOver(false)}
+        onDrop={(e) => {
+          setFilesOver(false);
+          const files = Array.from(e.dataTransfer.files ?? []);
+          if (!files.length) return;
+          e.preventDefault();
+          const r = e.currentTarget.getBoundingClientRect();
+          void dropFiles(files, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+        }}
       >
         <LiveFrame />
         <MarksLayer />
