@@ -706,7 +706,14 @@ dart run blaq_reel studio [<reel>]     # http://localhost:4455
 reel picker, the live preview with play, scrubbing and the four formats,
 the script (drag a line's grip to move it) and the inspector for the reel,
 a line, a scene and every action, with the camera, lens and part moves as
-slider rows. Each edit shows in the live preview at once, saves itself a
+slider rows, and the timeline: Video (the look, the scenes), On top (each
+line's words, the actions, and the motion, which opens into a row for the
+camera, the lens and each part that moves) and Sound (the take's waveform,
+the music's beats, the effects). Drag a scene's right edge or a line's
+hatched end to hold it longer, an action onto another word, or a motion's
+points to change when it starts, arrives, lets go and is back; click a
+chip between scenes to pick how the next comes in, and it plays. ⌘-scroll
+zooms. Each edit shows in the live preview at once, saves itself a
 moment later, and undoes with ⌘Z (⇧⌘Z redoes); a drag is one undo step. Until it does everything below, the hand-written editor is
 at `/old` (or at `/` with `--old-editor`). What follows is the hand-written
 one. The script is the timeline:

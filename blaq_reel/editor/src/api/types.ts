@@ -96,7 +96,9 @@ export type Plan = {
   looks: PlanLook[];
   sfx: { t: number; sound: string }[];
   chapters: { t: number; n: number; name: string }[];
-  timing: { source?: string; stale?: boolean };
+  timing: { source?: string; stale?: boolean; matched?: number; total?: number };
+  /** When the reel snaps to the music's beats: where the music starts in its file. */
+  beats?: { offset?: number; within?: number; moved?: number };
   studio?: {
     reel: string;
     format: Format;
@@ -141,3 +143,16 @@ export type Look = {
 };
 
 export type Looks = { default: string; looks: Look[]; slots: string[]; parts: string[]; moves: Record<string, string[]> };
+
+/** `GET /api/n/peaks`: the take's waveform, 0 to 1 per stretch. */
+export type Peaks = { length: number; sampleRate: number; peaks: number[] };
+
+/** `GET /api/n/beats`: the music's beats, when it can tell. */
+export type Beats = {
+  available: boolean;
+  reason?: string;
+  bpm?: number;
+  beats?: number[];
+  downbeats?: number[];
+  beatsPerBar?: number;
+};

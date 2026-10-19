@@ -1,4 +1,4 @@
-import type { Catalogue, Format, Looks, Plan, Spec, SpecEntry, StudioState } from './types';
+import type { Beats, Catalogue, Format, Looks, Peaks, Plan, Spec, SpecEntry, StudioState } from './types';
 
 /** A request the studio refused, with what it said. */
 export class StudioError extends Error {
@@ -41,6 +41,8 @@ export const api = {
   brand: () => call<Record<string, string>>('/api/brand'),
   catalogue: () => call<Catalogue | null>('/api/catalogue'),
   looks: () => call<Looks>('/api/n/looks'),
+  peaks: (reel: string, n: number) => call<Peaks>(`/api/n/peaks?reel=${q(reel)}&n=${n}`),
+  beats: (reel: string) => call<Beats>(`/api/n/beats?reel=${q(reel)}`),
 };
 
 /** Whether a spec is a narrated reel the editor can open: one with lines. */

@@ -99,11 +99,17 @@ export function ActionInspector({ k }: { k: ActionKey }) {
         {PLACED.has(k.kind) && (
           <Field label={k.kind === 'type' ? 'Into' : 'Where'} hint={box ? (box.length === 2 ? 'a point' : 'a box') : part ? 'a part' : 'not set'}>
             {box && <BoxInputs box={box} onCommit={(b) => change((d) => setActionValue(d, k, k.kind === 'type' ? { text: isObj(v) ? (v.text ?? '') : '', into: b } : b))} />}
+            {part && scr && partIndex(scr, part) < 0 && (
+              <Note tone="warn">
+                {part.type}
+                {part.text ? ` “${part.text}”` : ''} is not on the {scr.label ?? scr.id} screen: choose one that is.
+              </Note>
+            )}
             {scr?.parts?.length ? (
               <Choice
                 label="Part"
                 suffix="part"
-                value={part ? String(partIndex(scr, part)) : ''}
+                value={part && partIndex(scr, part) >= 0 ? String(partIndex(scr, part)) : ''}
                 options={[['', box ? 'A place on the screen' : 'Choose a part'], ...scr.parts.map((p, n): [string, string] => [String(n), `${p.name}${p.text ? ` · ${String(p.text).slice(0, 28)}` : ''}`])]}
                 onChange={(x) => x !== '' && usePart(partKey(scr.parts![+x]))}
               />

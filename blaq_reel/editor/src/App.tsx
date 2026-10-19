@@ -5,7 +5,7 @@ import { Inspector } from '@/components/inspector/Inspector';
 import { Library } from '@/components/Library';
 import { Preview } from '@/components/Preview';
 import { Rail, type Tab } from '@/components/Rail';
-import { ScrubStrip } from '@/components/ScrubStrip';
+import { Timeline } from '@/components/timeline/Timeline';
 import { TopBar } from '@/components/TopBar';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { clock, useClock } from '@/store/clock';
@@ -28,7 +28,7 @@ export function App() {
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[54px_minmax(0,1fr)_minmax(170px,32%)] gap-2.5 p-2.5">
+      <div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[54px_minmax(0,1fr)_minmax(200px,38%)] gap-2.5 p-2.5">
         <TopBar onOpen={open} />
         <div className="grid min-h-0 grid-cols-[58px_300px_minmax(0,1fr)_300px] gap-2.5">
           <Rail tab={tab} onTab={setTab} />
@@ -36,9 +36,9 @@ export function App() {
           <Preview />
           <Inspector />
         </div>
-        <ScrubStrip />
+        <Timeline />
       </div>
-      <Toaster theme="dark" position="bottom-center" toastOptions={{ style: { background: '#1c1c20', border: '1px solid #35353d', color: '#f3f3f5', fontFamily: 'Outfit, sans-serif' } }} />
+      <Toaster theme="dark" position="top-center" toastOptions={{ style: { background: '#1c1c20', border: '1px solid #35353d', color: '#f3f3f5', fontFamily: 'Outfit, sans-serif' } }} />
     </TooltipProvider>
   );
 }

@@ -20,8 +20,13 @@
   skipping, looping and the four formats, the script (lines move by
   dragging their grip) and the inspector for the reel, a line, a scene and
   every action, with motion values as slider rows (typed lists are
-  keyframes). Edits show live, save themselves and undo with ⌘Z; a drag is
-  one undo step. The hand-written
+  keyframes), and a new timeline: grouped tracks for the look, scenes,
+  words, actions, motion (a row per camera, lens and part, with points to
+  drag for when it starts, arrives, lets go and is back), the take's
+  waveform, the music's beats and the effects. Drag a scene's edge or a
+  line's pause to hold it, an action onto another word; a chip between
+  scenes picks the transition and plays it. Edits show live, save
+  themselves and undo with ⌘Z; a drag is one undo step. The hand-written
   editor stays at `/old` until the new one does everything, and at `/`
   with `studio --old-editor`.
 - **Sliders in place of number boxes.** Every range in the studio's panels

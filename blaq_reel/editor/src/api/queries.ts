@@ -31,3 +31,11 @@ export const useCatalogue = () => useQuery({ queryKey: ['catalogue'], queryFn: a
 
 /** Every look this BlaqReel draws. */
 export const useLooks = () => useQuery({ queryKey: ['looks'], queryFn: api.looks, staleTime: Infinity });
+
+/** The take's waveform, read again when the take changes ([url] carries its version). */
+export const usePeaks = (reel: string | null, url: string | null) =>
+  useQuery({ queryKey: ['peaks', reel, url], queryFn: () => api.peaks(reel!, 1600), enabled: !!reel && !!url, staleTime: Infinity, retry: false });
+
+/** The music's beats, read again when the music setting changes ([music] is it, as JSON). */
+export const useBeats = (reel: string | null, music: string, on: boolean) =>
+  useQuery({ queryKey: ['beats', reel, music], queryFn: () => api.beats(reel!), enabled: !!reel && on, staleTime: Infinity, retry: false });

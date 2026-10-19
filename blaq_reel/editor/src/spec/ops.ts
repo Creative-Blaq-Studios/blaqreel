@@ -325,3 +325,108 @@ export function setSceneScreen(s: Spec, plan: Plan, i: number, id: string) {
   for (const a of plan.actions)
     if (a.kind === 'go' && a.screen === old && Math.abs(a.t - sc.s) < 0.5) doOf(s, a.line, a.anchor).go = id;
 }
+
+/** Moves an action to [anchor] of line [line]; false when that anchor has one of its kind. */
+export function moveAction(s: Spec, k: ActionKey, line: number, anchor: string): boolean {
+  if (line === k.line && anchor === k.anchor) return true;
+  const there = s.lines?.[line]?.do?.[anchor];
+  if (there && there[k.kind] !== undefined) return false;
+  const from = doOf(s, k.line, k.anchor);
+  const v = from[k.kind];
+  delete from[k.kind];
+  tidyDo(linesOf(s)[k.line]);
+  doOf(s, line, anchor)[k.kind] = v;
+  return true;
+}
+
+/**
+ * What ends scene [i], so dragging its edge knows what to set: the pause
+ * after its last line when the next line brings the next screen (`hold`),
+ * the go's own `delay` when a word sends it (and the line's pause with it),
+ * or the end card's `hold`. Null when the scene ends with the reel.
+ */
+export type SceneEnd =
+  | { kind: 'hold'; line: number; now: number }
+  | { kind: 'delay'; go: ActionKey; value: unknown; now: number; hold: number }
+  | { kind: 'end'; now: number };
+
+const holdOf = (s: Spec, i: number) => +(s.lines?.[i]?.hold ?? 0) || 0;
+
+export function sceneEnder(s: Spec, plan: Plan, i: number): SceneEnd | null {
+  const sc = plan.scenes[i];
+  const next = plan.scenes[i + 1];
+  if (!sc) return null;
+  // The end card's hold counts from its start: the drag starts from how long it runs now.
+  if (!next) return sc.screen === 'end' ? { kind: 'end', now: Math.round(Math.max(+((s.end as Obj | undefined)?.hold ?? 0) || 0, sc.e - sc.s) * 10) / 10 } : null;
+  const gos = plan.actions.filter((a) => a.kind === 'go');
+  const go = gos.find((a) => a.screen === next.screen && Math.abs(a.t - next.s) < 0.05) ?? gos.filter((a) => a.t <= next.s + 0.05).pop();
+  if (!go) return null;
+  if (go.implicit || go.anchor == null) return go.line > 0 ? { kind: 'hold', line: go.line - 1, now: holdOf(s, go.line - 1) } : null;
+  const v = s.lines?.[go.line]?.do?.[go.anchor]?.go;
+  return { kind: 'delay', go: keyOf(go), value: v, now: isObj(v) ? +(v.delay ?? 0) || 0 : 0, hold: holdOf(s, go.line) };
+}
+
+/** Sets what ends a scene ([how], from [sceneEnder]) to [v] seconds. */
+export function setSceneEnd(s: Spec, how: SceneEnd, v: number) {
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  if (how.kind === 'hold') put(linesOf(s)[how.line], 'hold', r1(v) || null);
+  else if (how.kind === 'end') {
+    const e = (isObj(s.end) ? s.end : (s.end = {})) as Obj;
+    put(e, 'hold', r1(v) || null);
+  } else {
+    // A word sends it: the go waits, and the line's pause grows by as much,
+    // so the next line still starts on the next screen.
+    const old = how.value;
+    const base: Obj = isObj(old) ? { ...old } : { screen: old };
+    put(base, 'delay', r1(v) || null);
+    const d = doOf(s, how.go.line, how.go.anchor);
+    d.go = Object.keys(base).length === 1 ? base.screen : base;
+    put(linesOf(s)[how.go.line], 'hold', Math.max(0, r1(how.hold + v - how.now)) || null);
+  }
+}
+
+/** The screen change that brings scene [i]: a go in the script, or a line naming its screen. */
+export const cutOf = (plan: Plan, i: number) => {
+  const sc = plan.scenes[i];
+  return plan.actions.find((a) => a.kind === 'go' && a.screen === sc.screen && Math.abs(a.t - sc.s) < 0.06) ?? null;
+};
+
+/** Whether the reel sets scene [i]'s transition itself, rather than its look. */
+export function viaOwn(s: Spec, plan: Plan, i: number): boolean {
+  const sc = plan.scenes[i];
+  if (!sc) return false;
+  if (sc.screen === 'end') return isObj(s.end) && typeof s.end.morph === 'boolean';
+  const a = cutOf(plan, i);
+  if (!a) return false;
+  const ln = s.lines?.[a.line] ?? {};
+  if (a.implicit) return !!ln.via;
+  const d = ln.do?.[a.anchor] ?? {};
+  return d.via != null || (isObj(d.go) && d.go.via != null);
+}
+
+/** How scene [i] arrives: [via] (`push`, `morph`, `zoomThrough`, `cut`, `fly`; `morph` or `cut` for the end card), or '' for the look's own. False when the screen change is not in the script. */
+export function setVia(s: Spec, plan: Plan, i: number, via: string): boolean {
+  const sc = plan.scenes[i];
+  if (sc.screen === 'end') {
+    const e = (isObj(s.end) ? s.end : (s.end = {})) as Obj;
+    if (via === '') delete e.morph;
+    else e.morph = via === 'morph';
+    return true;
+  }
+  const a = cutOf(plan, i);
+  if (!a) return false;
+  if (a.implicit) {
+    put(linesOf(s)[a.line], 'via', via);
+    return true;
+  }
+  const d = doOf(s, a.line, a.anchor);
+  let g = d.go as unknown;
+  if (d.via != null) {
+    g = { screen: typeof g === 'string' ? g : (g as Obj).screen, via: d.via };
+    delete d.via;
+  }
+  const o: Obj = typeof g === 'string' ? { screen: g } : { ...(g as Obj) };
+  put(o, 'via', via);
+  d.go = Object.keys(o).length === 1 ? o.screen : o;
+  return true;
+}

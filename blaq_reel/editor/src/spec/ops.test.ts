@@ -8,10 +8,15 @@ import {
   deleteAction,
   keepOwn,
   lineBorrowAt,
+  moveAction,
   moveLine,
   setActionAnchor,
   setActionKind,
   setActionValue,
+  sceneEnder,
+  setSceneEnd,
+  setVia,
+  viaOwn,
   setFormatLook,
   setLiftMotion,
   setLinesBorrow,
@@ -193,5 +198,83 @@ describe('scenes', () => {
     const s = edit(spec(), (d) => setSceneScreen(d, plan, 1, 'goals'));
     expect(s.lines!.map((l) => l.screen)).toEqual(['invite', 'goals', 'goals']);
     expect(s.lines![0].do!['with a code.'].go).toBe('goals');
+  });
+});
+
+describe('the timeline’s edits', () => {
+  const plan = {
+    length: 12,
+    lines: [
+      { i: 0, s: 0.4, e: 2.2, screen: 'invite' },
+      { i: 1, s: 4, e: 6, screen: 'budgets' },
+      { i: 2, s: 6.5, e: 8, screen: 'budgets' },
+    ],
+    scenes: [
+      { i: 0, s: 0, e: 3.8, screen: 'invite', label: 'Invite' },
+      { i: 1, s: 3.8, e: 8.8, screen: 'budgets', label: 'Budgets' },
+      { i: 2, s: 8.8, e: 12, screen: 'end', label: 'End card' },
+    ],
+    actions: [
+      { t: 3.8, kind: 'go', line: 1, anchor: null, screen: 'budgets', implicit: true },
+      { t: 8.8, kind: 'go', line: 2, anchor: 'more.', screen: 'end' },
+    ],
+  } as unknown as Plan;
+  const withGo = (): Spec => {
+    const s = spec();
+    s.lines![2].do = { 'more.': { go: 'end' } };
+    return s;
+  };
+
+  it('given an action dragged onto another line’s anchor, then it moves there', () => {
+    const s = edit(spec(), (d) => void moveAction(d, k0, 1, 'warn you'));
+    expect(s.lines![0].do!['with a code.'].tap).toBeUndefined();
+    expect(s.lines![1].do!['warn you'].tap).toEqual([0.5, 0.4]);
+  });
+
+  it('given a scene the next line brings, when its edge is dragged, then the pause after its last line changes', () => {
+    const s0 = spec();
+    const how = sceneEnder(s0, plan, 0)!;
+    expect(how).toEqual({ kind: 'hold', line: 0, now: 0 });
+    expect(edit(s0, (d) => setSceneEnd(d, how, 1.24)).lines![0].hold).toBe(1.2);
+  });
+
+  it('given a scene a word ends, when its edge is dragged, then the go waits and the line’s pause grows as much', () => {
+    const s0 = withGo();
+    const how = sceneEnder(s0, plan, 1)!;
+    expect(how.kind).toBe('delay');
+    const s = edit(s0, (d) => setSceneEnd(d, how, 0.5));
+    expect(s.lines![2].do!['more.'].go).toEqual({ screen: 'end', delay: 0.5 });
+    expect(s.lines![2].hold).toBe(0.5);
+  });
+
+  it('given the end card, when its edge is dragged, then end.hold is set', () => {
+    const s0 = spec();
+    const how = sceneEnder(s0, plan, 2)!;
+    expect(how).toEqual({ kind: 'end', now: 3.2 });
+    expect(edit(s0, (d) => setSceneEnd(d, how, 4)).end).toEqual({ hold: 4 });
+  });
+
+  it('given a transition picked for a scene its line brings, then the line carries it, and clearing gives it back to the look', () => {
+    let s = edit(spec(), (d) => void setVia(d, plan, 1, 'morph'));
+    expect(s.lines![1].via).toBe('morph');
+    expect(viaOwn(s, plan, 1)).toBe(true);
+    s = edit(s, (d) => void setVia(d, plan, 1, ''));
+    expect(s.lines![1].via).toBeUndefined();
+    expect(viaOwn(s, plan, 1)).toBe(false);
+  });
+
+  it('given a transition picked for a scene a word sends, then the go carries it', () => {
+    const s = edit(withGo(), (d) => void setVia(d, plan, 2, 'morph'));
+    expect(s.end).toEqual({ morph: true });
+    const p = { ...plan, scenes: [...plan.scenes.slice(0, 2), { i: 2, s: 8.8, e: 12, screen: 'goals', label: 'Goals' }], actions: [plan.actions[0], { ...plan.actions[1], screen: 'goals' }] } as unknown as Plan;
+    const g = edit(
+      (() => {
+        const x = spec();
+        x.lines![2].do = { 'more.': { go: 'goals' } };
+        return x;
+      })(),
+      (d) => void setVia(d, p, 2, 'cut'),
+    );
+    expect(g.lines![2].do!['more.'].go).toEqual({ screen: 'goals', via: 'cut' });
   });
 });
