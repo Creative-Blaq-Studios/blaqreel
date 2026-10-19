@@ -25,3 +25,9 @@ export const usePlan = (reel: string | null, format: Format, saved: number) =>
     placeholderData: (prev) => prev,
     retry: false,
   });
+
+/** The screens the kit offers, with their parts. */
+export const useCatalogue = () => useQuery({ queryKey: ['catalogue'], queryFn: api.catalogue, staleTime: 60_000 });
+
+/** Every look this BlaqReel draws. */
+export const useLooks = () => useQuery({ queryKey: ['looks'], queryFn: api.looks, staleTime: Infinity });

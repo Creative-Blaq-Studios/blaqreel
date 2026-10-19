@@ -17,7 +17,11 @@
 - **A new studio editor, in React.** The studio serves a React + Vite app
   (`blaq_reel/editor/`, built into `lib/editor/`) at `/`. This first step
   has the reel picker, the live preview with play, pause, scrubbing, scene
-  skipping, looping and the four formats, and the script. The hand-written
+  skipping, looping and the four formats, the script (lines move by
+  dragging their grip) and the inspector for the reel, a line, a scene and
+  every action, with motion values as slider rows (typed lists are
+  keyframes). Edits show live, save themselves and undo with ⌘Z; a drag is
+  one undo step. The hand-written
   editor stays at `/old` until the new one does everything, and at `/`
   with `studio --old-editor`.
 - **Sliders in place of number boxes.** Every range in the studio's panels

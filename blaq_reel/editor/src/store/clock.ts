@@ -136,6 +136,18 @@ export const clock = {
     stopAt = Math.min(useClock.getState().length, b);
     clock.play();
   },
+  /** To the start of the scene before the one at the playhead (or its own start). */
+  prevScene() {
+    const t = now();
+    const s = [...sceneStarts].reverse().find((x) => x.s < t - 0.3);
+    clock.seek(s ? s.s : 0);
+  },
+  /** To the start of the next scene, or the end. */
+  nextScene() {
+    const t = now();
+    const s = sceneStarts.find((x) => x.s > t + 0.05);
+    clock.seek(s ? s.s : useClock.getState().length);
+  },
   setLength(length: number) {
     useClock.setState((s) => ({ length: Math.max(0.01, length), t: Math.min(s.t, Math.max(0.01, length)) }));
   },

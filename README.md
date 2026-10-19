@@ -704,7 +704,10 @@ dart run blaq_reel studio [<reel>]     # http://localhost:4455
 **The editor** (`/`) is the studio. It is being rebuilt as a React app
 (`blaq_reel/editor/`, built into `blaq_reel/lib/editor/`): today it has the
 reel picker, the live preview with play, scrubbing and the four formats,
-and the script. Until it does everything below, the hand-written editor is
+the script (drag a line's grip to move it) and the inspector for the reel,
+a line, a scene and every action, with the camera, lens and part moves as
+slider rows. Each edit shows in the live preview at once, saves itself a
+moment later, and undoes with ⌘Z (⇧⌘Z redoes); a drag is one undo step. Until it does everything below, the hand-written editor is
 at `/old` (or at `/` with `--old-editor`). What follows is the hand-written
 one. The script is the timeline:
 

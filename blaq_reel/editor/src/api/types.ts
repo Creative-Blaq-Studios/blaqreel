@@ -105,3 +105,39 @@ export type Plan = {
     unknownLooks: string[];
   };
 };
+
+/** A named widget of a staged screen, from the catalogue. */
+export type CataloguePart = {
+  name: string;
+  text?: string;
+  /** Its box in the screen's points: [x, y, w, h]. */
+  rect: [number, number, number, number];
+  pick?: string | Record<string, unknown>;
+};
+
+/** A staged screen, drawn by the studio with its parts. */
+export type CatalogueScreen = {
+  id: string;
+  label?: string;
+  image: string;
+  kind?: string;
+  width?: number;
+  height?: number;
+  parts?: CataloguePart[];
+};
+
+/** `GET /api/catalogue`: the screens the kit offers, and the app's logos. */
+export type Catalogue = { screens: CatalogueScreen[]; logos?: Record<string, unknown> };
+
+/** A look from `GET /api/n/looks`. */
+export type Look = {
+  id: string;
+  name: string;
+  about: string;
+  origin?: string;
+  suits?: string[];
+  preview?: { ground?: string; ink?: string; accent?: string; dark?: boolean };
+  moves?: Record<string, string>;
+};
+
+export type Looks = { default: string; looks: Look[]; slots: string[]; parts: string[]; moves: Record<string, string[]> };

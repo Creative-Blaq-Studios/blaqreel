@@ -43,6 +43,34 @@ describe('the editor store', () => {
     expect(undo()).toBe(false);
   });
 
+  it('given a drag that changes the spec many times, then it is one undo step and shows at once', () => {
+    const { preview, commit } = useEditor.getState();
+    for (const h of [0.2, 0.5, 0.9]) {
+      preview((d) => {
+        d.lines![0].hold = h;
+      });
+      expect(useEditor.getState().spec!.lines![0].hold).toBe(h);
+    }
+    expect(useEditor.getState().dragging).toBe(true);
+    commit();
+    expect(useEditor.getState().dragging).toBe(false);
+    expect(useEditor.getState().spec!.lines![0].hold).toBe(0.9);
+    expect(undo()).toBe(true);
+    expect(useEditor.getState().spec!.lines![0].hold).toBeUndefined();
+    expect(undo()).toBe(false);
+  });
+
+  it('given a save of an older spec, then the newer edit is still unsaved', () => {
+    const before = useEditor.getState().spec!;
+    useEditor.getState().edit((d) => {
+      d.look = 'glass';
+    });
+    useEditor.getState().markSaved(before);
+    expect(useEditor.getState().dirty).toBe(true);
+    useEditor.getState().markSaved(useEditor.getState().spec!);
+    expect(useEditor.getState().dirty).toBe(false);
+  });
+
   it('given another reel opened, then the last reel’s history is gone', () => {
     useEditor.getState().edit((d) => {
       d.look = 'glass';

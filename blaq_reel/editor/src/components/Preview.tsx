@@ -1,11 +1,12 @@
-import { Pause, Play, Repeat, SkipBack, SkipForward } from 'lucide-react';
+import { Pause, Play, Redo2, Repeat, SkipBack, SkipForward, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { usePlan, useStudioState } from '@/api/queries';
+import { useStore } from 'zustand';
+import { useStudioState } from '@/api/queries';
 import { FORMAT_NAME, FORMAT_RATIO, FORMATS, type Format } from '@/api/types';
 import { useLive } from '@/live/bridge';
 import { cn } from '@/lib/cn';
 import { clock, timecode, useClock } from '@/store/clock';
-import { useEditor } from '@/store/editor';
+import { redo, undo, useEditor } from '@/store/editor';
 import { LiveFrame } from './LiveFrame';
 import { Segmented } from './ui/segmented';
 import { Toggle } from './ui/toggle';
@@ -129,21 +130,8 @@ function Transport() {
   const length = useClock((s) => s.length);
   const playing = useClock((s) => s.playing);
   const loop = useClock((s) => s.loop);
-  const reel = useEditor((s) => s.reel);
-  const format = useEditor((s) => s.format);
-  const saved = useEditor((s) => s.saved);
-  const scenes = usePlan(reel, format, saved).data?.scenes ?? [];
-
-  const prev = () => {
-    const now = clock.now();
-    const s = [...scenes].reverse().find((x) => x.s < now - 0.3);
-    clock.seek(s ? s.s : 0);
-  };
-  const next = () => {
-    const now = clock.now();
-    const s = scenes.find((x) => x.s > now + 0.05);
-    clock.seek(s ? s.s : length);
-  };
+  const canUndo = useStore(useEditor.temporal, (s) => s.pastStates.length > 0);
+  const canRedo = useStore(useEditor.temporal, (s) => s.futureStates.length > 0);
   const round = 'grid size-[34px] flex-none place-items-center rounded-full bg-panel2 text-ink2 hover:bg-panel3 hover:text-ink';
 
   return (
@@ -153,7 +141,7 @@ function Transport() {
       </span>
       <div className="mx-auto flex items-center gap-2">
         <Tooltip label="Previous scene ([)">
-          <button className={round} onClick={prev} aria-label="Previous scene">
+          <button className={round} onClick={clock.prevScene} aria-label="Previous scene">
             <SkipBack className="size-[15px]" fill="currentColor" />
           </button>
         </Tooltip>
@@ -168,7 +156,7 @@ function Transport() {
           </button>
         </Tooltip>
         <Tooltip label="Next scene (])">
-          <button className={round} onClick={next} aria-label="Next scene">
+          <button className={round} onClick={clock.nextScene} aria-label="Next scene">
             <SkipForward className="size-[15px]" fill="currentColor" />
           </button>
         </Tooltip>
@@ -178,7 +166,18 @@ function Transport() {
           </button>
         </Tooltip>
       </div>
-      <span className="w-[120px]" />
+      <div className="flex w-[120px] justify-end gap-1">
+        <Tooltip label="Undo (⌘Z)">
+          <button className={round} onClick={() => undo()} disabled={!canUndo} aria-label="Undo" data-testid="undo">
+            <Undo2 className="size-[15px]" />
+          </button>
+        </Tooltip>
+        <Tooltip label="Redo (⇧⌘Z)">
+          <button className={round} onClick={() => redo()} disabled={!canRedo} aria-label="Redo" data-testid="redo">
+            <Redo2 className="size-[15px]" />
+          </button>
+        </Tooltip>
+      </div>
     </div>
   );
 }

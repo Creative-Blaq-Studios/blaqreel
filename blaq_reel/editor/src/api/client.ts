@@ -1,4 +1,4 @@
-import type { Format, Plan, Spec, SpecEntry, StudioState } from './types';
+import type { Catalogue, Format, Looks, Plan, Spec, SpecEntry, StudioState } from './types';
 
 /** A request the studio refused, with what it said. */
 export class StudioError extends Error {
@@ -39,6 +39,8 @@ export const api = {
     call<{ ok: boolean }>(`/api/spec?name=${q(name)}`, { method: 'PUT', body: JSON.stringify(spec) }),
   plan: (reel: string, format: Format) => call<Plan>(`/api/n/plan?reel=${q(reel)}&format=${format}`),
   brand: () => call<Record<string, string>>('/api/brand'),
+  catalogue: () => call<Catalogue | null>('/api/catalogue'),
+  looks: () => call<Looks>('/api/n/looks'),
 };
 
 /** Whether a spec is a narrated reel the editor can open: one with lines. */

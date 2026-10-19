@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, isNarrated } from '@/api/client';
 import { usePlan, useSpecs, useStudioState } from '@/api/queries';
+import { Inspector } from '@/components/inspector/Inspector';
 import { Library } from '@/components/Library';
 import { Preview } from '@/components/Preview';
 import { Rail, type Tab } from '@/components/Rail';
 import { ScrubStrip } from '@/components/ScrubStrip';
 import { TopBar } from '@/components/TopBar';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { clock } from '@/store/clock';
-import { useEditor } from '@/store/editor';
+import { clock, useClock } from '@/store/clock';
+import { useAutosave } from '@/store/autosave';
+import { redo, undo, useEditor } from '@/store/editor';
+import { deleteAction, deleteLine, sameKey } from '@/spec/ops';
+import { Toaster, toast } from 'sonner';
 
 const REEL_KEY = 'blaqreel-editor-reel';
 
@@ -18,6 +22,8 @@ export function App() {
   const open = useOpenReel();
   useFirstReel(open);
   usePlanOnClock();
+  useAutosave();
+  useSeekOnSelect();
   useKeys();
 
   return (
@@ -28,15 +34,11 @@ export function App() {
           <Rail tab={tab} onTab={setTab} />
           <Library tab={tab} />
           <Preview />
-          <aside aria-label="Inspector" className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-panel">
-            <div className="flex items-center gap-2.5 border-b border-line px-4 pt-3.5 pb-2.5">
-              <h2 className="m-0 text-[15px] font-bold">Inspector</h2>
-            </div>
-            <p className="px-4 py-3 text-xs text-ink3">Not built in the new editor yet.</p>
-          </aside>
+          <Inspector />
         </div>
         <ScrubStrip />
       </div>
+      <Toaster theme="dark" position="bottom-center" toastOptions={{ style: { background: '#1c1c20', border: '1px solid #35353d', color: '#f3f3f5', fontFamily: 'Outfit, sans-serif' } }} />
     </TooltipProvider>
   );
 }
@@ -97,15 +99,62 @@ function usePlanOnClock() {
   }, [plan]);
 }
 
-/** Space plays, [ and ] skip scenes, L loops. */
+/** Selecting an action goes to its moment. */
+function useSeekOnSelect() {
+  const sel = useEditor((s) => s.selection);
+  const reel = useEditor((s) => s.reel);
+  const format = useEditor((s) => s.format);
+  const saved = useEditor((s) => s.saved);
+  const { data: plan } = usePlan(reel, format, saved);
+  const key = sel?.type === 'action' ? JSON.stringify(sel.key) : null;
+  useEffect(() => {
+    if (!key || !plan) return;
+    const k = JSON.parse(key);
+    const a = plan.actions.find((x) => sameKey(x, k));
+    if (a && !useClock.getState().playing) clock.seek(a.t + 0.02);
+    // Only when the selection changes, not when the plan is worked out again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+}
+
+/** Space plays, [ and ] skip scenes, L loops, ⌘Z undoes, ⇧⌘Z redoes, Esc lets go, Delete deletes. */
 function useKeys() {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (el.closest('input, textarea, select, [contenteditable]')) return;
+      const mod = e.metaKey || e.ctrlKey;
+      const typing = !!el.closest('input, textarea, select, [contenteditable]');
+      if (mod && e.key.toLowerCase() === 'z' && !typing) {
+        e.preventDefault();
+        if (e.shiftKey ? !redo() : !undo()) toast(e.shiftKey ? 'Nothing to redo' : 'Nothing to undo');
+        return;
+      }
+      if (mod && e.key.toLowerCase() === 'y' && !typing) {
+        e.preventDefault();
+        if (!redo()) toast('Nothing to redo');
+        return;
+      }
+      if (typing || mod) return;
+      const ed = useEditor.getState();
       if (e.key === ' ') {
         e.preventDefault();
         clock.toggle();
+      } else if (e.key === 'Escape') ed.select(null);
+      else if (e.key === 'l' || e.key === 'L') clock.setLoop(!useClock.getState().loop);
+      else if (e.key === '[') clock.prevScene();
+      else if (e.key === ']') clock.nextScene();
+      else if (e.key === 'Delete' || e.key === 'Backspace') {
+        const sel = ed.selection;
+        if (sel?.type === 'action') {
+          const k = sel.key;
+          ed.edit((d) => deleteAction(d, k));
+          ed.select({ type: 'line', i: k.line });
+          toast('Action deleted (⌘Z undoes)');
+        } else if (sel?.type === 'line' && (ed.spec?.lines?.length ?? 0) > 1) {
+          ed.edit((d) => deleteLine(d, sel.i));
+          ed.select(null);
+          toast('Line deleted (⌘Z undoes)');
+        }
       }
     };
     addEventListener('keydown', on);

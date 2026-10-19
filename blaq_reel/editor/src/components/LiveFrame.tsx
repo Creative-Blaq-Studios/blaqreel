@@ -39,6 +39,34 @@ export function LiveFrame() {
     return () => removeEventListener('message', on);
   }, []);
 
+  // Flutter focuses itself as a reel loads, which would take every key
+  // (Space, ⌘Z) from the editor after each edit: focus goes straight back
+  // to what had it.
+  useEffect(() => {
+    let last: HTMLElement | null = null;
+    const keep = (e: FocusEvent) => {
+      if (e.target instanceof HTMLElement && e.target !== ref.current) last = e.target;
+    };
+    const back = () =>
+      setTimeout(() => {
+        if (document.activeElement !== ref.current) return;
+        ref.current?.blur();
+        if (last?.isConnected) last.focus({ preventScroll: true });
+      });
+    // A press on the page's background lets go of the last control.
+    const press = () => {
+      last = null;
+    };
+    addEventListener('pointerdown', press, true);
+    addEventListener('focusin', keep);
+    addEventListener('blur', back);
+    return () => {
+      removeEventListener('pointerdown', press, true);
+      removeEventListener('focusin', keep);
+      removeEventListener('blur', back);
+    };
+  }, []);
+
   // The spec as it is edited, unsaved edits and all; at once when the
   // frame comes up, else a moment after the last edit.
   useEffect(() => {
@@ -62,6 +90,7 @@ export function LiveFrame() {
       ref={ref}
       title="The live preview"
       tabIndex={-1}
+      inert
       className="pointer-events-none absolute inset-0 block size-full border-0 bg-app"
       style={{ visibility: loaded ? 'visible' : 'hidden' }}
     />

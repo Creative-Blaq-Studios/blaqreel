@@ -68,13 +68,19 @@ function ReelPicker({ onOpen }: { onOpen: (reel: string) => void }) {
 
 function StatusChip() {
   const { data: st, isError } = useStudioState();
+  const dirty = useEditor((s) => s.dirty);
+  const saved = useEditor((s) => s.saved);
   const busy = !!st?.job;
   const bad = isError || /fail/i.test(st?.status ?? '');
   const text = isError
     ? 'The studio is not answering'
-    : st?.job
+    : dirty
+      ? 'Saving…'
+      : st?.job
       ? `${st.job}${st.progress != null ? ` · ${Math.round(st.progress * 100)}%` : ''}`
-      : (st?.status ?? 'Starting');
+      : saved && !st?.job
+        ? 'Saved'
+        : (st?.status ?? 'Starting');
   return (
     <span className="inline-flex max-w-[300px] min-w-0 items-center gap-[7px] rounded-[10px] bg-panel2 px-[11px] py-[7px] text-[12.5px] whitespace-nowrap text-ink2" title="What the studio is doing">
       <span className={cn('size-[7px] flex-none rounded-full', bad ? 'bg-bad' : busy ? 'dot-busy bg-warn' : 'bg-ok')} />
