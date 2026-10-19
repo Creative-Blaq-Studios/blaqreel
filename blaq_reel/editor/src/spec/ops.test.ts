@@ -1,10 +1,11 @@
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
-import type { Plan, Spec } from '@/api/types';
+import type { Plan, PlanAction, Spec } from '@/api/types';
 import {
   addAction,
   addLine,
   anchorsOf,
+  defaultFor,
   deleteAction,
   keepOwn,
   lineBorrowAt,
@@ -106,6 +107,12 @@ describe('actions', () => {
       (d) => void setActionAnchor(d, { line: 0, anchor: 'One', kind: 'tap' }, 'two'),
     );
     expect(s.lines![0].do).toEqual({ two: { tap: [0.5, 0.5] } });
+  });
+
+  it('given a focus on a part changed to a lift, then the lift is on the same part', () => {
+    const a = { t: 1, kind: 'focus', line: 0, anchor: 'x', part: { type: 'AppCard', text: 'CODE' } } as unknown as PlanAction;
+    expect(defaultFor('lift', { from: a })).toEqual({ type: 'AppCard', text: 'CODE' });
+    expect(defaultFor('type', { from: a })).toEqual({ text: 'x', into: { type: 'AppCard', text: 'CODE' } });
   });
 
   it('given a tap that really presses aimed somewhere new, then it still presses', () => {

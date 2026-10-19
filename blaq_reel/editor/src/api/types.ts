@@ -97,6 +97,8 @@ export type Plan = {
   sfx: { t: number; sound: string }[];
   chapters: { t: number; n: number; name: string }[];
   timing: { source?: string; stale?: boolean; matched?: number; total?: number };
+  /** The intro's pieces: its lines and its logo, and when each shows. */
+  introParts?: { kind: 'line' | 'logo'; text: string; i?: number; s: number; e: number }[];
   /** When the reel snaps to the music's beats: where the music starts in its file. */
   beats?: { offset?: number; within?: number; moved?: number };
   studio?: {
@@ -104,6 +106,7 @@ export type Plan = {
     format: Format;
     voiceAt: number;
     take: { exists: boolean; url: string | null; length: number | null; stale: boolean };
+    preview?: { exists: boolean; url: string | null; stale: boolean; rendering: boolean };
     unknownLooks: string[];
   };
 };

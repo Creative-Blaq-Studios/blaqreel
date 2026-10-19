@@ -151,12 +151,14 @@ a few lines:
 - What is staged, and the starter reel line by line (the words, the
   screen and the part that lifts), with the format, length, look and sound
   you took from the brief.
-- Where to change it, all in the editor: on the timeline (drag a line's
-  edge for its pacing, double-click it for its words, drag a move to
-  another word, right-click for looks, cameras, transitions, text styles
-  and moves), **Parts** (P) to see every part of the screen and give one
-  a move, the preview in **Real** (the real frame at the playhead; R
-  renders the line moving), the intro and end card, the music; the
+- Where to change it, all in the editor: the script panel and the
+  inspector for each line's words, on the timeline (drag a line's hatched
+  end for its pacing or a scene's edge to hold it, drag a move to another
+  word, right-click for looks, cameras, transitions, text styles and
+  moves), **Parts** (P) to see every part of the screen and give one a
+  move, the preview in **Rendered** (the renderer's frame at the
+  playhead; **Render line** plays the line moving), the intro and end
+  card, the music; the
   **Screens** panel for anything else in the app (tick it, **Stage with
   Claude**, or **Ask Claude to find it**).
 - With no brief to start from (Step 1 skipped): `/` → **New reel**, the

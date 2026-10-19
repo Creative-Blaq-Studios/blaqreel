@@ -205,7 +205,7 @@ export function IntroInspector() {
     <>
       <Head colour="var(--color-accent)" title="Intro" sub={`${(plan?.intro ?? 0).toFixed(1)} s`} />
       <Body>
-        <Field label="Lines" hint="one a line · {braces} for the accent">
+        <Field label="Lines" hint="{braces}: the accent">
           <TextArea label="Intro lines" value={lines.join('\n')} onCommit={(x) => setOpen((s) => void (s.lines = x.split('\n').map((l) => l.trim()).filter(Boolean)))} />
         </Field>
         <Field label="They arrive">

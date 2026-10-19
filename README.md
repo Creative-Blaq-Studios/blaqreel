@@ -701,106 +701,71 @@ dart run blaq_reel studio [<reel>]     # http://localhost:4455
 | `--[no-]open` | on | open the browser |
 | `--old-editor` | off | serve the hand-written editor at `/` (it is always at `/old`) |
 
-**The editor** (`/`) is the studio. It is being rebuilt as a React app
-(`blaq_reel/editor/`, built into `blaq_reel/lib/editor/`): today it has the
-reel picker, the live preview with play, scrubbing and the four formats,
-the script (drag a line's grip to move it) and the inspector for the reel,
-a line, a scene and every action, with the camera, lens and part moves as
-slider rows, and the timeline: Video (the look, the scenes), On top (each
-line's words, the actions, and the motion, which opens into a row for the
-camera, the lens and each part that moves) and Sound (the take's waveform,
-the music's beats, the effects). Drag a scene's right edge or a line's
-hatched end to hold it longer, an action onto another word, or a motion's
-points to change when it starts, arrives, lets go and is back; click a
-chip between scenes to pick how the next comes in, and it plays. ⌘-scroll
-zooms. Each edit shows in the live preview at once, saves itself a
-moment later, and undoes with ⌘Z (⇧⌘Z redoes); a drag is one undo step. Until it does everything below, the hand-written editor is
-at `/old` (or at `/` with `--old-editor`). What follows is the hand-written
-one. The script is the timeline:
+**The editor** (`/`) is the studio: a React app (`blaq_reel/editor/`,
+built into `blaq_reel/lib/editor/`, so an app needs no Node). The
+hand-written editor it replaces is still at `/old`, and at `/` with
+`--old-editor`. Every edit shows in the live preview as you make it, saves
+itself a moment later, and undoes with ⌘Z (⇧⌘Z redoes); a drag of any
+kind is one undo step.
 
-- **Left**, a library: Screens, Script (every
-  line; click to edit), Looks (all 24 as moving previews), Motion, Text
-  styles, Voices, Audio, Media (the app's logos and your pictures to drag
-  onto the frame, hero clips and device clips, with Draft, Record and
-  Play), and AI.
-- **Screens** is everything in the app. On top, what the kit stages, drawn
-  from its live widgets, Screens then Components: click one to put the
-  selected line on it. Below, every other screen, sheet, dialog and
-  component from `app_reels/inventory.json`, with a search and a kind
-  filter: tick some and **Stage with Claude** puts them in the kit, each
-  with the demo state it needs, and draws them. **Ask Claude to find it**
-  looks for something not listed; **Read the app again** lists the app
-  afresh (a new project is read by itself the first time the panel
-  opens); **Draw the screens again** redraws the staged ones.
+- **Left**, a library: Screens, Script (every line, its anchors marked and
+  the drafter's notes on it; drag a line's grip to move it), Looks (all 24
+  as moving thumbnails, with **Real frames**: the playhead's moment in each
+  look, drawn by the renderer), Motion (add any action on the anchor at the
+  playhead; borrow a look's camera or transition), Text styles, Voices,
+  Audio, Media (the app's logos and your pictures, what is over the reel,
+  hero and device clips with Draft, Record and Play), and AI.
+- **Screens** is everything in the app. On top, what the kit stages:
+  click one to put the selected line or scene on it, or to go to it.
+  Below, the rest of `app_reels/inventory.json`, searched and filtered by
+  kind: tick some and **Stage with Claude** puts them in the kit with the
+  demo state each needs; **Ask Claude to find it**, **Read the app again**
+  and **Draw the screens again** do what they say.
 - **Middle**, the preview in 16:9, 9:16, 1:1 or 4:5 with a safe zone.
   **Live** is the real reel drawn in the page: the studio builds the app's
-  `app_reels/live.dart` for the web (written for it when missing; the app
-  needs the web platform) and shows the app's own screens, the look and
-  every move at the browser's frame rate, about 60 a second. An edit goes
-  into it as you make it, before it is saved; a change to the app's code
-  builds it again while the last build stays on screen. The preview reads
-  the app's files through the studio, read-only. **Render** shows the
-  renderer's own frames instead, as a check that the file will match, and
-  **Sketch** a flat plan. Videos are made only when you ask: **Render**
-  (R). **Parts** (P) outlines every named part of the screen showing,
-  where the live preview draws it: what a move already uses is marked
-  with its move and line; click a part to edit its move, or give it one.
-  Drop a logo or a picture on the frame (from Media, or from your
-  computer) and it goes there at the playhead, for three seconds.
-- **Colour.** Click the spoken words on the frame for their **Colour**,
-  **Highlight** and **Box behind the words** (or **None**); the Reel panel
-  and a look's panel hold the **Background**: a gradient of as many colours
-  as you like behind every look the reel wears. Click its bar to add a
-  colour, drag one along to move it or down off the bar to remove it, pick
-  its direction, or start from a gradient in the app's own colours. Each is a colour well and the app's own swatches, and the
-  preview follows the well as it moves. A text style from the library
-  changes the words' face, case and size as well as how they come in.
-  Paused, the intro's logo and words, the end card's logo, line and
-  address, and the spoken words are outlined where the renderer drew them:
-  click one to edit it, drag it to move it (its place in this format, in
-  percent of the frame), drag its corner to size it. Pictures on the reel
-  are outlined and dragged the same way. The look picker's
-  **Real frames** draws the playhead's moment in every look. A reel with
-  no voice takes a **Length** in the reel inspector and reads at the pace
-  that fits it. A selected lift has its own height, size, angles and
-  timing, its span drawn on the Actions track.
-- **Right**, the inspector for what is selected: the reel (voice, pace,
-  tone, the take, the look per format), a line (its words and anchors, its
-  actions, screen, pause, chapter and look, **Re-voice this line**), an
-  action (place it by pressing on the phone, or draw its box: a box drawn
-  on a part the catalogue names becomes that part, and a point or box on
-  one offers **Use** the part; a `hear` edits what the app hears and its
-  cue, from the host's own), a scene, the end card, the music (snap to the
-  beat). Sketch marks what the app has heard in a dashed strip on the
-  phone.
-- **Foot**, the timeline, in three groups. **Video**: the scenes, with the
-  look as a strip over them and a chip at every screen change; click a
-  chip to pick how the next screen arrives (push, morph, zoom through, cut
-  or fly, each with a moving thumbnail), and it plays in the preview at
-  once. **Layers**: Captions, Media (each picture from when it comes to
-  when it goes) and Actions, each a bar from when it starts to when it
-  lets go. **Audio**: Voice (with the take's waveform), Music (the duck
-  drawn in when there is a voice, beats and bars) and Sound. It edits like
-  a video editor: drag a line's right edge for the pause after it (its
-  pacing, drawn as a hatched tail), double-click a line to change its
-  words in place (`[brackets]` mark where moves land), drag an action bar
-  onto another phrase, in any line, drag its end for how long it holds
-  (a lift's start for how long it waits after its word), drag a picture's
-  clip in time or trim its ends. Right-click a scene
-  for its look, camera and transition; a line for a move, a part, its
-  look from there, its text style or a render of it; a look band to
-  change it; a move to change its kind or its part; empty space to add a
-  move there. Each picker lists what BlaqReel draws (the 24 looks moving,
-  every camera, transition, text style and move).
-- **Top**: the reel menu, **the language switcher** (the reel's own
-  language, each translation, **Translate…**, and the hooks), the Claude
-  Code panel, and **Render** (formats, quality, 4K, chapters, poster image,
-  loop).
+  `app_reels/live.dart` for the web and shows its own screens, the look
+  and every move as you play and edit. **Rendered** shows the renderer's
+  own frame at the playhead instead, as a check, with **Render line** and
+  **Render all** to watch it moving. Paused, the intro's words and logo,
+  the end card's line, address and logo, the spoken words and every
+  picture are outlined: click one to edit it, drag it to move it in this
+  format, drag its corner to size it. **Parts** (P) outlines the screen's
+  named widgets: one a move uses opens that move, any other offers to
+  lift, move, focus, tap or press it. Drag a logo or picture from Media
+  onto the frame, or drop pictures from your computer: each lands where
+  you let go, at the playhead, for three seconds.
+- **Right**, the inspector for what is selected: the reel (arc, timing,
+  voice, pace, take with **Voice the reel**, **Align a recording** and
+  **Write the voice script**, look per format, sound, the background and
+  the moving ground), a line (what it says, its anchors and their actions,
+  screen, pause, chapter, text style, look, **Re-voice this line**), an
+  action (kind, anchor, where it aims, and for a camera, lens, part or lift
+  move every value and its timing as slider rows: drag anywhere, arrows
+  step, double-click to type, a list is keyframes), a scene, a look band,
+  the intro, the end card, the spoken words, a picture, the music and an
+  effect. Colours are a picker with the app's own swatches; the
+  background is a gradient of as many colours as you like.
+- **Foot**, the timeline: **Video** (the look as bands, the scenes),
+  **On top** (each line's words with the intro's pieces in orange, Media,
+  Actions, and Motion, which opens into a row for the camera, the lens and
+  each part that moves) and **Sound** (the take's waveform, the music's
+  beats and bars, the effects). Drag a scene's right edge to hold its
+  screen longer, a line's hatched end for the pause after it, an action
+  onto another word in any line, a lift's ends, a motion's points (when it
+  starts, arrives, lets go and is back), a picture in time or by its ends.
+  Click the chip between scenes to pick how the next comes in; it plays at
+  once. Right-click a scene, a line, an action or a look band for its
+  menu. ⌘-scroll zooms; **Fit** puts the reel across the width.
+- **Top**: the reel picker (with New and Rename), the language and hook
+  switcher with **Translate…**, what the studio is doing, the Claude Code
+  panel, **Renders**, and **Render** (formats, quality, 4K, loudness,
+  chapters, poster image, loop). The panels size by dragging their gaps.
 
 **AI → Draft the script** drafts a narrated script with your own Claude
 Code from a brief: what it shows, the arc, the length, the tone. The draft
 replaces the script as one undoable change, and any problems sit on the
-lines they concern until fixed.
+lines they concern until fixed. **AI → Write the intro** writes up to
+three hook lines before the voice.
 
 | Key | In the editor |
 | --- | --- |
@@ -814,7 +779,8 @@ lines they concern until fixed.
 | P | Parts: the screen's named parts, to give a move |
 | L | loop the scene |
 | ⌫ | delete the selected action or line |
-| ⌘Z | undo |
+| Esc | select nothing: the reel |
+| ⌘Z, ⇧⌘Z | undo, redo |
 
 **Renders** (top right, or the reel menu → **Every render**) lists every
 video in `app_reels/out/`, newest first, to watch, **Open**, **Reveal in

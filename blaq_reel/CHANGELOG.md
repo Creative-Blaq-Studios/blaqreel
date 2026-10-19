@@ -15,20 +15,18 @@
 ### Added
 
 - **A new studio editor, in React.** The studio serves a React + Vite app
-  (`blaq_reel/editor/`, built into `lib/editor/`) at `/`. This first step
-  has the reel picker, the live preview with play, pause, scrubbing, scene
-  skipping, looping and the four formats, the script (lines move by
-  dragging their grip) and the inspector for the reel, a line, a scene and
-  every action, with motion values as slider rows (typed lists are
-  keyframes), and a new timeline: grouped tracks for the look, scenes,
-  words, actions, motion (a row per camera, lens and part, with points to
-  drag for when it starts, arrives, lets go and is back), the take's
-  waveform, the music's beats and the effects. Drag a scene's edge or a
-  line's pause to hold it, an action onto another word; a chip between
-  scenes picks the transition and plays it. Edits show live, save
-  themselves and undo with ⌘Z; a drag is one undo step. The hand-written
-  editor stays at `/old` until the new one does everything, and at `/`
-  with `studio --old-editor`.
+  (`blaq_reel/editor/`, built into `lib/editor/`) at `/`, with everything
+  the hand-written editor did: the live and rendered preview with marks to
+  drag and parts to pick, the script, the inspector for every piece (slider
+  rows for every motion value, a real colour picker, gradient backgrounds),
+  a new timeline of grouped tracks (look, scenes, words, media, actions,
+  motion rows with points to drag, the take's waveform, beats, effects)
+  with right-click menus, the library (screens and inventory, looks with
+  real frames, motion, text styles, voices, audio, media with drag and
+  drop), voicing, drafting and translating with Claude Code, renders,
+  stills, languages and hooks. Edits show live, save themselves and undo
+  with ⌘Z; a drag is one undo step. The hand-written editor stays at
+  `/old`, and at `/` with `studio --old-editor`.
 - **Sliders in place of number boxes.** Every range in the studio's panels
   is a slider row: its name on the left, its value on the right, filled to
   the value (from zero, for values either side of it). Drag anywhere on the

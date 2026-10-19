@@ -11,6 +11,7 @@ import { useTL } from './context';
 import { startDrag } from './drag';
 import { nearestAnchor, packRows, spanOf, TRIM, type MotionRow } from './model';
 import { TransitionChip } from './TransitionPicker';
+import { ActionMenu, LineMenu, LookMenu, SceneMenu } from './menus';
 import { mediaName, mediaThumb, setMediaSpan, specMedia } from '@/spec/media';
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -32,8 +33,8 @@ export function LookLane() {
   return (
     <>
       {plan.looks.map((m, i) => (
+        <LookMenu key={i} i={i}>
         <div
-          key={i}
           data-hit
           onClick={() => {
             select({ type: 'look', i });
@@ -49,6 +50,7 @@ export function LookLane() {
         >
           <b className="font-semibold text-ink">{name(m.look)}</b> <span className="font-mono text-[9.5px] text-ink3">{m.part}</span>
         </div>
+        </LookMenu>
       ))}
     </>
   );
@@ -97,8 +99,8 @@ export function SceneLane() {
         const on = sel?.type === 'scene' && sel.i === i;
         const w = (sc.e - sc.s + (trim?.i === i ? trim.dv : 0)) * px;
         return (
+          <SceneMenu key={i} i={i}>
           <div
-            key={i}
             data-hit
             data-testid={`tl-scene-${i}`}
             onClick={() => {
@@ -127,6 +129,7 @@ export function SceneLane() {
               data-testid={`tl-scene-edge-${i}`}
             />
           </div>
+          </SceneMenu>
         );
       })}
       {plan.scenes.slice(1).map((sc, k) => (
@@ -166,12 +169,30 @@ export function WordsLane() {
 
   return (
     <>
+      {(plan.introParts ?? []).map((q, k) => (
+        <div
+          key={`intro${k}`}
+          data-hit
+          onClick={() => {
+            select({ type: 'mark', id: q.kind === 'logo' ? 'open.logo' : 'open.lines' });
+            clock.seek((q.s + q.e) / 2);
+          }}
+          title={`The intro's ${q.kind === 'logo' ? 'logo' : `line ${(q.i ?? 0) + 1}`}: click to edit it`}
+          className={cn(
+            'absolute inset-y-[5px] cursor-pointer truncate rounded-[7px] border border-accent/55 bg-accent/16 px-1.5 pt-[13px] text-[10px] leading-none text-ink hover:border-accent',
+            sel?.type === 'mark' && sel.id.startsWith('open.') && 'border-accent',
+          )}
+          style={{ left: q.s * px, width: Math.max(8, (q.e - q.s) * px - 2) }}
+        >
+          {q.kind === 'logo' ? 'Logo' : q.text.replace(/[{}]/g, '')}
+        </div>
+      ))}
       {plan.lines.map((ln, i) => {
         const on = (sel?.type === 'line' && sel.i === i) || (sel?.type === 'action' && sel.key.line === i);
         const hold = drag?.i === i ? drag.h : +(spec.lines?.[i]?.hold ?? ln.hold ?? 0) || 0;
         return (
+          <LineMenu key={i} i={i}>
           <div
-            key={i}
             data-hit
             data-testid={`tl-line-${i}`}
             onClick={() => {
@@ -205,6 +226,7 @@ export function WordsLane() {
               {hold > 0 && hold * px > 30 && <span className="absolute top-1/2 left-1 -translate-y-1/2 font-mono text-[9px] text-ink3">{hold.toFixed(1)}s</span>}
             </div>
           </div>
+          </LineMenu>
         );
       })}
     </>
@@ -349,6 +371,7 @@ function ActionChip({
   const bar = e != null;
   const trims = TRIM.has(a.kind);
   return (
+    <ActionMenu k={keyOf(a)}>
     <div
       data-hit
       data-testid={`tl-act-${a.kind}-${a.line}`}
@@ -369,6 +392,7 @@ function ActionChip({
         </>
       )}
     </div>
+    </ActionMenu>
   );
 }
 

@@ -153,10 +153,9 @@ beneath the current one) is passed over. **Name a part
 wherever the map lists one**: a part fits what it names and follows the
 app's layout, so a focus ring is the part's own shape; a box measured by
 hand overlaps its neighbours or misses when the layout moves. The check
-flags a box on a listed part (`part`); in the studio a box drawn on one for
-a `tap`, `focus` or `lift` becomes that part (⌘Z keeps the box), and any
-point or box on a part offers **Use** it in the inspector (for `type`,
-typing into the real field).
+flags a box on a listed part (`part`); in the studio any point or box on
+a part offers **Use** it in the inspector (for `type`, typing into the real
+field), and **Parts** on the preview picks a part to aim a move at.
 
 A kit screen can be **the whole app**, its own router and shell on demo
 data, so a pressed tap navigates as the app does and the next screen arrives
@@ -291,9 +290,8 @@ Market"), in the same order.
 
 In the studio, `hear` is an action like any other: add it on an anchor,
 edit its text and cue in the inspector (the cue offers the host's own, from
-`studio.cues`), and see it on the Actions track. Sketch marks what the app
-has heard so far in a dashed strip at the foot of the phone; the video
-draws no strip, only what the app makes of it.
+`studio.cues`), and see it on the Actions track. The live preview shows
+what the app makes of what it hears, as the video does.
 
 ### count
 

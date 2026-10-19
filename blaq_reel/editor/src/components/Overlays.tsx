@@ -11,6 +11,7 @@ import { clock, useClock } from '@/store/clock';
 import { change, useEditor } from '@/store/editor';
 import { usePlanNow } from '@/store/session';
 import { usePreviewView } from '@/store/view';
+import { useRenderedMarks } from './Rendered';
 
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 
@@ -29,8 +30,11 @@ function markName(id: string, media: unknown) {
  * edit it, drag it to move it in this format, drag its corner to size it.
  */
 export function MarksLayer() {
-  const marks = useLive((s) => s.marks);
+  const liveMarks = useLive((s) => s.marks);
   const loaded = useLive((s) => s.loaded);
+  const mode = usePreviewView((s) => s.mode);
+  const renderedMarks = useRenderedMarks();
+  const marks = mode === 'rendered' ? renderedMarks : liveMarks;
   const playing = useClock((s) => s.playing);
   const parts = usePreviewView((s) => s.parts);
   const sel = useEditor((s) => s.selection);
@@ -38,7 +42,7 @@ export function MarksLayer() {
   const format = useEditor((s) => s.format);
   const media = useEditor((s) => s.spec?.media);
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number; k: number } | null>(null);
-  if (!loaded || playing || parts) return null;
+  if ((mode === 'live' && !loaded) || playing || parts) return null;
 
   const pick = (id: string) => {
     const mi = mediaIndex(id);
@@ -126,7 +130,7 @@ export function MarksLayer() {
  * menu of moves to make on it.
  */
 export function PartsLayer() {
-  const on = usePreviewView((s) => s.parts);
+  const on = usePreviewView((s) => s.parts && s.mode === 'live');
   const loaded = useLive((s) => s.loaded);
   const parts = useLive((s) => s.parts);
   const playing = useClock((s) => s.playing);
@@ -179,6 +183,12 @@ export function PartsLayer() {
             title={partLabel({ name: p.name, text: p.text, rect: [0, 0, 0, 0] })}
             aria-label={partLabel({ name: p.name, text: p.text, rect: [0, 0, 0, 0] })}
             onClick={(e) => {
+              const waiting = usePreviewView.getState().pickKind;
+              if (waiting && lineHere != null) {
+                usePreviewView.setState({ pickKind: null });
+                const k = keyOfPart(p);
+                return add(waiting, waiting === 'move' ? { ...k, z: 80, for: 0.8 } : k);
+              }
               if (used.length) {
                 select({ type: 'action', key: keyOf(used[0]) });
                 return toast(`${used.length > 1 ? `${used.length} moves use it: ` : ''}editing the ${used[0].kind} on line ${used[0].line + 1}`);

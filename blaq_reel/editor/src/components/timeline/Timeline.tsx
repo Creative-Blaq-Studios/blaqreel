@@ -113,6 +113,8 @@ export function Timeline() {
 
   const width = Math.ceil((length + 2) * px);
   const scrub = (e: React.PointerEvent) => {
+    // Menus are portals: their events reach here through React, not the page.
+    if (!e.currentTarget.contains(e.target as Node)) return;
     if ((e.target as HTMLElement).closest('[data-hit], button, [role=separator]')) return;
     if (e.button !== 0 || !ctx) return;
     const el = e.currentTarget as HTMLElement;

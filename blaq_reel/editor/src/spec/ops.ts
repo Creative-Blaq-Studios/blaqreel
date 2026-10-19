@@ -105,13 +105,14 @@ export function defaultFor(kind: string, c: DefaultContext = {}): unknown {
   const go = (c.screens ?? []).find((x) => x && x !== c.here && x !== 'end') ?? 'end';
   const part = a && isObj(a.part) ? a.part : null;
   switch (kind) {
+    // A move on a part stays on it when its kind changes.
     case 'tap':
-      return centre;
+      return part && !old ? { ...part } : centre;
     case 'focus':
     case 'lift':
-      return box;
+      return part && !old ? { ...part } : box;
     case 'type':
-      return { text: a ? a.anchor : '', into: old && old.length === 4 ? old : [0.05, 0.1, 0.9, 0.1] };
+      return { text: a ? a.anchor : '', into: part && !old ? { ...part } : old && old.length === 4 ? old : [0.05, 0.1, 0.9, 0.1] };
     case 'go':
       return go;
     case 'scroll':

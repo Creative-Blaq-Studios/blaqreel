@@ -67,6 +67,20 @@ export const api = {
     }),
   check: (reel: string, target?: { seconds: number; pace: number } | null) =>
     call<{ ok: boolean; problems: Problem[]; warnings: Problem[] }>('/api/n/check', { method: 'POST', body: JSON.stringify({ reel, ...(target ?? {}) }) }),
+  /** The renderer's own frame at [t], with where the marks landed. */
+  frame: (reel: string, format: Format, t: number) =>
+    call<{ ok: boolean; superseded?: boolean; error?: string; url?: string; marks?: { id: string; rect: [number, number, number, number] }[] }>('/api/n/frame', {
+      method: 'POST',
+      body: JSON.stringify({ reel, format, t }),
+    }),
+  /** The frame at [t] in [look] alone, drawn small, to compare looks on the frame being edited. */
+  lookFrame: (reel: string, format: Format, t: number, look: string) =>
+    call<{ ok: boolean; url?: string }>('/api/n/lookframe', { method: 'POST', body: JSON.stringify({ reel, format, t, look }) }),
+  /** A stretch of the reel rendered moving, soft and silent. */
+  range: (reel: string, format: Format, from: number, to: number, label: string) =>
+    call<{ ok: boolean; from: number; to: number; url?: string; seconds?: number }>('/api/n/range', { method: 'POST', body: JSON.stringify({ reel, format, from, to, label }) }),
+  /** Renders the whole preview of [reel] in [format]. */
+  renderPreview: (reel: string, format: Format) => call<{ ok: boolean }>('/api/n/preview', { method: 'POST', body: JSON.stringify({ reel, format }) }),
   variants: (reel: string) => call<Variants>(`/api/n/variants?reel=${q(reel)}`),
   /** Starts a job (`voice`, `align`, `translate`, `draft`): its id. */
   startJob: (kind: string, body: Record<string, unknown>) =>

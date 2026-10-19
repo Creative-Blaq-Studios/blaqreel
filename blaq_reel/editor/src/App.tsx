@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { DEFAULTS, useLayout } from '@/store/layout';
+import { Resizer } from '@/components/Resizer';
 import { api, isNarrated } from '@/api/client';
 import { usePlan, useSpecs, useStudioState } from '@/api/queries';
 import { Inspector } from '@/components/inspector/Inspector';
@@ -16,7 +18,8 @@ import { DraftDialog, IntroDialog } from '@/components/dialogs/AiDialogs';
 import { ClaudePanel } from '@/components/ClaudePanel';
 import { usePreviewView } from '@/store/view';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { clock, useClock } from '@/store/clock';
+import { clock, timecode, useClock } from '@/store/clock';
+import { useDialogs } from '@/store/dialogs';
 import { useAutosave } from '@/store/autosave';
 import { redo, undo, useEditor } from '@/store/editor';
 import { deleteAction, deleteLine, sameKey } from '@/spec/ops';
@@ -27,6 +30,11 @@ const REEL_KEY = 'blaqreel-editor-reel';
 /** The studio's editor: rail and library left, preview centre, inspector right, the timeline across the foot. */
 export function App() {
   const [tab, setTab] = useState<Tab>('script');
+  const lib = useLayout((s) => s.lib) ?? DEFAULTS.lib;
+  const insp = useLayout((s) => s.insp) ?? DEFAULTS.insp;
+  const tl = useLayout((s) => s.tl);
+  const mid = useRef<HTMLDivElement>(null);
+  const tlBox = useRef<HTMLDivElement>(null);
   const open = useOpenReel();
   useFirstReel(open);
   usePlanOnClock();
@@ -37,15 +45,23 @@ export function App() {
   return (
     <TooltipProvider delayDuration={300}>
       <BinDnd>
-      <div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[54px_minmax(0,1fr)_minmax(200px,38%)] gap-2.5 p-2.5">
+      <div
+        className="grid h-full grid-cols-[minmax(0,1fr)] gap-2.5 p-2.5"
+        style={{ gridTemplateRows: `54px minmax(0,1fr) ${tl != null ? `${tl}px` : 'minmax(200px,38%)'}` }}
+      >
         <TopBar onOpen={open} />
-        <div className="grid min-h-0 grid-cols-[58px_300px_minmax(0,1fr)_300px] gap-2.5">
+        <div className="relative grid min-h-0 gap-2.5" style={{ gridTemplateColumns: `58px ${lib}px minmax(0,1fr) ${insp}px` }} ref={mid}>
+          <Resizer k="lib" current={() => lib} style={{ left: 58 + 10 + lib }} />
+          <Resizer k="insp" current={() => insp} style={{ right: insp }} />
           <Rail tab={tab} onTab={setTab} />
           <Library tab={tab} onTab={setTab} />
           <Preview />
           <Inspector />
         </div>
-        <Timeline />
+        <div className="relative grid min-h-0" ref={tlBox}>
+          <Resizer k="tl" current={() => tlBox.current?.getBoundingClientRect().height ?? 300} className="-top-2.5" />
+          <Timeline />
+        </div>
       </div>
       </BinDnd>
       <JobBar />
@@ -163,6 +179,17 @@ function useKeys() {
       } else if (e.key === 'Escape') ed.select(null);
       else if (e.key === 'l' || e.key === 'L') clock.setLoop(!useClock.getState().loop);
       else if (e.key === 's' || e.key === 'S') void still();
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        clock.seek(clock.now() + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 1 : 1 / 30));
+      } else if (e.key === 'c' || e.key === 'C') {
+        const t = clock.now();
+        const text = `${timecode(t)} (${t.toFixed(2)} s)`;
+        navigator.clipboard?.writeText(text).then(
+          () => toast(`Copied ${text}`),
+          () => toast(text),
+        );
+      } else if (e.key === 'r' || e.key === 'R') useDialogs.getState().show('render');
       else if (e.key === 'p' || e.key === 'P') usePreviewView.getState().setParts(!usePreviewView.getState().parts);
       else if (e.key === '[') clock.prevScene();
       else if (e.key === ']') clock.nextScene();

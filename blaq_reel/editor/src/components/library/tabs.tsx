@@ -1,5 +1,8 @@
 import { Activity, ArrowLeftRight, Mic, Music, Search } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { create } from 'zustand';
+import { api } from '@/api/client';
+import { useClock } from '@/store/clock';
 import { toast } from 'sonner';
 import { useLooks } from '@/api/queries';
 import type { Look, Plan, Spec } from '@/api/types';
@@ -83,6 +86,7 @@ export function LooksTab() {
     change((d) => applyLook(d, target, l.id));
     toast(`${l.name}: ${targetName(target)}`);
   };
+  const real = useRealFrames();
   return (
     <>
       <SearchBox value={q} onChange={setQ} placeholder="Search looks" />
@@ -96,9 +100,15 @@ export function LooksTab() {
       <Note>
         Applies to <b>{targetName(target)}</b>. Select a band on the Look track, or a line, to choose where a look goes.
       </Note>
+      <div className="mt-2 flex items-center gap-2">
+        <Button size="sm" disabled={real.running} onClick={() => void real.draw(list)}>
+          Real frames at {real.t.toFixed(2)} s
+        </Button>
+        <span className="min-w-0 truncate text-xs text-ink3">{real.note}</span>
+      </div>
       <div className="mt-2.5 grid grid-cols-[repeat(auto-fill,minmax(124px,1fr))] gap-2.5">
         {list.map((l) => (
-          <LookCard key={l.id} look={l} on={cur === l.id} onPick={() => pick(l)} />
+          <LookCard key={l.id} look={l} on={cur === l.id} onPick={() => pick(l)} frame={real.frame(l.id)} />
         ))}
       </div>
     </>
@@ -112,6 +122,39 @@ function SearchBox({ value, onChange, placeholder }: { value: string; onChange: 
       <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="min-w-0 flex-1 border-0 bg-transparent py-2 text-ink outline-0" />
     </label>
   );
+}
+
+/** The playhead's moment in each look, drawn by the renderer one after another, kept per save. */
+const useLookFrames = create<{ frames: Record<string, string>; running: boolean; note: string }>(() => ({ frames: {}, running: false, note: '' }));
+
+function useRealFrames() {
+  const reel = useEditor((s) => s.reel);
+  const format = useEditor((s) => s.format);
+  const saved = useEditor((s) => s.saved);
+  const t = Math.round(useClock((s) => s.t) * 100) / 100;
+  const { frames, running, note } = useLookFrames();
+  const key = (id: string) => `${saved}|${format}|${t}|${id}`;
+  return {
+    t,
+    running,
+    note,
+    frame: (id: string) => frames[key(id)],
+    draw: async (looks: Look[]) => {
+      if (!reel) return;
+      const todo = looks.filter((l) => !frames[key(l.id)]);
+      useLookFrames.setState({ running: true });
+      for (const [n, l] of todo.entries()) {
+        useLookFrames.setState({ note: `Drawing ${l.name}, ${n + 1} of ${todo.length}…` });
+        try {
+          const r = await api.lookFrame(reel, format, t, l.id);
+          if (r.ok && r.url) useLookFrames.setState((s) => ({ frames: { ...s.frames, [key(l.id)]: r.url! } }));
+        } catch {
+          // That look stays a thumbnail.
+        }
+      }
+      useLookFrames.setState({ running: false, note: 'Every look at this moment, as it will render.' });
+    },
+  };
 }
 
 /* ---------- Borrows ---------- */

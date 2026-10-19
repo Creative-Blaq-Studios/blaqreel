@@ -13,6 +13,9 @@ import { LiveFrame } from './LiveFrame';
 import { MarksLayer, PartsLayer } from './Overlays';
 import { useDroppable } from '@dnd-kit/core';
 import { dropFiles } from './media/add';
+import { renderAll, renderLine, RenderedFrame, useRendered } from './Rendered';
+import { usePlanNow } from '@/store/session';
+import { Button } from './ui/button';
 import { usePreviewView } from '@/store/view';
 import { Segmented } from './ui/segmented';
 import { Toggle } from './ui/toggle';
@@ -26,6 +29,14 @@ export function Preview() {
   const setSafe = usePreviewView((s) => s.setSafe);
   const parts = usePreviewView((s) => s.parts);
   const setParts = usePreviewView((s) => s.setParts);
+  const mode = usePreviewView((s) => s.mode);
+  const setMode = usePreviewView((s) => s.setMode);
+  // With no live preview to show, the renderer's frames.
+  const { data: st } = useStudioState();
+  const l = st?.live;
+  useEffect(() => {
+    if (l && !l.ready && (l.state === 'off' || l.state === 'failed')) setMode('rendered');
+  }, [l?.ready, l?.state, l, setMode]);
   const sound = useClock((s) => s.sound);
 
   return (
@@ -36,6 +47,15 @@ export function Preview() {
           value={format}
           onChange={setFormat}
           items={FORMATS.map((f) => ({ value: f, label: FORMAT_NAME[f] }))}
+        />
+        <Segmented<'live' | 'rendered'>
+          label="What the preview shows"
+          value={mode}
+          onChange={setMode}
+          items={[
+            { value: 'live', label: 'Live', title: 'The real reel, drawn live in the page as you play and edit' },
+            { value: 'rendered', label: 'Rendered', title: "The renderer's own frames: a check that the file matches the preview" },
+          ]}
         />
         <span className="flex-1" />
         <Toggle checked={parts} onChange={setParts} label="Parts" title="Every part of the screen, named: click one to give it a move (P)" />
@@ -51,6 +71,7 @@ export function Preview() {
 
 /** The stage, as large as its box allows at the format's shape. */
 function Stage({ format, safe }: { format: Format; safe: boolean }) {
+  const mode = usePreviewView((s) => s.mode);
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const ratio = FORMAT_RATIO[format];
@@ -92,7 +113,10 @@ function Stage({ format, safe }: { format: Format; safe: boolean }) {
           void dropFiles(files, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
         }}
       >
-        <LiveFrame />
+        <div className={mode === 'rendered' ? 'invisible' : undefined}>
+          <LiveFrame />
+        </div>
+        {mode === 'rendered' && <RenderedFrame />}
         <MarksLayer />
         <PartsLayer />
         <StageVeil />
@@ -110,7 +134,8 @@ function Stage({ format, safe }: { format: Format; safe: boolean }) {
 function StageVeil() {
   const loaded = useLive((s) => s.loaded);
   const error = useLive((s) => s.error);
-  if (loaded && !error) return null;
+  const mode = usePreviewView((s) => s.mode);
+  if (mode === 'rendered' || (loaded && !error)) return null;
   return (
     <div className="absolute inset-0 z-[5] grid place-items-center bg-app/80 p-6 text-center text-[13px] text-ink2">
       {error ? <p className="max-w-sm text-bad">{error}</p> : <p>The live preview is starting…</p>}
@@ -120,6 +145,49 @@ function StageVeil() {
 
 /** One line on what the preview shows, and whether it is current. */
 function LiveStatus() {
+  const mode = usePreviewView((s) => s.mode);
+  if (mode === 'rendered') return <RenderedStatus />;
+  return <LiveStatusLine />;
+}
+
+/** What Rendered mode shows, and the buttons to render the line at the playhead or the whole preview. */
+function RenderedStatus() {
+  const busy = useRendered((s) => s.busy);
+  const line = useRendered((s) => s.line);
+  const plan = usePlanNow();
+  const { data: st } = useStudioState();
+  const t = useClock((s) => s.t);
+  const pv = plan?.studio?.preview;
+  let li = 0;
+  plan?.lines.forEach((l, k) => {
+    if (t >= l.s - 0.3) li = k;
+  });
+  const rendering = st?.job === 'Rendering the preview';
+  const [tone, text] =
+    busy === 'line'
+      ? ['busy', `Rendering line ${(line ?? 0) + 1} moving…`]
+      : rendering
+        ? ['busy', 'Rendering the whole preview…']
+        : busy === 'frame'
+          ? ['busy', st && !st.renderer && !st.frames ? 'Starting the renderer: the first frame waits for the app to build, about half a minute' : `Drawing the real frame at ${t.toFixed(2)} s…`]
+          : ['ok', `Rendered · the renderer's frame at ${t.toFixed(2)} s${pv?.exists ? (pv.stale ? '; the whole preview is out of date' : '; the whole preview plays') : ''}`];
+  return (
+    <div role="status" aria-live="polite" className="flex h-8 min-w-0 items-center gap-2 border-y border-line pr-3 pl-3.5 text-xs text-ink3">
+      <span className={cn('size-[7px] flex-none rounded-full', tone === 'busy' ? 'dot-busy bg-accent' : 'bg-ok')} aria-hidden />
+      <span className="min-w-0 flex-1 truncate" data-testid="live-status">
+        {text}
+      </span>
+      <Button size="sm" className="h-6" disabled={busy === 'line'} onClick={() => void renderLine(li)}>
+        Render line
+      </Button>
+      <Button size="sm" variant="primary" className="h-6" disabled={rendering} onClick={() => void renderAll()}>
+        Render all
+      </Button>
+    </div>
+  );
+}
+
+function LiveStatusLine() {
   const { data: state, isError } = useStudioState();
   const live = useLive();
   const playing = useClock((s) => s.playing);
