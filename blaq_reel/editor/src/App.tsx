@@ -11,6 +11,7 @@ import { RenderDialog } from '@/components/dialogs/RenderDialog';
 import { RendersDialog } from '@/components/dialogs/RendersDialog';
 import { AlignDialog, NewReelDialog, RenameDialog, ScriptDialog, TranslateDialog } from '@/components/dialogs/ReelDialogs';
 import { still } from '@/components/Preview';
+import { usePreviewView } from '@/store/view';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { clock, useClock } from '@/store/clock';
 import { useAutosave } from '@/store/autosave';
@@ -154,6 +155,7 @@ function useKeys() {
       } else if (e.key === 'Escape') ed.select(null);
       else if (e.key === 'l' || e.key === 'L') clock.setLoop(!useClock.getState().loop);
       else if (e.key === 's' || e.key === 'S') void still();
+      else if (e.key === 'p' || e.key === 'P') usePreviewView.getState().setParts(!usePreviewView.getState().parts);
       else if (e.key === '[') clock.prevScene();
       else if (e.key === ']') clock.nextScene();
       else if (e.key === 'Delete' || e.key === 'Backspace') {

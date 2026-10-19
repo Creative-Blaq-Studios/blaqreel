@@ -1,4 +1,4 @@
-import type { Beats, Catalogue, CleanPlan, Format, Job, Looks, Output, Peaks, Plan, Spec, SpecEntry, StudioState, Variants, Video } from './types';
+import type { Beats, Brand, Catalogue, CleanPlan, Format, Job, Looks, Output, Peaks, Plan, Spec, SpecEntry, StudioState, Variants, Video } from './types';
 
 /** A request the studio refused, with what it said. */
 export class StudioError extends Error {
@@ -41,7 +41,7 @@ export const api = {
   renameSpec: (name: string, from: string, spec: Spec) =>
     call<{ ok: boolean }>(`/api/spec?name=${q(name)}&from=${q(from)}`, { method: 'PUT', body: JSON.stringify(spec) }),
   plan: (reel: string, format: Format) => call<Plan>(`/api/n/plan?reel=${q(reel)}&format=${format}`),
-  brand: () => call<Record<string, string>>('/api/brand'),
+  brand: () => call<Brand>('/api/brand'),
   catalogue: () => call<Catalogue | null>('/api/catalogue'),
   looks: () => call<Looks>('/api/n/looks'),
   peaks: (reel: string, n: number) => call<Peaks>(`/api/n/peaks?reel=${q(reel)}&n=${n}`),

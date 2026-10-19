@@ -190,3 +190,15 @@ export type Output = { file: string; url: string; bytes: number; modified: strin
 export type Video = { file: string; path: string; reel: string; format: string; bytes: number; duration: number; modified: string };
 /** What cleaning up would remove, from `GET /api/clean`. */
 export type CleanPlan = { items: { path: string; bytes: number; why: string }[]; total: number };
+
+/** `GET /api/brand`: the app's colours, and the palette worked out from them. */
+export type Brand = {
+  ink?: string;
+  accent?: string;
+  paper?: string;
+  palette?: {
+    source?: Record<string, string>;
+    light?: Record<string, Record<string, string>>;
+    dark?: Record<string, Record<string, string>>;
+  };
+};

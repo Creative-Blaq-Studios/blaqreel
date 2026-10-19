@@ -10,6 +10,7 @@ import { LookMini } from '../looks/LookCard';
 import { Button } from '../ui/button';
 import { Choice, Field, Note, Options, SwitchRow, TextInput } from '../ui/fields';
 import { Body, Head, useLookOptions } from './common';
+import { BackgroundField } from './Background';
 
 /** A band of the Look track: the look, where it is set, and what the whole reel borrows. */
 export function LookInspector({ i }: { i: number }) {
@@ -74,6 +75,7 @@ export function LookInspector({ i }: { i: number }) {
             </Button>
           )}
         </Field>
+        <BackgroundField />
       </Body>
     </>
   );

@@ -16,7 +16,9 @@ export type Selection =
   | { type: 'action'; key: ActionKey }
   | { type: 'look'; i: number }
   | { type: 'music' }
-  | { type: 'sfx'; i: number };
+  | { type: 'sfx'; i: number }
+  | { type: 'mark'; id: string }
+  | { type: 'media'; i: number };
 
 export type EditorState = {
   /** The reel open, by name; null before one is chosen. */

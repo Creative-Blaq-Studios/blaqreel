@@ -10,6 +10,8 @@ import { cn } from '@/lib/cn';
 import { clock, timecode, useClock } from '@/store/clock';
 import { redo, undo, useEditor } from '@/store/editor';
 import { LiveFrame } from './LiveFrame';
+import { MarksLayer, PartsLayer } from './Overlays';
+import { usePreviewView } from '@/store/view';
 import { Segmented } from './ui/segmented';
 import { Toggle } from './ui/toggle';
 import { Tooltip } from './ui/tooltip';
@@ -18,7 +20,10 @@ import { Tooltip } from './ui/tooltip';
 export function Preview() {
   const format = useEditor((s) => s.format);
   const setFormat = useEditor((s) => s.setFormat);
-  const [safe, setSafe] = useState(false);
+  const safe = usePreviewView((s) => s.safe);
+  const setSafe = usePreviewView((s) => s.setSafe);
+  const parts = usePreviewView((s) => s.parts);
+  const setParts = usePreviewView((s) => s.setParts);
   const sound = useClock((s) => s.sound);
 
   return (
@@ -31,6 +36,7 @@ export function Preview() {
           items={FORMATS.map((f) => ({ value: f, label: FORMAT_NAME[f] }))}
         />
         <span className="flex-1" />
+        <Toggle checked={parts} onChange={setParts} label="Parts" title="Every part of the screen, named: click one to give it a move (P)" />
         <Toggle checked={safe} onChange={setSafe} label="Safe zone" />
         <Toggle checked={sound} onChange={clock.setSound} label="Sound" />
       </div>
@@ -66,6 +72,8 @@ function Stage({ format, safe }: { format: Format; safe: boolean }) {
         data-testid="stage"
       >
         <LiveFrame />
+        <MarksLayer />
+        <PartsLayer />
         <StageVeil />
         {safe && (
           <div className="pointer-events-none absolute z-[6] rounded-[4px] border border-dashed border-accent/80" style={{ inset: safeInset }}>

@@ -3,6 +3,7 @@ import { useStudioState } from '@/api/queries';
 import { live, useLive } from '@/live/bridge';
 import { clock, useClock } from '@/store/clock';
 import { useEditor } from '@/store/editor';
+import { usePreviewView } from '@/store/view';
 
 /**
  * The live preview in its frame, filling the stage: the real reel, with the
@@ -32,7 +33,7 @@ export function LiveFrame() {
       const kind = live.receive(e);
       if (kind === 'loaded') {
         const c = useClock.getState();
-        live.time(c.t, c.playing, false);
+        live.time(c.t, c.playing, usePreviewView.getState().parts);
       }
     };
     addEventListener('message', on);
@@ -79,10 +80,19 @@ export function LiveFrame() {
   useEffect(() => {
     if (!loaded) return;
     const c = useClock.getState();
-    live.time(c.t, c.playing, false);
-    return useClock.subscribe((s, was) => {
-      if (s.t !== was.t || s.playing !== was.playing) live.time(s.t, s.playing, false);
+    const parts = () => usePreviewView.getState().parts;
+    live.time(c.t, c.playing, parts());
+    const offClock = useClock.subscribe((s, was) => {
+      if (s.t !== was.t || s.playing !== was.playing) live.time(s.t, s.playing, parts());
     });
+    // Parts turned on: ask for the screen's at once.
+    const offView = usePreviewView.subscribe((v, was) => {
+      if (v.parts && !was.parts) live.askParts();
+    });
+    return () => {
+      offClock();
+      offView();
+    };
   }, [loaded]);
 
   return (

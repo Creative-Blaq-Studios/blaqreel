@@ -4,10 +4,9 @@ import { screenOf, screenOptions } from '@/spec/parts';
 import { clock } from '@/store/clock';
 import { change, useEditor } from '@/store/editor';
 import { usePlanNow } from '@/store/session';
-import { Choice, Field, Marked, Note, TextInput } from '../ui/fields';
+import { Choice, Field, Marked, Note } from '../ui/fields';
 import { Body, Head, tc, useLookOptions } from './common';
-
-type End = { line?: string; logo?: string; url?: string; look?: string };
+import { EndInspector } from './Marks';
 
 /** A scene: the screen it shows, its lines, and its look, camera and way in. */
 export function SceneInspector({ i }: { i: number }) {
@@ -24,39 +23,7 @@ export function SceneInspector({ i }: { i: number }) {
   const first = ks[0];
   const last = ks[ks.length - 1];
 
-  if (sc.screen === 'end') {
-    const end = (spec.end ?? {}) as End;
-    const logos = Object.keys(cat?.logos ?? {});
-    const setEnd = (key: keyof End, v: string) =>
-      change((d) => {
-        const e = { ...((d.end ?? {}) as End) };
-        if (v.trim()) e[key] = v.trim();
-        else delete e[key];
-        d.end = e;
-      });
-    return (
-      <>
-        <Head colour="var(--color-track-scene)" title="End card" sub={`${tc(sc.s)}–${tc(sc.e)}`} />
-        <Body>
-          <Field label="Closing line">
-            <TextInput label="Closing line" value={end.line ?? ''} placeholder="Spend, say it, done." onCommit={(x) => setEnd('line', x)} />
-          </Field>
-          <Field label="Logo">
-            <Choice label="Logo" value={end.logo ?? ''} options={[['', 'None'], ...logos.map((x): [string, string] => [x, x])]} onChange={(x) => setEnd('logo', x)} />
-          </Field>
-          <Field label="Address">
-            <TextInput label="Address" value={end.url ?? ''} placeholder="your site" onCommit={(x) => setEnd('url', x)} />
-          </Field>
-          <Field label="Look">
-            <Choice label="End card look" value={end.look ?? ''} options={looksOr('Keep the look before')} onChange={(x) => setEnd('look', x)} />
-            <Note>
-              A <b>go: "end"</b> action on the last line brings it in.
-            </Note>
-          </Field>
-        </Body>
-      </>
-    );
-  }
+  if (sc.screen === 'end') return <EndInspector />;
 
   // The look the line after the scene showed, so it keeps it.
   const next = plan.lines[last + 1];

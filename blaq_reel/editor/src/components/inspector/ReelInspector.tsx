@@ -7,6 +7,9 @@ import { Choice, Field, Note, Options, TextInput } from '../ui/fields';
 import { SliderRow } from '../ui/slider-row';
 import { Body, Head, useLookOptions } from './common';
 import { TakeField } from './Voicing';
+import { BackgroundField, GroundFields } from './Background';
+import { groundGet } from '@/spec/ground';
+import { Button } from '../ui/button';
 
 type Voice = { provider?: string; voice?: string; audio?: string; pace?: number; speed?: number; tone?: string };
 
@@ -15,6 +18,7 @@ export function ReelInspector() {
   const reel = useEditor((s) => s.reel);
   const s = useEditor((st) => st.spec)!;
   const setFormat = useEditor((st) => st.setFormat);
+  const select = useEditor((st) => st.select);
   const plan = usePlanNow();
   const { looksOr } = useLookOptions();
   const v = (s.voice ?? {}) as Voice;
@@ -30,6 +34,20 @@ export function ReelInspector() {
     <>
       <Head colour="var(--color-accent)" title="Reel" sub={reel} />
       <Body>
+        <Field label="Pieces">
+          <div className="grid grid-cols-3 gap-1.5">
+            <Button size="sm" onClick={() => select({ type: 'mark', id: 'open.lines' })}>
+              Intro
+            </Button>
+            <Button size="sm" onClick={() => select({ type: 'mark', id: 'words' })}>
+              Spoken words
+            </Button>
+            <Button size="sm" onClick={() => select({ type: 'mark', id: 'end.line' })}>
+              End card
+            </Button>
+          </div>
+          <Note>Or click one on the paused preview to pick it, and drag it to move it.</Note>
+        </Field>
         <Field label="Arc">
           <Choice label="Arc" value={String(s.arc ?? 'walkthrough')} options={ARCS} onChange={(x) => change((d) => setReel(d, 'arc', x))} />
         </Field>
@@ -139,6 +157,8 @@ export function ReelInspector() {
         <Field label="Sound">
           <Options label="Sound" value={String(s.sound ?? 'all')} options={SOUNDS} onChange={(x) => change((d) => setReel(d, 'sound', x === 'all' ? null : x))} />
         </Field>
+        <BackgroundField />
+        {!groundGet(s) && <GroundFields />}
       </Body>
     </>
   );
