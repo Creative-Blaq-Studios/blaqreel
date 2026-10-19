@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { toast } from 'sonner';
 import { api } from '@/api/client';
 import { useEditor } from './editor';
+import { recheck } from './problems';
 
 /**
  * Saves the spec a moment after the last edit (not during a drag), then
@@ -21,6 +22,7 @@ export function useAutosave() {
         await api.saveSpec(reel, spec);
         useEditor.getState().markSaved(spec);
         void queries.invalidateQueries({ queryKey: ['specs'] });
+        void recheck(reel);
       } catch (e) {
         toast.error(`Could not save: ${(e as Error).message}`);
       }

@@ -2,9 +2,11 @@ import { TABS, type Tab } from './Rail';
 import { ScriptPanel } from './ScriptPanel';
 import { AudioTab, LooksTab, MotionTab, TextTab, VoicesTab } from './library/tabs';
 import { MediaTab } from './media/MediaTab';
+import { ScreensTab } from './library/ScreensTab';
+import { AiTab } from './library/AiTab';
 
 /** The library panel: the section the rail chose. */
-export function Library({ tab }: { tab: Tab }) {
+export function Library({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
   const name = TABS.find((t) => t.k === tab)?.n ?? '';
   return (
     <aside aria-label="Library" className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-panel">
@@ -26,9 +28,11 @@ export function Library({ tab }: { tab: Tab }) {
           <AudioTab />
         ) : tab === 'media' ? (
           <MediaTab />
-        ) : (
-          <p className="text-xs text-ink3">Not built in the new editor yet.</p>
-        )}
+        ) : tab === 'screens' ? (
+          <ScreensTab />
+        ) : tab === 'ai' ? (
+          <AiTab onTab={onTab} />
+        ) : null}
       </div>
     </aside>
   );

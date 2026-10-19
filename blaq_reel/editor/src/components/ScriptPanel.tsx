@@ -10,6 +10,7 @@ import { useEditor } from '@/store/editor';
 import { usePlanNow } from '@/store/session';
 import { tc } from './inspector/common';
 import { Marked } from './ui/fields';
+import { useProblems } from '@/store/problems';
 
 /**
  * The script: every line in order. Click one to edit it (and go to it),
@@ -40,8 +41,20 @@ export function ScriptPanel() {
     select({ type: 'line', i: to });
   };
 
+  const problems = useProblems((s) => s.problems);
+  const whole = problems.filter((p) => p.line == null);
   return (
     <div className="grid gap-2" data-testid="script">
+      {problems.length > 0 && (
+        <div className="grid gap-1 rounded-[10px] border border-warn/30 bg-warn/8 px-[11px] py-2.5 text-xs leading-snug text-ink2">
+          <span>
+            <b className="text-ink">{problems.length} to put right</b> from the drafter. Each sits on its line and clears when you fix it.
+          </span>
+          {whole.map((p, k) => (
+            <span key={k}>{p.message}</span>
+          ))}
+        </div>
+      )}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={end}>
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>
           {lines.map((l, i) => (
@@ -51,6 +64,7 @@ export function ScriptPanel() {
               i={i}
               line={l}
               planned={plan?.lines[i]}
+              notes={problems.filter((p) => p.line === i).map((p) => p.message)}
               current={i === cur}
               selected={i === on}
               onSelect={() => {
@@ -81,6 +95,7 @@ function LineCard({
   i,
   line,
   planned,
+  notes,
   current,
   selected,
   onSelect,
@@ -89,6 +104,7 @@ function LineCard({
   i: number;
   line: SpecLine;
   planned?: PlanLine;
+  notes: string[];
   current: boolean;
   selected: boolean;
   onSelect: () => void;
@@ -100,6 +116,7 @@ function LineCard({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
         'group relative flex rounded-[10px] border border-transparent bg-panel2 hover:border-line2',
+        notes.length > 0 && 'border-warn/40',
         current && 'border-track-words',
         selected && 'border-accent',
         isDragging && 'z-10 shadow-[0_12px_30px_rgba(0,0,0,.5)]',
@@ -122,6 +139,11 @@ function LineCard({
           <span>{planned ? tc(planned.s) : ''}</span>
         </span>
         <Marked say={String(line.say ?? '')} />
+        {notes.map((n, k) => (
+          <span key={k} className="mt-1.5 block border-t border-dashed border-line2 pt-1.5 text-[11.5px] leading-snug text-warn">
+            {n}
+          </span>
+        ))}
       </button>
     </div>
   );

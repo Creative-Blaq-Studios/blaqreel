@@ -1,4 +1,4 @@
-import type { Beats, Bin, BinItem, ClipJob, DeviceClip, HeroScene, Brand, Catalogue, CleanPlan, Format, Job, Looks, Output, Peaks, Plan, Spec, SpecEntry, StudioState, Variants, Video } from './types';
+import type { Inventory, Problem, Beats, Bin, BinItem, ClipJob, DeviceClip, HeroScene, Brand, Catalogue, CleanPlan, Format, Job, Looks, Output, Peaks, Plan, Spec, SpecEntry, StudioState, Variants, Video } from './types';
 
 /** A request the studio refused, with what it said. */
 export class StudioError extends Error {
@@ -55,6 +55,18 @@ export const api = {
   draftHero: (name: string, format: Format) => call<{ ok: boolean }>('/api/hero/render', { method: 'POST', body: JSON.stringify({ name, format, draft: true }) }),
   clips: () => call<{ clips: DeviceClip[]; jobs: Record<string, ClipJob> }>('/api/clips'),
   recordClip: (name: string) => call<{ ok: boolean }>('/api/clips/record', { method: 'POST', body: JSON.stringify({ name }) }),
+  inventory: () => call<Inventory>('/api/inventory'),
+  scanInventory: () => call<Inventory>('/api/inventory/scan', { method: 'POST' }),
+  findInApp: (description: string) => call<Inventory>('/api/inventory/find', { method: 'POST', body: JSON.stringify({ description }) }),
+  stage: (items: unknown[]) => call<{ ok: boolean; summary?: string; error?: string }>('/api/screens/stage', { method: 'POST', body: JSON.stringify({ items }) }),
+  drawScreens: () => call<{ ok: boolean }>('/api/catalogue', { method: 'POST' }),
+  writeIntro: (spec: Spec, asks: string) =>
+    call<{ ok: boolean; error?: string; intro?: { lines?: string[]; logo?: string | null; length?: number; reveal?: string; note?: string } }>('/api/ai/intro', {
+      method: 'POST',
+      body: JSON.stringify({ spec, asks }),
+    }),
+  check: (reel: string, target?: { seconds: number; pace: number } | null) =>
+    call<{ ok: boolean; problems: Problem[]; warnings: Problem[] }>('/api/n/check', { method: 'POST', body: JSON.stringify({ reel, ...(target ?? {}) }) }),
   variants: (reel: string) => call<Variants>(`/api/n/variants?reel=${q(reel)}`),
   /** Starts a job (`voice`, `align`, `translate`, `draft`): its id. */
   startJob: (kind: string, body: Record<string, unknown>) =>

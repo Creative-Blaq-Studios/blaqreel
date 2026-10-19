@@ -6,6 +6,7 @@ import { cn } from '@/lib/cn';
 import { useDialogs } from '@/store/dialogs';
 import { useEditor } from '@/store/editor';
 import { Button } from './ui/button';
+import { ClaudeChip } from './ClaudePanel';
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from './ui/menu';
 
 /** The studio's name, the reel picker, its languages, what the studio is doing, the renders and Render. */
@@ -26,6 +27,7 @@ export function TopBar({ onOpen }: { onOpen: (reel: string) => void }) {
         {reel && <VariantChip onOpen={onOpen} />}
       </div>
       <StatusChip />
+      <ClaudeChip />
       <Button variant="chip" size="md" className="text-[12.5px]" onClick={() => show('renders')} title="Every rendered video of this app">
         <Film className="size-[13px]" />
         Renders

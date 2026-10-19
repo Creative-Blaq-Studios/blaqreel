@@ -14,6 +14,7 @@ import { Choice, Field, Marked, Note, TextArea, TextInput } from '../ui/fields';
 import { SliderRow } from '../ui/slider-row';
 import { Body, Head, tc, useLookOptions } from './common';
 import { JobNote, voice } from './Voicing';
+import { useProblems } from '@/store/problems';
 
 /** A line: what it says, its anchors and their actions, its screen, pause and chapter. */
 export function LineInspector({ i }: { i: number }) {
@@ -26,6 +27,7 @@ export function LineInspector({ i }: { i: number }) {
   const { data: cat } = useCatalogue();
   const { looksOr } = useLookOptions();
   const [typing, setTyping] = useState<string | null>(null);
+  const notes = useProblems((s) => s.problems).filter((p) => p.line === i);
   if (!sl) return null;
   const ln = plan?.lines[i];
   const say = String(sl.say ?? '');
@@ -60,6 +62,15 @@ export function LineInspector({ i }: { i: number }) {
           </div>
           <Note>Words in [brackets] are anchors: actions fire on them, 80 ms before the word.</Note>
         </Field>
+        {notes.length > 0 && (
+          <Field label="The drafter’s notes" hint={notes.length}>
+            {notes.map((p, k) => (
+              <Note key={k} tone="warn">
+                {p.message}
+              </Note>
+            ))}
+          </Field>
+        )}
         <Field label="Anchors" hint={anchors.length}>
           {anchors.length ? (
             anchors.map((a) => {

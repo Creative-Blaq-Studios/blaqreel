@@ -12,6 +12,8 @@ import { RenderDialog } from '@/components/dialogs/RenderDialog';
 import { RendersDialog } from '@/components/dialogs/RendersDialog';
 import { AlignDialog, NewReelDialog, RenameDialog, ScriptDialog, TranslateDialog } from '@/components/dialogs/ReelDialogs';
 import { still } from '@/components/Preview';
+import { DraftDialog, IntroDialog } from '@/components/dialogs/AiDialogs';
+import { ClaudePanel } from '@/components/ClaudePanel';
 import { usePreviewView } from '@/store/view';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { clock, useClock } from '@/store/clock';
@@ -39,7 +41,7 @@ export function App() {
         <TopBar onOpen={open} />
         <div className="grid min-h-0 grid-cols-[58px_300px_minmax(0,1fr)_300px] gap-2.5">
           <Rail tab={tab} onTab={setTab} />
-          <Library tab={tab} />
+          <Library tab={tab} onTab={setTab} />
           <Preview />
           <Inspector />
         </div>
@@ -54,6 +56,9 @@ export function App() {
       <AlignDialog />
       <ScriptDialog />
       <TranslateDialog onOpen={open} />
+      <DraftDialog onOpen={open} />
+      <IntroDialog />
+      <ClaudePanel />
       <Toaster theme="dark" position="top-center" toastOptions={{ style: { background: '#1c1c20', border: '1px solid #35353d', color: '#f3f3f5', fontFamily: 'Outfit, sans-serif' } }} />
     </TooltipProvider>
   );

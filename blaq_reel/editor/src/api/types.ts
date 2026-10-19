@@ -52,7 +52,7 @@ export type StudioState = {
   renderer: boolean;
   frames: boolean;
   live: LiveBuildState | null;
-  agent: { done?: boolean; ok?: boolean } | null;
+  agent: Agent | null;
 };
 
 export type PlanWord = { w: string; s: number; e: number; anchor: string | null };
@@ -212,3 +212,13 @@ export type HeroScene = { name: string; mood?: string; format?: string; status?:
 /** A device clip and its recording, from `GET /api/clips`. */
 export type DeviceClip = { name: string; recorded?: boolean; length?: number; device?: string; state?: string; video?: string; source?: string; command?: string };
 export type ClipJob = { state: string; done?: number; total?: number; error?: string; log?: string };
+
+/** Something in the app worth showing, from `app_reels/inventory.json`. */
+export type InventoryItem = { name: string; kind?: string; description?: string; route?: string; file?: string; staged?: boolean };
+export type Inventory = { taken: string | null; items: InventoryItem[]; added?: InventoryItem[] };
+
+/** What Claude Code is doing for the studio, in `GET /api/state`. */
+export type Agent = { task?: string; steps?: { text: string; kind?: string }[]; files?: string[]; done?: boolean; ok?: boolean; result?: string; error?: string; resume?: string };
+
+/** A note from the drafter's rules on a line (or the whole script when [line] is null). */
+export type Problem = { line: number | null; message: string };

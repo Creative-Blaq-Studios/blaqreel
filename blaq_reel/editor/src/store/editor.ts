@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import type { Format, Spec } from '@/api/types';
 import { FORMATS } from '@/api/types';
 import type { ActionKey } from '@/spec/ops';
+import { useProblems } from './problems';
 
 /**
  * What is selected: a line, a scene, an action (by its line, anchor and
@@ -66,6 +67,7 @@ export const useEditor = create<EditorState>()(
         const format = FORMATS.includes(spec.format as Format) ? (spec.format as Format) : 'wide';
         dragStart = null;
         set({ reel, spec, format, dirty: false, dragging: false, selection: null });
+        useProblems.setState({ problems: [], target: null });
         useEditor.temporal.getState().clear();
       },
       setFormat: (format) => set({ format }),
