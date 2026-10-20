@@ -1327,7 +1327,7 @@ class ReelStageState extends State<ReelStage> {
         if (!root.attached || !root.hasSize || !_shown(el)) continue;
         final m = root.getTransformTo(stage);
         final frame = Offset.zero & size;
-        for (final p in mapScreen((span.index, j))) {
+        for (final p in mapScreen((span.index, j), small: true)) {
           final r = MatrixUtils.transformRect(m, p.rect);
           if (r.width <= 0 || r.height <= 0) continue;
           // Most of it in the frame: a screen waiting off to one side is not.
@@ -1361,8 +1361,10 @@ class ReelStageState extends State<ReelStage> {
 
   /// Every widget in screen [key] that could be lifted, tapped or featured:
   /// cards, panels, rows and fields big enough to read, each named the way
-  /// the app's own code names it, with a [Pick] that finds it again.
-  List<ScreenPart> mapScreen(LayerKey key) {
+  /// the app's own code names it, with a [Pick] that finds it again. With
+  /// [small], the studio's stage: chips, small buttons, icons and lines of
+  /// text too, inside the bigger parts, so any of them can be moved.
+  List<ScreenPart> mapScreen(LayerKey key, {bool small = false}) {
     final root = _keys[key]?.currentContext;
     final rootBox = root?.findRenderObject();
     if (root is! Element || rootBox is! RenderBox || !rootBox.hasSize) {
@@ -1382,17 +1384,25 @@ class ReelStageState extends State<ReelStage> {
     void visit(Element e) {
       // Only the element that made a box: wrappers share their child's.
       final ro = e is RenderObjectElement ? e.renderObject : null;
-      if (ro is RenderBox && ro.hasSize && _cardish(ro)) {
+      final text = small && ro is RenderParagraph;
+      if (ro is RenderBox && ro.hasSize && (_cardish(ro) || text)) {
         final rect = _rectIn(key, e);
         // Photos count from a smaller size than panels: a receipt's
         // thumbnail is worth featuring.
-        final min = ro is RenderImage ? 0.16 : 0.3;
+        final min = small
+            ? 24 / screen.width
+            : ro is RenderImage
+            ? 0.16
+            : 0.3;
         if (rect != null &&
             rect.width >= screen.width * min &&
-            rect.height >= 30 &&
+            rect.height >= (small ? 12 : 30) &&
             rect.width * rect.height <= screen.width * screen.height * 0.75 &&
             screen.overlaps(rect)) {
-          final owner = _liftable(_owner(e, key, rect) ?? e)!;
+          // A line of text is named by the Text that drew it.
+          final owner = _liftable(
+            _owner(e, key, rect) ?? (text ? _textOf(e) : e),
+          )!;
           if (!byOwner.containsKey(owner)) {
             final part = _describe(owner, key, rect, typeOrder);
             // Only what shows: a card half off the side is outlined where it
@@ -1400,7 +1410,7 @@ class ReelStageState extends State<ReelStage> {
             final shows = (_visibleIn(key, owner) ?? part.rect).intersect(
               screen,
             );
-            if (shows.width > 0 && shows.height >= 24) {
+            if (shows.width > 0 && shows.height >= (small ? 12 : 24)) {
               byOwner[owner] = ScreenPart(
                 name: part.name,
                 text: part.text,
@@ -1621,6 +1631,16 @@ class ReelStageState extends State<ReelStage> {
       rect: _rectIn(key, owner) ?? rect,
       pick: pick,
     );
+  }
+
+  /// The `Text` that built the paragraph [e], or [e] when another widget did.
+  static Element _textOf(Element e) {
+    Element? up;
+    e.visitAncestorElements((a) {
+      up = a;
+      return false;
+    });
+    return up?.widget is Text ? up! : e;
   }
 
   static String? _firstText(Element e) {

@@ -23,6 +23,7 @@ import { useDialogs } from '@/store/dialogs';
 import { useAutosave } from '@/store/autosave';
 import { redo, undo, useEditor } from '@/store/editor';
 import { deleteAction, deleteLine, sameKey } from '@/spec/ops';
+import { clearPartMoves } from '@/spec/stage';
 import { Toaster, toast } from 'sonner';
 
 const REEL_KEY = 'blaqreel-editor-reel';
@@ -179,7 +180,8 @@ function useKeys() {
       } else if (e.key === 'Escape') ed.select(null);
       else if (e.key === 'l' || e.key === 'L') clock.setLoop(!useClock.getState().loop);
       else if (e.key === 's' || e.key === 'S') void still();
-      else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      // Picked parts on the stage take the arrows: they nudge them (StageLayer).
+      else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !(ed.selection?.type === 'stage' && usePreviewView.getState().parts)) {
         e.preventDefault();
         clock.seek(clock.now() + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 1 : 1 / 30));
       } else if (e.key === 'c' || e.key === 'C') {
@@ -200,6 +202,9 @@ function useKeys() {
           ed.edit((d) => deleteAction(d, k));
           ed.select({ type: 'line', i: k.line });
           toast('Action deleted (⌘Z undoes)');
+        } else if (sel?.type === 'stage') {
+          ed.edit((d) => clearPartMoves(d, sel, sel.parts.map((p) => p.ref)));
+          toast(`Moves taken off “${sel.anchor}” (⌘Z undoes)`);
         } else if (sel?.type === 'line' && (ed.spec?.lines?.length ?? 0) > 1) {
           ed.edit((d) => deleteLine(d, sel.i));
           ed.select(null);

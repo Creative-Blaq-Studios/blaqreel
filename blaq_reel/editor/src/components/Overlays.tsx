@@ -1,15 +1,13 @@
 import { DropdownMenu } from 'radix-ui';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { live, useLive, type LiveMark, type LivePart } from '@/live/bridge';
+import { live, useLive, type LiveMark } from '@/live/bridge';
 import { cn } from '@/lib/cn';
-import { KINDS } from '@/spec/kinds';
-import { addMoveOnLine, MARK_NAMES, mediaIndex, moveMark, scaleMark } from '@/spec/marks';
-import { keyOf, sameKey, setActionValue, type ActionKey } from '@/spec/ops';
-import { partKey, partLabel, sceneAt, type PartRef } from '@/spec/parts';
-import { clock, useClock } from '@/store/clock';
+import { MARK_NAMES, mediaIndex, moveMark, scaleMark } from '@/spec/marks';
+import { setActionValue, type ActionKey } from '@/spec/ops';
+import type { PartRef } from '@/spec/parts';
+import { useClock } from '@/store/clock';
 import { change, useEditor } from '@/store/editor';
-import { usePlanNow } from '@/store/session';
 import { usePreviewView } from '@/store/view';
 import { useRenderedMarks } from './Rendered';
 
@@ -124,104 +122,8 @@ export function MarksLayer() {
   );
 }
 
-/**
- * The screen's named parts where the live preview draws them (paused, with
- * Parts on): click one a move uses to edit that move; any other gives a
- * menu of moves to make on it.
- */
-export function PartsLayer() {
-  const on = usePreviewView((s) => s.parts && s.mode === 'live');
-  const loaded = useLive((s) => s.loaded);
-  const parts = useLive((s) => s.parts);
-  const playing = useClock((s) => s.playing);
-  const plan = usePlanNow();
-  const spec = useEditor((s) => s.spec);
-  const sel = useEditor((s) => s.selection);
-  const select = useEditor((s) => s.select);
-  const [menu, setMenu] = useState<{ p: LivePart; x: number; y: number } | null>(null);
-  if (!on || !loaded || playing || !plan || !spec) return null;
-
-  const t = clock.now();
-  const screen = sceneAt(plan, t + 0.01)?.screen ?? '';
-  const onScreen = (k: number) => spec.lines?.[k]?.screen === screen;
-  const lineHere = (() => {
-    if (sel?.type === 'line' && onScreen(sel.i)) return sel.i;
-    let at = -1;
-    plan.lines.forEach((l, k) => {
-      if (t >= l.s - 0.3) at = k;
-    });
-    if (at >= 0 && onScreen(at)) return at;
-    const k = (spec.lines ?? []).findIndex((_, n) => onScreen(n));
-    return k < 0 ? null : k;
-  })();
-  const keyOfPart = (p: LivePart): PartRef => partKey({ name: p.name, text: p.text, rect: [0, 0, 0, 0], pick: p.pick as string | Record<string, unknown> | undefined });
-  const same = (a: PartRef | undefined, b: PartRef) => !!a && (a.type === b.type || a.type === b.name) && (a.text == null || a.text === b.text) && (a.nth ?? 0) === (b.nth ?? 0);
-  const movesOn = (p: LivePart) => {
-    const k = keyOfPart(p);
-    return plan.actions.filter((a) => ['tap', 'focus', 'lift', 'type', 'move'].includes(a.kind) && plan.lines[a.line]?.screen === screen && same(a.part as PartRef | undefined, k));
-  };
-  const sorted = [...parts].sort((a, b) => b.stage[2] * b.stage[3] - a.stage[2] * a.stage[3]);
-  const selAction = sel?.type === 'action' ? plan.actions.find((a) => sameKey(a, sel.key)) : null;
-  const add = (kind: string, value: PartRef) => {
-    if (lineHere == null) return;
-    const here = plan.lines[lineHere]?.anchors.find((x) => t >= x.s - 0.1 && t <= x.e + 0.1)?.label;
-    const res = useEditor.getState().edit((d) => addMoveOnLine(d, lineHere, kind, value, here));
-    if (!res) return;
-    if ('error' in res) return toast(res.error);
-    select({ type: 'action', key: res.key });
-    toast(`${KINDS[kind][0]} on “${res.anchor}”`);
-  };
-
-  return (
-    <div className="absolute inset-0 z-[7]" data-testid="parts">
-      {sorted.map((p, j) => {
-        const used = movesOn(p);
-        const r = p.stage;
-        return (
-          <button
-            key={j}
-            title={partLabel({ name: p.name, text: p.text, rect: [0, 0, 0, 0] })}
-            aria-label={partLabel({ name: p.name, text: p.text, rect: [0, 0, 0, 0] })}
-            onClick={(e) => {
-              const waiting = usePreviewView.getState().pickKind;
-              if (waiting && lineHere != null) {
-                usePreviewView.setState({ pickKind: null });
-                const k = keyOfPart(p);
-                return add(waiting, waiting === 'move' ? { ...k, z: 80, for: 0.8 } : k);
-              }
-              if (used.length) {
-                select({ type: 'action', key: keyOf(used[0]) });
-                return toast(`${used.length > 1 ? `${used.length} moves use it: ` : ''}editing the ${used[0].kind} on line ${used[0].line + 1}`);
-              }
-              setMenu({ p, x: e.clientX, y: e.clientY });
-            }}
-            className={cn(
-              'group absolute rounded-[3px] border border-[rgba(95,176,255,.9)] bg-[rgba(95,176,255,.06)] p-0 hover:z-[3] hover:bg-[rgba(95,176,255,.22)]',
-              used.length && 'z-[2] border-[1.5px] border-accent bg-accent/12',
-            )}
-            style={{ left: `${r[0] * 100}%`, top: `${r[1] * 100}%`, width: `${r[2] * 100}%`, height: `${r[3] * 100}%` }}
-          >
-            <b className="pointer-events-none absolute bottom-full left-0 hidden rounded-t-[3px] bg-[rgba(28,72,130,.95)] px-1 font-mono text-[9px] whitespace-nowrap text-white group-hover:block">
-              {used.length ? used.map((a) => `${a.kind} · line ${a.line + 1}`).join(' · ') : partLabel({ name: p.name, text: p.text, rect: [0, 0, 0, 0] })}
-            </b>
-          </button>
-        );
-      })}
-      <DropdownMenu.Root open={!!menu} onOpenChange={(o) => !o && setMenu(null)}>
-        <DropdownMenu.Trigger asChild>
-          <span className="fixed size-px" style={{ left: menu?.x ?? 0, top: menu?.y ?? 0 }} />
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content sideOffset={4} className="z-50 w-[260px] rounded-[12px] border border-line2 bg-[#1c1c20] p-1.5 shadow-[0_16px_40px_rgba(0,0,0,.5)]">
-            {menu && <PartMenu part={keyOfPart(menu.p)} line={lineHere} selAction={selAction ? keyOf(selAction) : null} selPress={!!selAction?.press} onAdd={add} />}
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
-    </div>
-  );
-}
-
-function PartMenu({ part, line, selAction, selPress, onAdd }: { part: PartRef; line: number | null; selAction: ActionKey | null; selPress: boolean; onAdd: (kind: string, v: PartRef) => void }) {
+/** What a part on the preview offers on a right-click: moves to make on it, or to use it for the selected one. */
+export function PartMenu({ part, line, selAction, selPress, onAdd }: { part: PartRef; line: number | null; selAction: ActionKey | null; selPress: boolean; onAdd: (kind: string, v: PartRef) => void }) {
   const item = 'flex cursor-pointer justify-between gap-2 rounded-[7px] px-2.5 py-1.5 text-[12.5px] outline-none data-[highlighted]:bg-panel3';
   const hint = line == null ? '' : `line ${line + 1}`;
   return (

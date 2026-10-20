@@ -729,9 +729,15 @@ kind is one undo step.
   **Render all** to watch it moving. Paused, the intro's words and logo,
   the end card's line, address and logo, the spoken words and every
   picture are outlined: click one to edit it, drag it to move it in this
-  format, drag its corner to size it. **Parts** (P) outlines the screen's
-  named widgets: one a move uses opens that move, any other offers to
-  lift, move, focus, tap or press it. Drag a logo or picture from Media
+  format, drag its corner to size it. **Parts** (P) turns the screen into a
+  stage of its widgets, cards down to chips, buttons and lines of text:
+  click one to pick it, Shift-click to pick more, drag to place where it
+  moves to, drag the corner to size it, nudge with the arrow keys. Each
+  picked part is a `move` on one word of the line, with its own timing;
+  the inspector arranges them (Lift, Spread, Fan, Pop, Zoom, Stack, with a
+  stagger), orders them front to back and sets each one's place, height,
+  size, angles, delay and length. Right-click a part to lift, focus, tap
+  or press it instead. Drag a logo or picture from Media
   onto the frame, or drop pictures from your computer: each lands where
   you let go, at the playhead, for three seconds.
 - **Right**, the inspector for what is selected: the reel (arc, timing,

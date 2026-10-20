@@ -7,6 +7,7 @@ import { EndInspector, IntroInspector, markInspectorFor, SpokenWordsInspector } 
 import { MediaInspector } from './MediaInspector';
 import { ReelInspector } from './ReelInspector';
 import { SceneInspector } from './SceneInspector';
+import { StageInspector } from './StageInspector';
 
 /** The inspector: what is selected, or the reel. */
 export function Inspector() {
@@ -24,7 +25,9 @@ export function Inspector() {
       ) : sel?.type === 'line' ? (
         <LineInspector key={`l${sel.i}`} i={sel.i} />
       ) : sel?.type === 'action' ? (
-        <ActionInspector key={`a${sel.key.line}${sel.key.anchor}${sel.key.kind}`} k={sel.key} />
+        <ActionInspector key={`a${sel.key.line}${sel.key.anchor}${sel.key.kind}${sel.key.n ?? ''}`} k={sel.key} />
+      ) : sel?.type === 'stage' ? (
+        <StageInspector key={`p${sel.line}${sel.anchor}`} sel={sel} />
       ) : sel?.type === 'scene' ? (
         <SceneInspector key={`s${sel.i}`} i={sel.i} />
       ) : sel?.type === 'look' ? (

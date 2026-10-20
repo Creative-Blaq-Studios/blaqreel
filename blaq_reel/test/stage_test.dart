@@ -366,6 +366,21 @@ void main() {
     expect(total.pick, contains('Total'));
   });
 
+  testWidgets('Given a screen mapped small, then its lines of text are '
+      'listed too, named by their Text, with a pick that finds them', (
+    tester,
+  ) async {
+    final r = ReelRenderer(tester, reel(TextEditingController()), host: host);
+    await r.mount();
+    await r.seek(100.ms);
+    final stage = tester.state<ReelStageState>(find.byType(ReelStage));
+    bool line(ScreenPart p) => p.name == 'Text' && p.text == 'Total';
+    expect(stage.mapScreen((0, 0)).where(line), isEmpty);
+    final total = stage.mapScreen((0, 0), small: true).singleWhere(line);
+    expect(total.pick, "Pick.type<Text>().containing(Pick.text('Total'))");
+    expect(total.rect.height, lessThan(30));
+  });
+
   testWidgets('Given a component pressed in a Glass Layers beat, when the '
       'clock passes the press, then the real widget was tapped and it took '
       'its pending work with it when closed', (tester) async {

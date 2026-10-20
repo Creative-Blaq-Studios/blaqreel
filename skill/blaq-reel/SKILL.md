@@ -155,8 +155,8 @@ a few lines:
   inspector for each line's words, on the timeline (drag a line's hatched
   end for its pacing or a scene's edge to hold it, drag a move to another
   word, right-click for looks, cameras, transitions, text styles and
-  moves), **Parts** (P) to see every part of the screen and give one a
-  move, the preview in **Rendered** (the renderer's frame at the
+  moves), **Parts** (P) to pick parts of the screen (Shift for several) and
+  drag, size, order and arrange them, each a `move` on one word, the preview in **Rendered** (the renderer's frame at the
   playhead; **Render line** plays the line moving), the intro and end
   card, the music; the
   **Screens** panel for anything else in the app (tick it, **Stage with

@@ -10,7 +10,8 @@ import { cn } from '@/lib/cn';
 import { clock, timecode, useClock } from '@/store/clock';
 import { redo, undo, useEditor } from '@/store/editor';
 import { LiveFrame } from './LiveFrame';
-import { MarksLayer, PartsLayer } from './Overlays';
+import { MarksLayer } from './Overlays';
+import { PartsLayer } from './StageLayer';
 import { useDroppable } from '@dnd-kit/core';
 import { dropFiles } from './media/add';
 import { renderAll, renderLine, RenderedFrame, useRendered } from './Rendered';
@@ -58,7 +59,7 @@ export function Preview() {
           ]}
         />
         <span className="flex-1" />
-        <Toggle checked={parts} onChange={setParts} label="Parts" title="Every part of the screen, named: click one to give it a move (P)" />
+        <Toggle checked={parts} onChange={setParts} label="Parts" title="The screen as a stage of parts: click to pick, Shift-click for more, drag to place, right-click for other moves (P)" />
         <Toggle checked={safe} onChange={setSafe} label="Safe zone" />
         <Toggle checked={sound} onChange={clock.setSound} label="Sound" />
       </div>

@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import type { Format, Spec } from '@/api/types';
 import { FORMATS } from '@/api/types';
 import type { ActionKey } from '@/spec/ops';
+import type { PartRef } from '@/spec/parts';
 import { useProblems } from './problems';
 
 /**
@@ -19,7 +20,11 @@ export type Selection =
   | { type: 'music' }
   | { type: 'sfx'; i: number }
   | { type: 'mark'; id: string }
-  | { type: 'media'; i: number };
+  | { type: 'media'; i: number }
+  /** Parts of the screen picked on the preview, moved by the word [anchor] of line [line]; each with its place on the screen (points). */
+  | { type: 'stage'; line: number; anchor: string; parts: StagePart[] };
+
+export type StagePart = { ref: PartRef; rect: [number, number, number, number] };
 
 export type EditorState = {
   /** The reel open, by name; null before one is chosen. */

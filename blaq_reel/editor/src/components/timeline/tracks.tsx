@@ -6,7 +6,8 @@ import { cn } from '@/lib/cn';
 import { isMotion, KINDS } from '@/spec/kinds';
 import { keyOf, moveAction, sameKey, sceneEnder, setLine, setMotion, setSceneEnd, type ActionKey } from '@/spec/ops';
 import { clock } from '@/store/clock';
-import { change, useEditor } from '@/store/editor';
+import { change, useEditor, type Selection } from '@/store/editor';
+import { onPart } from '@/spec/stage';
 import { useTL } from './context';
 import { startDrag } from './drag';
 import { nearestAnchor, packRows, spanOf, TRIM, type MotionRow } from './model';
@@ -422,7 +423,7 @@ export function MotionSummaryLane({ rows }: { rows: MotionRow[] }) {
         r.actions.map((i) => {
           const a = plan.actions[i];
           const sp = spanOf(a);
-          const on = sel?.type === 'action' && sameKey(sel.key, a);
+          const on = (sel?.type === 'action' && sameKey(sel.key, a)) || inStage(sel, a);
           return (
             <button
               key={i}
@@ -453,7 +454,7 @@ export function MotionRowLane({ row }: { row: MotionRow }) {
   const { guide, begin } = useMoveToAnchor();
   const [drag, setDrag] = useState<{ i: number; key: string; v: number } | null>(null);
   const sel = useEditor((s) => s.selection);
-  const isSel = (k: ActionKey) => sel?.type === 'action' && sameKey(sel.key, k);
+  const isSel = (k: ActionKey, a?: PlanAction) => (sel?.type === 'action' && sameKey(sel.key, k)) || (!!a && inStage(sel, a));
 
   return (
     <>
@@ -509,7 +510,7 @@ export function MotionRowLane({ row }: { row: MotionRow }) {
               data-hit
               data-testid={`tl-motion-${a.kind}-${a.line}`}
               onPointerDown={(e) => begin(e, a, i, () => select({ type: 'action', key: k }))}
-              className={cn('absolute inset-y-[4px] cursor-grab overflow-hidden rounded-[6px] border border-track-motion/50 bg-track-motion/8', isSel(k) && 'border-accent')}
+              className={cn('absolute inset-y-[4px] cursor-grab overflow-hidden rounded-[6px] border border-track-motion/50 bg-track-motion/8', isSel(k, a) && 'border-accent')}
               style={{ left: start * px, width: w }}
               title={`${row.name} on “${a.anchor}”: drag to move it to another word`}
             >
@@ -535,6 +536,11 @@ export function MotionRowLane({ row }: { row: MotionRow }) {
   );
 }
 
+
+/** Whether [a] is the move of a part picked on the preview's stage, on its word. */
+function inStage(sel: Selection | null, a: PlanAction) {
+  return sel?.type === 'stage' && a.kind === 'move' && a.line === sel.line && a.anchor === sel.anchor && sel.parts.some((p) => onPart(a.part, p.ref));
+}
 
 /* ---------- Sound ---------- */
 

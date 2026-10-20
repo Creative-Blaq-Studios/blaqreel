@@ -21,6 +21,16 @@
   many it has, each is a pill of its own in the line's inspector and a row
   of its own in the timeline, and adding one from the preview no longer
   says every anchor is taken.
+- **The preview is a stage of parts.** With **Parts** on, click a part to
+  pick it and Shift-click for more; drag picked parts to where they move
+  to, drag a corner to size them, nudge with the arrow keys, each one undo
+  step. Every picked part is a `move` on one word, drawn dashed where it
+  lands. The inspector arranges them (Lift, Spread, Fan, Pop, Zoom, Stack)
+  with a stagger, sets how long they take, hold and ease together, orders
+  them front to back, and opens each part's place, height, size, angles,
+  delay and length; their rows light up on the timeline, where their
+  timing points drag. The stage offers smaller parts too (chips, small
+  buttons, icons, lines of text), not only cards (`mapScreen(small:)`).
 - **A new studio editor, in React.** The studio serves a React + Vite app
   (`blaq_reel/editor/`, built into `lib/editor/`) at `/`, with everything
   the hand-written editor did: the live and rendered preview with marks to

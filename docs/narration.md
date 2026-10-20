@@ -155,7 +155,10 @@ app's layout, so a focus ring is the part's own shape; a box measured by
 hand overlaps its neighbours or misses when the layout moves. The check
 flags a box on a listed part (`part`); in the studio any point or box on
 a part offers **Use** it in the inspector (for `type`, typing into the real
-field), and **Parts** on the preview picks a part to aim a move at.
+field), and **Parts** on the preview turns the screen into a stage:
+pick parts (Shift for several), drag them to where they move to, size them
+by a corner and arrange them with a preset and a stagger, each written as
+one `move` of a list on the word.
 
 A kit screen can be **the whole app**, its own router and shell on demo
 data, so a pressed tap navigates as the app does and the next screen arrives
