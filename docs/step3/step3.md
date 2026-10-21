@@ -466,3 +466,10 @@ BLAQ_REEL_ROOT=$PWD BLAQ_REEL_SCRIPT_TOUR=<folder> BLAQ_REEL_FLOAT=1 \
 ```
 
 To render a scene, add `BLAQ_REEL_RENDER=<folder> BLAQ_REEL_SHOT=<path to .reel or .json>` instead.
+
+## Commits
+
+- BlaqReel `flutter-bridge`: `bc8bf88`, "Write scenes as plain-words scripts, edit them beside the canvas, and fix the viewport, tint and timeline".
+- Khumio `flutter-bridge`: `86c1560`, "Make the Say it scene a script, say_it.reel, and open it in the editor".
+
+Nothing is pushed.
