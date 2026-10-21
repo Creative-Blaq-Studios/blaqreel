@@ -13,6 +13,7 @@ import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
 import 'flat_transform.dart';
+import 'paint_hidden.dart';
 import 'geometry.dart';
 import 'phone_model.dart';
 import 'stage_camera.dart';
@@ -168,7 +169,17 @@ class Stage3D extends StatefulWidget {
     this.pixelRatio,
     this.clock,
     this.onTick,
+    this.hideScene = false,
+    this.hideLive = false,
   });
+
+  /// The 3D scene's pixels left out (it still renders): an export's layer
+  /// without the phone.
+  final bool hideScene;
+
+  /// The live layers' pixels left out (they still lay out, run and
+  /// paint): an export's layer without the app.
+  final bool hideLive;
 
   /// The 3D scene.
   final Stage3DScene stage;
@@ -339,33 +350,44 @@ class _Stage3DState extends State<Stage3D> {
           clipBehavior: Clip.hardEdge,
           children: [
             if (widget.background != null) widget.background!,
-            SceneView(
-              widget.stage.scene,
-              cameraBuilder: (_) => widget.camera.value.sceneCamera,
-              pixelRatio: widget.pixelRatio,
-              clock: widget.clock,
-              onTick: widget.onTick,
+            _hidden(
+              widget.hideScene,
+              SceneView(
+                widget.stage.scene,
+                cameraBuilder: (_) => widget.camera.value.sceneCamera,
+                pixelRatio: widget.pixelRatio,
+                clock: widget.clock,
+                onTick: widget.onTick,
+              ),
             ),
-            ValueListenableBuilder<StageCamera>(
-              valueListenable: widget.camera,
-              builder: (context, camera, _) {
-                for (final b in _baked.values) {
-                  b.node.localTransform = _bakedTransform(b.layer);
-                }
-                return Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    for (final l in widget.layers)
-                      if (!l.make3d) _live(l, camera, size),
-                  ],
-                );
-              },
+            _hidden(
+              widget.hideLive,
+              ValueListenableBuilder<StageCamera>(
+                valueListenable: widget.camera,
+                builder: (context, camera, _) {
+                  for (final b in _baked.values) {
+                    b.node.localTransform = _bakedTransform(b.layer);
+                  }
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      for (final l in widget.layers)
+                        if (!l.make3d) _live(l, camera, size),
+                    ],
+                  );
+                },
+              ),
             ),
           ],
         );
       },
     );
   }
+
+  // Hidden, the child is wrapped (and so mounted afresh); shown, it is
+  // left exactly as it always was.
+  static Widget _hidden(bool hide, Widget child) =>
+      hide ? PaintHidden(child: SizedBox.expand(child: child)) : child;
 
   Widget _live(StageLayer l, StageCamera camera, Size viewport) {
     final placement = l.placement();

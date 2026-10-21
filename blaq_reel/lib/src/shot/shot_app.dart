@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/scheduler.dart';
@@ -20,7 +21,8 @@ import '../stage3d/phone_model.dart';
 import '../stage3d/stage.dart';
 import '../doc/backdrop.dart';
 import '../doc/film.dart';
-import '../doc/film_evaluate.dart';
+import '../export/job.dart';
+import '../export/plan.dart';
 import '../time.dart';
 import 'film_stage.dart';
 import 'shot_stage.dart';
@@ -41,6 +43,14 @@ import 'shot_stage.dart';
 ///   render, written as after `ground` in a script (`#FFD97A #FFF3D1`,
 ///   `none`, `image "media/wash.png"`); `film=<ground>` puts one ground
 ///   under the whole film.
+/// - `BLAQ_REEL_JOB=<job.json>`: render one file of the film's export (an
+///   [ExportJob]: its frame, its frames, its layers, its codec) in place
+///   of the film's own MP4.
+/// - `BLAQ_REEL_PLAN=<plan.json>`: write the jobs the film's export makes
+///   there and quit (for `blaq_reel export`); `BLAQ_REEL_EXPORT_OUT`
+///   names the folder they write to.
+/// - `BLAQ_REEL_FRAMES=<n,n,…>`: only those frames as PNGs (by their place
+///   in what is written).
 class ShotConfig {
   /// The shot's JSON.
   final String script;
@@ -53,6 +63,19 @@ class ShotConfig {
 
   /// Every frame as a PNG as well.
   final bool frames;
+
+  /// Only these frames as PNGs (with [frames]); null is every one.
+  final Set<int>? pngFrames;
+
+  /// The export job to render, in place of the film's own MP4.
+  final ExportJob? job;
+
+  /// Where to write the export's plan (then quit).
+  final String? plan;
+
+  /// The folder the plan's files go to; null is
+  /// `app_reels/out/export/<film>`.
+  final String? exportOut;
 
   /// FFmpeg.
   final String ffmpeg;
@@ -73,6 +96,10 @@ class ShotConfig {
     this.out,
     this.alpha = false,
     this.frames = false,
+    this.pngFrames,
+    this.job,
+    this.plan,
+    this.exportOut,
     this.ffmpeg = 'ffmpeg',
     this.preset = 'medium',
     this.hash = true,
@@ -107,12 +134,32 @@ class ShotConfig {
     const preset = String.fromEnvironment('BLAQ_REEL_PRESET');
     const hash = String.fromEnvironment('BLAQ_REEL_HASH');
     const grounds = String.fromEnvironment('BLAQ_REEL_GROUNDS');
+    const job = String.fromEnvironment('BLAQ_REEL_JOB');
+    const plan = String.fromEnvironment('BLAQ_REEL_PLAN');
+    const exportOut = String.fromEnvironment('BLAQ_REEL_EXPORT_OUT');
     const brew = '/opt/homebrew/bin/ffmpeg';
+    final framesWord = get(frames, 'BLAQ_REEL_FRAMES');
+    final pngs = framesWord == null || framesWord == '1' || framesWord == '0'
+        ? null
+        : {
+            for (final w in framesWord.split(','))
+              if (int.tryParse(w.trim()) != null) int.parse(w.trim()),
+          };
+    final jobPath = get(job, 'BLAQ_REEL_JOB');
     return ShotConfig(
       script: get(shot, 'BLAQ_REEL_SHOT') ?? script,
       out: get(render, 'BLAQ_REEL_RENDER'),
       alpha: get(alpha, 'BLAQ_REEL_ALPHA') == '1',
-      frames: get(frames, 'BLAQ_REEL_FRAMES') == '1',
+      frames: framesWord == '1' || pngs != null,
+      pngFrames: pngs,
+      job: jobPath == null
+          ? null
+          : ExportJob.fromJson(
+              (jsonDecode(File(jobPath).readAsStringSync()) as Map)
+                  .cast<String, Object?>(),
+            ),
+      plan: get(plan, 'BLAQ_REEL_PLAN'),
+      exportOut: get(exportOut, 'BLAQ_REEL_EXPORT_OUT'),
       ffmpeg:
           get(ffmpeg, 'BLAQ_REEL_FFMPEG') ??
           (File(brew).existsSync() ? brew : 'ffmpeg'),
@@ -145,7 +192,28 @@ void blaqReelShot({
     final dir = reelAppFolder(root);
     if (dir != null) Directory.current = dir;
     final config = ShotConfig.read(script);
-    final film = FilmDoc.load(config.script)..swapGrounds(config.grounds);
+    var film = FilmDoc.load(config.script)..swapGrounds(config.grounds);
+    final plan = config.plan;
+    if (plan != null) {
+      final jobs = planExport(
+        film,
+        out: config.exportOut ?? exportFolder(Directory.current.path, film),
+      );
+      File(plan)
+        ..createSync(recursive: true)
+        ..writeAsStringSync(
+          const JsonEncoder.withIndent(
+            '  ',
+          ).convert([for (final j in jobs) j.toJson()]),
+        );
+      exit(0);
+    }
+    final job = config.job;
+    if (job != null && job.fps != film.fps) {
+      film = film.copy()
+        ..fps = job.fps
+        ..tidy();
+    }
     runApp(ShotApp(host: host, kit: kit, film: film, config: config));
   });
 }
@@ -188,7 +256,12 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
   String? _status;
   Ticker? _ticker;
 
-  bool get _rendering => widget.config.out != null;
+  bool get _rendering => widget.config.out != null || _job != null;
+
+  ExportJob? get _job => widget.config.job;
+
+  /// Pixels to a point: the job's frame's, else the film's two.
+  double get _ratio => _job?.fit.ratio ?? shotPixelRatio;
 
   FilmDoc get _film => widget.film;
 
@@ -246,9 +319,10 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
       exit(0);
     } on Object catch (e, st) {
       _say('failed: $e\n$st');
-      final out = widget.config.out;
+      final job = _job;
+      final out = job == null ? widget.config.out : File(job.file).parent.path;
       if (out != null) {
-        File('$out/error.txt')
+        File(job == null ? '$out/error.txt' : '${_stem(job.file)}.error.txt')
           ..createSync(recursive: true)
           ..writeAsStringSync('$e\n$st');
         exit(1);
@@ -267,8 +341,11 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
     }),
   );
 
-  Size get _stageSize =>
-      Size(_film.width / shotPixelRatio, _film.height / shotPixelRatio);
+  Size get _stageSize {
+    final fit = _job?.fit;
+    if (fit != null) return Size(fit.pointsWidth, fit.pointsHeight);
+    return Size(_film.width / shotPixelRatio, _film.height / shotPixelRatio);
+  }
 
   Widget _shot() => SizedBox.fromSize(
     size: _stageSize,
@@ -281,9 +358,14 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
             pool: _pool!,
             time: _time,
             handle: _handle,
-            transparent: widget.config.alpha,
-            pixelRatio: _rendering ? shotPixelRatio : null,
+            transparent: widget.config.alpha || _job?.kind == OutputKind.alpha,
+            pixelRatio: _rendering ? _ratio : null,
             onClock: _rendering,
+            frameSize: _job == null ? null : _stageSize,
+            solo: _job?.scene,
+            layers: _job?.layers,
+            framing: _job?.framing ?? const {},
+            fovScale: _job?.fit.fovScale ?? 1,
           )
         : null,
   );
@@ -330,10 +412,7 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
             left: 0,
             top: 0,
             child: MediaQuery(
-              data: MediaQueryData(
-                size: _stageSize,
-                devicePixelRatio: shotPixelRatio,
-              ),
+              data: MediaQueryData(size: _stageSize, devicePixelRatio: _ratio),
               child: RepaintBoundary(key: _stageKey, child: _shot()),
             ),
           ),
@@ -368,6 +447,14 @@ class _ShotRender {
   FilmDoc get film => app._film;
   ShotConfig get config => app.widget.config;
   FrameClock get clock => FrameClock.instance;
+  ExportJob? get job => config.job;
+
+  /// The film's frames drawn: all of them, or the job's.
+  int get from => job?.from ?? 0;
+  int get to => job?.to ?? film.frames;
+
+  /// Whether frames are read with straight alpha (see-through).
+  bool get straight => config.alpha || (job?.seeThrough ?? false);
 
   final _log = StringBuffer();
 
@@ -433,7 +520,7 @@ class _ShotRender {
     final watch = Stopwatch()..start();
     clock.hold();
     app._mount(true);
-    for (var n = 0; n < film.frames; n++) {
+    for (var n = from; n < to; n++) {
       await _frame(n);
       await FrameClock.realPause(const Duration(milliseconds: 12));
       await clock.redraw();
@@ -452,58 +539,91 @@ class _ShotRender {
   }
 
   Future<void> run() async {
-    final out = config.out!;
-    Directory(out).createSync(recursive: true);
+    final j = job;
     final name = film.name;
+    final String file;
+    if (j != null) {
+      file = j.file;
+    } else {
+      final out = config.out!;
+      file = '$out/$name${config.alpha ? '-alpha.mov' : '.mp4'}';
+    }
+    final stem = _stem(file);
+    Directory(File(file).parent.path).createSync(recursive: true);
+    final width = j?.fit.width ?? film.width;
+    final height = j?.fit.height ?? film.height;
+    final head = j?.head ?? 0;
+    final total = head + to - from;
     _note(
-      'rendering $name: ${film.width}x${film.height} at ${film.fps} fps, '
-      '${film.frames} frames, ${film.scenes.length} '
-      'scene${film.scenes.length == 1 ? '' : 's'}'
-      '${config.alpha ? ', see-through' : ''}',
+      'rendering ${j == null ? name : '${j.id} (${j.label})'}: '
+      '${width}x$height at ${film.fps} fps, $total frames, '
+      '${film.scenes.length} scene${film.scenes.length == 1 ? '' : 's'}'
+      '${straight ? ', see-through' : ''}',
     );
     await _warmUp();
 
     final encoder = await FrameEncoder.start(
-      '$out/$name${config.alpha ? '-alpha.mov' : '.mp4'}',
-      width: film.width,
-      height: film.height,
+      file,
+      width: width,
+      height: height,
       fps: film.fps,
-      format: config.alpha ? ClipFormat.proRes4444 : ClipFormat.h264,
+      format:
+          j?.codec ?? (config.alpha ? ClipFormat.proRes4444 : ClipFormat.h264),
       ffmpeg: config.ffmpeg,
-      preset: config.preset,
+      preset: j?.preset ?? config.preset,
+      crf: j?.crf ?? 18,
     );
     final png = config.frames
-        ? await _PngWriter.start(config, film, out)
+        ? await _PngWriter.start(config, width, height, film.fps, stem)
         : null;
 
     final hashes = <String>[];
     final checks = <Map<String, Object?>>[];
     var redraws = 0;
     var drawUs = 0, captureUs = 0, hashUs = 0, encodeUs = 0;
-    final total = Stopwatch()..start();
+    var written = 0;
+    final watch = Stopwatch()..start();
+    var told = 0;
+    Future<void> write(Uint8List rgba, String hash) async {
+      if (config.hash) hashes.add(hash);
+      await encoder.add(rgba);
+      if (png != null &&
+          (config.pngFrames == null || config.pngFrames!.contains(written))) {
+        await png.add(rgba, written);
+      }
+      written++;
+      if (watch.elapsedMilliseconds - told > 1000 || written == total) {
+        told = watch.elapsedMilliseconds;
+        _note('frame $written of $total');
+      }
+    }
+
+    final clockWatch = Stopwatch()..start();
     clock.hold();
     app._mount(true);
-    for (var n = 0; n < film.frames; n++) {
+    for (var n = from; n < to; n++) {
       final t = film.frameAt(n);
       final one = Stopwatch()..start();
       redraws += await _frame(n);
       final drawn = one.elapsedMicroseconds;
       final frame = await captureFrame(
         app._stageKey,
-        pixelRatio: shotPixelRatio,
-        straight: config.alpha,
+        pixelRatio: app._ratio,
+        straight: straight,
       );
-      if (frame.width != film.width || frame.height != film.height) {
+      if (frame.width != width || frame.height != height) {
         throw StateError(
-          'captured ${frame.width}x${frame.height}, not '
-          '${film.width}x${film.height}',
+          'captured ${frame.width}x${frame.height}, not ${width}x$height',
         );
       }
       final captured = one.elapsedMicroseconds;
-      if (config.hash) hashes.add(sha256.convert(frame.rgba).toString());
+      final hash = config.hash ? sha256.convert(frame.rgba).toString() : '';
       final hashed = one.elapsedMicroseconds;
-      await encoder.add(frame.rgba);
-      await png?.add(frame.rgba);
+      // A clip's head handle: its first frame, held.
+      final times = n == from ? 1 + head : 1;
+      for (var k = 0; k < times; k++) {
+        await write(frame.rgba, hash);
+      }
       final encoded = one.elapsedMicroseconds;
       drawUs += drawn;
       captureUs += captured - drawn;
@@ -535,18 +655,19 @@ class _ShotRender {
     clock.release();
     await encoder.close();
     await png?.close();
-    total.stop();
+    clockWatch.stop();
 
-    final seconds = film.frames / film.fps;
-    final wall = total.elapsedMicroseconds / 1e6;
-    final per = film.frames * 1000.0;
+    final seconds = total / film.fps;
+    final wall = clockWatch.elapsedMicroseconds / 1e6;
+    final per = (to - from) * 1000.0;
     final report = {
       'shot': name,
       'script': config.script,
       'clip': encoder.path,
-      'size': [film.width, film.height],
+      if (j != null) 'job': j.toJson(),
+      'size': [width, height],
       'fps': film.fps,
-      'frames': film.frames,
+      'frames': total,
       'scenes': [
         for (var i = 0; i < film.scenes.length; i++)
           {
@@ -556,15 +677,15 @@ class _ShotRender {
           },
       ],
       'joins': [
-        for (var j = 0; j < film.joins.length; j++)
+        for (var k = 0; k < film.joins.length; k++)
           {
-            ...film.joins[j].toJson(),
-            'frames': film.joinFrames(j),
-            'morphs': [for (final m in film.morphsAt(j)) m.name],
+            ...film.joins[k].toJson(),
+            'frames': film.joinFrames(k),
+            'morphs': [for (final m in film.morphsAt(k)) m.name],
           },
       ],
       'grounds': {for (final e in config.grounds.entries) e.key: e.value.words},
-      'seeThrough': config.alpha,
+      'seeThrough': straight,
       'videoSeconds': seconds,
       'wallSeconds': wall,
       'speedVsRealTime': seconds / wall,
@@ -581,16 +702,14 @@ class _ShotRender {
       'frameSha256': hashes,
     };
     File(
-      '$out/$name${config.alpha ? '-alpha' : ''}.report.json',
+      '$stem.report.json',
     ).writeAsStringSync(const JsonEncoder.withIndent('  ').convert(report));
     _note(
-      'rendered ${film.frames} frames (${seconds}s of video) in '
+      'rendered $total frames (${seconds}s of video) in '
       '${wall.toStringAsFixed(2)}s: ${(seconds / wall).toStringAsFixed(2)}x '
       'real time',
     );
-    File(
-      '$out/$name${config.alpha ? '-alpha' : ''}.log.txt',
-    ).writeAsStringSync('$_log');
+    File('$stem.log.txt').writeAsStringSync('$_log');
   }
 
   /// What frame [n] shows: each scene at its own time, how its join moves
@@ -598,7 +717,7 @@ class _ShotRender {
   /// is and whether its copy's words are the screen's own.
   Map<String, Object?> _check(int n, Duration t) {
     final s = secondsOf(t);
-    final state = evaluateFilm(film, s);
+    final state = filmStateAt(film, s, solo: job?.scene);
     List<List<double>>? quad(List<Offset>? q) => q == null
         ? null
         : [
@@ -653,42 +772,48 @@ class _ShotRender {
   }
 }
 
-/// Every frame as a PNG, through a second FFmpeg.
+/// The file [path] names, without its extension.
+String _stem(String path) {
+  final slash = path.lastIndexOf('/');
+  final dot = path.lastIndexOf('.');
+  return dot > slash ? path.substring(0, dot) : path;
+}
+
+/// Frames as PNGs, in `<stem>.frames/f<n>.png` (by their place in the
+/// clip), straight from the captured bytes.
 class _PngWriter {
-  _PngWriter(this._p);
-  final Process _p;
-  Future<void>? _writing;
+  _PngWriter(this._dir, this._ffmpeg, this._size);
+  final String _dir, _ffmpeg, _size;
 
   static Future<_PngWriter> start(
     ShotConfig config,
-    FilmDoc script,
-    String out,
+    int width,
+    int height,
+    int fps,
+    String stem,
   ) async {
-    Directory('$out/frames').createSync(recursive: true);
-    final p = await Process.start(config.ffmpeg, [
+    final dir = '$stem.frames';
+    Directory(dir).createSync(recursive: true);
+    return _PngWriter(dir, config.ffmpeg, '${width}x$height');
+  }
+
+  Future<void> add(Uint8List rgba, int n) async {
+    final name = 'f${'$n'.padLeft(4, '0')}.png';
+    final p = await Process.start(_ffmpeg, [
       '-y', '-loglevel', 'error', //
       '-f', 'rawvideo',
       '-pix_fmt', 'rgba',
-      '-s', '${script.width}x${script.height}',
-      '-framerate', '${script.fps}',
+      '-s', _size,
       '-i', 'pipe:0',
-      '-start_number', '0',
-      '$out/frames/f%03d.png',
+      '-frames:v', '1',
+      '$_dir/$name',
     ]);
     p.stdout.drain<void>().ignore();
     p.stderr.drain<void>().ignore();
-    return _PngWriter(p);
+    p.stdin.add(rgba);
+    await p.stdin.close();
+    await p.exitCode;
   }
 
-  Future<void> add(List<int> rgba) async {
-    await _writing;
-    _p.stdin.add(rgba);
-    _writing = _p.stdin.flush();
-  }
-
-  Future<void> close() async {
-    await _writing;
-    await _p.stdin.close();
-    await _p.exitCode;
-  }
+  Future<void> close() async {}
 }

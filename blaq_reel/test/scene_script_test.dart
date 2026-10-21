@@ -577,6 +577,7 @@ ExportDoc randomExport(math.Random r, List<String> scenes) {
           _ => ExportOutput.layers(
             ([...ExportLayer.values]..shuffle(r)).sublist(0, 1 + r.nextInt(4)),
             codec: pick(AlphaCodec.values),
+            scene: scenes.isNotEmpty && chance(0.4) ? pick(scenes) : null,
           ),
         },
     ],

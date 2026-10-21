@@ -31,7 +31,11 @@ import '../../stage3d/phone_model.dart';
 import '../../stage3d/stage.dart';
 import '../../time.dart';
 import '../editor_app.dart' show reelAppFolder;
+import '../../export/job.dart' show FrameFit;
+import '../../export/plan.dart';
 import 'controller.dart';
+import 'export_panel.dart';
+import 'export_tour.dart';
 import 'film_panels.dart';
 import 'film_tour.dart';
 import 'inspector.dart';
@@ -56,7 +60,9 @@ import 'viewport.dart';
 /// The same build renders: launched with `BLAQ_REEL_RENDER=<folder>` in
 /// its environment (the Render button does this, with `BLAQ_REEL_SHOT`
 /// naming the scene), it renders the scene on the frame clock in that
-/// launch and quits, as `blaqReelShot` does.
+/// launch and quits, as `blaqReelShot` does. `BLAQ_REEL_JOB` (one file of
+/// an export, as the Export dialog and `blaq_reel export` launch it) and
+/// `BLAQ_REEL_PLAN` do the same.
 ///
 /// `BLAQ_REEL_TOUR=<folder>` (a define, or the environment) opens a copy
 /// of the scene, walks through the editor with real pointer events
@@ -71,7 +77,11 @@ void blaqReelStudio({
 }) {
   const render = String.fromEnvironment('BLAQ_REEL_RENDER');
   if (render.isNotEmpty ||
-      (Platform.environment['BLAQ_REEL_RENDER'] ?? '').isNotEmpty) {
+      [
+        'BLAQ_REEL_RENDER',
+        'BLAQ_REEL_JOB',
+        'BLAQ_REEL_PLAN',
+      ].any((k) => (Platform.environment[k] ?? '').isNotEmpty)) {
     blaqReelShot(host: host, kit: kit, script: shot, root: root);
     return;
   }
@@ -110,6 +120,11 @@ void blaqReelStudio({
     final filmTour = filmDefined.isNotEmpty
         ? filmDefined
         : (filmEnv.isNotEmpty ? filmEnv : null);
+    const exportDefined = String.fromEnvironment('BLAQ_REEL_EXPORT_TOUR');
+    final exportEnv = Platform.environment['BLAQ_REEL_EXPORT_TOUR'] ?? '';
+    final exportTour = exportDefined.isNotEmpty
+        ? exportDefined
+        : (exportEnv.isNotEmpty ? exportEnv : null);
     const rebuildDefined = String.fromEnvironment('BLAQ_REEL_REBUILD');
     final rebuildEnv = Platform.environment['BLAQ_REEL_REBUILD'] ?? '';
     final rebuild = rebuildDefined.isNotEmpty
@@ -131,6 +146,12 @@ void blaqReelStudio({
       path = copyName(rebuild, 'rebuilt');
       emptyLike(SceneDoc.load(shot)).save(path);
       tour = rebuild;
+    } else if (exportTour != null) {
+      // The export tour edits a copy, and exports beside its pictures.
+      Directory(exportTour).createSync(recursive: true);
+      path = copyName(exportTour, 'tour');
+      File(shot).copySync(path);
+      tour = exportTour;
     } else if (scriptTour != null) {
       // The script tour edits a copy too.
       Directory(scriptTour).createSync(recursive: true);
@@ -153,6 +174,7 @@ void blaqReelStudio({
         rebuild: rebuild != null,
         scriptTour: scriptTour != null,
         filmTour: filmTour != null,
+        exportTour: exportTour != null,
         target: filmTour != null ? shot : null,
       ),
     );
@@ -171,8 +193,12 @@ class StudioApp extends StatefulWidget {
     this.rebuild = false,
     this.scriptTour = false,
     this.filmTour = false,
+    this.exportTour = false,
     this.target,
   });
+
+  /// Whether the tour is step 6's walk through the export ([ExportTour]).
+  final bool exportTour;
 
   /// How the app's screens are drawn.
   final ReelHost host;
@@ -278,6 +304,7 @@ class StudioAppState extends State<StudioApp>
     ctrl.onSettle = (t) => unawaited(_settle(t));
     ctrl.onPlay = _play;
     ctrl.onReloaded = _reloaded;
+    ctrl.openExport = () => setState(() => exportOpen = true);
     ctrl.time.addListener(_follow);
     ctrl.addListener(_noteKinds);
     ctrl.addListener(_followFilm);
@@ -317,7 +344,9 @@ class StudioAppState extends State<StudioApp>
       await _settle(0);
       if (widget.tourDir != null) {
         await FrameClock.offClock<void>(
-          () => widget.filmTour
+          () => widget.exportTour
+              ? ExportTour(this).run()
+              : widget.filmTour
               ? FilmTour(this).run()
               : widget.rebuild
               ? RebuildTour(this).run()
@@ -613,9 +642,37 @@ class StudioAppState extends State<StudioApp>
     return KeyEventResult.handled;
   }
 
+  /// Whether the Export dialog is open.
+  bool exportOpen = false;
+
+  /// The Export dialog, while open.
+  final exportKey = GlobalKey<ExportDialogState>();
+
+  /// The frame the viewport shows the film in: its own, or the shape it
+  /// is seen in (step 6).
+  FrameFit get fit => fitOf(ctrl.film, ctrl.previewFormat);
+
   /// The stage's frame, in its points.
-  Size get frame =>
-      Size(ctrl.film.width / shotPixelRatio, ctrl.film.height / shotPixelRatio);
+  Size get frame {
+    final f = fit;
+    return Size(f.pointsWidth, f.pointsHeight);
+  }
+
+  /// Saves the film for an export; false (and says why) when the script
+  /// has an error.
+  bool saveForExport() {
+    scriptKey.currentState?.flush();
+    if (!ctrl.script.ok) {
+      final e = ctrl.script.errors.first;
+      _say(
+        'Fix the script first: ${ctrl.script.where(e.span.start)} '
+        '${e.message}',
+      );
+      return false;
+    }
+    if (ctrl.dirty) ctrl.save();
+    return true;
+  }
 
   @override
   Widget build(BuildContext context) => WidgetsApp(
@@ -637,7 +694,27 @@ class StudioAppState extends State<StudioApp>
           },
           child: RepaintBoundary(
             key: shotKey,
-            child: ColoredBox(color: St.bg, child: _body()),
+            child: ColoredBox(
+              color: St.bg,
+              child: Stack(
+                children: [
+                  Positioned.fill(child: _body()),
+                  if (exportOpen)
+                    Positioned.fill(
+                      child: ExportDialog(
+                        key: exportKey,
+                        ctrl: ctrl,
+                        beforeRun: saveForExport,
+                        onClose: () => setState(() => exportOpen = false),
+                        // A tour exports beside its pictures.
+                        out: widget.tourDir == null
+                            ? null
+                            : '${widget.tourDir}/export',
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -711,6 +788,17 @@ class StudioAppState extends State<StudioApp>
                                 // skin; a render has neither.
                                 viewCamera: ctrl.view,
                                 onion: ctrl.onion ? ctrl.selected : null,
+                                // Seen in another shape: its frame and its
+                                // nudges, as the export draws it.
+                                frameSize: ctrl.preview == null ? null : frame,
+                                framing: ctrl.preview == null
+                                    ? const {}
+                                    : framingOf(
+                                        ctrl.film,
+                                        ctrl.previewFormat,
+                                        fit,
+                                      ),
+                                fovScale: fit.fovScale,
                               ),
                             ),
                           ),
@@ -872,6 +960,13 @@ class _TopBar extends StatelessWidget {
               app.scriptKey.currentState?.flush();
               ctrl.save();
             },
+          ),
+          const SizedBox(width: 6),
+          Btn(
+            'Export',
+            key: const ValueKey('export'),
+            icon: '⇪',
+            onTap: ctrl.openExport,
           ),
           const SizedBox(width: 6),
           Btn(

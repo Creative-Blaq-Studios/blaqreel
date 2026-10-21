@@ -343,7 +343,11 @@ scene "say-it" 5s
         'layers',
       ]);
       const layers = 'film "f"\n  export\n    output layers ground \n';
-      expect(completeAt(layers, 'ground '), ['phone', 'app', 'text', 'as']);
+      // Step 6 added `scene`: test/export_test.dart has the whole list.
+      expect(
+        completeAt(layers, 'ground '),
+        containsAll(['phone', 'app', 'text', 'as']),
+      );
       const note = 'film "f"\n  note "x"\n    \n';
       expect(
         completeAt(note, 'note "x"\n    '),

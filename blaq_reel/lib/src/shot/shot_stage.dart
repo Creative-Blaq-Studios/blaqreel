@@ -19,6 +19,7 @@ import '../clock/frame_clock.dart';
 import '../doc/action.dart';
 import '../doc/backdrop.dart';
 import '../doc/evaluate.dart';
+import '../doc/export.dart' show ExportLayer;
 import '../doc/layers.dart';
 import '../doc/leave.dart';
 import '../doc/path.dart' show radians;
@@ -199,7 +200,22 @@ class ShotStage extends StatefulWidget {
     this.onion,
     this.carried = const {},
     this.ground = true,
+    this.layers,
+    this.frameSize,
+    this.fovScale = 1,
   });
+
+  /// The layers of the frame drawn (an export's layer apart); null draws
+  /// every one. The rest still run and paint, unseen.
+  final Set<ExportLayer>? layers;
+
+  /// The frame's size in the stage's points, when not the scene's own (an
+  /// export in another shape).
+  final Size? frameSize;
+
+  /// The camera's field of view widened by this (its tangent): a frame
+  /// taller than the film's, so the 3D keeps the film's size.
+  final double fovScale;
 
   /// How the app's screens are drawn.
   final ReelHost host;
@@ -257,7 +273,11 @@ class ShotStage extends StatefulWidget {
 
   /// The frame's size in the stage's points.
   Size get frame =>
+      frameSize ??
       Size(scene.width / shotPixelRatio, scene.height / shotPixelRatio);
+
+  /// Whether layer [l] is drawn.
+  bool shows(ExportLayer l) => layers == null || layers!.contains(l);
 
   @override
   State<ShotStage> createState() => _ShotStageState();
@@ -328,9 +348,15 @@ class _ShotStageState extends State<ShotStage> {
     secondsOf(widget.time.value),
     carried: widget.carried,
   );
-  late final ValueNotifier<StageCamera> _camera = ValueNotifier(
-    stageCameraOf(widget.viewCamera?.value ?? _now.camera),
-  );
+  late final ValueNotifier<StageCamera> _camera = ValueNotifier(_cameraNow());
+
+  StageCamera _cameraNow() {
+    final c = stageCameraOf(widget.viewCamera?.value ?? _now.camera);
+    final k = widget.fovScale;
+    if (k == 1) return c;
+    return c.copyWith(fovY: 2 * math.atan(math.tan(c.fovY / 2) * k));
+  }
+
   final _found = <int, _Found>{};
   final _placements = <String, vm.Matrix4 Function()>{};
   bool _looking = false;
@@ -400,7 +426,7 @@ class _ShotStageState extends State<ShotStage> {
       secondsOf(widget.time.value),
       carried: widget.carried,
     );
-    _camera.value = stageCameraOf(widget.viewCamera?.value ?? _now.camera);
+    _camera.value = _cameraNow();
     _placePhone();
     setState(() {});
     _lookSoon();
@@ -1259,15 +1285,18 @@ class _ShotStageState extends State<ShotStage> {
       pixelRatio: widget.pixelRatio,
       clock: widget.onClock ? _clockClock : null,
       onTick: widget.onClock ? (_, dt) => widget.stage.scene.update(dt) : null,
+      hideScene: !widget.shows(ExportLayer.phone),
+      hideLive: !widget.shows(ExportLayer.app),
       background:
           widget.transparent ||
               !widget.ground ||
+              !widget.shows(ExportLayer.ground) ||
               ground == null ||
               ground.isNone
           ? null
           : BackdropView(ground),
     );
-    if (s.texts.isEmpty) return stage;
+    if (s.texts.isEmpty || !widget.shows(ExportLayer.text)) return stage;
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
