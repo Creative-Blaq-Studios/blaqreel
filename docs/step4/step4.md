@@ -429,4 +429,7 @@ The launcher with a watchdog is `/private/tmp/claude-501/-Volumes-BlaqSSD-work-c
 
 ## Commits
 
-COMMITS
+- BlaqReel `flutter-bridge`: `c387439`, "Make a video a film of scenes: joins, a film level, morphs, in the script, the editor and the render".
+- Khumio `flutter-bridge`: `8c57471`, "Add the promo, a film of three scenes, and keep renders on one display".
+
+Nothing is pushed. `docs/HANDOFF.md` in the BlaqReel worktree is not mine and is left uncommitted. Khumio's `pubspec_overrides.yaml` stays local, as before.
