@@ -1,0 +1,25 @@
+name: clock_spike
+description: "Step 1 spike: a real macOS app stepped frame by frame on BlaqReel's own clock, captured and encoded."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  blaq_reel:
+    path: ../../blaq_reel
+  crypto: ^3.0.6
+  clock: ^1.1.2
+  flutter_scene: 0.24.3
+  vector_math: ^2.1.4
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/pattern.png

@@ -1,0 +1,4082 @@
+{
+  "shot": "say-it-lift",
+  "script": "app_reels/shots/say_it.json",
+  "clip": "/private/tmp/claude-501/-Volumes-BlaqSSD-work-code-Khumio/d6c154db-383c-4c11-a133-df532ecdd4ea/scratchpad/final-a/say-it-lift.mp4",
+  "size": [
+    1080,
+    1920
+  ],
+  "fps": 30,
+  "frames": 150,
+  "seeThrough": false,
+  "videoSeconds": 5.0,
+  "wallSeconds": 35.854481,
+  "speedVsRealTime": 0.13945258334655578,
+  "msPerFrame": {
+    "drawAndSettle": 1.61206,
+    "captureReadback": 33.98044,
+    "sha256": 76.73566,
+    "toFfmpeg": 123.19564666666666
+  },
+  "settleRedraws": 4,
+  "droppedEngineFrames": 1,
+  "ignoredPointerEvents": 0,
+  "heldEvents": [],
+  "channelMessagesAnsweredByClock": {},
+  "timersFiredOnClock": 0,
+  "timersStillWaiting": 0,
+  "checks": [
+    {
+      "frame": 0,
+      "t": 0.0,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.000000000000004,
+          139.9999999999998,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 1,
+      "t": 0.033333,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.000000000000117,
+          140.00000000000026,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 2,
+      "t": 0.066667,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          17.999999999999883,
+          139.99999999999997,
+          356.99999999999994,
+          91.99999999999997
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 3,
+      "t": 0.1,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.000000000000114,
+          140.0000000000001,
+          357.0,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 4,
+      "t": 0.133333,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          17.999999999999947,
+          140.00000000000014,
+          357.00000000000006,
+          92.00000000000003
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 5,
+      "t": 0.166667,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.000000000000057,
+          140.0000000000001,
+          356.99999999999994,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 6,
+      "t": 0.2,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          17.999999999999936,
+          139.99999999999997,
+          357.0,
+          91.99999999999997
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 7,
+      "t": 0.233333,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          140.0000000000001,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 8,
+      "t": 0.266667,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 9,
+      "t": 0.3,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.9999999999999,
+          357.0,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 10,
+      "t": 0.333333,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.000000000000114,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 11,
+      "t": 0.366667,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          17.999999999999943,
+          139.9999999999999,
+          356.99999999999994,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 12,
+      "t": 0.4,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.00000000000006,
+          140.00000000000003,
+          357.0000000000001,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 13,
+      "t": 0.433333,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.00000000000006,
+          140.00000000000014,
+          357.0,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 14,
+      "t": 0.466667,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.9999999999999,
+          357.0,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 15,
+      "t": 0.5,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 16,
+      "t": 0.533333,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.000000000000114,
+          140.0000000000001,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 17,
+      "t": 0.566667,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.000000000000004,
+          139.99999999999997,
+          356.99999999999994,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 18,
+      "t": 0.6,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          17.999999999999996,
+          140.00000000000003,
+          357.0,
+          91.99999999999997
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 19,
+      "t": 0.633333,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.0,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 20,
+      "t": 0.666667,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          17.999999999999943,
+          139.99999999999994,
+          357.0,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 21,
+      "t": 0.7,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          17.999999999999996,
+          139.9999999999998,
+          356.99999999999994,
+          91.99999999999997
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 22,
+      "t": 0.733333,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.000000000000032,
+          140.00000000000014,
+          357.0,
+          92.00000000000003
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 23,
+      "t": 0.766667,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          17.99999999999994,
+          139.99999999999991,
+          356.99999999999994,
+          91.99999999999997
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 24,
+      "t": 0.8,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.00000000000006,
+          140.00000000000003,
+          357.00000000000006,
+          91.99999999999997
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 25,
+      "t": 0.833333,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.000000000000025,
+          139.99999999999986,
+          356.99999999999994,
+          91.99999999999997
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 26,
+      "t": 0.866667,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          17.999999999999915,
+          140.00000000000006,
+          357.0,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 27,
+      "t": 0.9,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          17.99999999999997,
+          140.00000000000006,
+          356.9999999999999,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 28,
+      "t": 0.933333,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.0,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 29,
+      "t": 0.966667,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          17.999999999999915,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 30,
+      "t": 1.0,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.000000000000004,
+          140.00000000000009,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 31,
+      "t": 1.033333,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.00000000000003,
+          139.99999999999994,
+          357.0,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 32,
+      "t": 1.066667,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          17.99999999999997,
+          139.99999999999994,
+          357.0,
+          91.99999999999997
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 33,
+      "t": 1.1,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          17.999999999999975,
+          140.00000000000009,
+          356.99999999999994,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 34,
+      "t": 1.133333,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          17.99999999999991,
+          139.99999999999997,
+          356.99999999999994,
+          91.99999999999997
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 35,
+      "t": 1.166667,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          140.00000000000006,
+          357.0,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 36,
+      "t": 1.2,
+      "part0": {
+        "at": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 37,
+      "t": 1.233333,
+      "part0": {
+        "at": [
+          -0.00013684398436453193,
+          -0.019361475482583046,
+          0.23175273835659027
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 38,
+      "t": 1.266667,
+      "part0": {
+        "at": [
+          -0.0021344090346246958,
+          -0.07696498930454254,
+          0.9144439697265625
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 39,
+      "t": 1.3,
+      "part0": {
+        "at": [
+          -0.010563491843640804,
+          -0.1730518341064453,
+          2.031308650970459
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 40,
+      "t": 1.333333,
+      "part0": {
+        "at": [
+          -0.03268565610051155,
+          -0.30887115001678467,
+          3.5658187866210938
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 41,
+      "t": 1.366667,
+      "part0": {
+        "at": [
+          -0.0781707763671875,
+          -0.4864811897277832,
+          5.500128746032715
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 42,
+      "t": 1.4,
+      "part0": {
+        "at": [
+          -0.15899960696697235,
+          -0.7091352939605713,
+          7.819596290588379
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 43,
+      "t": 1.433333,
+      "part0": {
+        "at": [
+          -0.28899621963500977,
+          -0.9804067611694336,
+          10.503667831420898
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 44,
+      "t": 1.466667,
+      "part0": {
+        "at": [
+          -0.48382407426834106,
+          -1.3049283027648926,
+          13.533977508544922
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 45,
+      "t": 1.5,
+      "part0": {
+        "at": [
+          -0.7609227895736694,
+          -1.68838369846344,
+          16.89356803894043
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 46,
+      "t": 1.533333,
+      "part0": {
+        "at": [
+          -1.1386829614639282,
+          -2.136676549911499,
+          20.559478759765625
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 47,
+      "t": 1.566667,
+      "part0": {
+        "at": [
+          -1.6367861032485962,
+          -2.6568596363067627,
+          24.511110305786133
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 48,
+      "t": 1.6,
+      "part0": {
+        "at": [
+          -2.275406837463379,
+          -3.2565102577209473,
+          28.72487449645996
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 49,
+      "t": 1.633333,
+      "part0": {
+        "at": [
+          -3.075169086456299,
+          -3.944103240966797,
+          33.17716598510742
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 50,
+      "t": 1.666667,
+      "part0": {
+        "at": [
+          -4.056127548217773,
+          -4.728495121002197,
+          37.84109878540039
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 51,
+      "t": 1.7,
+      "part0": {
+        "at": [
+          -5.237585544586182,
+          -5.619244575500488,
+          42.689208984375
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 52,
+      "t": 1.733333,
+      "part0": {
+        "at": [
+          -6.636471748352051,
+          -6.625833511352539,
+          47.68987274169922
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 53,
+      "t": 1.766667,
+      "part0": {
+        "at": [
+          -8.26806926727295,
+          -7.758670330047607,
+          52.81358337402344
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          92.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          92.0
+        ],
+        "copyText": "WHAT I HEARDListening…￼",
+        "screenText": "WHAT I HEARDListening…￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 54,
+      "t": 1.8,
+      "part0": {
+        "at": [
+          -10.143486976623535,
+          -9.027730941772461,
+          58.027069091796875
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARF￼",
+        "screenText": "WHAT I HEARDCLEARF￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 55,
+      "t": 1.833333,
+      "part0": {
+        "at": [
+          -12.269384384155273,
+          -10.442845344543457,
+          63.296566009521484
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFy￼",
+        "screenText": "WHAT I HEARDCLEARFy￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 56,
+      "t": 1.866667,
+      "part0": {
+        "at": [
+          -14.647664070129395,
+          -12.013869285583496,
+          68.58956146240234
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynb￼",
+        "screenText": "WHAT I HEARDCLEARFynb￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 57,
+      "t": 1.9,
+      "part0": {
+        "at": [
+          -17.273775100708008,
+          -13.749887466430664,
+          73.87324523925781
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos￼",
+        "screenText": "WHAT I HEARDCLEARFynbos￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 58,
+      "t": 1.933333,
+      "part0": {
+        "at": [
+          -20.137136459350586,
+          -15.659743309020996,
+          79.11750793457031
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos ￼",
+        "screenText": "WHAT I HEARDCLEARFynbos ￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 59,
+      "t": 1.966667,
+      "part0": {
+        "at": [
+          -23.22089958190918,
+          -17.752086639404297,
+          84.29560852050781
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Ma￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Ma￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 60,
+      "t": 2.0,
+      "part0": {
+        "at": [
+          -26.500577926635742,
+          -20.03458023071289,
+          89.38289642333984
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Mark￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Mark￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 61,
+      "t": 2.033333,
+      "part0": {
+        "at": [
+          -29.945785522460938,
+          -22.51519775390625,
+          94.36026763916016
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 62,
+      "t": 2.066667,
+      "part0": {
+        "at": [
+          -33.51955032348633,
+          -25.201900482177734,
+          99.21316528320312
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market ￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market ￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 63,
+      "t": 2.1,
+      "part0": {
+        "at": [
+          -37.17864990234375,
+          -28.103118896484375,
+          103.93222045898438
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R8￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R8￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 64,
+      "t": 2.133333,
+      "part0": {
+        "at": [
+          -40.87272262573242,
+          -31.227373123168945,
+          108.51229095458984
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 65,
+      "t": 2.166667,
+      "part0": {
+        "at": [
+          -44.5450325012207,
+          -34.5843505859375,
+          112.95374298095703
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 ￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 ￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 66,
+      "t": 2.2,
+      "part0": {
+        "at": [
+          -48.13017654418945,
+          -38.18354034423828,
+          117.26033782958984
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 fo￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 fo￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 67,
+      "t": 2.233333,
+      "part0": {
+        "at": [
+          -51.55337905883789,
+          -42.033782958984375,
+          121.4390869140625
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for ￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for ￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 68,
+      "t": 2.266667,
+      "part0": {
+        "at": [
+          -54.72909927368164,
+          -46.141578674316406,
+          125.49913787841797
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for gr￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for gr￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 69,
+      "t": 2.3,
+      "part0": {
+        "at": [
+          -57.559288024902344,
+          -50.50621032714844,
+          129.44866943359375
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for gro￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for gro￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 70,
+      "t": 2.333333,
+      "part0": {
+        "at": [
+          -59.9359016418457,
+          -55.115150451660156,
+          133.29339599609375
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groce￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groce￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 71,
+      "t": 2.366667,
+      "part0": {
+        "at": [
+          -61.746952056884766,
+          -59.93501281738281,
+          137.03195190429688
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceri￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceri￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 72,
+      "t": 2.4,
+      "part0": {
+        "at": [
+          -62.891780853271484,
+          -64.90367126464844,
+          140.65277099609375
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for grocerie￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for grocerie￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 73,
+      "t": 2.433333,
+      "part0": {
+        "at": [
+          -63.30459976196289,
+          -69.92987060546875,
+          144.13433837890625
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries,￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries,￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 74,
+      "t": 2.466667,
+      "part0": {
+        "at": [
+          -62.97651672363281,
+          -74.90412902832031,
+          147.4498291015625
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, K￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, K￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 75,
+      "t": 2.5,
+      "part0": {
+        "at": [
+          -61.96249771118164,
+          -79.71945190429688,
+          150.57479858398438
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Klo￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Klo￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 76,
+      "t": 2.533333,
+      "part0": {
+        "at": [
+          -60.36698913574219,
+          -84.29216003417969,
+          153.49432373046875
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloo￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloo￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 77,
+      "t": 2.566667,
+      "part0": {
+        "at": [
+          -58.316749572753906,
+          -88.57211303710938,
+          156.20559692382812
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof ￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof ￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 78,
+      "t": 2.6,
+      "part0": {
+        "at": [
+          -55.93920135498047,
+          -92.53533935546875,
+          158.7127227783203
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof St￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof St￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 79,
+      "t": 2.633333,
+      "part0": {
+        "at": [
+          -53.34729766845703,
+          -96.17973327636719,
+          161.02560424804688
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Stre￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Stre￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 80,
+      "t": 2.666667,
+      "part0": {
+        "at": [
+          -50.63719177246094,
+          -99.51283264160156,
+          163.1544647216797
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Stree￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Stree￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 81,
+      "t": 2.7,
+      "part0": {
+        "at": [
+          -47.88800048828125,
+          -102.54755401611328,
+          165.10902404785156
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street ￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street ￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 82,
+      "t": 2.733333,
+      "part0": {
+        "at": [
+          -45.164520263671875,
+          -105.2982177734375,
+          166.8975067138672
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Ca￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Ca￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 83,
+      "t": 2.766667,
+      "part0": {
+        "at": [
+          -42.52021789550781,
+          -107.77842712402344,
+          168.52635192871094
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Caf￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Caf￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 84,
+      "t": 2.8,
+      "part0": {
+        "at": [
+          -40.0,
+          -110.0,
+          170.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café ￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café ￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 85,
+      "t": 2.833333,
+      "part0": {
+        "at": [
+          -37.548194885253906,
+          -112.11598205566406,
+          171.41064453125
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R1￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R1￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 86,
+      "t": 2.866667,
+      "part0": {
+        "at": [
+          -35.08456802368164,
+          -114.27303314208984,
+          172.8486785888672
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 87,
+      "t": 2.9,
+      "part0": {
+        "at": [
+          -32.6154899597168,
+          -116.46894073486328,
+          174.3126220703125
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186,￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186,￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 88,
+      "t": 2.933333,
+      "part0": {
+        "at": [
+          -30.147550582885742,
+          -118.70146179199219,
+          175.8009796142578
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, a￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, a￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 89,
+      "t": 2.966667,
+      "part0": {
+        "at": [
+          -27.684043884277344,
+          -120.9716796875,
+          177.314453125
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 90,
+      "t": 3.0,
+      "part0": {
+        "at": [
+          -25.2336483001709,
+          -123.27609252929688,
+          178.85072326660156
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and S￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and S￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 91,
+      "t": 3.033333,
+      "part0": {
+        "at": [
+          -22.802263259887695,
+          -125.6140365600586,
+          180.4093475341797
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Si￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Si￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 92,
+      "t": 3.066667,
+      "part0": {
+        "at": [
+          -20.396644592285156,
+          -127.9845199584961,
+          181.98968505859375
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Siph￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Siph￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 93,
+      "t": 3.1,
+      "part0": {
+        "at": [
+          -18.02483367919922,
+          -130.38580322265625,
+          183.59051513671875
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho'￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho'￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 94,
+      "t": 3.133333,
+      "part0": {
+        "at": [
+          -15.692739486694336,
+          -132.81881713867188,
+          185.21253967285156
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 95,
+      "t": 3.166667,
+      "part0": {
+        "at": [
+          -13.410436630249023,
+          -135.28097534179688,
+          186.85398864746094
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's s￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's s￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 96,
+      "t": 3.2,
+      "part0": {
+        "at": [
+          -11.186330795288086,
+          -137.77207946777344,
+          188.5147247314453
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's sal￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's sal￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 97,
+      "t": 3.233333,
+      "part0": {
+        "at": [
+          -9.030388832092285,
+          -140.29107666015625,
+          190.19403076171875
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salar￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salar￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 98,
+      "t": 3.266667,
+      "part0": {
+        "at": [
+          -6.9520955085754395,
+          -142.8384246826172,
+          191.8922882080078
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 99,
+      "t": 3.3,
+      "part0": {
+        "at": [
+          -4.963798522949219,
+          -145.41213989257812,
+          193.60809326171875
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary c￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary c￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 100,
+      "t": 3.333333,
+      "part0": {
+        "at": [
+          -3.077573537826538,
+          -148.0111541748047,
+          195.34078979492188
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary cam￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary cam￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 101,
+      "t": 3.366667,
+      "part0": {
+        "at": [
+          -1.3054780960083008,
+          -150.63494873046875,
+          197.0899658203125
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 102,
+      "t": 3.4,
+      "part0": {
+        "at": [
+          0.33887434005737305,
+          -153.2802276611328,
+          198.85348510742188
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came i￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came i￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 103,
+      "t": 3.433333,
+      "part0": {
+        "at": [
+          1.8431721925735474,
+          -155.9429473876953,
+          200.62864685058594
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in,￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in,￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 104,
+      "t": 3.466667,
+      "part0": {
+        "at": [
+          3.1981606483459473,
+          -158.61814880371094,
+          202.41209411621094
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 105,
+      "t": 3.5,
+      "part0": {
+        "at": [
+          4.398914337158203,
+          -161.2964324951172,
+          204.19761657714844
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R2￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R2￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 106,
+      "t": 3.533333,
+      "part0": {
+        "at": [
+          5.450600624084473,
+          -163.96737670898438,
+          205.97824096679688
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 107,
+      "t": 3.566667,
+      "part0": {
+        "at": [
+          6.37147331237793,
+          -166.6170196533203,
+          207.7446746826172
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,50￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,50￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 108,
+      "t": 3.6,
+      "part0": {
+        "at": [
+          7.1964592933654785,
+          -169.22994995117188,
+          209.48663330078125
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 109,
+      "t": 3.633333,
+      "part0": {
+        "at": [
+          7.976205348968506,
+          -171.78976440429688,
+          211.19317626953125
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 110,
+      "t": 3.666667,
+      "part0": {
+        "at": [
+          8.770339965820312,
+          -174.2794189453125,
+          212.85293579101562
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 111,
+      "t": 3.7,
+      "part0": {
+        "at": [
+          9.63493824005127,
+          -176.68031311035156,
+          214.4535369873047
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 112,
+      "t": 3.733333,
+      "part0": {
+        "at": [
+          10.609292984008789,
+          -178.97398376464844,
+          215.982666015625
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 113,
+      "t": 3.766667,
+      "part0": {
+        "at": [
+          11.707830429077148,
+          -181.14450073242188,
+          217.42965698242188
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 114,
+      "t": 3.8,
+      "part0": {
+        "at": [
+          12.921487808227539,
+          -183.18133544921875,
+          218.78756713867188
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 115,
+      "t": 3.833333,
+      "part0": {
+        "at": [
+          14.225485801696777,
+          -185.0801239013672,
+          220.0534210205078
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 116,
+      "t": 3.866667,
+      "part0": {
+        "at": [
+          15.589848518371582,
+          -186.84329223632812,
+          221.22886657714844
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 117,
+      "t": 3.9,
+      "part0": {
+        "at": [
+          16.98415756225586,
+          -188.47552490234375,
+          222.3170166015625
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 118,
+      "t": 3.933333,
+      "part0": {
+        "at": [
+          18.381858825683594,
+          -189.98355102539062,
+          223.32235717773438
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 119,
+      "t": 3.966667,
+      "part0": {
+        "at": [
+          19.759231567382812,
+          -191.37274169921875,
+          224.2484893798828
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 120,
+      "t": 4.0,
+      "part0": {
+        "at": [
+          21.097410202026367,
+          -192.64903259277344,
+          225.099365234375
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 121,
+      "t": 4.033333,
+      "part0": {
+        "at": [
+          22.380788803100586,
+          -193.8173828125,
+          225.8782501220703
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 122,
+      "t": 4.066667,
+      "part0": {
+        "at": [
+          23.59513282775879,
+          -194.880615234375,
+          226.5870819091797
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 123,
+      "t": 4.1,
+      "part0": {
+        "at": [
+          24.729589462280273,
+          -195.84205627441406,
+          227.22802734375
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 124,
+      "t": 4.133333,
+      "part0": {
+        "at": [
+          25.774023056030273,
+          -196.70330810546875,
+          227.80221557617188
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 125,
+      "t": 4.166667,
+      "part0": {
+        "at": [
+          26.71939468383789,
+          -197.46524047851562,
+          228.31016540527344
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 126,
+      "t": 4.2,
+      "part0": {
+        "at": [
+          27.55817413330078,
+          -198.12855529785156,
+          228.7523651123047
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 127,
+      "t": 4.233333,
+      "part0": {
+        "at": [
+          28.283470153808594,
+          -198.6932373046875,
+          229.12881469726562
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 128,
+      "t": 4.266667,
+      "part0": {
+        "at": [
+          28.888381958007812,
+          -199.15830993652344,
+          229.43887329101562
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 129,
+      "t": 4.3,
+      "part0": {
+        "at": [
+          29.36764144897461,
+          -199.523193359375,
+          229.68212890625
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 130,
+      "t": 4.333333,
+      "part0": {
+        "at": [
+          29.715686798095703,
+          -199.7862548828125,
+          229.8574981689453
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 131,
+      "t": 4.366667,
+      "part0": {
+        "at": [
+          29.928041458129883,
+          -199.9459991455078,
+          229.9639892578125
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 132,
+      "t": 4.4,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 133,
+      "t": 4.433333,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 134,
+      "t": 4.466667,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 135,
+      "t": 4.5,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 136,
+      "t": 4.533333,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 137,
+      "t": 4.566667,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 138,
+      "t": 4.6,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 139,
+      "t": 4.633333,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 140,
+      "t": 4.666667,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 141,
+      "t": 4.7,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 142,
+      "t": 4.733333,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 143,
+      "t": 4.766667,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 144,
+      "t": 4.8,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 145,
+      "t": 4.833333,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 146,
+      "t": 4.866667,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 147,
+      "t": 4.9,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 148,
+      "t": 4.933333,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    },
+    {
+      "frame": 149,
+      "t": 4.966667,
+      "part0": {
+        "at": [
+          30.0,
+          -200.0,
+          230.0
+        ],
+        "slot": [
+          18.0,
+          140.0,
+          357.0,
+          98.0
+        ],
+        "ghost": [
+          18.0,
+          139.99999999999994,
+          357.00000000000006,
+          98.00000000000003
+        ],
+        "copyText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "screenText": "WHAT I HEARDCLEARFynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500￼",
+        "same": true
+      }
+    }
+  ],
+  "frameSha256": [
+    "05ebc7e2dd5c7e259036c249cbb622495c71795d5700850badf9c67ee2554c8c",
+    "a752190e54018fcd8b97fd655234a0e64bf7c05f3ce7af98f90453daf683e54b",
+    "b7dd92267ec0f45fd107ce38c6b487d7123d3936a6a807cc308a827a9e16b793",
+    "39e52d9da04a672f9555d4063a38b46504e6948304696a75fcceda176c036104",
+    "df05617f7accbb66a6b4ba574cdc28fb13064b01a47029e4fd32c6503fdf8f5f",
+    "4ea772c2dae6bac650d7a2df2429223c2c36108923e0f029157a5cbc23498caf",
+    "0b5a461e3b51d2e4fea1ebf9909d4401f166a1e7f416fdd87a55a5fbca0ff6ca",
+    "3178b54550e19891ba92d9822f4ce06f0f1b93b1f751abe4ee921a045140f446",
+    "f67c74509de46ee5b27a0d8ab7e898db98aa192679dcd34eadce61a8f7c932df",
+    "ea343275f02f36d5f2f6579e65335a21fd8383777e8a1037d4068be976163590",
+    "083bf4f966646ce82a63921bb5d2dd6de79b30bcf33823b3904397cd73a1cea9",
+    "0d89febab15ad554ba913efadcea7734a6ac61e12c35a34b7c66ecc04fdd4e62",
+    "46a1464117636971f85216c8fa5dfcbf316e6bdceda10e6d6165b02cb3661ee0",
+    "2b855c34480ed4dfb61f4cef07acd07d129ba47412f100a71902f84d2c6581a6",
+    "60235c74d6603d94f86f636fb3096ea1d7e03d91a1c0f9fe796e8688cf9e3d33",
+    "3ddbdb2766a2e2c00bacf5072dc34dfbdce05d2cd7deb380023dde20be1a37ef",
+    "831aea7137e62dc464c8bbdeacf7ae146e121638c26158885ce8887a4dcb4df8",
+    "e49cec5b219efd0cd2723bc14ace74b180a035fd18bb05d7b3b7ff88f7617698",
+    "5e87d9e5c183cfe3daa806f69d280159401e8c17e7046f6e9df43fa0ddf0f5dc",
+    "8b48abaf5b5b1033e0278f4147a0465fa1db0e38a75d43a85b8e7d9da12d639a",
+    "1953679af7369dc3397e59cc2951a9bfa3f1463cdfd55947cc75a47f3365051b",
+    "ba341c0cdf6f5670553141f4a258d8bd48348db198e3a7f1698b1a516e864c38",
+    "5e8196e27770e22bfa11bdc1780792b6d40a781a3d6bafa895f8a825a3947303",
+    "41a870c86e2187403bc438efe97e4562ac18c34625dd43e60dadb51a219c8108",
+    "a1b98391fdcab6981a2dae8620a82b6ae8978c792760a11a5f0862e20ef59b29",
+    "c33bb8b7fc513e2902f4152818b99ea84a62a12b50b9a1f9ece9f0c0caa3fab0",
+    "ff35e1d893e4cb1ec7ae0fcb0dee4da5eb27c99d9a770e3b50c4159010bc4b1b",
+    "5c1e0788571b683df20cd86281ca55e30f8029148b572ad74c4ca2af54aa7447",
+    "d6c30a85d5a821833ef7f029323834dc8a7379995049fd5797257f1136b42b99",
+    "415d06f55d1dff7b97e9703d785a3a07e11a84c1cd218dcc04315b0c284fe5b4",
+    "6684ea33404af09f2058f46c78cbdcedd71826fd7bd53ae0ee2c05c38f706c6d",
+    "b9f16a3a377c7f40ab91abae9f3da9e5b914f468e26c56ec39bf527e1cd4757d",
+    "88e5a0a47bfdddd486d267de556d8f5757cf09326f6841e00b83402f947e839e",
+    "0c2dba1f069ac0354e0330fb01065f41c29f2fc2514557846f32f3862402c738",
+    "9a332d8b38f59ab1aadf9a6a3f5ed5ad8b12a3ef370a15a7349f82efbdacb0e4",
+    "4dee7e46dda793d7017382041736a17fb18762490005cce4ecd96cde59f7d744",
+    "db1f23292e36e5cf11b0513a0aa96df50ec565d4adac69eca387b4234dae31ca",
+    "3d7b2c24f2c48a78f03ba87ea3a120fdfee4a4602c1f3e45647ff71dea100f6f",
+    "c51a4e6b8de925913dbcee2dbc9b1ecbab2dd05fd71d138f7a9e9f5632f1c23d",
+    "46afe83cdbb6e4766138f704aad8b2c948a33c3243e24b49a7e54183a284010e",
+    "d4616bb904752051a6d3fd352891739d6317ba938ec2bb8443f1862a4d7fc61b",
+    "fedd467cfea9172fde34d727c6aa9ecded3d04fbea8d31d2538dc7ad477b727e",
+    "094aa835009f37c4cbef8404992d80caca32899f469142de381c6311b1e70bcf",
+    "ab73ea3d4030b551505ef6521e44c4b20cf19ccaad64e56ee330b85151675953",
+    "9751b374f14a89bbaf74ead3e8a5f1e27d84a54685369bc85803e35f16d4a892",
+    "01bfc152c6b7e6827f7848050232c8bd5e9a2396d67cf185dae2752c1e19102c",
+    "c1d25b3e1aa39b13124218fe9db5c506260a1e4dfe0c2a03f92777be6dfd32a1",
+    "14d9b0b66cfb476eeef992807482030a87b5c6af9f8d6d096087cf5c72a736d3",
+    "1af28908ac7a59cfc060739668367d7499bf7ea44915de9ac5561e3db2dbf1c3",
+    "8de2afa1277ee13e59f5317296d5a73295848aa4c074a466772b61933ba9155c",
+    "59ca7cbb658ec2da21ebcf4df469cdacfe62669604d96954761a3f3978798927",
+    "211d13980c1cc41d719e55859ddfa7be52794d254ae6c2275b1da8324f1fbce9",
+    "b5dfad7d3734ee655c17192e213eececdbaa823468745be111b272123c0791dc",
+    "454810fe81c50fe8959c641100c7a99c0885d2c4d2c1a34b1d6f6673fc587707",
+    "aa725f18549f2e71c156290782df2e5c61c22756e0febaf5b5e2d5c34f6ed691",
+    "e2ae4ec6a4c6e261736bfb75321f11285f11982aa656eb768cde48e70b61b1be",
+    "a429ff0bfa5620fbcc1563c936dfeecea050d54892fadaa25b04525fb5710c5b",
+    "6ef969ff2c24ba4b39c422590cebbaccbc51fa5d9ca2c0594a10362c6f77638b",
+    "33a66a3f5dbe1a042576a1fba7e9e5afbd2434402f5df6779b2da37e94e83917",
+    "1fa65ffd6023c35eb0610abb7082e92327a563f78229833c19584a52258a865a",
+    "9cd43cb7f1f82e6ffdd8724c94b6b392c1a1c13762d9c3005bf5a111c6e22953",
+    "bc79865c3138e41ec988a03f47bfaa199020af8edabda76799b9c75787972b46",
+    "8097ffc16f649ef79785626cf77813a3961e0a9d65be11e772e8734690e9427a",
+    "045eabc3ebf04cf7308b46c7d2a5b4e9eefa2d100cc2e064c864873641c44e4b",
+    "822c0a6d40dd27bafafbce8e12749cabcba78773e2a9ae610a6e5dab77a9b36b",
+    "3519b4b613807a2d83cab810259cffb01eb8a0d3f31963578a0e717d26ba2198",
+    "81b4c0f5f9e1baaa84744e8996305a6f4610d4d03ba14e50ba094363731ac039",
+    "5d8c2c6a329087f0003a69f8a0509d6e6b126a55c795f46d4c0c9795e2cba9d0",
+    "1f361b273b574506dfc98f81fe142e177715f95bfeeb429ccebbde9d082c06d3",
+    "32a272ed6e7e8f9e447fa4c72c9a3dc60050312adc131b7441823d29328499ac",
+    "59426f8cd6c548c30f12aee6a13b9942611ae9d72db9f6ed1cb3acc880ca7955",
+    "7a60355369ed995c3218a4ae48957c42044c94cccc2a968bf2cbfbb5ef19049d",
+    "242014b646ccaee2f8e07cea0c483811cce9b0a687f3d60218971aef6f0c2de3",
+    "dd63bd5510b1f853f64c10344b5b4b6410c4c8a60551f7aa6c1737b9671d52fd",
+    "309ddcd2cdcce0c687bd6b461bbf1efcff80f04d3237d191d0c168d8566e4448",
+    "27a16b28dc3665545336b02b92f5b6f233c7598c1cfd1b13f98ca7618fc936e6",
+    "b90650609769dee0487d7014028d78f3e48b4895467aa075ac86bd5b4168934b",
+    "3027b89cff656b3bf6335bed681b3d278d7dc94a0aae3aa9085d1a8235a255f2",
+    "bd065bb1c52e9f3647772dbffd61e47f351126add3c6ced213ba9f83814cc374",
+    "6068656786fb903d6f8b0c49fbb4e02a3669af3b642c891189306fb647b1840a",
+    "89470e7bb9360a181f9ccb5a1609fb0c416e9d29374f0f6e20ff3cc316356b29",
+    "83c709347655806e7cffa4833b0cf82d986e79b5536a6877492a313b467ef971",
+    "2c9823c851186c059a741c03030000c6b965e1b1d4843ec06f98cf390aa690e9",
+    "5086ba421009df75ec15a8dc2d0b552654915a4eeedfd56592bf638b437bba1b",
+    "0778f98875eba86519d039e3228300ddbccc5985c73c2d2e06a1b18f827e2af3",
+    "0172aab1b79e191109633fa07850ad8ebe87897c5b58796a4dab48e1e30ab56a",
+    "57d4939d7991c7ef31c4d1e8e345b3a358b605c1af9a97de1176596302197e5d",
+    "b02d0260c59f9ba5a985b6a8f2b85745eb582bb6a352e0949822dc2fae30a54d",
+    "3401cca179417abee8ce032cdf36282cb41815354c6ec19d8b4129b53a29c75b",
+    "26082bb5dd2dba68b80ccc1f2430deafaf3e2d9f24b29acaaabcd5621eea6f26",
+    "a674b360b82c3d709257e8136fff754f7304f8b0fa60cba53058af9b2aa30639",
+    "d7640739e6e04e527134352a3b8d3a96e3c19303743cfc9c3f55b05881f136fa",
+    "d5c61bfabacb502af2f910794a9f2c2947e6e2445cb2a3cf18b1229f988eed95",
+    "80bbf672facb2901fa38ac3049bbea953bf8fe8fa2f0fdaa045f0a44438270b5",
+    "9862ce7f19ba74d01ae5f81f5b87226b87b57926e41814127ec99bb739f7aa9a",
+    "491b916bf1615523b4bd646cb8c169f49382fd886472455b3600b721092c477c",
+    "a7c3f900e9d1b1cd20a621163591cef04ded713c29e9ee73913b7ad9edac3fac",
+    "6e46612ea55a50bd0e3b924bc09215035ed947a275a673e59e6847ee62f1497a",
+    "06830610e25b5745e66eb0a239ed2e936b6b1a72e6a597d4a80f889ff3ac4d2c",
+    "dbd23895c4e215168b29ca21f5db455ad318405e9ccb20139e293c635d8f886d",
+    "1543c2b3fa9e614995447230ccaed7e5d220682b863c624d353c7ad1dc9b30f7",
+    "710989398fe5a95fa828c07f0aa33c5df0a572ba34a20f9719db3668b1ed9bed",
+    "3db7033191127ffdd53bdca09bdceaf0cb146678022bf14dc3c2a5d0f13624f5",
+    "7a1490bf95160a425be75423ae5d2313db497a033ebcb93b900ce99a868dde0c",
+    "c8e0012649c785a2f76e10cb5d1dc302f00b43560502ee3328b8515bf37546dd",
+    "394c58cdff2aadac13a744929e936838d36faaed396d3239e04f09b07132dc56",
+    "5d0c92a47bca03a39504fcb12024d401408b8d0efad47583b2018aa345c97486",
+    "127b1ad32c2fdf4fef0c5c110d0adea2bd2f04cdb4c6a09be0fa945f29990e80",
+    "989783e76212a6ee7f2fcfdf95a002132a56566c21884c6e61cb87b7438275b1",
+    "d58a71028cc451385454eb653df725dea23b685c43642b500989126a06d3114a",
+    "1f545fa7469aa5e34b0712268ef4d08e62d6235dc933e769f902510f1fb94813",
+    "d13a84bd425da7290a6352bf14a13558ac9694b59be1d480e929f923b5a116d5",
+    "50fdfc1d24a5d5e09e49200bb13e561933840e884b4f7a1251fca6ab417d8954",
+    "f081d33645bc09e85192e07f36ad171b75c0783828a5ed3d196d0a7dd2f7d553",
+    "c4ceb7b2ee23e465910bb3ab0bf416a784cfe484d9ad632e13fbe5c557f2512d",
+    "b59039a70d4a40a5a2e08ea0c996e0dedef9cf1bf0c34c778850e83f1ce40f4c",
+    "bffb105be3bdb73ae89a9bf4f79980fa2da558b2ef09ddf84276dbb79c94945e",
+    "a4d9b7b36643e9af3eb582cf87eeaa2f9c66ca575320dfed6b4e53f58f40caa7",
+    "3453d42565991b2da3d424a54db3570222500d042e302a427f82ae8c550cf8cb",
+    "1a9dd4f43781b3a8f3b60badf970db774380e74a3e7e27edc5fd7f6b64484397",
+    "605d69352ea3d79bf09ecc6c524713922e754bd4c464ae918577cdfec4b98b73",
+    "e07ef1ff0fb7c96746f44e2baa6492f5d839a8d7ef616e70314be2d7c87d3a5f",
+    "9f062fe6a39e8d57c93985b703cb519299c47e1e28af99a21a7caf8106875932",
+    "a5c85443e49b8619e7536d86afc21ce682c746354d744c8e0cece7ad226d3254",
+    "7555f102826fddce3287c1d16cbe984cea1ecd18226d242784bc8d059d8252c6",
+    "6d7ea636d15823709c590cf9d97148d0e45a26447dbb30f0b7357987dfe6cbf7",
+    "17377a33737cbe1bfb946b4be871022d0cf40aac3b10681fc9dc46a3df0e6ece",
+    "1cc29c4d2bf64a91732272a64b61a67749708d03d4a488d6b269d89e202a76ed",
+    "7f109e8daa12b6857c33c8a32fa44fde4db983680507131c4c38bde0b9698f3d",
+    "579cdc470fc95a4d72dfc4c7f90eb8b095236b25a2d18ca102c8b74ceea7042f",
+    "192cbba77f7a16c05975b785c09ea66c2e9f1a6f75186b1838c8c78da010438b",
+    "836ffdf884f9e418143b58478aa314e592684d518a6d580c703240158ae7ff08",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8",
+    "10df216116149510b142e6b907b141ffa8a915299b30b83e051a7ea9c5c188b8"
+  ]
+}

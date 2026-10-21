@@ -1,0 +1,451 @@
+{
+  "config": {
+    "drive": "direct",
+    "realClock": false,
+    "realTimers": false,
+    "cube": true,
+    "alpha": false,
+    "transformedStage": false,
+    "holdMetrics": true,
+    "focus": true,
+    "preKey": false,
+    "isolate": true,
+    "window": null,
+    "previewScale": 1.0,
+    "frames": 90,
+    "fps": 30,
+    "preset": "medium",
+    "encode": true,
+    "samples": true,
+    "threads": null,
+    "transport": "stdin",
+    "hash": true
+  },
+  "size": [
+    1280,
+    720
+  ],
+  "videoSeconds": 3.0,
+  "wallSeconds": 10.434516,
+  "speedVsRealTime": 0.2875073458126855,
+  "msPerFrame": {
+    "mean": 112.15517777777784,
+    "max": 213.181,
+    "draw": 1.0844555555555555,
+    "captureReadback": 5.999622222222223,
+    "hashAndRawDump": 97.81159999999998,
+    "pipeToFfmpeg": 0.05312222222222221
+  },
+  "settleRedraws": 2,
+  "droppedEngineFrames": 0,
+  "ignoredPointerEvents": 0,
+  "heldViewFocusEvents": 0,
+  "metricsChangesWhileHeld": 0,
+  "heldEvents": [],
+  "channelMessagesAnsweredByClock": {
+    "flutter/textinput": 32
+  },
+  "timersFiredOnClock": 5,
+  "timersStillWaiting": 0,
+  "clips": [
+    "clip.mp4"
+  ],
+  "samples": [
+    {
+      "frame": 0,
+      "t": 0.0,
+      "box": {
+        "expectedLeft": 20.0,
+        "controllerValue": 0.0,
+        "expectedControllerValue": 0.0,
+        "renderTreeLeft": 20.0,
+        "pixelLeft": 20.0,
+        "pixelWidth": 40.0
+      },
+      "implicit": {
+        "expectedWidth": 60.0,
+        "renderTreeWidth": 60.0,
+        "pixelWidth": 60.0,
+        "expectedGB": [
+          64,
+          255
+        ],
+        "pixelGB": [
+          64,
+          255
+        ]
+      },
+      "text": {
+        "expected": "",
+        "field": "",
+        "focused": false
+      },
+      "list": {
+        "expectedOffset": 0.0,
+        "offset": 0.0
+      },
+      "spin": {
+        "expected": 0.0,
+        "controller": 0.0
+      }
+    },
+    {
+      "frame": 15,
+      "t": 0.5,
+      "box": {
+        "expectedLeft": 42.65181541442871,
+        "controllerValue": 0.16666666666666666,
+        "expectedControllerValue": 0.16666666666666666,
+        "renderTreeLeft": 42.65181541442871,
+        "pixelLeft": 42.697776146039324,
+        "pixelWidth": 39.89803921568627
+      },
+      "implicit": {
+        "expectedWidth": 60.0,
+        "renderTreeWidth": 60.0,
+        "pixelWidth": 60.0,
+        "expectedGB": [
+          64,
+          255
+        ],
+        "pixelGB": [
+          64,
+          255
+        ]
+      },
+      "text": {
+        "expected": "",
+        "field": "",
+        "focused": true
+      },
+      "list": {
+        "expectedOffset": 0.0,
+        "offset": 0.0
+      },
+      "spin": {
+        "expected": 0.25,
+        "controller": 0.25
+      }
+    },
+    {
+      "frame": 20,
+      "t": 0.666667,
+      "box": {
+        "expectedLeft": 60.555399656295776,
+        "controllerValue": 0.22222233333333333,
+        "expectedControllerValue": 0.22222233333333333,
+        "renderTreeLeft": 60.555399656295776,
+        "pixelLeft": 60.57426440514857,
+        "pixelWidth": 39.95098039215686
+      },
+      "implicit": {
+        "expectedWidth": 76.6667,
+        "renderTreeWidth": 76.6667,
+        "pixelWidth": 76.62295081967213,
+        "expectedGB": [
+          83,
+          226
+        ],
+        "pixelGB": [
+          82,
+          226
+        ]
+      },
+      "text": {
+        "expected": "T",
+        "field": "T",
+        "focused": true
+      },
+      "list": {
+        "expectedOffset": 0.0,
+        "offset": 0.0
+      },
+      "spin": {
+        "expected": 0.3333335,
+        "controller": 0.3333335
+      }
+    },
+    {
+      "frame": 30,
+      "t": 1.0,
+      "box": {
+        "expectedLeft": 112.7734375,
+        "controllerValue": 0.3333333333333333,
+        "expectedControllerValue": 0.3333333333333333,
+        "renderTreeLeft": 112.7734375,
+        "pixelLeft": 112.83537056692975,
+        "pixelWidth": 39.88039215686275
+      },
+      "implicit": {
+        "expectedWidth": 110.0,
+        "renderTreeWidth": 110.0,
+        "pixelWidth": 110.0,
+        "expectedGB": [
+          120,
+          168
+        ],
+        "pixelGB": [
+          120,
+          168
+        ]
+      },
+      "text": {
+        "expected": "Typed",
+        "field": "Typed",
+        "focused": true
+      },
+      "list": {
+        "expectedOffset": 0.0,
+        "offset": 0.0
+      },
+      "spin": {
+        "expected": 0.5,
+        "controller": 0.5
+      }
+    },
+    {
+      "frame": 45,
+      "t": 1.5,
+      "box": {
+        "expectedLeft": 220.0,
+        "controllerValue": 0.5,
+        "expectedControllerValue": 0.5,
+        "renderTreeLeft": 220.0,
+        "pixelLeft": 220.0,
+        "pixelWidth": 40.0
+      },
+      "implicit": {
+        "expectedWidth": 160.0,
+        "renderTreeWidth": 160.0,
+        "pixelWidth": 160.0,
+        "expectedGB": [
+          176,
+          80
+        ],
+        "pixelGB": [
+          176,
+          80
+        ]
+      },
+      "text": {
+        "expected": "Typed on o",
+        "field": "Typed on o",
+        "focused": true
+      },
+      "list": {
+        "expectedOffset": 182.1284294128418,
+        "offset": 182.1284294128418
+      },
+      "spin": {
+        "expected": 0.75,
+        "controller": 0.75
+      }
+    },
+    {
+      "frame": 60,
+      "t": 2.0,
+      "box": {
+        "expectedLeft": 327.2265625,
+        "controllerValue": 0.6666666666666666,
+        "expectedControllerValue": 0.6666666666666666,
+        "renderTreeLeft": 327.2265625,
+        "pixelLeft": 327.2842372762075,
+        "pixelWidth": 39.88039215686275
+      },
+      "implicit": {
+        "expectedWidth": 160.0,
+        "renderTreeWidth": 160.0,
+        "pixelWidth": 160.0,
+        "expectedGB": [
+          176,
+          80
+        ],
+        "pixelGB": [
+          176,
+          80
+        ]
+      },
+      "text": {
+        "expected": "Typed on our ow",
+        "field": "Typed on our ow",
+        "focused": true
+      },
+      "list": {
+        "expectedOffset": 637.2633442282677,
+        "offset": 637.2633442282677
+      },
+      "spin": {
+        "expected": 0.0,
+        "controller": 0.0
+      }
+    },
+    {
+      "frame": 75,
+      "t": 2.5,
+      "box": {
+        "expectedLeft": 397.3481845855713,
+        "controllerValue": 0.8333333333333334,
+        "expectedControllerValue": 0.8333333333333334,
+        "renderTreeLeft": 397.3481845855713,
+        "pixelLeft": 397.40418463827444,
+        "pixelWidth": 39.898039215686275
+      },
+      "implicit": {
+        "expectedWidth": 160.0,
+        "renderTreeWidth": 160.0,
+        "pixelWidth": 160.0,
+        "expectedGB": [
+          176,
+          80
+        ],
+        "pixelGB": [
+          176,
+          80
+        ]
+      },
+      "text": {
+        "expected": "Typed on our own clo",
+        "field": "Typed on our own clo",
+        "focused": true
+      },
+      "list": {
+        "expectedOffset": 893.27312707901,
+        "offset": 893.27312707901
+      },
+      "spin": {
+        "expected": 0.25,
+        "controller": 0.25
+      }
+    },
+    {
+      "frame": 89,
+      "t": 2.966667,
+      "box": {
+        "expectedLeft": 419.9078460037708,
+        "controllerValue": 0.988889,
+        "expectedControllerValue": 0.988889,
+        "renderTreeLeft": 419.9078460037708,
+        "pixelLeft": 419.95128594016927,
+        "pixelWidth": 39.92549019607843
+      },
+      "implicit": {
+        "expectedWidth": 160.0,
+        "renderTreeWidth": 160.0,
+        "pixelWidth": 160.0,
+        "expectedGB": [
+          176,
+          80
+        ],
+        "pixelGB": [
+          176,
+          80
+        ]
+      },
+      "text": {
+        "expected": "Typed on our own clock",
+        "field": "Typed on our own clock",
+        "focused": true
+      },
+      "list": {
+        "expectedOffset": 900.0,
+        "offset": 900.0
+      },
+      "spin": {
+        "expected": 0.4833335000000001,
+        "controller": 0.4833335000000001
+      }
+    }
+  ],
+  "frameSha256": [
+    "054465b6e3d63ce1468477d2267921607ec0a9e11b8f03df8cd517430bb11e1b",
+    "207b8420c79c1b21f171e14b041346cf4bb952a9e0e905af09ba1e8f3f011212",
+    "4cfcd21667132b6eaae9ec939eb9e736a77ebf43aebcbd71195e7c4b8d8ff2b0",
+    "7cda21b376a771634a417ef03830e2bdcf6b0057ca2fc770575927e34463f513",
+    "805c2d4e05ae03fb7deef2bd66cab70dd4ac1c25523e92df09178cd624676013",
+    "1c51bcebb6626cb1bc4506c9246e42cbb1e224dfe18219b22f53fc7838534d0d",
+    "bd595c6d1205ef3a37cb9b1aee44bae7f7b8d8118f7b61ce7830c848e9b8f7cb",
+    "127e8e26ea78450b4d5e1693a8027cdc4b7bcfaf3e71ecda54eca44115074a23",
+    "d8545003024961e41c0a7ee66316fbd8ad35a169a7b4c5dd4b1bfda0b621c989",
+    "8b16040932181ad56816b97bbf25a7141b9a85dcd1120cab390d5ec843eeef5b",
+    "4decfb1ee012624997f74e0e67f297a60fd32acefb6141140d76fb0bb1f74464",
+    "66cd18de8335dc79bae4977f317531bc47b516b815b2d3b2cda4957d3dd14ddb",
+    "478a1d84d1d21627da422205cf447885f357d89ed98afd04e204444e8b64ac99",
+    "8219bc52a4ee1faa5f74096dca6ad0876a6fda56364b5a7355203aa4c6c6472c",
+    "4b45316afda3b205bd9600102dd863e7595abb8c3ccda428dda891d0d8cb0a29",
+    "7e1fcf0f7cac67d994bc301a16fa75b3492fe41fc5e11386bf8668439824b0b3",
+    "a5b2867a0f64bbb8b4d67184785b59b45f4d8ff2d7b37ec3cb8234deeada9ba3",
+    "269b6af3f00e9d45cc88db4537564a95cdc872cf0423145ddff98289e830d322",
+    "2987a0606a89a40f31464f845ae82516e9f4763e02df1f55404ddddcaa8eaeee",
+    "5953f2a9fe8b1853bab31f8f700c4953196905302b8d71d7c645947217e30e94",
+    "0e2dd1b1b13eb6e593b91792d9f57d0e143528692f4b2818c2f7a9c4963f2524",
+    "4c788d0c41e12515c38aa6135c7738213f2c45cf4c8ebb21675f985fa22954be",
+    "b4a48efa00f4c680efe061268560e2853720ea886eb0b947d0716e767ee39cb6",
+    "dc0356654c6b5698f8a3a1d1f54ac6218719ef4a9b0b5394581e3aed9949c807",
+    "78f0ecc75022bec6f24e08f127faa3ef00f583e07de913c00fa4b830bdfa4ac3",
+    "752a7babdac9d8b30cad734092474d26558eaa288ff6b6b49a1483663219d494",
+    "8c252a31bd277635c3dfca549f9273574b14363e84b7dedf76ea0a2ef3214a68",
+    "393991095dfcace245a8b99233d16797a72e8d663996eb6e9db310c3f3797326",
+    "813ae4088a254a0281a5a1d3803220f3df4b8ec9d5cf865b4d067bef03d69684",
+    "4082a4f6782e6117b4f3ce21c9d3b0dda43bf8ff9f755126001deb7c2a23b9ac",
+    "763979013b07c14517bd64b3f85ef29cad8f5a41ef1db517e603b6b175538b89",
+    "30b678f789937399d5cc8c276b2c7e2e56019e086dab7ce22524395dfd1c3102",
+    "1751e367ce0321f4ba0dc46b6dd8b2cc19c7d4a2ce2dffcb0fe161585f17044f",
+    "f1a7f52f4cea82278145db428fd30deb9e9dbd8c27d7b3350fd7b2fc485b3793",
+    "d1516ad05b4e1c55980ca91574d4c9719155c1b369da2ba494c1fda8b545d076",
+    "1254dc810ab5496897415c43271ccb18d8a0c284a0bd4c08f06e0f93642a2bc1",
+    "b7c7c02f175fec5141f4e9f5c84ec8f7771994525e241284b6327bb4ad9cfcce",
+    "ba964e40a1d2bc38ffd1ebad47eb42f1f36acac207457acd392381867c867785",
+    "435c9207aedea5adbcbc0bd34cba138b190f1d1689f62b8c3f60aa553afbefff",
+    "40e5da4fc6533e27bbbe9d073a5fe5987fb9bdec5d5bf35575e2a5390f1843ab",
+    "400eb5512bf7d584204dc536103e441feb4bd4f4885446e9cbe53865ed2e70a9",
+    "e1c4e7fc771e7572e7fefaac43251331ac0c69a8c4b0deba960ed92e71c3a904",
+    "d0f5ef088eae1de88bd23e5023694a5256c8b0ed8093967df36cc449aaa2d283",
+    "2713864f6ead6f59c73a1cf187ee629ee71bd8f431f308bdaa218f0ea0edb627",
+    "4cbf0e9c1876226afb2dce6055277c96e954429f1bd29dba3d11909c7ceecfd6",
+    "a0fd15f38cc1cc4047d9b4f57e42d72258513e48b00ad9544dbb17c35e962e41",
+    "378cb8d197e24bc331bfb477304b8d3c203617516575f1aea3c5b08d3563b6ab",
+    "4f8efb1d2b8fcde50cdb4c148dba0a0495a7df909513cc2cc13f2b7b956c017b",
+    "20909ec583ddd6b3a75839ab882afb5ee8071675ac75df14ac74ff1b74ba6b22",
+    "1f4d3efc3f09c355926c08544976d45b623fb350840d6731030d7f7fe3af237f",
+    "cc9fe9c70569a21a1939bca647c1787db6909b8e0a1fa9ffb029b077c377e1e8",
+    "f6eb9c806e380d4ee353484519f6b2146c20b3c7c447080333c9c55378eb7377",
+    "d3b103d76eb993d25c284a1a86e96d6089cf1240c039d046aac7c9febc181c0e",
+    "80dc59c4efd5217fe4631f54ba9a249ad887dbd3397a97b7787716210717f0a3",
+    "d350a675a71e550d26a37a8e8c799a253332c39c386ef827a827aaf69ea2ade0",
+    "0f517641c29ba1102f4cb145735c48796351d5695ee494109a1adbdd38e995f5",
+    "e405b69018e4e4634632e2f0bfe62430c49b8fa86b7e87d9c8a2f2c93ffc7706",
+    "309349525fca9162bbf904c9b1b66050dce27fba0b0a50cad47347e4358e45c9",
+    "7a30b42103932ef0e864b33a81a4c2697e5b95eb3ad21e82f442f626ead24cbd",
+    "6bd8a397e2a32a023c11193e48c78dc8667dd46d358ee637a4f939b10b3e8a9a",
+    "02237c2a6ae0774928062b62491f6d938704c23ea08a3c313deb7512ce025718",
+    "6b28fb4c16311c1534607796d913e04b2b68b7cbc847debc7e5e53d463ef07d5",
+    "8c2e23cff32a9a6e553c4ff62a0906431e74f9b859c0b39388a82c67a5f70e53",
+    "b88a905bb033f071dcac7a906819dcdcf261b9036e604b59b8feefb308324abd",
+    "05612bf8f99336ae43e4ae9fa9db3251cb607773cc81416a97886bd5658cb2e0",
+    "19c4600ec4eb310d506f5d2902bae3ec4edc2449f2cd546904953cad1dcf0683",
+    "7001654e49c5a1937d25f96274367b1050b7bbc8cee794c23e2bfff504b291f4",
+    "0ff8445257205cb336c5242e140d516bcd2036c97aa5546c8571881d48df3aa0",
+    "8b10da5b14c951f825c7ad13918441317433226777c5eff4b2d60601bd4e28b4",
+    "1fbd7649ecb8638eef9128b776223d82f3e4dc449659bcd57d400a5b0289bded",
+    "935d30771279ace8f554d4215451e8199a1268a5acdb47f7570b5decd9c9e34e",
+    "df43cc20565e66f975541a21d260ea8fc8058fbd3ba2e499f4ea5e11097f8a67",
+    "2abb8f1ecde6b803e103110c8149a2d5e25f325e7eadb01853b8f8672e4e1da5",
+    "14d21942f0cdde9a35ac07ab9323b89b2bdbca1aae06225a4c19aac5cc579516",
+    "20471abd3b4c31ff4531916b458ee27b7aa79fd2f65c2f1a9a141a2f893b63bd",
+    "29dddf08e8d9765ad899b58af07b4598afc4e3691d6fb51fc66841b975f8be2d",
+    "f41517aa8f3283d387b8d8510f4b8914e1b648469dd87dfce29b9d1fd034ec51",
+    "b896ca4d0ef5833c96d0f59b966a25970a554cb3055fb32854fbf3f58bb069aa",
+    "54c0e2782f7e16287c3a51c9a0434a9d369c73047e427646d7f8e795e0c38ab8",
+    "230d97e15f1cfc17c5065804f9acbf16bcf7ded624d49b2108a1478d9dc078f9",
+    "93090070cd279f039c3477c7b070cc839521ab171f9ca716face30d519907f5d",
+    "e7fe5930fd38b997ac7b1ebf0e6ce1ecacec10ed87ae7d8af8255b39ec57fe3c",
+    "39ca01a3335de947617188eca555692fd3c7c9a0fb9d55be7d4d906a4fcb42a1",
+    "a082c2d97a6b98fd22bfaa4210816358f9cf3c35a64afa6d1e04e04c0eddc5ca",
+    "43fd5a40ed7fcce39b85d2f55364d717a0d3c860616fefa2e011f4009e91fbee",
+    "1ba94502265636add0239e9c4981f2712f5bcbc5817b9e01eca7771c5ca83b7d",
+    "68e1681c3fcc8ede730885bfe2e70b3dad003022ae3bf2c73c5e22fc9594106f",
+    "fd149b46f32e7cc67dd279f8fb485ea741c6d436c360203a975678b9aefcc44e",
+    "fb36153ecbd5dfa425096a0150e382afa5b2f91141fa741021235c4d35ae4710",
+    "f84512e009429cb29dd47d99dcb58cd87b68f7e7ac62ac8f98cb61427284884c"
+  ]
+}

@@ -1,0 +1,21 @@
+name: stage3d
+description: "Step 1 spike: a real 3D phone (flutter_scene) behind live Flutter layers locked to the same camera, and the cost of baking a widget into the scene."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  blaq_reel:
+    path: ../../blaq_reel
+  flutter_scene: 0.24.3
+  vector_math: ^2.1.4
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

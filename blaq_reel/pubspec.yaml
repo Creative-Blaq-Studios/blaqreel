@@ -30,6 +30,19 @@ dependencies:
   # reading files through the studio (lib/src/live/). Only the web side of a
   # conditional import uses it.
   web: ^1.1.0
+  # The 3D stage (lib/stage3d.dart, lib/src/stage3d/): a real 3D phone,
+  # light and floor drawn by flutter_scene behind live Flutter layers.
+  # flutter_scene needs Flutter 3.47+ and Flutter GPU turned on. Only
+  # package:blaq_reel/stage3d.dart imports it.
+  flutter_scene: 0.24.3
+  vector_math: ^2.1.4
+  # A shot rendered on the frame clock (lib/shot.dart, lib/src/shot/): the
+  # 3D layer's tick deltas read the frame clock through package:clock, and
+  # every frame's SHA-256 goes in the render's report, so two renders can be
+  # compared byte for byte. Both were already in the graph (flutter_scene,
+  # flutter_test).
+  clock: ^1.1.1
+  crypto: ^3.0.6
 
 dev_dependencies:
   flutter_lints: ^6.0.0

@@ -1,0 +1,145 @@
+{
+  "flutter": "3.47.2 stable (Impeller, Metal), profile=profile",
+  "flutter_scene": "0.24.3",
+  "viewport": [
+    1280.0,
+    720.0
+  ],
+  "devicePixelRatio": 2.0,
+  "refreshHz": 120.0,
+  "measureSeconds": 12,
+  "timing": [
+    {
+      "mode": "cardLiveStill",
+      "frames": 1421,
+      "seconds": 12.01,
+      "fps": 118.25,
+      "refreshHz": 120.0,
+      "missedVsyncs": 8,
+      "framesOverBudget": 1,
+      "framesOver16_7ms": 0,
+      "buildMs": {
+        "n": 1421,
+        "p50": 0.848,
+        "p90": 1.014,
+        "p99": 1.979,
+        "max": 2.544,
+        "mean": 0.895
+      },
+      "rasterMs": {
+        "n": 1421,
+        "p50": 0.387,
+        "p90": 0.538,
+        "p99": 1.016,
+        "max": 13.766,
+        "mean": 0.446
+      },
+      "totalSpanMs": {
+        "n": 1421,
+        "p50": 1.327,
+        "p90": 1.732,
+        "p99": 3.413,
+        "max": 31.062,
+        "mean": 1.496
+      },
+      "frameIntervalMs": {
+        "n": 1420,
+        "p50": 8.333,
+        "p90": 8.334,
+        "p99": 8.337,
+        "max": 50.002,
+        "mean": 8.457
+      },
+      "pacedFrames": 0,
+      "timingClockMatched": true
+    },
+    {
+      "mode": "cardFrozen",
+      "frames": 1416,
+      "seconds": 12.0,
+      "fps": 117.92,
+      "refreshHz": 120.0,
+      "missedVsyncs": 15,
+      "framesOverBudget": 32,
+      "framesOver16_7ms": 10,
+      "buildMs": {
+        "n": 1416,
+        "p50": 0.883,
+        "p90": 1.05,
+        "p99": 2.086,
+        "max": 3.187,
+        "mean": 0.932
+      },
+      "rasterMs": {
+        "n": 1416,
+        "p50": 1.38,
+        "p90": 2.877,
+        "p99": 15.45,
+        "max": 45.337,
+        "mean": 1.761
+      },
+      "totalSpanMs": {
+        "n": 1416,
+        "p50": 2.321,
+        "p90": 4.305,
+        "p99": 20.852,
+        "max": 54.551,
+        "mean": 2.999
+      },
+      "frameIntervalMs": {
+        "n": 1415,
+        "p50": 8.333,
+        "p90": 8.334,
+        "p99": 16.665,
+        "max": 41.668,
+        "mean": 8.481
+      },
+      "pacedFrames": 0,
+      "timingClockMatched": true
+    },
+    {
+      "mode": "screenOnly",
+      "frames": 1397,
+      "seconds": 12.01,
+      "fps": 116.25,
+      "refreshHz": 120.0,
+      "missedVsyncs": 15,
+      "framesOverBudget": 2,
+      "framesOver16_7ms": 1,
+      "buildMs": {
+        "n": 1397,
+        "p50": 0.876,
+        "p90": 1.462,
+        "p99": 2.658,
+        "max": 31.407,
+        "mean": 1.044
+      },
+      "rasterMs": {
+        "n": 1397,
+        "p50": 0.329,
+        "p90": 0.618,
+        "p99": 1.048,
+        "max": 3.759,
+        "mean": 0.399
+      },
+      "totalSpanMs": {
+        "n": 1397,
+        "p50": 1.325,
+        "p90": 2.306,
+        "p99": 6.221,
+        "max": 153.186,
+        "mean": 1.754
+      },
+      "frameIntervalMs": {
+        "n": 1396,
+        "p50": 8.333,
+        "p90": 8.334,
+        "p99": 16.664,
+        "max": 158.334,
+        "mean": 8.602
+      },
+      "pacedFrames": 0,
+      "timingClockMatched": true
+    }
+  ]
+}

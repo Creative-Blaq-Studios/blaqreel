@@ -1,0 +1,3 @@
+[2026-10-21T05:29:03.129591] rendering say-it-lift: 1080x1920 at 30 fps, 150 frames
+[2026-10-21T05:29:06.481213] warm-up pass: 3351 ms
+[2026-10-21T05:29:42.348979] rendered 150 frames (5.0s of video) in 35.85s: 0.14x real time

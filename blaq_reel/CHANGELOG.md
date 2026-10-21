@@ -4,6 +4,14 @@
 
 ### Fixed
 
+- **Blurs and shadows on the 3D stage's live layers came out many times too
+  wide.** The engine sizes a blur from the paint matrix before dividing by
+  w, and the layer's homography had w at about the camera's distance, so
+  every `BoxShadow`, `ImageFiltered` and `MaskFilter` blur in a live layer
+  (the app's own card shadows among them) spread about 17 times further
+  than drawn flat. `StageCamera.layerTransform` now scales the homography
+  to w = 1 at the layer's centre, which moves no point.
+
 - **Nothing a line lifts, focuses or moves hangs over the next screen.** A
   lifted part held to the screen change and came down during it, drawn over
   the screen pushing in; a focus let go as the next screen arrived. Now a
@@ -13,6 +21,26 @@
   there is little room. A part that `stay`s is gone as its screen leaves.
 
 ### Added
+
+- **A frame clock for rendering inside a running app** (step 1 of the
+  native editor; `package:blaq_reel/clock.dart`, no `flutter_test`).
+  `FrameClock` is a binding that holds the app's frames and steps them at
+  exact times: every ticker, animation and app timer follows it, and the
+  window's focus, input and text-input system are kept out of the frames.
+  `captureFrame` reads the stage's pixels, and `FrameEncoder` writes H.264,
+  ProRes 4444 or VP9 with alpha. In the macOS spike (`spikes/clock/`,
+  `docs/step1/clock.md`) three launches gave byte-identical frames, with a
+  blur, a shadow, a picture and a flutter_scene cube in them.
+- **A shot: a live screen on the real 3D phone, rendered on the frame clock**
+  (step 1 of the native editor; `package:blaq_reel/shot.dart`). A shot is a
+  JSON script (`ShotScript`): camera keyframes, the parts of the screen that
+  lift, each along a `ShotPath` (keyframes joined by cubic beziers whose
+  handles bend the path, walked at a continuous speed), the ghost a part
+  leaves in its slot, and words fed through one of the host's cues.
+  `ShotStage` draws it on the 3D stage: the app's screen live on the glass,
+  each part a live copy of the screen's own widget in front of it.
+  `blaqReelShot` opens it in the app's Mac build, live, or renders it to
+  H.264 or see-through ProRes 4444 and quits (`docs/step1/shot.md`).
 
 - **Several lifts, moves, pills or counts on one word.** `"move": [{…},
   {…}]` fires every item on the word, each with its own part, motion and

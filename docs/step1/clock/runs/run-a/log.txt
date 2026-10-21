@@ -1,0 +1,20 @@
+[2026-10-21T04:31:30.091110] config {"drive":"direct","realClock":false,"realTimers":false,"cube":true,"alpha":false,"transformedStage":false,"holdMetrics":true,"focus":true,"preKey":false,"isolate":true,"window":null,"previewScale":1.0,"frames":90,"fps":30,"preset":"medium","encode":true,"samples":true,"threads":null,"transport":"stdin","hash":true}
+[2026-10-21T04:31:30.103801] flutter_scene static resources in 0:00:00.012630
+[2026-10-21T04:31:30.103833] starting encoders
+[2026-10-21T04:31:30.103842] window 1600.0x1200.0 at 2.0x
+[2026-10-21T04:31:30.106652] frame 0: schedule
+[2026-10-21T04:31:30.106697] frame 0: step
+[2026-10-21T04:31:30.119659] frame 0: settle
+[2026-10-21T04:31:30.122843] frame 0: capture
+[2026-10-21T04:31:30.151799] frame 0: captured 1280x720
+[2026-10-21T04:31:30.254276] frame 1: schedule
+[2026-10-21T04:31:30.254319] frame 1: step
+[2026-10-21T04:31:30.255254] frame 1: settle
+[2026-10-21T04:31:30.255282] frame 1: capture
+[2026-10-21T04:31:30.266016] frame 1: captured 1280x720
+[2026-10-21T04:31:30.291151] frame 2: schedule
+[2026-10-21T04:31:30.291182] frame 2: step
+[2026-10-21T04:31:30.291852] frame 2: settle
+[2026-10-21T04:31:30.291871] frame 2: capture
+[2026-10-21T04:31:30.300193] frame 2: captured 1280x720
+[2026-10-21T04:31:40.541619] rendered 90 frames (3.0s of video) in 10.43s: 0.29× real time; redraws 2, dropped 0

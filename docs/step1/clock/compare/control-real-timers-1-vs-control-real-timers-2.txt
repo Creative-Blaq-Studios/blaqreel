@@ -1,0 +1,9 @@
+A: control-real-timers-1 (90 frames)
+B: control-real-timers-2 (90 frames)
+compared 90 frames: 84 byte-identical, 6 differ
+  084.rgba: 232 pixels differ, max channel delta 163, within x 496–499, y 286–343
+  085.rgba: 1480 pixels differ, max channel delta 1, within x 1220–1235, y 363–458
+  086.rgba: 1484 pixels differ, max channel delta 1, within x 1220–1235, y 363–459
+  087.rgba: 1488 pixels differ, max channel delta 2, within x 1220–1235, y 363–459
+  088.rgba: 1494 pixels differ, max channel delta 4, within x 1220–1235, y 363–459
+  089.rgba: 1496 pixels differ, max channel delta 6, within x 1220–1235, y 363–459

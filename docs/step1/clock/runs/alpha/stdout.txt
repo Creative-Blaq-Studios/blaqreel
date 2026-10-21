@@ -1,0 +1,21 @@
+[IMPORTANT:flutter/shell/platform/embedder/embedder_surface_metal_impeller.mm(53)] Using the Impeller rendering backend (MetalSDF).
+[2026-10-21T04:34:17.479089] config {"drive":"direct","realClock":false,"realTimers":false,"cube":true,"alpha":true,"transformedStage":false,"holdMetrics":true,"focus":true,"preKey":false,"isolate":true,"window":null,"previewScale":1.0,"frames":90,"fps":30,"preset":"medium","encode":true,"samples":true,"threads":null,"transport":"stdin","hash":true}
+[2026-10-21T04:34:17.508993] flutter_scene static resources in 0:00:00.029836
+[2026-10-21T04:34:17.509027] starting encoders
+[2026-10-21T04:34:17.509038] window 1600.0x1200.0 at 2.0x
+[2026-10-21T04:34:17.530229] frame 0: schedule
+[2026-10-21T04:34:17.530277] frame 0: step
+[2026-10-21T04:34:17.549576] frame 0: settle
+[2026-10-21T04:34:17.565837] frame 0: capture
+[2026-10-21T04:34:17.588017] frame 0: captured 1280x720
+[2026-10-21T04:34:17.730487] frame 1: schedule
+[2026-10-21T04:34:17.730521] frame 1: step
+[2026-10-21T04:34:17.731268] frame 1: settle
+[2026-10-21T04:34:17.731289] frame 1: capture
+[2026-10-21T04:34:17.744009] frame 1: captured 1280x720
+[2026-10-21T04:34:17.767365] frame 2: schedule
+[2026-10-21T04:34:17.767413] frame 2: step
+[2026-10-21T04:34:17.768021] frame 2: settle
+[2026-10-21T04:34:17.768044] frame 2: capture
+[2026-10-21T04:34:17.780497] frame 2: captured 1280x720
+[2026-10-21T04:34:40.465578] rendered 90 frames (3.0s of video) in 22.93s: 0.13× real time; redraws 4, dropped 0

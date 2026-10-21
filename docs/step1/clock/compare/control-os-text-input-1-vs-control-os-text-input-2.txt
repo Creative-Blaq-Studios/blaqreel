@@ -1,0 +1,4 @@
+A: control-os-text-input-1 (90 frames)
+B: control-os-text-input-2 (90 frames)
+compared 90 frames: 89 byte-identical, 1 differ
+  012.rgba: 93546 pixels differ, max channel delta 15, within x 0–1219, y 20–719

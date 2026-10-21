@@ -1,0 +1,6 @@
+A: final-a/say-it-lift.report.json
+B: final-b/say-it-lift.report.json
+frames: A 150, B 150
+frames that differ: 0 of 150
+A: copy shows the screen's own words on 150 of 150 frames
+A: ghost box vs part's slot, worst corner/size difference: 2.5579538487363607e-13 pt over 150 frames

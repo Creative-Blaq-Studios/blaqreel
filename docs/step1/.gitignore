@@ -1,0 +1,6 @@
+# Step 1 evidence media stays on disk, out of git
+*.mov
+*.mp4
+*.webm
+*.png
+!*.md

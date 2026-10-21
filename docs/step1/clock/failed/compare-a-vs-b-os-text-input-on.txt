@@ -1,0 +1,8 @@
+A: run-a (90 frames)
+B: run-b (90 frames)
+compared 90 frames: 85 byte-identical, 5 differ
+  012.rgba: 93546 pixels differ, max channel delta 15, within x 0–1219, y 20–719
+  013.rgba: 97698 pixels differ, max channel delta 15, within x 0–1219, y 20–719
+  014.rgba: 15683 pixels differ, max channel delta 5, within x 344–503, y 402–677
+  015.rgba: 16856 pixels differ, max channel delta 4, within x 345–503, y 401–678
+  016.rgba: 16369 pixels differ, max channel delta 8, within x 344–503, y 401–678
