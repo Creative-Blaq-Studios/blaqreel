@@ -6,6 +6,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../doc/action.dart';
+import '../../doc/color.dart';
 import '../../doc/ease.dart';
 import '../../doc/layers.dart';
 import '../../doc/leave.dart';
@@ -144,8 +145,18 @@ class _GroupRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 5),
       child: Row(
+        // The label and the diamond stay with the first line of values
+        // (the tint's palette opens below it).
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 74, child: Text(group, style: St.body)),
+          SizedBox(
+            width: 74,
+            height: 24,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(group, style: St.body),
+            ),
+          ),
           Expanded(
             child: Wrap(
               spacing: 5,
@@ -176,7 +187,7 @@ class _GroupRow extends StatelessWidget {
             key: ValueKey('diamond-${ctrl.selected}-$group'),
             onTap: () => ctrl.toggleKey(group),
             child: Padding(
-              padding: const EdgeInsets.only(left: 6),
+              padding: const EdgeInsets.only(left: 6, top: 4),
               child: Diamond(look: look),
             ),
           ),
@@ -198,8 +209,10 @@ class _GroupRow extends StatelessWidget {
   };
 }
 
-/// The colour wash: a swatch per accent and an amount.
-class _TintField extends StatelessWidget {
+/// The tint: one swatch showing the colour washed over the layer at its
+/// strength (a checkerboard shows through it), its hex, and the strength.
+/// Clicking the swatch opens a palette to pick the colour from.
+class _TintField extends StatefulWidget {
   const _TintField({
     required this.ctrl,
     required this.prop,
@@ -209,58 +222,164 @@ class _TintField extends StatelessWidget {
   final Prop prop;
   final bool highlight;
 
-  static const _swatches = [
+  @override
+  State<_TintField> createState() => _TintFieldState();
+}
+
+class _TintFieldState extends State<_TintField> {
+  bool _open = false;
+
+  static const _palette = [
     Color(0xFFFF6B00),
     Color(0xFFFFD97A),
     Color(0xFF6A7BFF),
+    Color(0xFFA7F3D0),
+    Color(0xFFEF4444),
+    Color(0xFFFFFFFF),
+    Color(0xFF8A8A94),
     Color(0xFF111114),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final c = unpackColor(ctrl.value(prop));
-    final amount = c.a * 100;
-    return Row(
+    final ctrl = widget.ctrl;
+    final c = unpackColor(ctrl.value(widget.prop));
+    final none = c.a == 0;
+    final hex = colorHex(c.withValues(alpha: 1)).substring(1);
+    void set(Color to, double strength) => ctrl.setValue(
+      widget.prop,
+      packColor(to.withValues(alpha: strength.clamp(0, 1).toDouble())),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final s in _swatches)
-          Tap(
-            onTap: () => ctrl.setValue(
-              prop,
-              packColor(s.withValues(alpha: c.a == 0 ? 0.35 : c.a)),
-            ),
-            child: Container(
-              width: 18,
-              height: 18,
-              margin: const EdgeInsets.only(right: 4),
-              decoration: BoxDecoration(
-                color: s,
-                borderRadius: BorderRadius.circular(5),
-                border: Border.all(
-                  color:
-                      c.a > 0 &&
-                          s.toARGB32() & 0xFFFFFF == c.toARGB32() & 0xFFFFFF
-                      ? St.fg
-                      : St.line,
-                  width: 1.5,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Tap(
+              key: ValueKey('tint-swatch-${ctrl.selected}'),
+              onTap: () => setState(() => _open = !_open),
+              child: Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: _open ? St.accent : St.line,
+                    width: 1.5,
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4.5),
+                  child: CustomPaint(painter: _TintSwatch(c)),
                 ),
               ),
             ),
-          ),
-        NumberField(
-          value: amount,
-          unit: '%',
-          width: 60,
-          min: 0,
-          max: 100,
-          digits: 0,
-          highlight: highlight,
-          onChanged: (v) =>
-              ctrl.setValue(prop, packColor(c.withValues(alpha: v / 100))),
+            const SizedBox(width: 7),
+            SizedBox(
+              width: 64,
+              child: Text(
+                none ? 'none' : '#$hex',
+                style: St.num.copyWith(
+                  color: none ? St.fg3 : (widget.highlight ? St.accent : St.fg),
+                ),
+              ),
+            ),
+            NumberField(
+              key: ValueKey('v-${ctrl.selected}-tint-strength'),
+              value: c.a * 100,
+              unit: '%',
+              width: 58,
+              min: 0,
+              max: 100,
+              digits: 0,
+              highlight: widget.highlight,
+              onChanged: (v) => set(c, v / 100),
+            ),
+            const SizedBox(width: 5),
+            const Text(
+              'strength',
+              style: TextStyle(color: St.fg3, fontSize: 10.5),
+            ),
+          ],
         ),
+        if (_open)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                for (final p in _palette)
+                  Tap(
+                    key: ValueKey('tint-${colorHex(p).substring(1)}'),
+                    onTap: () => set(p, none ? 0.35 : c.a),
+                    child: Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        color: p,
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(
+                          color:
+                              !none &&
+                                  p.toARGB32() & 0xFFFFFF ==
+                                      c.toARGB32() & 0xFFFFFF
+                              ? St.fg
+                              : St.line,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                Chip(
+                  'None',
+                  key: const ValueKey('tint-none'),
+                  on: none,
+                  onTap: () => set(c, 0),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
+}
+
+/// A tint's swatch: its colour at its strength over a checkerboard, and a
+/// slash when it is none.
+class _TintSwatch extends CustomPainter {
+  _TintSwatch(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const cell = 6.0;
+    for (var y = 0.0; y < size.height; y += cell) {
+      for (var x = 0.0; x < size.width; x += cell) {
+        final dark = ((x / cell).floor() + (y / cell).floor()).isEven;
+        canvas.drawRect(
+          Rect.fromLTWH(x, y, cell, cell),
+          Paint()
+            ..color = dark ? const Color(0xFF2A2A30) : const Color(0xFF3A3A42),
+        );
+      }
+    }
+    canvas.drawRect(Offset.zero & size, Paint()..color = color);
+    if (color.a == 0) {
+      canvas.drawLine(
+        Offset(size.width, 0),
+        Offset(0, size.height),
+        Paint()
+          ..color = St.bad
+          ..strokeWidth = 1.6,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TintSwatch old) => old.color != color;
 }
 
 class _EaseChips extends StatelessWidget {

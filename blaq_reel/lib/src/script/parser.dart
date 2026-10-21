@@ -1,0 +1,1107 @@
+// Reads a scene script into lines (ScriptLine), checked against the one
+// list of words (ReelSchema): which block each line is in comes from its
+// indent, which line it is from its first words, and its values from the
+// slots and clauses its form allows. Every problem has its place and, when
+// the script can guess what was meant, a quick fix.
+import 'lexer.dart';
+import 'numbers.dart';
+import 'schema.dart';
+import 'tree.dart';
+
+/// Reads [source].
+ScriptDoc parseScript(String source) => _Parser(source).run();
+
+/// A suggestion of what can come next at a point on a line.
+class Suggestion {
+  /// [label] (what is inserted), meaning [about].
+  const Suggestion(this.label, this.about, {this.kind = SuggestionKind.word});
+
+  /// The words.
+  final String label;
+
+  /// What they mean.
+  final String about;
+
+  /// What they are.
+  final SuggestionKind kind;
+
+  @override
+  String toString() => 'Suggestion($label)';
+}
+
+/// What a suggestion is.
+enum SuggestionKind {
+  /// A line's first words.
+  line,
+
+  /// A clause's words.
+  clause,
+
+  /// A value from a list.
+  value,
+
+  /// Anything else.
+  word,
+}
+
+/// The run of one line through its form: its values, the role of each
+/// word, its problems, and (read up to a point) what could come next.
+class LineRun {
+  /// The line's form, once its first words are known.
+  LineForm? form;
+
+  /// Its values, by slot and clause id.
+  final values = <String, Object?>{};
+
+  /// Where each value is.
+  final spans = <String, Span>{};
+
+  /// Each word's role.
+  final roles = <TokenRole>[];
+
+  /// What is wrong.
+  final problems = <Diagnostic>[];
+
+  /// What could come next where the words ran out.
+  List<Suggestion> next = const [];
+}
+
+/// Runs [tokens] through [block]: a line's form and values. With
+/// [partial], the words are only those before a cursor, and [LineRun.next]
+/// says what could follow them.
+LineRun runLine(
+  List<Token> tokens,
+  BlockSchema block, {
+  bool partial = false,
+  Span? lineSpan,
+}) {
+  final run = LineRun();
+  final endSpan = tokens.isEmpty
+      ? (lineSpan ?? const Span(0, 0))
+      : Span(tokens.last.span.end, tokens.last.span.end);
+  // ── The first words: the longest head that matches ───────────────────
+  LineForm? form;
+  for (final f in block.forms) {
+    if (f.head.length > tokens.length) continue;
+    var ok = true;
+    for (var k = 0; k < f.head.length; k++) {
+      if (!tokens[k].isWord(f.head[k])) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok && (form == null || f.head.length > form.head.length)) form = f;
+  }
+  // A longer head still being typed wins in a partial run.
+  if (partial) {
+    final words = <String>[];
+    for (final t in tokens) {
+      if (t.kind != TokenKind.word) break;
+      words.add(t.raw);
+    }
+    final longer = [
+      for (final f in block.forms)
+        if (f.head.length > words.length &&
+            _startsWith(f.head, words) &&
+            words.length >= (form?.head.length ?? 0) &&
+            words.length == tokens.length)
+          f,
+    ];
+    if (longer.isNotEmpty &&
+        (form == null || words.length == form.head.length)) {
+      run.next = [
+        for (final f in longer)
+          Suggestion(
+            f.head.sublist(words.length).join(' '),
+            f.about,
+            kind: SuggestionKind.line,
+          ),
+        if (form != null) ..._afterHead(form),
+      ];
+      if (form == null) return run;
+    }
+  }
+  if (form == null) {
+    if (partial) return run;
+    final first = tokens.first;
+    if (first.kind != TokenKind.word) {
+      run.problems.add(
+        Diagnostic(
+          first.span,
+          'A line starts with a word. In ${block.about}, a line starts with '
+          '${_list(block.forms.map((f) => f.label))}.',
+        ),
+      );
+      run.roles.add(TokenRole(first.span, Role.error));
+      return run;
+    }
+    // Part of a longer head?
+    final starts = [
+      for (final f in block.forms)
+        if (f.head.length > 1 && f.head.first == first.raw) f,
+    ];
+    if (starts.isNotEmpty &&
+        tokens.length > 1 &&
+        tokens[1].kind == TokenKind.word) {
+      final both = first.span.to(tokens[1].span);
+      final guess = closest('${first.raw} ${tokens[1].raw}', [
+        for (final f in starts) f.label,
+      ]);
+      if (guess != null) {
+        run.problems.add(
+          Diagnostic(
+            both,
+            'Unknown “${first.raw} ${tokens[1].raw}” in ${block.about}. '
+            'Did you mean $guess?',
+            fix: TextFix(both, guess, 'Change to $guess'),
+          ),
+        );
+        run.roles.add(TokenRole(both, Role.error));
+        return run;
+      }
+    }
+    if (starts.isNotEmpty) {
+      run.problems.add(
+        Diagnostic(
+          tokens.length > 1 ? tokens[1].span : first.span,
+          '“${first.raw}” goes on: ${_list(starts.map((f) => f.label))}.',
+        ),
+      );
+      run.roles.add(TokenRole(first.span, Role.error));
+      return run;
+    }
+    final labels = [for (final f in block.forms) f.label];
+    final two = tokens.length > 1 && tokens[1].kind == TokenKind.word
+        ? '${first.raw} ${tokens[1].raw}'
+        : null;
+    var guess = two == null ? null : closest(two, labels);
+    var span = guess == null ? first.span : first.span.to(tokens[1].span);
+    guess ??= closest(first.raw, labels);
+    if (guess == null || !guess.contains(' ')) span = first.span;
+    run.problems.add(
+      Diagnostic(
+        span,
+        guess != null
+            ? 'Unknown “${first.raw}” in ${block.about}. Did you mean $guess?'
+            : 'Unknown “${first.raw}” in ${block.about}: a line there starts '
+                  'with ${_list(labels)}.',
+        fix: guess == null ? null : TextFix(span, guess, 'Change to $guess'),
+      ),
+    );
+    run.roles.add(TokenRole(first.span, Role.error));
+    return run;
+  }
+  run.form = form;
+  for (var k = 0; k < form.head.length; k++) {
+    run.roles.add(TokenRole(tokens[k].span, Role.keyword, form.about));
+  }
+  var i = form.head.length;
+  // ── Its own values ───────────────────────────────────────────────────
+  for (final slot in form.args) {
+    if (i >= tokens.length) {
+      if (partial) {
+        run.next = [
+          ..._slotSuggestions(slot),
+          if (slot.optional) ..._clauseSuggestions(form, run.values),
+        ];
+        return run;
+      }
+      if (!slot.optional) {
+        run.problems.add(
+          Diagnostic(
+            tokens.isEmpty ? endSpan : tokens.last.span,
+            '“${form.label}” needs ${slot.example}: '
+            '${slot.about.toLowerCase().replaceFirst(RegExp(r'\.$'), '')}.',
+          ),
+        );
+        return run;
+      }
+      break;
+    }
+    if (slot.optional && !_fits(slot, tokens[i])) continue;
+    final read = _readSlot(slot, tokens, i, run, noun: slot.id);
+    if (read < 0) return run;
+    i = read;
+  }
+  // ── Its clauses ──────────────────────────────────────────────────────
+  while (i < tokens.length) {
+    final t = tokens[i];
+    final open = [
+      for (final c in form.clauses)
+        if (!run.values.containsKey(c.id)) c,
+    ];
+    if (t.kind != TokenKind.word) {
+      run.problems.add(
+        Diagnostic(
+          t.span,
+          form.clauses.isEmpty
+              ? '“${form.label}” takes nothing more here.'
+              : 'Expected ${_list(open.map((c) => c.label))} here, not '
+                    '“${t.raw}”.',
+        ),
+      );
+      run.roles.add(TokenRole(t.span, Role.error));
+      return run;
+    }
+    Clause? clause;
+    for (final c in form.clauses) {
+      if (i + c.words.length > tokens.length) continue;
+      var ok = true;
+      for (var k = 0; k < c.words.length; k++) {
+        if (!tokens[i + k].isWord(c.words[k])) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok && (clause == null || c.words.length > clause.words.length)) {
+        clause = c;
+      }
+    }
+    if (clause == null) {
+      final goesOn = [
+        for (final c in open)
+          if (c.words.length > 1 && c.words.first == t.raw) c,
+      ];
+      if (partial && i == tokens.length - 1 && goesOn.isNotEmpty) {
+        run.roles.add(TokenRole(t.span, Role.keyword, goesOn.first.about));
+        run.next = [
+          for (final c in goesOn)
+            Suggestion(
+              c.words.sublist(1).join(' '),
+              c.about,
+              kind: SuggestionKind.clause,
+            ),
+        ];
+        return run;
+      }
+      if (goesOn.isNotEmpty) {
+        run.problems.add(
+          Diagnostic(
+            i + 1 < tokens.length ? t.span.to(tokens[i + 1].span) : t.span,
+            '“${t.raw}” goes on: ${_list(goesOn.map((c) => c.label))}.',
+          ),
+        );
+        run.roles.add(TokenRole(t.span, Role.error));
+        return run;
+      }
+      final used = [
+        for (final c in form.clauses)
+          if (run.values.containsKey(c.id) && c.words.first == t.raw) c,
+      ];
+      if (used.isNotEmpty) {
+        run.problems.add(
+          Diagnostic(
+            t.span,
+            '“${used.first.label}” is set twice on this line.',
+          ),
+        );
+        run.roles.add(TokenRole(t.span, Role.error));
+        return run;
+      }
+      final labels = [for (final c in open) c.label];
+      final guess = closest(t.raw, labels);
+      run.problems.add(
+        Diagnostic(
+          t.span,
+          form.clauses.isEmpty
+              ? '“${form.label}” takes nothing more, not “${t.raw}”.'
+              : guess != null
+              ? 'Unknown “${t.raw}” after “${form.label}”. Did you mean $guess?'
+              : 'Unknown “${t.raw}” after “${form.label}”: it takes '
+                    '${_list(labels)}.',
+          fix: guess == null
+              ? null
+              : TextFix(t.span, guess, 'Change to $guess'),
+        ),
+      );
+      run.roles.add(TokenRole(t.span, Role.error));
+      return run;
+    }
+    if (run.values.containsKey(clause.id)) {
+      run.problems.add(
+        Diagnostic(t.span, '“${clause.label}” is set twice on this line.'),
+      );
+      return run;
+    }
+    for (var k = 0; k < clause.words.length; k++) {
+      run.roles.add(TokenRole(tokens[i + k].span, Role.keyword, clause.about));
+    }
+    i += clause.words.length;
+    if (i >= tokens.length) {
+      if (partial) {
+        run.next = _slotSuggestions(clause.slot);
+        return run;
+      }
+      run.problems.add(
+        Diagnostic(
+          tokens[i - 1].span,
+          '“${clause.label}” needs ${clause.slot.example}.',
+        ),
+      );
+      return run;
+    }
+    final read = _readSlot(
+      clause.slot,
+      tokens,
+      i,
+      run,
+      id: clause.id,
+      noun: clause.id,
+    );
+    if (read < 0) return run;
+    i = read;
+  }
+  if (partial) {
+    run.next = _clauseSuggestions(form, run.values);
+    return run;
+  }
+  for (final c in form.clauses) {
+    if (c.required && !run.values.containsKey(c.id)) {
+      run.problems.add(
+        Diagnostic(
+          tokens.first.span.to(tokens.last.span),
+          '“${form.label}” needs “${c.label}”: ${c.about.toLowerCase()}',
+        ),
+      );
+    }
+  }
+  return run;
+}
+
+List<Suggestion> _afterHead(LineForm form) => [
+  if (form.args.isNotEmpty) ..._slotSuggestions(form.args.first),
+  if (form.args.isEmpty || form.args.first.optional)
+    ..._clauseSuggestions(form, const {}),
+];
+
+List<Suggestion> _slotSuggestions(Slot slot) => [
+  for (final c in slot.choices)
+    Suggestion(c.word, c.about, kind: SuggestionKind.value),
+];
+
+List<Suggestion> _clauseSuggestions(LineForm form, Map<String, Object?> have) {
+  // A key line of a part offers its path first, or its looks, not both.
+  final path = have.containsKey('move');
+  final looks = have.keys.any((k) => _looks.contains(k));
+  return [
+    for (final c in form.clauses)
+      if (!have.containsKey(c.id) &&
+          !(path && c.prop != null) &&
+          !(looks && _pathClauses.contains(c.id)))
+        Suggestion(c.label, c.about, kind: SuggestionKind.clause),
+  ];
+}
+
+const _pathClauses = {'move', 'bend', 'in', 'out'};
+const _looks = {
+  'rotateX',
+  'rotateY',
+  'rotateZ',
+  'scale',
+  'opacity',
+  'tint',
+  'blur',
+  'radius',
+};
+
+bool _startsWith(List<String> head, List<String> words) {
+  if (words.length > head.length) return false;
+  for (var k = 0; k < words.length; k++) {
+    if (head[k] != words[k]) return false;
+  }
+  return true;
+}
+
+/// Whether [t] could start a value of [slot] (for an optional one).
+bool _fits(Slot slot, Token t) => switch (slot.kind) {
+  SlotKind.text => t.kind == TokenKind.text,
+  SlotKind.ordinal => t.kind == TokenKind.hash,
+  SlotKind.name => t.kind == TokenKind.word || t.kind == TokenKind.text,
+  SlotKind.colour || SlotKind.tint => t.kind == TokenKind.hash,
+  _ => t.kind == TokenKind.number,
+};
+
+final _hex = RegExp(r'^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$');
+final _sizeUnit = RegExp(r'^[x×]([0-9]+)$');
+
+/// Reads [slot]'s value from [tokens] at [i] into [run], under [id] (the
+/// slot's own id when null). The index after it, or -1 on a problem.
+int _readSlot(
+  Slot slot,
+  List<Token> tokens,
+  int i,
+  LineRun run, {
+  String? id,
+  required String noun,
+}) {
+  final key = id ?? slot.id;
+  final t = tokens[i];
+  void role(Role r, [Token? tok]) =>
+      run.roles.add(TokenRole((tok ?? t).span, r, slot.about));
+  int fail(String message, {TextFix? fix, Span? span}) {
+    run.problems.add(Diagnostic(span ?? t.span, message, fix: fix));
+    run.roles.add(TokenRole(span ?? t.span, Role.error, slot.about));
+    return -1;
+  }
+
+  int put(Object? value, Span span, Role r) {
+    run.values[key] = value;
+    run.spans[key] = span;
+    role(r);
+    return i + 1;
+  }
+
+  switch (slot.kind) {
+    case SlotKind.text:
+      if (t.kind == TokenKind.text) return put(t.value, t.span, Role.text);
+      if (t.kind == TokenKind.word) {
+        return fail(
+          'Put the words in quotes: "${t.raw}".',
+          fix: TextFix(t.span, quote(t.raw), 'Put it in quotes'),
+        );
+      }
+      return fail('Expected ${slot.example}, not “${t.raw}”.');
+    case SlotKind.name:
+      if (t.kind == TokenKind.word) return put(t.raw, t.span, Role.name);
+      if (t.kind == TokenKind.text) return put(t.value, t.span, Role.name);
+      return fail('Expected ${slot.example}, not “${t.raw}”.');
+    case SlotKind.time:
+      if (t.kind != TokenKind.number) {
+        return fail('Expected ${slot.example}, not “${t.raw}”.');
+      }
+      if (t.unit == 's') {
+        return put(double.parse(t.value!), t.span, Role.number);
+      }
+      if (t.unit.isEmpty) {
+        return fail(
+          'Write the time with its unit: ${t.raw}s.',
+          fix: TextFix(t.span, '${t.raw}s', 'Add the s'),
+        );
+      }
+      return fail(
+        '“${t.raw}” is not a time: times are in seconds, like ${t.value}s.',
+        fix: TextFix(t.span, '${t.value}s', 'Change to ${t.value}s'),
+      );
+    case SlotKind.angle:
+      if (t.kind != TokenKind.number) {
+        return fail('Expected ${slot.example}, not “${t.raw}”.');
+      }
+      if (t.unit.isEmpty || t.unit == '°' || t.unit == 'deg') {
+        return put(double.parse(t.value!), t.span, Role.number);
+      }
+      return fail(
+        '“${t.raw}” is not an angle: angles are in degrees, like ${t.value}°.',
+        fix: TextFix(t.span, '${t.value}°', 'Change to ${t.value}°'),
+      );
+    case SlotKind.percent:
+      if (t.kind != TokenKind.number) {
+        return fail('Expected ${slot.example}, not “${t.raw}”.');
+      }
+      if (t.unit == '%') {
+        return put(percentToFactor(t.value!), t.span, Role.number);
+      }
+      return fail(
+        'Write it as a percent: ${t.value}%.',
+        fix: TextFix(t.span, '${t.value}%', 'Change to ${t.value}%'),
+      );
+    case SlotKind.number:
+      if (t.kind != TokenKind.number) {
+        return fail('Expected ${slot.example}, not “${t.raw}”.');
+      }
+      if (t.unit.isEmpty) {
+        return put(double.parse(t.value!), t.span, Role.number);
+      }
+      return fail(
+        '“${t.raw}” should be a plain number: ${t.value}.',
+        fix: TextFix(t.span, t.value!, 'Change to ${t.value}'),
+      );
+    case SlotKind.integer:
+      if (t.kind == TokenKind.number && t.unit.isEmpty) {
+        final n = int.tryParse(t.value!);
+        if (n != null) return put(n, t.span, Role.number);
+      }
+      return fail('Expected ${slot.example}, not “${t.raw}”.');
+    case SlotKind.colour:
+      if (t.kind == TokenKind.hash && _hex.hasMatch(t.raw)) {
+        return put(_argb(t.raw), t.span, Role.colour);
+      }
+      return fail(
+        'A colour is # and six hex digits (eight with its alpha), like '
+        '#FF6B00, not “${t.raw}”.',
+      );
+    case SlotKind.colours:
+      if (t.isWord('none')) {
+        run.values[key] = <int>[];
+        run.spans[key] = t.span;
+        role(Role.choice);
+        return i + 1;
+      }
+      final out = <int>[];
+      var j = i;
+      while (j < tokens.length && tokens[j].kind == TokenKind.hash) {
+        if (!_hex.hasMatch(tokens[j].raw)) {
+          run.problems.add(
+            Diagnostic(
+              tokens[j].span,
+              'A colour is # and six hex digits (eight with its alpha), like '
+              '#E9ECF1, not “${tokens[j].raw}”.',
+            ),
+          );
+          return -1;
+        }
+        out.add(_argb(tokens[j].raw));
+        role(Role.colour, tokens[j]);
+        j++;
+      }
+      if (out.isEmpty) {
+        return fail('Expected ${slot.example}, not “${t.raw}”.');
+      }
+      run.values[key] = out;
+      run.spans[key] = t.span.to(tokens[j - 1].span);
+      return j;
+    case SlotKind.size:
+      final m = _sizeUnit.firstMatch(t.unit);
+      final w = t.kind == TokenKind.number ? int.tryParse(t.value!) : null;
+      if (m != null && w != null) {
+        return put((w, int.parse(m.group(1)!)), t.span, Role.number);
+      }
+      return fail('Expected ${slot.example}, not “${t.raw}”.');
+    case SlotKind.ordinal:
+      final n = t.kind == TokenKind.hash
+          ? int.tryParse(t.raw.substring(1))
+          : null;
+      if (n != null && n >= 1) return put(n, t.span, Role.number);
+      return fail('Which match is # and a number from 1, like #2.');
+    case SlotKind.choice:
+      if (t.kind == TokenKind.word) {
+        final c = slot.choice(t.raw);
+        if (c != null) {
+          run.values[key] = c.word;
+          run.spans[key] = t.span;
+          run.roles.add(TokenRole(t.span, Role.choice, c.about));
+          return i + 1;
+        }
+      }
+      final words = [for (final c in slot.choices) c.word];
+      final guess = t.kind == TokenKind.word ? closest(t.raw, words) : null;
+      final what = _nouns[noun] ?? noun;
+      return fail(
+        guess != null
+            ? 'Unknown $what “${t.raw}”. Did you mean $guess?'
+            : 'Unknown $what “${t.raw}”: write one of ${_list(words)}.',
+        fix: guess == null ? null : TextFix(t.span, guess, 'Change to $guess'),
+      );
+    case SlotKind.vector:
+      final out = <double>[];
+      var j = i;
+      while (out.length < 3 &&
+          j < tokens.length &&
+          tokens[j].kind == TokenKind.number) {
+        if (tokens[j].unit.isNotEmpty) {
+          run.problems.add(
+            Diagnostic(
+              tokens[j].span,
+              '“${tokens[j].raw}” should be a plain number: ${tokens[j].value}.',
+              fix: TextFix(
+                tokens[j].span,
+                tokens[j].value!,
+                'Change to ${tokens[j].value}',
+              ),
+            ),
+          );
+          return -1;
+        }
+        out.add(double.parse(tokens[j].value!));
+        role(Role.number, tokens[j]);
+        j++;
+      }
+      if (out.length < 3) {
+        return fail(
+          'This needs three numbers, x y z, like 0 -10 120.',
+          span: j > i ? t.span.to(tokens[j - 1].span) : t.span,
+        );
+      }
+      run.values[key] = out;
+      run.spans[key] = t.span.to(tokens[j - 1].span);
+      return j;
+    case SlotKind.tint:
+      if (t.kind != TokenKind.hash || !_hex.hasMatch(t.raw)) {
+        return fail(
+          'A tint is a colour and how strong it is, like #FF6B00 40%, not '
+          '“${t.raw}”.',
+        );
+      }
+      var argb = _argb(t.raw);
+      role(Role.colour);
+      var j = i + 1;
+      var end = t.span;
+      if (j < tokens.length &&
+          tokens[j].kind == TokenKind.number &&
+          tokens[j].unit == '%') {
+        if (t.raw.length == 9) {
+          run.problems.add(
+            Diagnostic(
+              tokens[j].span,
+              'This colour has its alpha already: give it six digits, or no '
+              'percent.',
+            ),
+          );
+          return -1;
+        }
+        final a = alphaOf(double.parse(tokens[j].value!));
+        argb = (a << 24) | (argb & 0xFFFFFF);
+        role(Role.number, tokens[j]);
+        end = tokens[j].span;
+        j++;
+      }
+      run.values[key] = argb;
+      run.spans[key] = t.span.to(end);
+      return j;
+  }
+}
+
+const _nouns = {
+  'ease': 'ease',
+  'leave': 'look',
+  'kind': 'kind',
+  'focus': 'setting',
+};
+
+int _argb(String hex) {
+  var h = hex.substring(1);
+  if (h.length == 6) h = '${h}FF';
+  final rgba = int.parse(h, radix: 16);
+  return ((rgba & 0xFF) << 24) | (rgba >> 8);
+}
+
+String _list(Iterable<String> words) {
+  final w = words.toSet().toList();
+  if (w.isEmpty) return 'nothing';
+  if (w.length == 1) return w.first;
+  return '${w.sublist(0, w.length - 1).join(', ')} or ${w.last}';
+}
+
+/// The one of [options] closest to [word] in spelling, when close enough
+/// to be a slip: one letter off in a short word, two in a longer, or the
+/// start of it.
+String? closest(String word, Iterable<String> options) {
+  String? best;
+  var bestD = 1 << 30;
+  final w = word.toLowerCase();
+  for (final o in options) {
+    final d = _distance(w, o.toLowerCase());
+    if (d < bestD) {
+      bestD = d;
+      best = o;
+    }
+  }
+  if (best == null) return null;
+  final limit = w.length <= 4 ? 1 : (w.length <= 8 ? 2 : 3);
+  if (bestD <= limit) return best;
+  for (final o in options) {
+    if (w.length >= 3 && o.toLowerCase().startsWith(w)) return o;
+  }
+  return null;
+}
+
+int _distance(String a, String b) {
+  if (a == b) return 0;
+  var prev = List<int>.generate(b.length + 1, (j) => j);
+  for (var i = 1; i <= a.length; i++) {
+    final cur = List<int>.filled(b.length + 1, 0)..[0] = i;
+    for (var j = 1; j <= b.length; j++) {
+      final cost = a[i - 1] == b[j - 1] ? 0 : 1;
+      cur[j] = [
+        prev[j] + 1,
+        cur[j - 1] + 1,
+        prev[j - 1] + cost,
+      ].reduce((x, y) => x < y ? x : y);
+      // A swap of two letters counts as one slip.
+      if (i > 1 &&
+          j > 1 &&
+          a[i - 1] == b[j - 2] &&
+          a[i - 2] == b[j - 1] &&
+          prev[j - 2] + 1 < cur[j]) {
+        cur[j] = prev[j - 2] + 1;
+      }
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/// An open block on the way down the file: the line that opened it, its
+/// level, and which block its indented lines are in.
+class _Open {
+  _Open(this.level, this.block, this.line);
+  final int level;
+  final String block;
+  final ScriptLine? line;
+}
+
+class _Parser {
+  _Parser(this.source);
+  final String source;
+  final diagnostics = <Diagnostic>[];
+
+  ScriptDoc run() {
+    final lexed = lex(source);
+    final lines = List<ScriptLine?>.filled(lexed.length, null);
+    final roles = List<List<TokenRole>>.generate(lexed.length, (_) => []);
+    final blockOf = List<String?>.filled(lexed.length, null);
+    final roots = <ScriptLine>[];
+    final stack = <_Open>[];
+    // Lines whose own lines are skipped, because the line could not be read.
+    int? skipBelow;
+    for (final l in lexed) {
+      if (l.problem != null) {
+        diagnostics.add(Diagnostic(l.problem!.$2, l.problem!.$1));
+      }
+      if (l.comment || l.tokens.isEmpty) continue;
+      if (l.indent.isOdd) {
+        diagnostics.add(
+          Diagnostic(
+            Span(l.start, l.start + l.indent),
+            'Indent by two spaces for each step in.',
+          ),
+        );
+      }
+      final level = l.indent ~/ 2;
+      if (skipBelow != null) {
+        if (level > skipBelow) continue;
+        skipBelow = null;
+      }
+      while (stack.isNotEmpty && stack.last.level >= level) {
+        stack.removeLast();
+      }
+      final parentLevel = stack.isEmpty ? -1 : stack.last.level;
+      final span = l.tokens.first.span.to(l.tokens.last.span);
+      if (level > parentLevel + 1) {
+        diagnostics.add(
+          Diagnostic(
+            span,
+            parentLevel < 0
+                ? 'Nothing is indented this far: a script starts with its '
+                      'scene line, against the left edge.'
+                : 'This line is indented too far: it belongs under nothing '
+                      'above it.',
+          ),
+        );
+        skipBelow = level - 1;
+        continue;
+      }
+      final blockId = stack.isEmpty ? 'root' : stack.last.block;
+      blockOf[l.index] = blockId;
+      final block = ReelSchema.block(blockId);
+      final r = runLine(l.tokens, block, lineSpan: span);
+      roles[l.index] = r.roles;
+      diagnostics.addAll(r.problems);
+      final form = r.form;
+      if (form == null) {
+        skipBelow = level;
+        continue;
+      }
+      final line = ScriptLine(
+        form,
+        values: r.values,
+        spans: r.spans,
+        line: l.index,
+        span: span,
+      );
+      lines[l.index] = line;
+      final parent = stack.isEmpty ? null : stack.last.line;
+      if (parent == null) {
+        roots.add(line);
+      } else {
+        parent.children.add(line);
+      }
+      if (form.opens != null) stack.add(_Open(level, form.opens!, line));
+    }
+    final root = roots.isEmpty ? null : roots.first;
+    _check(roots, lexed);
+    if (root != null) _targets(root);
+    return ScriptDoc(
+      source: source,
+      lexed: lexed,
+      root: root,
+      lines: lines,
+      diagnostics: diagnostics,
+      roles: roles,
+      blockOf: blockOf,
+    );
+  }
+
+  // ── What the words alone cannot say ──────────────────────────────────
+
+  void _check(List<ScriptLine> roots, List<LexLine> lexed) {
+    if (roots.isEmpty) {
+      final first = lexed.where((l) => l.tokens.isNotEmpty).firstOrNull;
+      if (diagnostics.isEmpty) {
+        diagnostics.add(
+          Diagnostic(
+            first == null ? const Span(0, 0) : first.tokens.first.span,
+            'A script starts with its scene line: scene "name" 5s.',
+          ),
+        );
+      }
+      return;
+    }
+    for (final extra in roots.skip(1)) {
+      diagnostics.add(
+        Diagnostic(extra.span, 'A file holds one scene; this is a second.'),
+      );
+    }
+    final scene = roots.first;
+    final length = scene.values['length'] as double?;
+    _onceAndOrder(scene);
+    if (scene.child('phone') == null) {
+      diagnostics.add(
+        Diagnostic(
+          scene.span,
+          'A scene needs its phone: add a line “phone <screen>” under it.',
+        ),
+      );
+    }
+    final ids = <String, ScriptLine>{};
+    void id(ScriptLine owner, String value) {
+      final had = ids[value];
+      if (had != null) {
+        diagnostics.add(
+          Diagnostic(
+            owner.child('id')?.span ?? owner.span,
+            'Two layers have the id “$value” (the other is on line '
+            '${had.line + 1}).',
+          ),
+        );
+      } else {
+        ids[value] = owner;
+      }
+    }
+
+    var texts = 0;
+    for (final t in scene.childrenOf('text')) {
+      id(t, t.child('id')?.str('id') ?? 'text-$texts');
+      texts++;
+      _layer(t, length, keysWithCorners: false);
+    }
+    final phone = scene.child('phone');
+    if (phone != null) {
+      _layer(phone, length, keysWithCorners: false);
+      var parts = 0;
+      for (final p in phone.childrenOf('part')) {
+        id(p, p.child('id')?.str('id') ?? 'part-$parts');
+        parts++;
+        _layer(p, length);
+        _path(p);
+      }
+    }
+    final camera = scene.child('camera');
+    if (camera != null) _keys(camera, length);
+  }
+
+  /// Lines a block may hold once, held twice.
+  void _onceAndOrder(ScriptLine parent) {
+    final seen = <String, ScriptLine>{};
+    for (final c in parent.children) {
+      if (c.form.once) {
+        final had = seen[c.form.id];
+        if (had != null) {
+          diagnostics.add(
+            Diagnostic(
+              c.span,
+              'There is a “${c.form.label}” line here already (line '
+              '${had.line + 1}).',
+            ),
+          );
+        }
+        seen[c.form.id] = c;
+      }
+      if (c.form.opens != null) _onceAndOrder(c);
+    }
+  }
+
+  void _layer(ScriptLine l, double? length, {bool keysWithCorners = true}) {
+    _keys(l, length);
+    if (!keysWithCorners) {
+      for (final k in l.childrenOf('at')) {
+        final s = k.spans['radius'];
+        if (s != null) {
+          diagnostics.add(
+            Diagnostic(
+              s,
+              l.form.id == 'phone'
+                  ? 'The phone keeps its own corners: this does nothing.'
+                  : 'Words have no corners to round: this does nothing.',
+              severity: Severity.warning,
+            ),
+          );
+        }
+      }
+    }
+    final lift = l.child('lift');
+    if (lift != null && length != null && lift.dbl('lift') > length) {
+      _late(lift.spans['lift']!, 'It lifts', length);
+    }
+    for (final c in l.children) {
+      if (c.form.opens == 'preset') {
+        final none = c.child('none');
+        if (none != null && c.childrenOf('at').isNotEmpty) {
+          diagnostics.add(
+            Diagnostic(
+              none.span,
+              '“no keys” cannot sit with keys: take one or the other away.',
+            ),
+          );
+        }
+        for (final k in c.childrenOf('at')) {
+          final t = k.values['t'] as double?;
+          if (t != null && (t < 0 || t > 1)) {
+            diagnostics.add(
+              Diagnostic(
+                k.spans['t']!,
+                'A preset\'s keys run from 0% to 100% of it.',
+                severity: Severity.warning,
+              ),
+            );
+          }
+        }
+      }
+      final at = c.values['at'];
+      if (at is double &&
+          length != null &&
+          at > length &&
+          c.form.opens != 'part') {
+        _late(c.spans['at']!, 'It starts', length);
+      }
+    }
+    final shows = l.child('shows');
+    if (shows != null &&
+        shows.has('to') &&
+        shows.dbl('to') < shows.dbl('from')) {
+      diagnostics.add(
+        Diagnostic(
+          shows.spans['to']!,
+          'It goes off before it comes on.',
+          severity: Severity.warning,
+        ),
+      );
+    }
+  }
+
+  void _keys(ScriptLine l, double? length) {
+    for (final k in l.childrenOf('at')) {
+      final t = k.values['t'] as double?;
+      if (t != null && length != null && t > length) {
+        _late(k.spans['t']!, 'This key is', length);
+      }
+    }
+  }
+
+  void _late(Span span, String what, double length) => diagnostics.add(
+    Diagnostic(
+      span,
+      '$what after the scene ends (${fmtNum(length)}s).',
+      severity: Severity.warning,
+    ),
+  );
+
+  /// A part's `at` lines: a path key, or a key of its looks, not both; and
+  /// the path in time order.
+  void _path(ScriptLine part) {
+    double? last;
+    ScriptLine? lastLine;
+    for (final k in part.childrenOf('at')) {
+      final path = k.has('move');
+      if (path) {
+        final looks = [
+          for (final id in _looks)
+            if (k.has(id)) id,
+        ];
+        if (looks.isNotEmpty) {
+          diagnostics.add(
+            Diagnostic(
+              k.spans[looks.first]!,
+              'A line with move is a key of the path; put turns, scale and '
+              'the look on an “at” line of their own.',
+            ),
+          );
+        }
+        final t = k.values['t'] as double?;
+        if (t != null && last != null && t <= last) {
+          diagnostics.add(
+            Diagnostic(
+              k.spans['t']!,
+              'The path\'s keys go in time order: this one is at '
+              '${fmtNum(t)}s, not after the one on line ${lastLine!.line + 1} '
+              '(${fmtNum(last)}s).',
+            ),
+          );
+        }
+        if (t != null) {
+          last = t;
+          lastLine = k;
+        }
+      } else {
+        for (final id in const ['bend', 'in', 'out']) {
+          if (k.has(id)) {
+            diagnostics.add(
+              Diagnostic(
+                k.spans[id]!,
+                '“$id” bends the path, so it goes on a line with move.',
+              ),
+            );
+          }
+        }
+      }
+    }
+  }
+
+  /// What each line points at.
+  void _targets(ScriptLine scene) {
+    scene.target = const ScriptTarget(TargetKind.scene, '');
+    for (final c in scene.children) {
+      c.target = const ScriptTarget(TargetKind.scene, '');
+    }
+    void layer(ScriptLine l, String id) {
+      l.target = ScriptTarget(TargetKind.layer, id);
+      var presets = 0, actions = 0;
+      for (final c in l.children) {
+        final f = c.form;
+        if (f.id == 'at') {
+          final t = c.values['t'] as double?;
+          c.target = ScriptTarget(
+            c.has('move') ? TargetKind.path : TargetKind.key,
+            id,
+            t: t,
+          );
+        } else if (f.opens == 'preset') {
+          c.target = ScriptTarget(TargetKind.preset, id, index: presets++);
+          for (final k in c.children) {
+            k.target = c.target;
+          }
+        } else if (f.id == 'type' || f.id == 'tap' || f.id == 'scroll') {
+          c.target = ScriptTarget(TargetKind.action, id, index: actions++);
+        } else if (f.opens == null) {
+          c.target = ScriptTarget(TargetKind.layer, id);
+        }
+      }
+    }
+
+    final camera = scene.child('camera');
+    if (camera != null) layer(camera, 'camera');
+    var texts = 0;
+    for (final t in scene.childrenOf('text')) {
+      layer(t, t.child('id')?.str('id') ?? 'text-$texts');
+      texts++;
+    }
+    final phone = scene.child('phone');
+    if (phone != null) {
+      layer(phone, 'phone');
+      var parts = 0;
+      for (final p in phone.childrenOf('part')) {
+        layer(p, p.child('id')?.str('id') ?? 'part-$parts');
+        parts++;
+      }
+    }
+  }
+}

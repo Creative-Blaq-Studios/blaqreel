@@ -18,7 +18,8 @@ export 'clock.dart';
 export 'src/camera.dart';
 export 'src/clips/screen_clip.dart';
 export 'src/deliver.dart';
-export 'src/editor/editor_app.dart' show EditorHarness, blaqReelEditor, reelAppFolder;
+export 'src/editor/editor_app.dart'
+    show EditorHarness, blaqReelEditor, reelAppFolder;
 export 'src/editor/screen_mount.dart';
 export 'src/fonts.dart';
 export 'src/format.dart';

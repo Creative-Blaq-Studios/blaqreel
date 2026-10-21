@@ -7,7 +7,9 @@ import 'dart:ui' show Color;
 import 'package:vector_math/vector_math.dart' as vm;
 
 import 'action.dart';
+import 'color.dart';
 import 'ease.dart';
+import 'ghost.dart';
 import 'leave.dart';
 import 'path.dart';
 import 'preset.dart';

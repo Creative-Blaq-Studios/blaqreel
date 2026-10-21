@@ -7,21 +7,24 @@
 enum ActionKind {
   /// Words going in, a character at a time, through one of the host's
   /// seams (`speech`: Say it's recogniser).
-  type('type', 'Type'),
+  type('type', 'Type', 'words going in, a character at a time'),
 
   /// A press on a widget, held for the clip's length.
-  tap('tap', 'Tap'),
+  tap('tap', 'Tap', 'a press on a widget, held for the clip'),
 
   /// A list moving by some points over the clip.
-  scroll('scroll', 'Scroll');
+  scroll('scroll', 'Scroll', 'a list moving by some points');
 
-  const ActionKind(this.key, this.label);
+  const ActionKind(this.key, this.label, this.about);
 
   /// How a scene file writes it.
   final String key;
 
   /// How the editor shows it.
   final String label;
+
+  /// What it does, in a few words (the script's hover help).
+  final String about;
 
   /// The kind a scene file calls [key].
   static ActionKind parse(String key) =>
@@ -104,9 +107,9 @@ class ActionClip {
     if (kind == ActionKind.type) 'cue': cue,
     if (kind == ActionKind.type) 'text': text,
     if (target.isNotEmpty) 'target': target,
-    if (kind == ActionKind.scroll) 'by': by,
-    'at': at,
-    'length': length,
+    if (kind == ActionKind.scroll) 'by': _num(by),
+    'at': _num(at),
+    'length': _num(length),
   };
 
   /// A copy.
@@ -119,4 +122,11 @@ class ActionClip {
     target: target,
     by: by,
   );
+}
+
+/// [v] as a scene file writes every number: rounded to a millionth, and a
+/// whole number without its `.0`.
+num _num(double v) {
+  final r = (v * 1e6).round() / 1e6;
+  return r == r.roundToDouble() ? r.round() : r;
 }

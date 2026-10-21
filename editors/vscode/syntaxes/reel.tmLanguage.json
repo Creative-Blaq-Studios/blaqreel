@@ -1,0 +1,75 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "BlaqReel scene",
+  "scopeName": "source.blaqreel",
+  "fileTypes": [
+    "reel"
+  ],
+  "patterns": [
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#string"
+    },
+    {
+      "include": "#colour"
+    },
+    {
+      "include": "#ordinal"
+    },
+    {
+      "include": "#number"
+    },
+    {
+      "include": "#keyword"
+    },
+    {
+      "include": "#value"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.line.double-slash.blaqreel",
+      "match": "^\\s*//.*$"
+    },
+    "string": {
+      "name": "string.quoted.double.blaqreel",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.blaqreel",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "colour": {
+      "name": "constant.other.color.blaqreel",
+      "match": "#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?\\b"
+    },
+    "ordinal": {
+      "name": "constant.numeric.blaqreel",
+      "match": "#[0-9]+\\b"
+    },
+    "number": {
+      "match": "(?<![\\w-])(-?[0-9]+(?:\\.[0-9]+)?)(s|°|deg|%|[x×][0-9]+)?",
+      "captures": {
+        "1": {
+          "name": "constant.numeric.blaqreel"
+        },
+        "2": {
+          "name": "keyword.other.unit.blaqreel"
+        }
+      }
+    },
+    "keyword": {
+      "name": "keyword.control.blaqreel",
+      "match": "\\b(?:saturation|distance|opacity|corners|shadow|ground|camera|hidden|colour|weight|preset|scroll|patch|ghost|leave|focus|shows|scale|phone|scene|slide|rise|tint|blur|turn|ease|bend|kind|fade|tilt|text|name|move|lift|size|from|type|into|part|keys|off|fly|pop|fov|for|fps|aim|tap|out|on|by|in|at|to|no|id|z|y|x)\\b(?![-.])"
+    },
+    "value": {
+      "name": "support.constant.blaqreel",
+      "match": "\\b(?:cinematic|unchanged|original|skeleton|smooth|spring|linear|button|field|photo|ghost|blur|card|text|well|none|dim|row|gap|x|y|z)\\b(?![-.])"
+    }
+  }
+}

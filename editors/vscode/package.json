@@ -1,0 +1,54 @@
+{
+  "name": "blaqreel-scene",
+  "displayName": "BlaqReel scene scripts",
+  "description": "Highlighting, problems, autocomplete, hover help and quick fixes for BlaqReel's plain-words scene files (.reel), from BlaqReel's own language server.",
+  "version": "0.1.0",
+  "publisher": "creative-blaq-studios",
+  "license": "MIT",
+  "private": true,
+  "engines": { "vscode": "^1.82.0" },
+  "categories": ["Programming Languages"],
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:blaqreel"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "blaqreel",
+        "aliases": ["BlaqReel scene", "blaqreel"],
+        "extensions": [".reel"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "blaqreel",
+        "scopeName": "source.blaqreel",
+        "path": "./syntaxes/reel.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "BlaqReel",
+      "properties": {
+        "blaqreel.server.command": {
+          "type": "string",
+          "default": "dart",
+          "description": "The program that starts the language server."
+        },
+        "blaqreel.server.args": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["run", "blaq_reel", "lsp"],
+          "description": "Its arguments. The default runs the blaq_reel your app depends on."
+        },
+        "blaqreel.server.cwd": {
+          "type": "string",
+          "default": "",
+          "description": "Where to start it: the app folder whose pubspec.yaml has blaq_reel. Empty: the nearest folder above the .reel file that has a pubspec.yaml."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  }
+}

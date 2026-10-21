@@ -23,6 +23,7 @@ import 'cutout_swift.dart';
 import 'files.dart';
 import 'hero.dart';
 import 'init.dart';
+import 'lsp_command.dart';
 import 'narration_check.dart';
 import 'narration_draft.dart';
 import 'narration_inventory.dart';
@@ -63,7 +64,8 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(_Clean())
         ..addCommand(_Media())
         ..addCommand(HeroCommand())
-        ..addCommand(ClipCommand());
+        ..addCommand(ClipCommand())
+        ..addCommand(LspCommand());
   try {
     return await runner.run(args) ?? 0;
   } on UsageException catch (e) {

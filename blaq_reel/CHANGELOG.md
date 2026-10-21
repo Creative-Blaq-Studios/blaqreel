@@ -4,6 +4,12 @@
 
 ### Changed
 
+- **The Colour row is now Tint**: one swatch showing the colour at its
+  strength over a checkerboard, its hex, and the strength; the swatch
+  opens a palette and None.
+- **Action clips' times and scroll distances are kept to a millionth** in a
+  scene file, like every other number.
+
 - **A shot is now a scene document.** `ShotScript` gave way to `SceneDoc`
   (the same JSON, read as before), `ShotStage` draws from `evaluate`, and
   `ShotActor` plays a scene's action clips into the app for both the
@@ -29,6 +35,52 @@
   there is little room. A part that `stay`s is gone as its screen leaves.
 
 ### Added
+
+- **The scene script: a scene is a plain-words `.reel` file, and the file is
+  the project** (step 3; decision Q9). One thing per line, indented under
+  what it belongs to: `scene "say-it-lift" 5s`, `camera`, `at 1.2s turn
+  -22° tilt 8° ease cinematic`, `phone say-it-live`, `part
+  SayItTranscript`, `leave ghost`, `at 2.8s move -40 -110 170 bend 70 -60
+  40`, `lift off at 4.4s for 0.8s`, `type "…" at 1.8s for 1.8s`. It holds
+  everything the scene document does (camera keys, layers, parts, every
+  property, eases, bend handles, presets and their own keys, what a part
+  leaves, the screen's focus, action clips, words over the frame, the
+  frame, the clock and the ground), with defaults left out and `//` notes
+  kept. Every word comes from one list (`ReelSchema`), built from the
+  registry that drives the inspector, the presets and the eases, which are
+  now pure Dart (`Prop`, `DocEase`, `LeaveBehind`, `PartKind`,
+  `ScreenFocus`, `ActionKind`, `DocKey`, `Presets`). From it come a parser
+  with placed problems and quick fixes ("Unknown ease “smoth”. Did you mean
+  smooth?"), a writer that always writes a scene the same way, autocomplete
+  and hover help. `SceneDoc.load` and `save` read and write `.reel`;
+  `importSceneJson` turns a JSON scene into one, and the editor does it
+  when it opens a `.reel` that only exists as `.json`. Writing a scene and
+  reading it back gives the same scene, and canonical text writes back
+  unchanged, across 400 random scenes. The format: `docs/scene-script.md`.
+  `package:blaq_reel/reel_script.dart` is the pure library.
+- **`blaq_reel lsp`**: the script's language server over stdio
+  (diagnostics, completion, hover, code actions), and `--check` for files.
+  `editors/vscode/` is a minimal VS Code extension: a TextMate grammar
+  written from the schema (`tool/vscode_grammar.dart`) and the server.
+- **The Mac editor's Script pane**, beside the canvas (Canvas | Split |
+  Script). It colours the script, underlines problems with their message
+  and a quick fix, offers autocomplete, and reads typing into the scene
+  after a short pause. A drag on the canvas rewrites the lines it touches
+  and lights them; clicking a line selects its layer, key, preset or clip,
+  and the selection finds its lines. One undo history covers both. Saving
+  writes the script (with its notes); a change to the file on disk is read
+  again. Render refuses a script with an error.
+- **The viewport zooms and pans**: Fit (the default), the wheel or a pinch
+  about the pointer, − and + buttons, and a pan with two fingers, the
+  middle button, or a drag outside the frame while zoomed. ⌥-wheel moves
+  the view camera nearer, as the wheel did.
+- **The timeline zooms and scrolls**: ⌘-scroll or a pinch, − + Fit, a
+  sideways scroll and a scroll bar; the ruler's ticks follow the zoom,
+  down to frames. Drags snap to other keys, preset and clip edges, the
+  playhead, the scene's ends and whole frames, with a guide and a note of
+  what it snapped to; ⌘ drags freely. Shift-click diamonds or drag a box
+  over empty lanes to pick several keys; dragging one moves them all
+  (`EditorController.moveKeysBy`), Delete takes them all away.
 
 - **Direct manipulation in the Mac editor's viewport** (step 2, part 2).
   The selected part or phone carries a 3-axis handle drawn in true

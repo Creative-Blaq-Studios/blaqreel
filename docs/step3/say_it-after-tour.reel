@@ -1,0 +1,18 @@
+scene "say-it-lift" 5s
+  size 1080×1920
+  fps 30
+  ground #E9ECF1 #CDD2DB
+
+  camera
+    at 0s turn -40° tilt 24° distance 30 fov 35° aim x 0 aim y 0.6 ease cinematic
+    at 1.2s turn -22° tilt 8° distance 22.5 fov 35° aim x 0.15 aim y 0.9 ease cinematic
+
+  phone say-it-live
+    part SayItTranscript
+      kind card
+      lift at 1.2s
+      leave ghost
+      at 1.4s move 0 0 0 out 0 -10 120
+      at 3.8s move -122 -182 126 bend 70 -60 40
+      at 4.4s move 30 -200 300 in -40 30 -20 ease smooth
+      type "Fynbos Market R842 for groceries, Kloof Street Café R186, and Sipho's salary came in, R28,500" at 1.8s for 1.8s

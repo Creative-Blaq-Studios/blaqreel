@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:vector_math/vector_math.dart' as vm;
 
 import 'ease.dart';
+import 'ease_curve.dart';
 
 /// One keyframe of a [ShotPath]: where the part is at [t] seconds, and the
 /// handles that shape the curve either side of it, relative to [at].

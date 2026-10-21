@@ -15,12 +15,15 @@ import 'dart:io';
 import 'dart:ui' show Color;
 
 import 'action.dart';
+import 'color.dart';
 import 'ease.dart';
+import 'ghost.dart';
 import 'layers.dart';
 import 'leave.dart';
 import 'path.dart';
 import 'preset.dart';
 import 'prop.dart';
+import 'scene_script.dart';
 import 'track.dart';
 
 /// A scene: one of the app's screens live on the phone, the camera, the
@@ -164,10 +167,23 @@ class SceneDoc {
     );
   }
 
-  /// Reads the scene file at [path].
-  factory SceneDoc.load(String path) => SceneDoc.fromJson(
-    (jsonDecode(File(path).readAsStringSync()) as Map).cast<String, Object?>(),
-  );
+  /// Reads the scene file at [path]: a script (`.reel`, the project), or
+  /// JSON (any format, read to import it).
+  factory SceneDoc.load(String path) {
+    final text = File(path).readAsStringSync();
+    if (isScript(path)) return sceneFromScript(text, file: path);
+    return SceneDoc.fromJson((jsonDecode(text) as Map).cast<String, Object?>());
+  }
+
+  /// Reads a scene script (see scene_script.dart); throws a
+  /// [ScriptException] when it cannot be read.
+  factory SceneDoc.fromScript(String source) => sceneFromScript(source);
+
+  /// Whether [path] names a scene script rather than JSON.
+  static bool isScript(String path) => path.endsWith('.reel');
+
+  /// The scene as its plain-words script.
+  String toScript() => sceneToScript(this);
 
   /// The scene file's JSON.
   Map<String, Object?> toJson() {
@@ -200,8 +216,11 @@ class SceneDoc {
   String encode() =>
       '${const JsonEncoder.withIndent('  ').convert(toJson())}\n';
 
-  /// Writes the scene to [path].
-  void save(String path) => File(path).writeAsStringSync(encode());
+  /// Writes the scene to [path]: as its script for a `.reel` (keeping the
+  /// notes the file has), else as JSON.
+  void save(String path) => isScript(path)
+      ? saveSceneScript(this, path)
+      : File(path).writeAsStringSync(encode());
 
   /// Makes this scene [other] in place (an undo step put back), keeping
   /// this object, its camera and its phone, so whatever holds the scene

@@ -526,6 +526,7 @@ ask.)
 | `clean [--finals] [--keep 1] [--dry-run]` | clear out `app_reels/out/` |
 | `inventory [--find "the settings sheet"]` | the app's screens worth showing, found with Claude Code |
 | `sfx [--pad 30]` | the built-in sounds and a placeholder pad |
+| `lsp [--check <file.reel> …]` | the scene script's language server on stdin and stdout (problems, autocomplete, hover help, quick fixes for `.reel` files; `editors/vscode` in the BlaqReel repo uses it); `--check` prints the files' problems and exits 1 on an error. The format: `docs/scene-script.md` |
 | `voice --script app_reels/voice/script.yaml [--voice Tessa] [--rate 172]`, `voice --text "…" --out line.m4a` | placeholder voice-over for promos (macOS) |
 
 ## Output

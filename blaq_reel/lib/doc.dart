@@ -15,12 +15,16 @@
 library;
 
 export 'src/doc/action.dart';
+export 'src/doc/color.dart';
 export 'src/doc/ease.dart';
+export 'src/doc/ease_curve.dart';
 export 'src/doc/evaluate.dart';
+export 'src/doc/ghost.dart';
 export 'src/doc/layers.dart';
 export 'src/doc/leave.dart';
 export 'src/doc/path.dart';
 export 'src/doc/preset.dart';
 export 'src/doc/prop.dart';
 export 'src/doc/scene.dart';
+export 'src/doc/scene_script.dart';
 export 'src/doc/track.dart';

@@ -91,7 +91,7 @@ typedef ViewportOverlay =
     Widget Function(BuildContext context, ViewportScope scope);
 
 /// The Viewport.
-class StageViewport extends StatelessWidget {
+class StageViewport extends StatefulWidget {
   /// The viewport over [stage], a [ShotStage] laid out [stageSize].
   const StageViewport({
     super.key,
@@ -122,6 +122,71 @@ class StageViewport extends StatelessWidget {
   final String? busy;
 
   @override
+  State<StageViewport> createState() => _StageViewportState();
+}
+
+class _StageViewportState extends State<StageViewport> {
+  EditorController get ctrl => widget.ctrl;
+
+  // A pinch or a two-finger scroll on a trackpad, and a hand drag.
+  double _pinchFrom = 1;
+  double _pinchLast = 1;
+  int? _panPointer;
+  Rect _stageRect = Rect.zero;
+  Offset _middle = Offset.zero;
+
+  /// [local] from the middle the stage is centred on when fitted (what
+  /// the zoom's pan is measured from).
+  Offset _fromMiddle(Offset local) => local - _middle;
+
+  void _signal(PointerSignalEvent e) {
+    if (e is! PointerScrollEvent) return;
+    GestureBinding.instance.pointerSignalResolver.register(e, (event) {
+      final s = event as PointerScrollEvent;
+      if (HardwareKeyboard.instance.isAltPressed) {
+        // The view camera nearer or further (step 2's wheel).
+        ctrl.zoomView(math.exp(s.scrollDelta.dy * 0.002));
+        return;
+      }
+      ctrl.zoomViewport(
+        ctrl.zoom * math.exp(-s.scrollDelta.dy * 0.0025),
+        at: _fromMiddle(s.localPosition),
+      );
+    });
+  }
+
+  void _pinchStart(PointerPanZoomStartEvent e) {
+    _pinchFrom = ctrl.zoom;
+    _pinchLast = 1;
+  }
+
+  void _pinch(PointerPanZoomUpdateEvent e) {
+    if ((e.scale - _pinchLast).abs() > 1e-4) {
+      _pinchLast = e.scale;
+      ctrl.zoomViewport(_pinchFrom * e.scale, at: _fromMiddle(e.localPosition));
+    }
+    if (e.localPanDelta != Offset.zero) ctrl.panViewport(e.localPanDelta);
+  }
+
+  void _down(PointerDownEvent e) {
+    // A middle-button drag pans; so does a drag on the room outside the
+    // stage, once zoomed.
+    final outside = !_stageRect.contains(e.localPosition);
+    if (e.buttons == kMiddleMouseButton ||
+        (e.buttons == kPrimaryButton && outside && ctrl.zoom > 1)) {
+      _panPointer = e.pointer;
+    }
+  }
+
+  void _move(PointerMoveEvent e) {
+    if (e.pointer == _panPointer) ctrl.panViewport(e.localDelta);
+  }
+
+  void _up(PointerEvent e) {
+    if (e.pointer == _panPointer) _panPointer = null;
+  }
+
+  @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       color: St.view,
@@ -129,15 +194,24 @@ class StageViewport extends StatelessWidget {
       border: Border.all(color: St.line),
     ),
     child: ClipRRect(
+      key: const ValueKey('viewport'),
       borderRadius: BorderRadius.circular(12),
       child: LayoutBuilder(
         builder: (context, box) {
+          final frame = widget.frame;
           // The stage is as tall as the frame (the camera's field of view
           // is vertical, so a wider stage only shows more at the sides)
           // and as wide as the viewport's shape allows.
           final h = frame.height;
-          final pad = 18.0;
-          final aspect = (box.maxWidth - pad * 2) / (box.maxHeight - pad * 2);
+          const pad = 18.0;
+          // Room for the tools along the top (two rows when narrow) and,
+          // when the frame leaves no room beside it, the zoom buttons.
+          final narrow = box.maxWidth < 760;
+          final tools = narrow ? 76.0 : 44.0;
+          final foot = narrow ? 40.0 : 8.0;
+          final availW = box.maxWidth - pad * 2;
+          final availH = box.maxHeight - tools - foot;
+          final aspect = availW / availH;
           // Whole points either side of the frame, so the frame sits on
           // the same pixel grid as a render's.
           final side = ctrl.room
@@ -151,18 +225,40 @@ class StageViewport extends StatelessWidget {
             width: frame.width,
             height: frame.height,
           );
+          // Fit: the whole stage in the room between the tools and the
+          // zoom buttons; zoomed, that times the zoom, moved by the pan.
+          final fit = math.min(availW / size.width, availH / size.height);
+          final scale = fit * ctrl.zoom;
+          final middle = Offset(box.maxWidth / 2, tools + availH / 2);
+          _middle = middle;
+          final centre = middle + ctrl.pan;
+          _stageRect = Rect.fromCenter(
+            center: centre,
+            width: size.width * scale,
+            height: size.height * scale,
+          );
           final scope = ViewportScope(
             ctrl: ctrl,
-            handle: handle,
+            handle: widget.handle,
             stageSize: size,
             frame: rect,
           );
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: Padding(
-                  padding: EdgeInsets.all(pad),
+          return Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerSignal: _signal,
+            onPointerPanZoomStart: _pinchStart,
+            onPointerPanZoomUpdate: _pinch,
+            onPointerDown: _down,
+            onPointerMove: _move,
+            onPointerUp: _up,
+            onPointerCancel: _up,
+            child: Stack(
+              clipBehavior: Clip.hardEdge,
+              children: [
+                Positioned.fromRect(
+                  rect: _stageRect,
                   child: FittedBox(
+                    fit: BoxFit.fill,
                     child: SizedBox.fromSize(
                       size: size,
                       child: Stack(
@@ -176,7 +272,7 @@ class StageViewport extends StatelessWidget {
                                 size: size,
                                 devicePixelRatio: shotPixelRatio,
                               ),
-                              child: stage,
+                              child: widget.stage,
                             ),
                           ),
                           Positioned.fill(
@@ -189,47 +285,100 @@ class StageViewport extends StatelessWidget {
                               ),
                             ),
                           ),
-                          for (final o in overlays)
+                          for (final o in widget.overlays)
                             Positioned.fill(child: o(context, scope)),
-                          if (busy != null)
-                            Positioned(
-                              left: rect.left + 12,
-                              top: 12,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xCC111113),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  busy!,
-                                  style: const TextStyle(
-                                    color: St.fg,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                            ),
                         ],
                       ),
                     ),
                   ),
                 ),
-              ),
-              Positioned(
-                right: 10,
-                top: 10,
-                left: 10,
-                child: _Tools(ctrl: ctrl),
-              ),
-            ],
+                if (widget.busy != null)
+                  Positioned(
+                    left: 14,
+                    top: tools + 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xCC111113),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        widget.busy!,
+                        style: const TextStyle(color: St.fg, fontSize: 12),
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  right: 10,
+                  top: 8,
+                  left: 10,
+                  child: _Tools(ctrl: ctrl),
+                ),
+                Positioned(
+                  left: 10,
+                  bottom: 8,
+                  child: _ZoomBar(ctrl: ctrl, scale: scale, fit: fit),
+                ),
+              ],
+            ),
           );
         },
       ),
     ),
+  );
+}
+
+/// Zoom out, how far, zoom in, and Fit.
+class _ZoomBar extends StatelessWidget {
+  const _ZoomBar({required this.ctrl, required this.scale, required this.fit});
+  final EditorController ctrl;
+  final double scale, fit;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Chip(
+        '−',
+        key: const ValueKey('zoom-out'),
+        enabled: ctrl.zoom > 1,
+        onTap: () => ctrl.zoomViewport(ctrl.zoom / 1.25),
+      ),
+      const SizedBox(width: 4),
+      Container(
+        key: const ValueKey('zoom-label'),
+        width: 54,
+        alignment: Alignment.center,
+        child: Text(
+          '${(scale * 100).round()}%',
+          style: St.num.copyWith(color: ctrl.zoom > 1 ? St.accent : St.fg2),
+        ),
+      ),
+      const SizedBox(width: 4),
+      Chip(
+        '+',
+        key: const ValueKey('zoom-in'),
+        enabled: ctrl.zoom < 8,
+        onTap: () => ctrl.zoomViewport(ctrl.zoom * 1.25),
+      ),
+      const SizedBox(width: 6),
+      Chip(
+        'Fit',
+        key: const ValueKey('zoom-fit'),
+        on: ctrl.zoom == 1,
+        onTap: ctrl.fitViewport,
+      ),
+      const SizedBox(width: 8),
+      Text(
+        ctrl.zoom > 1
+            ? 'Scroll or pinch to zoom · two fingers or the middle button to move'
+            : 'Scroll or pinch to zoom',
+        style: const TextStyle(color: St.fg3, fontSize: 10.5),
+      ),
+    ],
   );
 }
 
@@ -746,12 +895,6 @@ class _HandlesState extends State<_Handles> {
     });
   }
 
-  void _wheel(PointerSignalEvent e) {
-    if (e is PointerScrollEvent) {
-      ctrl.zoomView(math.exp(e.scrollDelta.dy * 0.002));
-    }
-  }
-
   MouseCursor get _cursor => switch (_hover) {
     _GizmoHit() || _BendHit() || _KeyHit() => SystemMouseCursors.grab,
     _BodyHit() => SystemMouseCursors.move,
@@ -774,7 +917,6 @@ class _HandlesState extends State<_Handles> {
             onPointerMove: _move,
             onPointerUp: _up,
             onPointerCancel: _cancel,
-            onPointerSignal: _wheel,
             child: CustomPaint(
               painter: _HandlesPainter(
                 scope,

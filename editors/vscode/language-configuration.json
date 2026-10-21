@@ -1,0 +1,11 @@
+{
+  "comments": { "lineComment": "//" },
+  "brackets": [],
+  "autoClosingPairs": [{ "open": "\"", "close": "\"", "notIn": ["string"] }],
+  "surroundingPairs": [["\"", "\""]],
+  "indentationRules": {
+    "increaseIndentPattern": "^\\s*(scene|camera|text|phone|part|preset|rise in|fade out|pop|slide|fly in|lift off)\\b.*$",
+    "decreaseIndentPattern": "^$"
+  },
+  "wordPattern": "-?\\d+(?:\\.\\d+)?(?:s|°|deg|%)?|#[0-9A-Za-z]+|[A-Za-z_][A-Za-z0-9_.\\-]*"
+}

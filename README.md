@@ -1043,6 +1043,7 @@ spec's name (or a Dart reel's); a variant is named with dots (`say-it.fr`,
 | `sfx` | Write the built-in sounds; `--pad 30` also writes a 30-second placeholder pad. |
 | `media frames <video>` | Turn a clip into frames a reel can play, in `app_reels/media/<name>/`: `--name`, `--fps`, `--width`. |
 | `media cutout <photo>` | Cut a hand, person or object out of a photo into a transparent PNG in `app_reels/media/`: `--name`, `--subject person\|object`, `--region` (keep only this polygon), `--[no-]solid`, `--fade rb` (soften cut-off edges), `--drop-dark`, `--tip left` (find the fingertip for a hand), `--credit`. Uses Apple's Vision on macOS, `rembg` elsewhere. |
+| `lsp` | The scene script's language server, on stdin and stdout: problems, autocomplete, hover help and quick fixes for the Mac editor's `.reel` scene files, in any editor that speaks the Language Server Protocol (`editors/vscode/` sets up VS Code). `--check <file.reel> …` prints the problems instead and exits 1 on an error. The format is in [`docs/scene-script.md`](docs/scene-script.md). |
 | `clean` | Clear out `app_reels/out/`: scratch previews, stills, pages, thumbnails, stray files. `--finals` also removes older finished videos with their captions, posters and loops, keeping the newest (`--keep 3` keeps three); `--dry-run` lists what would go. |
 
 ## Output

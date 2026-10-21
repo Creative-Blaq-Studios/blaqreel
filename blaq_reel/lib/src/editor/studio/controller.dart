@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Offset;
 import 'package:vector_math/vector_math.dart' as vm;
 
 import '../../doc/action.dart';
@@ -18,7 +19,11 @@ import '../../doc/path.dart';
 import '../../doc/preset.dart';
 import '../../doc/prop.dart';
 import '../../doc/scene.dart';
+import '../../doc/scene_script.dart';
 import '../../doc/track.dart';
+import '../../script/merge.dart';
+import '../../script/parser.dart';
+import '../../script/tree.dart';
 import '../../time.dart';
 
 /// A keyframe (or the keyframes of one row) on a layer: every key of
@@ -58,9 +63,23 @@ class EditSignal extends ChangeNotifier {
 /// The editor's state, and the edits it makes.
 class EditorController extends ChangeNotifier {
   /// Editing [scene], saved at [path].
-  EditorController({required this.path, required SceneDoc scene})
-    : _scene = scene {
+  EditorController({
+    required this.path,
+    required SceneDoc scene,
+    String? script,
+  }) : _scene = scene {
     selected = scene.parts.isNotEmpty ? scene.parts.first.id : scene.phone.id;
+    // The script pane shows the file as written (its notes too) when the
+    // scene is a script; else the scene written as one.
+    _setScript(script ?? _fileScript() ?? scene.toScript());
+    if (_scriptFresh() != scriptText) syncScriptFromScene(light: false);
+    _savedStamp = _stamp();
+  }
+
+  String? _fileScript() {
+    if (!SceneDoc.isScript(path)) return null;
+    final f = File(path);
+    return f.existsSync() ? f.readAsStringSync() : null;
   }
 
   /// Where the scene is saved.
@@ -85,6 +104,11 @@ class EditorController extends ChangeNotifier {
 
   /// The selected keyframe, if one was picked on the timeline.
   KeyRef? selectedKey;
+
+  /// Every key picked on the timeline (shift-click or a box), which a drag
+  /// of any of them moves together. Holds [selectedKey] too when several
+  /// are picked.
+  final Set<KeyRef> selectedKeys = {};
 
   /// The selected preset on the selected layer.
   int? selectedPreset;
@@ -130,9 +154,164 @@ class EditorController extends ChangeNotifier {
 
   void _changed({bool actions = false}) {
     dirty = true;
+    syncScriptFromScene();
     edits.ping();
     notifyListeners();
     if (actions) onSettle?.call(t);
+  }
+
+  // ── The script (decision Q9: the .reel file is the project) ──────────
+
+  /// The scene's script as the Script pane shows it: written from the scene
+  /// whenever the canvas or the inspector changes it (keeping the notes it
+  /// had), and read into the scene as it is typed.
+  String scriptText = '';
+
+  /// [scriptText], read: its lines, what each points at, its problems.
+  late ScriptDoc script;
+
+  /// Lines (from 0) the last change from the canvas wrote, to light up.
+  Set<int> litLines = {};
+
+  /// Counts the times [scriptText] was rewritten from the scene (not
+  /// typed): the pane takes the new text when it changes.
+  final scriptVersion = ValueNotifier<int>(0);
+
+  /// When the script was last rewritten from the scene, for the lit lines
+  /// to fade.
+  final scriptStamp = Stopwatch();
+
+  void _setScript(String text) {
+    scriptText = text;
+    script = parseScript(text);
+  }
+
+  String _scriptFresh() => mergeNotes(scriptText, _scene.toScript()).text;
+
+  /// Writes the scene into the script afresh (the notes stay), lighting
+  /// the lines that changed unless [light] is false.
+  void syncScriptFromScene({bool light = true}) {
+    final m = mergeNotes(scriptText, _scene.toScript());
+    if (m.text == scriptText) return;
+    _setScript(m.text);
+    litLines = light ? m.changed : {};
+    scriptStamp
+      ..reset()
+      ..start();
+    scriptVersion.value++;
+  }
+
+  /// The script was typed into: [text] is read, and when it reads without
+  /// an error and says something new, the scene becomes what it says (one
+  /// undo step for a run of typing). The text itself is left as typed.
+  /// Whether the scene changed.
+  bool editScript(String text) {
+    if (text == scriptText) return false;
+    _setScript(text);
+    litLines = {};
+    final root = script.root;
+    if (!script.ok || root == null) {
+      final first = script.errors.firstOrNull;
+      status = first == null
+          ? ''
+          : 'Script ${script.where(first.span.start)}: ${first.message}';
+      notifyListeners();
+      return false;
+    }
+    final next = sceneFromLines(root);
+    if (next.encode() == _scene.encode()) {
+      dirty = true;
+      notifyListeners();
+      return false;
+    }
+    _record('Edit the script');
+    final before = _actionsSig();
+    _scene.assign(next);
+    if (_scene.layer(selected) == null) selected = _scene.phone.id;
+    selectedKey = null;
+    selectedKeys.clear();
+    selectedPreset = null;
+    selectedAction = null;
+    dirty = true;
+    status = 'Read the script into the scene';
+    edits.ping();
+    notifyListeners();
+    if (_actionsSig() != before) onSettle?.call(t);
+    return true;
+  }
+
+  /// What line [line] of the script points at, or the line above it that
+  /// points at something.
+  ScriptTarget? targetOf(int line) {
+    for (var k = line; k >= 0 && k < script.lines.length; k--) {
+      final l = script.lines[k];
+      if (l?.target != null) return l!.target;
+      final lex = script.lexed[k];
+      if (lex.tokens.isNotEmpty || lex.comment) {
+        if (k != line) return null;
+      }
+    }
+    return null;
+  }
+
+  /// A click on line [line] of the script: its layer is selected, and its
+  /// key, preset or clip picked (a key's moment shown).
+  void selectFromLine(int line) {
+    final target = targetOf(line);
+    if (target == null || target.layer.isEmpty) return;
+    if (_scene.layer(target.layer) == null) return;
+    switch (target.kind) {
+      case TargetKind.key || TargetKind.path when target.t != null:
+        pickKey(
+          KeyRef(
+            target.layer,
+            target.kind == TargetKind.path ? 'Position' : null,
+            target.t!,
+          ),
+        );
+        settle();
+      case TargetKind.preset when target.index != null:
+        pickPreset(target.layer, target.index!);
+      case TargetKind.action when target.index != null:
+        pickAction(target.layer, target.index!);
+      default:
+        select(target.layer);
+    }
+  }
+
+  /// The script's lines (from 0) for what is selected: the selected
+  /// layer's own line, and the line of its picked key, preset or clip.
+  ({int? layer, Set<int> picked}) linesForSelection() {
+    int? layer;
+    final picked = <int>{};
+    final keys = {?selectedKey, ...selectedKeys};
+    for (var i = 0; i < script.lines.length; i++) {
+      final tg = script.lines[i]?.target;
+      if (tg == null) continue;
+      if (tg.kind == TargetKind.layer &&
+          tg.layer == selected &&
+          layer == null &&
+          script.lines[i]!.form.opens != null) {
+        layer = i;
+      }
+      if ((tg.kind == TargetKind.key || tg.kind == TargetKind.path) &&
+          tg.t != null) {
+        for (final k in keys) {
+          if (k.layer == tg.layer &&
+              (k.t - tg.t!).abs() < _half &&
+              (k.group == null ||
+                  (k.group == 'Position') == (tg.kind == TargetKind.path))) {
+            picked.add(i);
+          }
+        }
+      }
+      if (tg.layer == selected &&
+          ((tg.kind == TargetKind.preset && tg.index == selectedPreset) ||
+              (tg.kind == TargetKind.action && tg.index == selectedAction))) {
+        picked.add(i);
+      }
+    }
+    return (layer: layer, picked: picked);
   }
 
   // ── Selection and time ───────────────────────────────────────────────
@@ -145,6 +324,7 @@ class EditorController extends ChangeNotifier {
     if (selected == id) return;
     selected = id;
     selectedKey = null;
+    selectedKeys.clear();
     selectedPreset = null;
     selectedAction = null;
     notifyListeners();
@@ -167,9 +347,29 @@ class EditorController extends ChangeNotifier {
   /// Plays from the playhead, or stops.
   void togglePlay() => onPlay?.call(!playing);
 
-  /// Picks key [ref] and moves the playhead to it.
-  void pickKey(KeyRef ref) {
-    select(ref.layer);
+  /// Picks key [ref] and moves the playhead to it; with [add], adds it to
+  /// the keys picked (or takes it out, if it was in), leaving the playhead.
+  void pickKey(KeyRef ref, {bool add = false}) {
+    if (add) {
+      if (selectedKey != null) selectedKeys.add(selectedKey!);
+      if (!selectedKeys.remove(ref)) selectedKeys.add(ref);
+      selectedKey = selectedKeys.isEmpty ? null : selectedKeys.last;
+      if (ref.layer != selected && selectedKeys.length == 1) {
+        selected = ref.layer;
+      }
+      selectedPreset = null;
+      selectedAction = null;
+      notifyListeners();
+      return;
+    }
+    if (ref.layer != selected) {
+      selected = ref.layer;
+      selectedPreset = null;
+      selectedAction = null;
+    }
+    selectedKeys
+      ..clear()
+      ..add(ref);
     selectedKey = ref;
     selectedPreset = null;
     selectedAction = null;
@@ -284,24 +484,186 @@ class EditorController extends ChangeNotifier {
     }
   }
 
-  /// Takes away the selected keyframe.
+  /// Picks [refs] (a box drawn over the timeline), or adds them to what is
+  /// picked with [add].
+  void pickKeys(Iterable<KeyRef> refs, {bool add = false}) {
+    if (!add) selectedKeys.clear();
+    selectedKeys.addAll(refs);
+    selectedKey = selectedKeys.isEmpty ? null : selectedKeys.first;
+    selectedPreset = null;
+    selectedAction = null;
+    notifyListeners();
+  }
+
+  /// Takes away the selected keyframes.
   void deleteSelectedKey() {
-    final ref = selectedKey;
-    if (ref == null) return;
-    final l = _scene.layer(ref.layer);
-    if (l == null) return;
+    final refs = {?selectedKey, ...selectedKeys};
+    if (refs.isEmpty) return;
     _record('Delete key');
-    _removeKeys(l, ref.group, ref.t);
+    for (final ref in refs) {
+      final l = _scene.layer(ref.layer);
+      if (l != null) _removeKeys(l, ref.group, ref.t);
+    }
     selectedKey = null;
+    selectedKeys.clear();
     _changed();
+  }
+
+  // ── Snapping on the timeline ─────────────────────────────────────────
+
+  /// Where [t] lands once snapped, and what it snapped to: another key, a
+  /// preset's or a clip's edge, the playhead or the scene's ends, when one
+  /// is within [tolerance] seconds; else the nearest whole frame. Keys at
+  /// [ignore] (the ones being dragged) are not snapped to. With [free]
+  /// (a modifier held), nothing snaps and [t] stays as it is.
+  ({double t, String? to}) snapTime(
+    double t, {
+    double tolerance = 0,
+    Set<(String, double)> ignore = const {},
+    Set<(String, int)> ignoreClips = const {},
+    bool free = false,
+  }) {
+    final clamped = t.clamp(0, _scene.duration).toDouble();
+    if (free) return (t: clamped, to: null);
+    double? best;
+    String? what;
+    void consider(double at, String name) {
+      final d = (at - t).abs();
+      if (d <= tolerance && (best == null || d < (best! - t).abs())) {
+        best = at;
+        what = name;
+      }
+    }
+
+    consider(0, 'the start');
+    consider(_scene.duration, 'the end');
+    consider(this.t, 'the playhead');
+    for (final l in _scene.layers) {
+      for (final k in keyTimes(l)) {
+        if (ignore.any((i) => i.$1 == l.id && (i.$2 - k).abs() < _half)) {
+          continue;
+        }
+        consider(k, 'a key of ${l.name}');
+      }
+      for (var i = 0; i < l.presets.length; i++) {
+        if (ignoreClips.contains(('p:${l.id}', i))) continue;
+        consider(l.presets[i].at, 'the start of ${l.presets[i].name}');
+        consider(l.presets[i].end, 'the end of ${l.presets[i].name}');
+      }
+      for (var i = 0; i < l.actions.length; i++) {
+        if (ignoreClips.contains(('a:${l.id}', i))) continue;
+        consider(
+          l.actions[i].at,
+          'the start of a ${l.actions[i].kind.label} clip',
+        );
+        consider(
+          l.actions[i].end,
+          'the end of a ${l.actions[i].kind.label} clip',
+        );
+      }
+    }
+    if (best != null) return (t: best!, to: what);
+    return (t: snap(clamped), to: null);
+  }
+
+  /// What the last timeline drag snapped to, and where (for its guide).
+  ({double t, String to})? snappedTo;
+
+  /// Notes what a drag snapped to (null when it snapped to nothing).
+  void noteSnap(({double t, String? to}) s) {
+    snappedTo = s.to == null ? null : (t: s.t, to: s.to!);
+  }
+
+  /// Moves every key [refs] names by [dt] seconds from where [from] says
+  /// it was, together: their order on each row kept, none passing a key
+  /// that is not moving, none before 0 or after the end. Returns the refs
+  /// where they are now.
+  List<KeyRef> moveKeysBy(Map<KeyRef, double> from, double dt) {
+    _record('Move keys in time');
+    // Each key object, and where it started.
+    final tracks = <(DocKey, double)>[];
+    final paths = <(PathKey, double)>[];
+    final rows = <String, List<double>>{};
+    for (final e in from.entries) {
+      final ref = e.key;
+      final l = _scene.layer(ref.layer);
+      if (l == null) continue;
+      for (final p in l.props) {
+        if (ref.group != null && p.group != ref.group) continue;
+        if (l is PartLayer && Prop.position.contains(p)) {
+          for (final k in l.path) {
+            if ((k.t - ref.t).abs() < _half && !paths.any((x) => x.$1 == k)) {
+              paths.add((k, e.value + (k.t - ref.t)));
+            }
+          }
+          continue;
+        }
+        for (final k in l.tracks[p]?.keys ?? const <DocKey>[]) {
+          if ((k.t - ref.t).abs() < _half && !tracks.any((x) => x.$1 == k)) {
+            tracks.add((k, e.value + (k.t - ref.t)));
+          }
+        }
+      }
+      rows.putIfAbsent('${ref.layer}/${ref.group}', () => []).add(e.value);
+    }
+    // How far they may go: not past the scene's ends, nor past a key on
+    // their row that stays.
+    var lo = -double.infinity, hi = double.infinity;
+    final frame = 1 / _scene.fps;
+    for (final (_, t0) in [...tracks, ...paths]) {
+      lo = math.max(lo, -t0);
+      hi = math.min(hi, _scene.duration - t0);
+    }
+    for (final e in from.entries) {
+      final l = _scene.layer(e.key.layer);
+      if (l == null) continue;
+      final moving = rows['${e.key.layer}/${e.key.group}']!;
+      for (final o in keyTimes(l, e.key.group)) {
+        if (moving.any((m) => (m - o).abs() < _half)) continue;
+        if (from.keys.any(
+          (r) => r.layer == e.key.layer && (r.t - o).abs() < _half,
+        )) {
+          continue;
+        }
+        if (o < e.value) lo = math.max(lo, o + frame - e.value);
+        if (o > e.value) hi = math.min(hi, o - frame - e.value);
+      }
+    }
+    final d = dt.clamp(lo, math.max(lo, hi)).toDouble();
+    for (final (k, t0) in tracks) {
+      k.t = t0 + d;
+    }
+    for (final (k, t0) in paths) {
+      k.t = t0 + d;
+    }
+    for (final l in _scene.layers) {
+      for (final tr in l.tracks.values) {
+        tr.sort();
+      }
+      if (l is PartLayer) l.path.sort((a, b) => a.t.compareTo(b.t));
+    }
+    final moved = [
+      for (final e in from.entries)
+        KeyRef(e.key.layer, e.key.group, e.value + d),
+    ];
+    final primary = selectedKey;
+    selectedKeys
+      ..clear()
+      ..addAll(moved);
+    if (primary != null) {
+      final i = from.keys.toList().indexOf(primary);
+      selectedKey = i >= 0 ? moved[i] : moved.first;
+    }
+    _changed();
+    return moved;
   }
 
   /// Moves key [ref] (every key it names) to [to] seconds, snapped to a
   /// frame and kept clear of the keys either side of it on the same row.
-  KeyRef moveKey(KeyRef ref, double to) {
+  KeyRef moveKey(KeyRef ref, double to, {bool exact = false}) {
     _record('Move key in time');
     final l = _scene.layer(ref.layer)!;
-    var target = snap(to);
+    var target = exact ? to.clamp(0, _scene.duration).toDouble() : snap(to);
     final frame = 1 / _scene.fps;
     // The keys it moves must not pass a neighbour: a path's keys keep their
     // order.
@@ -331,6 +693,7 @@ class EditorController extends ChangeNotifier {
     }
     final moved = KeyRef(ref.layer, ref.group, target);
     if (selectedKey == ref) selectedKey = moved;
+    if (selectedKeys.remove(ref)) selectedKeys.add(moved);
     time.value = target.s;
     _changed();
     return moved;
@@ -416,18 +779,20 @@ class EditorController extends ChangeNotifier {
   }
 
   /// Moves preset [i] on [layerId] to start at [at].
-  void movePreset(String layerId, int i, double at) {
+  void movePreset(String layerId, int i, double at, {bool exact = false}) {
     _record('Move preset');
     final p = _scene.layer(layerId)!.presets[i];
-    p.at = snap(at).clamp(0, _scene.duration - 1 / _scene.fps).toDouble();
+    p.at = (exact ? at : snap(at))
+        .clamp(0, _scene.duration - 1 / _scene.fps)
+        .toDouble();
     _changed();
   }
 
   /// Sets preset [i]'s length on [layerId].
-  void trimPreset(String layerId, int i, double length) {
+  void trimPreset(String layerId, int i, double length, {bool exact = false}) {
     _record('Stretch preset');
     final p = _scene.layer(layerId)!.presets[i];
-    p.length = (snap(p.at + length) - p.at)
+    p.length = ((exact ? p.at + length : snap(p.at + length)) - p.at)
         .clamp(2 / _scene.fps, _scene.duration)
         .toDouble();
     _changed();
@@ -459,24 +824,33 @@ class EditorController extends ChangeNotifier {
   // ── Actions ──────────────────────────────────────────────────────────
 
   /// Moves action [i] on [layerId] to start at [at].
-  void moveAction(String layerId, int i, double at) {
+  void moveAction(String layerId, int i, double at, {bool exact = false}) {
     _record('Move clip');
     final a = _scene.layer(layerId)!.actions[i];
-    a.at = snap(at).clamp(0, _scene.duration - a.length).toDouble();
+    a.at = (exact ? at : snap(at))
+        .clamp(0, math.max(0, _scene.duration - a.length))
+        .toDouble();
     _changed();
   }
 
   /// Trims action [i] on [layerId] to run from [at] for [length].
-  void trimAction(String layerId, int i, {double? at, double? length}) {
+  void trimAction(
+    String layerId,
+    int i, {
+    double? at,
+    double? length,
+    bool exact = false,
+  }) {
     _record('Trim clip');
     final a = _scene.layer(layerId)!.actions[i];
     final end = a.end;
+    double sn(double v) => exact ? v : snap(v);
     if (at != null) {
-      a.at = snap(at).clamp(0, end - 2 / _scene.fps).toDouble();
+      a.at = sn(at).clamp(0, end - 2 / _scene.fps).toDouble();
       a.length = end - a.at;
     }
     if (length != null) {
-      a.length = (snap(a.at + length) - a.at)
+      a.length = (sn(a.at + length) - a.at)
           .clamp(2 / _scene.fps, _scene.duration - a.at)
           .toDouble();
     }
@@ -553,6 +927,8 @@ class EditorController extends ChangeNotifier {
     final p = _scene.parts[i];
     if (p.partKind != null) return;
     p.partKind = kind;
+    // The script says what kind it is too, quietly (nothing was edited).
+    syncScriptFromScene(light: false);
     notifyListeners();
     edits.ping();
   }
@@ -672,7 +1048,9 @@ class EditorController extends ChangeNotifier {
       SceneDoc.fromJson((jsonDecode(json) as Map).cast<String, Object?>()),
     );
     if (_scene.layer(selected) == null) selected = _scene.phone.id;
+    syncScriptFromScene();
     selectedKey = null;
+    selectedKeys.clear();
     selectedPreset = null;
     selectedAction = null;
     _lastLabel = null;
@@ -924,31 +1302,133 @@ class EditorController extends ChangeNotifier {
     _changed();
   }
 
+  // ── The viewport's zoom ──────────────────────────────────────────────
+
+  /// How far the viewport is zoomed: 1 fits the frame in it.
+  double zoom = 1;
+
+  /// How far the zoomed frame is moved from the middle, in the viewport's
+  /// points.
+  Offset pan = Offset.zero;
+
+  /// Zooms the viewport to [z] (fit times [z]), keeping the point [at]
+  /// (viewport points, from its middle) where it is.
+  void zoomViewport(double z, {Offset at = Offset.zero}) {
+    final next = z.clamp(1.0, 8.0).toDouble();
+    if (next == 1) {
+      zoom = 1;
+      pan = Offset.zero;
+    } else {
+      // The point under [at] stays under it.
+      pan = at - (at - pan) * (next / zoom);
+      zoom = next;
+    }
+    notifyListeners();
+  }
+
+  /// Moves the zoomed frame by [by] viewport points (only while zoomed).
+  void panViewport(Offset by) {
+    if (zoom <= 1) return;
+    pan += by;
+    notifyListeners();
+  }
+
+  /// Back to the whole frame fitted in the viewport.
+  void fitViewport() => zoomViewport(1);
+
   // ── Files ────────────────────────────────────────────────────────────
 
-  /// Writes the scene to [path].
+  /// Writes the scene to [path]. A script is written from the scene, in
+  /// its one way, keeping its notes; while the script has an error, its
+  /// text is saved as typed (the file is the project), and the status
+  /// says so.
   void save() {
-    _scene.save(path);
+    final name = File(path).uri.pathSegments.last;
+    if (SceneDoc.isScript(path)) {
+      if (!script.ok) {
+        File(path).writeAsStringSync(scriptText);
+        final e = script.errors.first;
+        status =
+            'Saved $name with a problem at ${script.where(e.span.start)}: '
+            '${e.message}';
+      } else {
+        syncScriptFromScene(light: false);
+        File(path).writeAsStringSync(scriptText);
+        status = 'Saved $name';
+      }
+    } else {
+      _scene.save(path);
+      status = 'Saved $name';
+    }
+    _savedStamp = _stamp();
     dirty = false;
-    status = 'Saved ${File(path).uri.pathSegments.last}';
     notifyListeners();
   }
 
   /// Reads the scene from [path] again, keeping the playhead and the
-  /// selection where they still exist.
+  /// selection where they still exist. A script with an error is shown in
+  /// the Script pane with its problems, and the scene stays as it was.
   void reload() {
-    _scene = SceneDoc.load(path);
+    final name = File(path).uri.pathSegments.last;
+    final SceneDoc next;
+    final text = _fileScript();
+    try {
+      next = SceneDoc.load(path);
+    } on ScriptException catch (e) {
+      if (text != null) {
+        _setScript(text);
+        litLines = {};
+        scriptVersion.value++;
+      }
+      _savedStamp = _stamp();
+      status = '$name has a problem: ${'$e'.replaceFirst('$path ', '')}';
+      notifyListeners();
+      return;
+    }
+    _scene = next;
     _undo.clear();
     _redo.clear();
     view.value = null;
     if (_scene.layer(selected) == null) selected = _scene.phone.id;
     selectedKey = null;
+    selectedKeys.clear();
     selectedPreset = null;
     selectedAction = null;
     dirty = false;
-    status = 'Read ${File(path).uri.pathSegments.last}';
+    _setScript(text ?? _scene.toScript());
+    litLines = {};
+    scriptVersion.value++;
+    _savedStamp = _stamp();
+    status = 'Read $name';
     notifyListeners();
     onReloaded?.call();
+  }
+
+  DateTime? _savedStamp;
+
+  DateTime? _stamp() {
+    final f = File(path);
+    return f.existsSync() ? f.lastModifiedSync() : null;
+  }
+
+  /// Looks whether the file changed on disk (written by hand, or by
+  /// Claude): read again when nothing here is unsaved, else say so. The
+  /// window calls this every second. Whether it read the file.
+  bool checkFile() {
+    final now = _stamp();
+    _savedStamp ??= now;
+    if (now == null || now == _savedStamp) return false;
+    final name = File(path).uri.pathSegments.last;
+    if (dirty) {
+      _savedStamp = now;
+      status = '$name changed on disk: Read again to take it';
+      notifyListeners();
+      return false;
+    }
+    reload();
+    status = '$name changed on disk, read again';
+    notifyListeners();
+    return true;
   }
 }
 

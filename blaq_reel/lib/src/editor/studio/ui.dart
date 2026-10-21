@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../doc/ease.dart';
+import '../../doc/ease_curve.dart';
 
 /// The studio's colours.
 abstract final class St {

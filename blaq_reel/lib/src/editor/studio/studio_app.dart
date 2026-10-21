@@ -18,6 +18,7 @@ import 'package:flutter/widgets.dart';
 import '../../clock/frame_clock.dart';
 import '../../doc/evaluate.dart';
 import '../../doc/scene.dart';
+import '../../doc/scene_script.dart';
 import '../../fonts.dart';
 import '../../reel.dart';
 import '../../shot/shot_app.dart';
@@ -31,6 +32,8 @@ import 'controller.dart';
 import 'inspector.dart';
 import 'layers_panel.dart';
 import 'rebuild_tour.dart';
+import 'script_pane.dart';
+import 'script_tour.dart';
 import 'timeline.dart';
 import 'tour_driver.dart';
 import 'ui.dart';
@@ -74,6 +77,29 @@ void blaqReelStudio({
     final env = Platform.environment['BLAQ_REEL_TOUR'] ?? '';
     var tour = defined.isNotEmpty ? defined : (env.isNotEmpty ? env : null);
     var path = shot;
+    // The script is the project: a .reel not made yet is imported from the
+    // JSON scene beside it.
+    String? imported;
+    if (SceneDoc.isScript(shot) && !File(shot).existsSync()) {
+      final json = '${shot.substring(0, shot.length - 5)}.json';
+      if (File(json).existsSync()) {
+        importSceneJson(json, shot);
+        imported =
+            'Imported ${File(json).uri.pathSegments.last} into '
+            '${File(shot).uri.pathSegments.last}';
+      }
+    }
+    const scriptDefined = String.fromEnvironment('BLAQ_REEL_SCRIPT_TOUR');
+    final scriptEnv = Platform.environment['BLAQ_REEL_SCRIPT_TOUR'] ?? '';
+    final scriptTour = scriptDefined.isNotEmpty
+        ? scriptDefined
+        : (scriptEnv.isNotEmpty ? scriptEnv : null);
+    String copyName(String dir, String tag) {
+      final name = File(shot).uri.pathSegments.last;
+      final dot = name.lastIndexOf('.');
+      return '$dir/${name.substring(0, dot)}-$tag${name.substring(dot)}';
+    }
+
     const rebuildDefined = String.fromEnvironment('BLAQ_REEL_REBUILD');
     final rebuildEnv = Platform.environment['BLAQ_REEL_REBUILD'] ?? '';
     final rebuild = rebuildDefined.isNotEmpty
@@ -83,24 +109,30 @@ void blaqReelStudio({
       // The rebuild starts from an empty scene like the shot, beside its
       // pictures; the shot itself is only read.
       Directory(rebuild).createSync(recursive: true);
-      path =
-          '$rebuild/${File(shot).uri.pathSegments.last.replaceFirst('.json', '-rebuilt.json')}';
+      path = copyName(rebuild, 'rebuilt');
       emptyLike(SceneDoc.load(shot)).save(path);
       tour = rebuild;
+    } else if (scriptTour != null) {
+      // The script tour edits a copy too.
+      Directory(scriptTour).createSync(recursive: true);
+      path = copyName(scriptTour, 'tour');
+      File(shot).copySync(path);
+      tour = scriptTour;
     } else if (tour != null) {
       // The tour edits a copy, never the scene itself.
       Directory(tour).createSync(recursive: true);
-      path =
-          '$tour/${File(shot).uri.pathSegments.last.replaceFirst('.json', '-tour.json')}';
+      path = copyName(tour, 'tour');
       File(shot).copySync(path);
     }
     runApp(
       StudioApp(
         host: host,
         kit: kit,
-        ctrl: EditorController(path: path, scene: SceneDoc.load(path)),
+        ctrl: EditorController(path: path, scene: SceneDoc.load(path))
+          ..status = imported ?? '',
         tourDir: tour,
         rebuild: rebuild != null,
+        scriptTour: scriptTour != null,
       ),
     );
   });
@@ -116,6 +148,7 @@ class StudioApp extends StatefulWidget {
     required this.ctrl,
     this.tourDir,
     this.rebuild = false,
+    this.scriptTour = false,
   });
 
   /// How the app's screens are drawn.
@@ -132,6 +165,9 @@ class StudioApp extends StatefulWidget {
 
   /// Whether the tour is the rebuild by hand ([RebuildTour]).
   final bool rebuild;
+
+  /// Whether the tour is step 3's walk through the script ([ScriptTour]).
+  final bool scriptTour;
 
   @override
   State<StudioApp> createState() => StudioAppState();
@@ -182,6 +218,21 @@ class StudioAppState extends State<StudioApp>
   /// before the app is held still (for the tour's checks).
   String? captureOnReplay;
 
+  /// What the middle of the window shows: the canvas, the canvas and the
+  /// script side by side, or the script.
+  PaneMode mode = PaneMode.split;
+
+  /// Shows [m] in the middle of the window.
+  void setMode(PaneMode m) => setState(() => mode = m);
+
+  /// The Script pane, for a scripted run.
+  final scriptKey = GlobalKey<ScriptPaneState>();
+
+  /// The Timeline, for a scripted run.
+  final timelineKey = GlobalKey<TimelineState>();
+
+  Timer? _watch;
+
   @override
   void initState() {
     super.initState();
@@ -193,10 +244,16 @@ class StudioAppState extends State<StudioApp>
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => FrameClock.offClock(_start),
     );
+    // The file is the project: a change on disk (by hand, or Claude) is
+    // read again.
+    _watch = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!_replaying && widget.tourDir == null) ctrl.checkFile();
+    });
   }
 
   @override
   void dispose() {
+    _watch?.cancel();
     _ticker?.dispose();
     _focus.dispose();
     ctrl.time.removeListener(_follow);
@@ -217,8 +274,11 @@ class StudioAppState extends State<StudioApp>
       await _settle(0);
       if (widget.tourDir != null) {
         await FrameClock.offClock(
-          () =>
-              widget.rebuild ? RebuildTour(this).run() : StudioTour(this).run(),
+          () => widget.rebuild
+              ? RebuildTour(this).run()
+              : widget.scriptTour
+              ? ScriptTour(this).run()
+              : StudioTour(this).run(),
         );
       }
     } on Object catch (e, st) {
@@ -393,6 +453,15 @@ class StudioAppState extends State<StudioApp>
   /// quits.
   Future<void> render() async {
     if (_render != null) return;
+    scriptKey.currentState?.flush();
+    if (!ctrl.script.ok) {
+      final e = ctrl.script.errors.first;
+      _say(
+        'Fix the script first: ${ctrl.script.where(e.span.start)} '
+        '${e.message}',
+      );
+      return;
+    }
     if (ctrl.dirty) ctrl.save();
     final root = Directory.current.path;
     final out = '$root/app_reels/out/render/${ctrl.scene.name}';
@@ -459,6 +528,7 @@ class StudioAppState extends State<StudioApp>
       case LogicalKeyboardKey.escape when ctrl.detaching:
         ctrl.toggleDetach();
       case LogicalKeyboardKey.keyS when meta:
+        scriptKey.currentState?.flush();
         ctrl.save();
       case LogicalKeyboardKey.keyR when meta:
         ctrl.reload();
@@ -529,8 +599,8 @@ class StudioAppState extends State<StudioApp>
                 children: [
                   SizedBox(width: 250, child: LayersPanel(ctrl: ctrl)),
                   const SizedBox(width: 10),
-                  Expanded(
-                    child: stage == null
+                  _viewportSlot(
+                    stage == null
                         ? const Panel(
                             child: Center(
                               child: Text(
@@ -571,18 +641,53 @@ class StudioAppState extends State<StudioApp>
                             ),
                           ),
                   ),
+                  if (mode != PaneMode.canvas) ...[
+                    if (mode == PaneMode.split) const SizedBox(width: 10),
+                    Expanded(
+                      flex: 6,
+                      child: ScriptPane(key: scriptKey, ctrl: ctrl),
+                    ),
+                  ],
                   const SizedBox(width: 10),
                   SizedBox(width: 340, child: Inspector(ctrl: ctrl)),
                 ],
               ),
             ),
             const SizedBox(height: 10),
-            SizedBox(height: 270, child: Timeline(ctrl: ctrl)),
+            SizedBox(
+              height: 270,
+              child: Timeline(key: timelineKey, ctrl: ctrl),
+            ),
           ],
         ),
       ),
     );
   }
+
+  /// The viewport's place: most of the middle, half of it beside the
+  /// script, or kept (unseen, still running) while the script fills it.
+  Widget _viewportSlot(Widget viewport) => switch (mode) {
+    PaneMode.canvas => Expanded(child: viewport),
+    PaneMode.split => Expanded(flex: 5, child: viewport),
+    PaneMode.script => Offstage(child: SizedBox(width: 560, child: viewport)),
+  };
+}
+
+/// What the middle of the window shows.
+enum PaneMode {
+  /// The canvas alone.
+  canvas('Canvas'),
+
+  /// The canvas and the script side by side.
+  split('Split'),
+
+  /// The script alone.
+  script('Script');
+
+  const PaneMode(this.label);
+
+  /// How the toggle names it.
+  final String label;
 }
 
 class _TopBar extends StatelessWidget {
@@ -643,6 +748,16 @@ class _TopBar extends StatelessWidget {
               fontFamily: St.mono,
             ),
           ),
+          const SizedBox(width: 14),
+          for (final m in PaneMode.values) ...[
+            Chip(
+              m.label,
+              key: ValueKey('mode-${m.name}'),
+              on: app.mode == m,
+              onTap: () => app.setMode(m),
+            ),
+            const SizedBox(width: 4),
+          ],
           const Spacer(),
           Flexible(
             flex: 3,
@@ -669,7 +784,14 @@ class _TopBar extends StatelessWidget {
           const SizedBox(width: 12),
           Btn('Read again', key: const ValueKey('reload'), onTap: ctrl.reload),
           const SizedBox(width: 6),
-          Btn('Save', key: const ValueKey('save'), onTap: ctrl.save),
+          Btn(
+            'Save',
+            key: const ValueKey('save'),
+            onTap: () {
+              app.scriptKey.currentState?.flush();
+              ctrl.save();
+            },
+          ),
           const SizedBox(width: 6),
           Btn(
             'Render',
@@ -766,7 +888,11 @@ class StudioTour extends TourDriver {
       await idle();
       await frames(4);
       final stageAfter = await stagePixels();
-      log['savedEqualsReloaded'] = ctrl.scene.encode() == saved;
+      log['savedEqualsReloaded'] =
+          ctrl.scene.encode() ==
+          (SceneDoc.isScript(ctrl.path)
+              ? SceneDoc.fromScript(saved).encode()
+              : saved);
       log['stageSameAfterReload'] = _same(stageBefore, stageAfter);
       log['reloadedKey'] = {
         't': ctrl.scene.parts.first.path[1].t,
