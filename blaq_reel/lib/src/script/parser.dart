@@ -1366,7 +1366,10 @@ class _Parser {
       }
     }
     final lift = l.child('lift');
-    if (lift != null && length != null && lift.dbl('lift') > length) {
+    if (lift != null &&
+        lift.has('lift') &&
+        length != null &&
+        lift.dbl('lift') > length) {
       _late(lift.spans['lift']!, 'It lifts', length);
     }
     for (final c in l.children) {
@@ -1404,6 +1407,7 @@ class _Parser {
     final shows = l.child('shows');
     if (shows != null &&
         shows.has('to') &&
+        shows.has('from') &&
         shows.dbl('to') < shows.dbl('from')) {
       diagnostics.add(
         Diagnostic(
