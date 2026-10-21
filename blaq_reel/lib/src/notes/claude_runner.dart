@@ -112,7 +112,9 @@ class ClaudeSetup {
     return ClaudeSetup(
       executable: exe,
       model: model == null || model.isEmpty ? null : model,
-      timeout: secs == null ? const Duration(minutes: 3) : Duration(seconds: secs),
+      timeout: secs == null
+          ? const Duration(minutes: 3)
+          : Duration(seconds: secs),
     );
   }
 

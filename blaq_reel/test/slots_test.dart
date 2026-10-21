@@ -477,7 +477,7 @@ scene "say-it" 5s
       expect(EditorController.isSetting('notes'), isTrue);
     });
 
-    testWidgets('given the sound, export and notes, when shown, then the '
+    testWidgets('given the sound and export, when shown, then the '
         'inspector lists them read-only', (tester) async {
       Future<void> show(String id) async {
         ctrl.select(id);
@@ -502,12 +502,7 @@ scene "say-it" 5s
         find.text('A clip per scene, 1.5s handles either side'),
         findsOneWidget,
       );
-      await show('notes');
-      expect(find.text('dan: The card lands too hard.'), findsOneWidget);
-      expect(
-        find.text('claude: Eased it with a spring. (change c-0143)'),
-        findsOneWidget,
-      );
+      // The notes' panel is step 7's: test/notes_test.dart.
     });
   });
 

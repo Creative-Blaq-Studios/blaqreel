@@ -166,8 +166,8 @@ const scriptPrimer = '''
 - A film holds scenes in order, each on its own clock from 0 s; a join line between two scenes (crossfade, push, zoom-through, cut) makes them overlap by its length. The film level (titles, ground) is on the film's clock.
 - Keys: `at <time> …` keys every property it names at that time; between keys values travel by the key's ease (smooth when left out). One key alone holds its value all along. A layer with no key of a property keeps its default (no tint, 100% opacity, 100% scale).
 - A part is a widget of the app's screen detached from the glass: `part <WidgetType> [#n]` under its phone. Its path keys are `at <time> move x y z` (x and y from its slot, z above the glass). Its look keys (turns, scale, opacity, tint, blur, corners) go on their own `at` lines, never on a line with `move`. Before `lift at` it sits on the glass; from then on it follows its path, and its slot shows what it leaves (`leave`). A part that is `hidden` is not drawn.
-- `tint` washes a colour over the whole layer, words and all, at its strength: 100% is a flat fill of that colour, 50% half way.
-- To drop something from the screen, detach it as a part (`part <WidgetType> #n` with `kind`), `leave gap` (its spot is left empty) and make it `hidden`.
+- `tint` washes a colour over the whole layer, words and all, at its strength: 100% is a flat fill of that colour that hides any words on it, 50% half way. To recolour something with words on it, about 60–75% keeps them readable.
+- To drop something from the screen, detach it as a part (`part <WidgetType> #n` with its `kind`), `leave gap` (its spot is left empty from `lift at`, 0s when left out) and key its copy away with `at <time> opacity 0%`. Do not use `hidden` for that: a hidden part is not drawn at all, so its spot keeps showing the widget.
 - `type`, `tap` and `scroll` act on the app at a time, for a length.
 - Defaults are left out: shadow 18%, lift at 0s, size 44 and weight 800 for words, a key's ease smooth.
 - To hold a moment longer, push everything after it later by the same amount (keys, presets, clips, `shows` times) and lengthen the scene by that much.
@@ -179,14 +179,20 @@ String scriptReference() {
   final b = StringBuffer();
   for (final block in ReelSchema.blocks.values) {
     if (block.id == 'note') continue;
-    b.writeln('## Under `${block.id == 'root' ? 'the file' : block.id}` '
-        '(${block.about})');
+    b.writeln(
+      '## Under `${block.id == 'root' ? 'the file' : block.id}` '
+      '(${block.about})',
+    );
     for (final f in block.forms) {
+      // Notes are the editor's, never Claude's to write.
+      if (f.id == 'note') continue;
       final parts = [
         f.label,
         for (final s in f.args) _slot(s),
         for (final c in f.clauses)
-          c.required ? '${c.label} ${_slot(c.slot)}' : '[${c.label} ${_slot(c.slot)}]',
+          c.required
+              ? '${c.label} ${_slot(c.slot)}'
+              : '[${c.label} ${_slot(c.slot)}]',
       ];
       final notes = [
         if (f.about.isNotEmpty) f.about,

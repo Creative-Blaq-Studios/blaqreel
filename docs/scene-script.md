@@ -186,7 +186,7 @@ Under `film` (or the `scene` of a lone scene's file; a scene inside a film is to
 
 ## Notes (step 7)
 
-Note pins, under `film` (pinned to the film level, on its clock, naming its titles) or under a `scene` (on its clock, naming its layers). Read, written, kept in the JSON, placed on the film's clock (`FilmDoc.pinnedNotes`) and shown as pins over the film ruler and in the Notes inspector; **nothing acts on them yet**.
+Note pins, under `film` (pinned to the film level, on its clock, naming its titles) or under a `scene` (on its clock, naming its layers). Read, written, kept in the JSON, placed on the film's clock (`FilmDoc.pinnedNotes`) and shown as pins over the film ruler, on the canvas and in the Notes inspector. The editor writes them: you pin a note on a layer, a box or a moment, and Claude answers it by editing the script (see `docs/step7/step7.md`). Its reply goes in the thread with the id of the change it made, and the note's `change` names the latest.
 
 ```
     note "The card lands too hard." by dan
@@ -215,6 +215,8 @@ Note pins, under `film` (pinned to the film level, on its clock, naming its titl
 | `reply "<words>" [by <name>] [change <id>]` | A reply in its thread, oldest first, and the change it made. |
 
 A note with no `on`, `box` or `at` is pinned to its film or scene as a whole. A second one is an error: `This note is pinned already (line 12): a note is pinned to one layer, box or moment.`
+
+Notes are a conversation about the film, not a part of it: adding, replying, resolving and reopening are not undo steps, and Undo and Redo leave the notes as they are (a reply saying what Claude did stays when its change is undone; the note then shows it undone). Claude is shown the script without its `note` blocks and may not change them: an answer whose edits touch a note is refused.
 
 
 ## How it is written

@@ -97,7 +97,9 @@ class _LayersPanelState extends State<LayersPanel> {
         'notes',
         '✎',
         'Notes',
-        notes == 0 ? 'none pinned · step 7' : '$notes pinned · $open open',
+        notes == 0
+            ? 'none pinned · Claude answers them'
+            : '$notes pinned · $open open',
       ),
     ];
   }

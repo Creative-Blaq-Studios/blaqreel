@@ -725,8 +725,8 @@ abstract final class ReelSchema {
     clauses: const [_by],
     about:
         'A note pinned to $where: what it is pinned to, its status, the '
-        'change it made and its replies indented under it. Kept for notes '
-        '(step 7): nothing acts on it yet.',
+        'change it made and its replies indented under it. The editor '
+        'writes these: pin one on the canvas and Claude answers it.',
     opens: 'note',
     blankBefore: true,
   );

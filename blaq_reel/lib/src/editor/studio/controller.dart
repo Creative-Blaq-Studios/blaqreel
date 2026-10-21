@@ -1495,12 +1495,29 @@ class EditorController extends ChangeNotifier {
   /// scene and the script untouched) when it has an error, cannot be read
   /// into a film, or changes nothing. The script is then written in its
   /// one way (keeping its notes), and the lines that changed light up.
-  /// What came of it: an error, else the lines (from 0) that changed and
-  /// what each points at.
+  /// [prepare], when given, sees the film read from [text] before it is
+  /// taken, and may refuse it (its message) or add to it (a note's reply,
+  /// written in the same step). What came of it: an error, else the lines
+  /// (from 0) that changed and what each points at.
   ({String? error, Set<int> lines, List<ScriptTarget> targets})
-  applyScriptChange(String text, {required String label, required String change}) {
+  applyScriptChange(
+    String text, {
+    required String label,
+    required String change,
+    String? Function(FilmDoc next)? prepare,
+  }) {
     const none = <int>{};
-    final doc = parseScript(text);
+    final ScriptDoc doc;
+    try {
+      doc = parseScript(text);
+    } on Object catch (e) {
+      // The parser should report every mistake; a crash is refused too.
+      return (
+        error: 'the script would not read ($e)',
+        lines: none,
+        targets: const <ScriptTarget>[],
+      );
+    }
     final root = doc.root;
     if (!doc.ok || root == null) {
       final e = doc.errors.firstOrNull;
@@ -1529,6 +1546,10 @@ class EditorController extends ChangeNotifier {
         lines: none,
         targets: const [],
       );
+    }
+    final refused = prepare?.call(next);
+    if (refused != null) {
+      return (error: refused, lines: none, targets: const []);
     }
     final old = scriptText;
     _record(label, change: change);
@@ -1599,11 +1620,35 @@ class EditorController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Notes are a conversation about the film, not a part of it: they are
+  /// not undo steps ([notesChanged]), and undo and redo leave them as they
+  /// are now (a reply saying what Claude did stays after its change is
+  /// undone, and the note shows it undone).
+  void notesChanged() {
+    dirty = true;
+    syncScriptFromScene(light: false);
+    notifyListeners();
+  }
+
   void _restore(String json) {
     final before = _actionsSig();
+    final filmNotes = [...film.notes];
+    final sceneNotes = {
+      for (final s in film.scenes) s.name: [...s.notes],
+    };
     film.assign(
       FilmDoc.fromJson((jsonDecode(json) as Map).cast<String, Object?>()),
     );
+    film.notes
+      ..clear()
+      ..addAll(filmNotes);
+    for (final s in film.scenes) {
+      final kept = sceneNotes[s.name];
+      if (kept == null) continue;
+      s.notes
+        ..clear()
+        ..addAll(kept);
+    }
     _keepPlace();
     syncScriptFromScene();
     selectedKey = null;
