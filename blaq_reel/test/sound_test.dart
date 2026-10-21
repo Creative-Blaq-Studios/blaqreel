@@ -2,6 +2,7 @@
 // cues suggested from what happens, captions on the words, and (with
 // FFmpeg) the same samples from every mix.
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:blaq_reel/editor.dart' show EditorController;
@@ -470,16 +471,61 @@ void main() {
       }
       expect(first, 48001);
     }, skip: hasFfmpeg ? false : 'no FFmpeg');
+
+    test('given music under a voice line, when mixed, then the music is '
+        '12 dB down while the line speaks and back up after it', () async {
+      final bed = '${dir.path}/bed.wav';
+      final hush = '${dir.path}/hush.wav';
+      _wav(bed, 4, quiet: true);
+      _wav(hush, 1, silent: true);
+      final plan = MixPlan(
+        length: 4 * 48000,
+        music: [MixMusic(file: bed, start: 0, length: 4 * 48000)],
+        // A line that is silence, so what is heard is the music alone.
+        voice: [
+          MixVoice(
+            file: hush,
+            at: 48000,
+            length: 48000,
+            speech: [(48000, 96000)],
+          ),
+        ],
+      );
+      final out = '${dir.path}/duck.wav';
+      final r = await Process.run(ffmpeg, mixArgs(plan, out));
+      expect(r.exitCode, 0, reason: '${r.stderr}');
+      final pcm = File(out).readAsBytesSync().sublist(44);
+      double rms(double a, double b) {
+        var sum = 0.0;
+        var n = 0;
+        for (var i = (a * 48000).round(); i < (b * 48000).round(); i++) {
+          final v = (pcm[i * 4] | pcm[i * 4 + 1] << 8).toSigned(16);
+          sum += v * v;
+          n++;
+        }
+        return math.sqrt(sum / n);
+      }
+
+      final up = rms(0.2, 0.7), down = rms(1.1, 1.9), back = rms(2.8, 3.8);
+      double db(double x) => 20 * math.log(x / up) / math.ln10;
+      expect(db(down), closeTo(-12, 0.3));
+      expect(db(back), closeTo(0, 0.3));
+    }, skip: hasFfmpeg ? false : 'no FFmpeg');
   });
 }
 
 /// A 16-bit stereo 48 kHz tone of [seconds], loud enough to see.
-void _wav(String path, double seconds, {bool quiet = false}) {
+void _wav(
+  String path,
+  double seconds, {
+  bool quiet = false,
+  bool silent = false,
+}) {
   final n = (seconds * 48000).round();
   final data = BytesBuilder();
   for (var i = 0; i < n; i++) {
     final v =
-        ((quiet ? 3000 : 12000) *
+        ((silent ? 0 : (quiet ? 3000 : 12000)) *
                 _sin(1 + i * 2 * 3.141592653589793 * 440 / 48000))
             .round();
     final lo = v & 0xFF, hi = (v >> 8) & 0xFF;
