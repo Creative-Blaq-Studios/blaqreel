@@ -21,7 +21,7 @@ The "done when" list:
    - all 3 launches match on every one of 900 frames, byte for byte;
    - all 3 sound the same: the PCM decoded back from each MP4 has the same SHA-256, `2f4b9bae707c…`;
    - the render made before the repeat (`render/khumio-promo.report.json`) has that same sound hash and the same frame 0, so that is four launches in all.
-3. **Tests and analysis.** All 1,256 tests pass, with one skipped: `test/sound_test.dart` has 15 new tests, and the skipped one is its Kokoro test, which runs only when asked, and `dart analyze` is clean on `blaq_reel` and on the Khumio workspace.
+3. **Tests and analysis.** All 1,256 tests pass, with one skipped. `test/sound_test.dart` has 15 new tests; the skipped one is its Kokoro test, which runs only when asked. `dart analyze` is clean on `blaq_reel` and on the Khumio workspace.
 
 ## How the sound is made
 
@@ -233,4 +233,13 @@ dart run blaq_reel repeat app_reels/shots/promo.reel --runs 3
 
 ## Commits
 
-Listed in the reply; nothing is pushed. Khumio's `pubspec_overrides.yaml` stays local.
+- BlaqReel `step5-sound`:
+  - `80b78ab` Hear a film: music, suggested cues and Kokoro voice-over mixed to the sample under the frames, with captions on the words
+  - `59deb5c` Tidy the sound test's imports
+  - `ac788e1` Edit sound in the editor: Music, Cues and Voice lanes, the sound inspector, captions on the frame, and Play with sound
+  - `743d35b` Put sound on the promo in a scripted editor run, and give the Sound lanes their room
+  - `66d375a` Compare renders' sound in repeat, measure the ducking, and report step 5
+  - and the commit that adds this list.
+- Khumio `step5-sound`: `71fd464` Give the promo its sound: a music bed that ducks under a Kokoro voice-over line with captions, and the suggested cues.
+
+Nothing is pushed. Khumio's `pubspec_overrides.yaml` stays local.
