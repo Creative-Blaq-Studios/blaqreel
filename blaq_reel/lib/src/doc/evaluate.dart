@@ -178,6 +178,9 @@ class TextState {
   /// The weight, 100 to 900.
   final int weight;
 
+  /// Its face: `headline`, `body` or a font family (TextLayer.font).
+  final String font;
+
   /// The colour.
   final Color color;
 
@@ -193,6 +196,7 @@ class TextState {
     required this.text,
     required this.size,
     required this.weight,
+    this.font = 'headline',
     required this.color,
     required this.visible,
     required this.pose,
@@ -413,6 +417,7 @@ StageState evaluate(
           text: x.text,
           size: x.size,
           weight: x.weight,
+          font: x.font,
           color: x.color,
           visible: x.visible && t >= x.from && t < x.to,
           pose: poseAt(x, t),

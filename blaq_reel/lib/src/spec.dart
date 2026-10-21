@@ -20,6 +20,7 @@ import 'narration/variant_files.dart';
 import 'narration/variants.dart';
 import 'packs/brand.dart';
 import 'palette.dart';
+import 'reel_type.dart';
 import 'packs/dark_glow.dart';
 import 'packs/glass_layers.dart';
 import 'packs/kinetic_launch.dart';
@@ -105,6 +106,11 @@ class ReelKit {
   /// always fits its frame.
   final Device device;
 
+  /// The app's own type for the words set over a shot's frame (titles and
+  /// a scene's text): `ReelType(headline: ReelFace(…), body: ReelFace(…))`
+  /// from the app's fonts. Null sets them in BlaqReel's bundled Anton.
+  final ReelType? type;
+
   /// A kit.
   const ReelKit({
     required this.screens,
@@ -116,6 +122,7 @@ class ReelKit {
     this.url,
     this.palette,
     this.device = Device.iphone,
+    this.type,
   });
 }
 

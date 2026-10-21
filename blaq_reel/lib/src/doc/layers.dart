@@ -310,6 +310,17 @@ class TextLayer extends DocLayer {
   /// The weight, 100 to 900.
   int weight;
 
+  /// Its face: [headline] or [body], the kit's faces for those
+  /// (`ReelKit.type`), or a font family by name.
+  String font;
+
+  /// The kit's face for headlines: titles and words over the frame, unless
+  /// a layer names another.
+  static const headline = 'headline';
+
+  /// The kit's face for body copy.
+  static const body = 'body';
+
   /// The colour.
   Color color;
 
@@ -323,6 +334,7 @@ class TextLayer extends DocLayer {
     String? name,
     this.size = 44,
     this.weight = 800,
+    this.font = headline,
     this.color = const Color(0xFF111114),
     this.from = 0,
     this.to = double.infinity,

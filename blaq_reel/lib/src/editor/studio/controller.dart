@@ -287,15 +287,20 @@ class EditorController extends ChangeNotifier {
   }
 
   /// Whether [id] names one of the editor's settings rows rather than a
-  /// layer: the scene's ground, the film's ground, its music, a join.
+  /// layer: the scene's ground, the film's ground, its sound, its export,
+  /// its notes, a join.
   static bool _isSetting(String id) => isSetting(id);
 
   /// Whether [id] names one of the editor's settings rows rather than a
-  /// layer: the scene's ground, the film's ground, its music, a join.
+  /// layer: the scene's ground, the film's ground, the sound (the film's
+  /// and the scene's), the export, the notes (the film's and the scene's),
+  /// a join. Sound, export and notes are shown, not yet edited (steps 5–7).
   static bool isSetting(String id) =>
       id == 'ground' ||
       id == 'film-ground' ||
-      id == 'music' ||
+      id == 'sound' ||
+      id == 'export' ||
+      id == 'notes' ||
       id.startsWith('join-');
 
   /// What line [line] of the script points at, or the line above it that
@@ -331,9 +336,17 @@ class EditorController extends ChangeNotifier {
       select(target.scene < 0 ? 'film-ground' : 'ground');
       return;
     }
-    if (l != null && l.form.id == 'music') {
-      select('music');
-      return;
+    switch (target.kind) {
+      case TargetKind.sound:
+        select('sound');
+        return;
+      case TargetKind.export:
+        select('export');
+        return;
+      case TargetKind.note:
+        select('notes');
+        return;
+      default:
     }
     if (target.layer.isEmpty) return;
     if (_find(target.layer) == null) return;
@@ -362,10 +375,15 @@ class EditorController extends ChangeNotifier {
     int? layer;
     final picked = <int>{};
     final keys = {?selectedKey, ...selectedKeys};
-    final here =
-        filmSelected || selected == 'film-ground' || selected == 'music'
-        ? -1
-        : sceneIndex;
+    final here = filmSelected || selected == 'film-ground' ? -1 : sceneIndex;
+    // Sound, the export and notes: the first of them, the film's or the
+    // scene's.
+    final shown = switch (selected) {
+      'sound' => TargetKind.sound,
+      'export' => TargetKind.export,
+      'notes' => TargetKind.note,
+      _ => null,
+    };
     for (var i = 0; i < script.lines.length; i++) {
       final tg = script.lines[i]?.target;
       if (tg == null) continue;
@@ -375,12 +393,16 @@ class EditorController extends ChangeNotifier {
           'join-${tg.index}' == selected) {
         layer ??= i;
       }
+      if (shown != null &&
+          tg.kind == shown &&
+          (tg.scene == -1 || tg.scene == sceneIndex)) {
+        layer ??= i;
+      }
       if (tg.scene != here) continue;
       if ((selected == 'ground' || selected == 'film-ground') &&
           (f == 'ground' || f == 'ground-image')) {
         layer ??= i;
       }
-      if (selected == 'music' && f == 'music') layer ??= i;
       if (tg.kind == TargetKind.layer &&
           tg.layer == selected &&
           layer == null &&
@@ -475,9 +497,7 @@ class EditorController extends ChangeNotifier {
     if (_scene.layer(selected) == null &&
         film.layer(selected) == null &&
         !selected.startsWith('join-') &&
-        selected != 'film-ground' &&
-        selected != 'music' &&
-        selected != 'ground') {
+        !isSetting(selected)) {
       selected = _scene.parts.isNotEmpty
           ? _scene.parts.first.id
           : _scene.phone.id;

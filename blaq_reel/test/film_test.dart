@@ -12,7 +12,14 @@ import 'package:blaq_reel/doc.dart';
 import 'package:blaq_reel/reel_script.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'scene_script_test.dart' show randomScene, sayItReel, stateAt;
+import 'scene_script_test.dart'
+    show
+        randomExport,
+        randomNotes,
+        randomScene,
+        randomSound,
+        sayItReel,
+        stateAt;
 
 /// A short film like the promo: three scenes, a crossfade with a morph,
 /// a push, a title across the first two, a ground of its own.
@@ -84,7 +91,8 @@ String filmStateAt(FilmDoc f, double t) {
           '${(x.carried.toList()..sort()).join(',')}\n'
           '${stateAt(f.scenes[x.index], x.local)}',
     for (final x in s.titles)
-      '${x.id} ${x.text} ${x.visible} ${x.pose.x},${x.pose.y},${x.pose.opacity}',
+      '${x.id} ${x.text} ${x.visible} ${x.pose.x},${x.pose.y},${x.pose.opacity} '
+          '${x.font}',
     for (final m in s.morphs)
       '${m.pair} ${m.progress} ${m.fromLocal} ${m.toLocal}',
   ].join('\n');
@@ -424,7 +432,7 @@ void main() {
       expect(at('id hero-card')!.layer, 'hero-card');
       expect(at('id hero-card')!.scene, 1);
       expect(at('phone goals')!.scene, 2);
-      expect(at('music "media/promo-bed.m4a"')!.kind, TargetKind.film);
+      expect(at('music "media/promo-bed.m4a"')!.kind, TargetKind.sound);
     });
   });
 
@@ -473,6 +481,11 @@ void main() {
             ),
         ],
         music: [if (r.nextBool()) MusicClip('media/bed.m4a', from: time())],
+        sound: randomSound(r, time),
+        export: r.nextBool()
+            ? randomExport(r, [for (final s in scenes) s.name])
+            : null,
+        notes: randomNotes(r, time, ['title-0', 'title-1']),
       );
       // A cut is written by leaving it out, so it has no length to keep.
       for (final j in f.joins) {

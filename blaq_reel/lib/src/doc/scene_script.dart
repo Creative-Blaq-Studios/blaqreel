@@ -17,13 +17,16 @@ import '../script/writer.dart';
 import 'action.dart';
 import 'backdrop.dart';
 import 'ease.dart';
+import 'export.dart';
 import 'ghost.dart';
 import 'layers.dart';
 import 'leave.dart';
+import 'notes.dart';
 import 'path.dart';
 import 'preset.dart';
 import 'prop.dart';
 import 'scene.dart';
+import 'sound.dart';
 import 'track.dart';
 
 /// A script that could not be read: its problems, the first one first.
@@ -56,9 +59,10 @@ bool _same(double a, double b) => roundMillionth(a) == roundMillionth(b);
 /// [s] as its script.
 String sceneToScript(SceneDoc s) => writeScript(sceneToLines(s));
 
-/// [s] as the script's lines: a lone scene's file, or (with [inFilm]) one
-/// scene of a film, whose frame and rate are the film's.
-ScriptLine sceneToLines(SceneDoc s, {bool inFilm = false}) {
+/// [s] as the script's lines: a lone scene's file (with the [export] its
+/// file holds), or (with [inFilm]) one scene of a film, whose frame and
+/// rate are the film's.
+ScriptLine sceneToLines(SceneDoc s, {bool inFilm = false, ExportDoc? export}) {
   final sb = ReelSchema.block('scene');
   final scene = ScriptLine(
     ReelSchema.block(inFilm ? 'film' : 'root').form('scene'),
@@ -86,7 +90,310 @@ ScriptLine sceneToLines(SceneDoc s, {bool inFilm = false}) {
     scene.children.add(_phone(p, k, parts, part));
     part += parts.length;
   }
+  scene.children.addAll(soundLines(sb, s.sound));
+  final e = export == null ? null : exportLine(sb, export);
+  if (e != null) scene.children.add(e);
+  scene.children.addAll(noteLines(sb, s.notes));
   return scene;
+}
+
+// ── Sound, export and notes ────────────────────────────────────────────
+
+/// [s] as lines of [b] (a film's or a scene's block): its music, its cues,
+/// then its voice-over.
+List<ScriptLine> soundLines(BlockSchema b, DocSound s) {
+  final mb = ReelSchema.block('music'), vb = ReelSchema.block('voice');
+  return [
+    for (final m in s.music)
+      ScriptLine(
+        b.form('music'),
+        values: {
+          'file': m.file,
+          if (!_same(m.from, 0)) 'from': m.from,
+          if (m.to.isFinite) 'to': m.to,
+        },
+        children: [
+          if (!_same(m.trimIn, 0) || m.trimOut != null)
+            ScriptLine(
+              mb.form('trim'),
+              values: {'in': m.trimIn, 'out': ?m.trimOut},
+            ),
+          if (!_same(m.gain, MusicClip.defaultGain))
+            ScriptLine(mb.form('gain'), values: {'gain': m.gain}),
+          if (!_same(m.fadeIn, MusicClip.defaultFadeIn))
+            ScriptLine(mb.form('fade-in'), values: {'fade-in': m.fadeIn}),
+          if (!_same(m.fadeOut, MusicClip.defaultFadeOut))
+            ScriptLine(mb.form('fade-out'), values: {'fade-out': m.fadeOut}),
+          if (!m.duck) ScriptLine(mb.form('duck'), values: {'duck': 'off'}),
+        ],
+      ),
+    for (final c in s.cues)
+      ScriptLine(
+        b.form(c.file != null ? 'cue' : 'cue-sound'),
+        values: {
+          if (c.file != null) 'file': c.file else 'sound': c.sound,
+          'at': c.at,
+          if (!_same(c.gain, 0)) 'gain': c.gain,
+          'auto': ?c.origin,
+        },
+      ),
+    for (final v in s.voice)
+      ScriptLine(
+        b.form('voice'),
+        values: {'text': v.text, 'at': v.at},
+        children: [
+          if (v.voice != VoiceClip.defaultVoice)
+            ScriptLine(vb.form('by'), values: {'voice': v.voice}),
+          if (v.take != null)
+            ScriptLine(vb.form('take'), values: {'take': v.take}),
+          if (!_same(v.gain, 0))
+            ScriptLine(vb.form('gain'), values: {'gain': v.gain}),
+          if (!v.captions)
+            ScriptLine(vb.form('captions'), values: {'captions': 'off'}),
+        ],
+      ),
+  ];
+}
+
+/// The sound [owner]'s lines hold (a film's or a scene's).
+DocSound readSound(ScriptLine owner) => DocSound(
+  music: [
+    for (final l in owner.childrenOf('music'))
+      () {
+        final trim = l.child('trim');
+        return MusicClip(
+          l.str('file'),
+          from: l.has('from') ? l.dbl('from') : 0,
+          to: l.has('to') ? l.dbl('to') : double.infinity,
+          trimIn: trim?.dbl('in') ?? 0,
+          trimOut: trim != null && trim.has('out') ? trim.dbl('out') : null,
+          gain: l.child('gain')?.dbl('gain') ?? MusicClip.defaultGain,
+          fadeIn: l.child('fade-in')?.dbl('fade-in') ?? MusicClip.defaultFadeIn,
+          fadeOut:
+              l.child('fade-out')?.dbl('fade-out') ?? MusicClip.defaultFadeOut,
+          duck: l.child('duck')?.str('duck') != 'off',
+        );
+      }(),
+  ],
+  cues: [
+    for (final l in owner.children)
+      if (l.form.id == 'cue' || l.form.id == 'cue-sound')
+        CueClip(
+          file: l.values['file'] as String?,
+          sound: l.values['sound'] as String?,
+          at: l.dbl('at'),
+          gain: l.has('gain') ? l.dbl('gain') : 0,
+          origin: l.values['auto'] as String?,
+        ),
+  ],
+  voice: [
+    for (final l in owner.childrenOf('voice'))
+      VoiceClip(
+        l.str('text'),
+        at: l.dbl('at'),
+        voice: l.child('by')?.str('voice') ?? VoiceClip.defaultVoice,
+        take: l.child('take')?.str('take'),
+        gain: l.child('gain')?.dbl('gain') ?? 0,
+        captions: l.child('captions')?.str('captions') != 'off',
+      ),
+  ],
+);
+
+/// [e] as an `export` line of [b], or null when it is all defaults.
+ScriptLine? exportLine(BlockSchema b, ExportDoc e) {
+  if (e.isEmpty) return null;
+  final xb = ReelSchema.block('export'), fb = ReelSchema.block('format');
+  return ScriptLine(
+    b.form('export'),
+    children: [
+      if (e.quality != ExportQuality.full)
+        ScriptLine(xb.form('quality'), values: {'quality': e.quality.word}),
+      if (e.fps != null) ScriptLine(xb.form('fps'), values: {'fps': e.fps}),
+      for (final f in e.formats)
+        ScriptLine(
+          xb.form('format'),
+          values: {'aspect': f.aspect.word, 'size': ?f.size},
+          children: [
+            for (final n in f.nudges)
+              ScriptLine(
+                fb.form('scene'),
+                values: {
+                  'scene': n.scene,
+                  if (!_same(n.x, 0)) 'x': n.x,
+                  if (!_same(n.y, 0)) 'y': n.y,
+                  if (!_same(n.scale, 1)) 'scale': n.scale,
+                },
+              ),
+          ],
+        ),
+      for (final o in e.outputs)
+        switch (o.kind) {
+          OutputKind.film => ScriptLine(xb.form('output-film')),
+          OutputKind.clips => ScriptLine(
+            xb.form('output-clips'),
+            values: {
+              if (!_same(o.handles, ExportOutput.defaultHandles))
+                'handles': o.handles,
+            },
+          ),
+          OutputKind.alpha => ScriptLine(
+            xb.form('output-alpha'),
+            values: {'codec': o.codec.word},
+          ),
+          OutputKind.layers => ScriptLine(
+            xb.form('output-layers'),
+            values: {
+              'layers': [for (final l in o.layers) l.word],
+              if (o.codec != AlphaCodec.prores) 'as': o.codec.word,
+            },
+          ),
+        },
+    ],
+  );
+}
+
+/// The export an `export` line holds; the defaults for none.
+ExportDoc readExport(ScriptLine? l) {
+  if (l == null) return ExportDoc();
+  final fps = l.child('fps')?.values['fps'] as int?;
+  return ExportDoc(
+    quality: ExportQuality.parse(l.child('quality')?.str('quality')),
+    fps: fps,
+    formats: [
+      for (final f in l.childrenOf('format'))
+        ExportFormat(
+          ExportAspect.tryParse(f.str('aspect'))!,
+          size: f.values['size'] as (int, int)?,
+          nudges: [
+            for (final n in f.childrenOf('scene'))
+              FrameNudge(
+                n.str('scene'),
+                x: n.has('x') ? n.dbl('x') : 0,
+                y: n.has('y') ? n.dbl('y') : 0,
+                scale: n.has('scale') ? n.dbl('scale') : 1,
+              ),
+          ],
+        ),
+    ],
+    outputs: [
+      for (final o in l.children)
+        ?switch (o.form.id) {
+          'output-film' => ExportOutput.film(),
+          'output-clips' => ExportOutput.clips(
+            handles: o.has('handles')
+                ? o.dbl('handles')
+                : ExportOutput.defaultHandles,
+          ),
+          'output-alpha' => ExportOutput.alpha(
+            AlphaCodec.tryParse(o.str('codec'))!,
+          ),
+          'output-layers' => ExportOutput.layers(
+            [
+              for (final w in o.values['layers']! as List<String>)
+                ExportLayer.tryParse(w)!,
+            ],
+            codec:
+                AlphaCodec.tryParse(o.values['as'] as String?) ??
+                AlphaCodec.prores,
+          ),
+          _ => null,
+        },
+    ],
+  );
+}
+
+/// [notes] as `note` lines of [b] (a film's or a scene's block).
+List<ScriptLine> noteLines(BlockSchema b, List<NotePin> notes) {
+  final nb = ReelSchema.block('note');
+  return [
+    for (var i = 0; i < notes.length; i++)
+      () {
+        final n = notes[i];
+        final a = n.anchor;
+        return ScriptLine(
+          b.form('note'),
+          values: {'text': n.text, if (n.author.isNotEmpty) 'by': n.author},
+          children: [
+            if (n.id != 'note-$i')
+              ScriptLine(nb.form('id'), values: {'id': n.id}),
+            if (a != null)
+              switch (a.kind) {
+                AnchorKind.layer => ScriptLine(
+                  nb.form('on'),
+                  values: {'layer': a.layer, 'at': ?a.at},
+                ),
+                AnchorKind.region => ScriptLine(
+                  nb.form('box'),
+                  values: {
+                    'x': a.box![0],
+                    'y': a.box![1],
+                    'w': a.box![2],
+                    'h': a.box![3],
+                    'at': a.at,
+                  },
+                ),
+                AnchorKind.moment => ScriptLine(
+                  nb.form('moment'),
+                  values: {'at': a.at},
+                ),
+              },
+            if (n.status != NoteStatus.open)
+              ScriptLine(nb.form('status'), values: {'status': n.status.word}),
+            if (n.change != null)
+              ScriptLine(nb.form('change'), values: {'change': n.change}),
+            for (final r in n.replies)
+              ScriptLine(
+                nb.form('reply'),
+                values: {
+                  'text': r.text,
+                  if (r.author.isNotEmpty) 'by': r.author,
+                  'change': ?r.change,
+                },
+              ),
+          ],
+        );
+      }(),
+  ];
+}
+
+/// The notes [owner]'s lines hold (a film's or a scene's).
+List<NotePin> readNotes(ScriptLine owner) {
+  final lines = owner.childrenOf('note').toList();
+  return [
+    for (var i = 0; i < lines.length; i++)
+      () {
+        final l = lines[i];
+        final on = l.child('on'), box = l.child('box');
+        final moment = l.child('moment');
+        return NotePin(
+          id: l.child('id')?.str('id') ?? 'note-$i',
+          text: l.str('text'),
+          author: l.values['by'] as String? ?? '',
+          anchor: on != null
+              ? NoteAnchor.layer(
+                  on.str('layer'),
+                  at: on.has('at') ? on.dbl('at') : null,
+                )
+              : box != null
+              ? NoteAnchor.region([
+                  for (final k in const ['x', 'y', 'w', 'h']) box.dbl(k),
+                ], at: box.dbl('at'))
+              : moment != null
+              ? NoteAnchor.moment(moment.dbl('at'))
+              : null,
+          status: NoteStatus.parse(l.child('status')?.str('status')),
+          change: l.child('change')?.str('change'),
+          replies: [
+            for (final r in l.childrenOf('reply'))
+              NoteReply(
+                r.str('text'),
+                author: r.values['by'] as String? ?? '',
+                change: r.values['change'] as String?,
+              ),
+          ],
+        );
+      }(),
+  ];
 }
 
 /// [g] as a `ground` line of [b] (a scene's or the film's).
@@ -131,6 +438,9 @@ ScriptLine textToLine(TextLayer t, int i, {bool title = false}) {
   }
   if (t.weight != 800) {
     c.add(ScriptLine(b.form('weight'), values: {'weight': t.weight}));
+  }
+  if (t.font != TextLayer.headline) {
+    c.add(ScriptLine(b.form('font'), values: {'font': t.font}));
   }
   if (_argb(t.color) != 0xFF111114) {
     c.add(ScriptLine(b.form('colour'), values: {'colour': _argb(t.color)}));
@@ -404,6 +714,8 @@ SceneDoc sceneFromLines(ScriptLine scene, {(int, int)? size, int? fps}) {
     morePhones: phones.skip(1).toList(),
     parts: parts,
     texts: [for (var i = 0; i < texts.length; i++) readTextLine(texts[i], i)],
+    sound: readSound(scene),
+    notes: readNotes(scene),
   );
 }
 
@@ -523,6 +835,7 @@ TextLayer readTextLine(ScriptLine l, int i, {bool title = false}) {
     name: l.child('name')?.str('name'),
     size: l.child('size')?.dbl('size') ?? 44,
     weight: l.child('weight')?.values['weight'] as int? ?? 800,
+    font: l.child('font')?.str('font') ?? TextLayer.headline,
     color: Color(colour ?? 0xFF111114),
     from: shows?.dbl('from') ?? 0,
     to: shows != null && shows.has('to') ? shows.dbl('to') : double.infinity,

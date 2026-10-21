@@ -20,12 +20,18 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'backdrop.dart';
+import 'export.dart';
 import 'film_script.dart';
 import 'join.dart';
 import 'layers.dart';
+import 'notes.dart';
 import 'scene.dart';
+import 'sound.dart';
 
+export 'export.dart';
 export 'join.dart';
+export 'notes.dart';
+export 'sound.dart';
 
 /// A ground on the film level: [look] behind every scene that has none of
 /// its own, from [from] to [to] on the film's clock.
@@ -52,34 +58,6 @@ class FilmGround {
   /// Reads [toJson]'s form.
   factory FilmGround.fromJson(Map<String, Object?> j) => FilmGround(
     Backdrop.fromJson(j),
-    from: (j['from'] as num? ?? 0).toDouble(),
-    to: j['to'] == null ? double.infinity : (j['to']! as num).toDouble(),
-  );
-}
-
-/// Music on the film level. A place kept for step 5 (sound): it is read,
-/// written and shown on the timeline, not yet heard in a render.
-class MusicClip {
-  /// [file] (from the app's folder), from [from] to [to] on the film's
-  /// clock.
-  MusicClip(this.file, {this.from = 0, this.to = double.infinity});
-
-  /// The audio file.
-  String file;
-
-  /// When it plays, in seconds on the film's clock.
-  double from, to;
-
-  /// The clip as a film file holds it.
-  Map<String, Object?> toJson() => {
-    'file': file,
-    if (from != 0) 'from': jsonNum(from),
-    if (to.isFinite) 'to': jsonNum(to),
-  };
-
-  /// Reads [toJson]'s form.
-  factory MusicClip.fromJson(Map<String, Object?> j) => MusicClip(
-    j['file']! as String,
     from: (j['from'] as num? ?? 0).toDouble(),
     to: j['to'] == null ? double.infinity : (j['to']! as num).toDouble(),
   );
@@ -120,21 +98,28 @@ class FilmDoc {
     List<TextLayer>? titles,
     List<FilmGround>? grounds,
     List<MusicClip>? music,
+    DocSound? sound,
+    ExportDoc? export,
+    List<NotePin>? notes,
     this.isFilm = true,
   }) : joins = joins ?? [],
        titles = titles ?? [],
        grounds = grounds ?? [],
-       music = music ?? [] {
+       sound = sound ?? DocSound(),
+       export = export ?? ExportDoc(),
+       notes = notes ?? [] {
+    if (music != null) this.sound.music.addAll(music);
     tidy();
   }
 
-  /// A lone scene, as a film of one.
-  factory FilmDoc.of(SceneDoc scene) => FilmDoc(
+  /// A lone scene, as a film of one (with the [export] its file holds).
+  factory FilmDoc.of(SceneDoc scene, {ExportDoc? export}) => FilmDoc(
     name: scene.name,
     width: scene.width,
     height: scene.height,
     fps: scene.fps,
     scenes: [scene],
+    export: export,
     isFilm: false,
   );
 
@@ -160,8 +145,20 @@ class FilmDoc {
   /// clock.
   final List<FilmGround> grounds;
 
-  /// Music, on the film's clock (step 5 plays it).
-  final List<MusicClip> music;
+  /// The film's own sound, on its clock: music, cues and voice-over (step
+  /// 5 plays it). Each scene has its own as well.
+  final DocSound sound;
+
+  /// The film's music: [sound]'s.
+  List<MusicClip> get music => sound.music;
+
+  /// How the film is exported (step 6 makes it). A lone scene's file keeps
+  /// it too.
+  final ExportDoc export;
+
+  /// Notes pinned to the film level, on its clock (step 7 acts on them).
+  /// Each scene has its own as well.
+  final List<NotePin> notes;
 
   /// Whether the file is a film (else a lone scene's).
   bool isFilm;
@@ -355,6 +352,52 @@ class FilmDoc {
     return out;
   }
 
+  // ── Sound and notes on the film's clock ──────────────────────────────
+
+  /// Every sound on the film's clock: the film's own, then each scene's
+  /// (moved by where the scene starts; music with no end ends with its
+  /// scene). What the timeline draws, and what a mix starts from.
+  List<PlacedSound> get sounds {
+    final out = <PlacedSound>[];
+    void place(DocSound s, int scene, double offset, double end) {
+      for (var i = 0; i < s.music.length; i++) {
+        final m = s.music[i];
+        final from = offset + m.from;
+        final length = m.trimOut == null ? null : m.trimOut! - m.trimIn;
+        final to = m.to.isFinite
+            ? offset + m.to
+            : length != null
+            ? from + length
+            : end;
+        out.add(PlacedSound(SoundKind.music, scene, i, m, from, to));
+      }
+      for (var i = 0; i < s.cues.length; i++) {
+        final c = s.cues[i];
+        out.add(PlacedSound(SoundKind.cue, scene, i, c, offset + c.at, null));
+      }
+      for (var i = 0; i < s.voice.length; i++) {
+        final v = s.voice[i];
+        out.add(PlacedSound(SoundKind.voice, scene, i, v, offset + v.at, null));
+      }
+    }
+
+    place(sound, -1, 0, duration);
+    for (var i = 0; i < scenes.length; i++) {
+      place(scenes[i].sound, i, start(i), end(i));
+    }
+    return out;
+  }
+
+  /// Every note, with the film second it is pinned at: the film's own,
+  /// then each scene's (moved by where the scene starts). A note pinned to
+  /// no moment sits at the start of its scene (or of the film).
+  List<({NotePin note, int scene, double at})> get pinnedNotes => [
+    for (final n in notes) (note: n, scene: -1, at: n.anchor?.at ?? 0),
+    for (var i = 0; i < scenes.length; i++)
+      for (final n in scenes[i].notes)
+        (note: n, scene: i, at: start(i) + (n.anchor?.at ?? 0)),
+  ];
+
   // ── Files ────────────────────────────────────────────────────────────
 
   /// Reads the file at [path]: a film's or a lone scene's script (`.reel`),
@@ -380,7 +423,14 @@ class FilmDoc {
 
   /// Reads a film file's JSON, or a scene's (as a film of one).
   factory FilmDoc.fromJson(Map<String, Object?> j) {
-    if (j['scenes'] == null) return FilmDoc.of(SceneDoc.fromJson(j));
+    if (j['scenes'] == null) {
+      return FilmDoc.of(
+        SceneDoc.fromJson(j),
+        export: ExportDoc.fromJson(
+          (j['export'] as Map?)?.cast<String, Object?>(),
+        ),
+      );
+    }
     final size = (j['size'] as List? ?? const [1080, 1920]).cast<num>();
     final titles = j['titles'] as List? ?? const [];
     return FilmDoc(
@@ -413,16 +463,23 @@ class FilmDoc {
         for (final g in j['grounds'] as List? ?? const [])
           FilmGround.fromJson((g! as Map).cast<String, Object?>()),
       ],
-      music: [
-        for (final m in j['music'] as List? ?? const [])
-          MusicClip.fromJson((m! as Map).cast<String, Object?>()),
-      ],
+      sound: DocSound.fromJson(j),
+      export: ExportDoc.fromJson(
+        (j['export'] as Map?)?.cast<String, Object?>(),
+      ),
+      notes: readNotesJson(j),
     );
   }
 
-  /// The film file's JSON; a lone scene's is the scene's own.
+  /// The film file's JSON; a lone scene's is the scene's own (with its
+  /// export, when it has one).
   Map<String, Object?> toJson() {
-    if (!isFilm) return scenes.single.toJson();
+    if (!isFilm) {
+      return {
+        ...scenes.single.toJson(),
+        if (!export.isEmpty) 'export': export.toJson(),
+      };
+    }
     return {
       'format': format,
       'name': name,
@@ -431,7 +488,9 @@ class FilmDoc {
       if (grounds.isNotEmpty) 'grounds': [for (final g in grounds) g.toJson()],
       if (titles.isNotEmpty)
         'titles': [for (final t in titles) writeTextJson(t)],
-      if (music.isNotEmpty) 'music': [for (final m in music) m.toJson()],
+      ...sound.toJson(),
+      if (!export.isEmpty) 'export': export.toJson(),
+      if (notes.isNotEmpty) 'notes': [for (final n in notes) n.toJson()],
       'scenes': [
         for (final s in scenes)
           {...s.toJson()}
@@ -485,9 +544,19 @@ class FilmDoc {
     grounds
       ..clear()
       ..addAll(other.grounds);
-    music
+    sound.assign(other.sound);
+    export
+      ..quality = other.export.quality
+      ..fps = other.export.fps;
+    export.formats
       ..clear()
-      ..addAll(other.music);
+      ..addAll(other.export.formats);
+    export.outputs
+      ..clear()
+      ..addAll(other.export.outputs);
+    notes
+      ..clear()
+      ..addAll(other.notes);
     tidy();
   }
 }

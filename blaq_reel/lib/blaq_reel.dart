@@ -62,6 +62,7 @@ export 'src/narration/plan.dart';
 export 'src/narration/variant_files.dart';
 export 'src/narration/variants.dart';
 export 'src/palette.dart';
+export 'src/reel_type.dart';
 export 'src/motion.dart';
 export 'src/moves/brackets.dart';
 export 'src/moves/counter.dart';

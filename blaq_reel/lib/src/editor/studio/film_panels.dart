@@ -17,6 +17,9 @@ import '../../doc/film.dart';
 import '../../doc/layers.dart';
 import '../../spec.dart';
 import 'controller.dart';
+import 'export_panel.dart';
+import 'notes_panel.dart';
+import 'sound_panel.dart';
 import 'ui.dart';
 
 /// Grounds to pick from in one click: a name and its colours, top to
@@ -450,7 +453,7 @@ class FilmTimelineState extends State<FilmTimeline> {
                     for (final l in film.titles) _title(l),
                   ]),
                   _lane('Ground', 'lane-ground', 15, [_ground(film)]),
-                  _lane('Music', 'lane-music', 15, [_music(film)]),
+                  _lane('Sound', 'lane-sound', 15, [_sound(film)]),
                   const SizedBox(height: 3),
                   _lane('Scenes', 'lane-scenes', 29, [
                     for (var i = 0; i < film.scenes.length; i++)
@@ -459,6 +462,26 @@ class FilmTimelineState extends State<FilmTimeline> {
                   ]),
                 ],
               ),
+              // Notes, pinned over the film's ruler at their moments.
+              for (final p in film.pinnedNotes)
+                Positioned(
+                  left: _filmNames + xOf(p.at) - 4,
+                  top: 0,
+                  child: Tap(
+                    key: ValueKey('note-pin-${p.scene}-${p.note.id}'),
+                    onTap: () => _ctrl.select('notes'),
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: p.note.status == NoteStatus.open
+                            ? St.butter
+                            : St.fg3,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                ),
               // The playhead, through every lane.
               Positioned(
                 left: _filmNames + xOf(t) - 0.75,
@@ -642,23 +665,74 @@ class FilmTimelineState extends State<FilmTimeline> {
     );
   }
 
-  Widget _music(FilmDoc film) => Positioned.fill(
-    child: Tap(
-      key: const ValueKey('music-clip'),
-      onTap: () => _ctrl.select('music'),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: Text(
-          film.music.isEmpty
-              ? '♪ Music: a place kept for step 5 (sound)'
-              : '♪ ${film.music.map((m) => m.file).join(', ')} · heard from step 5',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: St.fg3, fontSize: 9.5, height: 1.4),
+  /// The film's sound and each scene's, on the film's clock: music as
+  /// bars, voice-over as short bars, cues as ticks. Shown, not yet heard
+  /// (step 5).
+  Widget _sound(FilmDoc film) {
+    final placed = film.sounds;
+    return Positioned.fill(
+      child: Tap(
+        key: const ValueKey('sound-clip'),
+        onTap: () => _ctrl.select('sound'),
+        child: Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            if (placed.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  '♪ Sound: music, cues and voice-over · heard from step 5',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: St.fg3, fontSize: 9.5, height: 1.4),
+                ),
+              ),
+            for (final p in placed)
+              Positioned(
+                left: xOf(p.start),
+                width: switch (p.kind) {
+                  SoundKind.cue => 3,
+                  SoundKind.voice => 40,
+                  SoundKind.music => math.max(
+                    6,
+                    xOf(p.end ?? film.duration) - xOf(p.start),
+                  ),
+                },
+                top: p.kind == SoundKind.music ? 2 : 1,
+                bottom: p.kind == SoundKind.music ? 2 : 1,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: switch (p.kind) {
+                      SoundKind.music => St.raise,
+                      SoundKind.voice => St.accent.withValues(alpha: 0.35),
+                      SoundKind.cue => St.butter,
+                    },
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                  child: p.kind == SoundKind.cue
+                      ? null
+                      : Text(
+                          switch (p.clip) {
+                            final MusicClip m => '♪ ${m.file}',
+                            final VoiceClip v => '“${v.text}”',
+                            _ => '',
+                          },
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: St.fg,
+                            fontSize: 8.5,
+                            height: 1.3,
+                          ),
+                        ),
+                ),
+              ),
+          ],
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _scene(FilmDoc film, int i) {
     final s = film.scenes[i];
@@ -887,21 +961,9 @@ class SettingsInspector extends StatelessWidget {
                 style: TextStyle(color: St.fg3, fontSize: 11),
               ),
             ],
-            'music' => [
-              _title('Music', 'the film level\'s sound lane'),
-              const SizedBox(height: 10),
-              Text(
-                film.music.isEmpty
-                    ? 'No music yet. A music line under film (music '
-                          '"media/bed.m4a") is read, written and shown here; '
-                          'it is heard from step 5.'
-                    : [
-                        for (final m in film.music)
-                          '${m.file} from ${secs(m.from)}',
-                      ].join('\n'),
-                style: const TextStyle(color: St.fg2, fontSize: 11.5),
-              ),
-            ],
+            'sound' => [SoundInspector(ctrl: ctrl)],
+            'export' => [ExportInspector(ctrl: ctrl)],
+            'notes' => [NotesInspector(ctrl: ctrl)],
             _ when id.startsWith('join-') => [
               JoinInspector(ctrl: ctrl, join: int.parse(id.substring(5))),
             ],
@@ -911,6 +973,9 @@ class SettingsInspector extends StatelessWidget {
       ),
     );
   }
+
+  /// A section's heading: [a], and [b] under it.
+  static Widget title(String a, String b) => _title(a, b);
 
   static Widget _title(String a, String b) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,

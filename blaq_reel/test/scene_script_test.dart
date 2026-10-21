@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' show Color;
 
+import 'package:blaq_reel/blaq_reel.dart' show Sfx;
 import 'package:blaq_reel/doc.dart';
 import 'package:blaq_reel/reel_script.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,7 +85,8 @@ String stateAt(SceneDoc scene, double t) {
       '${p.id} ${p.visible} ${p.lifted} ${pose(p.pose)} ${p.leave} '
           '${p.shadow} ${p.ghost.opacity} ${p.ghost.blur}',
     for (final x in s.texts)
-      '${x.id} ${x.text} ${x.visible} ${pose(x.pose)} ${x.color.toARGB32()}',
+      '${x.id} ${x.text} ${x.visible} ${pose(x.pose)} ${x.color.toARGB32()} '
+          '${x.font}',
     for (final a in s.actions) '${a.layerId} ${a.progress} ${a.active}',
     jsonEncode(s.cues),
   ].join('\n');
@@ -380,6 +382,13 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
         name: chance(0.2) ? 'Title $i' : null,
         size: chance() ? 44 : value(100).abs(),
         weight: chance() ? 800 : pick([100, 400, 600, 900]),
+        font: chance()
+            ? TextLayer.headline
+            : pick([
+                TextLayer.body,
+                'packages/khumio_shared/Gabarito',
+                'Serif',
+              ]),
         color: chance() ? const Color(0xFF111114) : Color(colour()),
         from: chance() ? 0 : time(),
         to: chance() ? double.infinity : duration,
@@ -431,5 +440,145 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
     morePhones: more,
     parts: parts,
     texts: texts,
+    sound: randomSound(r, time),
+    notes: randomNotes(r, time, [
+      'camera',
+      'phone',
+      for (final p in parts) p.id,
+      for (final t in texts) t.id,
+    ]),
+  );
+}
+
+/// Sound using every field, at random, at [time]s.
+DocSound randomSound(math.Random r, double Function() time) {
+  T pick<T>(List<T> l) => l[r.nextInt(l.length)];
+  bool chance([double p = 0.5]) => r.nextDouble() < p;
+  double level() => -(r.nextInt(240) / 10);
+  return DocSound(
+    music: [
+      for (var i = 0; i < r.nextInt(3); i++)
+        MusicClip(
+          pick(['media/bed.m4a', 'a "quoted" track.wav']),
+          from: chance() ? 0 : time(),
+          to: chance() ? double.infinity : time() + 40,
+          trimIn: chance() ? 0 : r.nextInt(300) / 10,
+          trimOut: chance(0.3) ? 30 + r.nextInt(300) / 10 : null,
+          gain: chance() ? MusicClip.defaultGain : level(),
+          fadeIn: chance() ? MusicClip.defaultFadeIn : r.nextInt(30) / 10,
+          fadeOut: chance() ? MusicClip.defaultFadeOut : r.nextInt(30) / 10,
+          duck: chance(0.7),
+        ),
+    ],
+    cues: [
+      for (var i = 0; i < r.nextInt(4); i++)
+        chance()
+            ? CueClip(
+                sound: pick(Sfx.sources.keys.toList()),
+                at: time(),
+                gain: chance() ? 0 : level(),
+                origin: chance()
+                    ? pick(['part-0.action-0', 'join-1', 'phone.action-2'])
+                    : null,
+              )
+            : CueClip(
+                file: pick(['media/whoosh.wav', 'sounds/a b.wav']),
+                at: time(),
+                gain: chance() ? 0 : level(),
+                origin: chance(0.2) ? 'join-0' : null,
+              ),
+    ],
+    voice: [
+      for (var i = 0; i < r.nextInt(3); i++)
+        VoiceClip(
+          pick(['Share a wallet.', 'Say "it", then — done.', 'Two\nlines']),
+          at: time(),
+          voice: chance()
+              ? VoiceClip.defaultVoice
+              : pick(['kokoro:bm_george', 'elevenlabs:Rachel', 'say:Daniel']),
+          take: chance() ? null : 'app_reels/voice/line $i.wav',
+          gain: chance() ? 0 : level(),
+          captions: chance(0.7),
+        ),
+    ],
+  );
+}
+
+/// Notes using every field, at random, at [time]s, pinned to [layers].
+List<NotePin> randomNotes(
+  math.Random r,
+  double Function() time,
+  List<String> layers,
+) {
+  T pick<T>(List<T> l) => l[r.nextInt(l.length)];
+  bool chance([double p = 0.5]) => r.nextDouble() < p;
+  double px() => r.nextInt(10800) / 10;
+  return [
+    for (var i = 0; i < r.nextInt(3); i++)
+      NotePin(
+        id: chance(0.8) ? 'note-$i' : 'pin-$i',
+        text: pick(['Softer landing.', 'Why "this"?', 'Line one\nline two']),
+        author: pick(['', 'dan', 'claude', 'Dan M']),
+        anchor: switch (r.nextInt(4)) {
+          0 => null,
+          1 when layers.isNotEmpty => NoteAnchor.layer(
+            pick(layers),
+            at: chance() ? time() : null,
+          ),
+          2 => NoteAnchor.region([px(), px(), 1 + px(), 1 + px()], at: time()),
+          _ => NoteAnchor.moment(time()),
+        },
+        status: pick(NoteStatus.values),
+        change: chance() ? null : 'c-${r.nextInt(999)}',
+        replies: [
+          for (var k = 0; k < r.nextInt(3); k++)
+            NoteReply(
+              pick(['Done.', 'Eased it with a "spring".']),
+              author: pick(['', 'claude', 'dan']),
+              change: chance() ? null : 'c-${r.nextInt(999)}',
+            ),
+        ],
+      ),
+  ];
+}
+
+/// An export using every field, at random, nudging [scenes].
+ExportDoc randomExport(math.Random r, List<String> scenes) {
+  T pick<T>(List<T> l) => l[r.nextInt(l.length)];
+  bool chance([double p = 0.5]) => r.nextDouble() < p;
+  final shapes = [...ExportAspect.values]..shuffle(r);
+  return ExportDoc(
+    quality: pick(ExportQuality.values),
+    fps: chance() ? null : pick([24, 30, 60]),
+    formats: [
+      for (final a in shapes.take(r.nextInt(5)))
+        ExportFormat(
+          a,
+          size: chance(0.2) ? (2160, 3840) : null,
+          nudges: [
+            for (final sc in scenes)
+              if (chance(0.4))
+                FrameNudge(
+                  sc,
+                  x: chance() ? 0 : r.nextInt(400) - 200,
+                  y: chance() ? 0 : r.nextInt(400) - 200,
+                  scale: chance() ? 1 : (50 + r.nextInt(100)) / 100,
+                ),
+          ],
+        ),
+    ],
+    outputs: [
+      // Each kind once: the script writes each of them once.
+      for (final k in ([...OutputKind.values]..shuffle(r)).take(r.nextInt(5)))
+        switch (k.index) {
+          0 => ExportOutput.film(),
+          1 => ExportOutput.clips(handles: chance() ? 1 : r.nextInt(30) / 10),
+          2 => ExportOutput.alpha(pick(AlphaCodec.values)),
+          _ => ExportOutput.layers(
+            ([...ExportLayer.values]..shuffle(r)).sublist(0, 1 + r.nextInt(4)),
+            codec: pick(AlphaCodec.values),
+          ),
+        },
+    ],
   );
 }

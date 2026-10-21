@@ -76,6 +76,17 @@ class Inspector extends StatelessWidget {
                 onDone: ctrl.setText,
               ),
               if (title) TitleSpan(ctrl: ctrl, title: l),
+              const Head('Face'),
+              Text(
+                switch (l.font) {
+                  TextLayer.headline =>
+                    'Headline: the app\'s own, from its kit',
+                  TextLayer.body => 'Body: the app\'s own, from its kit',
+                  final f => f,
+                },
+                key: ValueKey('font-${l.id}'),
+                style: const TextStyle(color: St.fg2, fontSize: 11.5),
+              ),
             ],
             if (l is PartLayer && ctrl.film.scenes.length > 1)
               MorphSection(ctrl: ctrl, part: l),

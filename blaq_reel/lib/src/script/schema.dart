@@ -6,10 +6,15 @@
 // read this; nothing else lists a word.
 import '../doc/action.dart';
 import '../doc/ease.dart';
+import '../doc/export.dart';
 import '../doc/join.dart';
 import '../doc/leave.dart';
+import '../doc/notes.dart';
 import '../doc/preset_defs.dart';
 import '../doc/prop.dart';
+import '../doc/sound.dart';
+import '../sfx.dart';
+import 'numbers.dart';
 
 /// What kind of value a slot takes.
 enum SlotKind {
@@ -54,6 +59,15 @@ enum SlotKind {
 
   /// A colour and how strong it is: `#FF6B00 40%`.
   tint,
+
+  /// A level in decibels: `-6dB`.
+  decibels,
+
+  /// A frame's shape, width to height: `9:16`.
+  aspect,
+
+  /// One word or more from a list: `ground phone app text`.
+  choices,
 }
 
 /// One word a choice slot allows, and what it means.
@@ -118,6 +132,10 @@ class Slot {
     SlotKind.choice => 'one of ${choices.map((c) => c.word).join(', ')}',
     SlotKind.vector => 'three numbers, x y z, like 0 -10 120',
     SlotKind.tint => 'a colour and a strength, like #FF6B00 40%',
+    SlotKind.decibels => 'a level in decibels, like -6dB',
+    SlotKind.aspect => 'one of ${choices.map((c) => c.word).join(', ')}',
+    SlotKind.choices =>
+      'one or more of ${choices.map((c) => c.word).join(', ')}',
   };
 }
 
@@ -169,6 +187,7 @@ class LineForm {
     this.opens,
     this.once = false,
     this.blankBefore = false,
+    this.group = false,
     this.preset,
   });
 
@@ -195,6 +214,10 @@ class LineForm {
 
   /// Whether the writer puts a blank line before it.
   final bool blankBefore;
+
+  /// Whether the writer puts a blank line before the first of a run of
+  /// these (cues stand together, apart from what comes before them).
+  final bool group;
 
   /// For a preset's line, the preset.
   final PresetDef? preset;
@@ -510,6 +533,204 @@ abstract final class ReelSchema {
     once: true,
   );
 
+  // ── Sound (step 5) ───────────────────────────────────────────────────
+
+  static String _clockOf(String clock) =>
+      clock == 'film' ? 'the film\'s clock' : 'the scene\'s clock';
+
+  static Clause _soundFrom(String clock) => Clause(
+    'from',
+    const ['from'],
+    Slot(
+      'from',
+      SlotKind.time,
+      about: 'When it starts, on ${_clockOf(clock)}.',
+    ),
+    about:
+        'When it starts, in seconds on ${_clockOf(clock)} (0s when left out).',
+  );
+
+  static Clause _soundTo(String clock) => Clause(
+    'to',
+    const ['to'],
+    Slot('to', SlotKind.time, about: 'When it ends, on ${_clockOf(clock)}.'),
+    about:
+        'When it ends, in seconds on ${_clockOf(clock)} (the end when left '
+        'out).',
+  );
+
+  static Clause _soundAt(String clock, String what) => Clause(
+    'at',
+    const ['at'],
+    Slot('at', SlotKind.time, about: '$what, on ${_clockOf(clock)}.'),
+    about: '$what, in seconds on ${_clockOf(clock)}.',
+    required: true,
+  );
+
+  static Slot _gainSlot(String about) =>
+      Slot('gain', SlotKind.decibels, about: about);
+
+  static Clause _gainClause(String about) =>
+      Clause('gain', const ['gain'], _gainSlot(about), about: about);
+
+  static LineForm _gainLine(String about) => LineForm(
+    'gain',
+    const ['gain'],
+    args: [_gainSlot(about)],
+    about: about,
+    once: true,
+  );
+
+  static const _onOff = [Choice('on', 'On.'), Choice('off', 'Off.')];
+
+  /// Music under a film or a scene, on its clock: `music "<file>"`.
+  static LineForm _music(String clock) => LineForm(
+    'music',
+    const ['music'],
+    args: const [
+      Slot(
+        'file',
+        SlotKind.text,
+        about: 'The audio file, as a path from the app\'s folder.',
+      ),
+    ],
+    clauses: [_soundFrom(clock), _soundTo(clock)],
+    about:
+        'Music under the ${clock == 'film' ? 'film' : 'scene'}, on '
+        '${_clockOf(clock)}: its trim, gain, fades and ducking indented under '
+        'it. Kept for sound (step 5): not heard in a render yet.',
+    opens: 'music',
+    blankBefore: true,
+  );
+
+  static final _cueClauses = [
+    _gainClause('Its level, in dB from its own (0dB when left out).'),
+    const Clause(
+      'auto',
+      ['auto'],
+      Slot(
+        'auto',
+        SlotKind.name,
+        about: 'What it was suggested from: <layer>.action-<n> or join-<n>.',
+      ),
+      about:
+          'A cue BlaqReel suggested, and what from: a layer\'s nth action '
+          '(part-0.action-0) or a join (join-0). Left out, it was placed by '
+          'hand.',
+    ),
+  ];
+
+  /// A sound at a moment, from a file: `cue "<file>" at <time>`.
+  static LineForm _cueFile(String clock) => LineForm(
+    'cue',
+    const ['cue'],
+    args: const [
+      Slot(
+        'file',
+        SlotKind.text,
+        about: 'The audio file, as a path from the app\'s folder.',
+      ),
+    ],
+    clauses: [_soundAt(clock, 'When it plays'), ..._cueClauses],
+    about:
+        'A sound at a moment, from a file. Kept for sound (step 5): not '
+        'heard in a render yet.',
+    group: true,
+  );
+
+  /// A built-in sound at a moment: `cue sound <name> at <time>`.
+  static LineForm _cueSound(String clock) => LineForm(
+    'cue-sound',
+    const ['cue', 'sound'],
+    args: [
+      Slot(
+        'sound',
+        SlotKind.choice,
+        about: 'One of BlaqReel\'s own sounds.',
+        choices: [
+          for (final name in Sfx.sources.keys)
+            Choice(name, 'BlaqReel\'s own $name sound.'),
+        ],
+      ),
+    ],
+    clauses: [_soundAt(clock, 'When it plays'), ..._cueClauses],
+    about:
+        'One of BlaqReel\'s own sounds at a moment. Kept for sound (step 5): '
+        'not heard in a render yet.',
+    group: true,
+  );
+
+  /// A line of voice-over: `voice "<words>" at <time>`.
+  static LineForm _voice(String clock) => LineForm(
+    'voice',
+    const ['voice'],
+    args: const [Slot('text', SlotKind.text, about: 'What it says.')],
+    clauses: [_soundAt(clock, 'When it starts')],
+    about:
+        'A line of voice-over: who says it, a recorded take and its captions '
+        'indented under it. Kept for sound (step 5): not heard in a render '
+        'yet.',
+    opens: 'voice',
+    blankBefore: true,
+  );
+
+  static List<LineForm> _sound(String clock) => [
+    _music(clock),
+    _cueFile(clock),
+    _cueSound(clock),
+    _voice(clock),
+  ];
+
+  // ── Export (step 6) ──────────────────────────────────────────────────
+
+  static const _export = LineForm(
+    'export',
+    ['export'],
+    about:
+        'How the film is exported: its shapes, what comes out, the quality '
+        'and the rate, indented under it. Kept for export (step 6): a '
+        'render does not read it yet.',
+    opens: 'export',
+    once: true,
+    blankBefore: true,
+  );
+
+  static final _codecSlot = Slot(
+    'codec',
+    SlotKind.choice,
+    about: 'How it is encoded.',
+    choices: [for (final c in AlphaCodec.values) Choice(c.word, c.about)],
+  );
+
+  // ── Notes (step 7) ───────────────────────────────────────────────────
+
+  static const _by = Clause(
+    'by',
+    ['by'],
+    Slot('by', SlotKind.name, about: 'Who wrote it.'),
+    about: 'Who wrote it: a name, bare or in quotes.',
+  );
+
+  static const _change = Clause(
+    'change',
+    ['change'],
+    Slot('change', SlotKind.name, about: 'The id of the change it made.'),
+    about: 'The id of the change it made, so it can be undone.',
+  );
+
+  static LineForm _note(String where) => LineForm(
+    'note',
+    const ['note'],
+    args: const [Slot('text', SlotKind.text, about: 'What it says.')],
+    clauses: const [_by],
+    about:
+        'A note pinned to $where: what it is pinned to, its status, the '
+        'change it made and its replies indented under it. Kept for notes '
+        '(step 7): nothing acts on it yet.',
+    opens: 'note',
+    blankBefore: true,
+  );
+
   static List<LineForm> get _presetsAndActions => [
     for (final p in Presets.all) presetLine(p),
     _customPreset,
@@ -616,22 +837,9 @@ abstract final class ReelSchema {
         opens: 'text',
         blankBefore: true,
       ),
-      const LineForm(
-        'music',
-        ['music'],
-        args: [
-          Slot(
-            'file',
-            SlotKind.text,
-            about: 'The audio file, as a path from the app\'s folder.',
-          ),
-        ],
-        clauses: [_from, _to],
-        about:
-            'Music under the film, on its clock. Kept for sound (step 5): '
-            'not heard in a render yet.',
-        blankBefore: true,
-      ),
+      ..._sound('film'),
+      _export,
+      _note('the film'),
       const LineForm(
         'scene',
         ['scene'],
@@ -708,6 +916,9 @@ abstract final class ReelSchema {
         opens: 'phone',
         blankBefore: true,
       ),
+      ..._sound('scene'),
+      _export,
+      _note('the scene'),
     ]),
     BlockSchema('camera', 'the camera', [
       _keyLine(
@@ -906,6 +1117,31 @@ abstract final class ReelSchema {
         once: true,
       ),
       const LineForm(
+        'font',
+        ['font'],
+        args: [
+          Slot(
+            'font',
+            SlotKind.name,
+            about:
+                'headline or body (the app\'s own faces), or a font '
+                'family by name.',
+            choices: [
+              Choice(
+                'headline',
+                'The app\'s face for headlines: the kit\'s type. What '
+                    'words have when left out.',
+              ),
+              Choice('body', 'The app\'s face for body copy: the kit\'s type.'),
+            ],
+          ),
+        ],
+        about:
+            'The face: headline (when left out) or body, the app\'s own '
+            'faces from its kit, or a font family by name, in quotes.',
+        once: true,
+      ),
+      const LineForm(
         'colour',
         ['colour'],
         args: [Slot('colour', SlotKind.colour, about: 'The colour.')],
@@ -936,6 +1172,343 @@ abstract final class ReelSchema {
       _hidden,
       _keyLine(Prop.layer),
       ..._presetsAndActions,
+    ]),
+    BlockSchema('music', 'music', [
+      LineForm(
+        'trim',
+        const ['trim'],
+        args: const [
+          Slot(
+            'in',
+            SlotKind.time,
+            about: 'Where in the file it starts playing.',
+          ),
+        ],
+        clauses: const [
+          Clause(
+            'out',
+            ['to'],
+            Slot('out', SlotKind.time, about: 'Where in the file it stops.'),
+            about: 'Where in the file it stops (its end when left out).',
+          ),
+        ],
+        about:
+            'The part of the file that plays: from this far into it, to '
+            'that far (0s to its end when left out).',
+        once: true,
+      ),
+      _gainLine(
+        'Its level, in dB (${fmtNum(MusicClip.defaultGain)}dB when left out).',
+      ),
+      LineForm(
+        'fade-in',
+        const ['fade', 'in'],
+        args: const [
+          Slot('fade-in', SlotKind.time, about: 'How long it fades in.'),
+        ],
+        about:
+            'How long it fades in (${MusicClip.defaultFadeIn}s when left '
+            'out).',
+        once: true,
+      ),
+      LineForm(
+        'fade-out',
+        const ['fade', 'out'],
+        args: const [
+          Slot('fade-out', SlotKind.time, about: 'How long it fades out.'),
+        ],
+        about:
+            'How long it fades out (${fmtNum(MusicClip.defaultFadeOut)}s when '
+            'left out).',
+        once: true,
+      ),
+      const LineForm(
+        'duck',
+        ['duck'],
+        args: [
+          Slot(
+            'duck',
+            SlotKind.choice,
+            about: 'Whether it dips under voice-over.',
+            choices: _onOff,
+          ),
+        ],
+        about: 'Whether it dips under voice-over (on when left out).',
+        once: true,
+      ),
+    ]),
+    BlockSchema('voice', 'a line of voice-over', [
+      const LineForm(
+        'by',
+        ['by'],
+        args: [
+          Slot(
+            'voice',
+            SlotKind.name,
+            about: 'Who says it: <provider>:<voice>.',
+            choices: [
+              Choice('kokoro:af_heart', 'Kokoro, Heart (when left out).'),
+              Choice('kokoro:af_bella', 'Kokoro, Bella.'),
+              Choice('kokoro:af_nicole', 'Kokoro, Nicole.'),
+              Choice('kokoro:am_michael', 'Kokoro, Michael.'),
+              Choice('kokoro:bf_emma', 'Kokoro, Emma.'),
+              Choice('kokoro:bm_george', 'Kokoro, George.'),
+            ],
+          ),
+        ],
+        about:
+            'Who says it: a provider and its voice, like kokoro:af_heart '
+            '(${VoiceClip.defaultVoice} when left out).',
+        once: true,
+      ),
+      const LineForm(
+        'take',
+        ['take'],
+        args: [
+          Slot(
+            'take',
+            SlotKind.text,
+            about: 'The recording, as a path from the app\'s folder.',
+          ),
+        ],
+        about: 'A recording of the line, played instead of voicing it.',
+        once: true,
+      ),
+      _gainLine('Its level, in dB (0dB when left out).'),
+      const LineForm(
+        'captions',
+        ['captions'],
+        args: [
+          Slot(
+            'captions',
+            SlotKind.choice,
+            about: 'Whether its words show as captions.',
+            choices: _onOff,
+          ),
+        ],
+        about: 'Whether its words show as captions (on when left out).',
+        once: true,
+      ),
+    ]),
+    BlockSchema('export', 'the export', [
+      LineForm(
+        'quality',
+        const ['quality'],
+        args: [
+          Slot(
+            'quality',
+            SlotKind.choice,
+            about: 'How good.',
+            choices: [
+              for (final q in ExportQuality.values) Choice(q.word, q.about),
+            ],
+          ),
+        ],
+        about: 'How good: draft, or final (when left out).',
+        once: true,
+      ),
+      const LineForm(
+        'fps',
+        ['fps'],
+        args: [Slot('fps', SlotKind.integer, about: 'Frames per second.')],
+        about: 'Frames per second of the export (the film\'s when left out).',
+        once: true,
+      ),
+      LineForm(
+        'format',
+        const ['format'],
+        args: [
+          Slot(
+            'aspect',
+            SlotKind.aspect,
+            about: 'The frame\'s shape, width to height.',
+            choices: [
+              for (final a in ExportAspect.values)
+                Choice(a.word, '${a.about}: ${a.width}×${a.height}.'),
+            ],
+          ),
+        ],
+        clauses: const [
+          Clause(
+            'size',
+            ['size'],
+            Slot('size', SlotKind.size, about: 'Width × height, in pixels.'),
+            about: 'The frame in pixels (the shape\'s own when left out).',
+          ),
+        ],
+        about:
+            'A shape to export in, with nudges to each scene\'s framing in it '
+            'indented under it. With none, the film\'s own frame.',
+        opens: 'format',
+      ),
+      LineForm(
+        'output-film',
+        const ['output', 'film'],
+        about: '${OutputKind.film.about}.',
+        once: true,
+      ),
+      LineForm(
+        'output-clips',
+        const ['output', 'clips'],
+        clauses: const [
+          Clause(
+            'handles',
+            ['handles'],
+            Slot('handles', SlotKind.time, about: 'How much film either side.'),
+            about:
+                'How much film each clip keeps either side of its scene '
+                '(1s when left out).',
+          ),
+        ],
+        about: '${OutputKind.clips.about}.',
+        once: true,
+      ),
+      LineForm(
+        'output-alpha',
+        const ['output', 'alpha'],
+        args: [_codecSlot],
+        about: '${OutputKind.alpha.about}: ProRes 4444 or WebM.',
+      ),
+      LineForm(
+        'output-layers',
+        const ['output', 'layers'],
+        args: [
+          Slot(
+            'layers',
+            SlotKind.choices,
+            about: 'Which layers.',
+            choices: [
+              for (final l in ExportLayer.values) Choice(l.word, l.about),
+            ],
+          ),
+        ],
+        clauses: [
+          Clause(
+            'as',
+            const ['as'],
+            _codecSlot,
+            about: 'How each is encoded (prores when left out).',
+          ),
+        ],
+        about: '${OutputKind.layers.about}.',
+        once: true,
+      ),
+    ]),
+    BlockSchema('format', 'a shape to export in', [
+      const LineForm(
+        'scene',
+        ['scene'],
+        args: [Slot('scene', SlotKind.name, about: 'The scene, by name.')],
+        clauses: [
+          Clause(
+            'x',
+            ['x'],
+            Slot('x', SlotKind.number, about: 'Right, in points.'),
+            about: 'How far right, in this frame\'s points (half its pixels).',
+          ),
+          Clause(
+            'y',
+            ['y'],
+            Slot('y', SlotKind.number, about: 'Down, in points.'),
+            about: 'How far down, in this frame\'s points (half its pixels).',
+          ),
+          Clause(
+            'scale',
+            ['scale'],
+            Slot('scale', SlotKind.percent, about: 'How much bigger.'),
+            about: 'How much bigger (100% when left out).',
+          ),
+        ],
+        about: 'A nudge to one scene\'s framing in this shape.',
+      ),
+    ]),
+    BlockSchema('note', 'a note', [
+      _id,
+      LineForm(
+        'on',
+        const ['on'],
+        args: const [
+          Slot('layer', SlotKind.name, about: 'The layer, by its id.'),
+        ],
+        clauses: const [
+          Clause(
+            'at',
+            ['at'],
+            Slot('at', SlotKind.time, about: 'When.'),
+            about: 'When, in seconds on its clock (all along when left out).',
+          ),
+        ],
+        about:
+            'Pinned to a layer, by its id (part-0, text-1, title-0, phone, '
+            'camera), maybe at a moment.',
+        once: true,
+      ),
+      const LineForm(
+        'box',
+        ['box'],
+        args: [
+          Slot(
+            'x',
+            SlotKind.number,
+            about: 'Its left, in the frame\'s pixels.',
+          ),
+          Slot('y', SlotKind.number, about: 'Its top, in the frame\'s pixels.'),
+          Slot('w', SlotKind.number, about: 'Its width, in pixels.'),
+          Slot('h', SlotKind.number, about: 'Its height, in pixels.'),
+        ],
+        clauses: [
+          Clause(
+            'at',
+            ['at'],
+            Slot('at', SlotKind.time, about: 'When.'),
+            about: 'When, in seconds on its clock.',
+            required: true,
+          ),
+        ],
+        about:
+            'Pinned to a box of the frame at a moment: left, top, width and '
+            'height in the frame\'s pixels, from its top left.',
+        once: true,
+      ),
+      const LineForm(
+        'moment',
+        ['at'],
+        args: [Slot('at', SlotKind.time, about: 'When.')],
+        about: 'Pinned to a moment, in seconds on its clock.',
+        once: true,
+      ),
+      LineForm(
+        'status',
+        const ['status'],
+        args: [
+          Slot(
+            'status',
+            SlotKind.choice,
+            about: 'Whether it still wants something done.',
+            choices: [
+              for (final st in NoteStatus.values) Choice(st.word, st.about),
+            ],
+          ),
+        ],
+        about: 'Open (when left out) or resolved.',
+        once: true,
+      ),
+      const LineForm(
+        'change',
+        ['change'],
+        args: [
+          Slot('change', SlotKind.name, about: 'The id of the change it made.'),
+        ],
+        about: 'The change the note made, by its id, so it can be undone.',
+        once: true,
+      ),
+      const LineForm(
+        'reply',
+        ['reply'],
+        args: [Slot('text', SlotKind.text, about: 'What it says.')],
+        clauses: [_by, _change],
+        about: 'A reply in the note\'s thread, oldest first.',
+      ),
     ]),
     BlockSchema('preset', 'a preset\'s own keys', [
       _keyLine(

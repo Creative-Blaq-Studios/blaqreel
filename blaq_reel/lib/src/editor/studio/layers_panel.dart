@@ -3,6 +3,7 @@
 // shows or hides a layer (in the preview and the render).
 import 'package:flutter/widgets.dart';
 
+import '../../doc/film.dart';
 import '../../doc/layers.dart';
 import '../../spec.dart';
 import 'controller.dart';
@@ -60,6 +61,46 @@ class _LayersPanelState extends State<LayersPanel> {
       ),
     ),
   );
+
+  /// The rows for what is shown but not yet edited (steps 5–7): the sound
+  /// and the notes (the film's and this scene's), and the export.
+  List<Widget> _shown(FilmDoc film) {
+    final scene = ctrl.scene;
+    final sounds = film.sounds
+        .where((p) => p.scene < 0 || p.scene == ctrl.sceneIndex)
+        .length;
+    final notes = film.notes.length + scene.notes.length;
+    final open = [
+      ...film.notes,
+      ...scene.notes,
+    ].where((n) => n.status == NoteStatus.open).length;
+    final e = film.export;
+    return [
+      _setting(
+        'sound',
+        '♪',
+        'Sound',
+        sounds == 0
+            ? 'music, cues, voice · step 5'
+            : '$sounds clip${sounds == 1 ? '' : 's'} · heard from step 5',
+      ),
+      _setting(
+        'export',
+        '⇪',
+        'Export',
+        e.isEmpty
+            ? 'the film, ${film.width}×${film.height} · step 6'
+            : '${e.formats.isEmpty ? 'own frame' : e.formats.map((f) => f.aspect.word).join(' ')}'
+                  ' · ${e.outputs.isEmpty ? 'film' : e.outputs.map((o) => o.kind.word).join(', ')}',
+      ),
+      _setting(
+        'notes',
+        '✎',
+        'Notes',
+        notes == 0 ? 'none pinned · step 7' : '$notes pinned · $open open',
+      ),
+    ];
+  }
 
   Widget _setting(
     String id,
@@ -190,14 +231,7 @@ class _LayersPanelState extends State<LayersPanel> {
                 ground?.words ?? 'standard',
                 lead: GroundSwatch(ground, size: 13),
               ),
-              _setting(
-                'music',
-                '♪',
-                'Music',
-                film.music.isEmpty
-                    ? 'a place kept for step 5'
-                    : film.music.first.file,
-              ),
+              ..._shown(film),
               const SizedBox(height: 6),
               _group('Scene · ${scene.name}', 'its own clock'),
             ],
@@ -208,6 +242,9 @@ class _LayersPanelState extends State<LayersPanel> {
               scene.ground?.words ?? (film.isFilm ? 'the film\'s' : 'standard'),
               lead: GroundSwatch(scene.ground, size: 13),
             ),
+            // A lone scene has no film level: its sound, export and notes
+            // sit with it.
+            if (!film.isFilm) ..._shown(film),
             for (final l in scene.layers)
               _LayerRow(
                 key: ValueKey('layer-${l.id}'),

@@ -24,7 +24,7 @@ import '../doc/leave.dart';
 import '../doc/path.dart' show radians;
 import '../doc/scene.dart';
 import '../editor/screen_mount.dart';
-import '../fonts.dart' show antonFamily;
+import '../reel_type.dart';
 import '../layer.dart';
 import '../reel.dart';
 import '../spec.dart';
@@ -1285,6 +1285,7 @@ class _ShotStageState extends State<ShotStage> {
                   centre: size.center(Offset.zero),
                   width: frame.width - 48,
                   textKey: _textKeys.putIfAbsent(t.id, GlobalKey.new),
+                  type: widget.kit.type,
                 ),
           ],
         );
@@ -1345,10 +1346,15 @@ class TextOnFrame extends StatelessWidget {
     required this.centre,
     required this.width,
     required this.textKey,
+    this.type,
   });
 
   /// The words now.
   final TextState state;
+
+  /// The app's type, whose faces the words are set in (BlaqReel's bundled
+  /// one when null).
+  final ReelType? type;
 
   /// The frame's centre, in the box's points.
   final Offset centre;
@@ -1374,15 +1380,9 @@ class TextOnFrame extends StatelessWidget {
       key: textKey,
       textAlign: TextAlign.center,
       textDirection: TextDirection.ltr,
-      style: TextStyle(
-        fontFamily: antonFamily,
-        fontSize: state.size,
-        height: 1.02,
-        letterSpacing: -0.2,
-        fontWeight:
-            FontWeight.values[((state.weight / 100).round() - 1).clamp(0, 8)],
-        color: state.color,
-      ),
+      style: (type ?? ReelType.bundled)
+          .face(state.font)
+          .style(size: state.size, weight: state.weight, color: state.color),
     );
     return Positioned(
       left: centre.dx + p.x - width / 2,
