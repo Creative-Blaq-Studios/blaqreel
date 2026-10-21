@@ -3,18 +3,24 @@
 // frame each shape is drawn in, a job as the render's launch reads it, the
 // script's `output layers … scene`, a scene drawn alone, and the check a
 // written file must pass.
-import 'package:blaq_reel/doc.dart';
+import 'dart:io';
+
 import 'package:blaq_reel/export.dart';
 import 'package:blaq_reel/reel_script.dart';
 import 'package:blaq_reel/shot.dart';
 import 'package:blaq_reel/src/clock/frame_encoder.dart';
+import 'package:blaq_reel/src/stage3d/paint_hidden.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'film_test.dart' show promoReel;
 
 /// The test promo with an export block like the real promo's.
-final exportReel = promoReel.replaceFirst('''  music "media/promo-bed.m4a"
-''', '''  music "media/promo-bed.m4a"
+final exportReel = promoReel.replaceFirst(
+  '''  music "media/promo-bed.m4a"
+''',
+  '''  music "media/promo-bed.m4a"
 
   export
     format 9:16
@@ -27,19 +33,18 @@ final exportReel = promoReel.replaceFirst('''  music "media/promo-bed.m4a"
     output alpha prores
     output alpha webm
     output layers ground phone app text scene "say-it"
-''');
+''',
+);
 
 void main() {
   group('The frame of each shape', () {
     test('given the film\'s own size, when fitted, then it is drawn as it '
         'always was: half its pixels, at two to a point', () {
       final f = FrameFit.of(1080, 1920, 1080, 1920);
-      expect([f.pointsWidth, f.pointsHeight, f.ratio, f.fovScale], [
-        540,
-        960,
-        2,
-        1,
-      ]);
+      expect(
+        [f.pointsWidth, f.pointsHeight, f.ratio, f.fovScale],
+        [540, 960, 2, 1],
+      );
     });
 
     for (final (w, h, ratio) in [
@@ -90,21 +95,24 @@ void main() {
 
     test('given the promo\'s export, when planned, then it makes the film in '
         'four shapes, three clips, two see-through films and four layers', () {
-      expect([for (final j in jobs) j.id], [
-        'film-9x16',
-        'film-16x9',
-        'film-1x1',
-        'film-4x5',
-        'clip-01-9x16',
-        'clip-02-9x16',
-        'clip-03-9x16',
-        'alpha-prores-9x16',
-        'alpha-webm-9x16',
-        'layer-02-ground-9x16',
-        'layer-02-phone-9x16',
-        'layer-02-app-9x16',
-        'layer-02-text-9x16',
-      ]);
+      expect(
+        [for (final j in jobs) j.id],
+        [
+          'film-9x16',
+          'film-16x9',
+          'film-1x1',
+          'film-4x5',
+          'clip-01-9x16',
+          'clip-02-9x16',
+          'clip-03-9x16',
+          'alpha-prores-9x16',
+          'alpha-webm-9x16',
+          'layer-02-ground-9x16',
+          'layer-02-phone-9x16',
+          'layer-02-app-9x16',
+          'layer-02-text-9x16',
+        ],
+      );
       expect(jobs.map((j) => j.file).toSet().length, jobs.length);
       expect(jobs[1].file, '/out/khumio-promo-16x9.mp4');
       expect(jobs[4].file, '/out/clips/khumio-promo-01-invite-9x16.mp4');
@@ -116,16 +124,17 @@ void main() {
     test('given the film in four shapes, when planned, then each is every '
         'frame of the film at its own size, as an MP4', () {
       for (final j in jobs.take(4)) {
-        expect([j.from, j.to, j.head, j.frames], [0, film.frames, 0, film.frames]);
+        expect(
+          [j.from, j.to, j.head, j.frames],
+          [0, film.frames, 0, film.frames],
+        );
         expect(j.codec, ClipFormat.h264);
         expect(j.scene, isNull);
       }
-      expect([for (final j in jobs.take(4)) '${j.fit.width}x${j.fit.height}'], [
-        '1080x1920',
-        '1920x1080',
-        '1080x1080',
-        '1080x1350',
-      ]);
+      expect(
+        [for (final j in jobs.take(4)) '${j.fit.width}x${j.fit.height}'],
+        ['1080x1920', '1920x1080', '1080x1080', '1080x1350'],
+      );
     });
 
     test('given the 16:9 nudge on say-it, when planned, then only that shape '
@@ -138,28 +147,30 @@ void main() {
       expect(wide.framing[1]!.scale, 1.1);
     });
 
-    test('given clips with 1 s handles, when planned, then each is its scene '
-        'alone: its first frame held a second, its own frames, a second more', () {
-      for (var i = 0; i < 3; i++) {
-        final j = jobs[4 + i];
-        expect(j.scene, i);
-        expect(j.head, 30);
-        expect(j.from, film.startFrame(i));
-        expect(j.to, film.endFrame(i) + 30);
-        expect(j.frames, film.scenes[i].frames + 60);
-        expect(j.seconds, film.scenes[i].duration + 2);
-      }
-    });
+    test(
+      'given clips with 1 s handles, when planned, then each is its scene '
+      'alone: its first frame held a second, its own frames, a second more',
+      () {
+        for (var i = 0; i < 3; i++) {
+          final j = jobs[4 + i];
+          expect(j.scene, i);
+          expect(j.head, 30);
+          expect(j.from, film.startFrame(i));
+          expect(j.to, film.endFrame(i) + 30);
+          expect(j.frames, film.scenes[i].frames + 60);
+          expect(j.seconds, film.scenes[i].duration + 2);
+        }
+      },
+    );
 
     test('given see-through films, when planned, then they are the whole film '
         'as ProRes 4444 and VP9 alpha, on no ground', () {
       expect(jobs[7].codec, ClipFormat.proRes4444);
       expect(jobs[8].codec, ClipFormat.vp9Alpha);
-      expect([jobs[7].seeThrough, jobs[7].layers, jobs[7].frames], [
-        true,
-        null,
-        film.frames,
-      ]);
+      expect(
+        [jobs[7].seeThrough, jobs[7].layers, jobs[7].frames],
+        [true, null, film.frames],
+      );
     });
 
     test('given layers of say-it, when planned, then each is one layer over '
@@ -170,12 +181,10 @@ void main() {
         expect(j.layers, {l});
         expect(j.seeThrough, isTrue);
         expect(j.codec, ClipFormat.proRes4444);
-        expect([j.scene, j.from, j.to, j.head], [
-          clip.scene,
-          clip.from,
-          clip.to,
-          clip.head,
-        ]);
+        expect(
+          [j.scene, j.from, j.to, j.head],
+          [clip.scene, clip.from, clip.to, clip.head],
+        );
       }
     });
 
@@ -236,13 +245,10 @@ void main() {
         'autocomplete offers the other layers, the codec and the scene', () {
       const src = 'film "f"\n  export\n    output layers ground \n';
       final at = src.indexOf('ground ') + 'ground '.length;
-      expect([for (final s in complete(src, at).items) s.label], [
-        'phone',
-        'app',
-        'text',
-        'as',
-        'scene',
-      ]);
+      expect(
+        [for (final s in complete(src, at).items) s.label],
+        ['phone', 'app', 'text', 'as', 'scene'],
+      );
     });
 
     test('given layers of a scene the film does not have, when read, then '
@@ -276,6 +282,91 @@ void main() {
       expect(evaluateFilm(f, end - 0.3).scenes, hasLength(2));
       expect(filmStateAt(f, end - 0.3, solo: 1).scenes.single.local, 0.5);
     });
+  });
+
+  group('A layer alone', () {
+    testWidgets('given a child painted hidden, when the frame is drawn, then '
+        'none of its pixels show, yet its own boundary paints and reads back', (
+      tester,
+    ) async {
+      final outer = GlobalKey(), inner = GlobalKey();
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: RepaintBoundary(
+              key: outer,
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: PaintHidden(
+                  child: RepaintBoundary(
+                    key: inner,
+                    child: const ColoredBox(color: Color(0xFFFF0000)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      Future<List<int>> pixels(GlobalKey k) async {
+        final ro =
+            k.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        expect(ro.debugNeedsPaint, isFalse);
+        final image = await ro.toImage();
+        final bytes = await image.toByteData();
+        image.dispose();
+        return bytes!.buffer.asUint8List().sublist(0, 4);
+      }
+
+      await tester.runAsync(() async {
+        expect(await pixels(inner), [255, 0, 0, 255]);
+        expect(await pixels(outer), [0, 0, 0, 0]);
+      });
+    });
+  });
+
+  group('Taking turns', () {
+    test('given the render lock held by another renderer, when a queue runs, '
+        'then it waits, and starts only once the lock is let go', () async {
+      final tmp = Directory.systemTemp.createTempSync('lock');
+      final lock = '${tmp.path}/lock';
+      Directory(lock).createSync();
+      final q = ExportQueue(
+        app: '/usr/bin/true',
+        root: tmp.path,
+        script: '${tmp.path}/f.reel',
+        lock: lock,
+      );
+      const job = ExportJob(
+        id: 'j',
+        kind: OutputKind.film,
+        label: 'j',
+        file: '/nonexistent-dir-for-test/j.mp4',
+        fit: FrameFit(
+          width: 2,
+          height: 2,
+          pointsWidth: 1,
+          pointsHeight: 1,
+          ratio: 2,
+          fovScale: 1,
+        ),
+        fps: 30,
+        from: 0,
+        to: 1,
+        codec: ClipFormat.h264,
+      );
+      final run = q.run([job.writingTo('${tmp.path}/j.mp4')]);
+      await Future<void>.delayed(const Duration(seconds: 2));
+      expect(q.runs.single.message, 'waiting for its turn');
+      Directory(lock).deleteSync();
+      final runs = await run;
+      // /usr/bin/true writes nothing: the run fails, after its turn.
+      expect(runs.single.state, JobState.failed);
+      expect(Directory(lock).existsSync(), isFalse);
+      tmp.deleteSync(recursive: true);
+    }, timeout: const Timeout(Duration(minutes: 1)));
   });
 
   group('The check', () {

@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 
+import '../src/export/job.dart';
 import '../src/export/queue.dart';
 import 'repeat.dart';
 
@@ -67,12 +68,24 @@ class ExportCommand extends Command<int> {
     final out = r['out'] == null
         ? null
         : Directory(r['out'] as String).absolute.path;
-    var jobs = await planWithApp(
-      app: app,
-      root: Directory.current.path,
-      script: script.path,
-      out: out,
-    );
+    final lock = r['lock'] as String?;
+    // Even the launch that only plans takes its turn.
+    if (lock != null) {
+      while ((await Process.run('mkdir', [lock])).exitCode != 0) {
+        await Future<void>.delayed(const Duration(seconds: 15));
+      }
+    }
+    List<ExportJob> jobs;
+    try {
+      jobs = await planWithApp(
+        app: app,
+        root: Directory.current.path,
+        script: script.path,
+        out: out,
+      );
+    } finally {
+      if (lock != null) Directory(lock).deleteSync();
+    }
     final only = (r['only'] as String?)
         ?.split(',')
         .map((s) => s.trim())
@@ -102,7 +115,7 @@ class ExportCommand extends Command<int> {
       root: Directory.current.path,
       script: script.path,
       ffmpeg: Platform.environment['BLAQ_REEL_FFMPEG'],
-      lock: r['lock'] as String?,
+      lock: lock,
     );
     var last = '';
     queue.changes.stream.listen((_) {

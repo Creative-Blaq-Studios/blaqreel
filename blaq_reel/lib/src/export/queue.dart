@@ -136,13 +136,10 @@ class ExportQueue {
   Future<void> _takeLock() async {
     final l = lock;
     if (l == null) return;
-    while (true) {
-      try {
-        Directory(l).createSync();
-        return;
-      } on FileSystemException {
-        await Future<void>.delayed(const Duration(seconds: 5));
-      }
+    // mkdir, not Directory.create: that succeeds on a folder already
+    // there, so it would never wait.
+    while ((await Process.run('mkdir', [l])).exitCode != 0) {
+      await Future<void>.delayed(const Duration(seconds: 15));
     }
   }
 
