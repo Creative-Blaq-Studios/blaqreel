@@ -2,6 +2,14 @@
 
 ## Unreleased (render-3d)
 
+### Changed
+
+- **A shot is now a scene document.** `ShotScript` gave way to `SceneDoc`
+  (the same JSON, read as before), `ShotStage` draws from `evaluate`, and
+  `ShotActor` plays a scene's action clips into the app for both the
+  render and the editor. `ShotPath` moved to `src/doc/path.dart` and gained
+  a per-key ease (keys without one keep their even timing).
+
 ### Fixed
 
 - **Blurs and shadows on the 3D stage's live layers came out many times too
@@ -21,6 +29,34 @@
   there is little room. A part that `stay`s is gone as its screen leaves.
 
 ### Added
+
+- **A scene as a document, and the scene at any moment** (step 2 of the
+  native editor; `package:blaq_reel/doc.dart`, no flutter_scene). A
+  `SceneDoc` holds the frame, the clock and its layers: the camera, the
+  phone with the app's screen live on it, the parts detached from that
+  screen, and words over the frame. Each layer has keyframes by property
+  (position, rotation, scale, opacity, colour, blur and corners; the
+  camera's orbit), each arriving by one of four eases (Smooth, Cinematic,
+  Spring, Linear); presets dropped on it (Rise in, Fade out, Pop, Slide,
+  Fly in, Lift off), each with its own editable copy of the keys; and app
+  actions (type, tap, scroll) as clips on its row. A part also has its path
+  and what it leaves behind (Original stays, Ghost, Gap, Soft well,
+  Skeleton; the default by kind of widget), and the phone a "Focus" for the
+  rest of the screen. `evaluate(scene, t)` is pure and gives everything the
+  stage draws. It is saved as JSON, the step-1 shot file extended (`"format":
+  2`); step-1 files still read, their typing becoming a clip on the part's
+  row. 42 tests.
+- **The editor** (`package:blaq_reel/editor.dart`, `blaqReelStudio`): a Mac
+  window with Layers, the live Viewport (the 9:16 frame, the selection, the
+  selected part's path), the Inspector (values with keyframe diamonds, eases,
+  presets, what a part leaves, the screen's focus, action clips) and the
+  Timeline (a ruler and playhead, diamonds to drag in time, preset blocks
+  and striped action clips to move and trim). When the playhead is let go
+  the app is replayed on the frame clock from the start to that frame, so
+  the preview is the frame that renders (within 2/255 per pixel). Save, Read
+  again, and Render, which renders the saved scene in a launch of the same
+  app. `BLAQ_REEL_TOUR` walks it with real pointer events and writes a
+  picture per step.
 
 - **A frame clock for rendering inside a running app** (step 1 of the
   native editor; `package:blaq_reel/clock.dart`, no `flutter_test`).

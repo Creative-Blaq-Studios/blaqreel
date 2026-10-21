@@ -1,5 +1,5 @@
 /// A shot: one of the app's screens live on the real 3D phone, parts of it
-/// lifted along curved paths, rendered on BlaqReel's own frame clock in a
+/// lifted along curved paths (a [SceneDoc], drawn from [evaluate]), rendered on BlaqReel's own frame clock in a
 /// running app (the macOS editor build), not `flutter test`.
 ///
 /// An app's `app_reels/shot_main.dart`:
@@ -18,7 +18,6 @@
 /// shot turns Flutter GPU on (`FLTEnableFlutterGPU`).
 library;
 
-export 'src/shot/shot_app.dart' show ShotApp, ShotConfig, blaqReelShot, shotPixelRatio;
-export 'src/shot/shot_path.dart';
-export 'src/shot/shot_script.dart';
+export 'doc.dart';
+export 'src/shot/shot_app.dart' show ShotApp, ShotConfig, blaqReelShot;
 export 'src/shot/shot_stage.dart';

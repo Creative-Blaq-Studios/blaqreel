@@ -1,0 +1,404 @@
+// A scene's layers: the camera, the phone with the app's screen live on it,
+// the parts of that screen detached by a Pick, and words set over the
+// frame. Each carries its own keyframes by property, the presets dropped on
+// it, and the app actions on its row.
+import 'dart:ui' show Color;
+
+import 'package:vector_math/vector_math.dart' as vm;
+
+import 'action.dart';
+import 'ease.dart';
+import 'leave.dart';
+import 'path.dart';
+import 'preset.dart';
+import 'prop.dart';
+import 'track.dart';
+
+/// What a layer is.
+enum LayerKind {
+  /// The one camera.
+  camera,
+
+  /// The phone, with the app's screen live on its glass.
+  phone,
+
+  /// A part of the screen, detached.
+  part,
+
+  /// Words over the frame.
+  text,
+}
+
+/// One layer of a scene.
+abstract class DocLayer {
+  /// Names it within the scene, and across saves.
+  final String id;
+
+  /// What the editor calls it.
+  String name;
+
+  /// Whether it is drawn (in the preview and the render).
+  bool visible;
+
+  /// Its keyframes, by property.
+  final Map<Prop, PropTrack> tracks;
+
+  /// The presets dropped on it.
+  final List<PresetUse> presets;
+
+  /// The app actions on its row.
+  final List<ActionClip> actions;
+
+  /// A layer.
+  DocLayer({
+    required this.id,
+    required this.name,
+    this.visible = true,
+    Map<Prop, PropTrack>? tracks,
+    List<PresetUse>? presets,
+    List<ActionClip>? actions,
+  }) : tracks = tracks ?? {},
+       presets = presets ?? [],
+       actions = actions ?? [];
+
+  /// What it is.
+  LayerKind get kind;
+
+  /// What it can animate, in the inspector's order.
+  List<Prop> get props;
+
+  /// Whether presets can be dropped on it.
+  bool get takesPresets => true;
+
+  /// The track for [prop], made empty if it has none yet.
+  PropTrack track(Prop prop) => tracks.putIfAbsent(prop, () => PropTrack(prop));
+
+  /// Whether [prop] has any keys (for a part's position, any path keys).
+  bool animates(Prop prop) => tracks[prop]?.isEmpty == false;
+
+  /// The layer's own value of [prop] at [t], before presets.
+  double baseAt(Prop prop, double t) => tracks[prop]?.at(t) ?? prop.identity;
+
+  /// When its bar starts and ends on the timeline, in a scene of
+  /// [duration] seconds.
+  (double, double) span(double duration) => (0, duration);
+
+  /// Every time a key of its own sits at, in order, once each.
+  List<double> keyTimes() {
+    final times = <double>{
+      for (final tr in tracks.values)
+        for (final k in tr.keys) k.t,
+    };
+    return times.toList()..sort();
+  }
+}
+
+/// The camera: an orbit about the phone.
+class CameraLayer extends DocLayer {
+  /// The camera.
+  CameraLayer({super.tracks}) : super(id: 'camera', name: 'Camera');
+
+  @override
+  LayerKind get kind => LayerKind.camera;
+
+  @override
+  List<Prop> get props => Prop.camera;
+
+  @override
+  bool get takesPresets => false;
+}
+
+/// The phone, and the app's screen live on its glass.
+class PhoneLayer extends DocLayer {
+  /// The kit's screen it shows.
+  String screen;
+
+  /// What the rest of the screen does while parts are lifted.
+  ScreenFocus focus;
+
+  /// The phone.
+  PhoneLayer({
+    required this.screen,
+    String? name,
+    this.focus = ScreenFocus.unchanged,
+    super.visible,
+    super.tracks,
+    super.presets,
+    super.actions,
+  }) : super(id: 'phone', name: name ?? screen);
+
+  @override
+  LayerKind get kind => LayerKind.phone;
+
+  // Corners are the phone's own; the colour, blur and opacity act on the
+  // screen it shows.
+  @override
+  List<Prop> get props => const [
+    Prop.x,
+    Prop.y,
+    Prop.z,
+    Prop.rotateX,
+    Prop.rotateY,
+    Prop.rotateZ,
+    Prop.scale,
+    Prop.opacity,
+    Prop.tint,
+    Prop.blur,
+  ];
+}
+
+/// A part of the screen detached: found by its widget type's name, lifted
+/// off the glass from [lift] seconds along a path, leaving [leave] behind.
+class PartLayer extends DocLayer {
+  /// The widget's type, as the screen builds it: what the Pick finds.
+  String type;
+
+  /// Which match of [type], counting from 0.
+  int index;
+
+  /// What kind of widget it is (it picks the default [leave]); null until
+  /// the editor has looked.
+  PartKind? partKind;
+
+  /// When it leaves the glass, in seconds.
+  double lift;
+
+  /// What it leaves in its slot; null takes the default for its kind.
+  LeaveBehind? leave;
+
+  /// How a Ghost looks.
+  final GhostLook ghost;
+
+  /// How dark its shadow on the screen gets, 0 for none.
+  double shadow;
+
+  /// Its course: x, y from its slot and z above the glass, in points.
+  final List<PathKey> path;
+
+  /// A part.
+  PartLayer({
+    required super.id,
+    required this.type,
+    String? name,
+    this.index = 0,
+    this.partKind,
+    this.lift = 0,
+    this.leave,
+    GhostLook? ghost,
+    this.shadow = 0.18,
+    List<PathKey>? path,
+    super.visible,
+    super.tracks,
+    super.presets,
+    super.actions,
+  }) : ghost = ghost ?? GhostLook(),
+       path = path ?? [],
+       super(name: name ?? type);
+
+  @override
+  LayerKind get kind => LayerKind.part;
+
+  @override
+  List<Prop> get props => Prop.layer;
+
+  /// What it leaves: its own choice, else its kind's default, else Ghost.
+  LeaveBehind get leaves => leave ?? partKind?.leaves ?? LeaveBehind.ghost;
+
+  @override
+  (double, double) span(double duration) => (lift, duration);
+
+  @override
+  bool animates(Prop prop) =>
+      Prop.position.contains(prop) ? path.isNotEmpty : super.animates(prop);
+
+  ShotPath? _route;
+  String _routeOf = '';
+
+  /// The path through [path]'s keys as they are now (rebuilt when a key
+  /// has changed); null with no keys.
+  ShotPath? get route {
+    if (path.isEmpty) return null;
+    final sig = path.map((k) => '${k.toJson()}').join('|');
+    if (sig != _routeOf || _route == null) {
+      _route = ShotPath([for (final k in path) k]);
+      _routeOf = sig;
+    }
+    return _route;
+  }
+
+  /// Where the path has it at [t], in points.
+  vm.Vector3 positionAt(double t) => route?.at(t) ?? vm.Vector3.zero();
+
+  @override
+  double baseAt(Prop prop, double t) => switch (prop) {
+    Prop.x => positionAt(t).x,
+    Prop.y => positionAt(t).y,
+    Prop.z => positionAt(t).z,
+    _ => super.baseAt(prop, t),
+  };
+
+  /// The path key within [tolerance] of [t], or null.
+  PathKey? pathKeyAt(double t, {double tolerance = 1e-6}) {
+    PathKey? best;
+    var gap = double.infinity;
+    for (final k in path) {
+      final d = (k.t - t).abs();
+      if (d <= tolerance && d < gap) {
+        best = k;
+        gap = d;
+      }
+    }
+    return best;
+  }
+
+  /// Sets one axis of the position at [t]: the path key there moves, or a
+  /// key is made where the path has the part now, with that axis changed.
+  PathKey setPosition(
+    Prop axis,
+    double t,
+    double value, {
+    double tolerance = 1e-6,
+  }) {
+    var k = pathKeyAt(t, tolerance: tolerance);
+    if (k == null) {
+      k = PathKey(t, positionAt(t));
+      path
+        ..add(k)
+        ..sort((a, b) => a.t.compareTo(b.t));
+    }
+    switch (axis) {
+      case Prop.x:
+        k.at = vm.Vector3(value, k.at.y, k.at.z);
+      case Prop.y:
+        k.at = vm.Vector3(k.at.x, value, k.at.z);
+      case Prop.z:
+        k.at = vm.Vector3(k.at.x, k.at.y, value);
+      default:
+        throw ArgumentError.value(axis, 'axis', 'not a position');
+    }
+    return k;
+  }
+
+  @override
+  List<double> keyTimes() =>
+      ({...super.keyTimes(), for (final k in path) k.t}.toList()..sort());
+}
+
+/// Words over the frame, placed from the frame's centre.
+class TextLayer extends DocLayer {
+  /// The words.
+  String text;
+
+  /// The type size, in the frame's points (the frame is 540 wide).
+  double size;
+
+  /// The weight, 100 to 900.
+  int weight;
+
+  /// The colour.
+  Color color;
+
+  /// When it is on screen, in seconds.
+  double from, to;
+
+  /// A text layer.
+  TextLayer({
+    required super.id,
+    required this.text,
+    String? name,
+    this.size = 44,
+    this.weight = 800,
+    this.color = const Color(0xFF111114),
+    this.from = 0,
+    this.to = double.infinity,
+    super.visible,
+    super.tracks,
+    super.presets,
+    super.actions,
+  }) : super(name: name ?? '“$text”');
+
+  @override
+  LayerKind get kind => LayerKind.text;
+
+  @override
+  List<Prop> get props => const [
+    Prop.x,
+    Prop.y,
+    Prop.z,
+    Prop.rotateX,
+    Prop.rotateY,
+    Prop.rotateZ,
+    Prop.scale,
+    Prop.opacity,
+    Prop.tint,
+    Prop.blur,
+  ];
+
+  @override
+  (double, double) span(double duration) =>
+      (from, to.isFinite ? to.clamp(from, duration) : duration);
+}
+
+/// The keys [tracks] hold, written as a scene file writes them: one object
+/// per time and ease, holding every property keyed then,
+/// `{"t": 1.2, "scale": 1.1, "opacity": 1, "ease": "spring"}`.
+List<Map<String, Object?>> writeKeys(Map<Prop, PropTrack> tracks) {
+  final groups = <(double, DocEase), Map<String, Object?>>{};
+  for (final p in Prop.values) {
+    final tr = tracks[p];
+    if (tr == null) continue;
+    for (final k in tr.keys) {
+      final g = groups.putIfAbsent((k.t, k.ease), () => {'t': jsonNum(k.t)});
+      g[p.key] = p.isColor ? colorHex(unpackColor(k.value)) : jsonNum(k.value);
+    }
+  }
+  final out = groups.entries.toList()
+    ..sort((a, b) => a.key.$1.compareTo(b.key.$1));
+  return [
+    for (final e in out) {...e.value, 'ease': e.key.$2.key},
+  ];
+}
+
+/// Reads [writeKeys]'s objects into tracks, for the properties in
+/// [allowed]. With [fill] (the first shot format's camera keys), a key
+/// sets every allowed property, a missing one to its [Prop.identity] (16
+/// for a camera's distance, 35 for its fov). Keys with no ease take
+/// [ease].
+Map<Prop, PropTrack> readKeys(
+  List<Object?>? json,
+  List<Prop> allowed, {
+  bool fill = false,
+  DocEase ease = DocEase.smooth,
+}) {
+  final tracks = <Prop, PropTrack>{};
+  for (final raw in json ?? const <Object?>[]) {
+    final j = (raw! as Map).cast<String, Object?>();
+    final t = (j['t']! as num).toDouble();
+    final e = DocEase.parse(j['ease'] as String?, ease);
+    for (final p in allowed) {
+      final v = j[p.key];
+      if (v == null && !fill) continue;
+      final value = switch (v) {
+        null => p.identity,
+        final String s => packColor(parseColorHex(s)),
+        final num n => n.toDouble(),
+        _ => throw FormatException('${p.key} at $t is not a number'),
+      };
+      tracks
+          .putIfAbsent(p, () => PropTrack(p))
+          .keys
+          .add(DocKey(t, value, ease: e));
+    }
+  }
+  for (final tr in tracks.values) {
+    tr.sort();
+  }
+  return tracks;
+}
+
+/// [v] as a scene file writes it: a whole number without its `.0`, else
+/// rounded to a millionth.
+num jsonNum(double v) {
+  final r = (v * 1e6).round() / 1e6;
+  return r == r.roundToDouble() ? r.round() : r;
+}

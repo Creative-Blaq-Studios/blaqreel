@@ -1,31 +1,54 @@
-// One shot on the 3D stage: the app's real screen live on the 3D phone's
-// glass, the parts the script lifts as live copies in front of it, each
-// leaving a ghost in its slot and a soft shadow on the screen, all moved
-// by the script's camera at the time it is given.
+// One scene on the 3D stage: the app's real screen live on the 3D phone's
+// glass, the parts the scene detaches as live copies in front of it, each
+// leaving its look in its slot and a soft shadow on the screen, words over
+// the frame, all moved by the scene's camera. Everything it draws comes
+// from evaluate(scene, t), so the editor's preview and the render agree.
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart' show Clock;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
 import '../clock/frame_clock.dart';
+import '../doc/action.dart';
+import '../doc/evaluate.dart';
+import '../doc/layers.dart';
+import '../doc/leave.dart';
+import '../doc/path.dart' show radians;
+import '../doc/scene.dart';
 import '../editor/screen_mount.dart';
+import '../fonts.dart' show antonFamily;
 import '../layer.dart';
 import '../reel.dart';
 import '../spec.dart';
+import '../stage3d/geometry.dart' show mul, stageUnitsPerPoint;
 import '../stage3d/phone_model.dart';
 import '../stage3d/stage.dart';
 import '../stage3d/stage_camera.dart';
 import '../time.dart';
-import 'shot_script.dart';
 
-/// What a [ShotStage] reports to whoever drives it: whether every part has
-/// been found and its ground read (draw no frame of the shot before), and,
-/// for a check, what each part's copy is showing against the screen.
+/// A shot is laid out at half its frame's pixels and captured at 2×.
+const double shotPixelRatio = 2;
+
+/// The camera [pose] describes.
+StageCamera stageCameraOf(CameraPose pose) => StageCamera(
+  yaw: radians(pose.yaw),
+  pitch: radians(pose.pitch),
+  distance: pose.distance,
+  fovY: radians(pose.fov),
+  targetX: pose.targetX,
+  targetY: pose.targetY,
+);
+
+/// What a [ShotStage] tells whoever drives it: whether every part has been
+/// found and its ground read (draw no frame of the shot before), what each
+/// part's copy shows against the screen (for a check), and where each layer
+/// is drawn (for the editor's overlays).
 class ShotStageHandle {
   /// Whether every part is found, copied and its slot's colour known.
   bool get ready => _ready;
@@ -33,40 +56,66 @@ class ShotStageHandle {
 
   /// For part [i]: the words its live copy shows and the words the part
   /// shows in the screen itself, as laid out in the last frame.
-  (String copy, String screen)? texts(int i) => _texts?.call(i);
-  (String, String)? Function(int i)? _texts;
+  (String copy, String screen)? texts(int i) => _state?._texts(i);
 
   /// For part [i]: where it sits on the screen, in screen points.
-  Rect? slot(int i) => _slot?.call(i);
-  Rect? Function(int i)? _slot;
+  Rect? slot(int i) => _state?._slotOf(i);
 
   /// For part [i]: where its ghost's copy is drawn, in the same screen
   /// points: the slot, if the ghost sits in it.
-  Rect? ghost(int i) => _ghost?.call(i);
-  Rect? Function(int i)? _ghost;
+  Rect? ghost(int i) => _state?._ghostRect(i);
+
+  /// For part [i]: the kind of widget it looked like when it was found.
+  PartKind? kindOf(int i) => _state?._found[i]?.kind;
+
+  /// The four corners of layer [id] (`phone` for the screen, a part's or a
+  /// text's id) as drawn now, in the stage's own points, clockwise from its
+  /// top-left; null when it is not drawn.
+  List<Offset>? outline(String id) => _state?._outline(id);
+
+  /// Where part [i] sits in the stage's points with its path at [p] (its
+  /// slot's centre moved by p's x and y, p's z above the glass), through the
+  /// camera as it is now.
+  Offset? projectPart(int i, vm.Vector3 p) => _state?._projectPart(i, p);
+
+  /// The corners of part [i]'s slot on the glass, in the stage's points:
+  /// where its path starts.
+  List<Offset>? slotOutline(int i) => _state?._slotOutline(i);
+
+  /// The stage's size, in points.
+  Size? get size => _state?.context.size;
+
+  _ShotStageState? _state;
 }
 
-/// The shot [script] on [stage], drawn at [time].
+/// The scene [scene] on [stage], drawn at [time].
 ///
-/// The screen is the kit's [ReelKit.screens] entry the script names,
+/// The screen is the kit's [ReelKit.screens] entry the scene's phone names,
 /// mounted live through the host as the editor mounts it ([ScreenMount]),
 /// and painted on the phone's glass through the camera. Each part is found
 /// in that screen as drawn, then copied live (the copy rebuilds from the
 /// screen's own widget every frame, so it shows what the app holds: words
-/// as they are heard, a figure as it changes) and moved along its path.
+/// as they are heard, a figure as it changes) and moved as [evaluate] says.
+///
+/// The stage fills its box; the scene's frame is its centre, [frame] in
+/// size, and words are placed from the frame's centre. A box wider than the
+/// frame shows the same picture with more at its sides (the camera's field
+/// of view is vertical).
 class ShotStage extends StatefulWidget {
   /// A shot.
   const ShotStage({
     super.key,
     required this.host,
     required this.kit,
-    required this.script,
+    required this.scene,
     required this.stage,
     required this.time,
+    this.edits,
     this.handle,
     this.transparent = false,
     this.pixelRatio,
     this.onClock = false,
+    this.frozen = false,
   });
 
   /// How the app's screens are drawn.
@@ -75,8 +124,8 @@ class ShotStage extends StatefulWidget {
   /// The app's screens, phone and status bar.
   final ReelKit kit;
 
-  /// The shot.
-  final ShotScript script;
+  /// The scene.
+  final SceneDoc scene;
 
   /// The 3D scene: the phone, its light and floor.
   final Stage3DScene stage;
@@ -84,7 +133,10 @@ class ShotStage extends StatefulWidget {
   /// The moment drawn.
   final ValueListenable<Duration> time;
 
-  /// Told when the shot is ready, and asked for checks.
+  /// Told when [scene] has been edited in place, to draw it again.
+  final Listenable? edits;
+
+  /// Told when the shot is ready, and asked for checks and outlines.
   final ShotStageHandle? handle;
 
   /// No ground behind the phone: a see-through render.
@@ -97,12 +149,23 @@ class ShotStage extends StatefulWidget {
   /// read [FrameClock.now] and advance the scene by the clock's own deltas.
   final bool onClock;
 
+  /// Holds the app's own animations still (its tickers muted): the editor
+  /// does this while a moment is shown, so it stays the exact frame.
+  final bool frozen;
+
+  /// The frame's size in the stage's points.
+  Size get frame =>
+      Size(scene.width / shotPixelRatio, scene.height / shotPixelRatio);
+
   @override
   State<ShotStage> createState() => _ShotStageState();
 }
 
 class _Found {
-  _Found(this.element, this.slot, this.card, this.ghost);
+  _Found(this.sig, this.element, this.slot, this.card, this.ghost, this.kind);
+
+  /// Which pick found it: re-found when the part's pick changes.
+  final String sig;
 
   /// The part in the screen.
   Element element;
@@ -114,11 +177,17 @@ class _Found {
   final Widget card, ghost;
   final _Built cardBuilt = _Built(), ghostBuilt = _Built();
 
-  /// The colour it sat on: the ghost's patch.
+  /// What it looks like.
+  final PartKind kind;
+
+  /// The colour it sat on: the patch a lift leaves.
   final ground = ValueNotifier<Color>(const Color(0x00000000));
 
   /// Whether [ground] has been read (or given).
   bool groundKnown = false;
+
+  /// Keys on what is drawn for it, to find its outline.
+  final cardKey = GlobalKey();
 }
 
 /// The element a live copy last built, for checks.
@@ -128,8 +197,10 @@ class _Built {
 
 class _ShotStageState extends State<ShotStage> {
   final _screenKey = GlobalKey();
+  final _screenLayerKey = GlobalKey();
+  final _textKeys = <String, GlobalKey>{};
   late final Device _device = widget.kit.device;
-  late final ReelScreen _screen = widget.kit.screens[widget.script.screen]!;
+  late final ReelScreen _screen = widget.kit.screens[widget.scene.screen]!;
   late final PhoneSpec _spec = PhoneSpec(
     screen: _device.size,
     bezel: _device.bezel,
@@ -144,10 +215,12 @@ class _ShotStageState extends State<ShotStage> {
     boundary: _screenKey,
     statusBar: widget.kit.statusBar,
   );
+  late StageState _now = evaluate(widget.scene, secondsOf(widget.time.value));
   late final ValueNotifier<StageCamera> _camera = ValueNotifier(
-    widget.script.cameraAt(widget.time.value),
+    stageCameraOf(_now.camera),
   );
   final _found = <int, _Found>{};
+  final _placements = <String, vm.Matrix4 Function()>{};
   bool _looking = false;
   bool _reading = false;
 
@@ -161,24 +234,73 @@ class _ShotStageState extends State<ShotStage> {
   @override
   void initState() {
     super.initState();
-    widget.time.addListener(_onTime);
-    widget.handle?._texts = _texts;
-    widget.handle?._slot = (i) => _found[i]?.slot;
-    widget.handle?._ghost = _ghostRect;
+    widget.time.addListener(_refresh);
+    widget.edits?.addListener(_refresh);
+    widget.handle?._state = this;
+    _placePhone();
     _lookSoon();
   }
 
   @override
+  void didUpdateWidget(ShotStage old) {
+    super.didUpdateWidget(old);
+    if (old.time != widget.time) {
+      old.time.removeListener(_refresh);
+      widget.time.addListener(_refresh);
+    }
+    if (old.edits != widget.edits) {
+      old.edits?.removeListener(_refresh);
+      widget.edits?.addListener(_refresh);
+    }
+    if (old.handle != widget.handle) widget.handle?._state = this;
+    _refresh();
+  }
+
+  @override
   void dispose() {
-    widget.time.removeListener(_onTime);
+    widget.time.removeListener(_refresh);
+    widget.edits?.removeListener(_refresh);
+    if (widget.handle?._state == this) widget.handle?._state = null;
     _camera.dispose();
+    widget.stage.phone.node
+      ..localTransform = vm.Matrix4.identity()
+      ..visible = true;
     super.dispose();
   }
 
-  void _onTime() {
-    _camera.value = widget.script.cameraAt(widget.time.value);
+  /// The scene at the time given, evaluated again: after the time moved or
+  /// the scene was edited.
+  void _refresh() {
+    if (!mounted) return;
+    _now = evaluate(widget.scene, secondsOf(widget.time.value));
+    _camera.value = stageCameraOf(_now.camera);
+    _placePhone();
     setState(() {});
     _lookSoon();
+  }
+
+  /// Moves, turns and sizes the 3D phone as the scene has it now.
+  void _placePhone() {
+    final pose = _now.phone;
+    final node = widget.stage.phone.node..visible = _now.phoneVisible;
+    if (pose.x == 0 &&
+        pose.y == 0 &&
+        pose.z == 0 &&
+        !pose.turned &&
+        pose.scale == 1) {
+      node.localTransform = vm.Matrix4.identity();
+      return;
+    }
+    const u = stageUnitsPerPoint;
+    // Points to world units: x right, y down the screen (world y is up),
+    // z toward the viewer (the camera sits on world -z).
+    node.localTransform = mul([
+      vm.Matrix4.translationValues(pose.x * u, -pose.y * u, -pose.z * u),
+      vm.Matrix4.rotationZ(-radians(pose.rotateZ)),
+      vm.Matrix4.rotationY(-radians(pose.rotateY)),
+      vm.Matrix4.rotationX(radians(pose.rotateX)),
+      vm.Matrix4.diagonal3Values(pose.scale, pose.scale, pose.scale),
+    ]);
   }
 
   void _lookSoon() {
@@ -192,6 +314,8 @@ class _ShotStageState extends State<ShotStage> {
 
   // ── Finding the parts ────────────────────────────────────────────────
 
+  static String _sig(PartLayer p) => '${p.type}#${p.index}';
+
   void _look() {
     if (!mounted) return;
     final root = _screenKey.currentContext;
@@ -200,21 +324,23 @@ class _ShotStageState extends State<ShotStage> {
       return;
     }
     var changed = false;
-    final parts = widget.script.parts;
+    final parts = widget.scene.parts;
+    _found.removeWhere((i, f) => i >= parts.length || f.sig != _sig(parts[i]));
     for (var i = 0; i < parts.length; i++) {
       final f = _found[i];
-      final e = f != null && f.element.mounted
-          ? f.element
-          : _find(root, parts[i].pick);
+      final pick = Pick.typeName(parts[i].type).nth(parts[i].index);
+      final e = f != null && f.element.mounted ? f.element : _find(root, pick);
       if (e == null) continue;
       final rect = _rectIn(root, e);
       if (rect == null) continue;
       if (f == null) {
         final found = _Found(
+          _sig(parts[i]),
           e,
           rect,
           _copy(e, rect, i, ghost: false),
           _copy(e, rect, i, ghost: true),
+          _kindOf(e, rect, _device.size),
         );
         final given = parts[i].ghost.patch;
         if (given != null) {
@@ -276,6 +402,53 @@ class _ShotStageState extends State<ShotStage> {
     return match;
   }
 
+  /// What kind of widget [e] looks like, from what it draws: a field if it
+  /// holds an editable text, a photo if a picture fills most of it, a
+  /// button if it is short and takes taps, words if it draws nothing but
+  /// words, a row if it is a short band across the screen, else a card.
+  static PartKind _kindOf(Element e, Rect slot, Size screen) {
+    var editable = false, image = 0.0, paragraphs = 0, boxes = 0;
+    void visit(RenderObject r) {
+      if (r is RenderEditable) editable = true;
+      if (r is RenderImage && r.hasSize) {
+        image = math.max(image, r.size.width * r.size.height);
+      }
+      if (r is RenderParagraph) paragraphs++;
+      if (r is RenderDecoratedBox ||
+          r is RenderPhysicalShape ||
+          r is RenderClipPath) {
+        boxes++;
+      }
+      r.visitChildren(visit);
+    }
+
+    final ro = e.findRenderObject();
+    if (ro != null) visit(ro);
+    var taps = false;
+    void look(Element c) {
+      if (taps) return;
+      final name = c.widget.runtimeType.toString();
+      if (c.widget is GestureDetector ||
+          name.contains('Button') ||
+          name == 'InkWell') {
+        taps = true;
+        return;
+      }
+      c.visitChildElements(look);
+    }
+
+    look(e);
+    final area = slot.width * slot.height;
+    if (editable) return PartKind.field;
+    if (area > 0 && image > area * 0.5) return PartKind.photo;
+    if (taps && slot.height <= 64) return PartKind.button;
+    if (boxes == 0 && paragraphs > 0) return PartKind.text;
+    if (slot.height <= 88 && slot.width >= screen.width * 0.7) {
+      return PartKind.row;
+    }
+    return PartKind.card;
+  }
+
   /// [e]'s box in the screen's own points.
   static Rect? _rectIn(Element root, Element e) {
     final rootBox = root.findRenderObject();
@@ -289,8 +462,9 @@ class _ShotStageState extends State<ShotStage> {
   }
 
   /// Reads the colour the screen shows just left of each part (its ground),
-  /// from one capture of the screen: a ghost's patch. Done before the shot's
-  /// first frame is drawn (the driver waits for [ShotStageHandle.ready]).
+  /// from one capture of the screen: the patch a lift leaves. Done before
+  /// the shot's first frame is drawn (the driver waits for
+  /// [ShotStageHandle.ready]).
   Future<void> _readGrounds(Element root) async {
     if (_reading) return;
     _reading = true;
@@ -349,7 +523,7 @@ class _ShotStageState extends State<ShotStage> {
       },
     );
     if (ghost) {
-      final g = widget.script.parts[i].ghost;
+      final g = widget.scene.parts[i].ghost;
       copy = Stack(
         clipBehavior: Clip.none,
         children: [
@@ -408,6 +582,8 @@ class _ShotStageState extends State<ShotStage> {
     ];
   }
 
+  Rect? _slotOf(int i) => _found[i]?.slot;
+
   (String, String)? _texts(int i) {
     final f = _found[i];
     final built = f?.cardBuilt.element;
@@ -426,7 +602,7 @@ class _ShotStageState extends State<ShotStage> {
         ? built.findRenderObject()
         : null;
     if (box is! RenderBox || screen is! RenderBox) return null;
-    if (!box.hasSize || !screen.hasSize) return null;
+    if (!box.hasSize || !screen.hasSize || !box.attached) return null;
     final toScreen = Matrix4.tryInvert(screen.getTransformTo(null));
     if (toScreen == null) return null;
     return MatrixUtils.transformRect(
@@ -447,47 +623,189 @@ class _ShotStageState extends State<ShotStage> {
     return '$out';
   }
 
+  // ── Where things are drawn, for the editor ───────────────────────────
+
+  List<Offset>? _corners(GlobalKey key, [Rect? within]) {
+    final box = key.currentContext?.findRenderObject();
+    final me = context.findRenderObject();
+    if (box is! RenderBox || me is! RenderBox || !box.attached) return null;
+    if (!box.hasSize || !me.hasSize) return null;
+    final m = box.getTransformTo(me);
+    final r = within ?? Offset.zero & box.size;
+    return [
+      for (final p in [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft])
+        MatrixUtils.transformPoint(m, p),
+    ];
+  }
+
+  List<Offset>? _outline(String id) {
+    if (id == 'phone') return _corners(_screenLayerKey);
+    final textKey = _textKeys[id];
+    if (textKey != null) return _corners(textKey);
+    final i = widget.scene.parts.indexWhere((p) => p.id == id);
+    final f = _found[i];
+    if (i < 0 || f == null) return null;
+    final s = _now.parts[i];
+    if (!s.lifted) return _slotOutline(i);
+    return _corners(f.cardKey, Offset.zero & f.slot.size);
+  }
+
+  List<Offset>? _slotOutline(int i) {
+    final f = _found[i];
+    if (f == null) return null;
+    return _corners(_screenLayerKey, f.slot);
+  }
+
+  Offset? _projectPart(int i, vm.Vector3 p) {
+    final f = _found[i];
+    final me = context.findRenderObject();
+    if (f == null || me is! RenderBox || !me.hasSize) return null;
+    final slot = f.slot;
+    final rect = Rect.fromLTWH(
+      slot.left + p.x,
+      slot.top + p.y,
+      slot.width,
+      slot.height,
+    );
+    final placement = widget.stage.phone.rectToWorld(rect, lift: 0.2 + p.z);
+    final world = placement.transformed3(
+      vm.Vector3(slot.width / 2, slot.height / 2, 0),
+    );
+    return _camera.value.project(world, me.size);
+  }
+
   // ── Drawing ──────────────────────────────────────────────────────────
+
+  Widget _leaveFor(_Found f, PartState s, int i) {
+    final radius = widget.kit.liftRadius;
+    Widget patch(CustomPainter Function(Color) painter) =>
+        ValueListenableBuilder<Color>(
+          valueListenable: f.ground,
+          builder: (_, c, _) => CustomPaint(painter: painter(c)),
+        );
+    final size = Size(f.slot.width + 2, f.slot.height + 2);
+    final Widget? look = switch (s.leave) {
+      LeaveBehind.original => null,
+      LeaveBehind.ghost => f.ghost,
+      LeaveBehind.gap => SizedBox.fromSize(
+        size: size,
+        child: _Ground(of: () => f.ground),
+      ),
+      LeaveBehind.softWell => SizedBox.fromSize(
+        size: size,
+        child: patch((c) => _WellPainter(c, radius)),
+      ),
+      LeaveBehind.skeleton => SizedBox.fromSize(
+        size: size,
+        child: patch((c) => _SkeletonPainter(c, radius)),
+      ),
+    };
+    // The ghost's copy stays built whatever is shown, so switching back to
+    // a Ghost finds it live.
+    return Positioned(
+      left: f.slot.left - 1,
+      top: f.slot.top - 1,
+      child: Visibility(
+        visible: s.visible && s.lifted && look != null,
+        maintainState: true,
+        maintainAnimation: true,
+        maintainSize: true,
+        child: s.leave == LeaveBehind.ghost
+            ? f.ghost
+            : Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  ?look,
+                  Offstage(child: f.ghost),
+                ],
+              ),
+      ),
+    );
+  }
+
+  /// [child] with [pose]'s opacity, colour, blur and corners, each only
+  /// when it changes something (so an untouched layer draws exactly as the
+  /// app does).
+  static Widget _looks(Widget child, Pose pose, {Size? clipTo}) {
+    var w = child;
+    if (pose.radius > 0 && clipTo != null) {
+      w = ClipRSuperellipse(
+        borderRadius: BorderRadius.circular(pose.radius),
+        child: w,
+      );
+    }
+    if (pose.tint.a > 0) {
+      w = ColorFiltered(
+        colorFilter: ColorFilter.mode(pose.tint, BlendMode.srcATop),
+        child: w,
+      );
+    }
+    if (pose.blur > 0) {
+      w = ImageFiltered(
+        imageFilter: ui.ImageFilter.blur(
+          sigmaX: pose.blur,
+          sigmaY: pose.blur,
+          tileMode: TileMode.decal,
+        ),
+        child: w,
+      );
+    }
+    if (pose.opacity < 1) w = Opacity(opacity: pose.opacity, child: w);
+    return w;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final t = secondsOf(widget.time.value);
+    final s = _now;
     final phone = widget.stage.phone;
-    final parts = widget.script.parts;
-    final bg = widget.script.background;
+    final parts = widget.scene.parts;
+    final bg = widget.scene.background;
 
-    final screenChildren = <Widget>[_mount];
+    Widget screen = _mount;
+    if (widget.frozen) screen = TickerMode(enabled: false, child: screen);
+    if (s.focusAmount > 0) {
+      screen = switch (s.focus) {
+        ScreenFocus.blur => ImageFiltered(
+          imageFilter: ui.ImageFilter.blur(
+            sigmaX: 6 * s.focusAmount,
+            sigmaY: 6 * s.focusAmount,
+            tileMode: TileMode.clamp,
+          ),
+          child: screen,
+        ),
+        ScreenFocus.dim => Stack(
+          children: [
+            screen,
+            Positioned.fill(
+              child: ColoredBox(
+                color: Color.fromRGBO(10, 12, 18, 0.38 * s.focusAmount),
+              ),
+            ),
+          ],
+        ),
+        ScreenFocus.unchanged => screen,
+      };
+    }
+    final screenChildren = <Widget>[screen];
     final layers = <StageLayer>[];
+    _placements.clear();
     for (var i = 0; i < parts.length; i++) {
       final f = _found[i];
-      if (f == null) continue;
-      final part = parts[i];
-      final up = t >= part.lift;
-      final p = part.path.at(t);
+      if (f == null || i >= s.parts.length) continue;
+      final ps = s.parts[i];
+      final up = ps.visible && ps.lifted;
+      final pose = ps.pose;
       final box = _box(f.slot);
-      // The ghost, over a patch of what the part sat on.
-      screenChildren.add(
-        Positioned(
-          left: f.slot.left - 1,
-          top: f.slot.top - 1,
-          child: Visibility(
-            visible: up,
-            maintainState: true,
-            maintainAnimation: true,
-            maintainSize: true,
-            child: f.ghost,
-          ),
-        ),
-      );
-      if (up && part.shadow > 0) {
+      screenChildren.add(_leaveFor(f, ps, i));
+      if (up && ps.shadow > 0) {
         screenChildren.add(
           Positioned.fill(
             child: CustomPaint(
               painter: _ShadowPainter(
                 slot: f.slot,
-                at: p,
+                at: pose.position,
                 light: widget.stage.keyLight,
-                darkness: part.shadow,
+                darkness: ps.shadow * pose.opacity,
                 radius: widget.kit.liftRadius,
               ),
             ),
@@ -495,45 +813,83 @@ class _ShotStageState extends State<ShotStage> {
         );
       }
       final rect = Rect.fromLTWH(
-        f.slot.left + p.x,
-        f.slot.top + p.y,
+        f.slot.left + pose.x,
+        f.slot.top + pose.y,
         box.width,
         box.height,
       );
+      vm.Matrix4 place() {
+        final base = phone.rectToWorld(rect, lift: 0.2 + pose.z);
+        if (!pose.turned && pose.scale == 1) return base;
+        // Turned and sized about the part's own centre, in its points
+        // (x right, y down, z into the screen).
+        final c = f.slot.size.center(Offset.zero);
+        return mul([
+          base,
+          vm.Matrix4.translationValues(c.dx, c.dy, 0),
+          vm.Matrix4.rotationZ(radians(pose.rotateZ)),
+          vm.Matrix4.rotationY(radians(pose.rotateY)),
+          vm.Matrix4.rotationX(radians(pose.rotateX)),
+          vm.Matrix4.diagonal3Values(pose.scale, pose.scale, pose.scale),
+          vm.Matrix4.translationValues(-c.dx, -c.dy, 0),
+        ]);
+      }
+
+      Widget card = KeyedSubtree(key: f.cardKey, child: f.card);
+      if (widget.frozen) card = TickerMode(enabled: false, child: card);
+      _placements[parts[i].id] = place;
       layers.add(
         StageLayer(
           id: 'part-$i',
           size: box,
-          placement: () => phone.rectToWorld(rect, lift: 0.2 + p.z),
+          placement: place,
           child: Visibility(
             visible: up,
             maintainState: true,
             maintainAnimation: true,
-            child: f.card,
+            child: _looks(card, pose, clipTo: f.slot.size),
           ),
         ),
       );
     }
-    layers.insert(
-      0,
-      StageLayer(
-        id: 'screen',
-        size: _device.size,
-        placement: phone.screenToWorld,
-        clip: _clip,
-        child: Stack(clipBehavior: Clip.none, children: screenChildren),
-      ),
-    );
+    if (s.phoneVisible) {
+      layers.insert(
+        0,
+        StageLayer(
+          id: 'screen',
+          size: _device.size,
+          placement: phone.screenToWorld,
+          clip: _clip,
+          child: KeyedSubtree(
+            key: _screenLayerKey,
+            child: _looks(
+              Stack(clipBehavior: Clip.none, children: screenChildren),
+              s.phone,
+            ),
+          ),
+        ),
+      );
+    } else {
+      // Hidden, the screen still runs (the app keeps its state), unseen.
+      layers.insert(
+        0,
+        StageLayer(
+          id: 'screen',
+          size: _device.size,
+          placement: phone.screenToWorld,
+          clip: _clip,
+          child: Offstage(child: Stack(children: screenChildren)),
+        ),
+      );
+    }
 
-    return Stage3D(
+    final stage = Stage3D(
       stage: widget.stage,
       camera: _camera,
       layers: layers,
       pixelRatio: widget.pixelRatio,
       clock: widget.onClock ? _clockClock : null,
-      onTick: widget.onClock
-          ? (_, dt) => widget.stage.scene.update(dt)
-          : null,
+      onTick: widget.onClock ? (_, dt) => widget.stage.scene.update(dt) : null,
       background: widget.transparent || bg.isEmpty
           ? null
           : DecoratedBox(
@@ -545,6 +901,88 @@ class _ShotStageState extends State<ShotStage> {
                 ),
               ),
             ),
+    );
+    if (s.texts.isEmpty) return stage;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = constraints.biggest;
+        final frame = widget.frame;
+        return Stack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.hardEdge,
+          children: [
+            stage,
+            for (final t in s.texts)
+              if (t.visible)
+                _TextOnFrame(
+                  key: ValueKey(t.id),
+                  state: t,
+                  centre: size.center(Offset.zero),
+                  width: frame.width - 48,
+                  textKey: _textKeys.putIfAbsent(t.id, GlobalKey.new),
+                ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Words over the frame, placed from its centre, turned and sized about
+/// their own centre, with a touch of perspective for depth.
+class _TextOnFrame extends StatelessWidget {
+  const _TextOnFrame({
+    super.key,
+    required this.state,
+    required this.centre,
+    required this.width,
+    required this.textKey,
+  });
+
+  final TextState state;
+  final Offset centre;
+  final double width;
+  final GlobalKey textKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = state.pose;
+    final m = Matrix4.identity()
+      ..setEntry(3, 2, 0.0012)
+      ..translateByDouble(0, 0, -p.z, 1)
+      ..rotateZ(radians(p.rotateZ))
+      ..rotateY(radians(p.rotateY))
+      ..rotateX(radians(p.rotateX))
+      ..scaleByDouble(p.scale, p.scale, p.scale, 1);
+    final text = Text(
+      state.text,
+      key: textKey,
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+      style: TextStyle(
+        fontFamily: antonFamily,
+        fontSize: state.size,
+        height: 1.02,
+        letterSpacing: -0.2,
+        fontWeight:
+            FontWeight.values[((state.weight / 100).round() - 1).clamp(0, 8)],
+        color: state.color,
+      ),
+    );
+    return Positioned(
+      left: centre.dx + p.x - width / 2,
+      top: centre.dy + p.y,
+      width: width,
+      child: FractionalTranslation(
+        translation: const Offset(0, -0.5),
+        child: IgnorePointer(
+          child: Transform(
+            alignment: Alignment.center,
+            transform: m,
+            child: _ShotStageState._looks(Center(child: text), p),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -564,6 +1002,88 @@ class _Ground extends StatelessWidget {
       builder: (_, color, _) => ColoredBox(color: color),
     );
   }
+}
+
+/// An empty slot pressed into the screen: the ground, with a soft shadow
+/// inside its top edge and a faint light along its foot.
+class _WellPainter extends CustomPainter {
+  _WellPainter(this.ground, this.radius);
+
+  final Color ground;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = ground);
+    final well = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(radius),
+    ).getOuterPath((Offset.zero & size).deflate(3));
+    canvas.save();
+    canvas.clipPath(well);
+    canvas.drawColor(
+      Color.lerp(ground, const Color(0xFF000000), 0.035)!,
+      BlendMode.srcOver,
+    );
+    final ring = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect((Offset.zero & size).inflate(24))
+      ..addPath(well.shift(const Offset(0, 3)), Offset.zero);
+    canvas.drawPath(
+      ring,
+      Paint()
+        ..color = const Color(0x2A101420)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_WellPainter old) =>
+      old.ground != ground || old.radius != radius;
+}
+
+/// Grey placeholder shapes over the ground, like the app's loading state:
+/// a tile and a few bars, laid out from the slot's own shape.
+class _SkeletonPainter extends CustomPainter {
+  _SkeletonPainter(this.ground, this.radius);
+
+  final Color ground;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = ground);
+    final card = (Offset.zero & size).deflate(1);
+    final shade = Color.lerp(ground, const Color(0xFF8A8F9C), 0.22)!;
+    final bar = Color.lerp(ground, const Color(0xFF8A8F9C), 0.38)!;
+    canvas.drawPath(
+      RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(radius),
+      ).getOuterPath(card),
+      Paint()..color = shade,
+    );
+    final pad = math.min(18.0, size.shortestSide * 0.16);
+    final lines = (size.height / 34).floor().clamp(1, 4);
+    final h = math.min(12.0, (size.height - pad * 2) / (lines * 2));
+    final paint = Paint()..color = bar;
+    for (var i = 0; i < lines; i++) {
+      final w =
+          (size.width - pad * 2) *
+          (i == lines - 1 && lines > 1 ? 0.55 : 0.85 - 0.12 * i);
+      final y = pad + i * h * 2;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(pad, y, w, h),
+          Radius.circular(h / 2),
+        ),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SkeletonPainter old) =>
+      old.ground != ground || old.radius != radius;
 }
 
 /// A part's shadow on the screen: the part's outline cast along the key
@@ -638,4 +1158,136 @@ class _LiveCopy extends StatelessWidget {
       },
     ),
   );
+}
+
+/// Makes the app do what a scene's action clips say, moment by moment: the
+/// words typed by now go into the host's seams, a tap presses and lets go
+/// of its widget, a scroll moves the app's list. The editor's preview and
+/// the render both act through one of these, so they act alike.
+class ShotActor {
+  /// An actor for [host]'s seams, finding widgets through [handle]'s stage.
+  ShotActor(this.host, this.handle);
+
+  /// The host whose seams are fed.
+  final ReelHost host;
+
+  /// The stage the widgets are found on.
+  final ShotStageHandle handle;
+
+  final _said = <String, String>{};
+  final _pressed = <ActionClip, int>{};
+  final _scrollFrom = <ActionClip, double>{};
+  var _pointer = 900;
+
+  /// Acts out [state]: what each seam has been told, then each tap and
+  /// scroll.
+  void act(StageState state) {
+    for (final e in state.cues.entries) {
+      if (_said[e.key] == e.value) continue;
+      _said[e.key] = e.value;
+      host.cues[e.key]?.call(e.value);
+    }
+    for (final a in state.actions) {
+      switch (a.clip.kind) {
+        case ActionKind.type:
+          break;
+        case ActionKind.tap:
+          _tap(a);
+        case ActionKind.scroll:
+          _scroll(a);
+      }
+    }
+  }
+
+  /// Forgets everything said and pressed, telling each seam it has heard
+  /// nothing: before the scene is played again from its start.
+  void reset([Iterable<String> cues = const []]) {
+    for (final cue in {..._said.keys, ...cues}) {
+      host.cues[cue]?.call('');
+    }
+    _said.clear();
+    _pressed.clear();
+    _scrollFrom.clear();
+  }
+
+  void _tap(ActionState a) {
+    final down = _pressed[a.clip];
+    if (a.progress > 0 && a.progress < 1 && down == null) {
+      final at = handle._state?._targetCentre(a.layerId, a.clip.target);
+      if (at == null) return;
+      final id = _pointer++;
+      _pressed[a.clip] = id;
+      _send(PointerDownEvent(pointer: id, position: at));
+    } else if (a.progress >= 1 && down != null && down >= 0) {
+      final at = handle._state?._targetCentre(a.layerId, a.clip.target);
+      _pressed[a.clip] = -1;
+      _send(PointerUpEvent(pointer: down, position: at ?? Offset.zero));
+    }
+  }
+
+  void _scroll(ActionState a) {
+    if (a.progress <= 0) return;
+    final scroll = handle._state?._scrollable(a.layerId, a.clip.target);
+    if (scroll == null) return;
+    final from = _scrollFrom.putIfAbsent(a.clip, () => scroll.position.pixels);
+    final to = from + a.clip.by * Ease.inOut.transform(a.progress);
+    scroll.position.jumpTo(
+      to.clamp(
+        scroll.position.minScrollExtent,
+        scroll.position.maxScrollExtent,
+      ),
+    );
+  }
+
+  static void _send(PointerEvent e) {
+    final binding = WidgetsBinding.instance;
+    if (binding is FrameClock && binding.held) {
+      binding.dispatchSynthetic(e);
+    } else {
+      GestureBinding.instance.handlePointerEvent(e);
+    }
+  }
+}
+
+extension on _ShotStageState {
+  /// The element an action names: [target]'s words (or type name) inside
+  /// layer [layerId]'s part, or the whole screen; the part itself with no
+  /// target.
+  Element? _targetElement(String layerId, String target) {
+    final root = _screenKey.currentContext;
+    if (root is! Element) return null;
+    final i = widget.scene.parts.indexWhere((p) => p.id == layerId);
+    final within = i >= 0 ? _found[i]?.element ?? root : root;
+    if (target.isEmpty) return within == root ? null : within;
+    final byText = _ShotStageState._find(
+      within,
+      Pick.text(target, contains: true),
+    );
+    return byText ?? _ShotStageState._find(within, Pick.typeName(target));
+  }
+
+  Offset? _targetCentre(String layerId, String target) {
+    final e = _targetElement(layerId, target);
+    final box = e?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return null;
+    return box.localToGlobal(box.size.center(Offset.zero));
+  }
+
+  ScrollableState? _scrollable(String layerId, String target) {
+    final root = _screenKey.currentContext;
+    if (root is! Element) return null;
+    final within = _targetElement(layerId, target) ?? root;
+    ScrollableState? found;
+    void visit(Element e) {
+      if (found != null) return;
+      if (e is StatefulElement && e.state is ScrollableState) {
+        found = e.state as ScrollableState;
+        return;
+      }
+      e.visitChildElements(visit);
+    }
+
+    visit(within);
+    return found;
+  }
 }

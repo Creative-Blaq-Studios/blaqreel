@@ -18,7 +18,9 @@ import '../reel.dart';
 import '../spec.dart';
 import '../stage3d/phone_model.dart';
 import '../stage3d/stage.dart';
-import 'shot_script.dart';
+import '../doc/evaluate.dart';
+import '../doc/scene.dart';
+import '../time.dart';
 import 'shot_stage.dart';
 
 /// How a launch of the shot window is set: from dart-defines, or from the
@@ -124,7 +126,7 @@ void blaqReelShot({
       ShotApp(
         host: host,
         kit: kit,
-        script: ShotScript.load(config.script),
+        script: SceneDoc.load(config.script),
         config: config,
       ),
     );
@@ -140,7 +142,7 @@ class ShotApp extends StatefulWidget {
   final ReelKit kit;
 
   /// The shot.
-  final ShotScript script;
+  final SceneDoc script;
 
   /// This launch's settings.
   final ShotConfig config;
@@ -157,9 +159,6 @@ class ShotApp extends StatefulWidget {
   @override
   State<ShotApp> createState() => _ShotAppState();
 }
-
-/// Captured at 2×: the stage is laid out at half the frame's pixels.
-const double shotPixelRatio = 2;
 
 class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
   final _stageKey = GlobalKey();
@@ -208,10 +207,14 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
             _stage = stage;
             _shown = true;
           });
+          final actor = ShotActor(widget.host, _handle);
           _ticker = createTicker((elapsed) {
             final d = widget.script.duration;
             final s = (elapsed.inMicroseconds / 1e6) % (d + 1);
-            _time.value = secondsToDuration(s.clamp(0, d));
+            final t = s.clamp(0, d).toDouble();
+            if (t < secondsOf(_time.value)) actor.reset();
+            actor.act(evaluate(widget.script, t));
+            _time.value = t.s;
           })..start();
         });
         return;
@@ -242,7 +245,10 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
     }),
   );
 
-  Size get _stageSize => widget.script.stageSize(shotPixelRatio);
+  Size get _stageSize => Size(
+    widget.script.width / shotPixelRatio,
+    widget.script.height / shotPixelRatio,
+  );
 
   Widget _shot() => SizedBox.fromSize(
     size: _stageSize,
@@ -251,7 +257,7 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
             key: ValueKey(_generation),
             host: widget.host,
             kit: widget.kit,
-            script: widget.script,
+            scene: widget.script,
             stage: _stage!,
             time: _time,
             handle: _handle,
@@ -336,7 +342,7 @@ class _ShotRender {
 
   final _ShotAppState app;
 
-  ShotScript get script => app.widget.script;
+  SceneDoc get script => app.widget.script;
   ShotConfig get config => app.widget.config;
   FrameClock get clock => FrameClock.instance;
 
@@ -347,26 +353,15 @@ class _ShotRender {
     app._say(s);
   }
 
-  void Function(String)? get _cue {
-    final typing = script.typing;
-    return typing == null ? null : app.widget.host.cues[typing.cue];
-  }
+  ShotActor? _actor;
 
-  String? _said;
-
-  /// Moves the shot to [t]: what has been said by then goes into the app's
-  /// seam, then the stage's time, both in the app's zone.
+  /// Moves the shot to [t]: what its action clips have done by then reaches
+  /// the app (the words typed go into its seams), then the stage's time,
+  /// both in the app's zone.
   void _act(Duration t) {
-    final typing = script.typing;
-    final cue = _cue;
+    final actor = _actor ??= ShotActor(app.widget.host, app._handle);
     clock.inApp(() {
-      if (typing != null && cue != null) {
-        final said = typing.at(t.inMicroseconds / 1e6);
-        if (said != _said) {
-          _said = said;
-          cue(said);
-        }
-      }
+      actor.act(evaluate(script, secondsOf(t)));
       app._time.value = t;
     });
   }
@@ -387,7 +382,7 @@ class _ShotRender {
       if (watch.elapsed > const Duration(seconds: 20)) {
         throw StateError(
           'the shot never found its parts: '
-          '${[for (final p in script.parts) p.name].join(', ')}',
+          '${[for (final p in script.parts) p.type].join(', ')}',
         );
       }
       await FrameClock.realPause(const Duration(milliseconds: 4));
@@ -425,8 +420,8 @@ class _ShotRender {
     await clock.redraw();
     clock.release();
     // What the warm-up said is forgotten, so the render starts from silence.
-    clock.inApp(() => _cue?.call(''));
-    _said = null;
+    clock.inApp(() => _actor?.reset());
+    _actor = null;
     await FrameClock.realPause(const Duration(milliseconds: 300));
     _note('warm-up pass: ${watch.elapsedMilliseconds} ms');
   }
@@ -450,7 +445,9 @@ class _ShotRender {
       ffmpeg: config.ffmpeg,
       preset: config.preset,
     );
-    final png = config.frames ? await _PngWriter.start(config, script, out) : null;
+    final png = config.frames
+        ? await _PngWriter.start(config, script, out)
+        : null;
 
     final hashes = <String>[];
     final checks = <Map<String, Object?>>[];
@@ -526,15 +523,17 @@ class _ShotRender {
       'checks': checks,
       'frameSha256': hashes,
     };
-    File('$out/$name${config.alpha ? '-alpha' : ''}.report.json')
-        .writeAsStringSync(const JsonEncoder.withIndent('  ').convert(report));
+    File(
+      '$out/$name${config.alpha ? '-alpha' : ''}.report.json',
+    ).writeAsStringSync(const JsonEncoder.withIndent('  ').convert(report));
     _note(
       'rendered ${script.frames} frames (${seconds}s of video) in '
       '${wall.toStringAsFixed(2)}s: ${(seconds / wall).toStringAsFixed(2)}x '
       'real time',
     );
-    File('$out/$name${config.alpha ? '-alpha' : ''}.log.txt')
-        .writeAsStringSync('$_log');
+    File(
+      '$out/$name${config.alpha ? '-alpha' : ''}.log.txt',
+    ).writeAsStringSync('$_log');
   }
 
   /// What the frame at [t] shows of each part: where it is, and whether its
@@ -543,7 +542,7 @@ class _ShotRender {
     final s = t.inMicroseconds / 1e6;
     final out = <String, Object?>{'frame': n, 't': s};
     for (var i = 0; i < script.parts.length; i++) {
-      final p = script.parts[i].path.at(s);
+      final p = script.parts[i].positionAt(s);
       final texts = app._handle.texts(i);
       out['part$i'] = {
         'at': [p.x, p.y, p.z],
@@ -572,7 +571,7 @@ class _PngWriter {
 
   static Future<_PngWriter> start(
     ShotConfig config,
-    ShotScript script,
+    SceneDoc script,
     String out,
   ) async {
     Directory('$out/frames').createSync(recursive: true);

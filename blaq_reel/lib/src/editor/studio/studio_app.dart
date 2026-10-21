@@ -1,0 +1,937 @@
+// The editor's window: Layers on the left, the Viewport in the middle, the
+// Inspector on the right and the Timeline along the foot, over one scene
+// file. The app's screen runs live in the viewport. While the playhead is
+// dragged the stage follows at once; when it is let go (or play stops, or
+// an action clip changes) the app is replayed on the frame clock from the
+// scene's start to that frame, as the render plays it, so the frame shown
+// is the frame that renders.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' show ImageByteFormat;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../clock/frame_clock.dart';
+import '../../doc/evaluate.dart';
+import '../../doc/scene.dart';
+import '../../fonts.dart';
+import '../../reel.dart';
+import '../../shot/shot_app.dart';
+import '../../shot/shot_stage.dart';
+import '../../spec.dart';
+import '../../stage3d/phone_model.dart';
+import '../../stage3d/stage.dart';
+import '../../time.dart';
+import '../editor_app.dart' show reelAppFolder;
+import '../screen_mount.dart' show captureBoundary;
+import 'controller.dart';
+import 'inspector.dart';
+import 'layers_panel.dart';
+import 'timeline.dart';
+import 'ui.dart';
+import 'viewport.dart';
+
+/// Opens the editor on the scene file [shot] (against the app's folder):
+/// the app's `app_reels/editor_main.dart` holds only
+///
+/// ```dart
+/// void main() => blaqReelStudio(host: host, kit: kit, shot: 'app_reels/shots/say_it.json');
+/// ```
+///
+/// and runs with `flutter run -d macos -t app_reels/editor_main.dart`.
+///
+/// The same build renders: launched with `BLAQ_REEL_RENDER=<folder>` in
+/// its environment (the Render button does this, with `BLAQ_REEL_SHOT`
+/// naming the scene), it renders the scene on the frame clock in that
+/// launch and quits, as `blaqReelShot` does.
+///
+/// `BLAQ_REEL_TOUR=<folder>` (a define, or the environment) opens a copy
+/// of the scene, walks through the editor with real pointer events
+/// (scrub, select, move a key, change its value and ease, drop a preset,
+/// save, read back), writes a picture of the window at each step and a
+/// `tour.json` of what it found to that folder, and quits.
+void blaqReelStudio({
+  required ReelHost host,
+  required ReelKit kit,
+  required String shot,
+  String? root,
+}) {
+  const render = String.fromEnvironment('BLAQ_REEL_RENDER');
+  if (render.isNotEmpty ||
+      (Platform.environment['BLAQ_REEL_RENDER'] ?? '').isNotEmpty) {
+    blaqReelShot(host: host, kit: kit, script: shot, root: root);
+    return;
+  }
+  FrameClock.run(() {
+    final dir = reelAppFolder(root);
+    if (dir != null) Directory.current = dir;
+    const defined = String.fromEnvironment('BLAQ_REEL_TOUR');
+    final env = Platform.environment['BLAQ_REEL_TOUR'] ?? '';
+    final tour = defined.isNotEmpty ? defined : (env.isNotEmpty ? env : null);
+    var path = shot;
+    if (tour != null) {
+      // The tour edits a copy, never the scene itself.
+      Directory(tour).createSync(recursive: true);
+      path =
+          '$tour/${File(shot).uri.pathSegments.last.replaceFirst('.json', '-tour.json')}';
+      File(shot).copySync(path);
+    }
+    runApp(
+      StudioApp(
+        host: host,
+        kit: kit,
+        ctrl: EditorController(path: path, scene: SceneDoc.load(path)),
+        tourDir: tour,
+      ),
+    );
+  });
+}
+
+/// The editor's window.
+class StudioApp extends StatefulWidget {
+  /// The window, editing [ctrl]'s scene.
+  const StudioApp({
+    super.key,
+    required this.host,
+    required this.kit,
+    required this.ctrl,
+    this.tourDir,
+  });
+
+  /// How the app's screens are drawn.
+  final ReelHost host;
+
+  /// The app's screens and phone.
+  final ReelKit kit;
+
+  /// The editor's state.
+  final EditorController ctrl;
+
+  /// Where a tour writes its pictures; null for none.
+  final String? tourDir;
+
+  @override
+  State<StudioApp> createState() => StudioAppState();
+}
+
+/// The window's state: also what the tour drives.
+class StudioAppState extends State<StudioApp>
+    with SingleTickerProviderStateMixin {
+  /// The editor's state.
+  EditorController get ctrl => widget.ctrl;
+
+  /// The whole window, for pictures of it.
+  final shotKey = GlobalKey();
+
+  /// The stage alone.
+  final stageKey = GlobalKey();
+  final _focus = FocusNode();
+  final _stageTime = ValueNotifier<Duration>(Duration.zero);
+  Stage3DScene? _stage;
+  ShotStageHandle _handle = ShotStageHandle();
+  late ShotActor _actor = ShotActor(widget.host, _handle);
+  int _generation = 0;
+  bool _frozen = true;
+  bool _replaying = false;
+  double? _pending;
+  String? _busy = 'Starting …';
+  String? _error;
+  Ticker? _ticker;
+  double _playFrom = 0;
+  Process? _render;
+
+  /// How long the last exact replay took, in milliseconds.
+  int lastReplayMs = 0;
+
+  /// How many frames the last exact replay stepped.
+  int lastReplayFrames = 0;
+
+  /// A picture of the stage to take on the last frame of the next replay,
+  /// before the app is held still (for the tour's checks).
+  String? captureOnReplay;
+
+  @override
+  void initState() {
+    super.initState();
+    ctrl.onSettle = (t) => unawaited(_settle(t));
+    ctrl.onPlay = _play;
+    ctrl.onReloaded = _reloaded;
+    ctrl.time.addListener(_follow);
+    ctrl.addListener(_noteKinds);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => FrameClock.offClock(_start),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ticker?.dispose();
+    _focus.dispose();
+    ctrl.time.removeListener(_follow);
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    try {
+      await loadBundledFonts();
+      await widget.host.prepare?.call();
+      final stage = await Stage3DScene.create(
+        spec: PhoneSpec(
+          screen: widget.kit.device.size,
+          bezel: widget.kit.device.bezel,
+        ),
+      );
+      FrameClock.instance.inApp(() => setState(() => _stage = stage));
+      await _settle(0);
+      if (widget.tourDir != null) {
+        await FrameClock.offClock(() => StudioTour(this).run());
+      }
+    } on Object catch (e, st) {
+      debugPrint('blaq_reel editor: $e\n$st');
+      FrameClock.instance.inApp(() => setState(() => _error = '$e'));
+    }
+  }
+
+  /// The playhead moved by hand or by play: the stage follows at once, and
+  /// the app hears what the scene's actions have done by then.
+  void _follow() {
+    if (_replaying) return;
+    final t = ctrl.t;
+    final going = secondsOf(_stageTime.value);
+    // Going back: the app is told from the start again (the exact frame
+    // follows when the playhead is let go).
+    if (t < going - 1e-9) _actor.reset();
+    _actor.act(evaluate(ctrl.scene, t));
+    _stageTime.value = ctrl.time.value;
+  }
+
+  /// Once a part is found, its kind is noted (it picks the default look a
+  /// lift leaves).
+  void _noteKinds() {
+    for (var i = 0; i < ctrl.scene.parts.length; i++) {
+      final k = _handle.kindOf(i);
+      if (k != null && ctrl.scene.parts[i].partKind == null) {
+        ctrl.noteKind(i, k);
+      }
+    }
+  }
+
+  /// Shows [t] exactly: the stage mounted afresh and the app replayed on the
+  /// frame clock from the scene's start to [t], each frame stepped at its
+  /// own time with the scene's actions applied, as a render does. Then the
+  /// app's own animations are held still on that frame.
+  Future<void> _settle(double t) async {
+    if (_stage == null) return;
+    if (_replaying) {
+      _pending = t;
+      return;
+    }
+    if (ctrl.playing) {
+      _ticker?.stop();
+      ctrl.playing = false;
+    }
+    _replaying = true;
+    final watch = Stopwatch()..start();
+    final clock = FrameClock.instance;
+    final scene = ctrl.scene;
+    final n = (t * scene.fps).round().clamp(0, scene.frames);
+    try {
+      await FrameClock.offClock(() async {
+        clock.hold();
+        clock.inApp(() {
+          _actor.reset();
+          setState(() {
+            _generation++;
+            _handle = ShotStageHandle();
+            _actor = ShotActor(widget.host, _handle);
+            _frozen = false;
+            _busy = null;
+          });
+        });
+        for (var k = 0; k <= n; k++) {
+          final tk = scene.frameAt(k);
+          clock.inApp(() {
+            _actor.act(evaluate(scene, secondsOf(tk)));
+            _stageTime.value = tk;
+          });
+          await clock.step(tk);
+          await clock.settle();
+          if (k == 0) await _ready(clock, _handle);
+        }
+        final grab = captureOnReplay;
+        if (grab != null) {
+          captureOnReplay = null;
+          await _grabStage(grab);
+        }
+        clock.inApp(() => setState(() => _frozen = true));
+        await clock.redraw();
+        await clock.settle();
+        clock.release();
+        // The next real frame carries on from the clock's last, so nothing
+        // the app animates jumps when it runs again.
+        SchedulerBinding.instance.resetEpoch();
+      });
+    } on Object catch (e, st) {
+      if (clock.held) clock.release();
+      debugPrint('blaq_reel editor: replay failed: $e\n$st');
+    } finally {
+      _replaying = false;
+      lastReplayMs = watch.elapsedMilliseconds;
+      lastReplayFrames = n + 1;
+      if (ctrl.status.isEmpty || ctrl.status.startsWith('Exact')) {
+        ctrl.status =
+            'Exact frame $n: replayed ${n + 1} frames in $lastReplayMs ms';
+      }
+      if (mounted) setState(() {});
+      _noteKinds();
+      final again = _pending;
+      _pending = null;
+      if (again != null) await _settle(again);
+    }
+  }
+
+  Future<void> _grabStage(String path) async {
+    final boundary = stageKey.currentContext?.findRenderObject();
+    if (boundary is! RenderRepaintBoundary) return;
+    final image = await boundary.toImage(pixelRatio: shotPixelRatio);
+    final png = await image.toByteData(format: ImageByteFormat.png);
+    image.dispose();
+    File(path).writeAsBytesSync(png!.buffer.asUint8List());
+  }
+
+  /// Draws frame 0 until the stage has found its parts and read their
+  /// grounds, then twice more so their copies are laid out.
+  static Future<void> _ready(
+    FrameClock clock, [
+    ShotStageHandle? handle,
+  ]) async {
+    final watch = Stopwatch()..start();
+    bool ready() => handle?.ready ?? true;
+    while (!ready() && watch.elapsed < const Duration(seconds: 20)) {
+      await FrameClock.realPause(const Duration(milliseconds: 4));
+      await clock.redraw();
+      await clock.settle();
+    }
+    for (var k = 0; k < 2; k++) {
+      await clock.redraw();
+      await clock.settle();
+    }
+  }
+
+  void _play(bool play) {
+    if (play == ctrl.playing) return;
+    if (play) {
+      if (ctrl.t >= ctrl.scene.duration - 1e-6) ctrl.scrub(0);
+      ctrl.playing = true;
+      _frozen = false;
+      _playFrom = ctrl.t;
+      _ticker ??= createTicker((elapsed) {
+        final t = _playFrom + elapsed.inMicroseconds / 1e6;
+        if (t >= ctrl.scene.duration) {
+          ctrl.time.value = ctrl.scene.duration.s;
+          _play(false);
+          unawaited(_settle(ctrl.scene.duration));
+          return;
+        }
+        ctrl.time.value = t.s;
+      });
+      _ticker!.start();
+      setState(() {});
+      ctrl.refresh();
+    } else {
+      _ticker?.stop();
+      if (!ctrl.playing) return;
+      ctrl.playing = false;
+      ctrl.scrub(ctrl.t);
+      setState(() {});
+      unawaited(_settle(ctrl.t));
+    }
+  }
+
+  void _reloaded() {
+    setState(() => _generation++);
+    unawaited(_settle(ctrl.t));
+  }
+
+  /// Saves the scene, then renders it in a launch of its own: this same
+  /// app, started with `BLAQ_REEL_RENDER`, renders on the frame clock and
+  /// quits.
+  Future<void> render() async {
+    if (_render != null) return;
+    if (ctrl.dirty) ctrl.save();
+    final root = Directory.current.path;
+    final out = '$root/app_reels/out/render/${ctrl.scene.name}';
+    await FrameClock.offClock(() async {
+      try {
+        final p = await Process.start(
+          Platform.resolvedExecutable,
+          const [],
+          environment: {
+            for (final k in const [
+              'BLAQ_REEL_FRAMES',
+              'BLAQ_REEL_FFMPEG',
+              'BLAQ_REEL_PRESET',
+            ])
+              if (Platform.environment[k] != null) k: Platform.environment[k]!,
+            'BLAQ_REEL_ROOT': root,
+            'BLAQ_REEL_RENDER': out,
+            'BLAQ_REEL_SHOT': File(ctrl.path).absolute.path,
+          },
+        );
+        _render = p;
+        _say('Rendering ${ctrl.scene.name} in its own launch …');
+        p.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(
+          (line) {
+            final i = line.indexOf('blaq_reel shot: ');
+            if (i >= 0) _say(line.substring(i + 16));
+          },
+        );
+        p.stderr.drain<void>().ignore();
+        final code = await p.exitCode;
+        _render = null;
+        _say(
+          code == 0
+              ? 'Rendered: $out/${ctrl.scene.name}.mp4'
+              : 'The render failed (exit $code): see $out/error.txt',
+        );
+      } on Object catch (e) {
+        _render = null;
+        _say('Could not start the render: $e');
+      }
+    });
+  }
+
+  void _say(String s) {
+    FrameClock.instance.inApp(() {
+      ctrl.status = s;
+      ctrl.refresh();
+    });
+  }
+
+  KeyEventResult _key(FocusNode node, KeyEvent e) {
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    // Typing into a field is the field's.
+    if (FocusManager.instance.primaryFocus != _focus) {
+      return KeyEventResult.ignored;
+    }
+    final meta = HardwareKeyboard.instance.isMetaPressed;
+    final frame = 1 / ctrl.scene.fps;
+    switch (e.logicalKey) {
+      case LogicalKeyboardKey.space:
+        ctrl.togglePlay();
+      case LogicalKeyboardKey.keyS when meta:
+        ctrl.save();
+      case LogicalKeyboardKey.keyR when meta:
+        ctrl.reload();
+      case LogicalKeyboardKey.arrowRight:
+        ctrl.settle(ctrl.t + frame);
+      case LogicalKeyboardKey.arrowLeft:
+        ctrl.settle(ctrl.t - frame);
+      case LogicalKeyboardKey.delete || LogicalKeyboardKey.backspace:
+        ctrl.deleteSelectedKey();
+      default:
+        return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// The stage's frame, in its points.
+  Size get frame => Size(
+    ctrl.scene.width / shotPixelRatio,
+    ctrl.scene.height / shotPixelRatio,
+  );
+
+  @override
+  Widget build(BuildContext context) => WidgetsApp(
+    color: St.accent,
+    debugShowCheckedModeBanner: false,
+    title: 'BlaqReel',
+    builder: (context, _) => DefaultTextStyle(
+      style: St.body,
+      child: Focus(
+        focusNode: _focus,
+        autofocus: true,
+        onKeyEvent: _key,
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTapDown: (_) {
+            if (FocusManager.instance.primaryFocus != _focus) {
+              _focus.requestFocus();
+            }
+          },
+          child: RepaintBoundary(
+            key: shotKey,
+            child: ColoredBox(color: St.bg, child: _body()),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _body() {
+    if (_error != null) {
+      return Center(
+        child: Text(_error!, style: const TextStyle(color: St.bad)),
+      );
+    }
+    final stage = _stage;
+    return ListenableBuilder(
+      listenable: ctrl,
+      builder: (context, _) => Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _TopBar(app: this),
+            const SizedBox(height: 10),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(width: 250, child: LayersPanel(ctrl: ctrl)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: stage == null
+                        ? const Panel(
+                            child: Center(
+                              child: Text(
+                                'Loading the stage …',
+                                style: St.body,
+                              ),
+                            ),
+                          )
+                        : StageViewport(
+                            ctrl: ctrl,
+                            handle: _handle,
+                            frame: frame,
+                            busy: _busy,
+                            stage: RepaintBoundary(
+                              key: stageKey,
+                              child: ShotStage(
+                                key: ValueKey(_generation),
+                                host: widget.host,
+                                kit: widget.kit,
+                                scene: ctrl.scene,
+                                stage: stage,
+                                time: _stageTime,
+                                edits: ctrl.edits,
+                                handle: _handle,
+                                frozen: _frozen && !ctrl.playing,
+                                // The render's own raster, so the preview is
+                                // the frame that renders.
+                                pixelRatio: shotPixelRatio,
+                                // Its 3D layer steps on the frame clock too
+                                // (still between replays, as nothing in the
+                                // scene moves on its own).
+                                onClock: true,
+                              ),
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(width: 340, child: Inspector(ctrl: ctrl)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(height: 270, child: Timeline(ctrl: ctrl)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.app});
+  final StudioAppState app;
+
+  @override
+  Widget build(BuildContext context) {
+    final ctrl = app.ctrl;
+    final file = File(ctrl.path).uri.pathSegments.last;
+    return SizedBox(
+      height: 36,
+      child: Row(
+        children: [
+          const SizedBox(width: 4),
+          const Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: 'Blaq',
+                  style: TextStyle(
+                    color: St.fg,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
+                  ),
+                ),
+                TextSpan(
+                  text: 'Reel',
+                  style: TextStyle(
+                    color: St.accent,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: St.panel,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: St.accent),
+            ),
+            child: Text(
+              '${ctrl.scene.name} · ${ctrl.scene.width}×${ctrl.scene.height} · ${ctrl.scene.fps} fps · ${secs(ctrl.scene.duration)}',
+              style: St.num,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            '$file${ctrl.dirty ? ' · edited' : ''}',
+            style: const TextStyle(
+              color: St.fg3,
+              fontSize: 11.5,
+              fontFamily: St.mono,
+            ),
+          ),
+          const Spacer(),
+          Flexible(
+            flex: 3,
+            child: Text(
+              ctrl.status,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: const TextStyle(color: St.fg2, fontSize: 11.5),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Btn('Read again', key: const ValueKey('reload'), onTap: ctrl.reload),
+          const SizedBox(width: 6),
+          Btn('Save', key: const ValueKey('save'), onTap: ctrl.save),
+          const SizedBox(width: 6),
+          Btn(
+            'Render',
+            key: const ValueKey('render'),
+            icon: '●',
+            primary: true,
+            onTap: app._render == null ? () => unawaited(app.render()) : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A walk through the editor with real pointer events, writing a picture
+/// of the window at each step: what `BLAQ_REEL_TOUR` runs.
+class StudioTour {
+  /// A tour of [app].
+  StudioTour(this.app);
+
+  /// The window.
+  final StudioAppState app;
+
+  /// The editor's state.
+  EditorController get ctrl => app.ctrl;
+
+  /// Where its pictures go.
+  String get dir => app.widget.tourDir!;
+  final _log = <String, Object?>{};
+  var _pointer = 1;
+
+  /// Runs the tour, then quits.
+  Future<void> run() async {
+    try {
+      await _frames(20);
+      final view = WidgetsBinding.instance.platformDispatcher.implicitView!;
+      _log['window'] = {
+        'logical': [
+          view.physicalSize.width / view.devicePixelRatio,
+          view.physicalSize.height / view.devicePixelRatio,
+        ],
+        'pixelRatio': view.devicePixelRatio,
+      };
+      await _shot('01-open');
+
+      // Scrub: drag the ruler from 0.5 s to 2.4 s and let go.
+      final ruler = await _box(const ValueKey('ruler'));
+      final x0 = ruler.left + ruler.width * 0.5 / ctrl.scene.duration;
+      final x1 = ruler.left + ruler.width * 2.4 / ctrl.scene.duration;
+      await _drag(Offset(x0, ruler.center.dy), Offset(x1, ruler.center.dy));
+      await _idle();
+      _log['scrubbedTo'] = ctrl.t;
+      _log['replay'] = {'frames': app.lastReplayFrames, 'ms': app.lastReplayMs};
+      await _shot('02-scrubbed');
+
+      // Select the transcript from the Layers panel.
+      final part = ctrl.scene.parts.first;
+      await _click((await _box(ValueKey('layer-${part.id}'))).center);
+      await _idle();
+      _log['selected'] = ctrl.selected;
+      await _shot('03-selected');
+
+      // Move its middle path key in time: 2.8 s to 3.2 s, on its row.
+      final times = EditorController.keyTimes(part);
+      final i = times.indexWhere((t) => (t - 2.8).abs() < 1e-6);
+      final key = await _box(ValueKey('key-${part.id}-all-$i'));
+      final lane = ruler.width / ctrl.scene.duration;
+      await _drag(key.center, key.center + Offset(0.4 * lane, 0));
+      await _idle();
+      _log['keyMovedTo'] = part.path[1].t;
+      await _shot('04-key-moved');
+
+      // Change its value at the playhead (now on the key): drag X right.
+      final xField = await _box(ValueKey('v-${part.id}-x'));
+      final before = part.path[1].at.x;
+      await _drag(xField.center, xField.center + const Offset(70, 0));
+      await _idle();
+      _log['keyX'] = [before, part.path[1].at.x];
+      await _shot('05-value');
+
+      // Its ease: Spring.
+      await _click((await _box(const ValueKey('ease-spring'))).center);
+      await _idle();
+      _log['keyEase'] = part.path[1].ease?.key;
+      await _shot('06-ease');
+
+      // A preset: Lift off at 4.4 s, seen at 4.9 s.
+      ctrl.settle(4.4);
+      await _idle();
+      await _click((await _box(const ValueKey('preset-Lift off'))).center);
+      await _idle();
+      ctrl.settle(4.9);
+      await _idle();
+      _log['presets'] = [
+        for (final p in part.presets) '${p.name} at ${p.at} for ${p.length}',
+      ];
+      await _shot('07-preset');
+
+      // Save, read back, and compare.
+      final stageBefore = await _stagePixels();
+      await _click((await _box(const ValueKey('save'))).center);
+      await _idle();
+      final saved = File(ctrl.path).readAsStringSync();
+      await _click((await _box(const ValueKey('reload'))).center);
+      await _idle();
+      await _frames(4);
+      final stageAfter = await _stagePixels();
+      _log['savedEqualsReloaded'] = ctrl.scene.encode() == saved;
+      _log['stageSameAfterReload'] = _same(stageBefore, stageAfter);
+      _log['reloadedKey'] = {
+        't': ctrl.scene.parts.first.path[1].t,
+        'x': ctrl.scene.parts.first.path[1].at.x,
+        'ease': ctrl.scene.parts.first.path[1].ease?.key,
+        'presets': ctrl.scene.parts.first.presets.length,
+      };
+      await _shot('08-reloaded');
+
+      // What it leaves, and the rest of the screen.
+      await _click((await _box(const ValueKey('leave-softWell'))).center);
+      await _idle();
+      ctrl.select(ctrl.scene.phone.id);
+      await _idle();
+      await _click((await _box(const ValueKey('focus-blur'))).center);
+      ctrl.settle(2.4);
+      await _idle();
+      await _shot('09-leave-and-focus');
+
+      // Words over the frame, with Rise in.
+      ctrl.settle(1.0);
+      await _idle();
+      await _click((await _box(const ValueKey('add-text'))).center);
+      ctrl.settle(1.3);
+      await _idle();
+      await _shot('10-words');
+      ctrl.save();
+
+      // Render the saved scene in its own launch, if asked.
+      final renderToo =
+          const String.fromEnvironment('BLAQ_REEL_TOUR_RENDER') == '1' ||
+          Platform.environment['BLAQ_REEL_TOUR_RENDER'] == '1';
+      if (renderToo) {
+        // The stage at a few exact frames, to set beside the render's.
+        for (final n in const [36, 72, 96, 132]) {
+          app.captureOnReplay = '$dir/held-f${'$n'.padLeft(3, '0')}.png';
+          ctrl.settle(n / ctrl.scene.fps);
+          await _idle();
+          await _frames(3);
+          final boundary =
+              app.stageKey.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+          final image = await boundary.toImage(pixelRatio: shotPixelRatio);
+          final png = await image.toByteData(format: ImageByteFormat.png);
+          image.dispose();
+          File(
+            '$dir/stage-f${'$n'.padLeft(3, '0')}.png',
+          ).writeAsBytesSync(png!.buffer.asUint8List());
+        }
+        final watch = Stopwatch()..start();
+        await _click((await _box(const ValueKey('render'))).center);
+        await _frames(3);
+        await _shot('11-rendering');
+        while (app._render != null &&
+            watch.elapsed < const Duration(minutes: 8)) {
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        }
+        await _frames(3);
+        _log['render'] = {
+          'status': ctrl.status,
+          'seconds': watch.elapsedMilliseconds / 1000,
+        };
+        await _shot('12-rendered');
+      }
+      _log['ok'] = true;
+    } on Object catch (e, st) {
+      _log['error'] = '$e\n$st';
+    }
+    File(
+      '$dir/tour.json',
+    ).writeAsStringSync(const JsonEncoder.withIndent('  ').convert(_log));
+    debugPrint('blaq_reel editor: tour done: ${jsonEncode(_log)}');
+    exit(_log['ok'] == true ? 0 : 1);
+  }
+
+  /// Where the widget keyed [key] is on screen, scrolled into view first.
+  Future<Rect> _box(Key key) async {
+    final e = _find(key);
+    if (e == null) throw StateError('nothing on screen has the key $key');
+    if (Scrollable.maybeOf(e) != null) {
+      FrameClock.instance.inApp(
+        () => unawaited(Scrollable.ensureVisible(e, alignment: 0.5)),
+      );
+      await _frames(3);
+    }
+    final ro = _find(key)?.findRenderObject();
+    if (ro is! RenderBox) {
+      throw StateError('nothing on screen has the key $key');
+    }
+    return ro.localToGlobal(Offset.zero) & ro.size;
+  }
+
+  Element? _find(Key key) {
+    Element? found;
+    void visit(Element e) {
+      if (found != null) return;
+      if (e.widget.key == key) {
+        found = e;
+        return;
+      }
+      e.visitChildElements(visit);
+    }
+
+    WidgetsBinding.instance.rootElement!.visitChildElements(visit);
+    return found;
+  }
+
+  Future<void> _frames(int n) async {
+    for (var i = 0; i < n; i++) {
+      await _frame();
+    }
+  }
+
+  /// The next frame; drawn without a vsync if one does not come (a covered
+  /// window gets none).
+  Future<void> _frame() async {
+    final b = SchedulerBinding.instance;
+    FrameClock.instance.inApp(b.scheduleFrame);
+    final drawn = await Future.any([
+      b.endOfFrame.then((_) => true),
+      Future<bool>.delayed(const Duration(milliseconds: 120), () => false),
+    ]);
+    if (!drawn && b.schedulerPhase == SchedulerPhase.idle) {
+      FrameClock.instance.inApp(b.scheduleWarmUpFrame);
+      await b.endOfFrame;
+    }
+  }
+
+  /// Until any replay has finished, and a few frames after.
+  Future<void> _idle() async {
+    await _frames(3);
+    while (app._replaying || app._pending != null) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    await _frames(6);
+  }
+
+  void _send(PointerEvent e) => FrameClock.instance.inApp(
+    () => GestureBinding.instance.handlePointerEvent(e),
+  );
+
+  Future<void> _click(Offset at) async {
+    final id = _pointer++;
+    _send(PointerDownEvent(pointer: id, position: at));
+    await _frame();
+    _send(PointerUpEvent(pointer: id, position: at));
+    await _frames(2);
+  }
+
+  Future<void> _drag(Offset from, Offset to, {int steps = 14}) async {
+    final id = _pointer++;
+    _send(PointerDownEvent(pointer: id, position: from));
+    await _frame();
+    for (var s = 1; s <= steps; s++) {
+      final p = Offset.lerp(from, to, s / steps)!;
+      _send(
+        PointerMoveEvent(
+          pointer: id,
+          position: p,
+          delta: (to - from) / steps.toDouble(),
+        ),
+      );
+      await _frame();
+    }
+    _send(PointerUpEvent(pointer: id, position: to));
+    await _frames(2);
+  }
+
+  Future<void> _shot(String name) async {
+    await _frames(2);
+    final file = await captureBoundary(
+      app.shotKey,
+      '$dir/$name.png',
+      pixelRatio: 2,
+    );
+    _log['shot:$name'] = {
+      't': ctrl.t,
+      'selected': ctrl.selected,
+      'file': file.path,
+    };
+  }
+
+  Future<List<int>?> _stagePixels() async {
+    final r = app.stageKey.currentContext?.findRenderObject();
+    if (r is! RenderRepaintBoundary) return null;
+    final image = await r.toImage();
+    try {
+      final b = await image.toByteData();
+      return b?.buffer.asUint8List();
+    } finally {
+      image.dispose();
+    }
+  }
+
+  static Map<String, Object?> _same(List<int>? a, List<int>? b) {
+    if (a == null || b == null || a.length != b.length) {
+      return {'comparable': false};
+    }
+    var differ = 0, most = 0;
+    for (var i = 0; i < a.length; i++) {
+      final d = (a[i] - b[i]).abs();
+      if (d > 16) differ++;
+      if (d > most) most = d;
+    }
+    return {'bytes': a.length, 'differBy16': differ, 'mostDiff': most};
+  }
+}
