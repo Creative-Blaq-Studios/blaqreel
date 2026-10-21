@@ -1,4 +1,4 @@
-/// A shot: one of the app's screens live on the real 3D phone, parts of it
+/// A shot (or a film of them: [FilmStage] draws a [FilmDoc]): one of the app's screens live on the real 3D phone, parts of it
 /// lifted along curved paths (a [SceneDoc], drawn from [evaluate]), rendered on BlaqReel's own frame clock in a
 /// running app (the macOS editor build), not `flutter test`.
 ///
@@ -19,5 +19,6 @@
 library;
 
 export 'doc.dart';
+export 'src/shot/film_stage.dart';
 export 'src/shot/shot_app.dart' show ShotApp, ShotConfig, blaqReelShot;
 export 'src/shot/shot_stage.dart';

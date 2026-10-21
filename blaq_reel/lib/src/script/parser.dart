@@ -851,14 +851,171 @@ class _Parser {
         Diagnostic(extra.span, 'A file holds one scene; this is a second.'),
       );
     }
-    final scene = roots.first;
+    final root = roots.first;
+    _onceAndOrder(root);
+    if (root.form.id == 'film') {
+      _film(root);
+    } else {
+      _scene(root);
+    }
+  }
+
+  /// A film: its scenes (named once each, each checked as a scene), the
+  /// joins between them, its titles, and its morphs' partners.
+  void _film(ScriptLine film) {
+    final scenes = film.childrenOf('scene').toList();
+    if (scenes.isEmpty) {
+      diagnostics.add(
+        Diagnostic(
+          film.span,
+          'A film needs a scene: add a line “scene "name" 5s” under it.',
+        ),
+      );
+    }
+    final names = <String, ScriptLine>{};
+    for (final sc in scenes) {
+      final name = sc.values['name'] as String?;
+      if (name == null) continue;
+      final had = names[name];
+      if (had != null) {
+        diagnostics.add(
+          Diagnostic(
+            sc.spans['name'] ?? sc.span,
+            'Two scenes are called “$name” (the other is on line '
+            '${had.line + 1}): give each its own name.',
+          ),
+        );
+      } else {
+        names[name] = sc;
+      }
+      for (final id in const ['size', 'fps']) {
+        final l = sc.child(id);
+        if (l != null) {
+          diagnostics.add(
+            Diagnostic(
+              l.span,
+              'In a film every scene has the film\'s $id: write it under '
+              'film, not here.',
+            ),
+          );
+        }
+      }
+      _scene(sc);
+    }
+    // Joins sit between two scenes, one at a time.
+    var seenScene = false;
+    ScriptLine? pending;
+    for (final l in film.children) {
+      if (l.form.id == 'scene') {
+        seenScene = true;
+        pending = null;
+      } else if (l.form.id.startsWith('join:')) {
+        if (!seenScene) {
+          diagnostics.add(
+            Diagnostic(
+              l.span,
+              'A join goes between two scenes: there is no scene before '
+              'this one.',
+            ),
+          );
+        } else if (pending != null) {
+          diagnostics.add(
+            Diagnostic(
+              l.span,
+              'Two joins in a row (the other is on line ${pending.line + 1}): '
+              'a join goes between two scenes.',
+            ),
+          );
+        }
+        pending = l;
+        final f = l.values['for'];
+        if (f is double && f <= 0 && l.form.id != 'join:cut') {
+          diagnostics.add(
+            Diagnostic(
+              l.spans['for']!,
+              'A join this short is a cut: give it a length, or write cut.',
+              severity: Severity.warning,
+            ),
+          );
+        }
+      }
+    }
+    if (pending != null) {
+      diagnostics.add(
+        Diagnostic(
+          pending.span,
+          'A join goes between two scenes: there is no scene after this one.',
+        ),
+      );
+    }
+    final titles = <String, ScriptLine>{};
+    var n = 0;
+    for (final t in film.childrenOf('title')) {
+      final id = t.child('id')?.str('id') ?? 'title-$n';
+      n++;
+      final had = titles[id];
+      if (had != null) {
+        diagnostics.add(
+          Diagnostic(
+            t.child('id')?.span ?? t.span,
+            'Two titles have the id “$id” (the other is on line '
+            '${had.line + 1}).',
+          ),
+        );
+      } else {
+        titles[id] = t;
+      }
+      _layer(t, null, keysWithCorners: false);
+    }
+    // A morph name wants a partner in a scene next to it.
+    for (var i = 0; i < scenes.length; i++) {
+      for (final ph in scenes[i].childrenOf('phone')) {
+        for (final part in ph.childrenOf('part')) {
+          final m = part.child('morph');
+          final name = m?.values['morph'] as String?;
+          if (m == null || name == null) continue;
+          bool has(int k) =>
+              k >= 0 &&
+              k < scenes.length &&
+              scenes[k]
+                  .childrenOf('phone')
+                  .expand((p) => p.childrenOf('part'))
+                  .any((q) => q.child('morph')?.values['morph'] == name);
+          if (!has(i - 1) && !has(i + 1)) {
+            diagnostics.add(
+              Diagnostic(
+                m.spans['morph'] ?? m.span,
+                'No part in the scene before or after morphs as “$name”: '
+                'give its partner the same morph name.',
+                severity: Severity.warning,
+              ),
+            );
+          }
+        }
+      }
+    }
+  }
+
+  /// A scene: its phones, its layers' ids (once each in the scene), each
+  /// layer's keys, a part's path.
+  void _scene(ScriptLine scene) {
     final length = scene.values['length'] as double?;
-    _onceAndOrder(scene);
-    if (scene.child('phone') == null) {
+    final phones = scene.childrenOf('phone').toList();
+    if (phones.isEmpty) {
       diagnostics.add(
         Diagnostic(
           scene.span,
           'A scene needs its phone: add a line “phone <screen>” under it.',
+        ),
+      );
+    }
+    final ground = scene.child('ground'), image = scene.child('ground-image');
+    if (ground != null && image != null) {
+      diagnostics.add(
+        Diagnostic(
+          image.span,
+          'There is a “ground” line here already (line ${ground.line + 1}): '
+          'a scene stands on one ground.',
         ),
       );
     }
@@ -884,10 +1041,14 @@ class _Parser {
       texts++;
       _layer(t, length, keysWithCorners: false);
     }
-    final phone = scene.child('phone');
-    if (phone != null) {
+    var parts = 0;
+    for (var k = 0; k < phones.length; k++) {
+      final phone = phones[k];
+      id(
+        phone,
+        phone.child('id')?.str('id') ?? (k == 0 ? 'phone' : 'phone-$k'),
+      );
       _layer(phone, length, keysWithCorners: false);
-      var parts = 0;
       for (final p in phone.childrenOf('part')) {
         id(p, p.child('id')?.str('id') ?? 'part-$parts');
         parts++;
@@ -1057,50 +1218,94 @@ class _Parser {
   }
 
   /// What each line points at.
-  void _targets(ScriptLine scene) {
-    scene.target = const ScriptTarget(TargetKind.scene, '');
-    for (final c in scene.children) {
-      c.target = const ScriptTarget(TargetKind.scene, '');
+  void _targets(ScriptLine root) {
+    if (root.form.id != 'film') {
+      _sceneTargets(root, 0);
+      return;
     }
-    void layer(ScriptLine l, String id) {
-      l.target = ScriptTarget(TargetKind.layer, id);
-      var presets = 0, actions = 0;
-      for (final c in l.children) {
-        final f = c.form;
-        if (f.id == 'at') {
-          final t = c.values['t'] as double?;
+    root.target = const ScriptTarget(TargetKind.film, '', scene: -1);
+    var scene = 0, join = 0, titles = 0;
+    for (final c in root.children) {
+      switch (c.form.id) {
+        case 'scene':
+          _sceneTargets(c, scene++);
+        case 'title':
+          _layerTargets(c, c.child('id')?.str('id') ?? 'title-$titles', -1);
+          titles++;
+        case final f when f.startsWith('join:'):
+          // A join before the first scene belongs to none; else it hands
+          // the scene before it over to the next.
           c.target = ScriptTarget(
-            c.has('move') ? TargetKind.path : TargetKind.key,
-            id,
-            t: t,
+            TargetKind.join,
+            '',
+            index: scene == 0 ? null : join++,
+            scene: -1,
           );
-        } else if (f.opens == 'preset') {
-          c.target = ScriptTarget(TargetKind.preset, id, index: presets++);
-          for (final k in c.children) {
-            k.target = c.target;
-          }
-        } else if (f.id == 'type' || f.id == 'tap' || f.id == 'scroll') {
-          c.target = ScriptTarget(TargetKind.action, id, index: actions++);
-        } else if (f.opens == null) {
-          c.target = ScriptTarget(TargetKind.layer, id);
-        }
+        default:
+          c.target = const ScriptTarget(TargetKind.film, '', scene: -1);
       }
     }
+  }
 
+  void _sceneTargets(ScriptLine scene, int index) {
+    scene.target = ScriptTarget(TargetKind.scene, '', scene: index);
+    for (final c in scene.children) {
+      c.target = ScriptTarget(TargetKind.scene, '', scene: index);
+    }
     final camera = scene.child('camera');
-    if (camera != null) layer(camera, 'camera');
+    if (camera != null) _layerTargets(camera, 'camera', index);
     var texts = 0;
     for (final t in scene.childrenOf('text')) {
-      layer(t, t.child('id')?.str('id') ?? 'text-$texts');
+      _layerTargets(t, t.child('id')?.str('id') ?? 'text-$texts', index);
       texts++;
     }
-    final phone = scene.child('phone');
-    if (phone != null) {
-      layer(phone, 'phone');
-      var parts = 0;
+    var parts = 0, k = 0;
+    for (final phone in scene.childrenOf('phone')) {
+      _layerTargets(
+        phone,
+        phone.child('id')?.str('id') ?? (k == 0 ? 'phone' : 'phone-$k'),
+        index,
+      );
+      k++;
       for (final p in phone.childrenOf('part')) {
-        layer(p, p.child('id')?.str('id') ?? 'part-$parts');
+        _layerTargets(p, p.child('id')?.str('id') ?? 'part-$parts', index);
         parts++;
+      }
+    }
+  }
+
+  void _layerTargets(ScriptLine l, String id, int scene) {
+    l.target = ScriptTarget(TargetKind.layer, id, scene: scene);
+    var presets = 0, actions = 0;
+    for (final c in l.children) {
+      final f = c.form;
+      if (f.id == 'at') {
+        final t = c.values['t'] as double?;
+        c.target = ScriptTarget(
+          c.has('move') ? TargetKind.path : TargetKind.key,
+          id,
+          t: t,
+          scene: scene,
+        );
+      } else if (f.opens == 'preset') {
+        c.target = ScriptTarget(
+          TargetKind.preset,
+          id,
+          index: presets++,
+          scene: scene,
+        );
+        for (final k in c.children) {
+          k.target = c.target;
+        }
+      } else if (f.id == 'type' || f.id == 'tap' || f.id == 'scroll') {
+        c.target = ScriptTarget(
+          TargetKind.action,
+          id,
+          index: actions++,
+          scene: scene,
+        );
+      } else if (f.opens == null) {
+        c.target = ScriptTarget(TargetKind.layer, id, scene: scene);
       }
     }
   }

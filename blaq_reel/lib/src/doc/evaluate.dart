@@ -120,6 +120,14 @@ class PartState {
   /// How dark its shadow on the screen gets.
   final double shadow;
 
+  /// The phone it belongs to.
+  final String phone;
+
+  /// Whether a morph has it now: it is carried across a join by a copy the
+  /// film draws (from its spot here to its partner's in the next scene),
+  /// so the scene draws only what it leaves in its slot.
+  final bool carried;
+
   /// A part's state.
   const PartState({
     required this.id,
@@ -130,7 +138,30 @@ class PartState {
     required this.leave,
     required this.ghost,
     required this.shadow,
+    this.phone = 'phone',
+    this.carried = false,
   });
+
+  /// Whether its own copy is drawn off the glass now.
+  bool get up => visible && lifted && !carried;
+
+  /// Whether its slot shows what it leaves.
+  bool get leaving => visible && (lifted || carried);
+}
+
+/// A phone at a moment.
+class PhoneState {
+  /// Its layer's id.
+  final String id;
+
+  /// Its look.
+  final Pose pose;
+
+  /// Whether it is shown.
+  final bool visible;
+
+  /// A phone's state.
+  const PhoneState(this.id, this.pose, this.visible);
 }
 
 /// Words over the frame at a moment.
@@ -199,11 +230,15 @@ class StageState {
   /// The camera.
   final CameraPose camera;
 
-  /// The phone's look (its opacity, colour and blur act on its screen).
+  /// The first phone's look (its opacity, colour and blur act on its
+  /// screen).
   final Pose phone;
 
-  /// Whether the phone is shown.
+  /// Whether the first phone is shown.
   final bool phoneVisible;
+
+  /// Every phone, back to front (the first is [phone]).
+  final List<PhoneState> phones;
 
   /// What the rest of the screen does while parts are lifted, and how far
   /// it has gone, 0 to 1.
@@ -232,6 +267,7 @@ class StageState {
     required this.camera,
     required this.phone,
     required this.phoneVisible,
+    this.phones = const [],
     required this.focus,
     required this.focusAmount,
     required this.parts,
@@ -306,8 +342,15 @@ CameraPose cameraAt(SceneDoc scene, double t) {
 
 /// [scene] at [t] seconds: the camera's pose, every layer's look, what each
 /// part leaves, how far the screen's focus has gone, where every action
-/// clip is, and what each of the host's seams has been told.
-StageState evaluate(SceneDoc scene, double t) {
+/// clip is, and what each of the host's seams has been told. The parts
+/// named in [carried] are being carried across a join by a morph (see
+/// evaluateFilm): their slots show what they leave, and their own copies
+/// are not drawn.
+StageState evaluate(
+  SceneDoc scene,
+  double t, {
+  Set<String> carried = const {},
+}) {
   final parts = <PartState>[];
   for (var i = 0; i < scene.parts.length; i++) {
     final p = scene.parts[i];
@@ -321,13 +364,18 @@ StageState evaluate(SceneDoc scene, double t) {
         leave: p.leaves,
         ghost: p.ghost,
         shadow: p.shadow,
+        phone: p.phone,
+        carried: carried.contains(p.id),
       ),
     );
   }
 
+  // The rest of the first phone's screen dims or blurs as its own parts
+  // lift.
   var focus = 0.0;
   if (scene.phone.focus != ScreenFocus.unchanged) {
     for (final p in scene.parts) {
+      if (p.phone != scene.phone.id) continue;
       if (!p.visible || t < p.lift) continue;
       final f = DocEase.smooth.curve.transform(
         ((t - p.lift) / focusIn).clamp(0.0, 1.0),
@@ -352,6 +400,9 @@ StageState evaluate(SceneDoc scene, double t) {
     camera: cameraAt(scene, t),
     phone: poseAt(scene.phone, t),
     phoneVisible: scene.phone.visible,
+    phones: [
+      for (final p in scene.phones) PhoneState(p.id, poseAt(p, t), p.visible),
+    ],
     focus: scene.phone.focus,
     focusAmount: focus,
     parts: parts,

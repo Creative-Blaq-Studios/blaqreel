@@ -14,6 +14,7 @@ import '../../doc/preset.dart';
 import '../../doc/prop.dart';
 import '../../doc/track.dart';
 import 'controller.dart';
+import 'film_panels.dart';
 import 'ui.dart';
 
 /// The Inspector.
@@ -26,8 +27,12 @@ class Inspector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (EditorController.isSetting(ctrl.selected)) {
+      return SettingsInspector(ctrl: ctrl);
+    }
     final l = ctrl.layer;
     final live = l is PartLayer || l is PhoneLayer;
+    final title = ctrl.filmSelected;
     return Panel(
       padding: 12,
       child: SingleChildScrollView(
@@ -70,7 +75,10 @@ class Inspector extends StatelessWidget {
                 value: l.text,
                 onDone: ctrl.setText,
               ),
+              if (title) TitleSpan(ctrl: ctrl, title: l),
             ],
+            if (l is PartLayer && ctrl.film.scenes.length > 1)
+              MorphSection(ctrl: ctrl, part: l),
             Head('Values at ${secs(ctrl.t)}'),
             for (final g in ctrl.groups) _GroupRow(ctrl: ctrl, group: g),
             const Head('Ease into this key'),
@@ -85,9 +93,13 @@ class Inspector extends StatelessWidget {
     );
   }
 
-  static String _about(DocLayer l) => switch (l) {
-    final PartLayer p => 'part · ${p.type}${p.index > 0 ? ' #${p.index}' : ''}',
+  String _about(DocLayer l) => switch (l) {
+    final PartLayer p =>
+      'part · ${p.type}${p.index > 0 ? ' #${p.index}' : ''}'
+          '${ctrl.scene.phones.length > 1 ? ' · on ${p.phone}' : ''}',
     final PhoneLayer p => 'phone · ${p.screen}',
+    TextLayer() when ctrl.filmSelected =>
+      'a title on the film level, on the film\'s clock',
     TextLayer() => 'words over the frame',
     CameraLayer() => 'the one camera',
     _ => '',
@@ -621,7 +633,12 @@ class _FocusSection extends StatelessWidget {
             Chip(
               f.label,
               key: ValueKey('focus-${f.key}'),
-              on: ctrl.scene.phone.focus == f,
+              on:
+                  (ctrl.layer is PhoneLayer
+                          ? ctrl.layer as PhoneLayer
+                          : ctrl.scene.phone)
+                      .focus ==
+                  f,
               onTap: () => ctrl.setFocus(f),
             ),
         ],

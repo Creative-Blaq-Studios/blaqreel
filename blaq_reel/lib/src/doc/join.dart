@@ -1,0 +1,135 @@
+// How one scene of a film hands over to the next: a cut, a crossfade, a
+// push or a zoom-through, how long the two overlap, and how it eases.
+//
+// Pure Dart: the scene script's words for joins come from here too.
+import 'ease.dart';
+
+/// How one scene hands over to the next.
+enum JoinKind {
+  /// The next scene starts at once.
+  cut('cut', 'Cut', 'the next scene starts at once'),
+
+  /// This scene fades out over the next.
+  crossfade('crossfade', 'Crossfade', 'this scene fades out over the next'),
+
+  /// The next scene pushes this one off the frame.
+  push('push', 'Push', 'the next scene pushes this one off the frame'),
+
+  /// The frame flies forward through this scene into the next.
+  zoomThrough(
+    'zoom-through',
+    'Zoom through',
+    'the frame flies forward through this scene into the next',
+  );
+
+  const JoinKind(this.word, this.label, this.about);
+
+  /// How the script and the scene file write it.
+  final String word;
+
+  /// How the editor shows it.
+  final String label;
+
+  /// What it does.
+  final String about;
+
+  /// The join written [w], or null.
+  static JoinKind? tryParse(String? w) {
+    for (final k in values) {
+      if (k.word == w) return k;
+    }
+    return null;
+  }
+}
+
+/// Which way a push moves the two scenes.
+enum PushWay {
+  /// Both move left: the next comes in from the right.
+  left(
+    'left',
+    'both scenes move left: the next comes in from the right',
+    -1,
+    0,
+  ),
+
+  /// Both move right: the next comes in from the left.
+  right(
+    'right',
+    'both scenes move right: the next comes in from the left',
+    1,
+    0,
+  ),
+
+  /// Both move up: the next comes in from below.
+  up('up', 'both scenes move up: the next comes in from below', 0, -1),
+
+  /// Both move down: the next comes in from above.
+  down('down', 'both scenes move down: the next comes in from above', 0, 1);
+
+  const PushWay(this.word, this.about, this.dx, this.dy);
+
+  /// How it is written.
+  final String word;
+
+  /// What it does.
+  final String about;
+
+  /// The way they travel, in frames (x right, y down).
+  final double dx, dy;
+
+  /// The way written [w], or left.
+  static PushWay parse(String? w) =>
+      values.firstWhere((v) => v.word == w, orElse: () => left);
+}
+
+/// The join between a scene and the next: what kind, how long the two
+/// overlap, which way a push goes, and how the hand-over eases.
+class SceneJoin {
+  /// A join; a cut by default.
+  SceneJoin({
+    this.kind = JoinKind.cut,
+    this.length = 0,
+    this.way = PushWay.left,
+    this.ease = DocEase.smooth,
+  });
+
+  /// What kind of join.
+  JoinKind kind;
+
+  /// How long the two scenes overlap, in seconds (none for a cut).
+  double length;
+
+  /// For a push, which way.
+  PushWay way;
+
+  /// How the hand-over moves.
+  DocEase ease;
+
+  /// Whether the next scene simply starts.
+  bool get isCut => kind == JoinKind.cut || length <= 0;
+
+  /// The join as a film file holds it.
+  Map<String, Object?> toJson() => {
+    'kind': kind.word,
+    if (kind != JoinKind.cut) 'length': _num(length),
+    if (kind == JoinKind.push) 'way': way.word,
+    if (ease != DocEase.smooth) 'ease': ease.key,
+  };
+
+  /// Reads [toJson]'s form.
+  factory SceneJoin.fromJson(Map<String, Object?> j) => SceneJoin(
+    kind: JoinKind.tryParse(j['kind'] as String?) ?? JoinKind.cut,
+    length: (j['length'] as num? ?? 0).toDouble(),
+    way: PushWay.parse(j['way'] as String?),
+    ease: DocEase.parse(j['ease'] as String?),
+  );
+
+  /// A copy.
+  SceneJoin copy() =>
+      SceneJoin(kind: kind, length: length, way: way, ease: ease);
+}
+
+num _num(double v) {
+  final r = (v * 1e6).round() / 1e6;
+  return r == r.roundToDouble() ? r.round() : r;
+}

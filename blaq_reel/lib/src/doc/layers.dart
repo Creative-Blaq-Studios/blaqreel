@@ -118,16 +118,18 @@ class PhoneLayer extends DocLayer {
   /// What the rest of the screen does while parts are lifted.
   ScreenFocus focus;
 
-  /// The phone.
+  /// A phone, called [id]: a scene's first phone is `phone`, the ones after
+  /// it `phone-1`, `phone-2` and so on, unless named otherwise.
   PhoneLayer({
     required this.screen,
+    super.id = 'phone',
     String? name,
     this.focus = ScreenFocus.unchanged,
     super.visible,
     super.tracks,
     super.presets,
     super.actions,
-  }) : super(id: 'phone', name: name ?? screen);
+  }) : super(name: name ?? screen);
 
   @override
   LayerKind get kind => LayerKind.phone;
@@ -177,11 +179,22 @@ class PartLayer extends DocLayer {
   /// Its course: x, y from its slot and z above the glass, in points.
   final List<PathKey> path;
 
+  /// The phone whose screen it is detached from (its layer's id).
+  String phone;
+
+  /// The name it morphs by: across a join, a part in the next scene with
+  /// the same name is this part's partner, and the part flies and resizes
+  /// from its spot here to the partner's spot there (decision Q8). Null for
+  /// none.
+  String? morph;
+
   /// A part.
   PartLayer({
     required super.id,
     required this.type,
     String? name,
+    this.phone = 'phone',
+    this.morph,
     this.index = 0,
     this.partKind,
     this.lift = 0,

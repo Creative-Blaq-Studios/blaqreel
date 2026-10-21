@@ -8,6 +8,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' show ImageByteFormat;
 
 import 'package:flutter/rendering.dart';
@@ -16,11 +17,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../clock/frame_clock.dart';
-import '../../doc/evaluate.dart';
+import '../../doc/film.dart';
+import '../../doc/film_evaluate.dart';
 import '../../doc/scene.dart';
 import '../../doc/scene_script.dart';
 import '../../fonts.dart';
 import '../../reel.dart';
+import '../../shot/film_stage.dart';
 import '../../shot/shot_app.dart';
 import '../../shot/shot_stage.dart';
 import '../../spec.dart';
@@ -29,6 +32,8 @@ import '../../stage3d/stage.dart';
 import '../../time.dart';
 import '../editor_app.dart' show reelAppFolder;
 import 'controller.dart';
+import 'film_panels.dart';
+import 'film_tour.dart';
 import 'inspector.dart';
 import 'layers_panel.dart';
 import 'rebuild_tour.dart';
@@ -100,12 +105,26 @@ void blaqReelStudio({
       return '$dir/${name.substring(0, dot)}-$tag${name.substring(dot)}';
     }
 
+    const filmDefined = String.fromEnvironment('BLAQ_REEL_FILM_TOUR');
+    final filmEnv = Platform.environment['BLAQ_REEL_FILM_TOUR'] ?? '';
+    final filmTour = filmDefined.isNotEmpty
+        ? filmDefined
+        : (filmEnv.isNotEmpty ? filmEnv : null);
     const rebuildDefined = String.fromEnvironment('BLAQ_REEL_REBUILD');
     final rebuildEnv = Platform.environment['BLAQ_REEL_REBUILD'] ?? '';
     final rebuild = rebuildDefined.isNotEmpty
         ? rebuildDefined
         : (rebuildEnv.isNotEmpty ? rebuildEnv : null);
-    if (rebuild != null) {
+    if (filmTour != null) {
+      // The film tour builds a film from a seed of one scene, beside its
+      // pictures; the shot named is only read, to compare with.
+      Directory(filmTour).createSync(recursive: true);
+      path = FilmTour.file;
+      File(path)
+        ..createSync(recursive: true)
+        ..writeAsStringSync(FilmTour.seed);
+      tour = filmTour;
+    } else if (rebuild != null) {
       // The rebuild starts from an empty scene like the shot, beside its
       // pictures; the shot itself is only read.
       Directory(rebuild).createSync(recursive: true);
@@ -128,11 +147,13 @@ void blaqReelStudio({
       StudioApp(
         host: host,
         kit: kit,
-        ctrl: EditorController(path: path, scene: SceneDoc.load(path))
+        ctrl: EditorController(path: path, film: FilmDoc.load(path))
           ..status = imported ?? '',
         tourDir: tour,
         rebuild: rebuild != null,
         scriptTour: scriptTour != null,
+        filmTour: filmTour != null,
+        target: filmTour != null ? shot : null,
       ),
     );
   });
@@ -149,6 +170,8 @@ class StudioApp extends StatefulWidget {
     this.tourDir,
     this.rebuild = false,
     this.scriptTour = false,
+    this.filmTour = false,
+    this.target,
   });
 
   /// How the app's screens are drawn.
@@ -169,6 +192,12 @@ class StudioApp extends StatefulWidget {
   /// Whether the tour is step 3's walk through the script ([ScriptTour]).
   final bool scriptTour;
 
+  /// Whether the tour is step 4's film built by hand ([FilmTour]).
+  final bool filmTour;
+
+  /// The film the film tour aims to rebuild, to compare with.
+  final String? target;
+
   @override
   State<StudioApp> createState() => StudioAppState();
 }
@@ -186,9 +215,12 @@ class StudioAppState extends State<StudioApp>
   final stageKey = GlobalKey();
   final _focus = FocusNode();
   final _stageTime = ValueNotifier<Duration>(Duration.zero);
-  Stage3DScene? _stage;
-  ShotStageHandle _handle = ShotStageHandle();
-  late ShotActor _actor = ShotActor(widget.host, _handle);
+  Stage3DPool? _pool;
+  FilmStageHandle _film = FilmStageHandle();
+  late final ShotStageHandle _handle = LiveSceneHandle(
+    () => _film.scene(ctrl.sceneIndex),
+  );
+  Set<int>? _only;
   int _generation = 0;
   bool _frozen = true;
   bool _replaying = false;
@@ -205,8 +237,12 @@ class StudioAppState extends State<StudioApp>
   /// Whether a render is running in its own launch.
   bool get rendering => _render != null;
 
-  /// The stage's handle: where its layers are drawn, and its camera.
+  /// The stage's handle for the scene being edited: where its layers are
+  /// drawn, and its camera.
   ShotStageHandle get stageHandle => _handle;
+
+  /// The film stage's handle: every scene showing.
+  FilmStageHandle get filmHandle => _film;
 
   /// How long the last exact replay took, in milliseconds.
   int lastReplayMs = 0;
@@ -231,6 +267,9 @@ class StudioAppState extends State<StudioApp>
   /// The Timeline, for a scripted run.
   final timelineKey = GlobalKey<TimelineState>();
 
+  /// The film's lanes, for a scripted run.
+  final filmTimelineKey = GlobalKey<FilmTimelineState>();
+
   Timer? _watch;
 
   @override
@@ -241,6 +280,7 @@ class StudioAppState extends State<StudioApp>
     ctrl.onReloaded = _reloaded;
     ctrl.time.addListener(_follow);
     ctrl.addListener(_noteKinds);
+    ctrl.addListener(_followFilm);
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => FrameClock.offClock(_start),
     );
@@ -264,17 +304,22 @@ class StudioAppState extends State<StudioApp>
     try {
       await loadBundledFonts();
       await widget.host.prepare?.call();
-      final stage = await Stage3DScene.create(
-        spec: PhoneSpec(
-          screen: widget.kit.device.size,
-          bezel: widget.kit.device.bezel,
-        ),
+      final spec = PhoneSpec(
+        screen: widget.kit.device.size,
+        bezel: widget.kit.device.bezel,
       );
-      FrameClock.instance.inApp(() => setState(() => _stage = stage));
+      // Brings flutter_scene's shaders up; each phone of each scene gets a
+      // stage of its own from the pool.
+      await Stage3DScene.create(spec: spec);
+      FrameClock.instance.inApp(
+        () => setState(() => _pool = Stage3DPool(spec)),
+      );
       await _settle(0);
       if (widget.tourDir != null) {
-        await FrameClock.offClock(
-          () => widget.rebuild
+        await FrameClock.offClock<void>(
+          () => widget.filmTour
+              ? FilmTour(this).run()
+              : widget.rebuild
               ? RebuildTour(this).run()
               : widget.scriptTour
               ? ScriptTour(this).run()
@@ -291,13 +336,16 @@ class StudioAppState extends State<StudioApp>
   /// the app hears what the scene's actions have done by then.
   void _follow() {
     if (_replaying) return;
-    final t = ctrl.t;
-    final going = secondsOf(_stageTime.value);
-    // Going back: the app is told from the start again (the exact frame
-    // follows when the playhead is let go).
-    if (t < going - 1e-9) _actor.reset();
-    _actor.act(evaluate(ctrl.scene, t));
-    _stageTime.value = ctrl.time.value;
+    final ft = ctrl.filmT;
+    _film.act(ft);
+    _stageTime.value = ft.s;
+  }
+
+  /// The scene being edited changed (its playhead may be where it was on
+  /// its own clock, a new place on the film's): the stage follows.
+  void _followFilm() {
+    if (_replaying) return;
+    if ((secondsOf(_stageTime.value) - ctrl.filmT).abs() > 1e-6) _follow();
   }
 
   /// Once a part is found, its kind is noted (it picks the default look a
@@ -311,12 +359,13 @@ class StudioAppState extends State<StudioApp>
     }
   }
 
-  /// Shows [t] exactly: the stage mounted afresh and the app replayed on the
-  /// frame clock from the scene's start to [t], each frame stepped at its
-  /// own time with the scene's actions applied, as a render does. Then the
-  /// app's own animations are held still on that frame.
+  /// Shows the playhead exactly: the stage mounted afresh and the apps
+  /// replayed on the frame clock from the start of the earliest scene
+  /// showing then (through a join, both scenes play), each frame stepped at
+  /// its own time with the scenes' actions applied, as a render does. Then
+  /// the apps' own animations are held still on that frame.
   Future<void> _settle(double t) async {
-    if (_stage == null) return;
+    if (_pool == null) return;
     if (_replaying) {
       _pending = t;
       return;
@@ -328,30 +377,47 @@ class StudioAppState extends State<StudioApp>
     _replaying = true;
     final watch = Stopwatch()..start();
     final clock = FrameClock.instance;
-    final scene = ctrl.scene;
-    final n = (t * scene.fps).round().clamp(0, scene.frames);
+    final film = ctrl.film;
+    final ft = ctrl.filmT;
+    final n = (ft * film.fps)
+        .round()
+        .clamp(0, math.max(0, film.frames - 1))
+        .toInt();
+    final shown = {for (final s in evaluateFilm(film, ft).scenes) s.index};
+    final from = shown.isEmpty
+        ? 0
+        : shown.map(film.startFrame).reduce(math.min);
     try {
       await FrameClock.offClock(() async {
         clock.hold();
         clock.inApp(() {
-          _actor.reset();
           setState(() {
             _generation++;
-            _handle = ShotStageHandle();
-            _actor = ShotActor(widget.host, _handle);
+            _film = FilmStageHandle();
+            _only = shown;
             _frozen = false;
             _busy = null;
           });
         });
-        for (var k = 0; k <= n; k++) {
-          final tk = scene.frameAt(k);
+        for (var k = from; k <= n; k++) {
+          final tk = film.frameAt(k);
           clock.inApp(() {
-            _actor.act(evaluate(scene, secondsOf(tk)));
+            _film.act(secondsOf(tk));
             _stageTime.value = tk;
           });
-          await clock.step(tk);
+          // The clock starts from 0 at each hold; the apps only see time go
+          // by from when their scene starts.
+          await clock.step(film.frameAt(k - from));
           await clock.settle();
-          if (k == 0) await _ready(clock, _handle);
+          if (_film.takeMounted()) {
+            await _ready(clock, _film);
+            clock.inApp(() {
+              _film.act(secondsOf(tk));
+              _film.refresh();
+            });
+            await clock.redraw();
+            await clock.settle();
+          }
         }
         final grab = captureOnReplay;
         if (grab != null) {
@@ -372,10 +438,11 @@ class StudioAppState extends State<StudioApp>
     } finally {
       _replaying = false;
       lastReplayMs = watch.elapsedMilliseconds;
-      lastReplayFrames = n + 1;
+      lastReplayFrames = n - from + 1;
       if (ctrl.status.isEmpty || ctrl.status.startsWith('Exact')) {
         ctrl.status =
-            'Exact frame $n: replayed ${n + 1} frames in $lastReplayMs ms';
+            'Exact frame $n: replayed ${n - from + 1} frames in '
+            '$lastReplayMs ms';
       }
       if (mounted) setState(() {});
       _noteKinds();
@@ -394,20 +461,17 @@ class StudioAppState extends State<StudioApp>
     File(path).writeAsBytesSync(png!.buffer.asUint8List());
   }
 
-  /// Draws frame 0 until the stage has found its parts and read their
-  /// grounds, then twice more so their copies are laid out.
-  static Future<void> _ready(
-    FrameClock clock, [
-    ShotStageHandle? handle,
-  ]) async {
+  /// Draws the frame again until every scene showing has found its parts
+  /// and read their grounds, then twice more so their copies are laid out.
+  static Future<void> _ready(FrameClock clock, FilmStageHandle film) async {
     final watch = Stopwatch()..start();
-    bool ready() => handle?.ready ?? true;
-    while (!ready() && watch.elapsed < const Duration(seconds: 20)) {
+    while (!film.ready && watch.elapsed < const Duration(seconds: 20)) {
       await FrameClock.realPause(const Duration(milliseconds: 4));
       await clock.redraw();
       await clock.settle();
     }
     for (var k = 0; k < 2; k++) {
+      clock.inApp(film.refresh);
       await clock.redraw();
       await clock.settle();
     }
@@ -416,19 +480,23 @@ class StudioAppState extends State<StudioApp>
   void _play(bool play) {
     if (play == ctrl.playing) return;
     if (play) {
-      if (ctrl.t >= ctrl.scene.duration - 1e-6) ctrl.scrub(0);
+      final film = ctrl.film;
+      if (ctrl.filmT >= film.duration - 1.5 / film.fps) ctrl.scrubFilm(0);
       ctrl.playing = true;
       _frozen = false;
-      _playFrom = ctrl.t;
+      _only = null;
+      // Play runs on the film's clock, through the joins into the scenes
+      // after.
+      _playFrom = ctrl.filmT;
       _ticker ??= createTicker((elapsed) {
+        final film = ctrl.film;
         final t = _playFrom + elapsed.inMicroseconds / 1e6;
-        if (t >= ctrl.scene.duration) {
-          ctrl.time.value = ctrl.scene.duration.s;
+        if (t >= film.duration - 1 / film.fps) {
+          ctrl.scrubFilm(film.duration);
           _play(false);
-          unawaited(_settle(ctrl.scene.duration));
           return;
         }
-        ctrl.time.value = t.s;
+        ctrl.scrubFilm(t);
       });
       _ticker!.start();
       setState(() {});
@@ -437,15 +505,15 @@ class StudioAppState extends State<StudioApp>
       _ticker?.stop();
       if (!ctrl.playing) return;
       ctrl.playing = false;
-      ctrl.scrub(ctrl.t);
+      ctrl.scrub(ctrl.localT);
       setState(() {});
-      unawaited(_settle(ctrl.t));
+      unawaited(_settle(ctrl.localT));
     }
   }
 
   void _reloaded() {
     setState(() => _generation++);
-    unawaited(_settle(ctrl.t));
+    unawaited(_settle(ctrl.localT));
   }
 
   /// Saves the scene, then renders it in a launch of its own: this same
@@ -464,7 +532,8 @@ class StudioAppState extends State<StudioApp>
     }
     if (ctrl.dirty) ctrl.save();
     final root = Directory.current.path;
-    final out = '$root/app_reels/out/render/${ctrl.scene.name}';
+    final name = ctrl.film.name;
+    final out = '$root/app_reels/out/render/$name';
     await FrameClock.offClock(() async {
       try {
         final p = await Process.start(
@@ -483,7 +552,7 @@ class StudioAppState extends State<StudioApp>
           },
         );
         _render = p;
-        _say('Rendering ${ctrl.scene.name} in its own launch …');
+        _say('Rendering $name in its own launch …');
         p.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(
           (line) {
             final i = line.indexOf('blaq_reel shot: ');
@@ -495,7 +564,7 @@ class StudioAppState extends State<StudioApp>
         _render = null;
         _say(
           code == 0
-              ? 'Rendered: $out/${ctrl.scene.name}.mp4'
+              ? 'Rendered: $out/$name.mp4'
               : 'The render failed (exit $code): see $out/error.txt',
         );
       } on Object catch (e) {
@@ -519,7 +588,7 @@ class StudioAppState extends State<StudioApp>
       return KeyEventResult.ignored;
     }
     final meta = HardwareKeyboard.instance.isMetaPressed;
-    final frame = 1 / ctrl.scene.fps;
+    final frame = 1 / ctrl.film.fps;
     switch (e.logicalKey) {
       case LogicalKeyboardKey.space:
         ctrl.togglePlay();
@@ -533,9 +602,9 @@ class StudioAppState extends State<StudioApp>
       case LogicalKeyboardKey.keyR when meta:
         ctrl.reload();
       case LogicalKeyboardKey.arrowRight:
-        ctrl.settle(ctrl.t + frame);
+        ctrl.settle(ctrl.localT + frame);
       case LogicalKeyboardKey.arrowLeft:
-        ctrl.settle(ctrl.t - frame);
+        ctrl.settle(ctrl.localT - frame);
       case LogicalKeyboardKey.delete || LogicalKeyboardKey.backspace:
         ctrl.deleteSelectedKey();
       default:
@@ -545,10 +614,8 @@ class StudioAppState extends State<StudioApp>
   }
 
   /// The stage's frame, in its points.
-  Size get frame => Size(
-    ctrl.scene.width / shotPixelRatio,
-    ctrl.scene.height / shotPixelRatio,
-  );
+  Size get frame =>
+      Size(ctrl.film.width / shotPixelRatio, ctrl.film.height / shotPixelRatio);
 
   @override
   Widget build(BuildContext context) => WidgetsApp(
@@ -583,7 +650,7 @@ class StudioAppState extends State<StudioApp>
         child: Text(_error!, style: const TextStyle(color: St.bad)),
       );
     }
-    final stage = _stage;
+    final pool = _pool;
     return ListenableBuilder(
       listenable: ctrl,
       builder: (context, _) => Padding(
@@ -592,15 +659,20 @@ class StudioAppState extends State<StudioApp>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _TopBar(app: this),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
+            SceneStrip(ctrl: ctrl, kit: widget.kit),
+            const SizedBox(height: 8),
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(width: 250, child: LayersPanel(ctrl: ctrl)),
+                  SizedBox(
+                    width: 250,
+                    child: LayersPanel(ctrl: ctrl, kit: widget.kit),
+                  ),
                   const SizedBox(width: 10),
                   _viewportSlot(
-                    stage == null
+                    pool == null
                         ? const Panel(
                             child: Center(
                               child: Text(
@@ -616,15 +688,17 @@ class StudioAppState extends State<StudioApp>
                             busy: _busy,
                             stage: RepaintBoundary(
                               key: stageKey,
-                              child: ShotStage(
+                              child: FilmStage(
                                 key: ValueKey(_generation),
                                 host: widget.host,
                                 kit: widget.kit,
-                                scene: ctrl.scene,
-                                stage: stage,
+                                film: ctrl.film,
+                                pool: pool,
                                 time: _stageTime,
                                 edits: ctrl.edits,
-                                handle: _handle,
+                                handle: _film,
+                                focus: ctrl.sceneIndex,
+                                only: _only,
                                 frozen: _frozen && !ctrl.playing,
                                 // The render's own raster, so the preview is
                                 // the frame that renders.
@@ -653,9 +727,14 @@ class StudioAppState extends State<StudioApp>
                 ],
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             SizedBox(
-              height: 270,
+              height: 128,
+              child: FilmTimeline(key: filmTimelineKey, ctrl: ctrl),
+            ),
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 236,
               child: Timeline(key: timelineKey, ctrl: ctrl),
             ),
           ],
@@ -735,7 +814,9 @@ class _TopBar extends StatelessWidget {
               border: Border.all(color: St.accent),
             ),
             child: Text(
-              '${ctrl.scene.name} · ${ctrl.scene.width}×${ctrl.scene.height} · ${ctrl.scene.fps} fps · ${secs(ctrl.scene.duration)}',
+              ctrl.film.isFilm
+                  ? '${ctrl.film.name} · ${ctrl.film.width}×${ctrl.film.height} · ${ctrl.film.fps} fps · ${secs(ctrl.film.duration)} · ${ctrl.film.scenes.length} scenes'
+                  : '${ctrl.scene.name} · ${ctrl.scene.width}×${ctrl.scene.height} · ${ctrl.scene.fps} fps · ${secs(ctrl.scene.duration)}',
               style: St.num,
             ),
           ),

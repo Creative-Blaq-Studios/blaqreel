@@ -18,9 +18,11 @@ import '../reel.dart';
 import '../spec.dart';
 import '../stage3d/phone_model.dart';
 import '../stage3d/stage.dart';
-import '../doc/evaluate.dart';
-import '../doc/scene.dart';
+import '../doc/backdrop.dart';
+import '../doc/film.dart';
+import '../doc/film_evaluate.dart';
 import '../time.dart';
+import 'film_stage.dart';
 import 'shot_stage.dart';
 
 /// How a launch of the shot window is set: from dart-defines, or from the
@@ -35,6 +37,10 @@ import 'shot_stage.dart';
 /// - `BLAQ_REEL_PRESET=<x264 preset>`: `medium` by default.
 /// - `BLAQ_REEL_HASH=0`: no SHA-256 of each frame (for timing the render
 ///   alone); on by default, so two renders can be compared.
+/// - `BLAQ_REEL_GROUNDS=<scene>=<ground>;…`: grounds swapped for this
+///   render, written as after `ground` in a script (`#FFD97A #FFF3D1`,
+///   `none`, `image "media/wash.png"`); `film=<ground>` puts one ground
+///   under the whole film.
 class ShotConfig {
   /// The shot's JSON.
   final String script;
@@ -57,6 +63,10 @@ class ShotConfig {
   /// Whether each frame's SHA-256 goes in the report.
   final bool hash;
 
+  /// Grounds swapped for this launch: a scene's name (or `film`) to its
+  /// ground.
+  final Map<String, Backdrop> grounds;
+
   /// A launch's settings.
   const ShotConfig({
     required this.script,
@@ -66,7 +76,18 @@ class ShotConfig {
     this.ffmpeg = 'ffmpeg',
     this.preset = 'medium',
     this.hash = true,
+    this.grounds = const {},
   });
+
+  /// Reads `BLAQ_REEL_GROUNDS`' form: `<scene>=<ground>` pairs between
+  /// semicolons.
+  static Map<String, Backdrop> parseGrounds(String? s) => {
+    for (final pair in (s ?? '').split(';'))
+      if (pair.contains('='))
+        pair.substring(0, pair.indexOf('=')).trim(): Backdrop.parseWords(
+          pair.substring(pair.indexOf('=') + 1),
+        ),
+  };
 
   /// Reads the defines and the environment; [script] when neither names a
   /// shot.
@@ -85,6 +106,7 @@ class ShotConfig {
     const ffmpeg = String.fromEnvironment('BLAQ_REEL_FFMPEG');
     const preset = String.fromEnvironment('BLAQ_REEL_PRESET');
     const hash = String.fromEnvironment('BLAQ_REEL_HASH');
+    const grounds = String.fromEnvironment('BLAQ_REEL_GROUNDS');
     const brew = '/opt/homebrew/bin/ffmpeg';
     return ShotConfig(
       script: get(shot, 'BLAQ_REEL_SHOT') ?? script,
@@ -96,6 +118,7 @@ class ShotConfig {
           (File(brew).existsSync() ? brew : 'ffmpeg'),
       preset: get(preset, 'BLAQ_REEL_PRESET') ?? 'medium',
       hash: get(hash, 'BLAQ_REEL_HASH') != '0',
+      grounds: parseGrounds(get(grounds, 'BLAQ_REEL_GROUNDS')),
     );
   }
 }
@@ -122,18 +145,13 @@ void blaqReelShot({
     final dir = reelAppFolder(root);
     if (dir != null) Directory.current = dir;
     final config = ShotConfig.read(script);
-    runApp(
-      ShotApp(
-        host: host,
-        kit: kit,
-        script: SceneDoc.load(config.script),
-        config: config,
-      ),
-    );
+    final film = FilmDoc.load(config.script)..swapGrounds(config.grounds);
+    runApp(ShotApp(host: host, kit: kit, film: film, config: config));
   });
 }
 
-/// The shot's window.
+/// The shot's window: a film (a lone scene is a film of one), played live
+/// or rendered.
 class ShotApp extends StatefulWidget {
   /// How the app's screens are drawn.
   final ReelHost host;
@@ -141,8 +159,8 @@ class ShotApp extends StatefulWidget {
   /// The app's screens and phone.
   final ReelKit kit;
 
-  /// The shot.
-  final SceneDoc script;
+  /// The film.
+  final FilmDoc film;
 
   /// This launch's settings.
   final ShotConfig config;
@@ -152,7 +170,7 @@ class ShotApp extends StatefulWidget {
     super.key,
     required this.host,
     required this.kit,
-    required this.script,
+    required this.film,
     required this.config,
   });
 
@@ -163,14 +181,16 @@ class ShotApp extends StatefulWidget {
 class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
   final _stageKey = GlobalKey();
   final _time = ValueNotifier<Duration>(Duration.zero);
-  var _handle = ShotStageHandle();
-  Stage3DScene? _stage;
+  var _handle = FilmStageHandle();
+  Stage3DPool? _pool;
   int _generation = 0;
   bool _shown = false;
   String? _status;
   Ticker? _ticker;
 
   bool get _rendering => widget.config.out != null;
+
+  FilmDoc get _film => widget.film;
 
   @override
   void initState() {
@@ -195,31 +215,33 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
     try {
       await loadBundledFonts();
       await widget.host.prepare?.call();
-      final stage = await Stage3DScene.create(
-        spec: PhoneSpec(
-          screen: widget.kit.device.size,
-          bezel: widget.kit.device.bezel,
-        ),
+      final spec = PhoneSpec(
+        screen: widget.kit.device.size,
+        bezel: widget.kit.device.bezel,
       );
+      // Brings flutter_scene's shaders up; each phone gets its own stage.
+      await Stage3DScene.create(spec: spec);
+      final pool = Stage3DPool(spec);
       if (!_rendering) {
         FrameClock.instance.inApp(() {
           setState(() {
-            _stage = stage;
+            _pool = pool;
             _shown = true;
           });
-          final actor = ShotActor(widget.host, _handle);
+          var last = 0.0;
           _ticker = createTicker((elapsed) {
-            final d = widget.script.duration;
+            final d = _film.duration;
             final s = (elapsed.inMicroseconds / 1e6) % (d + 1);
             final t = s.clamp(0, d).toDouble();
-            if (t < secondsOf(_time.value)) actor.reset();
-            actor.act(evaluate(widget.script, t));
+            if (t < last) _mount(true);
+            last = t;
+            _handle.act(t);
             _time.value = t.s;
           })..start();
         });
         return;
       }
-      _stage = stage;
+      _pool = pool;
       await _ShotRender(this).run();
       exit(0);
     } on Object catch (e, st) {
@@ -240,25 +262,23 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
       _shown = shown;
       if (shown) {
         _generation++;
-        _handle = ShotStageHandle();
+        _handle = FilmStageHandle();
       }
     }),
   );
 
-  Size get _stageSize => Size(
-    widget.script.width / shotPixelRatio,
-    widget.script.height / shotPixelRatio,
-  );
+  Size get _stageSize =>
+      Size(_film.width / shotPixelRatio, _film.height / shotPixelRatio);
 
   Widget _shot() => SizedBox.fromSize(
     size: _stageSize,
-    child: _shown && _stage != null
-        ? ShotStage(
+    child: _shown && _pool != null
+        ? FilmStage(
             key: ValueKey(_generation),
             host: widget.host,
             kit: widget.kit,
-            scene: widget.script,
-            stage: _stage!,
+            film: _film,
+            pool: _pool!,
             time: _time,
             handle: _handle,
             transparent: widget.config.alpha,
@@ -334,15 +354,18 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
   }
 }
 
-/// Renders the shot on the frame clock: a warm-up pass, then every frame
-/// stepped at its own time, settled, captured, hashed and encoded.
+/// Renders the film on the frame clock: a warm-up pass, then every frame
+/// stepped at its own time, settled, captured, hashed and encoded. A scene
+/// is mounted on the frame it starts on (through a join, beside the one it
+/// takes over from), found and read before that frame is captured, and let
+/// go once it has ended.
 class _ShotRender {
-  /// A render of [app]'s shot.
+  /// A render of [app]'s film.
   _ShotRender(this.app);
 
   final _ShotAppState app;
 
-  SceneDoc get script => app.widget.script;
+  FilmDoc get film => app._film;
   ShotConfig get config => app.widget.config;
   FrameClock get clock => FrameClock.instance;
 
@@ -353,36 +376,40 @@ class _ShotRender {
     app._say(s);
   }
 
-  ShotActor? _actor;
-
-  /// Moves the shot to [t]: what its action clips have done by then reaches
-  /// the app (the words typed go into its seams), then the stage's time,
-  /// both in the app's zone.
-  void _act(Duration t) {
-    final actor = _actor ??= ShotActor(app.widget.host, app._handle);
+  /// Draws frame [n]: what its scenes' action clips have done by then
+  /// reaches their apps, the stage moves to it, and it settles. A scene
+  /// first shown on it is found and read first, then acted on again.
+  Future<int> _frame(int n) async {
+    final t = film.frameAt(n);
     clock.inApp(() {
-      actor.act(evaluate(script, secondsOf(t)));
+      app._handle.act(secondsOf(t));
       app._time.value = t;
     });
-  }
-
-  /// Steps to [t] and lets it settle.
-  Future<int> _frame(Duration t) async {
-    _act(t);
     await clock.step(t);
-    return clock.settle();
+    var redraws = await clock.settle();
+    if (app._handle.takeMounted()) {
+      redraws += await _ready();
+      clock.inApp(() {
+        app._handle.act(secondsOf(t));
+        app._handle.refresh();
+      });
+      await clock.redraw();
+      redraws += 1 + await clock.settle();
+    }
+    return redraws;
   }
 
-  /// Draws frame 0 until the shot has found its parts and read their
-  /// grounds, then twice more so their copies are laid out.
+  /// Draws the frame again until every scene showing has found its parts
+  /// and read their grounds, then twice more so their copies are laid out.
   Future<int> _ready() async {
     var redraws = 0;
     final watch = Stopwatch()..start();
     while (!app._handle.ready) {
       if (watch.elapsed > const Duration(seconds: 20)) {
         throw StateError(
-          'the shot never found its parts: '
-          '${[for (final p in script.parts) p.type].join(', ')}',
+          'a scene never found its parts: '
+          '${[for (final i in app._handle.shown)
+            for (final p in film.scenes[i].parts) '${film.scenes[i].name}: ${p.type}'].join(', ')}',
         );
       }
       await FrameClock.realPause(const Duration(milliseconds: 4));
@@ -390,13 +417,14 @@ class _ShotRender {
       redraws += 1 + await clock.settle();
     }
     for (var k = 0; k < 2; k++) {
+      clock.inApp(app._handle.refresh);
       await clock.redraw();
       redraws += 1 + await clock.settle();
     }
     return redraws;
   }
 
-  /// Plays the shot once on the clock without capturing, giving every
+  /// Plays the film once on the clock without capturing, giving every
   /// frame a moment of real time: work the app does off the main isolate
   /// (flutter_svg parses its icons in one outside debug builds), which the
   /// clock cannot wait for, lands in the caches here, so in the render it
@@ -405,10 +433,8 @@ class _ShotRender {
     final watch = Stopwatch()..start();
     clock.hold();
     app._mount(true);
-    await _frame(Duration.zero);
-    await _ready();
-    for (var n = 1; n < script.frames; n++) {
-      await _frame(script.frameAt(n));
+    for (var n = 0; n < film.frames; n++) {
+      await _frame(n);
       await FrameClock.realPause(const Duration(milliseconds: 12));
       await clock.redraw();
       await clock.settle();
@@ -419,9 +445,8 @@ class _ShotRender {
     app._mount(false);
     await clock.redraw();
     clock.release();
-    // What the warm-up said is forgotten, so the render starts from silence.
-    clock.inApp(() => _actor?.reset());
-    _actor = null;
+    // What the warm-up said is forgotten, so the render starts from
+    // silence: each scene's seams are told nothing as it mounts again.
     await FrameClock.realPause(const Duration(milliseconds: 300));
     _note('warm-up pass: ${watch.elapsedMilliseconds} ms');
   }
@@ -429,24 +454,26 @@ class _ShotRender {
   Future<void> run() async {
     final out = config.out!;
     Directory(out).createSync(recursive: true);
-    final name = script.name;
+    final name = film.name;
     _note(
-      'rendering $name: ${script.width}x${script.height} at ${script.fps} fps, '
-      '${script.frames} frames${config.alpha ? ', see-through' : ''}',
+      'rendering $name: ${film.width}x${film.height} at ${film.fps} fps, '
+      '${film.frames} frames, ${film.scenes.length} '
+      'scene${film.scenes.length == 1 ? '' : 's'}'
+      '${config.alpha ? ', see-through' : ''}',
     );
     await _warmUp();
 
     final encoder = await FrameEncoder.start(
       '$out/$name${config.alpha ? '-alpha.mov' : '.mp4'}',
-      width: script.width,
-      height: script.height,
-      fps: script.fps,
+      width: film.width,
+      height: film.height,
+      fps: film.fps,
       format: config.alpha ? ClipFormat.proRes4444 : ClipFormat.h264,
       ffmpeg: config.ffmpeg,
       preset: config.preset,
     );
     final png = config.frames
-        ? await _PngWriter.start(config, script, out)
+        ? await _PngWriter.start(config, film, out)
         : null;
 
     final hashes = <String>[];
@@ -456,21 +483,20 @@ class _ShotRender {
     final total = Stopwatch()..start();
     clock.hold();
     app._mount(true);
-    for (var n = 0; n < script.frames; n++) {
-      final t = script.frameAt(n);
+    for (var n = 0; n < film.frames; n++) {
+      final t = film.frameAt(n);
       final one = Stopwatch()..start();
-      redraws += await _frame(t);
-      if (n == 0) redraws += await _ready();
+      redraws += await _frame(n);
       final drawn = one.elapsedMicroseconds;
       final frame = await captureFrame(
         app._stageKey,
         pixelRatio: shotPixelRatio,
         straight: config.alpha,
       );
-      if (frame.width != script.width || frame.height != script.height) {
+      if (frame.width != film.width || frame.height != film.height) {
         throw StateError(
           'captured ${frame.width}x${frame.height}, not '
-          '${script.width}x${script.height}',
+          '${film.width}x${film.height}',
         );
       }
       final captured = one.elapsedMicroseconds;
@@ -493,21 +519,51 @@ class _ShotRender {
       'timersFiredOnClock': FrameClock.timers.fired,
       'timersStillWaiting': FrameClock.timers.waiting,
     };
+    // The window's display changing mid-render (it was moved, or the
+    // displays were rearranged) changes how gradients and soft edges come
+    // out: frames from then on may not match another launch's.
+    final moved = [
+      for (final e in clock.heldEvents)
+        if (e.contains('metrics')) e,
+    ];
+    if (moved.isNotEmpty) {
+      _note(
+        'warning: the window\'s display changed during the render '
+        '(${moved.first}); frames after it may not match another launch',
+      );
+    }
     clock.release();
     await encoder.close();
     await png?.close();
     total.stop();
 
-    final seconds = script.frames / script.fps;
+    final seconds = film.frames / film.fps;
     final wall = total.elapsedMicroseconds / 1e6;
-    final per = script.frames * 1000.0;
+    final per = film.frames * 1000.0;
     final report = {
       'shot': name,
       'script': config.script,
       'clip': encoder.path,
-      'size': [script.width, script.height],
-      'fps': script.fps,
-      'frames': script.frames,
+      'size': [film.width, film.height],
+      'fps': film.fps,
+      'frames': film.frames,
+      'scenes': [
+        for (var i = 0; i < film.scenes.length; i++)
+          {
+            'name': film.scenes[i].name,
+            'startFrame': film.startFrame(i),
+            'frames': film.scenes[i].frames,
+          },
+      ],
+      'joins': [
+        for (var j = 0; j < film.joins.length; j++)
+          {
+            ...film.joins[j].toJson(),
+            'frames': film.joinFrames(j),
+            'morphs': [for (final m in film.morphsAt(j)) m.name],
+          },
+      ],
+      'grounds': {for (final e in config.grounds.entries) e.key: e.value.words},
       'seeThrough': config.alpha,
       'videoSeconds': seconds,
       'wallSeconds': wall,
@@ -519,6 +575,7 @@ class _ShotRender {
         'toFfmpeg': encodeUs / per,
       },
       'settleRedraws': redraws,
+      'displayChanged': moved,
       ...held,
       'checks': checks,
       'frameSha256': hashes,
@@ -527,7 +584,7 @@ class _ShotRender {
       '$out/$name${config.alpha ? '-alpha' : ''}.report.json',
     ).writeAsStringSync(const JsonEncoder.withIndent('  ').convert(report));
     _note(
-      'rendered ${script.frames} frames (${seconds}s of video) in '
+      'rendered ${film.frames} frames (${seconds}s of video) in '
       '${wall.toStringAsFixed(2)}s: ${(seconds / wall).toStringAsFixed(2)}x '
       'real time',
     );
@@ -536,30 +593,63 @@ class _ShotRender {
     ).writeAsStringSync('$_log');
   }
 
-  /// What the frame at [t] shows of each part: where it is, and whether its
-  /// copy's words are the screen's own.
+  /// What frame [n] shows: each scene at its own time, how its join moves
+  /// it, and where each morph's two spots are; and of each part, where it
+  /// is and whether its copy's words are the screen's own.
   Map<String, Object?> _check(int n, Duration t) {
-    final s = t.inMicroseconds / 1e6;
-    final out = <String, Object?>{'frame': n, 't': s};
-    for (var i = 0; i < script.parts.length; i++) {
-      final p = script.parts[i].positionAt(s);
-      final texts = app._handle.texts(i);
-      out['part$i'] = {
-        'at': [p.x, p.y, p.z],
-        'slot': switch (app._handle.slot(i)) {
-          final r? => [r.left, r.top, r.width, r.height],
-          null => null,
-        },
-        'ghost': switch (app._handle.ghost(i)) {
-          final r? => [r.left, r.top, r.width, r.height],
-          null => null,
-        },
-        'copyText': texts?.$1,
-        'screenText': texts?.$2,
-        'same': texts == null ? null : texts.$1 == texts.$2,
-      };
-    }
-    return out;
+    final s = secondsOf(t);
+    final state = evaluateFilm(film, s);
+    List<List<double>>? quad(List<Offset>? q) => q == null
+        ? null
+        : [
+            for (final p in q) [p.dx, p.dy],
+          ];
+    return {
+      'frame': n,
+      't': s,
+      if (state.join != null) 'join': state.join,
+      if (state.join != null) 'progress': state.progress,
+      'scenes': [
+        for (final sh in state.scenes)
+          {
+            'scene': film.scenes[sh.index].name,
+            'local': sh.local,
+            if (!sh.still) ...{
+              'opacity': sh.opacity,
+              'dx': sh.dx,
+              'dy': sh.dy,
+              'scale': sh.scale,
+            },
+            if (sh.carried.isNotEmpty) 'carried': sh.carried.toList(),
+            'parts': {
+              for (var i = 0; i < film.scenes[sh.index].parts.length; i++)
+                film.scenes[sh.index].parts[i].id: () {
+                  final h = app._handle.scene(sh.index);
+                  final part = film.scenes[sh.index].parts[i];
+                  final texts = h?.texts(i);
+                  return {
+                    'quad': quad(h?.quad(part.id)),
+                    'same': texts == null ? null : texts.$1 == texts.$2,
+                  };
+                }(),
+            },
+          },
+      ],
+      if (state.morphs.isNotEmpty)
+        'morphs': [
+          for (final m in state.morphs)
+            {
+              'name': m.pair.name,
+              'progress': m.progress,
+              'from': quad(
+                app._handle.scene(m.pair.join)?.quad(m.pair.from.id),
+              ),
+              'to': quad(
+                app._handle.scene(m.pair.join + 1)?.quad(m.pair.to.id),
+              ),
+            },
+        ],
+    };
   }
 }
 
@@ -571,7 +661,7 @@ class _PngWriter {
 
   static Future<_PngWriter> start(
     ShotConfig config,
-    SceneDoc script,
+    FilmDoc script,
     String out,
   ) async {
     Directory('$out/frames').createSync(recursive: true);

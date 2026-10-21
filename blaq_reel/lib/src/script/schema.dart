@@ -6,6 +6,7 @@
 // read this; nothing else lists a word.
 import '../doc/action.dart';
 import '../doc/ease.dart';
+import '../doc/join.dart';
 import '../doc/leave.dart';
 import '../doc/preset_defs.dart';
 import '../doc/prop.dart';
@@ -435,6 +436,80 @@ abstract final class ReelSchema {
     once: true,
   );
 
+  static const _from = Clause(
+    'from',
+    ['from'],
+    Slot('from', SlotKind.time, about: 'When it starts, on the film\'s clock.'),
+    about:
+        'When it starts, in seconds on the film\'s clock (0s when left out).',
+  );
+
+  static const _to = Clause(
+    'to',
+    ['to'],
+    Slot('to', SlotKind.time, about: 'When it ends, on the film\'s clock.'),
+    about:
+        'When it ends, in seconds on the film\'s clock (the end when left out).',
+  );
+
+  static final _joinFor = Clause(
+    'for',
+    const ['for'],
+    const Slot(
+      'for',
+      SlotKind.time,
+      about: 'How long the two scenes overlap, in seconds.',
+    ),
+    about:
+        'How long the two scenes overlap: the end of this one and the start '
+        'of the next play at once.',
+    required: true,
+  );
+
+  static final _joinEase = Clause(
+    'ease',
+    const ['ease'],
+    easeSlot,
+    about: 'How the hand-over moves (smooth when left out).',
+  );
+
+  /// A join's line, `crossfade for 0.8s`, between two scenes of a film.
+  static LineForm joinLine(JoinKind k) => LineForm(
+    'join:${k.word}',
+    [k.word],
+    args: [
+      if (k == JoinKind.push)
+        Slot(
+          'way',
+          SlotKind.choice,
+          about: 'Which way both scenes move.',
+          choices: [for (final w in PushWay.values) Choice(w.word, w.about)],
+        ),
+    ],
+    clauses: [
+      if (k != JoinKind.cut) _joinFor,
+      if (k != JoinKind.cut) _joinEase,
+    ],
+    about:
+        'A join: ${k.about}. It goes between two scenes; with none, the next '
+        'scene simply starts (a cut).',
+    blankBefore: true,
+  );
+
+  static const _groundImage = LineForm(
+    'ground-image',
+    ['ground', 'image'],
+    args: [
+      Slot(
+        'image',
+        SlotKind.text,
+        about: 'The picture, as a path from the app\'s folder.',
+      ),
+    ],
+    about: 'A picture to stand on, filling the frame.',
+    once: true,
+  );
+
   static List<LineForm> get _presetsAndActions => [
     for (final p in Presets.all) presetLine(p),
     _customPreset,
@@ -466,6 +541,111 @@ abstract final class ReelSchema {
         opens: 'scene',
         once: true,
       ),
+      LineForm(
+        'film',
+        ['film'],
+        args: [
+          Slot(
+            'name',
+            SlotKind.text,
+            about: 'Its name: the files it renders are named after it.',
+          ),
+        ],
+        about:
+            'A film: scenes in order, each on its own clock, the joins '
+            'between them, and the film level above them (titles, the '
+            'ground, music) on the film\'s own clock.',
+        opens: 'film',
+        once: true,
+      ),
+    ]),
+    BlockSchema('film', 'the film', [
+      const LineForm(
+        'size',
+        ['size'],
+        args: [
+          Slot('size', SlotKind.size, about: 'Width × height, in pixels.'),
+        ],
+        about: 'The frame, in pixels, for every scene: 1080×1920 is 9:16.',
+        once: true,
+      ),
+      const LineForm(
+        'fps',
+        ['fps'],
+        args: [Slot('fps', SlotKind.integer, about: 'Frames per second.')],
+        about: 'Frames per second, for every scene.',
+        once: true,
+      ),
+      const LineForm(
+        'ground',
+        ['ground'],
+        args: [
+          Slot(
+            'colours',
+            SlotKind.colours,
+            about: 'Top to bottom; none for a see-through render.',
+          ),
+        ],
+        clauses: [_from, _to],
+        about:
+            'The film\'s ground, behind every scene that has none of its '
+            'own, top to bottom, on the film\'s clock.',
+      ),
+      const LineForm(
+        'ground-image',
+        ['ground', 'image'],
+        args: [
+          Slot(
+            'image',
+            SlotKind.text,
+            about: 'The picture, as a path from the app\'s folder.',
+          ),
+        ],
+        clauses: [_from, _to],
+        about:
+            'A picture for the film\'s ground, filling the frame, behind '
+            'every scene that has none of its own.',
+      ),
+      const LineForm(
+        'title',
+        ['title'],
+        args: [Slot('text', SlotKind.text, about: 'The words.')],
+        about:
+            'Words over every scene, on the film\'s clock: a title that '
+            'stays up across a join.',
+        opens: 'text',
+        blankBefore: true,
+      ),
+      const LineForm(
+        'music',
+        ['music'],
+        args: [
+          Slot(
+            'file',
+            SlotKind.text,
+            about: 'The audio file, as a path from the app\'s folder.',
+          ),
+        ],
+        clauses: [_from, _to],
+        about:
+            'Music under the film, on its clock. Kept for sound (step 5): '
+            'not heard in a render yet.',
+        blankBefore: true,
+      ),
+      const LineForm(
+        'scene',
+        ['scene'],
+        args: [
+          Slot('name', SlotKind.text, about: 'Its name, unique in the film.'),
+          Slot('length', SlotKind.time, about: 'How long it runs.'),
+        ],
+        about:
+            'A scene of the film, on its own clock from 0s: its phones, '
+            'camera and words.',
+        opens: 'scene',
+        blankBefore: true,
+      ),
+      for (final k in JoinKind.values) joinLine(k),
     ]),
     BlockSchema('scene', 'the scene', [
       const LineForm(
@@ -494,9 +674,12 @@ abstract final class ReelSchema {
             about: 'Top to bottom; none for a see-through render.',
           ),
         ],
-        about: 'The ground behind the phone, top to bottom.',
+        about:
+            'The ground behind the phones, top to bottom. In a film, left '
+            'out, the scene stands on the film\'s ground.',
         once: true,
       ),
+      _groundImage,
       const LineForm(
         'camera',
         ['camera'],
@@ -519,9 +702,10 @@ abstract final class ReelSchema {
         args: [
           Slot('screen', SlotKind.name, about: 'The kit\'s screen it shows.'),
         ],
-        about: 'The phone, with one of the app\'s screens live on it.',
+        about:
+            'A phone, with one of the app\'s screens live on it. A scene '
+            'can hold several, back to front.',
         opens: 'phone',
-        once: true,
         blankBefore: true,
       ),
     ]),
@@ -532,6 +716,15 @@ abstract final class ReelSchema {
       ),
     ]),
     BlockSchema('phone', 'the phone', [
+      const LineForm(
+        'id',
+        ['id'],
+        args: [Slot('id', SlotKind.name, about: 'Its id within the scene.')],
+        about:
+            'Its id, written only when it is not phone (the first) or '
+            'phone-<n> (the ones after it).',
+        once: true,
+      ),
       _name,
       _hidden,
       LineForm(
@@ -588,6 +781,22 @@ abstract final class ReelSchema {
           ),
         ],
         about: 'What kind of widget it is, which picks what it leaves.',
+        once: true,
+      ),
+      const LineForm(
+        'morph',
+        ['morph'],
+        args: [
+          Slot(
+            'morph',
+            SlotKind.name,
+            about: 'The name it shares with its partner in the next scene.',
+          ),
+        ],
+        about:
+            'A morph: across the join into the next scene, this part flies '
+            'and resizes from its spot here to the spot of the part there '
+            'with the same morph name, while the rest of the join plays.',
         once: true,
       ),
       _hidden,

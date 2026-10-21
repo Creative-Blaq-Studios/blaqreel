@@ -144,7 +144,7 @@ class RepeatCommand extends Command<int> {
         app,
         const [],
         environment: {
-          for (final k in const ['BLAQ_REEL_FFMPEG'])
+          for (final k in const ['BLAQ_REEL_FFMPEG', 'BLAQ_REEL_GROUNDS'])
             if (Platform.environment[k] != null) k: Platform.environment[k]!,
           'BLAQ_REEL_ROOT': Directory.current.path,
           'BLAQ_REEL_RENDER': dir.path,
@@ -154,7 +154,9 @@ class RepeatCommand extends Command<int> {
           'BLAQ_REEL_HASH': '1',
         },
       );
-      File('${dir.path}/stdout.txt').writeAsStringSync('${p.stdout}${p.stderr}');
+      File(
+        '${dir.path}/stdout.txt',
+      ).writeAsStringSync('${p.stdout}${p.stderr}');
       final reports = dir
           .listSync()
           .whereType<File>()

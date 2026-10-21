@@ -49,7 +49,12 @@ class TourDriver {
     if (ro is! RenderBox) {
       throw StateError('nothing on screen has the key $key');
     }
-    return ro.localToGlobal(Offset.zero) & ro.size;
+    // Both corners, so a box drawn scaled (the viewport fits the stage)
+    // is where it shows.
+    return Rect.fromPoints(
+      ro.localToGlobal(Offset.zero),
+      ro.localToGlobal(ro.size.bottomRight(Offset.zero)),
+    );
   }
 
   /// The element keyed [key], if any is built.

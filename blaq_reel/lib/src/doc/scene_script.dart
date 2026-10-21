@@ -15,6 +15,7 @@ import '../script/schema.dart';
 import '../script/tree.dart';
 import '../script/writer.dart';
 import 'action.dart';
+import 'backdrop.dart';
 import 'ease.dart';
 import 'ghost.dart';
 import 'layers.dart';
@@ -55,46 +56,73 @@ bool _same(double a, double b) => roundMillionth(a) == roundMillionth(b);
 /// [s] as its script.
 String sceneToScript(SceneDoc s) => writeScript(sceneToLines(s));
 
-/// [s] as the script's lines.
-ScriptLine sceneToLines(SceneDoc s) {
-  final root = ReelSchema.block('root');
+/// [s] as the script's lines: a lone scene's file, or (with [inFilm]) one
+/// scene of a film, whose frame and rate are the film's.
+ScriptLine sceneToLines(SceneDoc s, {bool inFilm = false}) {
   final sb = ReelSchema.block('scene');
   final scene = ScriptLine(
-    root.form('scene'),
+    ReelSchema.block(inFilm ? 'film' : 'root').form('scene'),
     values: {'name': s.name, 'length': s.duration},
   );
-  scene.children
-    ..add(ScriptLine(sb.form('size'), values: {'size': (s.width, s.height)}))
-    ..add(ScriptLine(sb.form('fps'), values: {'fps': s.fps}));
-  final ground = [for (final c in s.background) _argb(c)];
-  if (ground.length != defaultGround.length ||
-      [
-        for (var i = 0; i < ground.length; i++) ground[i] == defaultGround[i],
-      ].contains(false)) {
-    scene.children.add(
-      ScriptLine(sb.form('ground'), values: {'colours': ground}),
-    );
+  if (!inFilm) {
+    scene.children
+      ..add(ScriptLine(sb.form('size'), values: {'size': (s.width, s.height)}))
+      ..add(ScriptLine(sb.form('fps'), values: {'fps': s.fps}));
   }
+  final g = s.ground;
+  if (g != null) scene.children.add(groundLine(sb, g));
   final camera = ScriptLine(sb.form('camera'));
   camera.children.addAll(
     _keyLines(ReelSchema.block('camera'), s.camera.tracks, Prop.camera),
   );
   scene.children.add(camera);
   for (var i = 0; i < s.texts.length; i++) {
-    scene.children.add(_text(s.texts[i], i));
+    scene.children.add(textToLine(s.texts[i], i));
   }
-  scene.children.add(_phone(s));
+  var part = 0;
+  for (var k = 0; k < s.phones.length; k++) {
+    final p = s.phones[k];
+    final parts = s.partsOf(p.id);
+    scene.children.add(_phone(p, k, parts, part));
+    part += parts.length;
+  }
   return scene;
 }
 
-ScriptLine _text(TextLayer t, int i) {
+/// [g] as a `ground` line of [b] (a scene's or the film's).
+ScriptLine groundLine(
+  BlockSchema b,
+  Backdrop g, {
+  Map<String, Object?>? more,
+}) => g.image != null
+    ? ScriptLine(b.form('ground-image'), values: {'image': g.image, ...?more})
+    : ScriptLine(
+        b.form('ground'),
+        values: {
+          'colours': [for (final c in g.colours) _argb(c)],
+          ...?more,
+        },
+      );
+
+/// The ground a `ground` or `ground image` line holds.
+Backdrop groundOf(ScriptLine l) => l.form.id == 'ground-image'
+    ? Backdrop(const [], image: l.str('image'))
+    : Backdrop([for (final c in l.values['colours']! as List<int>) Color(c)]);
+
+/// Words over the frame as a `text` line (with [title], a film's `title`
+/// line, whose ids are `title-<n>`).
+ScriptLine textToLine(TextLayer t, int i, {bool title = false}) {
   final b = ReelSchema.block('text');
   final l = ScriptLine(
-    ReelSchema.block('scene').form('text'),
+    title
+        ? ReelSchema.block('film').form('title')
+        : ReelSchema.block('scene').form('text'),
     values: {'text': t.text},
   );
   final c = l.children;
-  if (t.id != 'text-$i') c.add(ScriptLine(b.form('id'), values: {'id': t.id}));
+  if (t.id != '${title ? 'title' : 'text'}-$i') {
+    c.add(ScriptLine(b.form('id'), values: {'id': t.id}));
+  }
   if (t.name != '“${t.text}”') {
     c.add(ScriptLine(b.form('name'), values: {'name': t.name}));
   }
@@ -123,14 +151,19 @@ ScriptLine _text(TextLayer t, int i) {
   return l;
 }
 
-ScriptLine _phone(SceneDoc s) {
-  final p = s.phone;
+/// The id a scene's [k]th phone has when the script names none.
+String phoneIdAt(int k) => k == 0 ? 'phone' : 'phone-$k';
+
+ScriptLine _phone(PhoneLayer p, int k, List<PartLayer> parts, int first) {
   final b = ReelSchema.block('phone');
   final l = ScriptLine(
     ReelSchema.block('scene').form('phone'),
     values: {'screen': p.screen},
   );
   final c = l.children;
+  if (p.id != phoneIdAt(k)) {
+    c.add(ScriptLine(b.form('id'), values: {'id': p.id}));
+  }
   if (p.name != p.screen) {
     c.add(ScriptLine(b.form('name'), values: {'name': p.name}));
   }
@@ -142,8 +175,8 @@ ScriptLine _phone(SceneDoc s) {
     ..addAll(_keyLines(b, p.tracks, Prop.layer))
     ..addAll(_presets(b, p.presets))
     ..addAll(_actions(b, p.actions));
-  for (var i = 0; i < s.parts.length; i++) {
-    c.add(_part(s.parts[i], i));
+  for (var i = 0; i < parts.length; i++) {
+    c.add(_part(parts[i], first + i));
   }
   return l;
 }
@@ -161,6 +194,9 @@ ScriptLine _part(PartLayer p, int i) {
   }
   if (p.partKind != null) {
     c.add(ScriptLine(b.form('kind'), values: {'kind': p.partKind!.key}));
+  }
+  if (p.morph != null) {
+    c.add(ScriptLine(b.form('morph'), values: {'morph': p.morph}));
   }
   if (!p.visible) c.add(ScriptLine(b.form('hidden')));
   if (!_same(p.lift, 0)) {
@@ -314,42 +350,60 @@ List<ScriptLine> _actions(BlockSchema b, List<ActionClip> actions) => [
 // ── Reading ────────────────────────────────────────────────────────────
 
 /// The scene [source] describes; throws a [ScriptException] when it
-/// cannot be read.
+/// cannot be read, and a [FormatException] for a film's script (read it
+/// with FilmDoc.fromScript).
 SceneDoc sceneFromScript(String source, {String? file}) {
   final doc = parseScript(source);
   if (!doc.ok || doc.root == null) throw ScriptException(doc, file: file);
+  if (doc.root!.form.id == 'film') {
+    throw FormatException(
+      '${file ?? 'The script'} is a film of scenes: open it as a film.',
+    );
+  }
   return sceneFromLines(doc.root!);
 }
 
-/// The scene the script's [scene] line holds (read without problems).
-SceneDoc sceneFromLines(ScriptLine scene) {
-  final size = scene.child('size')?.values['size'] as (int, int)?;
-  final ground = scene.child('ground')?.values['colours'] as List<int>?;
+/// The scene the script's [scene] line holds (read without problems). In a
+/// film, [size] and [fps] are the film's.
+SceneDoc sceneFromLines(ScriptLine scene, {(int, int)? size, int? fps}) {
+  final sized = size ?? scene.child('size')?.values['size'] as (int, int)?;
+  final groundLine = scene.child('ground') ?? scene.child('ground-image');
   final camera = scene.child('camera');
-  final phone = scene.child('phone')!;
+  final phoneLines = scene.childrenOf('phone').toList();
   final texts = scene.childrenOf('text').toList();
-  final parts = phone.childrenOf('part').toList();
+  final phones = <PhoneLayer>[];
+  final parts = <PartLayer>[];
+  for (var k = 0; k < phoneLines.length; k++) {
+    final l = phoneLines[k];
+    final p = PhoneLayer(
+      screen: l.str('screen'),
+      id: l.child('id')?.str('id') ?? phoneIdAt(k),
+      name: l.child('name')?.str('name'),
+      focus: ScreenFocus.parse(l.child('focus')?.str('focus')),
+      visible: l.child('hidden') == null,
+      tracks: _readKeys(l, Prop.layer),
+      presets: _readPresets(l),
+      actions: _readActions(l),
+    );
+    phones.add(p);
+    for (final pl in l.childrenOf('part')) {
+      parts.add(_readPart(pl, parts.length, p.id));
+    }
+  }
   return SceneDoc(
     name: scene.str('name'),
-    width: size?.$1 ?? 1080,
-    height: size?.$2 ?? 1920,
-    fps: scene.child('fps')?.values['fps'] as int? ?? 30,
+    width: sized?.$1 ?? 1080,
+    height: sized?.$2 ?? 1920,
+    fps: fps ?? scene.child('fps')?.values['fps'] as int? ?? 30,
     duration: scene.dbl('length'),
-    background: [for (final c in ground ?? defaultGround) Color(c)],
+    ground: groundLine == null ? null : groundOf(groundLine),
     camera: CameraLayer(
       tracks: camera == null ? null : _readKeys(camera, Prop.camera),
     ),
-    phone: PhoneLayer(
-      screen: phone.str('screen'),
-      name: phone.child('name')?.str('name'),
-      focus: ScreenFocus.parse(phone.child('focus')?.str('focus')),
-      visible: phone.child('hidden') == null,
-      tracks: _readKeys(phone, Prop.layer),
-      presets: _readPresets(phone),
-      actions: _readActions(phone),
-    ),
-    parts: [for (var i = 0; i < parts.length; i++) _readPart(parts[i], i)],
-    texts: [for (var i = 0; i < texts.length; i++) _readText(texts[i], i)],
+    phone: phones.first,
+    morePhones: phones.skip(1).toList(),
+    parts: parts,
+    texts: [for (var i = 0; i < texts.length; i++) readTextLine(texts[i], i)],
   );
 }
 
@@ -408,13 +462,15 @@ List<ActionClip> _readActions(ScriptLine owner) => [
       ),
 ];
 
-PartLayer _readPart(ScriptLine l, int i) {
+PartLayer _readPart(ScriptLine l, int i, String phone) {
   final ghost = l.child('ghost');
   final leave = l.child('leave')?.str('leave');
   return PartLayer(
     id: l.child('id')?.str('id') ?? 'part-$i',
     type: l.str('type'),
     name: l.child('name')?.str('name'),
+    phone: phone,
+    morph: l.child('morph')?.str('morph'),
     index: ((l.values['match'] as int?) ?? 1) - 1,
     partKind: PartKind.tryParse(l.child('kind')?.str('kind')),
     lift: l.child('lift')?.dbl('lift') ?? 0,
@@ -457,11 +513,12 @@ vm.Vector3? _v(Object? v) {
   return vm.Vector3(l[0], l[1], l[2]);
 }
 
-TextLayer _readText(ScriptLine l, int i) {
+/// The words a `text` line holds (with [title], a film's `title` line).
+TextLayer readTextLine(ScriptLine l, int i, {bool title = false}) {
   final shows = l.child('shows');
   final colour = l.child('colour')?.values['colour'] as int?;
   return TextLayer(
-    id: l.child('id')?.str('id') ?? 'text-$i',
+    id: l.child('id')?.str('id') ?? '${title ? 'title' : 'text'}-$i',
     text: l.str('text'),
     name: l.child('name')?.str('name'),
     size: l.child('size')?.dbl('size') ?? 44,

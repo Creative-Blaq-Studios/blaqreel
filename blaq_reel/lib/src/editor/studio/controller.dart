@@ -11,8 +11,11 @@ import 'package:flutter/painting.dart' show Offset;
 import 'package:vector_math/vector_math.dart' as vm;
 
 import '../../doc/action.dart';
+import '../../doc/backdrop.dart';
 import '../../doc/ease.dart';
 import '../../doc/evaluate.dart';
+import '../../doc/film.dart';
+import '../../doc/film_script.dart';
 import '../../doc/layers.dart';
 import '../../doc/leave.dart';
 import '../../doc/path.dart';
@@ -62,16 +65,19 @@ class EditSignal extends ChangeNotifier {
 
 /// The editor's state, and the edits it makes.
 class EditorController extends ChangeNotifier {
-  /// Editing [scene], saved at [path].
+  /// Editing [film] (or a lone [scene], as a film of one), saved at
+  /// [path].
   EditorController({
     required this.path,
-    required SceneDoc scene,
+    SceneDoc? scene,
+    FilmDoc? film,
     String? script,
-  }) : _scene = scene {
-    selected = scene.parts.isNotEmpty ? scene.parts.first.id : scene.phone.id;
+  }) : film = film ?? FilmDoc.of(scene!) {
+    final first = this.film.scenes.first;
+    selected = first.parts.isNotEmpty ? first.parts.first.id : first.phone.id;
     // The script pane shows the file as written (its notes too) when the
     // scene is a script; else the scene written as one.
-    _setScript(script ?? _fileScript() ?? scene.toScript());
+    _setScript(script ?? _fileScript() ?? this.film.toScript());
     if (_scriptFresh() != scriptText) syncScriptFromScene(light: false);
     _savedStamp = _stamp();
   }
@@ -85,19 +91,40 @@ class EditorController extends ChangeNotifier {
   /// Where the scene is saved.
   final String path;
 
-  /// The scene.
-  SceneDoc get scene => _scene;
-  SceneDoc _scene;
+  /// The film being edited: a lone scene's file is a film of one.
+  FilmDoc film;
 
-  /// The playhead.
+  /// Which of the film's scenes is being edited (its layers, its
+  /// timeline, its script lines).
+  int sceneIndex = 0;
+
+  /// The scene being edited.
+  SceneDoc get scene => film.scenes[sceneIndex];
+  SceneDoc get _scene => scene;
+
+  /// The playhead, on the scene's own clock.
   final time = ValueNotifier<Duration>(Duration.zero);
 
   /// Told whenever the scene itself changes (not the selection): the
   /// stage draws again.
   final edits = EditSignal();
 
-  /// The playhead, in seconds.
-  double get t => secondsOf(time.value);
+  /// The playhead on the scene's own clock, in seconds.
+  double get localT => secondsOf(time.value);
+
+  /// The playhead on the film's clock, in seconds.
+  double get filmT => film.start(sceneIndex) + localT;
+
+  /// Whether the selected layer is on the film level (a title), whose keys
+  /// are on the film's clock.
+  bool get filmSelected => film.layer(selected) != null;
+
+  /// The playhead on the selected layer's clock: the film's for a title,
+  /// else the scene's.
+  double get t => filmSelected ? filmT : localT;
+
+  /// The layer called [id] in the scene, else on the film level.
+  DocLayer? _find(String id) => _scene.layer(id) ?? film.layer(id);
 
   /// The selected layer's id.
   late String selected;
@@ -147,17 +174,26 @@ class EditorController extends ChangeNotifier {
   void Function()? onReloaded;
 
   /// The selected layer.
-  DocLayer get layer => _scene.layer(selected) ?? _scene.phone;
+  DocLayer get layer => _find(selected) ?? _scene.phone;
 
   /// The frame nearest [t], in seconds, inside the scene.
   double snap(double t) => _scene.snap(t.clamp(0, _scene.duration).toDouble());
 
+  /// The frame nearest [t] on the selected layer's clock (the film's for a
+  /// title), inside it.
+  double _snapHere(double t) =>
+      filmSelected ? film.snap(t.clamp(0, film.duration).toDouble()) : snap(t);
+
+  /// How long the selected layer's clock runs.
+  double get _length => filmSelected ? film.duration : _scene.duration;
+
   void _changed({bool actions = false}) {
     dirty = true;
+    film.tidy();
     syncScriptFromScene();
     edits.ping();
     notifyListeners();
-    if (actions) onSettle?.call(t);
+    if (actions) onSettle?.call(localT);
   }
 
   // ── The script (decision Q9: the .reel file is the project) ──────────
@@ -186,12 +222,12 @@ class EditorController extends ChangeNotifier {
     script = parseScript(text);
   }
 
-  String _scriptFresh() => mergeNotes(scriptText, _scene.toScript()).text;
+  String _scriptFresh() => mergeNotes(scriptText, film.toScript()).text;
 
   /// Writes the scene into the script afresh (the notes stay), lighting
   /// the lines that changed unless [light] is false.
   void syncScriptFromScene({bool light = true}) {
-    final m = mergeNotes(scriptText, _scene.toScript());
+    final m = mergeNotes(scriptText, film.toScript());
     if (m.text == scriptText) return;
     _setScript(m.text);
     litLines = light ? m.changed : {};
@@ -218,16 +254,16 @@ class EditorController extends ChangeNotifier {
       notifyListeners();
       return false;
     }
-    final next = sceneFromLines(root);
-    if (next.encode() == _scene.encode()) {
+    final next = filmFromLines(root);
+    if (next.encode() == film.encode()) {
       dirty = true;
       notifyListeners();
       return false;
     }
     _record('Edit the script');
     final before = _actionsSig();
-    _scene.assign(next);
-    if (_scene.layer(selected) == null) selected = _scene.phone.id;
+    film.assign(next);
+    _keepPlace();
     selectedKey = null;
     selectedKeys.clear();
     selectedPreset = null;
@@ -236,9 +272,31 @@ class EditorController extends ChangeNotifier {
     status = 'Read the script into the scene';
     edits.ping();
     notifyListeners();
-    if (_actionsSig() != before) onSettle?.call(t);
+    if (_actionsSig() != before) onSettle?.call(localT);
     return true;
   }
+
+  /// After the film was put back or read again: the scene and the
+  /// selection kept where they still exist.
+  void _keepPlace() {
+    sceneIndex = sceneIndex.clamp(0, film.scenes.length - 1);
+    if (localT > _scene.duration) time.value = _scene.duration.s;
+    if (_find(selected) == null && !_isSetting(selected)) {
+      selected = _scene.phone.id;
+    }
+  }
+
+  /// Whether [id] names one of the editor's settings rows rather than a
+  /// layer: the scene's ground, the film's ground, its music, a join.
+  static bool _isSetting(String id) => isSetting(id);
+
+  /// Whether [id] names one of the editor's settings rows rather than a
+  /// layer: the scene's ground, the film's ground, its music, a join.
+  static bool isSetting(String id) =>
+      id == 'ground' ||
+      id == 'film-ground' ||
+      id == 'music' ||
+      id.startsWith('join-');
 
   /// What line [line] of the script points at, or the line above it that
   /// points at something.
@@ -258,8 +316,27 @@ class EditorController extends ChangeNotifier {
   /// key, preset or clip picked (a key's moment shown).
   void selectFromLine(int line) {
     final target = targetOf(line);
-    if (target == null || target.layer.isEmpty) return;
-    if (_scene.layer(target.layer) == null) return;
+    if (target == null) return;
+    if (target.scene >= 0 &&
+        target.scene != sceneIndex &&
+        target.scene < film.scenes.length) {
+      setScene(target.scene);
+    }
+    if (target.kind == TargetKind.join && target.index != null) {
+      select('join-${target.index}');
+      return;
+    }
+    final l = script.lines[line];
+    if (l != null && (l.form.id == 'ground' || l.form.id == 'ground-image')) {
+      select(target.scene < 0 ? 'film-ground' : 'ground');
+      return;
+    }
+    if (l != null && l.form.id == 'music') {
+      select('music');
+      return;
+    }
+    if (target.layer.isEmpty) return;
+    if (_find(target.layer) == null) return;
     switch (target.kind) {
       case TargetKind.key || TargetKind.path when target.t != null:
         pickKey(
@@ -285,9 +362,25 @@ class EditorController extends ChangeNotifier {
     int? layer;
     final picked = <int>{};
     final keys = {?selectedKey, ...selectedKeys};
+    final here =
+        filmSelected || selected == 'film-ground' || selected == 'music'
+        ? -1
+        : sceneIndex;
     for (var i = 0; i < script.lines.length; i++) {
       final tg = script.lines[i]?.target;
       if (tg == null) continue;
+      final f = script.lines[i]!.form.id;
+      if (selected.startsWith('join-') &&
+          tg.kind == TargetKind.join &&
+          'join-${tg.index}' == selected) {
+        layer ??= i;
+      }
+      if (tg.scene != here) continue;
+      if ((selected == 'ground' || selected == 'film-ground') &&
+          (f == 'ground' || f == 'ground-image')) {
+        layer ??= i;
+      }
+      if (selected == 'music' && f == 'music') layer ??= i;
       if (tg.kind == TargetKind.layer &&
           tg.layer == selected &&
           layer == null &&
@@ -330,18 +423,76 @@ class EditorController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Moves the playhead to [t] (snapped to a frame).
+  /// Moves the playhead to [t] on the scene's clock (snapped to a frame).
   void scrub(double t) {
     final s = snap(t);
     time.value = s.s;
     notifyListeners();
   }
 
-  /// The playhead let go at [t]: it moves there and the app is replayed so
-  /// what shows is that frame exactly.
+  /// The playhead let go at [t] on the scene's clock: it moves there and
+  /// the app is replayed so what shows is that frame exactly.
   void settle([double? at]) {
     if (at != null) scrub(at);
-    onSettle?.call(t);
+    onSettle?.call(localT);
+  }
+
+  /// Moves the playhead to [ft] on the film's clock: the scene showing
+  /// there (the incoming one, through a join) becomes the one edited,
+  /// unless the scene edited now is one of the two a join shows.
+  void scrubFilm(double ft) {
+    final at = film.snap(ft.clamp(0, film.duration).toDouble());
+    final n = (at * film.fps).round();
+    final showing = [
+      for (var i = 0; i < film.scenes.length; i++)
+        if (film.startFrame(i) <= n && n < film.endFrame(i)) i,
+    ];
+    final i = showing.contains(sceneIndex) && showing.length > 1
+        ? sceneIndex
+        : film.sceneAt(at);
+    if (i != sceneIndex) _enter(i);
+    time.value = _scene.frameAt(
+      (n - film.startFrame(i)).clamp(0, _scene.frames - 1),
+    );
+    notifyListeners();
+  }
+
+  /// The playhead let go at [ft] on the film's clock.
+  void settleFilm(double ft) {
+    scrubFilm(ft);
+    onSettle?.call(localT);
+  }
+
+  /// The playhead moved on [l]'s own clock (the film's for a title).
+  void _scrubHere(double at) => filmSelected ? scrubFilm(at) : scrub(at);
+
+  void _enter(int i) {
+    sceneIndex = i;
+    selectedKey = null;
+    selectedKeys.clear();
+    selectedPreset = null;
+    selectedAction = null;
+    if (_scene.layer(selected) == null &&
+        film.layer(selected) == null &&
+        !selected.startsWith('join-') &&
+        selected != 'film-ground' &&
+        selected != 'music' &&
+        selected != 'ground') {
+      selected = _scene.parts.isNotEmpty
+          ? _scene.parts.first.id
+          : _scene.phone.id;
+    }
+    view.value = null;
+  }
+
+  /// Edits scene [i]: its layers, timeline and lines, from [at] on its own
+  /// clock (its start when left out).
+  void setScene(int i, {double at = 0}) {
+    if (i < 0 || i >= film.scenes.length) return;
+    _enter(i);
+    time.value = snap(at).s;
+    notifyListeners();
+    onSettle?.call(localT);
   }
 
   /// Plays from the playhead, or stops.
@@ -373,7 +524,7 @@ class EditorController extends ChangeNotifier {
     selectedKey = ref;
     selectedPreset = null;
     selectedAction = null;
-    scrub(ref.t);
+    _scrubHere(ref.t);
     notifyListeners();
   }
 
@@ -420,7 +571,7 @@ class EditorController extends ChangeNotifier {
   /// Whether [group] has any keys.
   bool animated(String group) => keyTimes(layer, group).isNotEmpty;
 
-  double get _half => 0.5 / _scene.fps;
+  double get _half => 0.5 / film.fps;
 
   /// Every time [l] has a key of [group] (all its keys with no group).
   static List<double> keyTimes(DocLayer l, [String? group]) {
@@ -501,7 +652,7 @@ class EditorController extends ChangeNotifier {
     if (refs.isEmpty) return;
     _record('Delete key');
     for (final ref in refs) {
-      final l = _scene.layer(ref.layer);
+      final l = _find(ref.layer);
       if (l != null) _removeKeys(l, ref.group, ref.t);
     }
     selectedKey = null;
@@ -537,7 +688,7 @@ class EditorController extends ChangeNotifier {
 
     consider(0, 'the start');
     consider(_scene.duration, 'the end');
-    consider(this.t, 'the playhead');
+    consider(localT, 'the playhead');
     for (final l in _scene.layers) {
       for (final k in keyTimes(l)) {
         if (ignore.any((i) => i.$1 == l.id && (i.$2 - k).abs() < _half)) {
@@ -586,7 +737,7 @@ class EditorController extends ChangeNotifier {
     final rows = <String, List<double>>{};
     for (final e in from.entries) {
       final ref = e.key;
-      final l = _scene.layer(ref.layer);
+      final l = _find(ref.layer);
       if (l == null) continue;
       for (final p in l.props) {
         if (ref.group != null && p.group != ref.group) continue;
@@ -615,7 +766,7 @@ class EditorController extends ChangeNotifier {
       hi = math.min(hi, _scene.duration - t0);
     }
     for (final e in from.entries) {
-      final l = _scene.layer(e.key.layer);
+      final l = _find(e.key.layer);
       if (l == null) continue;
       final moving = rows['${e.key.layer}/${e.key.group}']!;
       for (final o in keyTimes(l, e.key.group)) {
@@ -662,7 +813,7 @@ class EditorController extends ChangeNotifier {
   /// frame and kept clear of the keys either side of it on the same row.
   KeyRef moveKey(KeyRef ref, double to, {bool exact = false}) {
     _record('Move key in time');
-    final l = _scene.layer(ref.layer)!;
+    final l = _find(ref.layer)!;
     var target = exact ? to.clamp(0, _scene.duration).toDouble() : snap(to);
     final frame = 1 / _scene.fps;
     // The keys it moves must not pass a neighbour: a path's keys keep their
@@ -720,7 +871,7 @@ class EditorController extends ChangeNotifier {
   }
 
   Iterable<DocEase> _keysOf(KeyRef ref) sync* {
-    final l = _scene.layer(ref.layer)!;
+    final l = _find(ref.layer)!;
     for (final p in l.props) {
       if (ref.group != null && p.group != ref.group) continue;
       if (l is PartLayer && Prop.position.contains(p)) {
@@ -740,7 +891,7 @@ class EditorController extends ChangeNotifier {
     final ref = easeTarget;
     if (ref == null) return;
     _record('Ease ${ease.label}');
-    final l = _scene.layer(ref.layer)!;
+    final l = _find(ref.layer)!;
     final paths = <PathKey>{};
     for (final p in l.props) {
       if (ref.group != null && p.group != ref.group) continue;
@@ -767,9 +918,7 @@ class EditorController extends ChangeNotifier {
     final l = layer;
     if (!l.takesPresets) return;
     _record('Drop ${def.name}');
-    final at = t
-        .clamp(0, (_scene.duration - 0.1).clamp(0, _scene.duration))
-        .toDouble();
+    final at = t.clamp(0, (_length - 0.1).clamp(0, _length)).toDouble();
     l.presets.add(PresetUse.of(def, at));
     selectedPreset = l.presets.length - 1;
     selectedAction = null;
@@ -781,9 +930,9 @@ class EditorController extends ChangeNotifier {
   /// Moves preset [i] on [layerId] to start at [at].
   void movePreset(String layerId, int i, double at, {bool exact = false}) {
     _record('Move preset');
-    final p = _scene.layer(layerId)!.presets[i];
-    p.at = (exact ? at : snap(at))
-        .clamp(0, _scene.duration - 1 / _scene.fps)
+    final p = _find(layerId)!.presets[i];
+    p.at = (exact ? at : _snapHere(at))
+        .clamp(0, _length - 1 / film.fps)
         .toDouble();
     _changed();
   }
@@ -791,9 +940,9 @@ class EditorController extends ChangeNotifier {
   /// Sets preset [i]'s length on [layerId].
   void trimPreset(String layerId, int i, double length, {bool exact = false}) {
     _record('Stretch preset');
-    final p = _scene.layer(layerId)!.presets[i];
-    p.length = ((exact ? p.at + length : snap(p.at + length)) - p.at)
-        .clamp(2 / _scene.fps, _scene.duration)
+    final p = _find(layerId)!.presets[i];
+    p.length = ((exact ? p.at + length : _snapHere(p.at + length)) - p.at)
+        .clamp(2 / film.fps, _length)
         .toDouble();
     _changed();
   }
@@ -801,7 +950,7 @@ class EditorController extends ChangeNotifier {
   /// Takes preset [i] off [layerId].
   void removePreset(String layerId, int i) {
     _record('Remove preset');
-    _scene.layer(layerId)!.presets.removeAt(i);
+    _find(layerId)!.presets.removeAt(i);
     selectedPreset = null;
     _changed();
   }
@@ -826,7 +975,7 @@ class EditorController extends ChangeNotifier {
   /// Moves action [i] on [layerId] to start at [at].
   void moveAction(String layerId, int i, double at, {bool exact = false}) {
     _record('Move clip');
-    final a = _scene.layer(layerId)!.actions[i];
+    final a = _find(layerId)!.actions[i];
     a.at = (exact ? at : snap(at))
         .clamp(0, math.max(0, _scene.duration - a.length))
         .toDouble();
@@ -842,7 +991,7 @@ class EditorController extends ChangeNotifier {
     bool exact = false,
   }) {
     _record('Trim clip');
-    final a = _scene.layer(layerId)!.actions[i];
+    final a = _find(layerId)!.actions[i];
     final end = a.end;
     double sn(double v) => exact ? v : snap(v);
     if (at != null) {
@@ -864,7 +1013,7 @@ class EditorController extends ChangeNotifier {
   /// Changes action [i]'s words on [layerId].
   void setActionText(String layerId, int i, String text) {
     _record('Change words');
-    _scene.layer(layerId)!.actions[i].text = text;
+    _find(layerId)!.actions[i].text = text;
     _changed(actions: true);
   }
 
@@ -905,16 +1054,18 @@ class EditorController extends ChangeNotifier {
     _changed();
   }
 
-  /// Sets what the rest of the screen does while parts are lifted.
+  /// Sets what the rest of the selected phone's screen does while its
+  /// parts are lifted.
   void setFocus(ScreenFocus focus) {
     _record('Rest of the screen');
-    _scene.phone.focus = focus;
+    final l = layer;
+    (l is PhoneLayer ? l : _scene.phone).focus = focus;
     _changed();
   }
 
   /// Shows or hides layer [id].
   void toggleVisible(String id) {
-    final l = _scene.layer(id);
+    final l = _find(id);
     if (l == null) return;
     _record('Show or hide');
     l.visible = !l.visible;
@@ -958,6 +1109,295 @@ class EditorController extends ChangeNotifier {
     _changed();
   }
 
+  // ── The film (decisions Q7, Q8) ──────────────────────────────────────
+
+  /// Adds a scene after the one edited, its phone showing [screen], joined
+  /// to the one before by a cut, and edits it. A lone scene's file becomes
+  /// a film's.
+  void addScene(String screen, {double length = 5}) {
+    _record('Add a scene');
+    final s = SceneDoc(
+      name: film.freeName(screen),
+      width: film.width,
+      height: film.height,
+      fps: film.fps,
+      duration: length,
+      camera: CameraLayer(),
+      phone: PhoneLayer(screen: screen),
+    );
+    _insertScene(s);
+    status = 'Added the scene ${s.name}';
+  }
+
+  void _insertScene(SceneDoc s) {
+    final at = sceneIndex + 1;
+    film.scenes.insert(at, s);
+    film.joins.insert(
+      at - 1 < film.joins.length ? at - 1 : film.joins.length,
+      SceneJoin(),
+    );
+    film.isFilm = true;
+    film.tidy();
+    _enter(at);
+    selected = s.phone.id;
+    time.value = Duration.zero;
+    _changed(actions: true);
+  }
+
+  /// Adds a copy of the scene edited after it, and edits the copy.
+  void duplicateScene() {
+    _record('Duplicate the scene');
+    final copy = SceneDoc.fromJson(
+      (jsonDecode(jsonEncode(_scene.toJson())) as Map).cast<String, Object?>(),
+    )..name = film.freeName('${_scene.name}-copy');
+    // The copy's parts morph with nothing yet.
+    for (final p in copy.parts) {
+      p.morph = null;
+    }
+    _insertScene(copy);
+    status = 'Duplicated the scene as ${copy.name}';
+  }
+
+  /// Takes the scene edited out of the film (a film keeps one at least).
+  void removeScene() {
+    if (film.scenes.length < 2) return;
+    _record('Remove the scene');
+    final i = sceneIndex;
+    final name = _scene.name;
+    film.scenes.removeAt(i);
+    film.joins.removeAt(i < film.joins.length ? i : film.joins.length - 1);
+    _enter(i.clamp(0, film.scenes.length - 1));
+    selected = _scene.phone.id;
+    time.value = Duration.zero;
+    status = 'Removed the scene $name';
+    _changed(actions: true);
+  }
+
+  /// Moves the scene edited [by] places along the film (−1 earlier, +1
+  /// later). The joins stay between the same places.
+  void moveScene(int by) {
+    final i = sceneIndex, j = i + by;
+    if (j < 0 || j >= film.scenes.length) return;
+    _record('Move the scene');
+    final s = film.scenes.removeAt(i);
+    film.scenes.insert(j, s);
+    sceneIndex = j;
+    _changed(actions: true);
+  }
+
+  /// Renames the scene edited (a name another scene has gets a number).
+  void renameScene(String name) {
+    final n = name.trim();
+    if (n.isEmpty || n == _scene.name) return;
+    _record('Rename the scene');
+    final old = _scene.name;
+    _scene.name = '';
+    _scene.name = film.freeName(n);
+    status = 'Renamed $old to ${_scene.name}';
+    _changed();
+  }
+
+  /// Renames the film (its renders are named after it).
+  void renameFilm(String name) {
+    final n = name.trim();
+    if (n.isEmpty || n == film.name) return;
+    _record('Rename the film');
+    film
+      ..name = n
+      ..isFilm = true;
+    status = 'The film is called $n';
+    _changed();
+  }
+
+  /// Sets how long the scene edited runs.
+  void setSceneLength(double seconds) {
+    _record('Scene length');
+    _scene.duration = math.max(2 / film.fps, film.snap(seconds));
+    if (localT > _scene.duration) time.value = _scene.duration.s;
+    _changed();
+  }
+
+  /// Sets join [j]: its kind, how long its two scenes overlap, which way a
+  /// push goes and how it eases. A cut given a kind with no length takes
+  /// 0.8 s.
+  void setJoin(
+    int j, {
+    JoinKind? kind,
+    double? length,
+    PushWay? way,
+    DocEase? ease,
+  }) {
+    if (j < 0 || j >= film.joins.length) return;
+    _record('Join ${j + 1}');
+    final join = film.joins[j];
+    if (kind != null) {
+      join.kind = kind;
+      if (kind == JoinKind.cut) {
+        join
+          ..length = 0
+          ..ease = DocEase.smooth;
+      } else if (join.length <= 0) {
+        join.length = 0.8;
+      }
+    }
+    if (length != null && join.kind != JoinKind.cut) {
+      join.length = math.max(1 / film.fps, film.snap(length));
+    }
+    if (way != null) join.way = way;
+    if (ease != null && join.kind != JoinKind.cut) join.ease = ease;
+    _changed(actions: true);
+  }
+
+  /// Sets what the scene edited stands on; null stands it on the film's.
+  void setGround(Backdrop? ground) {
+    _record('Scene ground');
+    _scene.ground = ground;
+    _changed();
+  }
+
+  /// Sets the film's ground, under every scene with none of its own, for
+  /// the whole film; null for none (the standard ground).
+  void setFilmGround(Backdrop? ground) {
+    _record('Film ground');
+    film.grounds
+      ..clear()
+      ..addAll([if (ground != null) FilmGround(ground)]);
+    film.isFilm = true;
+    _changed();
+  }
+
+  /// Adds a title on the film level from the playhead, four seconds long,
+  /// rising in, and selects it.
+  void addTitle([String text = 'A title across the scenes']) {
+    _record('Add a title');
+    var n = 0;
+    while (film.layer('title-$n') != null) {
+      n++;
+    }
+    final from = film.snap(filmT);
+    final title = TextLayer(
+      id: 'title-$n',
+      text: text,
+      from: from,
+      to: math.min(film.duration, from + 4),
+    )..track(Prop.y).set(0, 410);
+    title.presets.add(PresetUse.of(Presets.riseIn, from));
+    film.titles.add(title);
+    film.isFilm = true;
+    selected = title.id;
+    selectedKey = null;
+    selectedPreset = null;
+    selectedAction = null;
+    _changed();
+  }
+
+  /// Sets when title [id] comes on and goes off, on the film's clock; a
+  /// drag across a scene boundary carries it into the next scene.
+  void setTitleSpan(String id, {double? from, double? to, bool exact = false}) {
+    final l = film.layer(id);
+    if (l is! TextLayer) return;
+    _record('Title span');
+    double sn(double v) => exact ? v : film.snap(v);
+    final frame = 1 / film.fps;
+    final end = l.to.isFinite ? l.to : film.duration;
+    if (from != null) l.from = sn(from).clamp(0, end - frame).toDouble();
+    if (to != null) {
+      l.to = sn(to).clamp(l.from + frame, film.duration).toDouble();
+    }
+    _changed();
+  }
+
+  /// Moves title [id] to come on at [from], keeping its length (its keys
+  /// and presets go with it).
+  void moveTitle(String id, double from, {bool exact = false}) {
+    final l = film.layer(id);
+    if (l is! TextLayer) return;
+    _record('Move the title');
+    final end = l.to.isFinite ? l.to : film.duration;
+    final length = end - l.from;
+    final at = (exact ? from : film.snap(from))
+        .clamp(0, math.max(0, film.duration - length))
+        .toDouble();
+    final d = at - l.from;
+    l.from = at;
+    if (l.to.isFinite) l.to = at + length;
+    for (final p in l.presets) {
+      p.at += d;
+    }
+    // Its keys go with it; a lone key holds all along, wherever it sits.
+    for (final tr in l.tracks.values) {
+      if (tr.keys.length < 2) continue;
+      for (final k in tr.keys) {
+        k.t += d;
+      }
+    }
+    _changed();
+  }
+
+  /// Pairs [a] (in scene [join]) with [b] (in the scene after it) to morph
+  /// across the join: both take one morph name, the one either had, else
+  /// a new one from the part's name.
+  void pairMorph(int join, PartLayer a, PartLayer b) {
+    _record('Pair a morph');
+    unpairQuiet(a);
+    unpairQuiet(b);
+    final base = (a.name.isNotEmpty ? a.name : a.type)
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    final taken = {
+      for (final s in film.scenes)
+        for (final p in s.parts) ?p.morph,
+    };
+    var name = base.isEmpty ? 'morph' : base;
+    var n = 2;
+    while (taken.contains(name)) {
+      name = '$base-${n++}';
+    }
+    a.morph = name;
+    b.morph = name;
+    film.isFilm = true;
+    status = '${a.name} morphs into ${b.name} across join ${join + 1}';
+    _changed(actions: true);
+  }
+
+  /// Takes [p] out of its morph, and its partners with it.
+  void unpair(PartLayer p) {
+    _record('Unpair a morph');
+    unpairQuiet(p);
+    _changed(actions: true);
+  }
+
+  /// [unpair] with no undo step of its own.
+  void unpairQuiet(PartLayer p) {
+    final m = p.morph;
+    if (m == null) return;
+    for (final pair in film.morphs) {
+      if (pair.from == p || pair.to == p) {
+        pair.from.morph = null;
+        pair.to.morph = null;
+      }
+    }
+    p.morph = null;
+  }
+
+  /// The morphs part [p] of the scene edited is in: across the join into
+  /// this scene and the join out of it.
+  List<MorphPair> morphsOf(PartLayer p) => [
+    for (final m in film.morphs)
+      if (m.from == p || m.to == p) m,
+  ];
+
+  /// Adds a phone showing [screen] in front of the scene's others, and
+  /// selects it.
+  void addPhone(String screen) {
+    _record('Add a phone');
+    final p = PhoneLayer(screen: screen, id: _scene.nextPhoneId());
+    _scene.phones.add(p);
+    selected = p.id;
+    _changed(actions: true);
+  }
+
   // ── Undo and redo ────────────────────────────────────────────────────
 
   final _undo = <_Snapshot>[];
@@ -999,7 +1439,7 @@ class EditorController extends ChangeNotifier {
       if (quick && label == _lastLabel && _undo.isNotEmpty) return;
     }
     _lastLabel = label;
-    _undo.add(_Snapshot(_scene.encode(), label));
+    _undo.add(_Snapshot(film.encode(), label));
     if (_undo.length > 200) _undo.removeAt(0);
     _redo.clear();
   }
@@ -1016,7 +1456,7 @@ class EditorController extends ChangeNotifier {
     if (--_gesture > 0) return;
     if (_gestureRecorded &&
         _undo.isNotEmpty &&
-        _undo.last.json == _scene.encode()) {
+        _undo.last.json == film.encode()) {
       _undo.removeLast();
     }
     _lastLabel = null;
@@ -1026,7 +1466,7 @@ class EditorController extends ChangeNotifier {
   void undo() {
     if (_undo.isEmpty) return;
     final s = _undo.removeLast();
-    _redo.add(_Snapshot(_scene.encode(), s.label));
+    _redo.add(_Snapshot(film.encode(), s.label));
     _restore(s.json);
     status = 'Undid: ${s.label}';
     notifyListeners();
@@ -1036,7 +1476,7 @@ class EditorController extends ChangeNotifier {
   void redo() {
     if (_redo.isEmpty) return;
     final s = _redo.removeLast();
-    _undo.add(_Snapshot(_scene.encode(), s.label));
+    _undo.add(_Snapshot(film.encode(), s.label));
     _restore(s.json);
     status = 'Redid: ${s.label}';
     notifyListeners();
@@ -1044,10 +1484,10 @@ class EditorController extends ChangeNotifier {
 
   void _restore(String json) {
     final before = _actionsSig();
-    _scene.assign(
-      SceneDoc.fromJson((jsonDecode(json) as Map).cast<String, Object?>()),
+    film.assign(
+      FilmDoc.fromJson((jsonDecode(json) as Map).cast<String, Object?>()),
     );
-    if (_scene.layer(selected) == null) selected = _scene.phone.id;
+    _keepPlace();
     syncScriptFromScene();
     selectedKey = null;
     selectedKeys.clear();
@@ -1058,12 +1498,13 @@ class EditorController extends ChangeNotifier {
     edits.ping();
     notifyListeners();
     // What the app was told may have changed: show the moment exactly.
-    if (_actionsSig() != before) onSettle?.call(t);
+    if (_actionsSig() != before) onSettle?.call(localT);
   }
 
   String _actionsSig() => jsonEncode([
-    for (final l in _scene.layers)
-      [l.id, for (final a in l.actions) a.toJson()],
+    sceneIndex,
+    for (final s in film.scenes)
+      for (final l in s.layers) [l.id, for (final a in l.actions) a.toJson()],
   ]);
 
   // ── The view camera ──────────────────────────────────────────────────
@@ -1074,7 +1515,7 @@ class EditorController extends ChangeNotifier {
   final view = ValueNotifier<CameraPose?>(null);
 
   /// The shot's camera at the playhead.
-  CameraPose get shotCamera => cameraAt(_scene, t);
+  CameraPose get shotCamera => cameraAt(_scene, localT);
 
   /// What the viewport looks through now.
   CameraPose get viewing => view.value ?? shotCamera;
@@ -1135,7 +1576,7 @@ class EditorController extends ChangeNotifier {
       (Prop.targetX, v.targetX),
       (Prop.targetY, v.targetY),
     ]) {
-      c.track(p).set(t, value, tolerance: _half);
+      c.track(p).set(localT, value, tolerance: _half);
     }
     view.value = null;
     _changed();
@@ -1179,22 +1620,28 @@ class EditorController extends ChangeNotifier {
   /// Detaches the [index]th widget of type [type] from the screen as a new
   /// part: it lifts at the playhead, from a first path key where it sat,
   /// and leaves what its [kind] leaves. The part is selected.
-  PartLayer detach(String type, {int index = 0, PartKind? kind}) {
+  PartLayer detach(
+    String type, {
+    int index = 0,
+    PartKind? kind,
+    String phone = 'phone',
+  }) {
     _record('Detach $type');
     var n = 0;
     while (_scene.layer('part-$n') != null) {
       n++;
     }
-    final at = snap(t);
+    final at = snap(localT);
     final part = PartLayer(
       id: 'part-$n',
       type: type,
+      phone: phone,
       index: index,
       partKind: kind,
       lift: at,
       path: [PathKey(at, vm.Vector3.zero())],
     );
-    _scene.parts.add(part);
+    _scene.addPart(part);
     detaching = false;
     selected = part.id;
     selectedKey = null;
@@ -1357,7 +1804,7 @@ class EditorController extends ChangeNotifier {
         status = 'Saved $name';
       }
     } else {
-      _scene.save(path);
+      film.save(path);
       status = 'Saved $name';
     }
     _savedStamp = _stamp();
@@ -1370,10 +1817,10 @@ class EditorController extends ChangeNotifier {
   /// the Script pane with its problems, and the scene stays as it was.
   void reload() {
     final name = File(path).uri.pathSegments.last;
-    final SceneDoc next;
+    final FilmDoc next;
     final text = _fileScript();
     try {
-      next = SceneDoc.load(path);
+      next = FilmDoc.load(path);
     } on ScriptException catch (e) {
       if (text != null) {
         _setScript(text);
@@ -1385,17 +1832,17 @@ class EditorController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    _scene = next;
+    film = next;
     _undo.clear();
     _redo.clear();
     view.value = null;
-    if (_scene.layer(selected) == null) selected = _scene.phone.id;
+    _keepPlace();
     selectedKey = null;
     selectedKeys.clear();
     selectedPreset = null;
     selectedAction = null;
     dirty = false;
-    _setScript(text ?? _scene.toScript());
+    _setScript(text ?? film.toScript());
     litLines = {};
     scriptVersion.value++;
     _savedStamp = _stamp();

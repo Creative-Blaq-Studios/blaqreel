@@ -3,6 +3,7 @@
 // leaving its look in its slot and a soft shadow on the screen, words over
 // the frame, all moved by the scene's camera. Everything it draws comes
 // from evaluate(scene, t), so the editor's preview and the render agree.
+import 'dart:io' show File;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -16,6 +17,7 @@ import 'package:vector_math/vector_math.dart' as vm;
 
 import '../clock/frame_clock.dart';
 import '../doc/action.dart';
+import '../doc/backdrop.dart';
 import '../doc/evaluate.dart';
 import '../doc/layers.dart';
 import '../doc/leave.dart';
@@ -87,6 +89,22 @@ class ShotStageHandle {
   /// The stage's size, in points.
   Size? get size => _state?.context.size;
 
+  /// Where part [id]'s slot-sized box is drawn now, at its pose (whether
+  /// or not the scene draws it: a morph carrying it draws it here), as its
+  /// four corners in the stage's points, clockwise from its top-left. Null
+  /// before the part is found.
+  List<Offset>? quad(String id) => _state?._quad(id);
+
+  /// A live copy of part [id] for a morph to draw: the copy, the size of
+  /// the box it is laid out in (its slot's width, its top its slot's top),
+  /// the slot's own size, and the part's look now. Null before it is found.
+  ({Widget copy, Size box, Size slot, Pose pose})? morphCopy(String id) =>
+      _state?._morphCopy(id);
+
+  /// Rings when the stage found its parts or read their grounds (a morph
+  /// drawn from it may draw again).
+  final found = StageSignal();
+
   /// The camera the stage is drawn through now (the view camera, when the
   /// editor has one), over the stage's size: for turning points on the
   /// stage into 3D and back.
@@ -103,19 +121,38 @@ class ShotStageHandle {
       _state?._candidatesAt(point) ?? const [];
 
   /// The corners of [rect] (screen points) on the glass, in the stage's
-  /// points.
-  List<Offset>? screenOutline(Rect rect) =>
+  /// points ([phoneId] says which phone's, on a stage of several).
+  List<Offset>? screenOutline(Rect rect, {String? phoneId}) =>
       _state?._corners(_state!._screenLayerKey, rect);
 
   _ShotStageState? _state;
 }
 
+/// Rings when something a stage draws from has changed.
+class StageSignal extends ChangeNotifier {
+  /// Rings.
+  void ring() => notifyListeners();
+}
+
 /// A widget on the screen that can be detached as a part: its type's
-/// name, which match of that name it is, where it sits (screen points) and
-/// what kind of widget it looks like.
+/// name, which match of that name it is, where it sits (screen points),
+/// what kind of widget it looks like, and which phone's screen it is on.
 class DetachCandidate {
   /// A candidate.
-  const DetachCandidate(this.type, this.index, this.slot, this.kind);
+  const DetachCandidate(
+    this.type,
+    this.index,
+    this.slot,
+    this.kind, {
+    this.phone = 'phone',
+  });
+
+  /// The same widget, on phone [id]'s screen.
+  DetachCandidate on(String id) =>
+      DetachCandidate(type, index, slot, kind, phone: id);
+
+  /// The phone whose screen it is on.
+  final String phone;
 
   /// The widget's type, as the screen builds it.
   final String type;
@@ -160,6 +197,8 @@ class ShotStage extends StatefulWidget {
     this.frozen = false,
     this.viewCamera,
     this.onion,
+    this.carried = const {},
+    this.ground = true,
   });
 
   /// How the app's screens are drawn.
@@ -206,6 +245,16 @@ class ShotStage extends StatefulWidget {
   /// editor's onion skin. Never set for a render.
   final String? onion;
 
+  /// The parts a morph is carrying across a join now: their slots show
+  /// what they leave, and their own copies are not drawn (the film draws
+  /// them, flying).
+  final Set<String> carried;
+
+  /// Whether the stage draws the scene's ground (the first phone of a
+  /// scene does; those in front of it, and a scene with none of its own,
+  /// stand on what is behind them).
+  final bool ground;
+
   /// The frame's size in the stage's points.
   Size get frame =>
       Size(scene.width / shotPixelRatio, scene.height / shotPixelRatio);
@@ -235,6 +284,9 @@ class _Found {
 
   /// A third live copy, for the onion skin (made when first wanted).
   Widget? onion;
+
+  /// A live copy for a morph to fly (made when first wanted).
+  Widget? morph;
 
   /// The colour it sat on: the patch a lift leaves.
   final ground = ValueNotifier<Color>(const Color(0x00000000));
@@ -271,7 +323,11 @@ class _ShotStageState extends State<ShotStage> {
     boundary: _screenKey,
     statusBar: widget.kit.statusBar,
   );
-  late StageState _now = evaluate(widget.scene, secondsOf(widget.time.value));
+  late StageState _now = evaluate(
+    widget.scene,
+    secondsOf(widget.time.value),
+    carried: widget.carried,
+  );
   late final ValueNotifier<StageCamera> _camera = ValueNotifier(
     stageCameraOf(widget.viewCamera?.value ?? _now.camera),
   );
@@ -294,6 +350,7 @@ class _ShotStageState extends State<ShotStage> {
     widget.edits?.addListener(_refresh);
     widget.viewCamera?.addListener(_refresh);
     widget.handle?._state = this;
+    widget.stage.owner = this;
     _placePhone();
     _lookSoon();
   }
@@ -324,9 +381,13 @@ class _ShotStageState extends State<ShotStage> {
     widget.viewCamera?.removeListener(_refresh);
     if (widget.handle?._state == this) widget.handle?._state = null;
     _camera.dispose();
-    widget.stage.phone.node
-      ..localTransform = vm.Matrix4.identity()
-      ..visible = true;
+    // The stage may be another's already (a scene mounted afresh on it).
+    if (widget.stage.owner == this) {
+      widget.stage.owner = null;
+      widget.stage.phone.node
+        ..localTransform = vm.Matrix4.identity()
+        ..visible = true;
+    }
     super.dispose();
   }
 
@@ -334,7 +395,11 @@ class _ShotStageState extends State<ShotStage> {
   /// the scene was edited.
   void _refresh() {
     if (!mounted) return;
-    _now = evaluate(widget.scene, secondsOf(widget.time.value));
+    _now = evaluate(
+      widget.scene,
+      secondsOf(widget.time.value),
+      carried: widget.carried,
+    );
     _camera.value = stageCameraOf(widget.viewCamera?.value ?? _now.camera);
     _placePhone();
     setState(() {});
@@ -419,8 +484,18 @@ class _ShotStageState extends State<ShotStage> {
         changed = true;
       }
     }
-    if (changed) setState(() {});
+    if (changed) {
+      setState(() {});
+      widget.handle?.found.ring();
+    }
     final all = _found.length == parts.length;
+    // A hidden phone's screen is never painted, so there is nothing to
+    // read: what its parts leave is never seen either.
+    if (!widget.scene.phone.visible) {
+      for (final f in _found.values) {
+        f.groundKnown = true;
+      }
+    }
     if (all && _found.values.any((f) => !f.groundKnown)) {
       _readGrounds(root);
     }
@@ -630,7 +705,18 @@ class _ShotStageState extends State<ShotStage> {
             alignment: Alignment.topLeft,
             child: Padding(
               padding: EdgeInsets.all(ghost ? 1 : 0),
-              child: SizedBox(width: slot.width, child: copy),
+              // Its own height, as on the screen: a card that fills the
+              // height it is given (AppCard does) would otherwise grow to
+              // the whole box.
+              child: SizedBox(
+                width: slot.width,
+                child: OverflowBox(
+                  alignment: Alignment.topLeft,
+                  minHeight: 0,
+                  maxHeight: double.infinity,
+                  child: copy,
+                ),
+              ),
             ),
           ),
         ),
@@ -707,7 +793,7 @@ class _ShotStageState extends State<ShotStage> {
   }
 
   List<Offset>? _outline(String id) {
-    if (id == 'phone') return _corners(_screenLayerKey);
+    if (id == widget.scene.phone.id) return _corners(_screenLayerKey);
     final textKey = _textKeys[id];
     if (textKey != null) return _corners(textKey);
     final i = widget.scene.parts.indexWhere((p) => p.id == id);
@@ -716,6 +802,77 @@ class _ShotStageState extends State<ShotStage> {
     final s = _now.parts[i];
     if (!s.lifted) return _slotOutline(i);
     return _corners(f.cardKey, Offset.zero & f.slot.size);
+  }
+
+  List<Offset>? _quad(String id) {
+    final i = widget.scene.parts.indexWhere((p) => p.id == id);
+    final f = i < 0 ? null : _found[i];
+    final me = context.findRenderObject();
+    if (f == null ||
+        me is! RenderBox ||
+        !me.hasSize ||
+        i >= _now.parts.length) {
+      return null;
+    }
+    final m = _placeAt(f, _now.parts[i].pose)();
+    final camera = _camera.value;
+    final r = Offset.zero & f.slot.size;
+    final out = <Offset>[];
+    for (final p in [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft]) {
+      final at = camera.project(
+        m.transformed3(vm.Vector3(p.dx, p.dy, 0)),
+        me.size,
+      );
+      if (at == null) return null;
+      out.add(at);
+    }
+    return out;
+  }
+
+  ({Widget copy, Size box, Size slot, Pose pose})? _morphCopy(String id) {
+    final i = widget.scene.parts.indexWhere((p) => p.id == id);
+    final f = i < 0 ? null : _found[i];
+    if (f == null || i >= _now.parts.length) return null;
+    final copy = f.morph ??= _copy(
+      f.element,
+      f.slot,
+      i,
+      ghost: false,
+      onion: true,
+    );
+    return (
+      copy: copy,
+      box: _box(f.slot),
+      slot: f.slot.size,
+      pose: _now.parts[i].pose,
+    );
+  }
+
+  /// Where a part's box goes for [pose]: its slot moved by the pose's x and
+  /// y, lifted by its z, turned and sized about its own centre.
+  vm.Matrix4 Function() _placeAt(_Found f, Pose pose) {
+    final phone = widget.stage.phone;
+    final box = _box(f.slot);
+    return () {
+      final rect = Rect.fromLTWH(
+        f.slot.left + pose.x,
+        f.slot.top + pose.y,
+        box.width,
+        box.height,
+      );
+      final base = phone.rectToWorld(rect, lift: 0.2 + pose.z);
+      if (!pose.turned && pose.scale == 1) return base;
+      final c = f.slot.size.center(Offset.zero);
+      return mul([
+        base,
+        vm.Matrix4.translationValues(c.dx, c.dy, 0),
+        vm.Matrix4.rotationZ(radians(pose.rotateZ)),
+        vm.Matrix4.rotationY(radians(pose.rotateY)),
+        vm.Matrix4.rotationX(radians(pose.rotateX)),
+        vm.Matrix4.diagonal3Values(pose.scale, pose.scale, pose.scale),
+        vm.Matrix4.translationValues(-c.dx, -c.dy, 0),
+      ]);
+    };
   }
 
   List<Offset>? _slotOutline(int i) {
@@ -932,7 +1089,7 @@ class _ShotStageState extends State<ShotStage> {
       left: f.slot.left - 1,
       top: f.slot.top - 1,
       child: Visibility(
-        visible: s.visible && s.lifted && look != null,
+        visible: s.leaving && look != null,
         maintainState: true,
         maintainAnimation: true,
         maintainSize: true,
@@ -985,7 +1142,7 @@ class _ShotStageState extends State<ShotStage> {
     final s = _now;
     final phone = widget.stage.phone;
     final parts = widget.scene.parts;
-    final bg = widget.scene.background;
+    final ground = widget.scene.ground;
 
     Widget screen = _mount;
     if (widget.frozen) screen = TickerMode(enabled: false, child: screen);
@@ -1019,7 +1176,7 @@ class _ShotStageState extends State<ShotStage> {
       final f = _found[i];
       if (f == null || i >= s.parts.length) continue;
       final ps = s.parts[i];
-      final up = ps.visible && ps.lifted;
+      final up = ps.up;
       final pose = ps.pose;
       final box = _box(f.slot);
       screenChildren.add(_leaveFor(f, ps, i));
@@ -1038,28 +1195,9 @@ class _ShotStageState extends State<ShotStage> {
           ),
         );
       }
-      vm.Matrix4 placeAt(Pose pose) {
-        final rect = Rect.fromLTWH(
-          f.slot.left + pose.x,
-          f.slot.top + pose.y,
-          box.width,
-          box.height,
-        );
-        final base = phone.rectToWorld(rect, lift: 0.2 + pose.z);
-        if (!pose.turned && pose.scale == 1) return base;
-        // Turned and sized about the part's own centre, in its points
-        // (x right, y down, z into the screen).
-        final c = f.slot.size.center(Offset.zero);
-        return mul([
-          base,
-          vm.Matrix4.translationValues(c.dx, c.dy, 0),
-          vm.Matrix4.rotationZ(radians(pose.rotateZ)),
-          vm.Matrix4.rotationY(radians(pose.rotateY)),
-          vm.Matrix4.rotationX(radians(pose.rotateX)),
-          vm.Matrix4.diagonal3Values(pose.scale, pose.scale, pose.scale),
-          vm.Matrix4.translationValues(-c.dx, -c.dy, 0),
-        ]);
-      }
+      // Turned and sized about the part's own centre, in its points (x
+      // right, y down, z into the screen).
+      vm.Matrix4 placeAt(Pose pose) => _placeAt(f, pose)();
 
       vm.Matrix4 place() => placeAt(pose);
       if (up && widget.onion == parts[i].id) {
@@ -1121,17 +1259,13 @@ class _ShotStageState extends State<ShotStage> {
       pixelRatio: widget.pixelRatio,
       clock: widget.onClock ? _clockClock : null,
       onTick: widget.onClock ? (_, dt) => widget.stage.scene.update(dt) : null,
-      background: widget.transparent || bg.isEmpty
+      background:
+          widget.transparent ||
+              !widget.ground ||
+              ground == null ||
+              ground.isNone
           ? null
-          : DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: bg.length == 1 ? [bg[0], bg[0]] : bg,
-                ),
-              ),
-            ),
+          : BackdropView(ground),
     );
     if (s.texts.isEmpty) return stage;
     return LayoutBuilder(
@@ -1145,7 +1279,7 @@ class _ShotStageState extends State<ShotStage> {
             stage,
             for (final t in s.texts)
               if (t.visible)
-                _TextOnFrame(
+                TextOnFrame(
                   key: ValueKey(t.id),
                   state: t,
                   centre: size.center(Offset.zero),
@@ -1159,10 +1293,53 @@ class _ShotStageState extends State<ShotStage> {
   }
 }
 
+/// What a scene or a film stands on: a flat colour, a gradient top to
+/// bottom, or a picture (a path from the app's folder) filling the frame.
+class BackdropView extends StatelessWidget {
+  /// [ground], drawn to fill its box.
+  const BackdropView(this.ground, {super.key});
+
+  /// The ground.
+  final Backdrop ground;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = ground.colours;
+    final image = ground.image;
+    Widget? colour;
+    if (c.isNotEmpty) {
+      colour = DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: c.length == 1 ? [c[0], c[0]] : c,
+          ),
+        ),
+      );
+    }
+    if (image == null) return colour ?? const SizedBox.expand();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ?colour,
+        Image.file(
+          File(image),
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          errorBuilder: (_, _, _) => const SizedBox.expand(),
+        ),
+      ],
+    );
+  }
+}
+
 /// Words over the frame, placed from its centre, turned and sized about
 /// their own centre, with a touch of perspective for depth.
-class _TextOnFrame extends StatelessWidget {
-  const _TextOnFrame({
+class TextOnFrame extends StatelessWidget {
+  /// Words placed by [state] from [centre], [width] wide at most, keyed
+  /// [textKey] (to find where they are drawn).
+  const TextOnFrame({
     super.key,
     required this.state,
     required this.centre,
@@ -1170,9 +1347,16 @@ class _TextOnFrame extends StatelessWidget {
     required this.textKey,
   });
 
+  /// The words now.
   final TextState state;
+
+  /// The frame's centre, in the box's points.
   final Offset centre;
+
+  /// How wide the words may run.
   final double width;
+
+  /// Keys the drawn words.
   final GlobalKey textKey;
 
   @override
@@ -1522,3 +1706,9 @@ extension on _ShotStageState {
     return found;
   }
 }
+
+/// [child] with [pose]'s opacity, colour, blur and corners, each only when
+/// it changes something (so an untouched layer draws exactly as the app
+/// does).
+Widget applyLooks(Widget child, Pose pose, {Size? clipTo}) =>
+    _ShotStageState._looks(child, pose, clipTo: clipTo);

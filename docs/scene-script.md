@@ -35,6 +35,81 @@ scene "say-it-lift" 5s
       type "Fynbos Market R842 for groceries, …" at 1.8s for 1.8s
 ```
 
+## A film of scenes
+
+A file can hold a whole film instead of one scene (decisions Q7 and Q8): scenes in order, each on its own clock from 0 s, the join between each pair, and a film level above them, on the film's own clock, for what spans scenes. A lone scene's file stays a scene's file; adding a second scene in the editor makes it a film.
+
+```
+film "khumio-promo"
+  size 1080×1920
+  fps 30
+  ground #F4F1EA #E4DED2
+
+  title "Share a wallet. Then just say it."
+    shows from 0.8s to 13.6s
+    at 0s y 410
+    rise in at 0.8s for 0.6s
+    fade out at 13s for 0.5s
+
+  scene "invite" 10s
+    ground #FFF6DC #FFE3A3
+
+    camera
+      at 0s turn 28° tilt 14° distance 31 fov 35° aim x 0 aim y 0.3 ease cinematic
+
+    phone invite
+      part AppCard
+        morph appcard
+
+  crossfade for 0.8s
+
+  scene "say-it" 12s
+    ground #E9ECF1 #CDD2DB
+
+    phone say-it-live
+      …
+
+    phone invite
+      hidden
+
+      part AppCard
+        morph appcard
+        at 0s move 0 0 300
+        at 0s scale 175%
+
+  push left for 0.6s
+
+  scene "goals" 9.4s
+    …
+```
+
+### Under `film`
+
+| Line | Means |
+| --- | --- |
+| `size <w>×<h>`, `fps <n>` | Every scene's frame and rate (a scene in a film writes neither). |
+| `ground <colours> [from <time>] [to <time>]` | The film's ground, behind every scene with none of its own, on the film's clock. |
+| `ground image "<path>" [from …] [to …]` | A picture (from the app's folder) for the film's ground. |
+| `title "<words>"` | Words over every scene, on the film's clock: a title that stays up across a join. Its lines are a `text`'s; its `shows`, keys and presets are in film seconds. Ids are `title-<n>`. |
+| `music "<file>" [from …] [to …]` | Music under the film. Kept for step 5 (sound): read, written and shown, not yet heard. |
+| `scene "<name>" <length>` | A scene, on its own clock from 0 s; names are unique in the film. |
+| `crossfade for <time> [ease …]` | A join between the scenes either side of it: this one fades out over the next. |
+| `push left\|right\|up\|down for <time> [ease …]` | Both scenes travel that way: the next pushes this one off. |
+| `zoom-through for <time> [ease …]` | The frame flies on into this scene as it fades; the next comes up from further back. |
+| `cut` | The next scene simply starts. It is also what no join line means, so the editor leaves it out. |
+
+A join's length is how long its two scenes overlap: scene B starts that long before scene A ends, and both play, each on its own clock. Scene i+1 starts on film frame `start(i) + frames(i) − joinFrames(i)`.
+
+### New in a scene
+
+| Line | Means |
+| --- | --- |
+| `ground image "<path>"` | A picture to stand on. In a film, a scene with no `ground` line stands on the film's. |
+| `phone <screen>` (several) | Phones back to front, each with its own screen. The first is `phone`, then `phone-1`, `phone-2` (`id` to name one otherwise). Parts sit under their phone. |
+| `morph <name>` (under a part) | Across the join into the next scene, this part flies and resizes from its spot here to the spot of the part there with the same morph name, while the join plays. |
+
+The parser says plainly when a join is not between two scenes, two joins sit in a row, two scenes share a name, a scene in a film writes its own size or fps, a scene has two grounds, or a morph name has no partner in a neighbouring scene (a warning).
+
 ## How it is written
 
 - **Indent:** two spaces for each step in. A tab, an odd indent, or a line indented under something that holds no lines is an error.
@@ -66,7 +141,7 @@ Every number is kept to a millionth, as the JSON form keeps it, and written with
 
 | Line | Means |
 | --- | --- |
-| `scene "<name>" <length>` | The scene: its name (its renders are named after it) and how long it runs. First, against the left edge, once. |
+| `scene "<name>" <length>` | The scene: its name (its renders are named after it) and how long it runs. First, against the left edge, once. Or `film "<name>"` for a film of scenes (below). |
 
 ### Under `scene`
 
@@ -77,7 +152,7 @@ Every number is kept to a millionth, as the JSON form keeps it, and written with
 | `ground <colour> …` or `ground none` | The ground behind the phone, top to bottom; `none` for a see-through render. |
 | `camera` | The camera. Its lines are its keys. |
 | `text "<words>"` | Words over the frame, placed from its centre. Any number of them, back to front. |
-| `phone <screen>` | The phone, showing the kit's screen. Required, once. Its parts are indented under it. |
+| `phone <screen>` | A phone, showing the kit's screen. At least one; several stand back to front. Its parts are indented under it. |
 
 ### Keys: `at <time> …`
 

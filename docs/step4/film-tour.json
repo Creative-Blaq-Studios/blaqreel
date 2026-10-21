@@ -1,0 +1,381 @@
+{
+  "shot:01-seed": {
+    "t": 0.0,
+    "selected": "phone",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/01-seed.png"
+  },
+  "shot:02-invite-ground": {
+    "t": 0.0,
+    "selected": "ground",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/02-invite-ground.png"
+  },
+  "shot:03-invite-camera": {
+    "t": 10.0,
+    "selected": "camera",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/03-invite-camera.png"
+  },
+  "shot:04-detach-AppCard": {
+    "t": 0.0,
+    "selected": "phone",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/04-detach-AppCard.png"
+  },
+  "inviteCard": "part-0",
+  "shot:05-invite-card-detached": {
+    "t": 0.0,
+    "selected": "part-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/05-invite-card-detached.png"
+  },
+  "shot:06-new-scene-screens": {
+    "t": 0.0,
+    "selected": "part-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/06-new-scene-screens.png"
+  },
+  "shot:07-say-it-added": {
+    "t": 0.0,
+    "selected": "ground",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/07-say-it-added.png"
+  },
+  "shot:08-say-it-camera": {
+    "t": 4.0,
+    "selected": "camera",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/08-say-it-camera.png"
+  },
+  "shot:09-detach-SayItTranscript": {
+    "t": 4.0,
+    "selected": "phone",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/09-detach-SayItTranscript.png"
+  },
+  "typingSettledMs": 45,
+  "shot:10-say-it-transcript": {
+    "t": 5.6,
+    "selected": "part-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/10-say-it-transcript.png"
+  },
+  "shot:11-second-phone": {
+    "t": 0.0,
+    "selected": "phone-1",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/11-second-phone.png"
+  },
+  "shot:12-detach-AppCard": {
+    "t": 0.0,
+    "selected": "phone-1",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/12-detach-AppCard.png"
+  },
+  "shot:13-say-it-hero": {
+    "t": 0.4,
+    "selected": "part-1",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/13-say-it-hero.png"
+  },
+  "shot:14-detach-_LeadGoalCard": {
+    "t": 1.6,
+    "selected": "phone",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/14-detach-_LeadGoalCard.png"
+  },
+  "shot:15-goals": {
+    "t": 3.5,
+    "selected": "text-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/15-goals.png"
+  },
+  "shot:16-join-crossfade": {
+    "t": 3.5,
+    "selected": "join-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/16-join-crossfade.png"
+  },
+  "shot:17-join-push": {
+    "t": 3.5,
+    "selected": "join-1",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/17-join-push.png"
+  },
+  "shot:18-title-added": {
+    "t": 0.8,
+    "selected": "title-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/18-title-added.png"
+  },
+  "titleSpan": [
+    0.8,
+    13.6
+  ],
+  "shot:19-title-stretched": {
+    "t": 0.8,
+    "selected": "title-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/19-title-stretched.png"
+  },
+  "shot:20-title-fade-out": {
+    "t": 13.0,
+    "selected": "title-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/20-title-fade-out.png"
+  },
+  "shot:21-morph-offer": {
+    "t": 0.0,
+    "selected": "part-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/21-morph-offer.png"
+  },
+  "morphs": [
+    "MorphPair(appcard, join 0, part-0 → part-1)"
+  ],
+  "shot:22-morph-paired": {
+    "t": 0.0,
+    "selected": "part-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/22-morph-paired.png"
+  },
+  "shot:23-join-preview": {
+    "t": 9.6,
+    "selected": "join-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/23-join-preview.png"
+  },
+  "shot:24-scrub-join-0": {
+    "t": 9.2,
+    "selected": "join-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/24-scrub-join-0.png"
+  },
+  "shot:25-scrub-join-1": {
+    "t": 9.466667,
+    "selected": "join-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/25-scrub-join-1.png"
+  },
+  "shot:26-scrub-join-2": {
+    "t": 9.7,
+    "selected": "join-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/26-scrub-join-2.png"
+  },
+  "shot:27-scrub-join-3": {
+    "t": 9.966667,
+    "selected": "join-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/27-scrub-join-3.png"
+  },
+  "scrubAcrossJoin": [
+    {
+      "t": 9.2,
+      "scenes": [
+        1,
+        0
+      ],
+      "morph": 0.0,
+      "quadFrom": [
+        [
+          153.32447111606598,
+          439.4522953033447
+        ],
+        [
+          386.7254340648651,
+          439.43530082702637
+        ],
+        [
+          386.7193830013275,
+          522.7617073059082
+        ],
+        [
+          153.3305060863495,
+          522.7425384521484
+        ]
+      ],
+      "quadTo": [
+        [
+          34.86616373062134,
+          397.5936985015869
+        ],
+        [
+          505.13383626937866,
+          397.5936985015869
+        ],
+        [
+          505.13383626937866,
+          565.4513168334961
+        ],
+        [
+          34.86616373062134,
+          565.4513168334961
+        ]
+      ]
+    },
+    {
+      "t": 9.466667,
+      "scenes": [
+        1,
+        0
+      ],
+      "morph": 0.1888944175839424,
+      "quadFrom": [
+        [
+          153.23108196258545,
+          439.55077171325684
+        ],
+        [
+          386.7896783351898,
+          439.5435905456543
+        ],
+        [
+          386.7871677875519,
+          522.9167747497559
+        ],
+        [
+          153.2335764169693,
+          522.908935546875
+        ]
+      ],
+      "quadTo": [
+        [
+          34.86616373062134,
+          397.5936985015869
+        ],
+        [
+          505.13383626937866,
+          397.5936985015869
+        ],
+        [
+          505.13383626937866,
+          565.4513168334961
+        ],
+        [
+          34.86616373062134,
+          565.4513168334961
+        ]
+      ]
+    },
+    {
+      "t": 9.7,
+      "scenes": [
+        1,
+        0
+      ],
+      "morph": 0.8371905586123467,
+      "quadFrom": [
+        [
+          153.18466901779175,
+          439.59975242614746
+        ],
+        [
+          386.82154297828674,
+          439.59757804870605
+        ],
+        [
+          386.82080268859863,
+          522.9940223693848
+        ],
+        [
+          153.18542540073395,
+          522.9917335510254
+        ]
+      ],
+      "quadTo": [
+        [
+          34.86616373062134,
+          397.5936985015869
+        ],
+        [
+          505.13383626937866,
+          397.5936985015869
+        ],
+        [
+          505.13383626937866,
+          565.4513168334961
+        ],
+        [
+          34.86616373062134,
+          565.4513168334961
+        ]
+      ]
+    },
+    {
+      "t": 9.966667,
+      "scenes": [
+        1,
+        0
+      ],
+      "morph": 1.0,
+      "quadFrom": [
+        [
+          153.16513180732727,
+          439.6203804016113
+        ],
+        [
+          386.83496475219727,
+          439.62035179138184
+        ],
+        [
+          386.8349325656891,
+          523.0265808105469
+        ],
+        [
+          153.16514790058136,
+          523.0265808105469
+        ]
+      ],
+      "quadTo": [
+        [
+          34.86618384718895,
+          397.5937271118164
+        ],
+        [
+          505.1338040828705,
+          397.5937271118164
+        ],
+        [
+          505.1338040828705,
+          565.4512596130371
+        ],
+        [
+          34.86618384718895,
+          565.4512596130371
+        ]
+      ]
+    }
+  ],
+  "shot:28-scrub-push": {
+    "t": 0.266667,
+    "selected": "join-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/28-scrub-push.png"
+  },
+  "savedEqualsEdited": true,
+  "frames": 900,
+  "seconds": 30.0,
+  "scenes": [
+    {
+      "name": "invite",
+      "start": 0.0,
+      "length": 10.0
+    },
+    {
+      "name": "say-it",
+      "start": 9.2,
+      "length": 12.0
+    },
+    {
+      "name": "goals",
+      "start": 20.6,
+      "length": 9.4
+    }
+  ],
+  "joins": [
+    {
+      "kind": "crossfade",
+      "length": 0.8
+    },
+    {
+      "kind": "push",
+      "length": 0.6,
+      "way": "left"
+    }
+  ],
+  "sameAsTarget": false,
+  "shot:29-saved": {
+    "t": 0.266667,
+    "selected": "join-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/29-saved.png"
+  },
+  "shot:30-rendering": {
+    "t": 0.266667,
+    "selected": "join-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/30-rendering.png"
+  },
+  "render": {
+    "status": "Rendered: /Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/render/khumio-promo/khumio-promo.mp4",
+    "seconds": 141.233
+  },
+  "shot:31-rendered": {
+    "t": 0.266667,
+    "selected": "join-0",
+    "file": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/step4/tour5/31-rendered.png"
+  },
+  "ok": true
+}

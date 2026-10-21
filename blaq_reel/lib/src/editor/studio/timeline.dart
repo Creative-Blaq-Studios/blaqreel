@@ -98,7 +98,7 @@ class TimelineState extends State<Timeline> {
     // At most: a frame 28 points wide.
     final most = math.max(1.0, 28 * ctrl.scene.fps * d / _laneW);
     final next = z.clamp(1.0, most).toDouble();
-    final at = x ?? _x(ctrl.t).clamp(0, _laneW).toDouble();
+    final at = x ?? _x(ctrl.localT).clamp(0, _laneW).toDouble();
     final t = t0 + at / _pps;
     setState(() {
       zoom = next;
@@ -123,12 +123,12 @@ class TimelineState extends State<Timeline> {
           t0 = _clampT0(t0);
           // While playing, the playhead stays in view.
           if (ctrl.playing && zoom > 1) {
-            final x = _x(ctrl.t);
+            final x = _x(ctrl.localT);
             if (x > _laneW * 0.92 || x < 0) {
-              t0 = _clampT0(ctrl.t - visible * 0.08);
+              t0 = _clampT0(ctrl.localT - visible * 0.08);
             }
           }
-          final x = _x(ctrl.t);
+          final x = _x(ctrl.localT);
           _rows = [];
           var y = 0.0;
           for (final l in scene.layers) {
@@ -502,7 +502,7 @@ class TimelineState extends State<Timeline> {
 
   Widget _diamond(KeyRef ref, int i, double height) {
     const size = 11.0;
-    final here = (ref.t - ctrl.t).abs() < 0.5 / ctrl.scene.fps;
+    final here = (ref.t - ctrl.localT).abs() < 0.5 / ctrl.scene.fps;
     return Positioned(
       key: ValueKey('key-${ref.layer}-${ref.group ?? 'all'}-$i'),
       left: _x(ref.t) - size * 0.72,
@@ -811,7 +811,7 @@ class _Controls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scene = ctrl.scene;
-    final frame = (ctrl.t * scene.fps).round();
+    final frame = (ctrl.localT * scene.fps).round();
     final clip = ctrl.selectedAction == null
         ? null
         : ctrl.layer.actions.elementAtOrNull(ctrl.selectedAction!);
@@ -828,7 +828,7 @@ class _Controls extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Text(
-          '${secs(ctrl.t)} / ${secs(scene.duration)}',
+          '${secs(ctrl.localT)} / ${secs(scene.duration)}',
           style: St.num.copyWith(fontSize: 13),
         ),
         const SizedBox(width: 12),
@@ -984,7 +984,7 @@ class _Ruler extends StatelessWidget {
         child: CustomPaint(
           painter: _RulerPainter(
             ctrl.scene.duration,
-            ctrl.t,
+            ctrl.localT,
             t0,
             pps,
             ctrl.scene.fps,

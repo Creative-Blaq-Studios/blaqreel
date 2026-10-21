@@ -15,6 +15,7 @@ import 'dart:io';
 import 'dart:ui' show Color;
 
 import 'action.dart';
+import 'backdrop.dart';
 import 'color.dart';
 import 'ease.dart';
 import 'ghost.dart';
@@ -41,17 +42,26 @@ class SceneDoc {
   /// How long, in seconds.
   double duration;
 
-  /// The ground behind the phone, top to bottom; none in a see-through
-  /// render.
-  final List<Color> background;
+  /// What the scene stands on; null takes the film's ground there (and a
+  /// lone scene's, [Backdrop.standard]).
+  Backdrop? ground;
+
+  /// The ground's colours, top to bottom, as drawn when nothing else is
+  /// given: [ground]'s, else [Backdrop.standard]'s.
+  List<Color> get background => (ground ?? Backdrop.standard).colours;
 
   /// The camera.
   final CameraLayer camera;
 
-  /// The phone and its screen.
-  final PhoneLayer phone;
+  /// The phones, back to front, each with its own screen: the first is
+  /// [phone].
+  final List<PhoneLayer> phones;
 
-  /// The parts detached from the screen, in the order they were picked.
+  /// The first phone and its screen.
+  PhoneLayer get phone => phones.first;
+
+  /// The parts detached from the phones' screens, in the order they were
+  /// picked; each names its phone ([PartLayer.phone]).
   final List<PartLayer> parts;
 
   /// Words over the frame, back to front.
@@ -65,22 +75,96 @@ class SceneDoc {
     required this.fps,
     required this.duration,
     required this.camera,
-    required this.phone,
+    required PhoneLayer phone,
+    List<PhoneLayer>? morePhones,
     List<PartLayer>? parts,
     List<TextLayer>? texts,
     List<Color>? background,
-  }) : parts = parts ?? [],
+    Backdrop? ground,
+  }) : phones = [phone, ...?morePhones],
+       parts = parts ?? [],
        texts = texts ?? [],
-       background =
-           background ?? [const Color(0xFFEDEFF3), const Color(0xFFD5D9E1)];
+       ground = ground ?? (background == null ? null : Backdrop(background)) {
+    groupParts();
+  }
+
+  /// Puts the parts in their phones' order (keeping their order on each
+  /// phone): how the script writes them, under each phone in turn.
+  void groupParts() {
+    if (phones.length < 2) return;
+    final rank = {for (var k = 0; k < phones.length; k++) phones[k].id: k};
+    final order = [for (var i = 0; i < parts.length; i++) (i, parts[i])]
+      ..sort((x, y) {
+        final c = (rank[x.$2.phone] ?? phones.length).compareTo(
+          rank[y.$2.phone] ?? phones.length,
+        );
+        return c != 0 ? c : x.$1.compareTo(y.$1);
+      });
+    parts
+      ..clear()
+      ..addAll([for (final (_, p) in order) p]);
+  }
+
+  /// Adds [part] after the last part of its phone.
+  void addPart(PartLayer part) {
+    parts.add(part);
+    groupParts();
+  }
 
   /// The scene file format this writes. The first shot files had none: in
   /// them, every camera key set every camera value.
   static const format = 2;
 
   /// Every layer, in the order the editor lists them: the camera, words,
-  /// the phone, then its parts.
-  List<DocLayer> get layers => [camera, ...texts, phone, ...parts];
+  /// then each phone followed by its parts.
+  List<DocLayer> get layers => [
+    camera,
+    ...texts,
+    for (final p in phones) ...[p, ...partsOf(p.id)],
+  ];
+
+  /// The parts detached from phone [phoneId]'s screen, in order.
+  List<PartLayer> partsOf(String phoneId) => [
+    for (final p in parts)
+      if (p.phone == phoneId) p,
+  ];
+
+  /// The phone called [id], or null.
+  PhoneLayer? phoneCalled(String id) {
+    for (final p in phones) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  /// The phone [part] is detached from (the first, if its phone is gone).
+  PhoneLayer phoneOf(PartLayer part) => phoneCalled(part.phone) ?? phone;
+
+  /// The scene as one phone draws it: the same camera, [p] and its parts,
+  /// and (with [words]) the words over the frame, sharing every layer with
+  /// this scene, so an edit to either is an edit to both. The stage draws
+  /// a scene of several phones as one of these per phone, back to front.
+  SceneDoc view(PhoneLayer p, {bool words = true}) => SceneDoc(
+    name: name,
+    width: width,
+    height: height,
+    fps: fps,
+    duration: duration,
+    camera: camera,
+    phone: p,
+    parts: partsOf(p.id),
+    texts: words ? texts : [],
+    ground: ground,
+  );
+
+  /// The id the next phone gets: `phone-1`, `phone-2`, … (the first free).
+  String nextPhoneId() {
+    var n = 1;
+    while (phoneCalled('phone-$n') != null) {
+      n++;
+    }
+    return 'phone-$n';
+  }
 
   /// The layer called [id], or null.
   DocLayer? layer(String id) {
@@ -108,7 +192,7 @@ class SceneDoc {
   /// Reads a scene file: the step-1 shot shape, or this format's.
   factory SceneDoc.fromJson(Map<String, Object?> j) {
     final legacy = (j['format'] as num?) == null;
-    final size = (j['size']! as List).cast<num>();
+    final size = (j['size'] as List? ?? const [1080, 1920]).cast<num>();
     final phoneJson = _map(j['phone']);
     final parts = <PartLayer>[];
     final rawParts = j['parts'] as List? ?? const [];
@@ -140,11 +224,15 @@ class SceneDoc {
       height: size[1].toInt(),
       fps: (j['fps'] as num? ?? 30).toInt(),
       duration: _d(j['duration']),
-      background: [
-        for (final c
-            in j['background'] as List? ?? const ['#EDEFF3', '#D5D9E1'])
-          parseColorHex(c as String),
-      ],
+      // Step 1's shots always named their ground; a scene without one
+      // stands on the film's.
+      ground: j['ground'] != null
+          ? Backdrop.fromJson(j['ground'])
+          : j['background'] != null
+          ? Backdrop.fromJson(j['background'])
+          : legacy
+          ? Backdrop.standard
+          : null,
       camera: CameraLayer(
         tracks: readKeys(
           j['camera'] as List?,
@@ -153,22 +241,22 @@ class SceneDoc {
           ease: legacy ? DocEase.cinematic : DocEase.smooth,
         ),
       ),
-      phone: PhoneLayer(
-        screen: j['screen']! as String,
-        name: phoneJson?['name'] as String?,
-        focus: ScreenFocus.parse(phoneJson?['focus'] as String?),
-        visible: phoneJson?['visible'] as bool? ?? true,
-        tracks: readKeys(phoneJson?['keys'] as List?, Prop.layer),
-        presets: _readPresets(phoneJson?['presets'] as List?),
-        actions: _readActions(phoneJson?['actions'] as List?),
-      ),
+      phone: _readPhone(j['screen']! as String, phoneJson, 'phone'),
+      morePhones: [
+        for (final raw in j['phones'] as List? ?? const [])
+          () {
+            final m = _map(raw)!;
+            return _readPhone(m['screen']! as String, m, m['id']! as String);
+          }(),
+      ],
       parts: parts,
       texts: texts,
     );
   }
 
   /// Reads the scene file at [path]: a script (`.reel`, the project), or
-  /// JSON (any format, read to import it).
+  /// JSON (any format, read to import it). A film's file is read with
+  /// FilmDoc.load.
   factory SceneDoc.load(String path) {
     final text = File(path).readAsStringSync();
     if (isScript(path)) return sceneFromScript(text, file: path);
@@ -187,16 +275,8 @@ class SceneDoc {
 
   /// The scene file's JSON.
   Map<String, Object?> toJson() {
-    final phoneJson = <String, Object?>{
-      if (phone.name != phone.screen) 'name': phone.name,
-      if (!phone.visible) 'visible': false,
-      if (phone.focus != ScreenFocus.unchanged) 'focus': phone.focus.key,
-      if (phone.tracks.values.any((t) => !t.isEmpty))
-        'keys': writeKeys(phone.tracks),
-      if (phone.presets.isNotEmpty) 'presets': _writePresets(phone.presets),
-      if (phone.actions.isNotEmpty)
-        'actions': [for (final a in phone.actions) a.toJson()],
-    };
+    final phoneJson = _writePhone(phone);
+    final g = ground;
     return {
       'format': format,
       'name': name,
@@ -204,9 +284,16 @@ class SceneDoc {
       'size': [width, height],
       'fps': fps,
       'duration': jsonNum(duration),
-      'background': [for (final c in background) colorHex(c)],
+      if (g != null && g.image == null)
+        'background': [for (final c in g.colours) colorHex(c)],
+      if (g != null && g.image != null) 'ground': g.toJson(),
       'camera': writeKeys(camera.tracks),
       if (phoneJson.isNotEmpty) 'phone': phoneJson,
+      if (phones.length > 1)
+        'phones': [
+          for (final p in phones.skip(1))
+            {'id': p.id, 'screen': p.screen, ..._writePhone(p)},
+        ],
       'parts': [for (final p in parts) _writePart(p)],
       if (texts.isNotEmpty) 'texts': [for (final t in texts) _writeText(t)],
     };
@@ -232,9 +319,7 @@ class SceneDoc {
     height = other.height;
     fps = other.fps;
     duration = other.duration;
-    background
-      ..clear()
-      ..addAll(other.background);
+    ground = other.ground;
     void layer(DocLayer to, DocLayer from) {
       to
         ..name = from.name
@@ -251,10 +336,22 @@ class SceneDoc {
     }
 
     layer(camera, other.camera);
-    layer(phone, other.phone);
-    phone
-      ..screen = other.phone.screen
-      ..focus = other.phone.focus;
+    // The first phone stays this object (its id may change); the others
+    // become the other scene's.
+    final first = other.phone;
+    if (first.id == phone.id) {
+      layer(phone, first);
+      phone
+        ..screen = first.screen
+        ..focus = first.focus;
+      phones
+        ..removeRange(1, phones.length)
+        ..addAll(other.phones.skip(1));
+    } else {
+      phones
+        ..clear()
+        ..addAll(other.phones);
+    }
     parts
       ..clear()
       ..addAll(other.parts);
@@ -276,6 +373,8 @@ PartLayer _readPart(Map<String, Object?> j, int i) {
     id: j['id'] as String? ?? 'part-$i',
     type: type,
     name: j['name'] as String?,
+    phone: j['phone'] as String? ?? 'phone',
+    morph: j['morph'] as String?,
     index: (j['index'] as num? ?? 0).toInt(),
     partKind: PartKind.tryParse(j['kind'] as String?),
     lift: _d(j['lift']),
@@ -317,6 +416,8 @@ Map<String, Object?> _writePart(PartLayer p) {
     'id': p.id,
     'type': p.type,
     if (p.name != p.type) 'name': p.name,
+    if (p.phone != 'phone') 'phone': p.phone,
+    if (p.morph != null) 'morph': p.morph,
     if (p.index != 0) 'index': p.index,
     if (p.partKind != null) 'kind': p.partKind!.key,
     if (!p.visible) 'visible': false,
@@ -337,22 +438,54 @@ Map<String, Object?> _writePart(PartLayer p) {
   };
 }
 
-TextLayer _readText(Map<String, Object?> j, int i) => TextLayer(
-  id: j['id'] as String? ?? 'text-$i',
-  text: j['text']! as String,
-  name: j['name'] as String?,
-  size: _d(j['size'], 44),
-  weight: (j['weight'] as num? ?? 800).toInt(),
-  color: j['color'] == null
-      ? const Color(0xFF111114)
-      : parseColorHex(j['color']! as String),
-  from: _d(j['from']),
-  to: j['to'] == null ? double.infinity : _d(j['to']),
-  visible: j['visible'] as bool? ?? true,
-  tracks: readKeys(j['keys'] as List?, Prop.layer),
-  presets: _readPresets(j['presets'] as List?),
-  actions: _readActions(j['actions'] as List?),
-);
+PhoneLayer _readPhone(String screen, Map<String, Object?>? j, String id) =>
+    PhoneLayer(
+      screen: screen,
+      id: id,
+      name: j?['name'] as String?,
+      focus: ScreenFocus.parse(j?['focus'] as String?),
+      visible: j?['visible'] as bool? ?? true,
+      tracks: readKeys(j?['keys'] as List?, Prop.layer),
+      presets: _readPresets(j?['presets'] as List?),
+      actions: _readActions(j?['actions'] as List?),
+    );
+
+Map<String, Object?> _writePhone(PhoneLayer p) => {
+  if (p.name != p.screen) 'name': p.name,
+  if (!p.visible) 'visible': false,
+  if (p.focus != ScreenFocus.unchanged) 'focus': p.focus.key,
+  if (p.tracks.values.any((t) => !t.isEmpty)) 'keys': writeKeys(p.tracks),
+  if (p.presets.isNotEmpty) 'presets': _writePresets(p.presets),
+  if (p.actions.isNotEmpty) 'actions': [for (final a in p.actions) a.toJson()],
+};
+
+/// Reads a text layer from a scene file's JSON (also a film's titles).
+TextLayer readTextJson(
+  Map<String, Object?> j,
+  int i, {
+  String prefix = 'text',
+}) => _readText(j, i, prefix: prefix);
+
+/// A text layer as a scene file's JSON (also a film's titles).
+Map<String, Object?> writeTextJson(TextLayer t) => _writeText(t);
+
+TextLayer _readText(Map<String, Object?> j, int i, {String prefix = 'text'}) =>
+    TextLayer(
+      id: j['id'] as String? ?? '$prefix-$i',
+      text: j['text']! as String,
+      name: j['name'] as String?,
+      size: _d(j['size'], 44),
+      weight: (j['weight'] as num? ?? 800).toInt(),
+      color: j['color'] == null
+          ? const Color(0xFF111114)
+          : parseColorHex(j['color']! as String),
+      from: _d(j['from']),
+      to: j['to'] == null ? double.infinity : _d(j['to']),
+      visible: j['visible'] as bool? ?? true,
+      tracks: readKeys(j['keys'] as List?, Prop.layer),
+      presets: _readPresets(j['presets'] as List?),
+      actions: _readActions(j['actions'] as List?),
+    );
 
 Map<String, Object?> _writeText(TextLayer t) => {
   'id': t.id,

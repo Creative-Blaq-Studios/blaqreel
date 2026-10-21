@@ -117,13 +117,25 @@ enum TargetKind {
 
   /// The scene itself, or a key inside a preset.
   scene,
+
+  /// A film's own setting: its frame, its ground, its music.
+  film,
+
+  /// The join between two scenes of a film ([ScriptTarget.index] is which).
+  join,
 }
 
-/// What a line points at: layer [layer], and the key at [t], or preset or
-/// clip [index].
+/// What a line points at: layer [layer] of scene [scene], and the key at
+/// [t], or preset or clip [index].
 class ScriptTarget {
   /// A target.
-  const ScriptTarget(this.kind, this.layer, {this.t, this.index});
+  const ScriptTarget(
+    this.kind,
+    this.layer, {
+    this.t,
+    this.index,
+    this.scene = 0,
+  });
 
   /// What it is.
   final TargetKind kind;
@@ -134,11 +146,16 @@ class ScriptTarget {
   /// For a key, when.
   final double? t;
 
-  /// For a preset or a clip, which one on the layer.
+  /// For a preset or a clip, which one on the layer; for a join, which.
   final int? index;
 
+  /// Which scene of the film (0 in a lone scene's file); -1 for the film
+  /// level (its titles and settings).
+  final int scene;
+
   @override
-  String toString() => 'ScriptTarget($kind, $layer, t: $t, index: $index)';
+  String toString() =>
+      'ScriptTarget($kind, $layer, t: $t, index: $index, scene: $scene)';
 }
 
 /// One line of the script, read.
@@ -220,7 +237,8 @@ class ScriptDoc {
   /// Each line of the file, as written.
   final List<LexLine> lexed;
 
-  /// The `scene` line, holding everything; null when the file has none.
+  /// The `scene` (or `film`) line, holding everything; null when the file
+  /// has none.
   final ScriptLine? root;
 
   /// Every line read, by its line in the file (null for blank lines,

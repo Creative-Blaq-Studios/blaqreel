@@ -4,34 +4,210 @@
 import 'package:flutter/widgets.dart';
 
 import '../../doc/layers.dart';
+import '../../spec.dart';
 import 'controller.dart';
+import 'film_panels.dart';
 import 'ui.dart';
 
-/// The Layers panel.
-class LayersPanel extends StatelessWidget {
-  /// The panel for [ctrl]'s scene.
-  const LayersPanel({super.key, required this.ctrl});
+/// The Layers panel: the film level (its titles, ground and music, on the
+/// film's clock) above the scene being edited (its ground, camera, words,
+/// and each phone with its parts).
+class LayersPanel extends StatefulWidget {
+  /// The panel for [ctrl]'s film, adding phones from [kit]'s screens.
+  const LayersPanel({super.key, required this.ctrl, this.kit});
 
   /// The editor.
   final EditorController ctrl;
 
+  /// The app's screens, for a new phone.
+  final ReelKit? kit;
+
+  @override
+  State<LayersPanel> createState() => _LayersPanelState();
+}
+
+class _LayersPanelState extends State<LayersPanel> {
+  EditorController get ctrl => widget.ctrl;
+  bool _phone = false;
+
+  Widget _add(String label, String key, VoidCallback onTap) => Padding(
+    padding: const EdgeInsets.only(left: 8),
+    child: Tap(
+      key: ValueKey(key),
+      onTap: onTap,
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: St.accent,
+          fontSize: 11,
+          fontFamily: St.mono,
+        ),
+      ),
+    ),
+  );
+
+  static Widget _group(String a, String b) => Padding(
+    padding: const EdgeInsets.only(top: 4, bottom: 4),
+    child: Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: a.toUpperCase(), style: St.head),
+          TextSpan(
+            text: '  $b',
+            style: const TextStyle(color: St.fg3, fontSize: 9.5),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _setting(
+    String id,
+    String icon,
+    String name,
+    String subtitle, {
+    Widget? lead,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 3),
+    child: Tap(
+      key: ValueKey('layer-$id'),
+      onTap: () => ctrl.select(id),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
+        decoration: BoxDecoration(
+          color: ctrl.selected == id
+              ? St.accent.withValues(alpha: 0.14)
+              : St.raise.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: ctrl.selected == id ? St.accent : const Color(0x00000000),
+          ),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 18,
+              child:
+                  lead ??
+                  Text(
+                    icon,
+                    style: const TextStyle(
+                      color: St.fg2,
+                      fontSize: 12,
+                      fontFamily: St.mono,
+                    ),
+                  ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: St.body),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: St.fg3,
+                      fontSize: 10,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final scene = ctrl.scene;
+    final film = ctrl.film;
+    final ground = film.grounds.isEmpty ? null : film.grounds.last.look;
     return Panel(
       title: 'Layers',
-      trailing: Tap(
-        key: const ValueKey('add-text'),
-        onTap: ctrl.addText,
-        child: const Text(
-          '+ Text',
-          style: TextStyle(color: St.accent, fontSize: 11, fontFamily: St.mono),
-        ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _add('+ Title', 'add-title', ctrl.addTitle),
+          _add('+ Text', 'add-text', ctrl.addText),
+          if (widget.kit != null)
+            _add(
+              '+ Phone',
+              'add-phone',
+              () => setState(() => _phone = !_phone),
+            ),
+        ],
       ),
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (_phone && widget.kit != null) ...[
+              const Text(
+                'A phone in front, showing',
+                style: TextStyle(color: St.fg3, fontSize: 10.5),
+              ),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: [
+                  for (final k in widget.kit!.screens.keys)
+                    Chip(
+                      k,
+                      key: ValueKey('new-phone-$k'),
+                      onTap: () {
+                        setState(() => _phone = false);
+                        ctrl.addPhone(k);
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (film.isFilm) ...[
+              _group('Film level', 'the film\'s clock'),
+              for (final l in film.titles)
+                _LayerRow(
+                  key: ValueKey('layer-${l.id}'),
+                  layer: l,
+                  selected: ctrl.selected == l.id,
+                  indent: false,
+                  subtitle:
+                      'title · ${l.from.toStringAsFixed(1)}–'
+                      '${(l.to.isFinite ? l.to : film.duration).toStringAsFixed(1)} s',
+                  onTap: () => ctrl.select(l.id),
+                  onEye: () => ctrl.toggleVisible(l.id),
+                ),
+              _setting(
+                'film-ground',
+                '▦',
+                'Film ground',
+                ground?.words ?? 'standard',
+                lead: GroundSwatch(ground, size: 13),
+              ),
+              _setting(
+                'music',
+                '♪',
+                'Music',
+                film.music.isEmpty
+                    ? 'a place kept for step 5'
+                    : film.music.first.file,
+              ),
+              const SizedBox(height: 6),
+              _group('Scene · ${scene.name}', 'its own clock'),
+            ],
+            _setting(
+              'ground',
+              '▦',
+              'Ground',
+              scene.ground?.words ?? (film.isFilm ? 'the film\'s' : 'standard'),
+              lead: GroundSwatch(scene.ground, size: 13),
+            ),
             for (final l in scene.layers)
               _LayerRow(
                 key: ValueKey('layer-${l.id}'),
@@ -40,7 +216,8 @@ class LayersPanel extends StatelessWidget {
                 indent: l is PartLayer,
                 subtitle: switch (l) {
                   final PartLayer p =>
-                    '${p.partKind?.label ?? 'part'} · leaves ${p.leaves.label}',
+                    '${p.partKind?.label ?? 'part'} · leaves ${p.leaves.label}'
+                        '${p.morph == null ? '' : ' · ⇄ ${p.morph}'}',
                   final PhoneLayer p => 'screen ${p.screen}',
                   TextLayer() => 'words',
                   CameraLayer() => 'orbit',

@@ -65,11 +65,11 @@
     },
     "keyword": {
       "name": "keyword.control.blaqreel",
-      "match": "\\b(?:saturation|distance|opacity|corners|shadow|ground|camera|hidden|colour|weight|preset|scroll|patch|ghost|leave|focus|shows|scale|phone|scene|slide|rise|tint|blur|turn|ease|bend|kind|fade|tilt|text|name|move|lift|size|from|type|into|part|keys|off|fly|pop|fov|for|fps|aim|tap|out|on|by|in|at|to|no|id|z|y|x)\\b(?![-.])"
+      "match": "\\b(?:zoom-through|saturation|crossfade|distance|corners|opacity|ground|colour|shadow|scroll|weight|camera|preset|hidden|patch|shows|image|title|music|ghost|morph|phone|slide|scene|scale|focus|leave|type|film|size|bend|from|lift|tilt|tint|blur|turn|rise|ease|fade|kind|name|push|into|keys|part|text|move|fly|tap|out|fov|for|cut|pop|fps|aim|off|on|at|by|id|in|to|no|z|y|x)\\b(?![-.])"
     },
     "value": {
       "name": "support.constant.blaqreel",
-      "match": "\\b(?:cinematic|unchanged|original|skeleton|smooth|spring|linear|button|field|photo|ghost|blur|card|text|well|none|dim|row|gap|x|y|z)\\b(?![-.])"
+      "match": "\\b(?:cinematic|unchanged|original|skeleton|smooth|spring|linear|button|right|field|photo|ghost|left|down|blur|card|text|well|none|dim|row|gap|up|x|y|z)\\b(?![-.])"
     }
   }
 }

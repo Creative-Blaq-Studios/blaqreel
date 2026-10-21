@@ -1,0 +1,778 @@
+// A film on the stage: the film's ground at the back, then each scene
+// showing now (one, or two through a join) as a layer of its own, moved
+// and faded as its join says, then the morphs flying across the join,
+// then the film's titles on top. Each scene draws through ShotStage, one
+// per phone, back to front, each on its own 3D stage and its own clock;
+// everything comes from evaluateFilm and evaluate, so the editor's preview
+// and the render agree.
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:vector_math/vector_math.dart' as vm;
+
+import '../doc/evaluate.dart';
+import '../doc/film.dart';
+import '../doc/film_evaluate.dart';
+import '../doc/leave.dart';
+import '../doc/scene.dart';
+import '../reel.dart';
+import '../spec.dart';
+import '../stage3d/flat_transform.dart';
+import '../stage3d/phone_model.dart';
+import '../stage3d/stage.dart';
+import '../stage3d/view_space.dart';
+import '../time.dart';
+import 'shot_stage.dart';
+
+/// The 3D stages a film's phones are drawn on: one for each phone of each
+/// scene, made the first time it is asked for and kept, so a scene mounted
+/// again (each replay, and the render after its warm-up) draws on a stage
+/// whose GPU state has settled. A new flutter_scene Scene's first frames
+/// differ from launch to launch, so stages are never made mid-render once
+/// the warm-up has made them.
+class Stage3DPool {
+  /// Stages for phones of [spec].
+  Stage3DPool(this.spec);
+
+  /// The phone every stage holds.
+  final PhoneSpec spec;
+
+  final _stages = <String, Stage3DScene>{};
+
+  /// The stage for [key] (a mount and a phone).
+  Stage3DScene of(String key) =>
+      _stages.putIfAbsent(key, () => Stage3DScene.build(spec: spec));
+
+  /// Lets go of every stage whose key starts with [prefix].
+  void release(String prefix) =>
+      _stages.removeWhere((k, _) => k.startsWith(prefix));
+
+  /// How many stages are held.
+  int get length => _stages.length;
+}
+
+/// One scene of a film as the editor and a render see it: its phones'
+/// stages taken together, so a part, a phone or words are found on
+/// whichever phone's stage draws them.
+class SceneStageHandle extends ShotStageHandle {
+  /// The handle of [scene], one [ShotStageHandle] per phone.
+  SceneStageHandle(this.scene);
+
+  /// The scene.
+  SceneDoc scene;
+
+  /// Each phone's stage, by the phone's id.
+  final phones = <String, ShotStageHandle>{};
+
+  /// The stage of phone [id], made when first asked for.
+  ShotStageHandle phone(String id) =>
+      phones.putIfAbsent(id, () => ShotStageHandle()..found.addListener(_ring));
+
+  void _ring() => found.ring();
+
+  /// Part [i] of the scene: its phone's stage and its place among that
+  /// phone's parts.
+  (ShotStageHandle, int)? _part(int i) {
+    if (i < 0 || i >= scene.parts.length) return null;
+    final p = scene.parts[i];
+    final on = scene.partsOf(p.phone);
+    return (phone(p.phone), on.indexOf(p));
+  }
+
+  ShotStageHandle _of(String id) {
+    for (final p in scene.parts) {
+      if (p.id == id) return phone(p.phone);
+    }
+    if (scene.phoneCalled(id) != null) return phone(id);
+    // Words are drawn by the front phone's stage.
+    return phone(scene.phones.last.id);
+  }
+
+  ShotStageHandle get _first => phone(scene.phone.id);
+
+  @override
+  bool get ready => scene.phones.every((p) => phones[p.id]?.ready ?? false);
+
+  @override
+  (String, String)? texts(int i) {
+    final at = _part(i);
+    return at?.$1.texts(at.$2);
+  }
+
+  @override
+  Rect? slot(int i) {
+    final at = _part(i);
+    return at?.$1.slot(at.$2);
+  }
+
+  @override
+  Rect? ghost(int i) {
+    final at = _part(i);
+    return at?.$1.ghost(at.$2);
+  }
+
+  @override
+  PartKind? kindOf(int i) {
+    final at = _part(i);
+    return at?.$1.kindOf(at.$2);
+  }
+
+  @override
+  List<Offset>? outline(String id) => _of(id).outline(id);
+
+  @override
+  Offset? projectPart(int i, vm.Vector3 p) {
+    final at = _part(i);
+    return at?.$1.projectPart(at.$2, p);
+  }
+
+  @override
+  List<Offset>? slotOutline(int i) {
+    final at = _part(i);
+    return at?.$1.slotOutline(at.$2);
+  }
+
+  @override
+  Size? get size => _first.size;
+
+  @override
+  ViewSpace? get view => _first.view;
+
+  @override
+  LayerSpace? space(String id) => _of(id).space(id);
+
+  @override
+  List<DetachCandidate> candidatesAt(Offset point) {
+    // The front phone first: it is drawn over the ones behind it.
+    for (final p in scene.phones.reversed) {
+      if (!p.visible) continue;
+      final found = phone(p.id).candidatesAt(point);
+      if (found.isNotEmpty) {
+        return [for (final c in found) c.on(p.id)];
+      }
+    }
+    return const [];
+  }
+
+  @override
+  List<Offset>? screenOutline(Rect rect, {String? phoneId}) =>
+      phone(phoneId ?? scene.phone.id).screenOutline(rect);
+
+  @override
+  List<Offset>? quad(String id) => _of(id).quad(id);
+
+  @override
+  ({Widget copy, Size box, Size slot, Pose pose})? morphCopy(String id) =>
+      _of(id).morphCopy(id);
+}
+
+/// A handle that is always whichever scene handle [of] gives now (the
+/// editor's viewport points at the scene being edited, which is mounted
+/// afresh by every replay).
+class LiveSceneHandle extends ShotStageHandle {
+  /// A handle reading [of] each time it is asked.
+  LiveSceneHandle(this.of);
+
+  /// The handle to ask now; null while nothing is mounted.
+  final ShotStageHandle? Function() of;
+
+  @override
+  bool get ready => of()?.ready ?? false;
+
+  @override
+  (String, String)? texts(int i) => of()?.texts(i);
+
+  @override
+  Rect? slot(int i) => of()?.slot(i);
+
+  @override
+  Rect? ghost(int i) => of()?.ghost(i);
+
+  @override
+  PartKind? kindOf(int i) => of()?.kindOf(i);
+
+  @override
+  List<Offset>? outline(String id) => of()?.outline(id);
+
+  @override
+  Offset? projectPart(int i, vm.Vector3 p) => of()?.projectPart(i, p);
+
+  @override
+  List<Offset>? slotOutline(int i) => of()?.slotOutline(i);
+
+  @override
+  Size? get size => of()?.size;
+
+  @override
+  ViewSpace? get view => of()?.view;
+
+  @override
+  LayerSpace? space(String id) => of()?.space(id);
+
+  @override
+  List<DetachCandidate> candidatesAt(Offset point) =>
+      of()?.candidatesAt(point) ?? const [];
+
+  @override
+  List<Offset>? screenOutline(Rect rect, {String? phoneId}) =>
+      of()?.screenOutline(rect, phoneId: phoneId);
+
+  @override
+  List<Offset>? quad(String id) => of()?.quad(id);
+
+  @override
+  ({Widget copy, Size box, Size slot, Pose pose})? morphCopy(String id) =>
+      of()?.morphCopy(id);
+}
+
+/// What a [FilmStage] tells whoever drives it: each shown scene's handle,
+/// whether every shown scene is ready, and the app actions to act out.
+class FilmStageHandle {
+  _FilmStageState? _state;
+
+  /// The handle of scene [i] while it shows; null when it does not.
+  SceneStageHandle? scene(int i) => _state?._handles[i];
+
+  /// The scenes showing now.
+  List<int> get shown => _state?._shownNow ?? const [];
+
+  /// Whether every scene showing has found its parts and read their
+  /// grounds.
+  bool get ready => _state?._ready ?? false;
+
+  /// Whether a scene began to show since this was last asked (it is then
+  /// asked again until every scene is ready).
+  bool takeMounted() {
+    final s = _state;
+    if (s == null || !s._mountedNew) return false;
+    s._mountedNew = false;
+    return true;
+  }
+
+  /// Acts out the film at [t] (film seconds): each showing scene's actions
+  /// at its own time reach its app (words into the host's seams, taps,
+  /// scrolls). Called before the stage is moved to [t], as a render does.
+  void act(double t) => _state?._act(t);
+
+  /// Draws again (after a scene became ready, say).
+  void refresh() => _state?._refreshNow();
+}
+
+/// The film [film] at [time] (film seconds), drawn as the render draws
+/// it. See the file's head for what is drawn, back to front.
+class FilmStage extends StatefulWidget {
+  /// A film on the stage.
+  const FilmStage({
+    super.key,
+    required this.host,
+    required this.kit,
+    required this.film,
+    required this.pool,
+    required this.time,
+    this.edits,
+    this.handle,
+    this.transparent = false,
+    this.pixelRatio,
+    this.onClock = false,
+    this.frozen = false,
+    this.viewCamera,
+    this.onion,
+    this.focus,
+    this.only,
+  });
+
+  /// How the app's screens are drawn.
+  final ReelHost host;
+
+  /// The app's screens, phone and status bar.
+  final ReelKit kit;
+
+  /// The film.
+  final FilmDoc film;
+
+  /// The 3D stages its phones are drawn on.
+  final Stage3DPool pool;
+
+  /// The moment drawn, on the film's clock.
+  final ValueListenable<Duration> time;
+
+  /// Told when the film has been edited in place.
+  final Listenable? edits;
+
+  /// Told what shows, and asked for the shown scenes' handles.
+  final FilmStageHandle? handle;
+
+  /// No grounds at all: a see-through render.
+  final bool transparent;
+
+  /// The 3D layers' pixels per logical pixel (pinned for a render).
+  final double? pixelRatio;
+
+  /// Whether the 3D layers run on the frame clock.
+  final bool onClock;
+
+  /// Holds the apps' own animations still.
+  final bool frozen;
+
+  /// The editor's view camera, for scene [focus] only.
+  final ValueListenable<CameraPose?>? viewCamera;
+
+  /// The part to draw an onion skin of, in scene [focus].
+  final String? onion;
+
+  /// The scene the editor works in: the one its view camera and onion skin
+  /// are for.
+  final int? focus;
+
+  /// When given, only these scenes are mounted (the editor replaying a
+  /// moment mounts only the scenes showing then).
+  final Set<int>? only;
+
+  /// The frame's size in the stage's points.
+  Size get frame =>
+      Size(film.width / shotPixelRatio, film.height / shotPixelRatio);
+
+  @override
+  State<FilmStage> createState() => _FilmStageState();
+}
+
+class _Mounted {
+  _Mounted(this.handle, this.time, this.generation);
+  final SceneStageHandle handle;
+  final ValueNotifier<Duration> time;
+  final int generation;
+  final actors = <String, ShotActor>{};
+
+  /// Keys the scene's layer, so a join wrapping it in a move or a fade
+  /// moves it there rather than mounting the scene again.
+  final layerKey = GlobalKey();
+}
+
+class _FilmStageState extends State<FilmStage> {
+  late FilmState _now = evaluateFilm(widget.film, secondsOf(widget.time.value));
+  final _mounted = <int, _Mounted>{};
+  final _titleKeys = <String, GlobalKey>{};
+  // Counted across every film stage, so no two mounts share a 3D stage.
+  static int _generation = 0;
+  bool _mountedNew = false;
+
+  Map<int, SceneStageHandle> get _handles => {
+    for (final e in _mounted.entries) e.key: e.value.handle,
+  };
+
+  List<int> get _shownNow => [for (final s in _shows) s.index];
+
+  List<SceneShow> get _shows => [
+    for (final s in _now.scenes)
+      if (widget.only == null || widget.only!.contains(s.index)) s,
+  ];
+
+  bool get _ready =>
+      _shows.every((s) => _mounted[s.index]?.handle.ready ?? false);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.time.addListener(_refresh);
+    widget.edits?.addListener(_refresh);
+    widget.handle?._state = this;
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(FilmStage old) {
+    super.didUpdateWidget(old);
+    if (old.time != widget.time) {
+      old.time.removeListener(_refresh);
+      widget.time.addListener(_refresh);
+    }
+    if (old.edits != widget.edits) {
+      old.edits?.removeListener(_refresh);
+      widget.edits?.addListener(_refresh);
+    }
+    if (old.handle != widget.handle) widget.handle?._state = this;
+    _now = evaluateFilm(widget.film, secondsOf(widget.time.value));
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    widget.time.removeListener(_refresh);
+    widget.edits?.removeListener(_refresh);
+    if (widget.handle?._state == this) widget.handle?._state = null;
+    for (final m in _mounted.values) {
+      m.time.dispose();
+    }
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (!mounted) return;
+    _now = evaluateFilm(widget.film, secondsOf(widget.time.value));
+    _sync();
+    setState(() {});
+  }
+
+  void _refreshNow() {
+    if (mounted) setState(() {});
+  }
+
+  /// The scenes showing now are mounted (each its own clock and handle),
+  /// and the rest let go; each mounted scene's clock is set to its own
+  /// time now.
+  void _sync() {
+    final shows = _shows;
+    final want = {for (final s in shows) s.index};
+    for (final i in _mounted.keys.toList()) {
+      if (!want.contains(i) ||
+          _mounted[i]!.handle.scene != widget.film.scenes[i]) {
+        final m = _mounted.remove(i)!;
+        m.time.dispose();
+      }
+    }
+    for (final s in shows) {
+      final m = _mounted[s.index] ??= () {
+        _mountedNew = true;
+        final m = _Mounted(
+          SceneStageHandle(widget.film.scenes[s.index]),
+          ValueNotifier(s.local.s),
+          _generation++,
+        );
+        return m;
+      }();
+      m.handle.scene = widget.film.scenes[s.index];
+      // Through a join the scene moves on by frames of its own clock.
+      final t = s.local.s;
+      if (m.time.value != t) m.time.value = t;
+    }
+  }
+
+  void _act(double t) {
+    final state = evaluateFilm(widget.film, t);
+    final only = widget.only;
+    for (final s in state.scenes) {
+      if (only != null && !only.contains(s.index)) continue;
+      final m = _mounted[s.index];
+      if (m == null) continue;
+      final scene = widget.film.scenes[s.index];
+      for (var k = 0; k < scene.phones.length; k++) {
+        final p = scene.phones[k];
+        final view = scene.view(p, words: k == scene.phones.length - 1);
+        final actor = m.actors.putIfAbsent(p.id, () {
+          final a = ShotActor(widget.host, m.handle.phone(p.id));
+          // A scene starts with its seams told nothing.
+          a.reset(_cuesOf(view));
+          return a;
+        });
+        actor.act(evaluate(view, s.local, carried: s.carried));
+      }
+    }
+  }
+
+  static Set<String> _cuesOf(SceneDoc s) => {
+    for (final l in s.layers)
+      for (final a in l.actions)
+        if (a.kind.key == 'type') a.cue,
+  };
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) => _build(
+      c.hasBoundedWidth && c.hasBoundedHeight ? c.biggest : widget.frame,
+    ),
+  );
+
+  /// The stage in a [box] (the frame, or wider in the editor's room around
+  /// it): the frame at its centre, as ShotStage has it.
+  Widget _build(Size box) {
+    final film = widget.film;
+    final frame = widget.frame;
+    final children = <Widget>[
+      if (!widget.transparent && !_now.ground.isNone)
+        Positioned.fill(child: BackdropView(_now.ground)),
+    ];
+    for (final s in _shows) {
+      final m = _mounted[s.index];
+      if (m == null) continue;
+      children.add(
+        Positioned.fill(
+          key: ValueKey('scene-${m.generation}'),
+          child: _sceneLayer(film.scenes[s.index], s, m, frame, box),
+        ),
+      );
+    }
+    for (final mo in _now.morphs) {
+      children.add(
+        Positioned.fill(
+          key: ValueKey('morph-${mo.pair.join}-${mo.pair.name}'),
+          child: IgnorePointer(
+            child: _MorphLayer(
+              morph: mo,
+              from: _mounted[mo.pair.join]?.handle,
+              to: _mounted[mo.pair.join + 1]?.handle,
+              fromShow: _now.show(mo.pair.join),
+              toShow: _now.show(mo.pair.join + 1),
+              frame: frame,
+              box: box,
+            ),
+          ),
+        ),
+      );
+    }
+    for (final t in _now.titles) {
+      if (!t.visible) continue;
+      children.add(
+        TextOnFrame(
+          key: ValueKey(t.id),
+          state: t,
+          centre: box.center(Offset.zero),
+          width: frame.width - 48,
+          textKey: _titleKeys.putIfAbsent(t.id, GlobalKey.new),
+        ),
+      );
+    }
+    return ClipRect(
+      child: SizedBox.fromSize(
+        size: box,
+        child: Stack(clipBehavior: Clip.hardEdge, children: children),
+      ),
+    );
+  }
+
+  Widget _sceneLayer(
+    SceneDoc scene,
+    SceneShow s,
+    _Mounted m,
+    Size frame,
+    Size box,
+  ) {
+    final focus = widget.focus == null || widget.focus == s.index;
+    final views = <Widget>[];
+    for (var k = 0; k < scene.phones.length; k++) {
+      final p = scene.phones[k];
+      final top = k == scene.phones.length - 1;
+      final view = scene.view(p, words: top);
+      views.add(
+        Positioned.fill(
+          key: ValueKey('${p.id}:${p.screen}'),
+          child: ShotStage(
+            host: widget.host,
+            kit: widget.kit,
+            scene: view,
+            stage: widget.pool.of('${s.index}/${p.id}'),
+            time: m.time,
+            edits: widget.edits,
+            handle: m.handle.phone(p.id),
+            transparent: widget.transparent,
+            pixelRatio: widget.pixelRatio,
+            onClock: widget.onClock,
+            frozen: widget.frozen,
+            viewCamera: focus ? widget.viewCamera : null,
+            onion: focus ? widget.onion : null,
+            carried: s.carried,
+            ground: k == 0,
+          ),
+        ),
+      );
+    }
+    Widget layer = Stack(
+      key: m.layerKey,
+      clipBehavior: Clip.none,
+      children: views,
+    );
+    if (s.dx != 0 || s.dy != 0 || s.scale != 1) {
+      final c = box.center(Offset.zero);
+      final m =
+          Matrix4.translationValues(
+              // Whole pixels of the render (two to a point), so what the
+              // scene draws lands on the pixel grid it has when still.
+              onPixels(s.dx * frame.width) + c.dx,
+              onPixels(s.dy * frame.height) + c.dy,
+              0,
+            )
+            ..scaleByDouble(s.scale, s.scale, 1, 1)
+            ..translateByDouble(-c.dx, -c.dy, 0, 1);
+      // Laid on the move as a finished picture, as every tilted layer is,
+      // so the join's pixels are the same on every launch.
+      layer = FlatTransform(transform: m, child: layer);
+    }
+    if (s.opacity < 1) layer = Opacity(opacity: s.opacity, child: layer);
+    return layer;
+  }
+}
+
+/// [p] moved as a scene shown by [s] is moved, in the stage's points (a
+/// [box] with the frame at its centre).
+Offset _shown(Offset p, SceneShow? s, Size frame, Size box) {
+  if (s == null) return p;
+  final c = box.center(Offset.zero);
+  return c +
+      (p - c) * s.scale +
+      Offset(onPixels(s.dx * frame.width), onPixels(s.dy * frame.height));
+}
+
+/// [v] points, to the nearest whole pixel of a render ([shotPixelRatio] to
+/// a point).
+double onPixels(double v) => (v * shotPixelRatio).round() / shotPixelRatio;
+
+/// The matrix that lays a [size] box (origin top-left) on [quad] (its four
+/// corners, clockwise from the top-left): a homography, so a box shown in
+/// perspective maps exactly onto its corners.
+Matrix4 boxOntoQuad(Size size, List<Offset> quad) {
+  final [p0, p1, p2, p3] = quad;
+  final dx1 = p1.dx - p2.dx, dx2 = p3.dx - p2.dx;
+  final dx3 = p0.dx - p1.dx + p2.dx - p3.dx;
+  final dy1 = p1.dy - p2.dy, dy2 = p3.dy - p2.dy;
+  final dy3 = p0.dy - p1.dy + p2.dy - p3.dy;
+  double a, b, c, d, e, f, g, h;
+  final den = dx1 * dy2 - dx2 * dy1;
+  if ((dx3.abs() < 1e-9 && dy3.abs() < 1e-9) || den.abs() < 1e-12) {
+    a = p1.dx - p0.dx;
+    b = p3.dx - p0.dx;
+    d = p1.dy - p0.dy;
+    e = p3.dy - p0.dy;
+    g = 0;
+    h = 0;
+  } else {
+    g = (dx3 * dy2 - dx2 * dy3) / den;
+    h = (dx1 * dy3 - dx3 * dy1) / den;
+    a = p1.dx - p0.dx + g * p1.dx;
+    b = p3.dx - p0.dx + h * p3.dx;
+    d = p1.dy - p0.dy + g * p1.dy;
+    e = p3.dy - p0.dy + h * p3.dy;
+  }
+  c = p0.dx;
+  f = p0.dy;
+  // The unit square onto the quad, after the box onto the unit square.
+  final m = Matrix4(
+    a,
+    d,
+    0,
+    g, //
+    b,
+    e,
+    0,
+    h,
+    0,
+    0,
+    1,
+    0,
+    c,
+    f,
+    0,
+    1,
+  );
+  return m..scaleByDouble(1 / size.width, 1 / size.height, 1, 1);
+}
+
+/// A morph in flight: the part's copy laid on the corners between its
+/// spot in the scene before and its partner's spot in the scene after.
+class _MorphLayer extends StatefulWidget {
+  const _MorphLayer({
+    required this.morph,
+    required this.from,
+    required this.to,
+    required this.fromShow,
+    required this.toShow,
+    required this.frame,
+    required this.box,
+  });
+
+  final MorphShow morph;
+  final SceneStageHandle? from, to;
+  final SceneShow? fromShow, toShow;
+  final Size frame, box;
+
+  @override
+  State<_MorphLayer> createState() => _MorphLayerState();
+}
+
+class _MorphLayerState extends State<_MorphLayer> {
+  final _listening = <Listenable>{};
+
+  void _ring() {
+    if (mounted) setState(() {});
+  }
+
+  void _listen() {
+    final want = {?widget.from?.found, ?widget.to?.found};
+    for (final l in _listening.difference(want)) {
+      l.removeListener(_ring);
+    }
+    for (final l in want.difference(_listening)) {
+      l.addListener(_ring);
+    }
+    _listening
+      ..clear()
+      ..addAll(want);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+  }
+
+  @override
+  void didUpdateWidget(_MorphLayer old) {
+    super.didUpdateWidget(old);
+    _listen();
+  }
+
+  @override
+  void dispose() {
+    for (final l in _listening) {
+      l.removeListener(_ring);
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    // Read during layout, after both scenes have moved to this frame.
+    builder: (context, _) {
+      final m = widget.morph;
+      final a = widget.from, b = widget.to;
+      final qa = a?.quad(m.pair.from.id), qb = b?.quad(m.pair.to.id);
+      final ca = a?.morphCopy(m.pair.from.id), cb = b?.morphCopy(m.pair.to.id);
+      List<Offset>? moved(List<Offset>? q, SceneShow? s) => q == null
+          ? null
+          : [for (final p in q) _shown(p, s, widget.frame, widget.box)];
+      final fa = moved(qa, widget.fromShow), fb = moved(qb, widget.toShow);
+      final from = fa ?? fb, to = fb ?? fa;
+      if (from == null || to == null) return const SizedBox.shrink();
+      final p = m.progress;
+      final quad = [
+        for (var k = 0; k < 4; k++) Offset.lerp(from[k], to[k], p)!,
+      ];
+      Widget copyOf(
+        ({Widget copy, Size box, Size slot, Pose pose}) c, {
+        double opacity = 1,
+      }) {
+        Widget w = SizedBox.fromSize(
+          size: c.box,
+          child: applyLooks(c.copy, c.pose, clipTo: c.slot),
+        );
+        if (opacity < 1) w = Opacity(opacity: opacity, child: w);
+        return Positioned(
+          left: 0,
+          top: 0,
+          child: FlatTransform(transform: boxOntoQuad(c.slot, quad), child: w),
+        );
+      }
+
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // The partner's look underneath, the part's own fading off it:
+          // the same widget in both, so only a change between them shows.
+          if (cb != null) copyOf(cb),
+          if (ca != null && cb != null && p < 1)
+            copyOf(ca, opacity: math.max(0, 1 - p)),
+          if (ca != null && cb == null) copyOf(ca),
+        ],
+      );
+    },
+  );
+}

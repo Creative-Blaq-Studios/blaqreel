@@ -222,8 +222,9 @@ void main() {
 
 // ── Random scenes ──────────────────────────────────────────────────────
 
-/// A scene using every field the document holds, at random.
-SceneDoc randomScene(math.Random r) {
+/// A scene using every field the document holds, at random; with [film],
+/// one of a film's too: several phones, morph names and picture grounds.
+SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
   T pick<T>(List<T> l) => l[r.nextInt(l.length)];
   bool chance([double p = 0.5]) => r.nextDouble() < p;
   // Values as a file holds them: on the millionth grid, mostly short.
@@ -344,6 +345,10 @@ SceneDoc randomScene(math.Random r) {
         }
         return PartLayer(
           id: chance(0.8) ? 'part-$i' : 'custom-$i',
+          phone: film && chance()
+              ? pick(['phone', 'phone-1', 'hero'])
+              : 'phone',
+          morph: film && chance() ? pick(['card', 'invite-card', 'row']) : null,
           type: pick(['SayItTranscript', 'AppCard', 'TransactionRow']),
           name: chance(0.2) ? 'A part called “$i”' : null,
           index: chance(0.7) ? 0 : r.nextInt(3),
@@ -384,15 +389,35 @@ SceneDoc randomScene(math.Random r) {
         actions: actions(),
       ),
   ];
+  final more = film
+      ? [
+          PhoneLayer(screen: pick(['invite', 'goals']), id: 'phone-1'),
+          PhoneLayer(
+            screen: 'say-it-live',
+            id: 'hero',
+            visible: chance(),
+            tracks: tracks(Prop.layer),
+            presets: presets(),
+          ),
+        ].sublist(0, r.nextInt(3))
+      : <PhoneLayer>[];
+  // Parts on phones the scene does not have go on its first.
+  for (final p in parts) {
+    if (p.phone != 'phone' && !more.any((m) => m.id == p.phone)) {
+      p.phone = 'phone';
+    }
+  }
   return SceneDoc(
-    name: pick(['say-it-lift', 'A "quoted" name', 'scène']),
+    name: name ?? pick(['say-it-lift', 'A "quoted" name', 'scène']),
     width: pick([1080, 1920, 1080]),
     height: pick([1920, 1080, 1350]),
     fps: fps,
     duration: duration,
-    background: chance()
+    ground: film && chance(0.2)
+        ? Backdrop(const [], image: pick(['media/wash.png', 'a "b".png']))
+        : chance()
         ? null
-        : [for (var i = 0; i < r.nextInt(3); i++) Color(colour())],
+        : Backdrop([for (var i = 0; i < r.nextInt(3); i++) Color(colour())]),
     camera: CameraLayer(tracks: tracks(Prop.camera)),
     phone: PhoneLayer(
       screen: pick(['say-it-live', 'home', 'odd screen']),
@@ -403,6 +428,7 @@ SceneDoc randomScene(math.Random r) {
       presets: presets(),
       actions: actions(),
     ),
+    morePhones: more,
     parts: parts,
     texts: texts,
   );

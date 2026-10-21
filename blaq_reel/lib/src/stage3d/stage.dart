@@ -27,6 +27,12 @@ class Stage3DScene {
     PhoneSpec spec = const PhoneSpec(),
   }) async {
     await Scene.initializeStaticResources();
+    return build(spec: spec);
+  }
+
+  /// Builds a stage at once: after [create] has brought flutter_scene's
+  /// shaders up (a film makes one stage per phone of each scene).
+  static Stage3DScene build({PhoneSpec spec = const PhoneSpec()}) {
     final scene = Scene()
       // UI pixels on the screen stay exact under a linear curve.
       ..toneMapping = ToneMappingMode.linear
@@ -95,6 +101,11 @@ class Stage3DScene {
   /// The way the key light travels, in world space (unit length): what a
   /// shadow drawn by hand on a live layer follows.
   final vm.Vector3 keyLight;
+
+  /// Whatever draws on this stage now (a ShotStage): when a stage is
+  /// handed from one to the next, the one letting go leaves the phone as
+  /// the new one placed it.
+  Object? owner;
 }
 
 /// One widget on the stage: live in front of the 3D layer, or baked into it.

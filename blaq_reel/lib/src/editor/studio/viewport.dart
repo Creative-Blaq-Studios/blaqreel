@@ -966,7 +966,12 @@ class _HandlesState extends State<_Handles> {
                   key: ValueKey('detach-${c.type}-${c.index}'),
                   onTap: () {
                     setState(() => _offer = null);
-                    ctrl.detach(c.type, index: c.index, kind: c.kind);
+                    ctrl.detach(
+                      c.type,
+                      index: c.index,
+                      kind: c.kind,
+                      phone: c.phone,
+                    );
                   },
                   child: Container(
                     height: 28,
@@ -1155,7 +1160,7 @@ class _HandlesPainter extends CustomPainter {
       c = under.isEmpty ? null : under.first;
     }
     if (c == null) return;
-    final o = scope.handle.screenOutline(c.slot);
+    final o = scope.handle.screenOutline(c.slot, phoneId: c.phone);
     if (o == null) return;
     final path = Path()..addPolygon(o, true);
     canvas.drawPath(path, Paint()..color = const Color(0x33FF6B00));
