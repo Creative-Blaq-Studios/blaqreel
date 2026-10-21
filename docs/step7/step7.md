@@ -190,7 +190,8 @@ I also added a Cancel step.
 - BlaqReel `step7-notes`:
   - `e31407c` "Start step 7: reach Claude from a note, apply its edits to the script as one undo step"
   - `3d20865` (merge of `flutter-bridge`, the shared pass)
-  - the step's own commit (its hash is in the reply)
+  - `e5b274e` "Let Claude answer notes in the editor: pin on a layer, box a region or mark a moment, and the script changes as one undo step"
+  - then "Note step 7's commits in its report", which adds these lines
 - Khumio `step7-notes`: the merge of `flutter-bridge` (the shared pass), fast-forwarded to `642e499`. Nothing of step 7 lives in Khumio: the editor is BlaqReel's, and the tour works on a copy of the promo.
 
 Nothing is pushed. Khumio's `pubspec_overrides.yaml` stays local.
