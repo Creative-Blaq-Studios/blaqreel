@@ -24,6 +24,7 @@ import '../../doc/prop.dart';
 import '../../doc/scene.dart';
 import '../../doc/scene_script.dart';
 import '../../doc/track.dart';
+import '../../notes/script_edits.dart';
 import '../../script/merge.dart';
 import '../../script/parser.dart';
 import '../../script/tree.dart';
@@ -1426,7 +1427,17 @@ class EditorController extends ChangeNotifier {
   /// step. Inside a gesture ([beginEdit] … [endEdit]) only its first edit
   /// is noted; outside one, a run of the same edit in quick succession (a
   /// number dragged, a key slid along the timeline) is one step.
-  void _record(String label) {
+  void _record(String label, {String? change}) {
+    if (change != null) {
+      // A change with an id (one Claude made for a note) is always a step
+      // of its own, never folded into the edit before it.
+      _sinceEdit.reset();
+      _lastLabel = null;
+      _undo.add(_Snapshot(film.encode(), label, change));
+      if (_undo.length > 200) _undo.removeAt(0);
+      _redo.clear();
+      return;
+    }
     if (_gesture > 0) {
       if (_gestureRecorded) return;
       _gestureRecorded = true;
@@ -1442,6 +1453,92 @@ class EditorController extends ChangeNotifier {
     _undo.add(_Snapshot(film.encode(), label));
     if (_undo.length > 200) _undo.removeAt(0);
     _redo.clear();
+  }
+
+  /// The id of the change Undo would take back, if it has one.
+  String? get undoChange => _undo.isEmpty ? null : _undo.last.change;
+
+  /// The id of the change Redo would make again, if it has one.
+  String? get redoChange => _redo.isEmpty ? null : _redo.last.change;
+
+  /// Where the change called [id] stands in the history: in the scene (it
+  /// can be undone), undone (it can be redone), or neither (the history
+  /// was cleared by reading the file again, or it fell off the end).
+  ChangeState changeState(String id) {
+    if (_undo.any((s) => s.change == id)) return ChangeState.applied;
+    if (_redo.any((s) => s.change == id)) return ChangeState.undone;
+    return ChangeState.kept;
+  }
+
+  /// Makes the script [text] the scene, as one undo step called [label]
+  /// with the id [change]: read with the parser first, and refused (the
+  /// scene and the script untouched) when it has an error, cannot be read
+  /// into a film, or changes nothing. The script is then written in its
+  /// one way (keeping its notes), and the lines that changed light up.
+  /// What came of it: an error, else the lines (from 0) that changed and
+  /// what each points at.
+  ({String? error, Set<int> lines, List<ScriptTarget> targets})
+  applyScriptChange(String text, {required String label, required String change}) {
+    const none = <int>{};
+    final doc = parseScript(text);
+    final root = doc.root;
+    if (!doc.ok || root == null) {
+      final e = doc.errors.firstOrNull;
+      return (
+        error: e == null
+            ? 'the script would not read'
+            : 'the script would not read (${doc.where(e.span.start)}: '
+                  '${e.message})',
+        lines: none,
+        targets: const [],
+      );
+    }
+    final FilmDoc next;
+    try {
+      next = filmFromLines(root);
+    } on Object catch (e) {
+      return (
+        error: 'the script would not make a film ($e)',
+        lines: none,
+        targets: const [],
+      );
+    }
+    if (next.encode() == film.encode()) {
+      return (
+        error: 'the edits change nothing in the scene',
+        lines: none,
+        targets: const [],
+      );
+    }
+    final old = scriptText;
+    _record(label, change: change);
+    final before = _actionsSig();
+    film.assign(next);
+    _keepPlace();
+    _setScript(mergeNotes(text, film.toScript()).text);
+    litLines = changedLines(old, scriptText);
+    scriptStamp
+      ..reset()
+      ..start();
+    scriptVersion.value++;
+    selectedKey = null;
+    selectedKeys.clear();
+    selectedPreset = null;
+    selectedAction = null;
+    dirty = true;
+    status = label;
+    edits.ping();
+    notifyListeners();
+    if (_actionsSig() != before) onSettle?.call(localT);
+    return (
+      error: null,
+      lines: litLines,
+      targets: [
+        for (final i in litLines)
+          if (i < script.lines.length && script.lines[i]?.target != null)
+            script.lines[i]!.target!,
+      ],
+    );
   }
 
   /// A drag on the viewport begins: every edit until [endEdit] is one undo
@@ -1466,7 +1563,7 @@ class EditorController extends ChangeNotifier {
   void undo() {
     if (_undo.isEmpty) return;
     final s = _undo.removeLast();
-    _redo.add(_Snapshot(film.encode(), s.label));
+    _redo.add(_Snapshot(film.encode(), s.label, s.change));
     _restore(s.json);
     status = 'Undid: ${s.label}';
     notifyListeners();
@@ -1476,7 +1573,7 @@ class EditorController extends ChangeNotifier {
   void redo() {
     if (_redo.isEmpty) return;
     final s = _redo.removeLast();
-    _undo.add(_Snapshot(film.encode(), s.label));
+    _undo.add(_Snapshot(film.encode(), s.label, s.change));
     _restore(s.json);
     status = 'Redid: ${s.label}';
     notifyListeners();
@@ -1879,9 +1976,24 @@ class EditorController extends ChangeNotifier {
   }
 }
 
-/// The scene as it was before an edit.
+/// Where a change with an id stands in the editor's history.
+enum ChangeState {
+  /// In the scene: Undo takes it back.
+  applied,
+
+  /// Undone: Redo makes it again.
+  undone,
+
+  /// Neither: kept in the scene, out of the history (the file was read
+  /// again).
+  kept,
+}
+
+/// The scene as it was before an edit, with the edit's label and, for a
+/// change made for a note, its id.
 class _Snapshot {
-  _Snapshot(this.json, this.label);
+  _Snapshot(this.json, this.label, [this.change]);
   final String json;
   final String label;
+  final String? change;
 }
