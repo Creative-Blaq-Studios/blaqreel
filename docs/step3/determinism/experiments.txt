@@ -1,0 +1,24 @@
+Every launch renders say_it.reel (150 frames, 1080x1920) in a fresh launch of the built Khumio editor app.
+"Groups": launches whose 150 frame SHA-256s all match.
+
+run set                build    change                                                   speed                 runs  groups  first differing frame per extra group
+debug-a                debug    before the fix                                           PNGs written (slow)      6       3  [0, 0]
+profile-a              profile  before the fix                                           PNGs written (slow)      6       4  [0, 0, 0]
+profile-noaslr         profile  before the fix, address randomisation off                PNGs written (slow)      6       2  [0]
+profile-nolabel-f      profile  window label removed                                     PNGs written (slow)      6       1  -
+profile-nolabel        profile  window label removed                                     fast                     6       3  [51, 0]
+profile-nolabel-pause  profile  window label removed, 60 ms real pause a frame           fast                     6       1  -
+sig2                   profile  window label removed, render tree hashed each frame      fast                    10       2  [61]
+hunt                   profile  window label removed                                     fast                    20       2  [0]
+keep3                  profile  window label removed, every frame kept in memory         fast                    20       1  -
+fix-profile            profile  FIX (window label kept)                                  fast                    10       1  -
+fix-debug              debug    FIX (window label kept)                                  fast                     8       1  -
+
+Frame 0 hashes seen before the fix (debug and profile share them):
+  07721cb93420bead 5 launches
+  972c2734bfbf4970 5 launches
+  efd159bd58338338 6 launches
+  bce977b3b47e1077 1 launches
+  af437fe81cef8e98 1 launches
+
+After the fix: debug vs profile frames that differ: 0 of 150; frame 0 476c999478a2afd2
