@@ -106,8 +106,20 @@ class SoundEditor extends ChangeNotifier {
   /// The sound picked in the lanes, shown in the inspector.
   SoundRef? picked;
 
-  /// What the last drag snapped to.
-  String? snapNote;
+  /// What the last cue drag snapped to, for a moment after it.
+  String? get snapNote =>
+      _snapAt != null &&
+          DateTime.now().difference(_snapAt!) <
+              const Duration(milliseconds: 1500)
+      ? _snap
+      : null;
+  set snapNote(String? note) {
+    _snap = note;
+    _snapAt = note == null ? null : DateTime.now();
+  }
+
+  String? _snap;
+  DateTime? _snapAt;
 
   /// A line for the inspector: what voicing or the preview last said.
   String? message;
@@ -215,7 +227,8 @@ class SoundEditor extends ChangeNotifier {
     final files = own.existsSync()
         ? [
             for (final f in own.listSync().whereType<File>())
-              if (RegExp(r'\.(wav|m4a|mp3|aif|aiff|caf)$').hasMatch(f.path))
+              if (RegExp(r'\.(wav|m4a|mp3|aif|aiff|caf)$').hasMatch(f.path) &&
+                  _seconds(f.path) < 4)
                 'app_reels/sound/${f.uri.pathSegments.last}',
           ]
         : <String>[];
@@ -560,6 +573,12 @@ class SoundEditor extends ChangeNotifier {
       }),
     );
   }
+
+  /// Whether the sound is being played now.
+  bool get sounding => _player != null;
+
+  /// The file Play plays, once mixed.
+  String? get previewFile => _mixed;
 
   /// Stops the sound.
   void stop() {

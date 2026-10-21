@@ -40,6 +40,7 @@ import 'rebuild_tour.dart';
 import 'script_pane.dart';
 import 'script_tour.dart';
 import 'sound_edit.dart';
+import 'sound_tour.dart';
 import 'timeline.dart';
 import 'tour_driver.dart';
 import 'ui.dart';
@@ -111,12 +112,21 @@ void blaqReelStudio({
     final filmTour = filmDefined.isNotEmpty
         ? filmDefined
         : (filmEnv.isNotEmpty ? filmEnv : null);
+    const soundDefined = String.fromEnvironment('BLAQ_REEL_SOUND_TOUR');
+    final soundEnv = Platform.environment['BLAQ_REEL_SOUND_TOUR'] ?? '';
+    final soundTour = soundDefined.isNotEmpty
+        ? soundDefined
+        : (soundEnv.isNotEmpty ? soundEnv : null);
     const rebuildDefined = String.fromEnvironment('BLAQ_REEL_REBUILD');
     final rebuildEnv = Platform.environment['BLAQ_REEL_REBUILD'] ?? '';
     final rebuild = rebuildDefined.isNotEmpty
         ? rebuildDefined
         : (rebuildEnv.isNotEmpty ? rebuildEnv : null);
-    if (filmTour != null) {
+    if (soundTour != null) {
+      // The sound tour puts sound on the shot itself (step 5).
+      Directory(soundTour).createSync(recursive: true);
+      tour = soundTour;
+    } else if (filmTour != null) {
       // The film tour builds a film from a seed of one scene, beside its
       // pictures; the shot named is only read, to compare with.
       Directory(filmTour).createSync(recursive: true);
@@ -154,6 +164,7 @@ void blaqReelStudio({
         rebuild: rebuild != null,
         scriptTour: scriptTour != null,
         filmTour: filmTour != null,
+        soundTour: soundTour != null,
         target: filmTour != null ? shot : null,
       ),
     );
@@ -172,6 +183,7 @@ class StudioApp extends StatefulWidget {
     this.rebuild = false,
     this.scriptTour = false,
     this.filmTour = false,
+    this.soundTour = false,
     this.target,
   });
 
@@ -195,6 +207,9 @@ class StudioApp extends StatefulWidget {
 
   /// Whether the tour is step 4's film built by hand ([FilmTour]).
   final bool filmTour;
+
+  /// Whether the tour is step 5's sound on the shot ([SoundTour]).
+  final bool soundTour;
 
   /// The film the film tour aims to rebuild, to compare with.
   final String? target;
@@ -318,7 +333,9 @@ class StudioAppState extends State<StudioApp>
       await _settle(0);
       if (widget.tourDir != null) {
         await FrameClock.offClock<void>(
-          () => widget.filmTour
+          () => widget.soundTour
+              ? SoundTour(this).run()
+              : widget.filmTour
               ? FilmTour(this).run()
               : widget.rebuild
               ? RebuildTour(this).run()
@@ -735,7 +752,8 @@ class StudioAppState extends State<StudioApp>
             ),
             const SizedBox(height: 8),
             SizedBox(
-              height: 128,
+              // The Sound lanes (Music, Cues, Voice) take 57 of it.
+              height: 186,
               child: FilmTimeline(key: filmTimelineKey, ctrl: ctrl),
             ),
             const SizedBox(height: 6),

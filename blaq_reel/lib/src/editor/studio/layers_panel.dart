@@ -81,8 +81,8 @@ class _LayersPanelState extends State<LayersPanel> {
         '♪',
         'Sound',
         sounds == 0
-            ? 'music, cues, voice · step 5'
-            : '$sounds clip${sounds == 1 ? '' : 's'} · heard from step 5',
+            ? 'music, cues, voice-over'
+            : '$sounds clip${sounds == 1 ? '' : 's'} · heard on Play',
       ),
       _setting(
         'export',
