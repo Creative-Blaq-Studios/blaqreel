@@ -2,8 +2,8 @@
 // cues suggested from what happens, captions on the words, and (with
 // FFmpeg) the same samples from every mix.
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:blaq_reel/reel_script.dart';
 import 'package:blaq_reel/src/doc/film.dart';
 import 'package:blaq_reel/src/sound/captions.dart';
 import 'package:blaq_reel/src/sound/mix.dart';
