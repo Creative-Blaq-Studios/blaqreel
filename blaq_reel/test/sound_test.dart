@@ -4,13 +4,19 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:blaq_reel/editor.dart' show EditorController;
 import 'package:blaq_reel/src/doc/film.dart';
+import 'package:blaq_reel/src/editor/studio/film_panels.dart'
+    show SettingsInspector;
+import 'package:blaq_reel/src/editor/studio/sound_edit.dart';
+import 'package:blaq_reel/src/editor/studio/sound_lanes.dart';
 import 'package:blaq_reel/src/sound/captions.dart';
 import 'package:blaq_reel/src/sound/mix.dart';
 import 'package:blaq_reel/src/sound/plan.dart';
 import 'package:blaq_reel/src/sound/suggest.dart';
 import 'package:blaq_reel/src/sound/voice_takes.dart';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The Khumio promo as step 4 left it (no sound yet).
@@ -314,6 +320,105 @@ void main() {
                 '`dart run blaq_reel voice setup`)',
       timeout: const Timeout(Duration(minutes: 3)),
     );
+  });
+
+  group('The editor', () {
+    late Directory dir;
+    late EditorController ctrl;
+    late SoundEditor ed;
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('sound_editor');
+      Directory('${dir.path}/app_reels/sound').createSync(recursive: true);
+      _wav('${dir.path}/app_reels/sound/bed.wav', 40, quiet: true);
+      final path = '${dir.path}/promo.reel';
+      File(path).writeAsStringSync(promoReel);
+      ctrl = EditorController(path: path, film: FilmDoc.load(path));
+      ed = SoundEditor(ctrl, root: dir.path, ffmpeg: ffmpeg);
+    });
+    tearDown(() {
+      ed.dispose();
+      dir.deleteSync(recursive: true);
+    });
+
+    test('given the suggestions, when a cue is dragged near its action, '
+        'then it snaps onto it, else it stays where it is dropped, and '
+        'undo puts it back', () {
+      ed.restore();
+      expect(ctrl.film.scenes[1].sound.cues.length, 2);
+      final i = ctrl.film.scenes[1].sound.cues.indexWhere(
+        (c) => c.sound == 'key',
+      );
+      final r = SoundRef(SoundKind.cue, 1, i);
+      final action = 9.2 + 4.6;
+      ed.moveCue(r, action + 0.05, pps: 100); // 5 points off
+      expect(ctrl.film.scenes[1].sound.cues[i].at, closeTo(4.6, 1e-9));
+      expect(ed.snapNote, 'its action');
+      ed.moveCue(r, action + 0.5, pps: 100); // 50 points off
+      expect(ctrl.film.scenes[1].sound.cues[i].at, closeTo(5.1, 1e-6));
+      expect(
+        ctrl.scriptText,
+        contains('cue sound key at 5.1s auto part-0.action-0'),
+      );
+      ctrl.undo();
+      expect(ctrl.film.scenes[1].sound.cues[i].at, closeTo(4.6, 1e-9));
+    });
+
+    test('given a cue swapped and one deleted, when restored, then the swap '
+        'stays and only the deleted one comes back', () {
+      ed.restore();
+      final r = SoundRef(SoundKind.cue, -1, 0);
+      ed.swapCue(r, 'chime');
+      expect(ctrl.film.sound.cues[0].sound, 'chime');
+      ed.delete(SoundRef(SoundKind.cue, -1, 1));
+      expect(ed.missing.map((m) => m.origin), ['join-1']);
+      ed.restore(ed.missing);
+      expect(
+        [for (final c in ctrl.film.sound.cues) (c.sound, c.origin)],
+        [('chime', 'join-0'), ('whoosh', 'join-1')],
+      );
+    });
+
+    test('given music, when its head is trimmed and its fades dragged, then '
+        'it starts later from further into the file, and its fades hold', () {
+      ed.addMusic('app_reels/sound/bed.wav');
+      final r = SoundRef(SoundKind.music, -1, 0);
+      expect(ed.musicEnd(-1, ctrl.film.sound.music[0]), 30);
+      ed.trimMusicHead(r, 1.5);
+      final m = ctrl.film.sound.music[0];
+      expect([m.from, m.trimIn], [1.5, 1.5]);
+      ed.trimMusicTail(r, 28);
+      ed.setFade(r, fadeIn: 1.2, fadeOut: 3);
+      expect([m.to, m.fadeIn, m.fadeOut], [28, 1.2, 3]);
+      expect(
+        ctrl.scriptText,
+        contains(
+          'music "app_reels/sound/bed.wav" from 1.5s to 28s\n    trim 1.5s\n',
+        ),
+      );
+    });
+
+    testWidgets('given music, cues and a voice line, when the lanes and the '
+        'inspector are shown, then each has its row and a pick shows its '
+        'editor', (tester) async {
+      ed.restore();
+      ctrl.film.sound.voice.add(VoiceClip('Share a wallet.', at: 1.2));
+      Future<void> pump(Widget w) => tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SizedBox(width: 900, height: 900, child: w),
+        ),
+      );
+      await pump(SoundLanes(ctrl: ctrl, pps: 25, names: 86));
+      expect(find.byKey(const ValueKey('lane-music')), findsOneWidget);
+      expect(find.byKey(const ValueKey('cue-cue--1-0')), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice-voice--1-0')), findsOneWidget);
+      expect(find.textContaining('○ “Share a wallet.”'), findsOneWidget);
+      expect(soundEditorOf(ctrl), same(ed));
+      ed.pick(SoundRef(SoundKind.voice, -1, 0));
+      await pump(SettingsInspector(ctrl: ctrl));
+      expect(find.byKey(const ValueKey('voice-editor')), findsOneWidget);
+      expect(find.textContaining('Not voiced yet'), findsOneWidget);
+    });
   });
 
   group('The mix, by FFmpeg', () {

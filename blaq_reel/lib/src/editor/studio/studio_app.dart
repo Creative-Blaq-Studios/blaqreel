@@ -39,6 +39,7 @@ import 'layers_panel.dart';
 import 'rebuild_tour.dart';
 import 'script_pane.dart';
 import 'script_tour.dart';
+import 'sound_edit.dart';
 import 'timeline.dart';
 import 'tour_driver.dart';
 import 'ui.dart';
@@ -499,10 +500,13 @@ class StudioAppState extends State<StudioApp>
         ctrl.scrubFilm(t);
       });
       _ticker!.start();
+      // The sound plays with the picture, from the same moment (step 5).
+      soundEditorOf(ctrl).play(_playFrom);
       setState(() {});
       ctrl.refresh();
     } else {
       _ticker?.stop();
+      soundEditorOf(ctrl).stop();
       if (!ctrl.playing) return;
       ctrl.playing = false;
       ctrl.scrub(ctrl.localT);
@@ -711,6 +715,8 @@ class StudioAppState extends State<StudioApp>
                                 // skin; a render has neither.
                                 viewCamera: ctrl.view,
                                 onion: ctrl.onion ? ctrl.selected : null,
+                                // The voice-over's captions (step 5).
+                                captions: soundEditorOf(ctrl).captions,
                               ),
                             ),
                           ),
