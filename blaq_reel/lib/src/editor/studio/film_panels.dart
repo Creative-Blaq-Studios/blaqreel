@@ -18,6 +18,7 @@ import '../../doc/layers.dart';
 import '../../spec.dart';
 import 'controller.dart';
 import 'export_panel.dart';
+import '../../notes/notes_controller.dart';
 import 'notes_panel.dart';
 import 'sound_panel.dart';
 import 'ui.dart';
@@ -462,22 +463,32 @@ class FilmTimelineState extends State<FilmTimeline> {
                   ]),
                 ],
               ),
-              // Notes, pinned over the film's ruler at their moments.
+              // Notes, pinned over the film's ruler at their moments: a
+              // click opens the note (and moves the playhead to it).
               for (final p in film.pinnedNotes)
                 Positioned(
-                  left: _filmNames + xOf(p.at) - 4,
+                  left: _filmNames + xOf(p.at) - 5,
                   top: 0,
                   child: Tap(
                     key: ValueKey('note-pin-${p.scene}-${p.note.id}'),
-                    onTap: () => _ctrl.select('notes'),
+                    onTap: () => NotesController.of(
+                      _ctrl,
+                    ).pick(NoteRef(p.scene, p.note.id)),
                     child: Container(
-                      width: 8,
-                      height: 8,
+                      width: 10,
+                      height: 10,
                       decoration: BoxDecoration(
                         color: p.note.status == NoteStatus.open
                             ? St.butter
                             : St.fg3,
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(
+                          color:
+                              NotesController.of(_ctrl).picked ==
+                                  NoteRef(p.scene, p.note.id)
+                              ? St.accent
+                              : const Color(0xFF111111),
+                        ),
                       ),
                     ),
                   ),

@@ -22,6 +22,8 @@ import '../../doc/film_evaluate.dart';
 import '../../doc/scene.dart';
 import '../../doc/scene_script.dart';
 import '../../fonts.dart';
+import '../../notes/notes_controller.dart';
+import '../../notes/notes_overlay.dart';
 import '../../reel.dart';
 import '../../shot/film_stage.dart';
 import '../../shot/shot_app.dart';
@@ -34,6 +36,7 @@ import '../editor_app.dart' show reelAppFolder;
 import 'controller.dart';
 import 'film_panels.dart';
 import 'film_tour.dart';
+import 'notes_tour.dart';
 import 'inspector.dart';
 import 'layers_panel.dart';
 import 'rebuild_tour.dart';
@@ -110,12 +113,23 @@ void blaqReelStudio({
     final filmTour = filmDefined.isNotEmpty
         ? filmDefined
         : (filmEnv.isNotEmpty ? filmEnv : null);
+    const notesDefined = String.fromEnvironment('BLAQ_REEL_NOTES_TOUR');
+    final notesEnv = Platform.environment['BLAQ_REEL_NOTES_TOUR'] ?? '';
+    final notesTour = notesDefined.isNotEmpty
+        ? notesDefined
+        : (notesEnv.isNotEmpty ? notesEnv : null);
     const rebuildDefined = String.fromEnvironment('BLAQ_REEL_REBUILD');
     final rebuildEnv = Platform.environment['BLAQ_REEL_REBUILD'] ?? '';
     final rebuild = rebuildDefined.isNotEmpty
         ? rebuildDefined
         : (rebuildEnv.isNotEmpty ? rebuildEnv : null);
-    if (filmTour != null) {
+    if (notesTour != null) {
+      // The notes tour works on a copy of the shot, beside its pictures.
+      Directory(notesTour).createSync(recursive: true);
+      path = copyName(notesTour, 'notes');
+      File(shot).copySync(path);
+      tour = notesTour;
+    } else if (filmTour != null) {
       // The film tour builds a film from a seed of one scene, beside its
       // pictures; the shot named is only read, to compare with.
       Directory(filmTour).createSync(recursive: true);
@@ -153,11 +167,14 @@ void blaqReelStudio({
         rebuild: rebuild != null,
         scriptTour: scriptTour != null,
         filmTour: filmTour != null,
+        notesTour: notesTour != null,
         target: filmTour != null ? shot : null,
       ),
     );
   });
 }
+
+R _rootZone<R>(R Function() body) => Zone.root.run(body);
 
 /// The editor's window.
 class StudioApp extends StatefulWidget {
@@ -171,6 +188,7 @@ class StudioApp extends StatefulWidget {
     this.rebuild = false,
     this.scriptTour = false,
     this.filmTour = false,
+    this.notesTour = false,
     this.target,
   });
 
@@ -194,6 +212,9 @@ class StudioApp extends StatefulWidget {
 
   /// Whether the tour is step 4's film built by hand ([FilmTour]).
   final bool filmTour;
+
+  /// Whether the tour is step 7's notes, answered by Claude ([NotesTour]).
+  final bool notesTour;
 
   /// The film the film tour aims to rebuild, to compare with.
   final String? target;
@@ -272,9 +293,19 @@ class StudioAppState extends State<StudioApp>
 
   Timer? _watch;
 
+  /// The notes, and Claude's work on them.
+  late final NotesController notes = NotesController(ctrl)
+    ..offClock = _rootZone
+    ..inApp = FrameClock.instance.inApp
+    ..beforeAsk = (() => scriptKey.currentState?.flush())
+    ..reveal = (line) => WidgetsBinding.instance.addPostFrameCallback(
+      (_) => scriptKey.currentState?.reveal(line),
+    );
+
   @override
   void initState() {
     super.initState();
+    NotesController.attach(ctrl, notes);
     ctrl.onSettle = (t) => unawaited(_settle(t));
     ctrl.onPlay = _play;
     ctrl.onReloaded = _reloaded;
@@ -294,6 +325,7 @@ class StudioAppState extends State<StudioApp>
   @override
   void dispose() {
     _watch?.cancel();
+    notes.dispose();
     _ticker?.dispose();
     _focus.dispose();
     ctrl.time.removeListener(_follow);
@@ -317,7 +349,9 @@ class StudioAppState extends State<StudioApp>
       await _settle(0);
       if (widget.tourDir != null) {
         await FrameClock.offClock<void>(
-          () => widget.filmTour
+          () => widget.notesTour
+              ? NotesTour(this).run()
+              : widget.filmTour
               ? FilmTour(this).run()
               : widget.rebuild
               ? RebuildTour(this).run()
@@ -594,6 +628,9 @@ class StudioAppState extends State<StudioApp>
         ctrl.togglePlay();
       case LogicalKeyboardKey.keyZ when meta:
         HardwareKeyboard.instance.isShiftPressed ? ctrl.redo() : ctrl.undo();
+      case LogicalKeyboardKey.escape
+          when notes.tool != NoteTool.none || notes.draft != null:
+        notes.cancelDraft();
       case LogicalKeyboardKey.escape when ctrl.detaching:
         ctrl.toggleDetach();
       case LogicalKeyboardKey.keyS when meta:
@@ -684,6 +721,12 @@ class StudioAppState extends State<StudioApp>
                         : StageViewport(
                             ctrl: ctrl,
                             handle: _handle,
+                            overlays: const [
+                              selectionOverlay,
+                              pathOverlay,
+                              handleOverlay,
+                              notesOverlay,
+                            ],
                             frame: frame,
                             busy: _busy,
                             stage: RepaintBoundary(

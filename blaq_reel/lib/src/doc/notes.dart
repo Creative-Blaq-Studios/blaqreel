@@ -4,7 +4,7 @@
 // and the change it produced (so it can be undone). A film's notes are on
 // the film's clock and name its titles; a scene's are on its own clock and
 // name its layers. Read, written, kept in the JSON and shown in the
-// editor; nothing acts on them yet.
+// editor, where Claude answers them (lib/src/notes/).
 //
 //   note "The card lands too hard." by dan
 //     on part-0 at 4.2s

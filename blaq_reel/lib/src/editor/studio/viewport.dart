@@ -21,10 +21,12 @@ import 'package:vector_math/vector_math.dart' as vm;
 
 import '../../doc/evaluate.dart';
 import '../../doc/layers.dart';
+import '../../notes/notes_controller.dart';
 import '../../shot/shot_stage.dart';
 import '../../stage3d/view_space.dart';
 import 'controller.dart';
 import 'manipulate.dart';
+import 'notes_panel.dart';
 import 'ui.dart';
 
 /// What an overlay on the viewport can reach: the editor, the stage's
@@ -66,6 +68,8 @@ class ViewportScope {
   /// The selected layer, when the handle can move it: a part off the glass
   /// at the playhead, or the phone.
   DocLayer? get movable {
+    // A settings row (the notes, a join, the ground) moves nothing.
+    if (EditorController.isSetting(ctrl.selected)) return null;
     final l = ctrl.layer;
     if (!l.visible) return null;
     if (l is PartLayer) return ctrl.t >= l.lift ? l : null;
@@ -509,6 +513,18 @@ class _Tools extends StatelessWidget {
             'Key the camera here',
             key: const ValueKey('view-key'),
             onTap: ctrl.keyShotToView,
+          ),
+        const SizedBox(width: 6),
+        // Notes (step 7): pin one on a layer, box a region, mark a moment,
+        // or put one on the layer selected (in Layers, the timeline or the
+        // Script pane).
+        NoteTools(notes: NotesController.of(ctrl), compact: true),
+        if (ctrl.film.scenes[ctrl.sceneIndex].layer(ctrl.selected) != null &&
+            ctrl.layer is! CameraLayer)
+          Chip(
+            'Note on ${ctrl.layer.name}',
+            key: const ValueKey('note-on-selected'),
+            onTap: () => NotesController.of(ctrl).placePin(ctrl.selected),
           ),
         const SizedBox(width: 6),
         Chip(
