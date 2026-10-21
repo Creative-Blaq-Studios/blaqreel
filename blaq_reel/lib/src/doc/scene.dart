@@ -21,10 +21,12 @@ import 'ease.dart';
 import 'ghost.dart';
 import 'layers.dart';
 import 'leave.dart';
+import 'notes.dart';
 import 'path.dart';
 import 'preset.dart';
 import 'prop.dart';
 import 'scene_script.dart';
+import 'sound.dart';
 import 'track.dart';
 
 /// A scene: one of the app's screens live on the phone, the camera, the
@@ -67,6 +69,13 @@ class SceneDoc {
   /// Words over the frame, back to front.
   final List<TextLayer> texts;
 
+  /// The scene's own sound, on its clock: music, cues and voice-over
+  /// (step 5 plays it).
+  final DocSound sound;
+
+  /// Notes pinned to the scene, on its clock (step 7 acts on them).
+  final List<NotePin> notes;
+
   /// A scene.
   SceneDoc({
     required this.name,
@@ -81,9 +90,13 @@ class SceneDoc {
     List<TextLayer>? texts,
     List<Color>? background,
     Backdrop? ground,
+    DocSound? sound,
+    List<NotePin>? notes,
   }) : phones = [phone, ...?morePhones],
        parts = parts ?? [],
        texts = texts ?? [],
+       sound = sound ?? DocSound(),
+       notes = notes ?? [],
        ground = ground ?? (background == null ? null : Backdrop(background)) {
     groupParts();
   }
@@ -155,6 +168,8 @@ class SceneDoc {
     parts: partsOf(p.id),
     texts: words ? texts : [],
     ground: ground,
+    sound: sound,
+    notes: notes,
   );
 
   /// The id the next phone gets: `phone-1`, `phone-2`, … (the first free).
@@ -251,6 +266,8 @@ class SceneDoc {
       ],
       parts: parts,
       texts: texts,
+      sound: DocSound.fromJson(j),
+      notes: readNotesJson(j),
     );
   }
 
@@ -296,6 +313,8 @@ class SceneDoc {
         ],
       'parts': [for (final p in parts) _writePart(p)],
       if (texts.isNotEmpty) 'texts': [for (final t in texts) _writeText(t)],
+      ...sound.toJson(),
+      if (notes.isNotEmpty) 'notes': [for (final n in notes) n.toJson()],
     };
   }
 
@@ -358,6 +377,10 @@ class SceneDoc {
     texts
       ..clear()
       ..addAll(other.texts);
+    sound.assign(other.sound);
+    notes
+      ..clear()
+      ..addAll(other.notes);
   }
 
   /// A copy with nothing shared.
@@ -476,6 +499,7 @@ TextLayer _readText(Map<String, Object?> j, int i, {String prefix = 'text'}) =>
       name: j['name'] as String?,
       size: _d(j['size'], 44),
       weight: (j['weight'] as num? ?? 800).toInt(),
+      font: j['font'] as String? ?? TextLayer.headline,
       color: j['color'] == null
           ? const Color(0xFF111114)
           : parseColorHex(j['color']! as String),
@@ -493,6 +517,7 @@ Map<String, Object?> _writeText(TextLayer t) => {
   if (t.name != '“${t.text}”') 'name': t.name,
   'size': jsonNum(t.size),
   'weight': t.weight,
+  if (t.font != TextLayer.headline) 'font': t.font,
   'color': colorHex(t.color),
   'from': jsonNum(t.from),
   if (t.to.isFinite) 'to': jsonNum(t.to),

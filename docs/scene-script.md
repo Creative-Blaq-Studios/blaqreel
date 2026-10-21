@@ -91,7 +91,10 @@ film "khumio-promo"
 | `ground <colours> [from <time>] [to <time>]` | The film's ground, behind every scene with none of its own, on the film's clock. |
 | `ground image "<path>" [from …] [to …]` | A picture (from the app's folder) for the film's ground. |
 | `title "<words>"` | Words over every scene, on the film's clock: a title that stays up across a join. Its lines are a `text`'s; its `shows`, keys and presets are in film seconds. Ids are `title-<n>`. |
-| `music "<file>" [from …] [to …]` | Music under the film. Kept for step 5 (sound): read, written and shown, not yet heard. |
+| `music "<file>" [from …] [to …]` | Music under the film, its settings indented under it (see Sound, below). Kept for step 5: read, written and shown, not yet heard. |
+| `cue …`, `voice "<words>" at <time>` | Sounds at moments and voice-over, on the film's clock (see Sound). |
+| `export` | How the film is exported, its lines indented under it (see Export). Kept for step 6. |
+| `note "<words>" [by <name>]` | A note pinned to the film level (see Notes). Kept for step 7. |
 | `scene "<name>" <length>` | A scene, on its own clock from 0 s; names are unique in the film. |
 | `crossfade for <time> [ease …]` | A join between the scenes either side of it: this one fades out over the next. |
 | `push left\|right\|up\|down for <time> [ease …]` | Both scenes travel that way: the next pushes this one off. |
@@ -107,16 +110,120 @@ A join's length is how long its two scenes overlap: scene B starts that long bef
 | `ground image "<path>"` | A picture to stand on. In a film, a scene with no `ground` line stands on the film's. |
 | `phone <screen>` (several) | Phones back to front, each with its own screen. The first is `phone`, then `phone-1`, `phone-2` (`id` to name one otherwise). Parts sit under their phone. |
 | `morph <name>` (under a part) | Across the join into the next scene, this part flies and resizes from its spot here to the spot of the part there with the same morph name, while the join plays. |
+| `music`, `cue`, `voice`, `note` | A scene's own sound and notes, on the scene's clock: they move with the scene (see Sound and Notes). |
 
 The parser says plainly when a join is not between two scenes, two joins sit in a row, two scenes share a name, a scene in a film writes its own size or fps, a scene has two grounds, or a morph name has no partner in a neighbouring scene (a warning).
+
+## Sound (step 5)
+
+Under `film`, on the film's clock, or under a `scene`, on the scene's clock (it moves with the scene). Read, written, kept in the JSON, placed on the film's clock (`FilmDoc.sounds`) and shown in the editor's Sound lane and inspector; **nothing is heard yet**.
+
+```
+  music "media/bed.m4a" from 0s to 30s
+    trim 12s to 42s
+    gain -8dB
+    fade in 1s
+    fade out 2.5s
+    duck off
+
+  cue sound whoosh at 9.2s auto join-0
+  cue "media/click.wav" at 12s gain -3dB
+
+  voice "Share a wallet with the people you live with." at 1.2s
+    by kokoro:af_bella
+    take "app_reels/voice/promo/1.wav"
+    gain -2dB
+    captions off
+```
+
+| Line | Means |
+| --- | --- |
+| `music "<file>" [from <time>] [to <time>]` | Music (a path from the app's folder), from and to on its clock (0 s to the end when left out). |
+| `trim <time> [to <time>]` (under `music`) | The part of the file that plays: from that far into it, to that far (0 s to its end). |
+| `gain <level>` (under `music`) | Its level (-6dB). |
+| `fade in <time>`, `fade out <time>` (under `music`) | How long it fades in (0.6s) and out (2s). |
+| `duck on\|off` (under `music`) | Whether it dips under voice-over (on). |
+| `cue "<file>" at <time> [gain <level>] [auto <origin>]` | A sound from a file at a moment, at a level from its own (0dB). |
+| `cue sound <name> at <time> [gain …] [auto …]` | One of BlaqReel's own sounds (`Sfx.sources`): `tap`, `tick`, `pop`, `rise`, `whoosh`, `chime`. |
+| `auto <origin>` (on a cue) | A cue BlaqReel suggested, and what from: `<layer id>.action-<n>` (that layer's nth app action, from 0) or `join-<n>` (the film's nth join). Left out, the cue was placed by hand. |
+| `voice "<words>" at <time>` | A line of voice-over: what it says, and when it starts. |
+| `by <provider>:<voice>` (under `voice`) | Who says it (`kokoro:af_heart`). |
+| `take "<file>"` (under `voice`) | A recording of the line, played instead of voicing it. |
+| `gain <level>` (under `voice`) | Its level (0dB). |
+| `captions on\|off` (under `voice`) | Whether its words show as captions (on). |
+
+The writer puts music first, then the cues (one run, a blank line before it), then the voice-over. The parser warns when a scene's sound starts after the scene ends, and says `Write the level with its unit: -8dB.` (with the fix) for a bare level.
+
+## Export (step 6)
+
+Under `film` (or the `scene` of a lone scene's file; a scene inside a film is told `A film is exported as a whole: write export under film, not here.`). Read, written, kept in the JSON and shown in the editor's Export inspector; **a render does not read it yet**. Left out, an export is the film alone, as an MP4, at the film's frame and rate, final quality.
+
+```
+  export
+    quality draft
+    fps 60
+    format 9:16
+    format 16:9 size 3840×2160
+      scene invite y -40 scale 90%
+      scene say-it scale 110%
+    output film
+    output clips handles 1.5s
+    output alpha prores
+    output alpha webm
+    output layers ground phone app text as webm
+```
+
+| Line | Means |
+| --- | --- |
+| `quality draft\|final` | How good (final). |
+| `fps <n>` | The export's rate (the film's). |
+| `format <shape> [size <w>×<h>]` | A shape to make the film in: `9:16` (1080×1920), `16:9` (1920×1080), `1:1` (1080×1080), `4:5` (1080×1350), or the size given. Each shape once. With no `format`, the film's own frame. |
+| `scene <name> [x <n>] [y <n>] [scale <percent>]` (under `format`) | A nudge to that scene's framing in that shape: moved right and down in that frame's points (half its pixels), and sized (100%). A scene once per shape; a name that is no scene's is a warning. |
+| `output film` | The whole film, as an MP4. |
+| `output clips [handles <time>]` | A clip per scene, keeping that much film either side (1s). |
+| `output alpha prores\|webm` | The film see-through: ProRes 4444 in a `.mov`, or VP9 with alpha in a `.webm`. |
+| `output layers <words> [as prores\|webm]` | The frame's layers each on its own, see-through: `ground` (the background), `phone` (the 3D phone), `app` (the app's screens and lifted parts), `text` (titles and words). Encoded as ProRes (left out) or WebM. |
+
+## Notes (step 7)
+
+Note pins, under `film` (pinned to the film level, on its clock, naming its titles) or under a `scene` (on its clock, naming its layers). Read, written, kept in the JSON, placed on the film's clock (`FilmDoc.pinnedNotes`) and shown as pins over the film ruler and in the Notes inspector; **nothing acts on them yet**.
+
+```
+    note "The card lands too hard." by dan
+      on part-0 at 4.2s
+      status resolved
+      change c-0142
+      reply "Eased it with a spring." by claude change c-0143
+
+    note "Something odd here." by "Dan M"
+      box 120 300 200 140 at 6s
+
+    note "Hold this beat longer."
+      id hold
+      at 9.2s
+```
+
+| Line | Means |
+| --- | --- |
+| `note "<words>" [by <name>]` | A note, and who wrote it. Ids are `note-<n>` (its place among its film's or scene's notes, from 0). |
+| `id <id>` | Its id, written only when it is not `note-<n>`. |
+| `on <layer id> [at <time>]` | Pinned to a layer (`part-0`, `text-1`, `phone`, `camera`; a title on the film level), maybe at a moment. An id that is no layer's there is a warning. |
+| `box <x> <y> <w> <h> at <time>` | Pinned to a box of the frame at a moment: left, top, width and height in the frame's pixels, from its top left. |
+| `at <time>` | Pinned to a moment. |
+| `status open\|resolved` | Whether it still wants something done (open). |
+| `change <id>` | The change it made, by id, so it can be undone. |
+| `reply "<words>" [by <name>] [change <id>]` | A reply in its thread, oldest first, and the change it made. |
+
+A note with no `on`, `box` or `at` is pinned to its film or scene as a whole. A second one is an error: `This note is pinned already (line 12): a note is pinned to one layer, box or moment.`
+
 
 ## How it is written
 
 - **Indent:** two spaces for each step in. A tab, an odd indent, or a line indented under something that holds no lines is an error.
 - **A line** starts with its words (`at`, `lift at`, `rise in`), then its own values, then any clauses (`ease smooth`, `turn x 45°`) in any order. The editor writes clauses in one fixed order.
-- **Notes:** a line starting with `//` is a note. Nothing reads it. When the canvas rewrites the script, each note stays above the line it sat above (if that line goes, above the next one that stays).
+- **Remarks:** a line starting with `//` is a remark (the code calls these notes). Nothing reads it. When the canvas rewrites the script, each remark stays above the line it sat above (if that line goes, above the next one that stays). A `note` line is something else: a note pin, read into the film (see Notes, below).
 - **Words in quotes:** `"…"`, with `\"`, `\\`, `\n` and `\t`.
-- **Names** (a screen, a widget's type, an id, a seam) are written bare when they are letters, digits, `_`, `.` and `-`, else in quotes.
+- **Names** (a screen, a widget's type, an id, a seam, a voice) are written bare when they start with a letter or `_` and hold only letters, digits, `_`, `.`, `-` and `:` (`kokoro:af_heart`), else in quotes.
 - **Defaults are left out.** A setting is written only when it is not its default: `shadow` (18%), `ghost` (28%, blur 1.5, saturation 15%), `lift at` (0s), `size` and `weight` of words (44, 800), `colour` (#111114), `shows` (all along), `focus` (unchanged), `ground` (#EDEFF3 #D5D9E1), a key's `ease` (smooth).
 
 ### Values
@@ -132,6 +239,9 @@ The parser says plainly when a join is not between two scenes, two joins sit in 
 | size | `1080×1920` or `1080x1920` | pixels |
 | match | `#2` | the second widget of that type |
 | vector | `0 -10 120` | x, y, z |
+| level | `-6dB` | decibels (the `dB` is required) |
+| shape | `9:16` | a frame's width to height: `9:16`, `16:9`, `1:1` or `4:5` |
+| words | `ground phone app text` | one or more words from a list, each once |
 
 Every number is kept to a millionth, as the JSON form keeps it, and written with no trailing zeros and no `-0`.
 
@@ -209,6 +319,7 @@ The editor writes a part's `at` lines in time order, a path key first when both 
 | --- | --- |
 | `id <id>`, `name "<name>"` | As for a part (`text-<n>`; the words in curly quotes). |
 | `size <n>`, `weight <n>`, `colour <colour>` | The type: size in the frame's points (the frame is 540 wide), weight 100 to 900, colour. |
+| `font headline\|body\|"<family>"` | The face. `headline` (left out) and `body` are the app's own faces, from its kit (`ReelKit.type`: Khumio's are Gabarito and Plus Jakarta Sans); anything else is a font family by name, in quotes. A kit with no type sets words in BlaqReel's bundled Anton. |
 | `shows from <time> [to <time>]` | When the words are on screen. |
 | `hidden`, `at …`, presets, actions | As for the phone. |
 
@@ -253,4 +364,4 @@ The parser places every problem on the words it is about, says it plainly, and o
 
 ## Round trips
 
-Writing a scene and reading it back gives the very same scene, and canonical text reads and writes back unchanged. `test/scene_script_test.dart` checks both for Say it and for 400 random scenes that use every field, comparing the scenes' JSON and everything `evaluate` gives at several moments to the last bit. `test/script_test.dart` covers the grammar, the problems, autocomplete, hover and notes; `test/lsp_test.dart` covers the language server, both in process and as `dart run blaq_reel lsp`.
+Writing a scene and reading it back gives the very same scene, and canonical text reads and writes back unchanged. `test/scene_script_test.dart` checks both for Say it and for 400 random scenes that use every field, comparing the scenes' JSON and everything `evaluate` gives at several moments to the last bit. The random scenes and films carry sound, notes, an export and faces too, and `test/slots_test.dart` covers those lines: the full example above, their problems, autocomplete, the language server, the film's clock and the editor's read-only views. `test/script_test.dart` covers the grammar, the problems, autocomplete, hover and notes; `test/lsp_test.dart` covers the language server, both in process and as `dart run blaq_reel lsp`.

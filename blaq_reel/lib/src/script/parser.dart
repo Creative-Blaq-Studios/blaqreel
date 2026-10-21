@@ -222,6 +222,17 @@ LineRun runLine(
     final read = _readSlot(slot, tokens, i, run, noun: slot.id);
     if (read < 0) return run;
     i = read;
+    // A list of words can go on: offer the rest of it, then the clauses.
+    if (partial && i >= tokens.length && slot.kind == SlotKind.choices) {
+      final have = run.values[slot.id]! as List<String>;
+      run.next = [
+        for (final c in slot.choices)
+          if (!have.contains(c.word))
+            Suggestion(c.word, c.about, kind: SuggestionKind.value),
+        ..._clauseSuggestions(form, run.values),
+      ];
+      return run;
+    }
   }
   // ── Its clauses ──────────────────────────────────────────────────────
   while (i < tokens.length) {
@@ -418,11 +429,13 @@ bool _fits(Slot slot, Token t) => switch (slot.kind) {
   SlotKind.ordinal => t.kind == TokenKind.hash,
   SlotKind.name => t.kind == TokenKind.word || t.kind == TokenKind.text,
   SlotKind.colour || SlotKind.tint => t.kind == TokenKind.hash,
+  SlotKind.choice || SlotKind.choices => t.kind == TokenKind.word,
   _ => t.kind == TokenKind.number,
 };
 
 final _hex = RegExp(r'^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$');
 final _sizeUnit = RegExp(r'^[x×]([0-9]+)$');
+final _aspectUnit = RegExp(r'^:([0-9]+)$');
 
 /// Reads [slot]'s value from [tokens] at [i] into [run], under [id] (the
 /// slot's own id when null). The index after it, or -1 on a problem.
@@ -624,6 +637,82 @@ int _readSlot(
       run.values[key] = out;
       run.spans[key] = t.span.to(tokens[j - 1].span);
       return j;
+    case SlotKind.decibels:
+      if (t.kind != TokenKind.number) {
+        return fail('Expected ${slot.example}, not “${t.raw}”.');
+      }
+      if (t.unit == 'dB') {
+        return put(double.parse(t.value!), t.span, Role.number);
+      }
+      if (t.unit.isEmpty) {
+        return fail(
+          'Write the level with its unit: ${t.raw}dB.',
+          fix: TextFix(t.span, '${t.raw}dB', 'Add the dB'),
+        );
+      }
+      return fail(
+        '“${t.raw}” is not a level: levels are in decibels, like '
+        '${t.value}dB.',
+        fix: TextFix(t.span, '${t.value}dB', 'Change to ${t.value}dB'),
+      );
+    case SlotKind.aspect:
+      final m = _aspectUnit.firstMatch(t.unit);
+      if (t.kind == TokenKind.number &&
+          m != null &&
+          int.tryParse(t.value!) != null) {
+        final w = '${t.value}:${m.group(1)}';
+        final c = slot.choice(w);
+        if (slot.choices.isEmpty || c != null) {
+          run.values[key] = w;
+          run.spans[key] = t.span;
+          run.roles.add(TokenRole(t.span, Role.choice, c?.about ?? slot.about));
+          return i + 1;
+        }
+        return fail(
+          'Unknown shape “$w”: write one of '
+          '${_list(slot.choices.map((c) => c.word))}.',
+        );
+      }
+      return fail('Expected ${slot.example}, not “${t.raw}”.');
+    case SlotKind.choices:
+      final words = [for (final c in slot.choices) c.word];
+      final what = _nouns[noun] ?? noun;
+      final out = <String>[];
+      var j = i;
+      while (j < tokens.length && tokens[j].kind == TokenKind.word) {
+        final tok = tokens[j];
+        final c = slot.choice(tok.raw);
+        if (c == null) {
+          final guess = closest(tok.raw, words);
+          // Not one of them, nor a slip of one: what follows the list.
+          if (guess == null) break;
+          run.problems.add(
+            Diagnostic(
+              tok.span,
+              'Unknown $what “${tok.raw}”. Did you mean $guess?',
+              fix: TextFix(tok.span, guess, 'Change to $guess'),
+            ),
+          );
+          run.roles.add(TokenRole(tok.span, Role.error, slot.about));
+          return -1;
+        }
+        if (out.contains(c.word)) {
+          run.problems.add(
+            Diagnostic(tok.span, '“${c.word}” is named twice on this line.'),
+          );
+          run.roles.add(TokenRole(tok.span, Role.error, slot.about));
+          return -1;
+        }
+        out.add(c.word);
+        run.roles.add(TokenRole(tok.span, Role.choice, c.about));
+        j++;
+      }
+      if (out.isEmpty) {
+        return fail('Expected ${slot.example}, not “${t.raw}”.');
+      }
+      run.values[key] = out;
+      run.spans[key] = t.span.to(tokens[j - 1].span);
+      return j;
     case SlotKind.tint:
       if (t.kind != TokenKind.hash || !_hex.hasMatch(t.raw)) {
         return fail(
@@ -665,6 +754,13 @@ const _nouns = {
   'leave': 'look',
   'kind': 'kind',
   'focus': 'setting',
+  'duck': 'setting',
+  'captions': 'setting',
+  'sound': 'sound',
+  'quality': 'quality',
+  'codec': 'codec',
+  'layers': 'layer',
+  'status': 'status',
 };
 
 int _argb(String hex) {
@@ -900,8 +996,10 @@ class _Parser {
           );
         }
       }
-      _scene(sc);
+      _scene(sc, inFilm: true);
     }
+    _notes(film, null);
+    _export(film.child('export'), names.keys.toSet());
     // Joins sit between two scenes, one at a time.
     var seenScene = false;
     ScriptLine? pending;
@@ -998,8 +1096,21 @@ class _Parser {
 
   /// A scene: its phones, its layers' ids (once each in the scene), each
   /// layer's keys, a part's path.
-  void _scene(ScriptLine scene) {
+  void _scene(ScriptLine scene, {bool inFilm = false}) {
     final length = scene.values['length'] as double?;
+    final export = scene.child('export');
+    if (inFilm && export != null) {
+      diagnostics.add(
+        Diagnostic(
+          export.span,
+          'A film is exported as a whole: write export under film, not '
+          'here.',
+        ),
+      );
+    } else if (export != null) {
+      _export(export, {?scene.values['name'] as String?});
+    }
+    _sound(scene, length);
     final phones = scene.childrenOf('phone').toList();
     if (phones.isEmpty) {
       diagnostics.add(
@@ -1058,6 +1169,161 @@ class _Parser {
     }
     final camera = scene.child('camera');
     if (camera != null) _keys(camera, length);
+    _notes(scene, length, layers: {...ids.keys, 'camera'});
+  }
+
+  /// A scene's sound: nothing set to start after the scene ends.
+  void _sound(ScriptLine scene, double? length) {
+    if (length == null) return;
+    for (final c in scene.children) {
+      final at = switch (c.form.id) {
+        'music' => c.spans['from'],
+        'cue' || 'cue-sound' || 'voice' => c.spans['at'],
+        _ => null,
+      };
+      final t = switch (c.form.id) {
+        'music' => c.values['from'],
+        _ => c.values['at'],
+      };
+      if (at != null && t is double && t > length) {
+        _late(at, 'It starts', length);
+      }
+    }
+  }
+
+  /// An export: each shape once, its nudges naming scenes there are, each
+  /// scene nudged once per shape.
+  void _export(ScriptLine? export, Set<String> scenes) {
+    if (export == null) return;
+    final shapes = <String, ScriptLine>{};
+    for (final f in export.childrenOf('format')) {
+      final a = f.values['aspect'] as String?;
+      if (a == null) continue;
+      final had = shapes[a];
+      if (had != null) {
+        diagnostics.add(
+          Diagnostic(
+            f.spans['aspect'] ?? f.span,
+            'There is a $a format here already (line ${had.line + 1}).',
+          ),
+        );
+      } else {
+        shapes[a] = f;
+      }
+      final nudged = <String, ScriptLine>{};
+      for (final n in f.childrenOf('scene')) {
+        final name = n.values['scene'] as String?;
+        if (name == null) continue;
+        if (!scenes.contains(name)) {
+          diagnostics.add(
+            Diagnostic(
+              n.spans['scene'] ?? n.span,
+              'No scene is called “$name”: a nudge names one of the '
+              'film\'s scenes.',
+              severity: Severity.warning,
+            ),
+          );
+        }
+        final had = nudged[name];
+        if (had != null) {
+          diagnostics.add(
+            Diagnostic(
+              n.span,
+              '“$name” is nudged here already (line ${had.line + 1}).',
+            ),
+          );
+        } else {
+          nudged[name] = n;
+        }
+      }
+    }
+    final fps = export.child('fps')?.values['fps'];
+    if (fps is int && fps <= 0) {
+      diagnostics.add(
+        Diagnostic(
+          export.child('fps')!.spans['fps']!,
+          'An export needs at least one frame a second.',
+        ),
+      );
+    }
+  }
+
+  /// The notes of [owner] (a film or a scene): ids once each, one anchor
+  /// each, a layer anchor naming a layer there is ([layers], when known).
+  void _notes(ScriptLine owner, double? length, {Set<String>? layers}) {
+    final ids = <String, ScriptLine>{};
+    var n = 0;
+    final titles = owner.childrenOf('title').toList();
+    final known =
+        layers ??
+        {
+          for (var k = 0; k < titles.length; k++)
+            titles[k].child('id')?.str('id') ?? 'title-$k',
+        };
+    for (final note in owner.childrenOf('note')) {
+      final id = note.child('id')?.str('id') ?? 'note-$n';
+      n++;
+      final had = ids[id];
+      if (had != null) {
+        diagnostics.add(
+          Diagnostic(
+            note.child('id')?.span ?? note.span,
+            'Two notes have the id “$id” (the other is on line '
+            '${had.line + 1}).',
+          ),
+        );
+      } else {
+        ids[id] = note;
+      }
+      final anchors = [
+        for (final c in note.children)
+          if (c.form.id == 'on' || c.form.id == 'box' || c.form.id == 'moment')
+            c,
+      ];
+      for (final extra in anchors.skip(1)) {
+        diagnostics.add(
+          Diagnostic(
+            extra.span,
+            'This note is pinned already (line ${anchors.first.line + 1}): a '
+            'note is pinned to one layer, box or moment.',
+          ),
+        );
+      }
+      final on = note.child('on');
+      final layer = on?.values['layer'] as String?;
+      if (layer != null && !known.contains(layer)) {
+        diagnostics.add(
+          Diagnostic(
+            on!.spans['layer'] ?? on.span,
+            owner.form.id == 'film'
+                ? 'No title is called “$layer”: a film\'s note is pinned to '
+                      'one of its titles (a scene\'s layers take notes in '
+                      'the scene).'
+                : 'No layer in this scene is called “$layer”.',
+            severity: Severity.warning,
+          ),
+        );
+      }
+      for (final c in anchors) {
+        final s = c.spans['at'];
+        final at = c.values['at'];
+        if (s != null && at is double && length != null && at > length) {
+          _late(s, 'It is pinned', length);
+        }
+      }
+      final box = note.child('box');
+      if (box != null &&
+          ((box.values['w'] as double? ?? 1) <= 0 ||
+              (box.values['h'] as double? ?? 1) <= 0)) {
+        diagnostics.add(
+          Diagnostic(
+            box.span,
+            'A box needs a width and a height above 0.',
+            severity: Severity.warning,
+          ),
+        );
+      }
+    }
   }
 
   /// Lines a block may hold once, held twice.
@@ -1245,6 +1511,57 @@ class _Parser {
           c.target = const ScriptTarget(TargetKind.film, '', scene: -1);
       }
     }
+    _soundAndNoteTargets(root, -1);
+  }
+
+  /// What a film's or a scene's sound, export and note lines point at,
+  /// and the lines indented under them.
+  void _soundAndNoteTargets(ScriptLine owner, int scene) {
+    void all(ScriptLine l, ScriptTarget t) {
+      l.target = t;
+      for (final c in l.children) {
+        all(c, t);
+      }
+    }
+
+    var music = 0, cues = 0, voice = 0, notes = 0;
+    for (final c in owner.children) {
+      switch (c.form.id) {
+        case 'music':
+          all(
+            c,
+            ScriptTarget(
+              TargetKind.sound,
+              'music',
+              index: music++,
+              scene: scene,
+            ),
+          );
+        case 'cue' || 'cue-sound':
+          all(
+            c,
+            ScriptTarget(TargetKind.sound, 'cue', index: cues++, scene: scene),
+          );
+        case 'voice':
+          all(
+            c,
+            ScriptTarget(
+              TargetKind.sound,
+              'voice',
+              index: voice++,
+              scene: scene,
+            ),
+          );
+        case 'export':
+          all(c, ScriptTarget(TargetKind.export, '', scene: scene));
+        case 'note':
+          final id = c.child('id')?.str('id') ?? 'note-$notes';
+          all(
+            c,
+            ScriptTarget(TargetKind.note, id, index: notes++, scene: scene),
+          );
+      }
+    }
   }
 
   void _sceneTargets(ScriptLine scene, int index) {
@@ -1272,6 +1589,7 @@ class _Parser {
         parts++;
       }
     }
+    _soundAndNoteTargets(scene, index);
   }
 
   void _layerTargets(ScriptLine l, String id, int scene) {

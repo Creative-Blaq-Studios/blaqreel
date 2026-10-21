@@ -11,15 +11,22 @@ import 'tree.dart';
 /// [root] and everything under it, as the script's text.
 String writeScript(ScriptLine root) {
   final out = StringBuffer();
-  void line(ScriptLine l, int level, {required bool first}) {
+  void line(ScriptLine l, int level, {required bool first, String? after}) {
     // A camera, words, the phone or a part stand apart, unless first in
-    // their block.
-    if (l.form.blankBefore && !first) out.writeln();
+    // their block; a run of cues stands apart from what is before it.
+    final apart =
+        l.form.blankBefore || (l.form.group && after != _run(l.form.id));
+    if (apart && !first) out.writeln();
     out
       ..write('  ' * level)
       ..writeln(writeLine(l));
     for (var i = 0; i < l.children.length; i++) {
-      line(l.children[i], level + 1, first: i == 0);
+      line(
+        l.children[i],
+        level + 1,
+        first: i == 0,
+        after: i == 0 ? null : _run(l.children[i - 1].form.id),
+      );
     }
   }
 
@@ -63,7 +70,13 @@ String writeValue(SlotKind kind, Object? v) => switch (kind) {
   SlotKind.choice => v! as String,
   SlotKind.vector => [for (final n in v! as List<double>) fmtNum(n)].join(' '),
   SlotKind.tint => _tint(v! as int),
+  SlotKind.decibels => '${fmtNum(v! as double)}dB',
+  SlotKind.aspect => v! as String,
+  SlotKind.choices => (v! as List<String>).join(' '),
 };
+
+// Cues from files and BlaqReel's own sounds make one run.
+String _run(String id) => id == 'cue-sound' ? 'cue' : id;
 
 String _size((int, int) s) => '${s.$1}×${s.$2}';
 

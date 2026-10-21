@@ -119,7 +119,9 @@ class LexLine {
 }
 
 final _wordStart = RegExp(r'[A-Za-z_]');
-final _wordChar = RegExp(r'[A-Za-z0-9_.\-]');
+// A colon goes inside a word (`kokoro:af_heart`, a voice's id), not at its
+// start.
+final _wordChar = RegExp(r'[A-Za-z0-9_.:\-]');
 final _digit = RegExp(r'[0-9]');
 
 /// Reads [source] into lines.

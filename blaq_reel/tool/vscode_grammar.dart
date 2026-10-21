@@ -49,7 +49,10 @@ String reelGrammar() {
       {'include': '#value'},
     ],
     'repository': {
-      'comment': {'name': 'comment.line.double-slash.blaqreel', 'match': r'^\s*//.*$'},
+      'comment': {
+        'name': 'comment.line.double-slash.blaqreel',
+        'match': r'^\s*//.*$',
+      },
       'string': {
         'name': 'string.quoted.double.blaqreel',
         'begin': '"',
@@ -64,7 +67,8 @@ String reelGrammar() {
       },
       'ordinal': {'name': 'constant.numeric.blaqreel', 'match': r'#[0-9]+\b'},
       'number': {
-        'match': r'(?<![\w-])(-?[0-9]+(?:\.[0-9]+)?)(s|°|deg|%|[x×][0-9]+)?',
+        'match':
+            r'(?<![\w-])(-?[0-9]+(?:\.[0-9]+)?)(s|°|deg|%|dB|[x×:][0-9]+)?',
         'captures': {
           '1': {'name': 'constant.numeric.blaqreel'},
           '2': {'name': 'keyword.other.unit.blaqreel'},

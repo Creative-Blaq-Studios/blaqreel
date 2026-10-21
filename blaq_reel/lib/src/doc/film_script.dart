@@ -17,8 +17,9 @@ import 'scene.dart';
 import 'scene_script.dart';
 
 /// [f] as its script.
-String filmToScript(FilmDoc f) =>
-    f.isFilm ? writeScript(filmToLines(f)) : sceneToScript(f.scenes.single);
+String filmToScript(FilmDoc f) => writeScript(
+  f.isFilm ? filmToLines(f) : sceneToLines(f.scenes.single, export: f.export),
+);
 
 /// [f] as the script's lines (a film's; see [sceneToLines] for a lone
 /// scene's).
@@ -43,18 +44,10 @@ ScriptLine filmToLines(FilmDoc f) {
   for (var i = 0; i < f.titles.length; i++) {
     c.add(textToLine(f.titles[i], i, title: true));
   }
-  for (final m in f.music) {
-    c.add(
-      ScriptLine(
-        fb.form('music'),
-        values: {
-          'file': m.file,
-          if (m.from != 0) 'from': m.from,
-          if (m.to.isFinite) 'to': m.to,
-        },
-      ),
-    );
-  }
+  c.addAll(soundLines(fb, f.sound));
+  final e = exportLine(fb, f.export);
+  if (e != null) c.add(e);
+  c.addAll(noteLines(fb, f.notes));
   for (var i = 0; i < f.scenes.length; i++) {
     if (i > 0) {
       final j = f.joins[i - 1];
@@ -86,7 +79,12 @@ FilmDoc filmFromScript(String source, {String? file}) {
 
 /// The film the script's first line holds (read without problems).
 FilmDoc filmFromLines(ScriptLine root) {
-  if (root.form.id != 'film') return FilmDoc.of(sceneFromLines(root));
+  if (root.form.id != 'film') {
+    return FilmDoc.of(
+      sceneFromLines(root),
+      export: readExport(root.child('export')),
+    );
+  }
   final size =
       root.child('size')?.values['size'] as (int, int)? ?? (1080, 1920);
   final fps = root.child('fps')?.values['fps'] as int? ?? 30;
@@ -129,14 +127,9 @@ FilmDoc filmFromLines(ScriptLine root) {
             to: g.has('to') ? g.dbl('to') : double.infinity,
           ),
     ],
-    music: [
-      for (final m in root.childrenOf('music'))
-        MusicClip(
-          m.str('file'),
-          from: m.has('from') ? m.dbl('from') : 0,
-          to: m.has('to') ? m.dbl('to') : double.infinity,
-        ),
-    ],
+    sound: readSound(root),
+    export: readExport(root.child('export')),
+    notes: readNotes(root),
   );
 }
 

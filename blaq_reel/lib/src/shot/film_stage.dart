@@ -529,6 +529,7 @@ class _FilmStageState extends State<FilmStage> {
           centre: box.center(Offset.zero),
           width: frame.width - 48,
           textKey: _titleKeys.putIfAbsent(t.id, GlobalKey.new),
+          type: widget.kit.type,
         ),
       );
     }

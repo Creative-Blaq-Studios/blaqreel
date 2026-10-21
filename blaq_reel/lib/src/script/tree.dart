@@ -123,6 +123,17 @@ enum TargetKind {
 
   /// The join between two scenes of a film ([ScriptTarget.index] is which).
   join,
+
+  /// A sound: [ScriptTarget.layer] is `music`, `cue` or `voice`, and
+  /// [ScriptTarget.index] which of those in its film's or scene's sound.
+  sound,
+
+  /// The film's export, or a line in it.
+  export,
+
+  /// A note pin: [ScriptTarget.layer] is its id, [ScriptTarget.index] its
+  /// place among its film's or scene's notes.
+  note,
 }
 
 /// What a line points at: layer [layer] of scene [scene], and the key at

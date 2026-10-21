@@ -215,6 +215,7 @@ FilmState evaluateFilm(FilmDoc film, double t) {
           text: x.text,
           size: x.size,
           weight: x.weight,
+          font: x.font,
           color: x.color,
           visible: x.visible && ft >= x.from && ft < x.to,
           pose: poseAt(x, ft),
