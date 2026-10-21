@@ -12,6 +12,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
+import 'flat_transform.dart';
 import 'geometry.dart';
 import 'phone_model.dart';
 import 'stage_camera.dart';
@@ -370,7 +371,9 @@ class _Stage3DState extends State<Stage3D> {
         visible: visible,
         maintainState: true,
         maintainAnimation: true,
-        child: Transform(
+        // Drawn flat and then laid on the camera's homography, so its text
+        // renders the same on every launch (see FlatTransform).
+        child: FlatTransform(
           transform: camera.layerTransform(
             viewport,
             placement,

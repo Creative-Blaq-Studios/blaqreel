@@ -26,6 +26,7 @@ import '../fonts.dart' show antonFamily;
 import '../layer.dart';
 import '../reel.dart';
 import '../spec.dart';
+import '../stage3d/flat_transform.dart';
 import '../stage3d/geometry.dart' show mul, stageUnitsPerPoint;
 import '../stage3d/phone_model.dart';
 import '../stage3d/stage.dart';
@@ -1206,7 +1207,7 @@ class _TextOnFrame extends StatelessWidget {
       child: FractionalTranslation(
         translation: const Offset(0, -0.5),
         child: IgnorePointer(
-          child: Transform(
+          child: FlatTransform(
             alignment: Alignment.center,
             transform: m,
             child: _ShotStageState._looks(Center(child: text), p),

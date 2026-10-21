@@ -16,7 +16,21 @@
   render and the editor. `ShotPath` moved to `src/doc/path.dart` and gained
   a per-key ease (keys without one keep their even timing).
 
+### Added
+
+- **`blaq_reel repeat <scene>`** renders a scene in several fresh launches
+  of the built Mac app and fails if any frame differs between them.
+
 ### Fixed
+
+- **Renders of a 3D shot differed from launch to launch.** Text under the
+  camera's perspective came out 1 to 3 levels in 255 different on its
+  edges: Impeller uploads each glyph with padding it never clears, and
+  perspective text samples between texels, so leftover memory reached the
+  frame. Layers the camera tilts now go through `FlatTransform`, which
+  draws them flat (pixel-aligned, oversampled to their size on screen) and
+  lays the picture on the homography. The Say it shot is byte-identical
+  across launches again, in debug and profile (`docs/step3/determinism.md`).
 
 - **Blurs and shadows on the 3D stage's live layers came out many times too
   wide.** The engine sizes a blur from the paint matrix before dividing by

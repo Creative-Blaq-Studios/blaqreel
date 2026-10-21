@@ -7,6 +7,7 @@
 /// it must turn Flutter GPU on (`FLTEnableFlutterGPU` on macOS and iOS).
 library;
 
+export 'src/stage3d/flat_transform.dart';
 export 'src/stage3d/geometry.dart';
 export 'src/stage3d/phone_model.dart';
 export 'src/stage3d/stage.dart';

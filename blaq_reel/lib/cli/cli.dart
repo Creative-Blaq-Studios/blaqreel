@@ -30,6 +30,7 @@ import 'narration_inventory.dart';
 import 'pages.dart';
 import 'parallel.dart';
 import 'project.dart';
+import 'repeat.dart';
 import 'studio.dart';
 import 'variants_cli.dart';
 import 'voice/hooks.dart';
@@ -47,6 +48,7 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(_Doctor())
         ..addCommand(_List())
         ..addCommand(_Render())
+        ..addCommand(RepeatCommand())
         ..addCommand(_Stills())
         ..addCommand(_Check())
         ..addCommand(_Studio())
