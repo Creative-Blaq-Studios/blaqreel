@@ -203,6 +203,47 @@ class SceneDoc {
   /// Writes the scene to [path].
   void save(String path) => File(path).writeAsStringSync(encode());
 
+  /// Makes this scene [other] in place (an undo step put back), keeping
+  /// this object, its camera and its phone, so whatever holds the scene
+  /// draws the change without being given a new one. [other] is used up:
+  /// its parts and words become this scene's.
+  void assign(SceneDoc other) {
+    name = other.name;
+    width = other.width;
+    height = other.height;
+    fps = other.fps;
+    duration = other.duration;
+    background
+      ..clear()
+      ..addAll(other.background);
+    void layer(DocLayer to, DocLayer from) {
+      to
+        ..name = from.name
+        ..visible = from.visible;
+      to.tracks
+        ..clear()
+        ..addAll(from.tracks);
+      to.presets
+        ..clear()
+        ..addAll(from.presets);
+      to.actions
+        ..clear()
+        ..addAll(from.actions);
+    }
+
+    layer(camera, other.camera);
+    layer(phone, other.phone);
+    phone
+      ..screen = other.phone.screen
+      ..focus = other.phone.focus;
+    parts
+      ..clear()
+      ..addAll(other.parts);
+    texts
+      ..clear()
+      ..addAll(other.texts);
+  }
+
   /// A copy with nothing shared.
   SceneDoc copy() => SceneDoc.fromJson(
     (jsonDecode(jsonEncode(toJson())) as Map).cast<String, Object?>(),

@@ -30,6 +30,31 @@
 
 ### Added
 
+- **Direct manipulation in the Mac editor's viewport** (step 2, part 2).
+  The selected part or phone carries a 3-axis handle drawn in true
+  perspective from the camera: red, green and blue arrows move it along x,
+  y (up the screen) and z (toward the viewer), rings turn it, a corner
+  square sizes it, each keyed at the playhead. The selected part's path
+  runs from a dashed ghost of its slot through a diamond at each key, with
+  a dot every tenth of a second; each key has bend handles (hollow until
+  used) that bend the curve, smooth through a middle key unless Alt parts
+  them. Diamonds drag a key in 3D in the plane facing the camera, and the
+  part itself drags the key at the playhead. Onion skin shows faint copies
+  along the path. "Detach a widget" offers the app's own widgets under a
+  click and makes the chosen one a part (lifting at the playhead, leaving
+  its kind's look). Dragging empty space orbits a view camera of the
+  editor's own (Front, Side and Top views, back to the shot camera, or key
+  the shot camera to the view); the wheel moves it nearer. Every edit is
+  undoable (Undo and Redo, ⌘Z and ⇧⌘Z), one step per drag.
+- **`ViewSpace` and `LayerSpace`** (`package:blaq_reel/stage3d.dart`):
+  screen points to 3D and back under the stage's camera (projection, the
+  ray through a point, meeting a plane or a line), and a layer's position
+  values to world units and the axes it turns about.
+- **`SceneDoc.assign`**, to put a scene back in place (undo).
+- **`BLAQ_REEL_REBUILD=<folder>`**: the editor rebuilds its shot by hand
+  from an empty scene with real pointer events, saves it and, with
+  `BLAQ_REEL_TOUR_RENDER=1`, renders it.
+
 - **A scene as a document, and the scene at any moment** (step 2 of the
   native editor; `package:blaq_reel/doc.dart`, no flutter_scene). A
   `SceneDoc` holds the frame, the clock and its layers: the camera, the

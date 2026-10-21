@@ -590,6 +590,7 @@ class _ActionSettings extends StatelessWidget {
             children: [
               const SizedBox(width: 56, child: Text('Starts', style: St.body)),
               NumberField(
+                key: ValueKey('action-at-${layer.id}-$index'),
                 value: a.at,
                 unit: ' s',
                 step: 1 / 30,
@@ -603,6 +604,7 @@ class _ActionSettings extends StatelessWidget {
               const Text('for', style: St.body),
               const SizedBox(width: 8),
               NumberField(
+                key: ValueKey('action-length-${layer.id}-$index'),
                 value: a.length,
                 unit: ' s',
                 step: 1 / 30,

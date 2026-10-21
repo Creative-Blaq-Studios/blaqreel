@@ -11,3 +11,4 @@ export 'src/stage3d/geometry.dart';
 export 'src/stage3d/phone_model.dart';
 export 'src/stage3d/stage.dart';
 export 'src/stage3d/stage_camera.dart';
+export 'src/stage3d/view_space.dart';

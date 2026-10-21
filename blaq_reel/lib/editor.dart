@@ -20,10 +20,12 @@ library;
 
 export 'shot.dart';
 export 'src/editor/studio/controller.dart';
+export 'src/editor/studio/manipulate.dart';
 export 'src/editor/studio/studio_app.dart';
 export 'src/editor/studio/viewport.dart'
     show
         ViewportOverlay,
+        handleOverlay,
         ViewportScope,
         StageViewport,
         pathOverlay,

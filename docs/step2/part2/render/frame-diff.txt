@@ -1,0 +1,2 @@
+step-1 say_it.json rendered by this build vs the scene rebuilt by hand
+frames: 150 vs 150; identical SHA-256: 150; differ: []
