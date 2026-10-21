@@ -2,7 +2,7 @@
 
 The shared pass (21–22 Oct 2026) put in the model, the `.reel` grammar and a read-only view for all three steps, so they can be built **in parallel on separate branches off `flutter-bridge`** without stepping on each other. Nothing behind the slots does anything yet: each is read, written, kept in the JSON, checked, offered by autocomplete and the language server, placed on the film's clock where that applies, and shown read-only in the editor.
 
-Branch each step off `flutter-bridge` at the shared pass (BlaqReel `SHARED_PASS_COMMIT`, Khumio `KHUMIO_SHARED_PASS_COMMIT`), in its own pair of worktrees. Merge back one at a time (5, then 6, then 7), each with the full test suite, `dart analyze` on both packages and `dart run blaq_reel repeat app_reels/shots/promo.reel --runs 2` after it.
+Branch each step off `flutter-bridge` at the shared pass (BlaqReel `3686614`, plus the commit noting it here; Khumio `642e499`), in its own pair of worktrees. Merge back one at a time (5, then 6, then 7), each with the full test suite, `dart analyze` on both packages and `dart run blaq_reel repeat app_reels/shots/promo.reel --runs 2` after it.
 
 The grammar of all three is in `docs/scene-script.md` (Sound, Export, Notes). `test/slots_test.dart` is the shared pass's test of all three: split your part out of it into your own test file rather than editing it in place, so the other two can still merge.
 
@@ -121,3 +121,14 @@ Shared and already done, so nobody needs to change them: `SlotKind.decibels`, `S
   - A kit with no type keeps BlaqReel's bundled Anton, set exactly as before.
   - Khumio's kit sets Gabarito (variable, −0.03 em, 1.12) for headlines and Plus Jakarta Sans for body.
 - **The promo's title** now sits above the phone, in two lines, instead of tight under it. Under the phone there are only about 140 points at the say-it framing; above it there are about 240. It is `khumio/app_reels/shots/promo.reel`, changed by hand: the step-4 film tour would still type the old words.
+
+## The repeat check after the shared pass
+
+`dart run blaq_reel repeat app_reels/shots/promo.reel --runs 2` was run twice, from a fresh debug build: four launches, all on the first display (LS27C31x).
+
+- **Three launches matched byte for byte** on all 900 frames, frame 0 `99f88eb29c2b`.
+- **They also match step 4's renders on every frame without words** (0–24 and 405–690). They differ only where the title (25–404) and the goals line (691–899) are drawn: the new type, as intended.
+- **One launch differed from frame 0 on.** It gave `fb400bbf0bfa`, exactly the hash step 4 put down to the window opening on the second display. This time it opened on the first display, the same one as the others, with nothing reported in `displayChanged`.
+- So the step-4 cause is not only the display. Frame 0 has no words on it, so this is not the font change.
+- It ran in half the time of the launch before it (93 s against 212 s, on a heavily loaded machine). That points at something in the machine's state at launch: GPU or compositor state, the display asleep, or power. This is not proven.
+- **Worth chasing before the merges**, since each merge relies on `repeat`. When it fails, a second run settles whether it is this or a real fault: a real fault differs from frame 25 or later, this from frame 0, with `fb400bbf0bfa`.
