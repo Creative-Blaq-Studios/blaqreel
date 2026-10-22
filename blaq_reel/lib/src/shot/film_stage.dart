@@ -16,6 +16,7 @@ import '../doc/film.dart';
 import '../doc/film_evaluate.dart';
 import '../doc/leave.dart';
 import '../doc/scene.dart';
+import '../export/job.dart' show SceneFraming;
 import '../reel.dart';
 import '../spec.dart';
 import '../stage3d/flat_transform.dart';
@@ -282,8 +283,36 @@ class FilmStage extends StatefulWidget {
     this.onion,
     this.focus,
     this.only,
+    this.frameSize,
+    this.solo,
+    this.layers,
+    this.framing = const {},
+    this.fovScale = 1,
     this.captions,
   });
+
+  /// The frame's size in the stage's points, when not the film's own: an
+  /// export in another shape.
+  final Size? frameSize;
+
+  /// Only this scene, on its own clock (film time less its start), as a
+  /// clip of it: no join moves it, nothing morphs, no other scene shows.
+  /// The film's ground and titles still show, at the film's time.
+  final int? solo;
+
+  /// The layers of the frame drawn (an export's layer apart); null draws
+  /// every one.
+  final Set<ExportLayer>? layers;
+
+  /// Each scene's framing in this frame (a shape's nudges), by the
+  /// scene's place in the film.
+  final Map<int, SceneFraming> framing;
+
+  /// The camera's field of view widened by this (see [ShotStage.fovScale]).
+  final double fovScale;
+
+  /// Whether layer [l] is drawn.
+  bool shows(ExportLayer l) => layers == null || layers!.contains(l);
 
   /// The voice-over's captions, on the film's clock (step 5); none when
   /// null.
@@ -338,6 +367,7 @@ class FilmStage extends StatefulWidget {
 
   /// The frame's size in the stage's points.
   Size get frame =>
+      frameSize ??
       Size(film.width / shotPixelRatio, film.height / shotPixelRatio);
 
   @override
@@ -357,7 +387,11 @@ class _Mounted {
 }
 
 class _FilmStageState extends State<FilmStage> {
-  late FilmState _now = evaluateFilm(widget.film, secondsOf(widget.time.value));
+  late FilmState _now = filmStateAt(
+    widget.film,
+    secondsOf(widget.time.value),
+    solo: widget.solo,
+  );
   final _mounted = <int, _Mounted>{};
   final _titleKeys = <String, GlobalKey>{};
   // Counted across every film stage, so no two mounts share a 3D stage.
@@ -399,7 +433,11 @@ class _FilmStageState extends State<FilmStage> {
       widget.edits?.addListener(_refresh);
     }
     if (old.handle != widget.handle) widget.handle?._state = this;
-    _now = evaluateFilm(widget.film, secondsOf(widget.time.value));
+    _now = filmStateAt(
+      widget.film,
+      secondsOf(widget.time.value),
+      solo: widget.solo,
+    );
     _sync();
   }
 
@@ -416,7 +454,11 @@ class _FilmStageState extends State<FilmStage> {
 
   void _refresh() {
     if (!mounted) return;
-    _now = evaluateFilm(widget.film, secondsOf(widget.time.value));
+    _now = filmStateAt(
+      widget.film,
+      secondsOf(widget.time.value),
+      solo: widget.solo,
+    );
     _sync();
     setState(() {});
   }
@@ -456,7 +498,7 @@ class _FilmStageState extends State<FilmStage> {
   }
 
   void _act(double t) {
-    final state = evaluateFilm(widget.film, t);
+    final state = filmStateAt(widget.film, t, solo: widget.solo);
     final only = widget.only;
     for (final s in state.scenes) {
       if (only != null && !only.contains(s.index)) continue;
@@ -496,7 +538,9 @@ class _FilmStageState extends State<FilmStage> {
     final film = widget.film;
     final frame = widget.frame;
     final children = <Widget>[
-      if (!widget.transparent && !_now.ground.isNone)
+      if (!widget.transparent &&
+          widget.shows(ExportLayer.ground) &&
+          !_now.ground.isNone)
         Positioned.fill(child: BackdropView(_now.ground)),
     ];
     for (final s in _shows) {
@@ -509,7 +553,8 @@ class _FilmStageState extends State<FilmStage> {
         ),
       );
     }
-    for (final mo in _now.morphs) {
+    for (final mo
+        in widget.shows(ExportLayer.app) ? _now.morphs : const <MorphShow>[]) {
       children.add(
         Positioned.fill(
           key: ValueKey('morph-${mo.pair.join}-${mo.pair.name}'),
@@ -520,6 +565,9 @@ class _FilmStageState extends State<FilmStage> {
               to: _mounted[mo.pair.join + 1]?.handle,
               fromShow: _now.show(mo.pair.join),
               toShow: _now.show(mo.pair.join + 1),
+              fromFraming: widget.framing[mo.pair.join],
+              toFraming: widget.framing[mo.pair.join + 1],
+              ratio: widget.pixelRatio ?? shotPixelRatio,
               frame: frame,
               box: box,
             ),
@@ -527,7 +575,8 @@ class _FilmStageState extends State<FilmStage> {
         ),
       );
     }
-    for (final t in _now.titles) {
+    for (final t
+        in widget.shows(ExportLayer.text) ? _now.titles : const <TextState>[]) {
       if (!t.visible) continue;
       children.add(
         TextOnFrame(
@@ -542,7 +591,8 @@ class _FilmStageState extends State<FilmStage> {
     }
     // ── Sound (step 5): the caption being said, over everything.
     final caption = widget.captions?.at(secondsOf(widget.time.value));
-    if (caption != null) {
+    // Captions are words over the frame: an export's text layer.
+    if (caption != null && widget.shows(ExportLayer.text)) {
       children.add(
         CaptionOnFrame(
           key: const ValueKey('caption'),
@@ -569,14 +619,25 @@ class _FilmStageState extends State<FilmStage> {
     Size box,
   ) {
     final focus = widget.focus == null || widget.focus == s.index;
+    final f = widget.framing[s.index];
+    final framed = f != null && !f.isNone;
+    // A shape's framing is the camera's, not a picture's: the phones'
+    // stages sit in a box moved by the nudge (on whole pixels), grown so
+    // nothing at its edges is lost, and the camera zooms by its size. So
+    // nothing is drawn twice or resampled, and the 3D and the app's
+    // screens stay as sharp as ever; words over the frame move with the
+    // scene and keep their size.
+    final r = widget.pixelRatio ?? shotPixelRatio;
+    final place = framed ? framingBox(f, box, r) : null;
     final views = <Widget>[];
     for (var k = 0; k < scene.phones.length; k++) {
       final p = scene.phones[k];
       final top = k == scene.phones.length - 1;
       final view = scene.view(p, words: top);
       views.add(
-        Positioned.fill(
+        Positioned.fromRect(
           key: ValueKey('${p.id}:${p.screen}'),
+          rect: place ?? Offset.zero & box,
           child: ShotStage(
             host: widget.host,
             kit: widget.kit,
@@ -592,7 +653,13 @@ class _FilmStageState extends State<FilmStage> {
             viewCamera: focus ? widget.viewCamera : null,
             onion: focus ? widget.onion : null,
             carried: s.carried,
-            ground: k == 0,
+            // Framed, the scene's ground stays put under the picture.
+            ground: k == 0 && !framed,
+            layers: widget.layers,
+            frameSize: widget.frameSize,
+            fovScale: place == null
+                ? widget.fovScale
+                : widget.fovScale * place.height / box.height / f!.scale,
           ),
         ),
       );
@@ -602,6 +669,20 @@ class _FilmStageState extends State<FilmStage> {
       clipBehavior: Clip.none,
       children: views,
     );
+    if (framed) {
+      // The scene's ground fills the frame behind the moved stages.
+      final ground = scene.ground;
+      layer = Stack(
+        children: [
+          if (!widget.transparent &&
+              widget.shows(ExportLayer.ground) &&
+              ground != null &&
+              !ground.isNone)
+            Positioned.fill(child: BackdropView(ground)),
+          Positioned.fill(child: layer),
+        ],
+      );
+    }
     if (s.dx != 0 || s.dy != 0 || s.scale != 1) {
       final c = box.center(Offset.zero);
       final m =
@@ -623,19 +704,63 @@ class _FilmStageState extends State<FilmStage> {
   }
 }
 
-/// [p] moved as a scene shown by [s] is moved, in the stage's points (a
-/// [box] with the frame at its centre).
-Offset _shown(Offset p, SceneShow? s, Size frame, Size box) {
-  if (s == null) return p;
+/// [p] moved as a scene shown by [s] and framed by [f] is moved, in the
+/// stage's points (a [box] with the frame at its centre).
+Offset _shown(
+  Offset p,
+  SceneShow? s,
+  Size frame,
+  Size box, [
+  SceneFraming? f,
+  double ratio = shotPixelRatio,
+]) {
   final c = box.center(Offset.zero);
+  if (f != null && !f.isNone) {
+    // A stage's points are its box's: the box is moved by the framing.
+    p += framingBox(f, box, ratio).topLeft;
+  }
+  if (s == null) return p;
   return c +
       (p - c) * s.scale +
       Offset(onPixels(s.dx * frame.width), onPixels(s.dy * frame.height));
 }
 
-/// [v] points, to the nearest whole pixel of a render ([shotPixelRatio] to
-/// a point).
-double onPixels(double v) => (v * shotPixelRatio).round() / shotPixelRatio;
+/// Where a scene's phones' stages sit in a [box] under framing [f] (at
+/// [ratio] pixels a point): moved by the nudge, on whole pixels, and grown
+/// by as much either side, so the frame is still covered to its edges and
+/// the camera's centre is the frame's centre moved.
+Rect framingBox(SceneFraming f, Size box, double ratio) {
+  final dx = onPixels(f.dx, ratio), dy = onPixels(f.dy, ratio);
+  return Rect.fromLTWH(
+    dx - dx.abs(),
+    dy - dy.abs(),
+    box.width + 2 * dx.abs(),
+    box.height + 2 * dy.abs(),
+  );
+}
+
+/// [film] at [t] as a [FilmStage] draws it: the film's moment, or with
+/// [solo] that scene alone at its own time (film time less its start,
+/// running on past its end), on the film's ground and under its titles.
+FilmState filmStateAt(FilmDoc film, double t, {int? solo}) {
+  final base = evaluateFilm(film, t);
+  if (solo == null) return base;
+  final n = (t * film.fps).round();
+  final local = math.max(0, n - film.startFrame(solo)) / film.fps;
+  return FilmState(
+    t: base.t,
+    frame: n,
+    scenes: [SceneShow(index: solo, local: local)],
+    ground: base.ground,
+    titles: base.titles,
+    morphs: const [],
+  );
+}
+
+/// [v] points, to the nearest whole pixel of a render ([ratio] pixels to
+/// a point; [shotPixelRatio] unless an export's frame says otherwise).
+double onPixels(double v, [double ratio = shotPixelRatio]) =>
+    (v * ratio).round() / ratio;
 
 /// The matrix that lays a [size] box (origin top-left) on [quad] (its four
 /// corners, clockwise from the top-left): a homography, so a box shown in
@@ -698,11 +823,17 @@ class _MorphLayer extends StatefulWidget {
     required this.toShow,
     required this.frame,
     required this.box,
+    this.fromFraming,
+    this.toFraming,
+    this.ratio = shotPixelRatio,
   });
+
+  final double ratio;
 
   final MorphShow morph;
   final SceneStageHandle? from, to;
   final SceneShow? fromShow, toShow;
+  final SceneFraming? fromFraming, toFraming;
   final Size frame, box;
 
   @override
@@ -757,10 +888,15 @@ class _MorphLayerState extends State<_MorphLayer> {
       final a = widget.from, b = widget.to;
       final qa = a?.quad(m.pair.from.id), qb = b?.quad(m.pair.to.id);
       final ca = a?.morphCopy(m.pair.from.id), cb = b?.morphCopy(m.pair.to.id);
-      List<Offset>? moved(List<Offset>? q, SceneShow? s) => q == null
+      List<Offset>? moved(List<Offset>? q, SceneShow? s, SceneFraming? f) =>
+          q == null
           ? null
-          : [for (final p in q) _shown(p, s, widget.frame, widget.box)];
-      final fa = moved(qa, widget.fromShow), fb = moved(qb, widget.toShow);
+          : [
+              for (final p in q)
+                _shown(p, s, widget.frame, widget.box, f, widget.ratio),
+            ];
+      final fa = moved(qa, widget.fromShow, widget.fromFraming),
+          fb = moved(qb, widget.toShow, widget.toFraming);
       final from = fa ?? fb, to = fb ?? fa;
       if (from == null || to == null) return const SizedBox.shrink();
       final p = m.progress;

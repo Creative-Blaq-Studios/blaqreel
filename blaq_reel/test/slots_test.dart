@@ -344,7 +344,11 @@ scene "say-it" 5s
         'layers',
       ]);
       const layers = 'film "f"\n  export\n    output layers ground \n';
-      expect(completeAt(layers, 'ground '), ['phone', 'app', 'text', 'as']);
+      // Step 6 added `scene`: test/export_test.dart has the whole list.
+      expect(
+        completeAt(layers, 'ground '),
+        containsAll(['phone', 'app', 'text', 'as']),
+      );
       const note = 'film "f"\n  note "x"\n    \n';
       expect(
         completeAt(note, 'note "x"\n    '),
@@ -497,12 +501,7 @@ scene "say-it" 5s
       await show('sound');
       expect(find.text('♪ media/bed.m4a'), findsOneWidget);
       expect(find.text('“Tap to share the code.”'), findsOneWidget);
-      await show('export');
-      expect(find.textContaining('16:9 · 3840×2160'), findsOneWidget);
-      expect(
-        find.text('A clip per scene, 1.5s handles either side'),
-        findsOneWidget,
-      );
+      // The export's panel is step 6's, and edits: test/editor_export_test.dart.
       // The notes' panel is step 7's: test/notes_test.dart.
     });
   });

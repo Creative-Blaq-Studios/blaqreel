@@ -1419,6 +1419,128 @@ class EditorController extends ChangeNotifier {
     _changed(actions: true);
   }
 
+  // ── Export (step 6) ──────────────────────────────────────────────────
+
+  /// The shape the viewport shows the film in, its nudges applied; null is
+  /// the film's own frame.
+  ExportAspect? preview;
+
+  /// Opens the export dialog (the studio sets it).
+  VoidCallback? openExport;
+
+  /// Shows the film in shape [a] (null: its own frame).
+  void previewIn(ExportAspect? a) {
+    preview = a;
+    edits.ping();
+    notifyListeners();
+  }
+
+  /// The export's shape [a], or null when the export has none.
+  ExportFormat? formatOf(ExportAspect a) {
+    for (final f in film.export.formats) {
+      if (f.aspect == a) return f;
+    }
+    return null;
+  }
+
+  /// The shape the viewport shows now, as the export holds it (a shape
+  /// not in the export yet is shown as it would be, with no nudges).
+  ExportFormat? get previewFormat {
+    final a = preview;
+    if (a == null) return null;
+    return formatOf(a) ?? ExportFormat(a);
+  }
+
+  /// Changes the film's export by [change]: one undo step, [label].
+  void editExport(String label, void Function(ExportDoc e) change) {
+    _record(label);
+    change(film.export);
+    _changed();
+  }
+
+  /// Adds shape [a] to the export, or takes it out (and its nudges).
+  void toggleShape(ExportAspect a) => editExport('Export shape', (e) {
+    final had = formatOf(a);
+    if (had != null) {
+      e.formats.remove(had);
+    } else {
+      e.formats
+        ..add(ExportFormat(a))
+        ..sort((x, y) => x.aspect.index.compareTo(y.aspect.index));
+    }
+  });
+
+  /// Nudges scene [scene]'s framing in shape [a] (adding the shape to the
+  /// export if it is not there): [x] and [y] in the frame's points, sized
+  /// by [scale]. All three at their rest take the nudge away.
+  void nudge(ExportAspect a, String scene, double x, double y, double scale) =>
+      editExport('Nudge framing', (e) {
+        var f = formatOf(a);
+        if (f == null) {
+          f = ExportFormat(a);
+          e.formats
+            ..add(f)
+            ..sort((p, q) => p.aspect.index.compareTo(q.aspect.index));
+        }
+        f.nudges.removeWhere((n) => n.scene == scene);
+        if (x != 0 || y != 0 || scale != 1) {
+          f.nudges.add(FrameNudge(scene, x: x, y: y, scale: scale));
+          final order = {
+            for (var i = 0; i < film.scenes.length; i++) film.scenes[i].name: i,
+          };
+          f.nudges.sort(
+            (p, q) => (order[p.scene] ?? 1 << 20).compareTo(
+              order[q.scene] ?? 1 << 20,
+            ),
+          );
+        }
+      });
+
+  /// The nudge of scene [scene] in shape [a], or null.
+  FrameNudge? nudgeOf(ExportAspect a, String scene) {
+    for (final n in formatOf(a)?.nudges ?? const <FrameNudge>[]) {
+      if (n.scene == scene) return n;
+    }
+    return null;
+  }
+
+  /// The export's output of kind [k] (and [codec], for a see-through
+  /// film), or null.
+  ExportOutput? outputOf(OutputKind k, {AlphaCodec? codec}) {
+    for (final o in film.export.outputs) {
+      if (o.kind == k && (codec == null || o.codec == codec)) return o;
+    }
+    return null;
+  }
+
+  /// Puts an output in the export, or takes it out.
+  void toggleOutput(OutputKind k, {AlphaCodec codec = AlphaCodec.prores}) =>
+      editExport('Export output', (e) {
+        final had = outputOf(k, codec: k == OutputKind.alpha ? codec : null);
+        if (had != null) {
+          e.outputs.remove(had);
+          return;
+        }
+        e.outputs.add(switch (k) {
+          OutputKind.film => ExportOutput.film(),
+          OutputKind.clips => ExportOutput.clips(),
+          OutputKind.alpha => ExportOutput.alpha(codec),
+          OutputKind.layers => ExportOutput.layers(ExportLayer.values),
+        });
+        e.outputs.sort((a, b) => a.kind.index.compareTo(b.kind.index));
+      });
+
+  /// Replaces the export's output [old] with [now], in its place.
+  void replaceOutput(ExportOutput old, ExportOutput now, String label) =>
+      editExport(label, (e) {
+        final i = e.outputs.indexOf(old);
+        if (i >= 0) e.outputs[i] = now;
+      });
+
+  /// Sets the export's quality.
+  void setExportQuality(ExportQuality q) =>
+      editExport('Export quality', (e) => e.quality = q);
+
   // ── Sound (step 5) ───────────────────────────────────────────────────
 
   /// An edit to the film's sound or a scene's, called [label]: one undo

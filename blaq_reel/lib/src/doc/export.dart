@@ -13,10 +13,11 @@
 //     output film
 //     output clips handles 1.5s
 //     output alpha prores
-//     output layers ground phone app text as webm
+//     output layers ground phone app text as webm scene "say-it"
 //
-// Pure Dart, so the render's command line and the language server can
-// read it.
+// The render reads it (lib/src/export/plan.dart turns it into the files a
+// run writes). Pure Dart, so the render's command line and the language
+// server can read it.
 
 /// A frame's shape.
 enum ExportAspect {
@@ -210,22 +211,27 @@ class ExportOutput {
     : kind = OutputKind.film,
       handles = defaultHandles,
       codec = AlphaCodec.prores,
-      layers = const [];
+      layers = const [],
+      scene = null;
 
   /// A clip per scene, with [handles] seconds either side.
   ExportOutput.clips({this.handles = defaultHandles})
     : kind = OutputKind.clips,
       codec = AlphaCodec.prores,
-      layers = const [];
+      layers = const [],
+      scene = null;
 
   /// The film see-through, encoded as [codec].
   ExportOutput.alpha(this.codec)
     : kind = OutputKind.alpha,
       handles = defaultHandles,
-      layers = const [];
+      layers = const [],
+      scene = null;
 
-  /// [layers], each on its own, see-through, encoded as [codec].
-  ExportOutput.layers(this.layers, {this.codec = AlphaCodec.prores})
+  /// [layers], each on its own, see-through, encoded as [codec]: of the
+  /// whole film, or of [scene] alone (that scene's clip: its frames and
+  /// handles).
+  ExportOutput.layers(this.layers, {this.codec = AlphaCodec.prores, this.scene})
     : kind = OutputKind.layers,
       handles = defaultHandles;
 
@@ -244,6 +250,9 @@ class ExportOutput {
   /// For layers: which, in the order written.
   final List<ExportLayer> layers;
 
+  /// For layers: the scene they are of, by name; null is the whole film.
+  final String? scene;
+
   /// The output as a file holds it.
   Map<String, Object?> toJson() => {
     'kind': kind.word,
@@ -253,6 +262,7 @@ class ExportOutput {
         (kind == OutputKind.layers && codec != AlphaCodec.prores))
       'codec': codec.word,
     if (kind == OutputKind.layers) 'layers': [for (final l in layers) l.word],
+    if (kind == OutputKind.layers) 'scene': ?scene,
   };
 
   /// Reads [toJson]'s form.
@@ -262,10 +272,14 @@ class ExportOutput {
       'film' => ExportOutput.film(),
       'clips' => ExportOutput.clips(handles: _d(j['handles'], defaultHandles)),
       'alpha' => ExportOutput.alpha(codec ?? AlphaCodec.prores),
-      'layers' => ExportOutput.layers([
-        for (final w in j['layers'] as List? ?? const [])
-          ExportLayer.tryParse(w as String?)!,
-      ], codec: codec ?? AlphaCodec.prores),
+      'layers' => ExportOutput.layers(
+        [
+          for (final w in j['layers'] as List? ?? const [])
+            ExportLayer.tryParse(w as String?)!,
+        ],
+        codec: codec ?? AlphaCodec.prores,
+        scene: j['scene'] as String?,
+      ),
       final k => throw FormatException('Unknown export output “$k”'),
     };
   }

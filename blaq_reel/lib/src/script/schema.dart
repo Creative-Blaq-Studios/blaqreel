@@ -690,8 +690,8 @@ abstract final class ReelSchema {
     ['export'],
     about:
         'How the film is exported: its shapes, what comes out, the quality '
-        'and the rate, indented under it. Kept for export (step 6): a '
-        'render does not read it yet.',
+        'and the rate, indented under it. The Export button and '
+        '`blaq_reel export` make what it lists.',
     opens: 'export',
     once: true,
     blankBefore: true,
@@ -1390,6 +1390,14 @@ abstract final class ReelSchema {
             const ['as'],
             _codecSlot,
             about: 'How each is encoded (prores when left out).',
+          ),
+          const Clause(
+            'scene',
+            ['scene'],
+            Slot('scene', SlotKind.name, about: 'The scene, by name.'),
+            about:
+                'Only this scene, over its clip\'s frames, handles and all '
+                '(the whole film when left out).',
           ),
         ],
         about: '${OutputKind.layers.about}.',

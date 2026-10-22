@@ -158,7 +158,7 @@ The writer puts music first, then the cues (one run, a blank line before it), th
 
 ## Export (step 6)
 
-Under `film` (or the `scene` of a lone scene's file; a scene inside a film is told `A film is exported as a whole: write export under film, not here.`). Read, written, kept in the JSON and shown in the editor's Export inspector; **a render does not read it yet**. Left out, an export is the film alone, as an MP4, at the film's frame and rate, final quality.
+Under `film` (or the `scene` of a lone scene's file; a scene inside a film is told `A film is exported as a whole: write export under film, not here.`). Read, written, kept in the JSON, set in the editor's Export inspector, and made by the Export dialog and `blaq_reel export <film.reel>` (`--list` shows the files, `--only <ids>` makes some). Left out, an export is the film alone, as an MP4, at the film's frame and rate, final quality.
 
 ```
   export
@@ -172,7 +172,7 @@ Under `film` (or the `scene` of a lone scene's file; a scene inside a film is to
     output clips handles 1.5s
     output alpha prores
     output alpha webm
-    output layers ground phone app text as webm
+    output layers ground phone app text as webm scene say-it
 ```
 
 | Line | Means |
@@ -184,7 +184,15 @@ Under `film` (or the `scene` of a lone scene's file; a scene inside a film is to
 | `output film` | The whole film, as an MP4. |
 | `output clips [handles <time>]` | A clip per scene, keeping that much film either side (1s). |
 | `output alpha prores\|webm` | The film see-through: ProRes 4444 in a `.mov`, or VP9 with alpha in a `.webm`. |
-| `output layers <words> [as prores\|webm]` | The frame's layers each on its own, see-through: `ground` (the background), `phone` (the 3D phone), `app` (the app's screens and lifted parts), `text` (titles and words). Encoded as ProRes (left out) or WebM. |
+| `output layers <words> [as prores\|webm] [scene <name>]` | The frame's layers each on its own, see-through: `ground` (the background), `phone` (the 3D phone and its shadow), `app` (the app's screens, lifted parts and morphs), `text` (titles and words). Encoded as ProRes (left out) or WebM. Of the whole film, or of one scene over its clip's frames (handles and all); a name that is no scene's is a warning. |
+
+What an export makes, and where (`app_reels/out/export/<film>/`):
+
+- `output film` makes the film in **every** shape: `<film>-9x16.mp4`, `-16x9`, `-1x1`, `-4x5` (`<film>.mp4` with no `format`).
+- `output clips`, `output alpha` and `output layers` are made in the **first** shape: `clips/<film>-01-<scene>-9x16.mp4`, `<film>-9x16-alpha.mov|webm`, `layers/<film>[-<scene>]-9x16-<layer>.mov|webm`.
+- A shape keeps the film's layout: the film's frame in points (half its pixels) is kept whole, and the stage grows around it to the new shape, drawn at that shape's own pixels a point (16:9 of a 9:16 film is 1,707 × 960 points at 1.125 pixels a point). Nothing is cut and nothing shrinks; a nudge moves and sizes the scene's picture (its phones and words; its ground stays) from there.
+- A clip is its scene alone, on its own clock, with no join and no morph, under the film's titles. The head handle holds the scene's first frame (a scene has nothing before its 0 s); the tail handle runs the scene on past its end.
+- Each file is a launch of the built app of its own, one at a time, and is checked with ffprobe (size, frames, length, alpha) when written.
 
 ## Notes (step 7)
 

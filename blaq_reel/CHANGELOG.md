@@ -18,6 +18,12 @@
 
 ### Added
 
+- **Exports** (`blaq_reel export <film.reel>`, and the editor's Export
+  dialog): a film's `export` block makes the film in every shape (9:16,
+  16:9, 1:1, 4:5, each with per-scene framing nudges), a clip per scene
+  with handles, see-through films (ProRes 4444, VP9 alpha) and layers apart
+  (ground, phone, app, text), each in its own launch, one at a time,
+  checked with ffprobe. `repeat --job <id>` checks one of them.
 - **`blaq_reel repeat <scene>`** renders a scene in several fresh launches
   of the built Mac app and fails if any frame differs between them.
 

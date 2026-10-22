@@ -1237,6 +1237,19 @@ class _Parser {
         }
       }
     }
+    for (final o in export.childrenOf('output-layers')) {
+      final name = o.values['scene'] as String?;
+      if (name != null && !scenes.contains(name)) {
+        diagnostics.add(
+          Diagnostic(
+            o.spans['scene'] ?? o.span,
+            'No scene is called “$name”: layers are of one of the film\'s '
+            'scenes, or of the whole film.',
+            severity: Severity.warning,
+          ),
+        );
+      }
+    }
     final fps = export.child('fps')?.values['fps'];
     if (fps is int && fps <= 0) {
       diagnostics.add(

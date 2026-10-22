@@ -8,6 +8,9 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 
+import '../src/export/job.dart';
+import '../src/export/queue.dart';
+
 /// How a set of renders of one scene compare, frame by frame.
 class RepeatResult {
   /// The runs, grouped by their frames' SHA-256: runs in one group match
@@ -91,8 +94,17 @@ class RepeatCommand extends Command<int> {
       )
       ..addOption('runs', defaultsTo: '6', help: 'How many launches.')
       ..addOption(
+        'job',
+        help:
+            'One file of the film\'s export, by its id (as '
+            '`blaq_reel export --list` shows them), in place of the film\'s '
+            'own MP4.',
+      )
+      ..addOption(
         'out',
-        help: 'Where the renders go. Default: app_reels/out/repeat/<scene>.',
+        help:
+            'Where the renders go. Default: app_reels/out/repeat/<scene>, '
+            'or …/<scene>-<job> for a job.',
       )
       ..addOption(
         'preset',
@@ -129,10 +141,30 @@ class RepeatCommand extends Command<int> {
     if (runs < 2) throw UsageException('--runs needs 2 or more.', usage);
     final app = _executable(r['app'] as String?, r['mode'] as String);
     final base = scene.uri.pathSegments.last.split('.').first;
+    final jobId = r['job'] as String?;
     final out = Directory(
-      r['out'] as String? ?? 'app_reels/out/repeat/$base',
+      r['out'] as String? ??
+          'app_reels/out/repeat/$base${jobId == null ? '' : '-$jobId'}',
     ).absolute;
-    stdout.writeln('Rendering ${scene.path} $runs times with $app');
+    ExportJob? job;
+    if (jobId != null) {
+      final jobs = await planWithApp(
+        app: app,
+        root: Directory.current.path,
+        script: scene.path,
+      );
+      job = jobs.where((j) => j.id == jobId).firstOrNull;
+      if (job == null) {
+        throw UsageException(
+          'No job $jobId; the export makes ${jobs.map((j) => j.id).join(', ')}.',
+          usage,
+        );
+      }
+    }
+    stdout.writeln(
+      'Rendering ${scene.path}${job == null ? '' : ' (${job.id})'} '
+      '$runs times with $app',
+    );
 
     final hashes = <String, List<String>>{};
     // The sound of each run (step 5): the SHA-256 of the PCM decoded back
@@ -143,6 +175,14 @@ class RepeatCommand extends Command<int> {
       if (dir.existsSync()) dir.deleteSync(recursive: true);
       dir.createSync(recursive: true);
       final watch = Stopwatch()..start();
+      String? jobFile;
+      if (job != null) {
+        final name = job.file.substring(job.file.lastIndexOf('/') + 1);
+        jobFile = '${dir.path}/job.json';
+        File(jobFile).writeAsStringSync(
+          jsonEncode(job.writingTo('${dir.path}/$name').toJson()),
+        );
+      }
       final p = await Process.run(
         app,
         const [],
@@ -152,6 +192,7 @@ class RepeatCommand extends Command<int> {
           'BLAQ_REEL_ROOT': Directory.current.path,
           'BLAQ_REEL_RENDER': dir.path,
           'BLAQ_REEL_SHOT': scene.path,
+          'BLAQ_REEL_JOB': ?jobFile,
           'BLAQ_REEL_PRESET': r['preset'] as String,
           'BLAQ_REEL_FRAMES': '0',
           'BLAQ_REEL_HASH': '1',
@@ -228,50 +269,53 @@ class RepeatCommand extends Command<int> {
     return result.same && soundSame ? 0 : 1;
   }
 
-  /// The executable to launch: [given] (a .app is opened to its binary), or
-  /// the one app in the [mode]'s build folder.
-  String _executable(String? given, String mode) {
-    // The bundle's executable, as its Info.plist names it (a debug build
-    // keeps dylibs beside it).
-    String inside(Directory app) {
-      final plist = File('${app.path}/Contents/Info.plist');
-      final name = plist.existsSync()
-          ? RegExp(
-              r'<key>CFBundleExecutable</key>\s*<string>([^<]+)</string>',
-            ).firstMatch(plist.readAsStringSync())?.group(1)
-          : null;
-      final bin = File('${app.path}/Contents/MacOS/$name');
-      if (name == null || !bin.existsSync()) {
-        throw UsageException('No executable in ${app.path}.', usage);
-      }
-      return bin.path;
-    }
+  String _executable(String? given, String mode) =>
+      builtAppExecutable(given, mode, usage);
+}
 
-    if (given != null) {
-      if (given.endsWith('.app') || Directory(given).existsSync()) {
-        return inside(Directory(given).absolute);
-      }
-      if (!File(given).existsSync()) {
-        throw UsageException('No app at $given.', usage);
-      }
-      return File(given).absolute.path;
+/// The executable to launch: [given] (a .app is opened to its binary), or
+/// the one app in the [mode]'s build folder.
+String builtAppExecutable(String? given, String mode, String usage) {
+  // The bundle's executable, as its Info.plist names it (a debug build
+  // keeps dylibs beside it).
+  String inside(Directory app) {
+    final plist = File('${app.path}/Contents/Info.plist');
+    final name = plist.existsSync()
+        ? RegExp(
+            r'<key>CFBundleExecutable</key>\s*<string>([^<]+)</string>',
+          ).firstMatch(plist.readAsStringSync())?.group(1)
+        : null;
+    final bin = File('${app.path}/Contents/MacOS/$name');
+    if (name == null || !bin.existsSync()) {
+      throw UsageException('No executable in ${app.path}.', usage);
     }
-    final folder = mode[0].toUpperCase() + mode.substring(1);
-    final products = Directory('build/macos/Build/Products/$folder');
-    final apps = products.existsSync()
-        ? products
-              .listSync()
-              .whereType<Directory>()
-              .where((d) => d.path.endsWith('.app'))
-              .toList()
-        : <Directory>[];
-    if (apps.length != 1) {
-      throw UsageException(
-        'Build the editor first (flutter build macos --$mode -t '
-        'app_reels/editor_main.dart), or name it with --app.',
-        usage,
-      );
-    }
-    return inside(apps.single);
+    return bin.path;
   }
+
+  if (given != null) {
+    if (given.endsWith('.app') || Directory(given).existsSync()) {
+      return inside(Directory(given).absolute);
+    }
+    if (!File(given).existsSync()) {
+      throw UsageException('No app at $given.', usage);
+    }
+    return File(given).absolute.path;
+  }
+  final folder = mode[0].toUpperCase() + mode.substring(1);
+  final products = Directory('build/macos/Build/Products/$folder');
+  final apps = products.existsSync()
+      ? products
+            .listSync()
+            .whereType<Directory>()
+            .where((d) => d.path.endsWith('.app'))
+            .toList()
+      : <Directory>[];
+  if (apps.length != 1) {
+    throw UsageException(
+      'Build the editor first (flutter build macos --$mode -t '
+      'app_reels/editor_main.dart), or name it with --app.',
+      usage,
+    );
+  }
+  return inside(apps.single);
 }

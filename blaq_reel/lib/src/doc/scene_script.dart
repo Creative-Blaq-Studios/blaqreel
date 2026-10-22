@@ -245,6 +245,7 @@ ScriptLine? exportLine(BlockSchema b, ExportDoc e) {
             values: {
               'layers': [for (final l in o.layers) l.word],
               if (o.codec != AlphaCodec.prores) 'as': o.codec.word,
+              'scene': ?o.scene,
             },
           ),
         },
@@ -295,6 +296,7 @@ ExportDoc readExport(ScriptLine? l) {
             codec:
                 AlphaCodec.tryParse(o.values['as'] as String?) ??
                 AlphaCodec.prores,
+            scene: o.values['scene'] as String?,
           ),
           _ => null,
         },

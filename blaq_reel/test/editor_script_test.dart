@@ -99,7 +99,9 @@ void main() {
     test('given a canvas edit after a typed one, when undone twice, then '
         'each is taken back in turn', () {
       final before = ctrl.scene.encode();
-      ctrl.editScript(ctrl.scriptText.replaceFirst('lift at 1.2s', 'lift at 1s'));
+      ctrl.editScript(
+        ctrl.scriptText.replaceFirst('lift at 1.2s', 'lift at 1s'),
+      );
       final typed = ctrl.scene.encode();
       ctrl.select('part-0');
       ctrl.setLeave(LeaveBehind.skeleton);
@@ -141,13 +143,15 @@ void main() {
   });
 
   group('The timeline', () {
-    test('given a time near another layer\'s key, then it snaps to the key',
-        () {
-      // The camera keys at 1.2 s.
-      final s = ctrl.snapTime(1.23, tolerance: 0.05);
-      expect(s.t, 1.2);
-      expect(s.to, 'a key of Camera');
-    });
+    test(
+      'given a time near another layer\'s key, then it snaps to the key',
+      () {
+        // The camera keys at 1.2 s.
+        final s = ctrl.snapTime(1.23, tolerance: 0.05);
+        expect(s.t, 1.2);
+        expect(s.to, 'a key of Camera');
+      },
+    );
 
     test('given a time near a clip\'s end, then it snaps to the edge', () {
       final s = ctrl.snapTime(3.58, tolerance: 0.05);
@@ -166,11 +170,7 @@ void main() {
     });
 
     test('given the keys being dragged, then they are not snapped to', () {
-      final s = ctrl.snapTime(
-        2.81,
-        tolerance: 0.05,
-        ignore: {('part-0', 2.8)},
-      );
+      final s = ctrl.snapTime(2.81, tolerance: 0.05, ignore: {('part-0', 2.8)});
       expect(s.to, isNull);
     });
 
@@ -195,14 +195,10 @@ void main() {
       ctrl.pickKey(const KeyRef('part-0', null, 2.8));
       final from = {for (final k in ctrl.selectedKeys) k: k.t};
       ctrl.moveKeysBy(from, 3);
-      expect(
-        ctrl.scene.parts.first.path[1].t,
-        closeTo(4.4 - 1 / 30, 1e-9),
-      );
+      expect(ctrl.scene.parts.first.path[1].t, closeTo(4.4 - 1 / 30, 1e-9));
     });
 
-    test('given keys picked across two layers, when deleted, then both go',
-        () {
+    test('given keys picked across two layers, when deleted, then both go', () {
       ctrl.pickKey(const KeyRef('camera', null, 1.2));
       ctrl.pickKey(const KeyRef('part-0', null, 4.4), add: true);
       ctrl.deleteSelectedKey();
@@ -245,9 +241,9 @@ void main() {
         sayItReel.replaceFirst('lift at 1.2s', 'lift at 0.9s'),
       );
       // A stamp a second on, as a later write would leave.
-      File(path).setLastModifiedSync(
-        DateTime.now().add(const Duration(seconds: 2)),
-      );
+      File(
+        path,
+      ).setLastModifiedSync(DateTime.now().add(const Duration(seconds: 2)));
       expect(ctrl.checkFile(), true);
       expect(ctrl.scene.parts.first.lift, 0.9);
       expect(ctrl.scriptText, contains('lift at 0.9s'));
@@ -284,10 +280,7 @@ void main() {
       // the mistake out instead and fix the ease of the other key.
       final fixable = ctrl.scriptText
           .replaceFirst('distance 30 ease smoth', 'distance 30')
-          .replaceFirst(
-            'aim y 0.9 ease cinematic',
-            'aim y 0.9 ease cinematik',
-          );
+          .replaceFirst('aim y 0.9 ease cinematic', 'aim y 0.9 ease cinematik');
       ctrl.editScript(fixable);
       final fix = ctrl.script.errors.single.fix!;
       expect(fix.label, 'Change to cinematic');
