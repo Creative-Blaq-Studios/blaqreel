@@ -424,7 +424,7 @@ String _guide(AppSurvey s) =>
 # Reels for ${s.name}
 
 Promo videos rendered from ${s.name}'s real screens by
-[BlaqReel](https://github.com/Creative-Blaq-Studios/BlaqReel). Nothing here
+[BlaqReel](https://github.com/Creative-Blaq-Studios/blaqreel). Nothing here
 ships in the app.
 
 ## Commands (from the app's root)

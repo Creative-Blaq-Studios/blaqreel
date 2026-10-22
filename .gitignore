@@ -43,4 +43,6 @@ blaq_reel/test/failures/
 # The free local tools `voice setup` adds when this repository is cloned to ~/.blaqreel
 /kokoro/
 /models/
+/render-lock
+/rendering/
 /bin/
