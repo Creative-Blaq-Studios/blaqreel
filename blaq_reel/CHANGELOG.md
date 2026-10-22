@@ -2,6 +2,24 @@
 
 ## Unreleased (render-3d)
 
+### Touch marks
+
+- **A `.reel` shows its taps.** Every `tap` now draws a touch mark on the
+  phone's screen where it presses, under the camera, on the frame clock:
+  by default Khumio's press (a soft disc that presses in over the first
+  fifth, then a ring that spreads as the finger lets go, 0.52 s, in ink).
+- **`touches press|fingertip|ripple|none [colour <colour>]`** under a
+  `phone` picks the mark: `fingertip` is iOS's grey "show touches" dot
+  held for the press, `ripple` a thin ring alone, `none` no mark. The
+  editor's inspector has a Touches section (the four styles, ink or
+  white); any colour goes in the script.
+- **`touch ["<widget>"] at <t> for <t>`**, a new action, draws the mark
+  without pressing: a press the film shows but the app is not asked to
+  act on.
+- **`ReelTouches.touch(elements)`** draws a mark where a seam presses a
+  widget itself; only the match on a phone's own screen draws, not the
+  copies BlaqReel keeps.
+
 ### Fixed
 
 - **A lifted field or button no longer shows twice.** Buttons, words and

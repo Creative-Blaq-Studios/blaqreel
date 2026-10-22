@@ -533,7 +533,10 @@ What to put in:
   its foot): `distance` 23 or more with `aim y` about `-0.4`, as the
   starter does. `reference.md` → Framing has the numbers.
 - **The app acting**: `type "<words>" at … for …` into a host seam (the
-  speech seam by default), `tap ["<widget>"]`, `scroll by <points>`.
+  speech seam by default), `tap ["<widget>"]` (a real press, with a touch
+  mark drawn on it), `touch ["<widget>"]` (the mark alone, nothing
+  pressed), `scroll by <points>`. Taps are seen: every press shows its
+  mark (`touches` on the phone changes the style or turns it off).
 - **Morphs**: the same `morph <name>` on a part in two neighbouring scenes
   flies it across the join.
 - **Titles** (`title`, on the film's clock, over every scene) and **words**

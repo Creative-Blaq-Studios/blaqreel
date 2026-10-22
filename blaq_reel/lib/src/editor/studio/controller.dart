@@ -7,7 +7,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart' show Offset;
+import 'package:flutter/painting.dart' show Color, Offset;
 import 'package:vector_math/vector_math.dart' as vm;
 
 import '../../doc/action.dart';
@@ -23,6 +23,7 @@ import '../../doc/preset.dart';
 import '../../doc/prop.dart';
 import '../../doc/scene.dart';
 import '../../doc/scene_script.dart';
+import '../../doc/touch.dart';
 import '../../doc/track.dart';
 import '../../notes/script_edits.dart';
 import '../../script/merge.dart';
@@ -1046,7 +1047,7 @@ class EditorController extends ChangeNotifier {
       ActionClip(
         kind: kind,
         at: t,
-        length: kind == ActionKind.tap ? 0.15 : 1.2,
+        length: kind == ActionKind.tap || kind == ActionKind.touch ? 0.15 : 1.2,
         text: kind == ActionKind.type ? 'Words to type' : '',
         by: kind == ActionKind.scroll ? 240 : 0,
       ),
@@ -1081,6 +1082,22 @@ class EditorController extends ChangeNotifier {
     _record('Rest of the screen');
     final l = layer;
     (l is PhoneLayer ? l : _scene.phone).focus = focus;
+    _changed();
+  }
+
+  /// Sets how a press shows on the selected phone's screen.
+  void setTouches(TouchStyle style) {
+    _record('Touches');
+    final l = layer;
+    (l is PhoneLayer ? l : _scene.phone).touches = style;
+    _changed();
+  }
+
+  /// Sets the colour of the selected phone's touch marks (null: ink).
+  void setTouchColour(Color? colour) {
+    _record('Touch colour');
+    final l = layer;
+    (l is PhoneLayer ? l : _scene.phone).touchColour = colour;
     _changed();
   }
 

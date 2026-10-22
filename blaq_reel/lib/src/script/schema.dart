@@ -1,7 +1,8 @@
 // The scene script's one list of words: every line a block can hold, the
 // values each takes and the words that may follow, built from the same
 // registry that drives the editor's inspector, its presets and its eases
-// (Prop, DocEase, LeaveBehind, PartKind, ScreenFocus, ActionKind, Presets).
+// (Prop, DocEase, LeaveBehind, PartKind, ScreenFocus, TouchStyle, ActionKind,
+// Presets).
 // The parser, the writer, autocomplete, hover help and the diagnostics all
 // read this; nothing else lists a word.
 import '../doc/action.dart';
@@ -13,6 +14,7 @@ import '../doc/notes.dart';
 import '../doc/preset_defs.dart';
 import '../doc/prop.dart';
 import '../doc/sound.dart';
+import '../doc/touch.dart';
 import '../sfx.dart';
 import 'numbers.dart';
 
@@ -408,7 +410,25 @@ abstract final class ReelSchema {
         ),
       ],
       clauses: [_at, _for],
-      about: 'Tap: ${ActionKind.tap.about}.',
+      about:
+          'Tap: ${ActionKind.tap.about}, pressed into the app; its touch '
+          'mark is drawn (see touches).',
+    ),
+    LineForm(
+      'touch',
+      const ['touch'],
+      args: const [
+        Slot(
+          'target',
+          SlotKind.text,
+          optional: true,
+          about: 'The widget, by its words or type; left out, this layer\'s.',
+        ),
+      ],
+      clauses: [_at, _for],
+      about:
+          'Touch: ${ActionKind.touch.about}: the mark is drawn, the app is '
+          'not pressed.',
     ),
     LineForm(
       'scroll',
@@ -954,6 +974,32 @@ abstract final class ReelSchema {
           ),
         ],
         about: 'What the rest of the screen does while parts are lifted.',
+        once: true,
+      ),
+      LineForm(
+        'touches',
+        const ['touches'],
+        args: [
+          Slot(
+            'touches',
+            SlotKind.choice,
+            about: 'How a press shows on this screen.',
+            choices: [
+              for (final s in TouchStyle.values) Choice(s.key, s.about),
+            ],
+          ),
+        ],
+        clauses: const [
+          Clause(
+            'colour',
+            ['colour'],
+            Slot('colour', SlotKind.colour, about: 'The mark\'s colour.'),
+            about: 'The mark\'s colour; left out, ink.',
+          ),
+        ],
+        about:
+            'The mark drawn where a tap, a touch or a seam presses: press '
+            '(left out), fingertip, ripple or none.',
         once: true,
       ),
       _keyLine(Prop.layer),

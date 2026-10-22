@@ -14,6 +14,7 @@ import 'leave.dart';
 import 'path.dart';
 import 'preset.dart';
 import 'prop.dart';
+import 'touch.dart';
 import 'track.dart';
 
 /// What a layer is.
@@ -118,6 +119,13 @@ class PhoneLayer extends DocLayer {
   /// What the rest of the screen does while parts are lifted.
   ScreenFocus focus;
 
+  /// How a press shows on its screen: the mark a `tap`, a `touch` or a
+  /// seam's press draws.
+  TouchStyle touches;
+
+  /// The mark's colour; null is ink.
+  Color? touchColour;
+
   /// A phone, called [id]: a scene's first phone is `phone`, the ones after
   /// it `phone-1`, `phone-2` and so on, unless named otherwise.
   PhoneLayer({
@@ -125,6 +133,8 @@ class PhoneLayer extends DocLayer {
     super.id = 'phone',
     String? name,
     this.focus = ScreenFocus.unchanged,
+    this.touches = TouchStyle.press,
+    this.touchColour,
     super.visible,
     super.tracks,
     super.presets,

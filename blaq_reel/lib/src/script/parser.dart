@@ -3,6 +3,7 @@
 // indent, which line it is from its first words, and its values from the
 // slots and clauses its form allows. Every problem has its place and, when
 // the script can guess what was meant, a quick fix.
+import '../doc/action.dart';
 import '../doc/leave.dart';
 import 'lexer.dart';
 import 'numbers.dart';
@@ -1654,7 +1655,7 @@ class _Parser {
         for (final k in c.children) {
           k.target = c.target;
         }
-      } else if (f.id == 'type' || f.id == 'tap' || f.id == 'scroll') {
+      } else if (ActionKind.values.any((k) => k.key == f.id)) {
         c.target = ScriptTarget(
           TargetKind.action,
           id,

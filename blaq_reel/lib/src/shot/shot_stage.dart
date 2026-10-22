@@ -23,6 +23,7 @@ import '../doc/layers.dart';
 import '../doc/leave.dart';
 import '../doc/path.dart' show radians;
 import '../doc/scene.dart';
+import '../doc/touch.dart';
 import '../editor/screen_mount.dart';
 import '../reel_type.dart';
 import '../status_bar.dart';
@@ -39,6 +40,7 @@ import '../stage3d/view_space.dart';
 import '../time.dart';
 import 'backing.dart';
 import 'press.dart';
+import 'touch_mark.dart';
 
 /// A shot is laid out at half its frame's pixels and captured at 2×.
 const double shotPixelRatio = 2;
@@ -397,6 +399,10 @@ class _ShotStageState extends State<ShotStage> {
 
   final _found = <int, _Found>{};
   final _placements = <String, vm.Matrix4 Function()>{};
+
+  /// Touches the app's seams made on this screen: where, in screen points,
+  /// and when on the scene's clock (set on the frame that follows).
+  final _seamMarks = <({Offset at, double? start})>[];
   bool _looking = false;
   bool _reading = false;
 
@@ -415,6 +421,7 @@ class _ShotStageState extends State<ShotStage> {
     widget.viewCamera?.addListener(_refresh);
     widget.handle?._state = this;
     widget.stage.owner = this;
+    ReelTouches.addListener(_seamTouched);
     _placePhone();
     _lookSoon();
   }
@@ -444,6 +451,7 @@ class _ShotStageState extends State<ShotStage> {
     widget.edits?.removeListener(_refresh);
     widget.viewCamera?.removeListener(_refresh);
     if (widget.handle?._state == this) widget.handle?._state = null;
+    ReelTouches.removeListener(_seamTouched);
     _camera.dispose();
     // The stage may be another's already (a scene mounted afresh on it).
     if (widget.stage.owner == this) {
@@ -466,8 +474,71 @@ class _ShotStageState extends State<ShotStage> {
     );
     _camera.value = _cameraNow();
     _placePhone();
+    _ageSeamMarks();
     setState(() {});
     _lookSoon();
+  }
+
+  /// A seam touched [ReelTouches.last]: the match on this screen (of all
+  /// the copies on stage) gets a mark, timed from the frame that follows.
+  void _seamTouched() {
+    final root = _screenKey.currentContext;
+    final screen = _screenBox;
+    if (root is! Element || screen == null) return;
+    for (final e in ReelTouches.last) {
+      if (!e.mounted) continue;
+      var mine = false;
+      e.visitAncestorElements((a) => !(mine = identical(a, root)));
+      final box = e.findRenderObject();
+      if (!mine || box is! RenderBox) continue;
+      final at = ScreenPresses.centreIn(screen, box);
+      if (at == null) continue;
+      _seamMarks.add((at: at, start: null));
+      return;
+    }
+  }
+
+  /// Times new seam marks from now, and lets go of those done or not yet
+  /// made (the scene played again from before them).
+  void _ageSeamMarks() {
+    final t = _now.t;
+    final style = widget.scene.phone.touches;
+    for (var i = 0; i < _seamMarks.length; i++) {
+      final m = _seamMarks[i];
+      if (m.start == null) _seamMarks[i] = (at: m.at, start: t);
+    }
+    _seamMarks.removeWhere(
+      (m) => t < m.start! || t - m.start! >= touchMarkLength(style, _seamHeld),
+    );
+  }
+
+  /// How long a seam's press is held: a tap's.
+  static const _seamHeld = 0.12;
+
+  /// The touch marks to draw now, in screen points: one for each tap and
+  /// touch under way, and each seam's.
+  List<(Offset, TouchMarkFrame)> _marks() {
+    final s = _now;
+    final style = widget.scene.phone.touches;
+    final screen = _screenBox;
+    if (style == TouchStyle.none || screen == null) return const [];
+    final out = <(Offset, TouchMarkFrame)>[];
+    for (final a in s.actions) {
+      final kind = a.clip.kind;
+      if (kind != ActionKind.tap && kind != ActionKind.touch) continue;
+      final f = touchMarkAt(style, s.t - a.clip.at, a.clip.length);
+      if (f == null) continue;
+      final box = _targetElement(a.layerId, a.clip.target)?.findRenderObject();
+      final at = box is RenderBox ? ScreenPresses.centreIn(screen, box) : null;
+      if (at != null) out.add((at, f));
+    }
+    for (final m in _seamMarks) {
+      final start = m.start;
+      if (start == null) continue;
+      final f = touchMarkAt(style, s.t - start, _seamHeld);
+      if (f != null) out.add((m.at, f));
+    }
+    return out;
   }
 
   /// Moves, turns and sizes the 3D phone as the scene has it now.
@@ -1459,6 +1530,23 @@ class _ShotStageState extends State<ShotStage> {
         ),
       );
     }
+    // Where a finger touches, over the app's screen and under the camera.
+    final marks = _marks();
+    if (marks.isNotEmpty) {
+      screenChildren.add(
+        Positioned.fill(
+          key: const ValueKey('touch-marks'),
+          child: IgnorePointer(
+            child: CustomPaint(
+              painter: TouchMarkPainter(
+                marks,
+                widget.scene.phone.touchColour ?? touchInk,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     // What the rest of the screen does while parts are lifted covers what
     // they leave too: a patch read off the screen as it was must dim (or
     // blur) with the screen round it, or it shows as a bright box.
@@ -1889,7 +1977,7 @@ class ShotActor {
     }
     for (final a in state.actions) {
       switch (a.clip.kind) {
-        case ActionKind.type:
+        case ActionKind.type || ActionKind.touch:
           break;
         case ActionKind.tap:
           _tap(a);

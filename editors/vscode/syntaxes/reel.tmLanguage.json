@@ -65,11 +65,11 @@
     },
     "keyword": {
       "name": "keyword.control.blaqreel",
-      "match": "\\b(?:zoom-through|saturation|crossfade|distance|captions|handles|quality|opacity|corners|ground|change|status|layers|export|camera|output|format|hidden|colour|weight|preset|scroll|shadow|voice|ghost|reply|phone|scene|sound|focus|music|scale|shows|alpha|slide|patch|image|title|clips|morph|leave|take|tint|blur|note|rise|trim|fade|gain|auto|name|font|turn|tilt|from|type|into|bend|move|text|keys|kind|duck|film|ease|size|push|lift|part|off|fly|pop|out|aim|fov|for|cut|box|cue|fps|tap|on|in|id|by|at|as|to|no|z|y|x)\\b(?![-.])"
+      "match": "\\b(?:zoom-through|saturation|crossfade|distance|captions|corners|handles|touches|quality|opacity|ground|change|status|layers|export|camera|output|format|hidden|colour|weight|preset|scroll|shadow|voice|ghost|phone|scene|alpha|sound|focus|reply|scale|image|touch|shows|slide|title|music|clips|patch|morph|leave|gain|tint|blur|name|rise|trim|fade|tilt|font|film|from|size|bend|note|type|into|move|text|keys|ease|part|kind|duck|turn|push|auto|lift|take|off|fly|pop|out|fov|aim|for|cut|box|cue|fps|tap|on|in|id|by|at|as|to|no|z|y|x)\\b(?![-.])"
     },
     "value": {
       "name": "support.constant.blaqreel",
-      "match": "\\b(?:kokoro:am_michael|kokoro:bm_george|kokoro:af_nicole|kokoro:af_heart|kokoro:af_bella|kokoro:bf_emma|cinematic|unchanged|original|resolved|skeleton|headline|prores|linear|button|spring|ground|whoosh|smooth|final|phone|field|photo|ghost|right|chime|draft|card|text|left|open|well|down|body|webm|none|rise|tick|9:16|16:9|blur|row|key|app|pop|tap|off|1:1|4:5|gap|dim|up|on|z|y|x)\\b(?![-.])"
+      "match": "\\b(?:kokoro:am_michael|kokoro:af_nicole|kokoro:bm_george|kokoro:af_heart|kokoro:af_bella|kokoro:bf_emma|cinematic|unchanged|fingertip|original|skeleton|headline|resolved|whoosh|smooth|spring|linear|ground|prores|ripple|button|press|draft|right|field|photo|chime|ghost|phone|final|tick|none|left|card|text|down|well|webm|open|body|9:16|blur|rise|16:9|gap|row|tap|dim|1:1|4:5|pop|app|key|off|on|up|z|y|x)\\b(?![-.])"
     }
   }
 }

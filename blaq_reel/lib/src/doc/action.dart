@@ -13,7 +13,11 @@ enum ActionKind {
   tap('tap', 'Tap', 'a press on a widget, held for the clip'),
 
   /// A list moving by some points over the clip.
-  scroll('scroll', 'Scroll', 'a list moving by some points');
+  scroll('scroll', 'Scroll', 'a list moving by some points'),
+
+  /// A touch shown on a widget without pressing it: the film shows a
+  /// press the app is not asked to act on.
+  touch('touch', 'Touch', 'a touch shown on a widget, not pressed');
 
   const ActionKind(this.key, this.label, this.about);
 
@@ -48,8 +52,9 @@ class ActionClip {
   /// For typing: everything said, once it is all said.
   String text;
 
-  /// For a tap or a scroll: the widget, by the words it shows (a tap) or
-  /// by its type's name; empty for the layer's own widget.
+  /// For a tap, a touch or a scroll: the widget, by the words it shows (a
+  /// tap or a touch) or by its type's name; empty for the layer's own
+  /// widget.
   String target;
 
   /// For a scroll: how far, in points (down is positive).

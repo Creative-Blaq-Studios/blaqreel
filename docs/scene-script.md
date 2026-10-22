@@ -302,6 +302,7 @@ A key line keys every property it names at that time, arriving along its `ease` 
 | --- | --- |
 | `name "<name>"` | What the editor calls it (the screen's name when left out). |
 | `hidden` | Not drawn, in the preview or the render. |
+| `touches press\|fingertip\|ripple\|none [colour <colour>]` | The mark drawn on this screen wherever a `tap` presses, a `touch` points or a seam presses through `ReelSeams`, under the camera so it moves with the phone. `press` (left out): a soft disc that presses in over the first fifth, then a ring that spreads as the finger lets go, 0.52 s. `fingertip`: a grey fingertip with a white rim, held for the press, gone 0.15 s after. `ripple`: a thin ring that opens and fades, 0.5 s. `none`: no mark. `colour` is the mark's (ink, #17181A, when left out); white reads on a dark screen. |
 | `focus dim` / `focus blur` | What the rest of the screen does while parts are lifted. Left out, it stays as it is (the default, and usually best). `dim` lays a 38% dark wash over it, which turns a light screen grey; `blur` softens it. Either covers what the parts leave in their slots too. |
 | `at …` | A key (above). |
 | presets, actions | (below) |
@@ -351,7 +352,8 @@ A preset that still has the saved keys is written by name alone.
 | Line | Means |
 | --- | --- |
 | `type "<words>" [into <seam>] [on "<widget>"] at <time> for <time>` | Words typed, a character at a time, into one of the host's seams (`speech` when left out). |
-| `tap ["<widget>"] at <time> for <time>` | A press on a widget (by its exact words, then words that contain them, then its type; left out, the layer's own), down as the clip starts and up as it ends. It is hit-tested in the screen's own points, against the app's screen alone, so nothing drawn over the stage takes it and the app's own gesture code decides what it does. |
+| `tap ["<widget>"] at <time> for <time>` | A press on a widget (by its exact words, then words that contain them, then its type; left out, the layer's own), down as the clip starts and up as it ends. It is hit-tested in the screen's own points, against the app's screen alone, so nothing drawn over the stage takes it and the app's own gesture code decides what it does. Its touch mark is drawn (see `touches`). |
+| `touch ["<widget>"] at <time> for <time>` | A touch mark on a widget, found as a tap's is, without pressing it: the film shows a press the app is not asked to act on (a button whose press would leave the screen). |
 | `scroll ["<list>"] by <points> at <time> for <time>` | A list moved by that many points (down is positive). |
 
 ## Problems

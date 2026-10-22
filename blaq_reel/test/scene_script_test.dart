@@ -314,6 +314,12 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
           length: 0.15,
           target: pick(['', 'Done', 'AppBtn']),
         ),
+        ActionKind.touch => ActionClip(
+          kind: ActionKind.touch,
+          at: time(),
+          length: 0.15,
+          target: pick(['', 'Save', 'AppBtn']),
+        ),
         ActionKind.scroll => ActionClip(
           kind: ActionKind.scroll,
           at: time(),
@@ -432,6 +438,8 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
       screen: pick(['say-it-live', 'home', 'odd screen']),
       name: chance(0.3) ? 'The phone' : null,
       focus: pick(ScreenFocus.values),
+      touches: pick(TouchStyle.values),
+      touchColour: chance() ? Color(colour()) : null,
       visible: chance(0.9),
       tracks: tracks(Prop.layer),
       presets: presets(),

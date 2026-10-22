@@ -27,6 +27,7 @@ import 'preset.dart';
 import 'prop.dart';
 import 'scene_script.dart';
 import 'sound.dart';
+import 'touch.dart';
 import 'track.dart';
 
 /// A scene: one of the app's screens live on the phone, the camera, the
@@ -362,7 +363,9 @@ class SceneDoc {
       layer(phone, first);
       phone
         ..screen = first.screen
-        ..focus = first.focus;
+        ..focus = first.focus
+        ..touches = first.touches
+        ..touchColour = first.touchColour;
       phones
         ..removeRange(1, phones.length)
         ..addAll(other.phones.skip(1));
@@ -467,6 +470,10 @@ PhoneLayer _readPhone(String screen, Map<String, Object?>? j, String id) =>
       id: id,
       name: j?['name'] as String?,
       focus: ScreenFocus.parse(j?['focus'] as String?),
+      touches: TouchStyle.parse(j?['touches'] as String?),
+      touchColour: j?['touchColour'] == null
+          ? null
+          : parseColorHex(j!['touchColour']! as String),
       visible: j?['visible'] as bool? ?? true,
       tracks: readKeys(j?['keys'] as List?, Prop.layer),
       presets: _readPresets(j?['presets'] as List?),
@@ -477,6 +484,8 @@ Map<String, Object?> _writePhone(PhoneLayer p) => {
   if (p.name != p.screen) 'name': p.name,
   if (!p.visible) 'visible': false,
   if (p.focus != ScreenFocus.unchanged) 'focus': p.focus.key,
+  if (p.touches != TouchStyle.press) 'touches': p.touches.key,
+  if (p.touchColour != null) 'touchColour': colorHex(p.touchColour!),
   if (p.tracks.values.any((t) => !t.isEmpty)) 'keys': writeKeys(p.tracks),
   if (p.presets.isNotEmpty) 'presets': _writePresets(p.presets),
   if (p.actions.isNotEmpty) 'actions': [for (final a in p.actions) a.toJson()],

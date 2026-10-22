@@ -12,6 +12,7 @@ import '../../doc/layers.dart';
 import '../../doc/leave.dart';
 import '../../doc/preset.dart';
 import '../../doc/prop.dart';
+import '../../doc/touch.dart';
 import '../../doc/track.dart';
 import 'controller.dart';
 import 'film_panels.dart';
@@ -97,6 +98,7 @@ class Inspector extends StatelessWidget {
             if (l.takesPresets) _PresetsSection(ctrl: ctrl),
             if (l is PartLayer) _LeaveSection(ctrl: ctrl, part: l),
             if (l is PhoneLayer) _FocusSection(ctrl: ctrl),
+            if (l is PhoneLayer) _TouchesSection(ctrl: ctrl, phone: l),
             if (l is! CameraLayer) _ActionsSection(ctrl: ctrl),
           ],
         ),
@@ -660,6 +662,61 @@ class _FocusSection extends StatelessWidget {
   );
 }
 
+class _TouchesSection extends StatelessWidget {
+  const _TouchesSection({required this.ctrl, required this.phone});
+  final EditorController ctrl;
+  final PhoneLayer phone;
+
+  static const _white = Color(0xFFFFFFFF);
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Head('Touches'),
+      Wrap(
+        spacing: 5,
+        runSpacing: 5,
+        children: [
+          for (final s in TouchStyle.values)
+            Chip(
+              s.label,
+              key: ValueKey('touches-${s.key}'),
+              on: phone.touches == s,
+              onTap: () => ctrl.setTouches(s),
+            ),
+        ],
+      ),
+      if (phone.touches != TouchStyle.none) ...[
+        const SizedBox(height: 5),
+        Wrap(
+          spacing: 5,
+          children: [
+            Chip(
+              'Ink',
+              key: const ValueKey('touch-colour-ink'),
+              on: phone.touchColour == null,
+              onTap: () => ctrl.setTouchColour(null),
+            ),
+            Chip(
+              'White',
+              key: const ValueKey('touch-colour-white'),
+              on: phone.touchColour == _white,
+              onTap: () => ctrl.setTouchColour(_white),
+            ),
+          ],
+        ),
+      ],
+      const SizedBox(height: 5),
+      Text(
+        'Drawn where a tap or a touch presses, or a seam presses through '
+        'ReelSeams. Any colour: touches … colour #RRGGBB in the script.',
+        style: const TextStyle(color: St.fg3, fontSize: 11),
+      ),
+    ],
+  );
+}
+
 class _ActionsSection extends StatelessWidget {
   const _ActionsSection({required this.ctrl});
   final EditorController ctrl;
@@ -712,6 +769,8 @@ class _ActionsSection extends StatelessWidget {
     ActionKind.type => 'Type “${a.text}” · ${secs(a.at)} for ${secs(a.length)}',
     ActionKind.tap =>
       'Tap ${a.target.isEmpty ? 'it' : '“${a.target}”'} · ${secs(a.at)}',
+    ActionKind.touch =>
+      'Touch ${a.target.isEmpty ? 'it' : '“${a.target}”'} · ${secs(a.at)}',
     ActionKind.scroll =>
       'Scroll ${a.by.round()} pt · ${secs(a.at)} for ${secs(a.length)}',
   };

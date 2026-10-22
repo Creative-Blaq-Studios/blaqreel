@@ -106,7 +106,7 @@ List<SuggestedCue> sceneSuggestions(FilmDoc film, int i) {
       final a = layer.actions[n];
       final origin = '${layer.id}.action-$n';
       switch (a.kind) {
-        case ActionKind.tap:
+        case ActionKind.tap || ActionKind.touch:
           out.add(SuggestedCue(i, a.at, CueSounds.tap, origin));
         case ActionKind.type:
           if (a.text.isNotEmpty) {

@@ -27,6 +27,7 @@ import 'preset.dart';
 import 'prop.dart';
 import 'scene.dart';
 import 'sound.dart';
+import 'touch.dart';
 import 'track.dart';
 
 /// A script that could not be read: its problems, the first one first.
@@ -483,6 +484,17 @@ ScriptLine _phone(PhoneLayer p, int k, List<PartLayer> parts, int first) {
   if (p.focus != ScreenFocus.unchanged) {
     c.add(ScriptLine(b.form('focus'), values: {'focus': p.focus.key}));
   }
+  if (p.touches != TouchStyle.press || p.touchColour != null) {
+    c.add(
+      ScriptLine(
+        b.form('touches'),
+        values: {
+          'touches': p.touches.key,
+          if (p.touchColour != null) 'colour': _argb(p.touchColour!),
+        },
+      ),
+    );
+  }
   c
     ..addAll(_keyLines(b, p.tracks, Prop.layer))
     ..addAll(_presets(b, p.presets))
@@ -644,7 +656,7 @@ List<ScriptLine> _actions(BlockSchema b, List<ActionClip> actions) => [
           'at': a.at,
           'for': a.length,
         },
-        ActionKind.tap => {
+        ActionKind.tap || ActionKind.touch => {
           if (a.target.isNotEmpty) 'target': a.target,
           'at': a.at,
           'for': a.length,
@@ -692,6 +704,12 @@ SceneDoc sceneFromLines(ScriptLine scene, {(int, int)? size, int? fps}) {
       id: l.child('id')?.str('id') ?? phoneIdAt(k),
       name: l.child('name')?.str('name'),
       focus: ScreenFocus.parse(l.child('focus')?.str('focus')),
+      touches: TouchStyle.parse(
+        l.child('touches')?.values['touches'] as String?,
+      ),
+      touchColour: l.child('touches')?.values['colour'] == null
+          ? null
+          : Color(l.child('touches')!.values['colour']! as int),
       visible: l.child('hidden') == null,
       tracks: _readKeys(l, Prop.layer),
       presets: _readPresets(l),
@@ -764,7 +782,7 @@ List<PresetUse> _readPresets(ScriptLine owner) => [
 
 List<ActionClip> _readActions(ScriptLine owner) => [
   for (final l in owner.children)
-    if (l.form.id == 'type' || l.form.id == 'tap' || l.form.id == 'scroll')
+    if (ActionKind.values.any((k) => k.key == l.form.id))
       ActionClip(
         kind: ActionKind.parse(l.form.id),
         at: l.dbl('at'),

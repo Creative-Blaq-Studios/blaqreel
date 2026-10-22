@@ -22,3 +22,4 @@ export 'doc.dart';
 export 'src/shot/film_stage.dart';
 export 'src/shot/shot_app.dart' show ShotApp, ShotConfig, blaqReelShot;
 export 'src/shot/shot_stage.dart';
+export 'src/shot/touch_mark.dart';
