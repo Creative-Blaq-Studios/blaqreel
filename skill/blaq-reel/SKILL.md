@@ -264,13 +264,20 @@ What to put in:
 - **Export**: the shapes and outputs the person needs (see step 7).
 
 No music file yet? `dart run blaq_reel sfx --pad 31` writes a 31-second
-placeholder pad to `app_reels/sound/pad-31s.m4a`. Say it is a placeholder.
+placeholder pad to `app_reels/music/pad-31s.m4a`: `music
+"app_reels/music/pad-31s.m4a"`. Say it is a placeholder. Keep a film's
+music in `app_reels/music/`, never `app_reels/sound/`, which is ignored by
+git, so a teammate's clone would render without it.
 
-A voice line is voiced by Kokoro during the render and timed by whisper.cpp
-for its captions and the ducking. Both must be set up (`doctor` →
-"Narration (optional)"; else `dart run blaq_reel voice setup`, and ask
-before `brew install whisper-cpp`). A line that cannot be voiced renders
-silent and the render report says why.
+A voice line is voiced by Kokoro during the render, and Kokoro reports when
+it says each word, which times the captions and the ducking. Kokoro is all
+it needs: `doctor` → "Narration (optional)" ticks Python and the Kokoro
+voice; else run `dart run blaq_reel voice setup` (about 170 MB into
+`~/.blaqreel`, 2 to 12 minutes; nothing system-wide). whisper.cpp is
+optional: it times a recording the person brings (`take`) and the openai
+and say voices. Without it those lines still play with estimated captions,
+and the render report's `sound.notes` says so. A line that cannot be voiced
+at all (Kokoro not set up) renders silent, and the notes say why.
 
 **Check:** `dart run blaq_reel lsp --check app_reels/shots/<film>.reel`
 prints no error, and `doctor` still exits 0 (it reads every `shots/*.reel`

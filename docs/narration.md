@@ -696,14 +696,18 @@ studio marks the voice for re-voicing.
    data path over 160 characters; the phonemizer resolves links, so it is a
    real directory).
 4. Downloads `kokoro-v1.0.int8.onnx` (about 90 MB) and `voices-v1.0.bin`
-   (about 28 MB), and whisper.cpp's `ggml-base.en.bin` (about 150 MB) and
-   multilingual `ggml-base.bin` (about 148 MB) to `~/.blaqreel/models/`,
-   each checked against its published SHA-1.
-5. Voices a test word through Kokoro.
-6. Checks `whisper-cli`. BlaqReel does not install it: `brew install
-   whisper-cpp`, or build whisper.cpp and put `whisper-cli` in
-   `~/.blaqreel/bin` or on the `PATH`. If it is missing, setup finishes the
-   rest and reports it.
+   (about 28 MB). whisper.cpp's `ggml-base.en.bin` (about 150 MB) comes too
+   when whisper.cpp is installed or `--whisper` is given, and the
+   multilingual `ggml-base.bin` (about 148 MB) only with `--multilingual`,
+   each to `~/.blaqreel/models/`, checked against its published SHA-1.
+5. Voices and times a test line through Kokoro. Kokoro reports its own
+   word times (the model's phoneme durations), so a Kokoro reel needs no
+   listening.
+6. Checks `whisper-cli`, which is optional: it listens to recordings and to
+   the voices that do not time their words (OpenAI, Azure, `say`; without
+   it their times are estimated from the sound). BlaqReel does not install
+   it: `brew install whisper.cpp`, or the user-space build in INSTALL.md
+   §10. If it is missing, setup warns and exits 0.
 
 `whisper-cli` is looked for at `WHISPER_CLI`, `~/.blaqreel/bin`, the `PATH`,
 then `/opt/homebrew/bin` and `/usr/local/bin`. `BLAQREEL_HOME` moves
@@ -712,8 +716,8 @@ then `/opt/homebrew/bin` and `/usr/local/bin`. `BLAQREEL_HOME` moves
 ### When something is off
 
 - "Kokoro is not set up": run `voice setup`.
-- "Listening needs whisper.cpp": `brew install whisper-cpp`, then
-  `voice setup` for the models.
+- "Listening needs whisper.cpp": `brew install whisper.cpp` (or the build
+  in INSTALL.md §10), then `voice setup --whisper` for the model.
 - A low `matched` count ("N of M words matched"): compare `heard` with the
   script in `timing.json`. Add misspelled names to `voice.names`; if a
   sentence was skipped, voice again.

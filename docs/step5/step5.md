@@ -32,7 +32,7 @@ Everything is in `blaq_reel/lib/src/sound/`.
 | `mix.dart` | The FFmpeg mix. `MixPlan` holds the music, cues and voice, each placed **in whole samples** at 48 kHz. `mixGraph` builds the filter graph; `measureArgs` / `mixArgs` / `muxArgs` / `decodeArgs` run nothing themselves, they only build arguments. |
 | `plan.dart` | Turns a film's sound (`FilmDoc.sounds`, from the shared pass) into a `MixPlan`. It finds the files, spreads a typing cue into one click per letter, and reads where the voice is speaking from its word times. |
 | `suggest.dart` | The suggested cues, and Restore. |
-| `voice_takes.dart` | Voices a line with Kokoro (or another provider), or reads its recording, then times each word with whisper.cpp. |
+| `voice_takes.dart` | Voices a line with Kokoro (or another provider), or reads its recording, and times each word: as Kokoro or ElevenLabs report it, else with whisper.cpp, else estimated from the sound. |
 | `captions.dart`, `caption_view.dart` | The caption phrases and the lit word at any moment, and how they are drawn on the frame. |
 | `film_sound.dart` | What the render calls: `prepare` before the first frame, `lay` after the last. |
 
@@ -109,7 +109,7 @@ The promo now holds these, as the editor saved them:
 
 - **Who says a line.** A `voice` line is said by its `by` voice: `kokoro:af_heart` unless it names another. It goes through the narration pipeline's own providers and line cache (`lib/cli/voice/`).
 - **Where lines are kept.** In `app_reels/voice/film/<film>/lines/<key>.wav` (mono, 16-bit, 24 kHz, trimmed). The key comes from the words, the provider and the voice, so a line is voiced again only when one of those changes.
-- **Word times.** whisper.cpp listens to the line, and the narration's matcher fits the heard words to the written ones. The times go in `<key>.words.json`.
+- **Word times.** Kokoro reports them as it speaks: `synth.py` asks the model for its phoneme durations (25 ms frames) and `kokoroWordTimes` lines its phonemes up with each word's spelling. Another voice, or a recording, is listened to by whisper.cpp; without whisper.cpp its times are estimated from the sound (`estimateWordTimes`) and the report's `sound.notes` says so. Either way the narration's matcher fits the words to the written ones. The times go in `<key>.words.json`, with `timedBy` (`voice`, `listened` or `estimate`).
 - **Recordings.** A line with a `take` plays that recording instead, and is listened to the same way. Its word times are keyed by a hash of the file's contents.
 - **Licences.** `say:` voices still work, but the render report and the inspector call them drafts, since Apple's licence is for personal use only.
 - **When voicing happens.** The render voices any line not yet voiced before its first frame. A line that cannot be voiced is left silent, and the report says why; the render does not stop.
@@ -207,7 +207,7 @@ The promo now holds these, as the editor saved them:
    - `cli/repeat.dart`: it now compares sound as well as frames.
    - `test/slots_test.dart`: two expected lists of sound names gained `key`.
 7. **Step 6's export render ran while I held the render lock.** During my repeat, an export render of `khumio-s6-export` was running at the same time. It did not break the repeat (frames and sound matched), but it slowed every launch to about 9 minutes.
-8. **The Kokoro test is gated** (`BLAQ_REEL_VOICE_TEST=1`), because it needs Kokoro and whisper.cpp set up on the machine. It passes here.
+8. **The Kokoro test is gated** (`BLAQ_REEL_VOICE_TEST=1`), because it needs Kokoro set up on the machine (whisper.cpp no longer: Kokoro times its own words). It passes here.
 
 ## Files
 
