@@ -45,6 +45,37 @@ void main() {
       // Then the corner at x = 200 (w = 0.2, about ×5) sets it, capped at 3
       expect(k, FlatTransform.maxOversample);
     });
+
+    test('a picture is never drawn larger than the clip above keeps', () {
+      // Given a phone screen brought close, inside a 540 × 960 frame
+      final m = Matrix4.diagonal3Values(2.4, 2.4, 1);
+
+      // When the oversample is worked out with the frame's room
+      final k = FlatTransform.oversample(
+        m,
+        const Size(393, 852),
+        room: const Size(540, 960),
+      );
+
+      // Then it is drawn once over: twice over would run past the frame,
+      // and the engine would cull everything beyond it
+      expect(k, 1);
+    });
+
+    test('a small part still draws larger when the room allows', () {
+      // Given a 100 × 40 part shown at 2.4 times its size in the frame
+      final m = Matrix4.diagonal3Values(2.4, 2.4, 1);
+
+      // When the oversample is worked out with the frame's room
+      final k = FlatTransform.oversample(
+        m,
+        const Size(100, 40),
+        room: const Size(540, 960),
+      );
+
+      // Then it is drawn three times over, as without a room
+      expect(k, 3);
+    });
   });
 
   group('FlatTransform', () {

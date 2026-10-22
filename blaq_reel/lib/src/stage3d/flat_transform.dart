@@ -53,7 +53,14 @@ class FlatTransform extends SingleChildRenderObjectWidget {
   /// most [m] enlarges any part of a [size] child, rounded up, from 1 to
   /// [maxOversample]. A whole number, so the picture's glyphs still snap to
   /// its pixels.
-  static int oversample(Matrix4 m, Size size) {
+  ///
+  /// [room] is the most the enlarged picture may span before the engine
+  /// culls it. The engine culls what is drawn under the picture's filter to
+  /// the clip above it as if the filter were not there, so a picture drawn
+  /// larger than that clip loses whatever falls past it: a screen brought
+  /// close drew without its right-hand values, its lower rows and its tab
+  /// bar. So the picture is never drawn larger than fits; null is no limit.
+  static int oversample(Matrix4 m, Size size, {Size? room}) {
     var most = 0.0;
     for (final p in [
       Offset.zero,
@@ -65,9 +72,14 @@ class FlatTransform extends SingleChildRenderObjectWidget {
       most = math.max(most, _scaleAt(m, p));
     }
     if (!most.isFinite) return 1;
+    var cap = maxOversample;
+    if (room != null && size.width > 0 && size.height > 0) {
+      final fits = math.min(room.width / size.width, room.height / size.height);
+      cap = math.min(cap, fits.isFinite ? fits.floor() : cap);
+    }
     // A hair over a whole number still counts as that number, so a layer
     // shown at its own size is not drawn twice as large for a rounding.
-    return (most - 1e-3).ceil().clamp(1, maxOversample);
+    return (most - 1e-3).ceil().clamp(1, math.max(1, cap));
   }
 
   /// How much [m] enlarges a short step from [p], across or down.
@@ -104,6 +116,28 @@ class FlatTransform extends SingleChildRenderObjectWidget {
 /// child flat, [FlatTransform.oversample] times its points, and lays that
 /// picture on the transform.
 class RenderFlatTransform extends RenderTransform {
+  /// The room from this box's top left to the far corner of the nearest
+  /// clip above it, in this box's points: what the engine keeps of a
+  /// picture drawn here. Null when nothing above clips.
+  Size? _room() {
+    for (var node = parent; node != null; node = node.parent) {
+      if (node is RenderBox && _clips(node)) {
+        final at = MatrixUtils.transformPoint(
+          getTransformTo(node),
+          Offset.zero,
+        );
+        return Size(node.size.width - at.dx, node.size.height - at.dy);
+      }
+    }
+    return null;
+  }
+
+  static bool _clips(RenderBox box) => switch (box) {
+    RenderStack(:final clipBehavior) => clipBehavior != Clip.none,
+    RenderClipRect() || RenderClipRRect() || RenderClipPath() => true,
+    _ => false,
+  };
+
   /// A flat-then-transformed child.
   RenderFlatTransform({
     required super.transform,
@@ -131,7 +165,11 @@ class RenderFlatTransform extends RenderTransform {
       _scale.layer = null;
       return;
     }
-    final k = FlatTransform.oversample(effective, size).toDouble();
+    final k = FlatTransform.oversample(
+      effective,
+      size,
+      room: _room(),
+    ).toDouble();
     // The picture is drawn k times larger, by a pure scale (so it stays
     // pixel-aligned), and the matrix it is laid on takes the k back out.
     final onto = Matrix4.translationValues(offset.dx, offset.dy, 0)

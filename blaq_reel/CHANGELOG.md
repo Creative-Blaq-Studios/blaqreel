@@ -2,6 +2,17 @@
 
 ## Unreleased (render-3d)
 
+### Fixed
+
+- **A screen brought close draws whole.** Under a close camera a live
+  screen lost its right-hand values, its lower rows and its tab bar: the
+  flat picture `FlatTransform` lays on the camera was drawn up to three
+  times its size, and the engine culls what is drawn under the picture's
+  filter to the clip above it as if the filter were not there. The
+  picture is now never drawn larger than that clip keeps, so a whole
+  screen is drawn once over and only a part small enough to fit is
+  drawn larger.
+
 ### The brief
 
 - **The skill asks before it builds.** Before the dependency, `init`,
