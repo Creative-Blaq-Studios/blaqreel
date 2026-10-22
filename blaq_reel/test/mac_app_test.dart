@@ -95,6 +95,47 @@ void main() {
       );
     });
 
+    test('is the editor package\'s, built there, when init made one', () {
+      // Given an editor package (app_reels/editor/) beside the app's build
+      file('app_reels/editor/pubspec.yaml', t0, 'name: app_reels_editor\n');
+      file('app_reels/editor/macos/Runner/MainFlutterWindow.swift', t0);
+      final b = MacAppBuild(root);
+
+      // Then the build is looked for and made there, from the launcher
+      expect(b.buildRoot, '$root/app_reels/editor');
+      expect(
+        b.products,
+        '$root/app_reels/editor/build/macos/Build/Products/Debug',
+      );
+      expect(b.buildArguments, [
+        'build',
+        'macos',
+        '--debug',
+        '-t',
+        '../editor_main.dart',
+      ]);
+      expect(b.staleBecause(), 'not built yet');
+
+      // And once built, the editor package's runner and pubspec count
+      const app =
+          'app_reels/editor/build/macos/Build/Products/Debug/a.app/Contents';
+      file(
+        '$app/Info.plist',
+        t0.add(const Duration(minutes: 5)),
+        '<key>CFBundleExecutable</key>\n<string>a</string>',
+      );
+      file('$app/MacOS/a', t0.add(const Duration(minutes: 5)));
+      expect(b.staleBecause(), isNull);
+      file('app_reels/editor/pubspec.yaml', t0.add(const Duration(minutes: 9)));
+      expect(b.staleBecause(), contains('app_reels/editor/pubspec.yaml'));
+    });
+
+    test('is the app\'s own without an editor package', () {
+      final b = MacAppBuild(root);
+      expect(b.buildRoot, root);
+      expect(b.buildArguments.last, 'app_reels/editor_main.dart');
+    });
+
     test('is missing when never built', () {
       Directory('$root/build').deleteSync(recursive: true);
       expect(MacAppBuild(root).staleBecause(), 'not built yet');

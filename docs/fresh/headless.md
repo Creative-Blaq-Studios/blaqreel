@@ -18,10 +18,19 @@ Both find the app's Mac build, or build it when it is missing or stale. Both tak
 
 A `.reel` goes through the Mac path. A reel's JSON spec (`render <name>`) keeps the old `flutter test` path, unchanged.
 
-1. **The build.** The app's build is `build/macos/Build/Products/<Mode>/*.app` (`--mode debug|profile|release`, default debug). It is rebuilt (`nice flutter build macos --<mode> -t app_reels/editor_main.dart`, log in `app_reels/out/build/`) when:
+1. **The build.** Where the build lives (`--mode debug|profile|release`, default debug):
+   - **An app set up by `init`** has the editor package `app_reels/editor/`. Its build is `app_reels/editor/build/macos/Build/Products/<Mode>/*.app`, made there with `nice flutter build macos --<mode> -t ../editor_main.dart`.
+   - **An app without it** (Khumio's bridge, which depends on BlaqReel directly) uses its own `build/…`, made from the app's folder with `-t app_reels/editor_main.dart`.
+   - The log goes to `app_reels/out/build/`.
+
+   It is rebuilt when:
    - it is missing;
    - or anything it is made from is newer than its newest product (the executable, `*.debug.dylib`, `kernel_blob.bin`, the App framework).
-   - What it is made from: the app's `lib/`, `app_reels/**/*.dart`, `assets/`, `macos/` (not `Pods`, `ephemeral`, `xcuserdata`), its pubspec, lock and overrides (and the workspace's), and every package it takes from a folder of its own. Those packages are read from `package_config.json`: anything outside the pub cache and the Flutter SDK. So an edit to BlaqReel itself (a path dependency) rebuilds too.
+   - What it is made from:
+     - the app's `lib/`, `app_reels/**/*.dart` and `assets/`;
+     - the building package's `macos/` (not `Pods`, `ephemeral`, `xcuserdata`);
+     - the pubspecs, locks and overrides of the app, the editor package and the workspace;
+     - every package taken from a folder of its own. Those are read from the building package's `package_config.json`: anything outside the pub cache and the Flutter SDK. So an edit to BlaqReel itself (a path dependency) rebuilds too.
    - It does not count what the render reads at run time: `.reel` files, `app_reels/out/`, sounds, media.
    - The whole check stats about 770 files and takes 0.4 s on this machine.
    - `--app <.app or executable>` uses that build as it is. `--no-build` uses whatever build is there, saying it is stale.
@@ -153,17 +162,33 @@ The promo, 900 frames with its sound, debug build, all on display 0 (the 75 Hz o
 - With the `.prohibited` policy, the window is not ordered onto a screen in either case (`on screen false` above), so the two are the same in practice.
 - `out` was not given its own repeat.
 
-### For `init`
+### In `init`'s window too
 
-The runner change lives in Khumio's `MainFlutterWindow.swift`; BlaqReel has no plugin of its own. A fresh app's Mac target made by `blaq_reel init` needs the same lines:
+After the setup builder's work was merged in, the window a new project gets is written by `init` from `mainFlutterWindow` (`lib/cli/mac_setup.dart`). That template now holds the same lines as Khumio's runner:
 
 - the `rendering` and `hidden` flags;
 - `setActivationPolicy(.prohibited)`, `alphaValue = 0`, `ignoresMouseEvents`;
-- the first-display pin for every render kind;
-- the sRGB colour space;
+- the first display for every render kind;
+- the window state printed two seconds in;
 - the App Nap activity.
 
-That is for the builder of `init` (worktree `blaqreel-fresh-setup`) to fold into its template.
+`init` used to leave any window that was not `flutter create`'s stock one alone. It now also brings a window written by the earlier template up to date, when that window is untouched. A window the person changed is still kept. Both are tested in `test/mac_setup_test.dart`.
+
+### A new app, from `flutter create` to a video, headless
+
+After the merge, on a new app in my own sandbox (`flutter create --platforms=ios,android`, BlaqReel as a path dev dependency, nothing else):
+
+| Step | Result |
+| --- | --- |
+| `dart run blaq_reel init --no-ai` | `app_reels/`, the editor package `app_reels/editor/` with its macOS target and the hidden-window runner, the launcher, `shots/first.reel` |
+| `dart run blaq_reel stills app_reels/shots/first.reel` | **built the editor package itself** (`flutter build macos --debug -t ../editor_main.dart` in `app_reels/editor/`, 137 s). Then 4 stills, 141 of 150 frames drawn, window `hidden (clear)`, 2 min 40 s in all (`contact-fresh-app.png`) |
+| `dart run blaq_reel render app_reels/shots/first.reel` | no rebuild (current); `app_reels/out/render/first/first.mp4`, 150 frames, 5.00 s (ffprobe: h264, 150 frames, 5.000 s); 62 s. The starter has no sound, and it says so |
+| `dart run blaq_reel repeat app_reels/shots/first.reel --runs 2 --lock machine` | both match the render on all 150 frames (frame 0 `a15bcc16640d`) |
+| the stills against the render | all 4 byte-identical |
+
+![The new app's contact sheet](contact-fresh-app.png)
+
+**Lost line.** In that launch the runner's second window line (`app active …`) was missing from the log. Swift's `print` into a pipe is buffered, and the app's exit does not flush it. Both the template and Khumio's runner now `fflush(stdout)` after each window line. That last change was not rebuilt and rerun.
 
 ## Timings
 
@@ -219,7 +244,7 @@ This machine was loaded throughout (load average 18–34, with another builder r
   - one run for stills in every scene;
   - contact sheet layouts, tall and wide;
   - the sheet drawn as a PNG of the layout's size.
-- **`test/mac_app_test.dart`** (7):
+- **`test/mac_app_test.dart`** (9), with the editor package's build place and target, and the app's own without one, among them:
   - current when nothing changed;
   - stale on the app's Dart, runner or pubspec;
   - not stale on scripts, outputs, ephemeral files or Pods;
@@ -227,9 +252,10 @@ This machine was loaded throughout (load average 18–34, with another builder r
   - missing;
   - path packages leave out the pub cache and the SDK;
   - the app and film name of a script.
-- **The whole suite: 1,333 pass, 1 skipped.**
+- **The whole suite after merging `flutter-bridge` (with the setup work): 1,363 pass, 1 skipped.** Before the merge: 1,333.
   - In the full run, two tests that start `dart run blaq_reel` as a subprocess (`looks --narrated --json`, the LSP over stdio) timed out at 30 s while the CLI recompiled under load.
   - Both pass when rerun.
+- **`test/mac_setup_test.dart`** gained 2: `init`'s window hides a render, and an earlier template's window is brought up to date while a changed one is kept.
 - `dart analyze` is clean on `blaq_reel`.
 
 ## What went wrong on the way
@@ -258,12 +284,13 @@ This machine was loaded throughout (load average 18–34, with another builder r
 | `blaq_reel/lib/src/export/stills.dart` | `StillsPick`, `Moment`, `stillsOf`, `replayFrom`, `stillRuns`, `ContactSheetLayout` (pure Dart) |
 | `blaq_reel/lib/src/shot/contact_sheet.dart` | `drawContactSheet` |
 | `blaq_reel/lib/src/shot/shot_app.dart` | `BLAQ_REEL_STILLS`, `BLAQ_REEL_WARMUP`, progress lines, the first-frame line |
-| `blaq_reel/lib/cli/mac_app.dart` | Finding, checking and building the Mac app |
+| `blaq_reel/lib/cli/mac_app.dart` | Finding, checking and building the Mac app (the editor package's, else the app's) |
+| `blaq_reel/lib/cli/mac_setup.dart` | `init`'s window template: the hidden window; an earlier template's window brought up to date |
 | `blaq_reel/lib/cli/mac_render.dart` | `render` / `stills` for a `.reel`; the shared options |
 | `blaq_reel/lib/cli/cli.dart` | Two lines each in `render` and `stills` |
 | `blaq_reel/lib/cli/repeat.dart`, `export_command.dart`, `lib/src/export/queue.dart` | Through `AppLaunch` and `RenderLock` |
 | `blaq_reel/test/launch_test.dart`, `stills_test.dart`, `mac_app_test.dart` | The tests |
 | `khumio/macos/Runner/MainFlutterWindow.swift` (Khumio) | The hidden window, App Nap, the first display for every render kind |
-| `docs/fresh/` | This report, `repeat-hidden.json`, `repeat-visible.json`, `contact-promo.png` |
+| `docs/fresh/` | This report, `repeat-hidden.json`, `repeat-visible.json`, `contact-promo.png`, `contact-fresh-app.png` |
 
 The commits are listed in the reply that hands this report over. Nothing is pushed.

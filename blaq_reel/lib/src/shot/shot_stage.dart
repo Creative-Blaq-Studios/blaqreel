@@ -328,7 +328,14 @@ class _ShotStageState extends State<ShotStage> {
   final _screenLayerKey = GlobalKey();
   final _textKeys = <String, GlobalKey>{};
   late final Device _device = widget.kit.device;
-  late final ReelScreen _screen = widget.kit.screens[widget.scene.screen]!;
+  // A screen the kit has not staged (a new project's starter, say) shows
+  // what to do instead of failing.
+  late final ReelScreen _screen =
+      widget.kit.screens[widget.scene.screen] ??
+      ReelScreen(
+        _MissingScreen(widget.scene.screen),
+        label: widget.scene.screen,
+      );
   late final PhoneSpec _spec = PhoneSpec(
     screen: _device.size,
     bezel: _device.bezel,
@@ -1741,3 +1748,32 @@ extension on _ShotStageState {
 /// does).
 Widget applyLooks(Widget child, Pose pose, {Size? clipTo}) =>
     _ShotStageState._looks(child, pose, clipTo: clipTo);
+
+/// What the phone shows for a screen the kit has not staged.
+class _MissingScreen extends StatelessWidget {
+  const _MissingScreen(this.id);
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: const Color(0xFFF4F5F7),
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Text(
+          'No screen “$id” in the kit.\n\nStage it in app_reels/kit.dart:\n'
+          "'$id': ReelScreen(YourScreen(), label: '…')",
+          textAlign: TextAlign.center,
+          textDirection: TextDirection.ltr,
+          style: const TextStyle(
+            color: Color(0xFF3A3D44),
+            fontSize: 18,
+            height: 1.4,
+            decoration: TextDecoration.none,
+          ),
+        ),
+      ),
+    ),
+  );
+}

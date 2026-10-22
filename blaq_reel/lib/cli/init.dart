@@ -22,6 +22,11 @@ class AppSurvey {
   /// `riverpod`, `bloc`, `get_it`, `provider` or `none`.
   final String state;
 
+  /// The app's home as lib/main.dart builds it (`home: const
+  /// MyHomePage(title: 'Home')`), when it is a public widget built from
+  /// literals alone, so a kit can stage it as written; else null.
+  final AppHome? home;
+
   /// A survey.
   const AppSurvey({
     required this.name,
@@ -29,6 +34,7 @@ class AppSurvey {
     required this.colors,
     required this.screens,
     required this.state,
+    this.home,
   });
 
   /// Surveys [project].
@@ -90,6 +96,7 @@ class AppSurvey {
       colors: colors.take(12).toList(),
       screens: screens,
       state: state,
+      home: lib.existsSync() ? AppHome.find(lib, name) : null,
     );
   }
 
@@ -119,6 +126,99 @@ class AppSurvey {
   String get accent => colors.isEmpty
       ? '#FF6B00'
       : colors.reduce((a, b) => _chroma(a) >= _chroma(b) ? a : b);
+}
+
+/// The widget an app's `MaterialApp` opens on, as lib/main.dart writes it.
+class AppHome {
+  /// Its class.
+  final String type;
+
+  /// How main.dart makes it: `MyHomePage(title: 'Flutter Demo Home Page')`.
+  final String expression;
+
+  /// Whether main.dart makes it `const`.
+  final bool isConst;
+
+  /// The library that declares it: `package:app/main.dart`.
+  final String import;
+
+  /// A home.
+  const AppHome({
+    required this.type,
+    required this.expression,
+    required this.isConst,
+    required this.import,
+  });
+
+  /// The home lib/main.dart of the package [name] in [lib] names, or null
+  /// when there is none, it is private, or it is made from anything but
+  /// literals (another variable, say, which a kit could not reach).
+  static AppHome? find(Directory lib, String name) {
+    final main = File('${lib.path}/main.dart');
+    if (!main.existsSync()) return null;
+    final text = main.readAsStringSync().replaceAll(
+      RegExp(r'^\s*//.*$', multiLine: true),
+      '',
+    );
+    final m = RegExp(r'\bhome:\s*(const\s+)?([A-Z]\w*)\s*\(').firstMatch(text);
+    if (m == null) return null;
+    final open = m.end - 1;
+    final close = _closing(text, open);
+    if (close == null) return null;
+    final args = text.substring(open + 1, close);
+    final bare = args
+        .replaceAll(RegExp(r"'(?:[^'\\]|\\.)*'"), "''")
+        .replaceAll(RegExp(r'"(?:[^"\\]|\\.)*"'), "''");
+    for (final id in RegExp(r'\b([A-Za-z_]\w*)\b(\s*:)?').allMatches(bare)) {
+      if (id.group(2) != null) continue;
+      if (const {'true', 'false', 'null', 'const'}.contains(id.group(1))) {
+        continue;
+      }
+      return null;
+    }
+    final type = m.group(2)!;
+    final declared = RegExp('class $type\\b');
+    for (final f in lib.listSync(recursive: true).whereType<File>()) {
+      if (!f.path.endsWith('.dart')) continue;
+      if (!declared.hasMatch(f.readAsStringSync())) continue;
+      return AppHome(
+        type: type,
+        expression: text.substring(
+          m.start + m.group(0)!.indexOf(type),
+          close + 1,
+        ),
+        isConst: m.group(1) != null,
+        import: 'package:$name/${f.path.substring(lib.path.length + 1)}',
+      );
+    }
+    return null;
+  }
+
+  /// Where the bracket at [open] in [text] closes, past strings.
+  static int? _closing(String text, int open) {
+    var depth = 0;
+    String? quote;
+    for (var i = open; i < text.length; i++) {
+      final c = text[i];
+      if (quote != null) {
+        if (c == '\\') {
+          i++;
+        } else if (c == quote) {
+          quote = null;
+        }
+        continue;
+      }
+      if (c == "'" || c == '"') {
+        quote = c;
+      } else if (c == '(' || c == '[' || c == '{') {
+        depth++;
+      } else if (c == ')' || c == ']' || c == '}') {
+        depth--;
+        if (depth == 0) return i;
+      }
+    }
+    return null;
+  }
 }
 
 /// Writes `app_reels/` for [project]. Existing files are kept unless
@@ -277,18 +377,35 @@ void main() {
 }
 ''';
 
-/// The kit with nothing staged yet: the studio's inventory finds the app's
-/// screens, and staging one adds it here with its own demo data.
-String _kit(AppSurvey s) =>
-    '''
+/// The kit with the app's home staged, when main.dart names one a kit can
+/// make, else with nothing staged yet: the studio's inventory finds the
+/// app's screens, and staging one adds it here with its own demo data.
+String _kit(AppSurvey s) {
+  final home = s.home;
+  final import = home == null
+      ? ''
+      : "import '${home.import}' show ${home.type};\n";
+  final screens = home == null
+      ? '''
+  // Staged by the studio: 'home': ReelScreen(HomeScreen(), label: 'Home').
+  screens: {},'''
+      : '''
+  // Staged by the studio: 'home': ReelScreen(HomeScreen(), label: 'Home').
+  // The app's home, as lib/main.dart makes it, to start from.
+  screens: {
+    'home': ${home.isConst ? 'const ' : ''}ReelScreen(
+      ${home.expression},
+      label: 'Home',
+    ),
+  },''';
+  return '''
 // What a reel can use: ${s.name}'s screens, its logos and its web address.
 // The studio fills `screens`: take the inventory, choose what to show, and
 // stage it; each staged screen brings its own demo data. Fill in the rest.
 import 'package:blaq_reel/blaq_reel.dart';
-
+$import
 final kit = ReelKit(
-  // Staged by the studio: 'home': ReelScreen(HomeScreen(), label: 'Home').
-  screens: {},
+$screens
   // The app's logos, built from the clock so they animate:
   // 'mark': (t, color) => AppMark(color: color),
   logos: {},
@@ -300,6 +417,7 @@ final kit = ReelKit(
   palette: null,
 );
 ''';
+}
 
 String _guide(AppSurvey s) =>
     '''
@@ -318,6 +436,8 @@ ships in the app.
 | `dart run blaq_reel stills <reel> --at 1,3.5` | PNGs at those seconds, in `out/stills/` |
 | `dart run blaq_reel render <reel> [--format all]` | the MP4s, in `out/` |
 | `dart run blaq_reel sfx` | the built-in sounds and the placeholder pad, in `sound/` |
+| `cd app_reels/editor && flutter run -d macos -t ../editor_main.dart` | the Mac editor: the screens live on the 3D phone, over a scene script in `shots/` |
+| `dart run blaq_reel repeat app_reels/shots/first.reel --runs 2` | a scene rendered twice in the built Mac editor, frames compared |
 
 ## Files
 
@@ -331,6 +451,9 @@ ships in the app.
 - `scenes/`: scenes written straight from the blocks, when no pack fits.
 - `music/`, `voice/`: tracks and voice-over lines.
 - `out/`, `sound/`: generated; git-ignored.
+- `editor/`: on a Mac, the package the editor and the 3D renderer are built
+  from (its own pubspec and macOS target, so the app's stay as they are);
+  `editor_main.dart` is its launcher and `shots/*.reel` its scenes.
 
 ## Screens in lib/
 

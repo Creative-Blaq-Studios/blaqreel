@@ -172,6 +172,7 @@ class LiveBuild {
         // studio's command-line code.
         if (f.path.contains('/out/') ||
             f.path.contains('/build/') ||
+            f.path.contains('/app_reels/editor/') ||
             f.path.contains('/lib/cli/')) {
           continue;
         }

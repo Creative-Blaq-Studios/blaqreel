@@ -17,5 +17,6 @@ export 'src/script/merge.dart';
 export 'src/script/numbers.dart';
 export 'src/script/parser.dart';
 export 'src/script/schema.dart';
+export 'src/script/starter.dart';
 export 'src/script/tree.dart';
 export 'src/script/writer.dart';

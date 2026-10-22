@@ -1,8 +1,10 @@
 // The built Mac app a `.reel` renders in (the app with BlaqReel inside,
-// built from `app_reels/editor_main.dart`): found in the app's build
-// folder, or built there when it is missing or older than what it is built
-// from (the app's Dart, its assets, its Mac runner, its pubspec, and the
-// packages it takes by path, BlaqReel among them).
+// built from `app_reels/editor_main.dart`): found in the editor package's
+// build folder (`app_reels/editor/`, which `blaq_reel init` makes), else in
+// the app's own (an app that depends on BlaqReel directly), or built there
+// when it is missing or older than what it is built from (the app's Dart,
+// its assets, the Mac runner, the pubspecs, and the packages taken by
+// path, BlaqReel among them).
 import 'dart:convert';
 import 'dart:io';
 
@@ -19,6 +21,35 @@ class MacAppBuild {
   /// The app's folder.
   final String root;
 
+  /// Where the Mac app is built: the editor package `blaq_reel init` makes
+  /// (`app_reels/editor/`) when there is one, else the app's own folder.
+  String get buildRoot {
+    final editor = '$root/$editorPackageFolder';
+    return File('$editor/pubspec.yaml').existsSync() ? editor : root;
+  }
+
+  /// The editor package's folder, against the app's.
+  static const editorPackageFolder = 'app_reels/editor';
+
+  /// [target] (against the app's folder) as the build in [buildRoot]
+  /// names it: `../editor_main.dart` from the editor package.
+  String get buildTarget {
+    final from = buildRoot == root
+        ? const <String>[]
+        : editorPackageFolder.split('/');
+    final to = target.split('/');
+    var common = 0;
+    while (common < from.length &&
+        common < to.length - 1 &&
+        from[common] == to[common]) {
+      common++;
+    }
+    return [
+      for (var i = common; i < from.length; i++) '..',
+      ...to.skip(common),
+    ].join('/');
+  }
+
   /// The build mode.
   final String mode;
 
@@ -29,7 +60,7 @@ class MacAppBuild {
   String get folder => mode[0].toUpperCase() + mode.substring(1);
 
   /// The build's products folder.
-  String get products => '$root/build/macos/Build/Products/$folder';
+  String get products => '$buildRoot/build/macos/Build/Products/$folder';
 
   /// The one `.app` in [products]; null when there is none (or several).
   Directory? get bundle {
@@ -87,9 +118,18 @@ class MacAppBuild {
       SourceSet('$root/app_reels', endings: const ['.dart']),
       SourceSet('$root/assets'),
       SourceSet(
-        '$root/macos',
+        '$buildRoot/macos',
         skip: const ['Pods', 'ephemeral', 'xcuserdata', 'build'],
       ),
+      if (buildRoot != root)
+        SourceSet.files([
+          for (final n in [
+            'pubspec.yaml',
+            'pubspec.lock',
+            'pubspec_overrides.yaml',
+          ])
+            '$buildRoot/$n',
+        ]),
     ];
     final workspace = _workspaceRoot();
     if (workspace != null && workspace != root) {
@@ -105,7 +145,7 @@ class MacAppBuild {
       );
     }
     for (final pkg in pathPackages()) {
-      if (pkg == root) continue;
+      if (pkg == root || pkg == buildRoot) continue;
       sets
         ..add(SourceSet.files(['$pkg/pubspec.yaml']))
         ..add(SourceSet('$pkg/lib'))
@@ -139,6 +179,7 @@ class MacAppBuild {
   /// SDK.
   List<String> pathPackages() {
     final configs = [
+      if (buildRoot != root) '$buildRoot/.dart_tool/package_config.json',
       '$root/.dart_tool/package_config.json',
       if (_workspaceRoot() case final w?) '$w/.dart_tool/package_config.json',
     ];
@@ -225,7 +266,7 @@ class MacAppBuild {
     'macos',
     '--$mode',
     '-t',
-    target,
+    buildTarget,
   ];
 }
 
@@ -306,15 +347,16 @@ Future<String> ensureMacApp({
       if (b.bundle == null) {
         throw StateError(
           'No Mac build of the app in ${b.products} ($why). Build it '
-          '(flutter build macos --$mode -t $target), or leave out --no-build.',
+          '(cd ${b.buildRoot} && flutter build macos --$mode -t '
+          '${b.buildTarget}), or leave out --no-build.',
         );
       }
       log?.call('the build is stale ($why); using it anyway (--no-build)');
     } else {
-      if (!Directory('$root/macos').existsSync()) {
+      if (!Directory('${b.buildRoot}/macos').existsSync()) {
         throw StateError(
-          'The app has no macOS target ($root/macos): run `blaq_reel init` '
-          'or `flutter create --platforms=macos .` first.',
+          'No macOS target to build the editor from (${b.buildRoot}/macos): '
+          'run `dart run blaq_reel init`, which makes app_reels/editor/.',
         );
       }
       final logFile = File('$root/app_reels/out/build/macos-$mode.log')
@@ -330,7 +372,7 @@ Future<String> ensureMacApp({
       final p = await Process.start(niceExists ? '/usr/bin/nice' : 'flutter', [
         if (niceExists) ...['-n', '10', 'flutter'],
         ...b.buildArguments,
-      ], workingDirectory: root);
+      ], workingDirectory: b.buildRoot);
       final tail = <String>[];
       void keep(String l) {
         sink.writeln(l);

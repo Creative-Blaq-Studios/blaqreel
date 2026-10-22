@@ -324,20 +324,26 @@ String builtAppExecutable(String? given, String mode, String usage) {
     return File(given).absolute.path;
   }
   final folder = mode[0].toUpperCase() + mode.substring(1);
-  final products = Directory('build/macos/Build/Products/$folder');
-  final apps = products.existsSync()
-      ? products
-            .listSync()
-            .whereType<Directory>()
-            .where((d) => d.path.endsWith('.app'))
-            .toList()
-      : <Directory>[];
-  if (apps.length != 1) {
-    throw UsageException(
-      'Build the editor first (flutter build macos --$mode -t '
-      'app_reels/editor_main.dart), or name it with --app.',
-      usage,
-    );
+  // The editor's own package (`blaq_reel init` makes it), else the app's
+  // own macOS build (an app that depends on blaq_reel directly).
+  for (final base in ['$editorPackage/build', 'build']) {
+    final products = Directory('$base/macos/Build/Products/$folder');
+    final apps = products.existsSync()
+        ? products
+              .listSync()
+              .whereType<Directory>()
+              .where((d) => d.path.endsWith('.app'))
+              .toList()
+        : <Directory>[];
+    if (apps.length == 1) return inside(apps.single);
   }
-  return inside(apps.single);
+  throw UsageException(
+    'Build the editor first (cd $editorPackage && flutter build macos '
+    '--$mode -t ../editor_main.dart), or name it with --app.',
+    usage,
+  );
 }
+
+/// Where `blaq_reel init` puts the package the Mac editor is built from,
+/// against the app's folder.
+const editorPackage = 'app_reels/editor';

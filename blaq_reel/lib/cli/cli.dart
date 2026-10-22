@@ -10,7 +10,6 @@ import '../src/check.dart';
 import '../src/looks/catalogue.dart';
 import '../src/loudness.dart';
 import '../src/narration/deliver.dart';
-import '../src/narration/deliver_ffmpeg.dart';
 import '../src/narration/model.dart';
 import '../src/narration/outputs.dart';
 import '../src/narration/variants.dart';
@@ -20,14 +19,14 @@ import 'beats_command.dart';
 import 'claude_run.dart';
 import 'clips.dart';
 import 'cutout_swift.dart';
+import 'doctor.dart';
 import 'files.dart';
 import 'hero.dart';
 import 'init.dart';
 import 'lsp_command.dart';
 import 'mac_render.dart';
-import 'narration_check.dart';
+import 'mac_setup.dart';
 import 'narration_draft.dart';
-import 'narration_inventory.dart';
 import 'pages.dart';
 import 'parallel.dart';
 import 'project.dart';
@@ -47,7 +46,7 @@ Future<int> runCli(List<String> args) async {
           'Promo videos from your Flutter app\'s real screens.',
         )
         ..addCommand(_Init())
-        ..addCommand(_Doctor())
+        ..addCommand(DoctorCommand())
         ..addCommand(_List())
         ..addCommand(_Render())
         ..addCommand(RepeatCommand())
@@ -98,6 +97,19 @@ class _Init extends Command<int> {
         'ai',
         defaultsTo: true,
         help: 'Take the inventory of screens with Claude Code.',
+      )
+      ..addFlag(
+        'mac',
+        defaultsTo: Platform.isMacOS,
+        help:
+            'Set up the Mac editor and 3D renderer: app_reels/editor/ (a '
+            'package of its own, with a macOS target and Flutter GPU on), '
+            'the launcher and a starter scene. On by default on a Mac.',
+      )
+      ..addFlag(
+        'pub',
+        defaultsTo: true,
+        help: "Resolve the editor package's packages afterwards.",
       );
   }
 
@@ -106,8 +118,8 @@ class _Init extends Command<int> {
 
   @override
   String get description =>
-      'Set up app_reels/: reel.yaml, the host adapter, a first reel, '
-      'and the guide.';
+      'Set up app_reels/: reel.yaml, the host adapter, the kit, the guide, '
+      'and on a Mac the editor package, its launcher and a starter scene.';
 
   @override
   Future<int> run() async {
@@ -140,145 +152,29 @@ class _Init extends Command<int> {
       );
       stdout.writeln('  ✓ .gitignore: app_reels/out/, app_reels/sound/');
     }
-    return 0;
-  }
-}
-
-class _Doctor extends Command<int> {
-  @override
-  String get name => 'doctor';
-
-  @override
-  String get description => 'Check FFmpeg, Flutter and app_reels/.';
-
-  @override
-  Future<int> run() async {
-    var ok = true;
-    final project = Project.find();
-    final ffmpeg = project.initialized ? project.ffmpeg : 'ffmpeg';
-    try {
-      final v = await Process.run(ffmpeg, ['-hide_banner', '-version']);
-      final line = '${v.stdout}'.split('\n').first;
-      stdout.writeln('✓ $line');
-      final enc = await Process.run(ffmpeg, ['-hide_banner', '-encoders']);
-      if ('${enc.stdout}'.contains('libx264')) {
-        stdout.writeln('✓ libx264');
-      } else {
-        ok = false;
-        stdout.writeln('✗ FFmpeg has no libx264 encoder');
+    if (!Platform.isMacOS) {
+      stdout.writeln(
+        'The Mac editor and 3D renderer need a Mac with a GPU: run init '
+        'there to set them up. Here, render, stills, check, the browser '
+        'studio and narration work.',
+      );
+    } else if (argResults!['mac'] as bool) {
+      final mac = await setUpMac(project, pub: argResults!['pub'] as bool);
+      stdout.writeln('The Mac editor and 3D renderer ($editorPackage/):');
+      for (final f in mac.done) {
+        stdout.writeln('  ✓ $f');
       }
-      final filters = await Process.run(ffmpeg, ['-hide_banner', '-filters']);
-      for (final f in ['tmix', 'noise', 'loudnorm', 'sidechaincompress']) {
-        final has = RegExp('\\s$f\\s').hasMatch('${filters.stdout}');
-        stdout.writeln('${has ? '✓' : '✗'} filter $f');
-        ok &= has;
-      }
-    } on ProcessException {
-      ok = false;
-      stdout.writeln('✗ FFmpeg not found at "$ffmpeg"');
-    }
-    try {
-      final flutter = Platform.environment['FLUTTER'] ?? 'flutter';
-      final v = await Process.run(flutter, ['--version']);
-      stdout.writeln('✓ ${'${v.stdout}'.split('\n').first}');
-    } on ProcessException {
-      ok = false;
-      stdout.writeln('✗ flutter not on PATH (or set FLUTTER)');
-    }
-    if (project.initialized) {
-      stdout.writeln('✓ app_reels/ in ${project.name}');
-    } else {
-      ok = false;
-      stdout.writeln('✗ no app_reels/: run `dart run blaq_reel init`');
-    }
-    // Voicing and timing are optional (a reel without narration needs none
-    // of it), so what is missing here never fails the check.
-    stdout.writeln('Narration (optional):');
-    for (final c in voiceDoctor()) {
-      stdout.writeln('  ${c.ok ? '✓' : '✗'} ${c.name}');
-      if (!c.ok && c.fix != null) stdout.writeln('      ${c.fix}');
-    }
-    // Boxes measured by hand are only a warning: the reel still plays.
-    if (project.initialized) {
-      stdout.writeln('Hand-measured boxes (warnings only):');
-      final notes = handBoxNotes(project);
-      if (notes.isEmpty) {
-        stdout.writeln('  ✓ none sits on a part the catalogue lists');
-      }
-      for (final n in notes) {
+      if (mac.done.isEmpty) stdout.writeln('  already set up.');
+      for (final n in mac.notes) {
         stdout.writeln('  ! $n');
       }
-    }
-    // A loop is a GIF, an MP4 and an animated WebP: the first two need
-    // nothing more, the WebP needs libwebp, which not every FFmpeg has.
-    final webp = await webpEncoder(ffmpeg);
-    stdout.writeln('Loops (optional):');
-    stdout.writeln(
-      '  ${webp == null ? '✗' : '✓'} animated WebP'
-      '${webp == null ? '' : ' (with $webp)'}',
-    );
-    if (webp == null) {
       stdout.writeln(
-        '      brew install webp (for img2webp), or an FFmpeg with libwebp',
+        'Then: `dart run blaq_reel doctor`, and open the editor with '
+        '`cd $editorPackage && flutter run -d macos -t ../editor_main.dart`.',
       );
     }
-    // 3D hero clips are optional too.
-    stdout.writeln('Hero clips (optional):');
-    for (final c in heroDoctor()) {
-      stdout.writeln('  ${c.ok ? '✓' : '✗'} ${c.name}');
-      if (!c.ok && c.fix != null) stdout.writeln('      ${c.fix}');
-    }
-    // So are device clips.
-    stdout.writeln('Device clips (optional):');
-    for (final c in clipDoctor()) {
-      stdout.writeln('  ${c.ok ? '✓' : '✗'} ${c.name}');
-      if (!c.ok && c.fix != null) stdout.writeln('      ${c.fix}');
-    }
-    return ok ? 0 : 1;
+    return 0;
   }
-}
-
-/// Where a narrated spec or a Dart reel of [project] aims at a box measured
-/// by hand where a part the catalogue lists covers the same area
-/// ([warnNarration], [warnDartBoxes]), one line each: the file, then what to
-/// use instead. Nothing is flagged for a screen the catalogue has not drawn.
-List<String> handBoxNotes(Project project) {
-  final inventory = NarrationInventory.read(project);
-  final out = <String>[];
-  String where(File f) => f.path.startsWith('${project.root.path}/')
-      ? f.path.substring(project.root.path.length + 1)
-      : f.path;
-  List<File> files(String dir, String ext) {
-    final d = Directory(dir);
-    if (!d.existsSync()) return const [];
-    return [
-      for (final f in d.listSync(recursive: ext == '.dart'))
-        if (f is File &&
-            f.path.endsWith(ext) &&
-            !where(f).contains('/out/') &&
-            !where(f).contains('/.'))
-          f,
-    ]..sort((a, b) => a.path.compareTo(b.path));
-  }
-
-  for (final f in files('${project.reels}/specs', '.json')) {
-    final Object? spec;
-    try {
-      spec = jsonDecode(f.readAsStringSync());
-    } on FormatException {
-      continue;
-    }
-    if (spec is! Map) continue;
-    for (final p in warnNarration(spec.cast<String, Object?>(), inventory)) {
-      out.add('${where(f)}: $p');
-    }
-  }
-  for (final f in files(project.reels, '.dart')) {
-    for (final p in warnDartBoxes(f.readAsStringSync(), inventory)) {
-      out.add('${where(f)}:${p.line! + 1}: ${p.message}');
-    }
-  }
-  return out;
 }
 
 class _List extends Command<int> {
