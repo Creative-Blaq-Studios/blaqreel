@@ -1,7 +1,7 @@
-// What a film or a scene sounds like (step 5's slot): music under it, cues
-// at moments, and lines of voice-over. A film's sound is on the film's
-// clock; a scene's on its own, and moves with the scene. Read, written,
-// kept in the JSON and shown in the editor; nothing here is heard yet.
+// What a film or a scene sounds like (step 5): music under it, cues at
+// moments, and lines of voice-over. A film's sound is on the film's clock;
+// a scene's on its own, and moves with the scene. Mixed under the render
+// by lib/src/sound/, edited in the editor's Sound lanes.
 //
 //   music "media/bed.m4a" from 0s to 30s
 //     trim 12s to 42s
@@ -115,7 +115,8 @@ class CueClip {
   double gain;
 
   /// What it was suggested from: `<layer id>.action-<n>` (the layer's nth
-  /// app action, from 0) or `join-<n>` (the film's nth join). Null for a
+  /// app action, from 0), `<part id>.lift` (the part leaving the glass) or
+  /// `join-<n>` (the film's nth join). Null for a
   /// cue placed by hand.
   String? origin;
 

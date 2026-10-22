@@ -20,6 +20,7 @@ import 'controller.dart';
 import 'export_panel.dart';
 import '../../notes/notes_controller.dart';
 import 'notes_panel.dart';
+import 'sound_lanes.dart';
 import 'sound_panel.dart';
 import 'ui.dart';
 
@@ -454,7 +455,7 @@ class FilmTimelineState extends State<FilmTimeline> {
                     for (final l in film.titles) _title(l),
                   ]),
                   _lane('Ground', 'lane-ground', 15, [_ground(film)]),
-                  _lane('Sound', 'lane-sound', 15, [_sound(film)]),
+                  _sound(film),
                   const SizedBox(height: 3),
                   _lane('Scenes', 'lane-scenes', 29, [
                     for (var i = 0; i < film.scenes.length; i++)
@@ -676,74 +677,10 @@ class FilmTimelineState extends State<FilmTimeline> {
     );
   }
 
-  /// The film's sound and each scene's, on the film's clock: music as
-  /// bars, voice-over as short bars, cues as ticks. Shown, not yet heard
-  /// (step 5).
-  Widget _sound(FilmDoc film) {
-    final placed = film.sounds;
-    return Positioned.fill(
-      child: Tap(
-        key: const ValueKey('sound-clip'),
-        onTap: () => _ctrl.select('sound'),
-        child: Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            if (placed.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 6),
-                child: Text(
-                  '♪ Sound: music, cues and voice-over · heard from step 5',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: St.fg3, fontSize: 9.5, height: 1.4),
-                ),
-              ),
-            for (final p in placed)
-              Positioned(
-                left: xOf(p.start),
-                width: switch (p.kind) {
-                  SoundKind.cue => 3,
-                  SoundKind.voice => 40,
-                  SoundKind.music => math.max(
-                    6,
-                    xOf(p.end ?? film.duration) - xOf(p.start),
-                  ),
-                },
-                top: p.kind == SoundKind.music ? 2 : 1,
-                bottom: p.kind == SoundKind.music ? 2 : 1,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: BoxDecoration(
-                    color: switch (p.kind) {
-                      SoundKind.music => St.raise,
-                      SoundKind.voice => St.accent.withValues(alpha: 0.35),
-                      SoundKind.cue => St.butter,
-                    },
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                  child: p.kind == SoundKind.cue
-                      ? null
-                      : Text(
-                          switch (p.clip) {
-                            final MusicClip m => '♪ ${m.file}',
-                            final VoiceClip v => '“${v.text}”',
-                            _ => '',
-                          },
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: St.fg,
-                            fontSize: 8.5,
-                            height: 1.3,
-                          ),
-                        ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+  /// The film's sound and each scene's, on the film's clock (step 5):
+  /// the Music, Cues and Voice lanes (sound_lanes.dart).
+  Widget _sound(FilmDoc film) =>
+      SoundLanes(ctrl: _ctrl, pps: _pps, names: _filmNames);
 
   Widget _scene(FilmDoc film, int i) {
     final s = film.scenes[i];

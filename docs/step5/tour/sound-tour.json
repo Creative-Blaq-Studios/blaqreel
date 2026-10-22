@@ -1,0 +1,212 @@
+{
+  "shot:01-open": {
+    "t": 0.0,
+    "selected": "part-0",
+    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s5-sound/docs/step5/tour/01-open.png"
+  },
+  "shot:02-sound-selected": {
+    "t": 0.0,
+    "selected": "sound",
+    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s5-sound/docs/step5/tour/02-sound-selected.png"
+  },
+  "shot:03-music-added": {
+    "t": 0.0,
+    "selected": "sound",
+    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s5-sound/docs/step5/tour/03-music-added.png"
+  },
+  "music": {
+    "file": "app_reels/sound/pad-31s.m4a",
+    "fadeIn": 1.6
+  },
+  "shot:04-music-fade-in": {
+    "t": 0.0,
+    "selected": "sound",
+    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s5-sound/docs/step5/tour/04-music-fade-in.png"
+  },
+  "suggested": [
+    {
+      "scene": -1,
+      "at": 9.233333333333333,
+      "sound": "whoosh",
+      "origin": "join-0"
+    },
+    {
+      "scene": -1,
+      "at": 20.533333333333335,
+      "sound": "whoosh",
+      "origin": "join-1"
+    },
+    {
+      "scene": 1,
+      "at": 4.0,
+      "sound": "rise",
+      "origin": "part-0.lift"
+    },
+    {
+      "scene": 1,
+      "at": 4.6,
+      "sound": "key",
+      "origin": "part-0.action-0"
+    },
+    {
+      "scene": 2,
+      "at": 1.6,
+      "sound": "rise",
+      "origin": "part-0.lift"
+    }
+  ],
+  "shot:05-cues-suggested": {
+    "t": 0.0,
+    "selected": "sound",
+    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s5-sound/docs/step5/tour/05-cues-suggested.png"
+  },
+  "cueMovedTo": 4.933333,
+  "shot:06-cue-dragged-off": {
+    "t": 0.0,
+    "selected": "sound",
+    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s5-sound/docs/step5/tour/06-cue-dragged-off.png"
+  },
+  "cueSnappedTo": 4.6,
+  "cueSnapNote": "its action",
+  "shot:07-cue-snapped-back": {
+    "t": 0.0,
+    "selected": "sound",
+    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s5-sound/docs/step5/tour/07-cue-snapped-back.png"
+  },
+  "swapped": "chime",
+  "shot:08-cue-swapped": {
+    "t": 0.0,
+    "selected": "sound",
+    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s5-sound/docs/step5/tour/08-cue-swapped.png"
+  },
+  "missingAfterDelete": [
+    "join-1"
+  ],
+  "shot:09-cue-deleted": {
+    "t": 0.0,
+    "selected": "sound",
+    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s5-sound/docs/step5/tour/09-cue-deleted.png"
+  },
+  "missingAfterRestore": [],
+  "shot:10-cue-restored": {
+    "t": 0.0,
+    "selected": "sound",
+    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s5-sound/docs/step5/tour/10-cue-restored.png"
+  },
+  "shot:11-voice-typed": {
+    "t": 1.0,
+    "selected": "sound",
+    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s5-sound/docs/step5/tour/11-voice-typed.png"
+  },
+  "voice": {
+    "line": {
+      "text": "Share a wallet with the people you live with.",
+      "at": 1
+    },
+    "source": "kokoro:af_heart",
+    "seconds": 2.1867083333333333,
+    "words": [
+      [
+        "Share",
+        0.0,
+        0.1
+      ],
+      [
+        "a",
+        0.11,
+        0.61
+      ],
+      [
+        "wallet",
+        0.62,
+        0.77
+      ],
+      [
+        "with",
+        0.91,
+        1.0
+      ],
+      [
+        "the",
+        1.03,
+        1.3
+      ],
+      [
+        "people",
+        1.33,
+        1.55
+      ],
+      [
+        "you",
+        1.56,
+        1.71
+      ],
+      [
+        "live",
+        1.72,
+        1.79
+      ],
+      [
+        "with.",
+        1.83,
+        2.0100000000000002
+      ]
+    ],
+    "voicedInSeconds": 4.533,
+    "message": "Voiced in 2.2 s by kokoro:af_heart."
+  },
+  "shot:12-voiced": {
+    "t": 1.0,
+    "selected": "sound",
+    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s5-sound/docs/step5/tour/12-voiced.png"
+  },
+  "caption": {
+    "t": 1.7,
+    "text": "Share a wallet with the",
+    "lit": "wallet"
+  },
+  "shot:13-caption": {
+    "t": 1.7,
+    "selected": "sound",
+    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s5-sound/docs/step5/tour/13-caption.png"
+  },
+  "play": {
+    "previewReady": true,
+    "sounding": true,
+    "file": "/Volumes/BlaqSSD/work/code/khumio-s5-sound/khumio/app_reels/out/sound/preview.wav"
+  },
+  "shot:14-playing": {
+    "t": 2.733333,
+    "selected": "sound",
+    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s5-sound/docs/step5/tour/14-playing.png"
+  },
+  "savedEqualsEdited": true,
+  "soundLines": [
+    "    fade out at 13s for 0.5s",
+    "  music \"app_reels/sound/pad-31s.m4a\"",
+    "    fade in 1.6s",
+    "  cue sound whoosh at 9.233333s auto join-0",
+    "  cue sound whoosh at 20.533333s auto join-1",
+    "  voice \"Share a wallet with the people you live with.\" at 1s",
+    "    cue sound rise at 4s auto part-0.lift",
+    "    cue sound key at 4.6s auto part-0.action-0",
+    "    cue sound rise at 1.6s auto part-0.lift"
+  ],
+  "plan": {
+    "cueSounds": 35,
+    "duck": [
+      [
+        0.8,
+        1.0,
+        3.01,
+        3.51
+      ]
+    ]
+  },
+  "shot:15-saved": {
+    "t": 2.766667,
+    "selected": "sound",
+    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s5-sound/docs/step5/tour/15-saved.png"
+  },
+  "ok": true
+}

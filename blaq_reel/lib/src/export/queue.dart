@@ -70,6 +70,7 @@ class ExportQueue {
       'BLAQ_REEL_GROUNDS',
       'BLAQ_REEL_SCREEN',
       'BLAQ_REEL_FRAMES',
+      'BLAQ_REEL_SOUND',
     ],
     this.extraEnvironment = const {},
   });

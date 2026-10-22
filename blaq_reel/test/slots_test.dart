@@ -323,6 +323,7 @@ scene "say-it" 5s
       expect(completeAt(sound, 'cue sound '), [
         'tap',
         'tick',
+        'key',
         'pop',
         'rise',
         'whoosh',
@@ -551,7 +552,7 @@ scene "say-it" 5s
                 as Map;
         expect(
           [for (final i in completion['items']! as List) (i as Map)['label']],
-          ['tap', 'tick', 'pop', 'rise', 'whoosh', 'chime'],
+          ['tap', 'tick', 'key', 'pop', 'rise', 'whoosh', 'chime'],
         );
         expect(await c.request('shutdown', {}), isNull);
         c.notify('exit', {});

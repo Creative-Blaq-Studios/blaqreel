@@ -69,7 +69,7 @@
     },
     "value": {
       "name": "support.constant.blaqreel",
-      "match": "\\b(?:kokoro:am_michael|kokoro:bm_george|kokoro:af_nicole|kokoro:af_bella|kokoro:af_heart|kokoro:bf_emma|cinematic|unchanged|resolved|original|skeleton|headline|linear|ground|whoosh|prores|button|smooth|spring|phone|field|photo|chime|ghost|final|draft|right|down|webm|16:9|9:16|card|text|well|tick|body|rise|none|left|open|blur|gap|row|1:1|4:5|tap|dim|app|pop|off|on|up|z|y|x)\\b(?![-.])"
+      "match": "\\b(?:kokoro:am_michael|kokoro:bm_george|kokoro:af_nicole|kokoro:af_heart|kokoro:af_bella|kokoro:bf_emma|cinematic|unchanged|original|resolved|skeleton|headline|prores|linear|button|spring|ground|whoosh|smooth|final|phone|field|photo|ghost|right|chime|draft|card|text|left|open|well|down|body|webm|none|rise|tick|9:16|16:9|blur|row|key|app|pop|tap|off|1:1|4:5|gap|dim|up|on|z|y|x)\\b(?![-.])"
     }
   }
 }

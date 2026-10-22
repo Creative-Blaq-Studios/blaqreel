@@ -23,6 +23,8 @@ import '../stage3d/flat_transform.dart';
 import '../stage3d/phone_model.dart';
 import '../stage3d/stage.dart';
 import '../stage3d/view_space.dart';
+import '../sound/caption_view.dart';
+import '../sound/captions.dart';
 import '../time.dart';
 import 'shot_stage.dart';
 
@@ -286,6 +288,7 @@ class FilmStage extends StatefulWidget {
     this.layers,
     this.framing = const {},
     this.fovScale = 1,
+    this.captions,
   });
 
   /// The frame's size in the stage's points, when not the film's own: an
@@ -310,6 +313,10 @@ class FilmStage extends StatefulWidget {
 
   /// Whether layer [l] is drawn.
   bool shows(ExportLayer l) => layers == null || layers!.contains(l);
+
+  /// The voice-over's captions, on the film's clock (step 5); none when
+  /// null.
+  final CaptionTrack? captions;
 
   /// How the app's screens are drawn.
   final ReelHost host;
@@ -578,6 +585,20 @@ class _FilmStageState extends State<FilmStage> {
           centre: box.center(Offset.zero),
           width: frame.width - 48,
           textKey: _titleKeys.putIfAbsent(t.id, GlobalKey.new),
+          type: widget.kit.type,
+        ),
+      );
+    }
+    // ── Sound (step 5): the caption being said, over everything.
+    final caption = widget.captions?.at(secondsOf(widget.time.value));
+    // Captions are words over the frame: an export's text layer.
+    if (caption != null && widget.shows(ExportLayer.text)) {
+      children.add(
+        CaptionOnFrame(
+          key: const ValueKey('caption'),
+          now: caption,
+          frame: frame,
+          box: box,
           type: widget.kit.type,
         ),
       );

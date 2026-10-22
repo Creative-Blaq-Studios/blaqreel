@@ -46,6 +46,8 @@ import 'layers_panel.dart';
 import 'rebuild_tour.dart';
 import 'script_pane.dart';
 import 'script_tour.dart';
+import 'sound_edit.dart';
+import 'sound_tour.dart';
 import 'timeline.dart';
 import 'tour_driver.dart';
 import 'ui.dart';
@@ -133,6 +135,11 @@ void blaqReelStudio({
     final notesTour = notesDefined.isNotEmpty
         ? notesDefined
         : (notesEnv.isNotEmpty ? notesEnv : null);
+    const soundDefined = String.fromEnvironment('BLAQ_REEL_SOUND_TOUR');
+    final soundEnv = Platform.environment['BLAQ_REEL_SOUND_TOUR'] ?? '';
+    final soundTour = soundDefined.isNotEmpty
+        ? soundDefined
+        : (soundEnv.isNotEmpty ? soundEnv : null);
     const rebuildDefined = String.fromEnvironment('BLAQ_REEL_REBUILD');
     final rebuildEnv = Platform.environment['BLAQ_REEL_REBUILD'] ?? '';
     final rebuild = rebuildDefined.isNotEmpty
@@ -144,6 +151,10 @@ void blaqReelStudio({
       path = copyName(notesTour, 'notes');
       File(shot).copySync(path);
       tour = notesTour;
+    } else if (soundTour != null) {
+      // The sound tour puts sound on the shot itself (step 5).
+      Directory(soundTour).createSync(recursive: true);
+      tour = soundTour;
     } else if (filmTour != null) {
       // The film tour builds a film from a seed of one scene, beside its
       // pictures; the shot named is only read, to compare with.
@@ -190,6 +201,7 @@ void blaqReelStudio({
         filmTour: filmTour != null,
         exportTour: exportTour != null,
         notesTour: notesTour != null,
+        soundTour: soundTour != null,
         target: filmTour != null ? shot : null,
       ),
     );
@@ -212,6 +224,7 @@ class StudioApp extends StatefulWidget {
     this.filmTour = false,
     this.exportTour = false,
     this.notesTour = false,
+    this.soundTour = false,
     this.target,
   });
 
@@ -241,6 +254,9 @@ class StudioApp extends StatefulWidget {
 
   /// Whether the tour is step 7's notes, answered by Claude ([NotesTour]).
   final bool notesTour;
+
+  /// Whether the tour is step 5's sound on the shot ([SoundTour]).
+  final bool soundTour;
 
   /// The film the film tour aims to rebuild, to compare with.
   final String? target;
@@ -380,6 +396,8 @@ class StudioAppState extends State<StudioApp>
               ? ExportTour(this).run()
               : widget.notesTour
               ? NotesTour(this).run()
+              : widget.soundTour
+              ? SoundTour(this).run()
               : widget.filmTour
               ? FilmTour(this).run()
               : widget.rebuild
@@ -562,10 +580,13 @@ class StudioAppState extends State<StudioApp>
         ctrl.scrubFilm(t);
       });
       _ticker!.start();
+      // The sound plays with the picture, from the same moment (step 5).
+      soundEditorOf(ctrl).play(_playFrom);
       setState(() {});
       ctrl.refresh();
     } else {
       _ticker?.stop();
+      soundEditorOf(ctrl).stop();
       if (!ctrl.playing) return;
       ctrl.playing = false;
       ctrl.scrub(ctrl.localT);
@@ -842,6 +863,8 @@ class StudioAppState extends State<StudioApp>
                                         fit,
                                       ),
                                 fovScale: fit.fovScale,
+                                // The voice-over's captions (step 5).
+                                captions: soundEditorOf(ctrl).captions,
                               ),
                             ),
                           ),
@@ -860,7 +883,8 @@ class StudioAppState extends State<StudioApp>
             ),
             const SizedBox(height: 8),
             SizedBox(
-              height: 128,
+              // The Sound lanes (Music, Cues, Voice) take 57 of it.
+              height: 186,
               child: FilmTimeline(key: filmTimelineKey, ctrl: ctrl),
             ),
             const SizedBox(height: 6),

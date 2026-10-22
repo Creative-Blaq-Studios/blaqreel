@@ -611,12 +611,14 @@ abstract final class ReelSchema {
       Slot(
         'auto',
         SlotKind.name,
-        about: 'What it was suggested from: <layer>.action-<n> or join-<n>.',
+        about:
+            'What it was suggested from: <layer>.action-<n>, <part>.lift or '
+            'join-<n>.',
       ),
       about:
           'A cue BlaqReel suggested, and what from: a layer\'s nth action '
-          '(part-0.action-0) or a join (join-0). Left out, it was placed by '
-          'hand.',
+          '(part-0.action-0), a part leaving the glass (part-0.lift) or a '
+          'join (join-0). Left out, it was placed by hand.',
     ),
   ];
 

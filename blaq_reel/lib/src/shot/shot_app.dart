@@ -24,6 +24,7 @@ import '../doc/film.dart';
 import '../export/job.dart';
 import '../export/plan.dart';
 import '../time.dart';
+import '../sound/film_sound.dart';
 import 'film_stage.dart';
 import 'shot_stage.dart';
 
@@ -51,6 +52,8 @@ import 'shot_stage.dart';
 ///   names the folder they write to.
 /// - `BLAQ_REEL_FRAMES=<n,n,…>`: only those frames as PNGs (by their place
 ///   in what is written).
+/// - `BLAQ_REEL_SOUND=0`: frames only, no sound laid under them (on by
+///   default: the film's music, cues and voice-over, step 5).
 class ShotConfig {
   /// The shot's JSON.
   final String script;
@@ -90,6 +93,9 @@ class ShotConfig {
   /// ground.
   final Map<String, Backdrop> grounds;
 
+  /// Whether the film's sound is laid under the frames.
+  final bool sound;
+
   /// A launch's settings.
   const ShotConfig({
     required this.script,
@@ -104,6 +110,7 @@ class ShotConfig {
     this.preset = 'medium',
     this.hash = true,
     this.grounds = const {},
+    this.sound = true,
   });
 
   /// Reads `BLAQ_REEL_GROUNDS`' form: `<scene>=<ground>` pairs between
@@ -137,6 +144,7 @@ class ShotConfig {
     const job = String.fromEnvironment('BLAQ_REEL_JOB');
     const plan = String.fromEnvironment('BLAQ_REEL_PLAN');
     const exportOut = String.fromEnvironment('BLAQ_REEL_EXPORT_OUT');
+    const sound = String.fromEnvironment('BLAQ_REEL_SOUND');
     const brew = '/opt/homebrew/bin/ffmpeg';
     final framesWord = get(frames, 'BLAQ_REEL_FRAMES');
     final pngs = framesWord == null || framesWord == '1' || framesWord == '0'
@@ -166,6 +174,7 @@ class ShotConfig {
       preset: get(preset, 'BLAQ_REEL_PRESET') ?? 'medium',
       hash: get(hash, 'BLAQ_REEL_HASH') != '0',
       grounds: parseGrounds(get(grounds, 'BLAQ_REEL_GROUNDS')),
+      sound: get(sound, 'BLAQ_REEL_SOUND') != '0',
     );
   }
 }
@@ -255,6 +264,7 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
   bool _shown = false;
   String? _status;
   Ticker? _ticker;
+  FilmSound? _sound;
 
   bool get _rendering => widget.config.out != null || _job != null;
 
@@ -292,6 +302,16 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
         screen: widget.kit.device.size,
         bezel: widget.kit.device.bezel,
       );
+      // Every voice line voiced (or read from where it was kept) before a
+      // frame is drawn, so its captions are there from the first.
+      if (widget.config.sound) {
+        _sound = await FilmSound.prepare(
+          _film,
+          root: Directory.current.path,
+          ffmpeg: widget.config.ffmpeg,
+          log: _say,
+        );
+      }
       // Brings flutter_scene's shaders up; each phone gets its own stage.
       await Stage3DScene.create(spec: spec);
       final pool = Stage3DPool(spec);
@@ -366,6 +386,7 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
             layers: _job?.layers,
             framing: _job?.framing ?? const {},
             fovScale: _job?.fit.fovScale ?? 1,
+            captions: _sound?.captions,
           )
         : null,
   );
@@ -656,6 +677,12 @@ class _ShotRender {
     await encoder.close();
     await png?.close();
     clockWatch.stop();
+    // The sound, mixed and laid under the frames just encoded (step 5):
+    // under the film's MP4 in every shape. An export's scene clips,
+    // see-through films and layers are frames alone.
+    final sound = straight || (j != null && j.kind != OutputKind.film)
+        ? null
+        : await app._sound?.lay(encoder.path, log: _note);
 
     final seconds = total / film.fps;
     final wall = clockWatch.elapsedMicroseconds / 1e6;
@@ -698,6 +725,7 @@ class _ShotRender {
       'settleRedraws': redraws,
       'displayChanged': moved,
       ...held,
+      'sound': sound,
       'checks': checks,
       'frameSha256': hashes,
     };

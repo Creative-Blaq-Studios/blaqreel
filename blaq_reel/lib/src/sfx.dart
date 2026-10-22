@@ -9,13 +9,19 @@ abstract final class Sfx {
         "aevalsrc=exprs='0.55*sin(2*PI*2100*t)*exp(-t*95)"
         "+0.35*sin(2*PI*820*t)*exp(-t*55)':d=0.16:s=48000",
     'tick': "aevalsrc=exprs='0.3*sin(2*PI*3300*t)*exp(-t*150)':d=0.06:s=48000",
+    // A key of a soft keyboard: a short, dry click, quiet enough to play
+    // once a letter.
+    'key':
+        "aevalsrc=exprs='0.32*sin(2*PI*1750*t)*exp(-t*420)"
+        "+0.18*sin(2*PI*4600*t)*exp(-t*900)':d=0.035:s=48000",
     'pop':
         "aevalsrc=exprs='0.5*sin(2*PI*(420+760*t)*t)*exp(-t*20)':d=0.3:s=48000",
     'rise':
         "aevalsrc=exprs='0.22*sin(2*PI*(260+420*t*t)*t)*sin(PI*t/0.7)':"
         'd=0.7:s=48000',
     'whoosh':
-        'anoisesrc=d=0.75:c=pink:a=0.7:s=48000,'
+        // A fixed seed: the same whoosh every time it is made.
+        'anoisesrc=d=0.75:c=pink:a=0.7:s=48000:seed=7,'
         'bandpass=f=1100:width_type=o:w=2.2,'
         "volume='pow(sin(PI*t/0.75),2)':eval=frame",
     'chime':
