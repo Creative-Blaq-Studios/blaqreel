@@ -9,7 +9,8 @@ Where the Flutter-native editor stands, for a fresh session.
 ## Worktrees (branch `flutter-bridge`, local commits only, never pushed)
 - BlaqReel `/Volumes/BlaqSSD/work/code/blaqreel-bridge` (public repo: NDA check before any push; ask before pushing)
 - Khumio `/Volumes/BlaqSSD/work/code/khumio-bridge` (root `pubspec_overrides.yaml` points blaq_reel at the worktree: local only, never commit; `blaq_reel` is temporarily in Khumio `dependencies` so flutter_scene's shaders build, which must move back before shipping)
-- Never touch the user's main checkouts `/Volumes/BlaqSSD/work/code/BlaqReel` and `/Volumes/BlaqSSD/work/code/Khumio` (uncommitted work on `render-3d`), except: the parser fix was cherry-picked there as `8236dd4` at the user's request.
+- Never touch the user's main Khumio checkout `/Volumes/BlaqSSD/work/code/Khumio` (uncommitted work on `render-3d`), except: the parser fix was cherry-picked there as `8236dd4` at the user's request.
+- The main BlaqReel checkout `/Volumes/BlaqSSD/work/code/BlaqReel` is where BlaqReel work happens now (23 Oct): its uncommitted `render-3d` work was saved on `render-3d-wip` (`cad1e96`) and it was moved to `main`. See `docs/fresh/khumio-promo-findings.md`.
 
 ## Done
 | Step | Commits | Report |

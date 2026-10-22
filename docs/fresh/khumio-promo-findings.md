@@ -129,10 +129,12 @@ All in Khumio's `app_reels/seams.dart`, `host.dart`, `kit.dart`.
 
 ## 5. Where things are
 
-- This branch: `fix-close-cull` (`ec68a66`, `f662c64`, this file),
-  worktree `/Volumes/BlaqSSD/work/code/blaqreel-close-cull`.
+- This branch: `fix-close-cull` (`ec68a66`, `f662c64`, this file), in the
+  main checkout `/Volumes/BlaqSSD/work/code/BlaqReel`. Local only.
+- The work that sat uncommitted on `render-3d` since 18 Oct (37 files) is
+  kept on `render-3d-wip` (`cad1e96`), untouched.
 - Khumio worktree `/Volumes/BlaqSSD/work/code/khumio-fresh` (branch
   `reel-fresh`, uncommitted `khumio/app_reels/`): its
   `app_reels/editor/pubspec_overrides.yaml` points `blaq_reel` at this
-  worktree. Local only, git-ignored; delete it once these fixes are on
+  checkout. Local only, git-ignored; delete it once these fixes are on
   `main`. The film is `khumio/app_reels/shots/khumio.reel`.
