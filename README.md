@@ -76,10 +76,10 @@ dart run blaq_reel render app_reels/shots/first.reel         # app_reels/out/ren
 dart run blaq_reel export app_reels/shots/first.reel --lock machine   # other shapes, clips, see-through layers
 ```
 
-To adjust a film by hand, open the editor:
+To adjust a film by hand, open the editor on it:
 
 ```bash
-cd app_reels/editor && flutter run -d macos -t ../editor_main.dart
+dart run blaq_reel edit app_reels/shots/first.reel
 ```
 
 To update later:
@@ -143,23 +143,33 @@ this README is for people.
 
 ## How it works
 
+A film, a `.reel` scene script, renders through a Mac build of the app:
+
+```
+ your app's screens ──► host.dart ──► the 3D stage ──► the app's Mac build ──► FFmpeg ──► MP4
+ (real widgets,         (theme,       (the phone,       (app_reels/editor/,     (encode, the
+  staged in kit.dart)   fakes)        camera, parts,     a frame clock, one      mixed sound,
+                                      words)             frame at a time)        every shape)
+```
+
+The older JSON reels render inside `flutter test`, with a 2D phone:
+
 ```
  your app's screens ──► host.dart ──► the stage ──► flutter test ──► FFmpeg ──► MP4
- (real widgets,         (theme,       (3D layers,    (one frame      (encode, sound,
-  demo data)            fonts, fakes)  camera, words) at a time)      every format)
 ```
 
 1. **The host** (`app_reels/host.dart`) wraps any screen the way the app
    draws it: theme, fonts, providers, demo data. It is usually the same
    set-up your widget tests or store screenshots already use.
-2. **A reel** is a run of scenes. Each scene places screens and widgets in
-   3D, points a camera at them, lifts parts of a screen toward the viewer,
+2. **The kit** (`app_reels/kit.dart`) stages the screens a film can show,
+   each in its demo state, with the app's type and colours.
+3. **A film** is a run of scenes. Each scene puts a screen on the 3D phone,
+   points a camera at it, lifts parts of the screen toward the viewer,
    types into real fields, taps real buttons, and sets words over it all.
-   A narrated reel's scenes come from its script and the times its words
-   are spoken.
-3. **The renderer** runs inside `flutter test`, moves a fake clock one frame
-   at a time, captures each frame and pipes it to FFmpeg, then mixes the
-   music, voice and sound effects.
+4. **The renderer** is the app's Mac build (made by `render` itself when it
+   is missing or stale), run with its window out of sight. It moves a frame
+   clock one frame at a time, captures each frame and pipes it to FFmpeg,
+   then mixes the music, voice and sound cues.
 
 Because it is the real widget tree, a lifted card is the real card, an
 amount typed into a money field is formatted by the app, and a reel never
@@ -183,7 +193,8 @@ every format.
 
 | Needed | For | Install |
 | --- | --- | --- |
-| Flutter 3.44 or newer (Dart 3.12+) | everything | flutter.dev |
+| A Mac with Xcode and a Metal GPU (any Apple silicon Mac) | films (`.reel`) and the editor; the older JSON reels work anywhere | the App Store |
+| Flutter 3.47 or newer (Dart 3.12+) | everything | flutter.dev |
 | FFmpeg with libx264 | encoding, sound | `brew install ffmpeg` |
 | Claude Code (`claude`), signed in (optional) | the AI features: drafting a script or a promo, translating, writing an intro, finding and staging screens | claude.com/claude-code |
 | Kokoro and whisper.cpp (optional) | a free local voice, and listening to any take to time it | `dart run blaq_reel voice setup`, and `brew install whisper-cpp` |
@@ -234,12 +245,19 @@ Then `flutter pub get`.
 
 ```bash
 cd my_app
-dart run blaq_reel init      # reel.yaml, host.dart, render_test.dart, a first reel, REELS.md
-dart run blaq_reel doctor    # FFmpeg, Flutter, app_reels/, and the optional tools
+dart run blaq_reel init      # app_reels/: reel.yaml, host.dart, kit.dart, REELS.md; on a Mac the editor package and shots/first.reel
+dart run blaq_reel doctor    # the Mac, Flutter, FFmpeg, app_reels/, the editor package, and the optional tools
 ```
 
-`init` keeps files that are already there (`--force` overwrites) and, with
-Claude Code, takes an inventory of the app's screens (`--no-ai` skips it).
+`init` reads the app first: its state management, whether it draws with
+`package:material_ui`, its theme, its fonts and its colours (from the app
+and the packages it takes by path). It writes a host and a kit from them,
+and on a Mac the editor package `app_reels/editor/` (a package of its own
+with a macOS target, so the app's pubspec and platforms stay as they are),
+its launcher `app_reels/editor_main.dart`, and a five-second starter film,
+`app_reels/shots/first.reel`. It ends with the next steps. It keeps files
+that are already there (`--force` overwrites), and run again it adds what
+is missing and keeps the editor's `blaq_reel` as the app's.
 
 `app_reels/reel.yaml` holds the reel's settings and the brand:
 
@@ -273,7 +291,9 @@ its colours from it (`ReelKit.palette`, below).
 
 ### 3. Write the host
 
-`app_reels/host.dart` is the one adapter between the app and BlaqReel:
+`app_reels/host.dart` is the one adapter between the app and BlaqReel.
+`init` writes it with the app's theme and the screen on a transparent
+`Material`; you add the fakes:
 
 ```dart
 final host = ReelHost(
@@ -291,20 +311,34 @@ final host = ReelHost(
       home: Material(type: MaterialType.transparency, child: screen),
     ),
   ),
-  // Optional: runs once mounted (warm an image cache, open a gate).
+  // The Mac editor and renderer: runs once before the first frame (fakes
+  // registered, a clock pinned, pictures cached). The app's fonts load by
+  // themselves there.
+  prepare: () async {},
+  // The older flutter test renderer only: once mounted, and once lifted
+  // widgets are in place.
   ready: (tester) async {},
-  // Optional: runs once lifted widgets are in place (icons decode again).
   settle: (tester) async {},
 );
 ```
 
-### 4. Offer screens to the studio: the kit
+An app that draws with `package:material_ui` imports it in place of
+`package:flutter/material.dart`, and puts the screen inside
+`MaterialUiCompatibilityBridge(child: Material(type:
+MaterialType.transparency, child: screen))`; `init` writes it that way.
+`ReelPalette.fromTheme` takes `package:flutter`'s `ThemeData` only: for a
+material_ui theme, pass its colours to `ReelPalette.fromTokens`. The
+skill's `reference.md` lists every constructor.
 
-The studio, the drafter and every spec work from a **kit**: the screens and
-components a reel can use, the logos, and touches every reel of the app
-shares. `init` writes `app_reels/kit.dart` with no screens and passes it to
-`blaqReelMain` in `app_reels/render_test.dart`; the studio fills it. Filled
-in, it looks like this:
+### 4. Stage the screens: the kit
+
+A film, the studio, the drafter and every spec work from a **kit**: the
+screens and components a reel can use, the logos, and touches every reel
+of the app shares. `init` writes `app_reels/kit.dart` with the app's home
+staged when `lib/main.dart` makes it from literals (else none), the app's
+fonts as its type and its theme as its palette. For a film, stage the
+screens it shows by hand; a `.reel`'s `phone <id>` names one. Filled in, it
+looks like this:
 
 ```dart
 final kit = ReelKit(
@@ -348,8 +382,8 @@ void main() {
 }
 ```
 
-Fill in the logos, the web address and the palette by hand (or ask Claude
-Code to "set BlaqReel up in this app"). Leave `screens` to the studio:
+Fill in the logos and the web address by hand (or ask Claude Code to "set
+BlaqReel up in this app"). For the older JSON reels, the browser studio's
 **Screens → Add from the app** takes the inventory of the app's screens and
 components, and staging the ones you choose adds them to the kit, each with
 its own demo data.
@@ -388,6 +422,11 @@ An agent that can generate images or video will offer to make media for
 the reel: a background, stickers, a looping clip.
 
 ## Who makes it: the studio, an agent or Dart
+
+A film (`.reel`) is written by an AI agent from the terminal (the skill),
+in the Mac editor (`dart run blaq_reel edit app_reels/shots/<film>.reel`),
+or by hand in any text editor (`lsp` checks it; `editors/vscode/` sets up
+VS Code). The older JSON reels are made these ways:
 
 | Way | Best for | Start with |
 | --- | --- | --- |
@@ -1032,19 +1071,22 @@ narration core (`package:blaq_reel/narration.dart`) is plain Dart.
 
 Run from the app's folder: `dart run blaq_reel <command>`. `<reel>` is a
 spec's name (or a Dart reel's); a variant is named with dots (`say-it.fr`,
-`say-it.hook2`).
+`say-it.hook2`). `<film.reel>` is a scene script's path; the app and its
+Mac build are found from it. `--help` groups the commands: setting up,
+films, sound and voice, the older JSON reels.
 
 | Command | What it does |
 | --- | --- |
-| `init` | Write `app_reels/`. `--force` overwrites; `--no-ai` skips the inventory. |
-| `doctor` | Check FFmpeg, Flutter and `app_reels/`, and the optional tools: narration (whisper.cpp, its models, Python, Kokoro, whether each API key is set), loops, Chrome, Maestro and the simulators. |
+| `init` | Write `app_reels/` and, on a Mac, the editor package and the starter film (`--no-mac` skips them, `--no-pub` skips their `pub get`). `--force` overwrites. |
+| `doctor` | Check the Mac (macOS, a Metal GPU, Xcode), Flutter, FFmpeg, `app_reels/` and the editor package, and the optional tools: narration (whisper.cpp, its models, Python, Kokoro, whether each API key is set), loops, Chrome, Maestro and the simulators. ✓ there, ✗ required and missing (exit 1), ○ optional or made later. `--json`. |
 | `list` | The reels, their scenes and lengths. |
 | `render <reel>` | Render to MP4 and print where each video and what sits beside it went. `-f vertical,wide` or `-f all`, `--fps`, `--no-audio`, `--open`, `--reveal` (show it in Finder), `--quick`, `--half`, `--draft`, `--jobs N`, `--4k`, `--loudness <LUFS\|social>`, `--[no-]chapters`, `--[no-]thumbnail`, `--loop <FROM-TO\|off>`, `--loop-width` (800), `--loop-fps` (20), `--lang <fr\|fr,pt\|all>`, `--hooks`. |
 | `stills <reel> --at 1,3.5` | PNG stills at those seconds. `-f`, `--fps`, `--open`, `--lang`, `--hooks`. |
-| `render <film.reel>` | A scene script (the Mac editor's `.reel`) rendered without opening the editor: the app's Mac build is found (in `app_reels/editor/`, the package `init` makes, else the app's own `build/`), or built there when missing or older than its sources (`--mode debug\|profile`, `--app`, `--no-build`), launched with its window out of sight (`--visible` shows it), under the machine's render lock (`--lock <dir>\|none`; default `$BLAQ_REEL_RENDER_LOCK`, else the folder named in `~/.blaqreel/render-lock`, else `~/.blaqreel/rendering`) and a watchdog (`--start-timeout`, default 120 s to the first frame, one more launch if missed; `--stall-timeout`, default 180 s without progress). Writes `app_reels/out/render/<film>/<film>.mp4` with the film's sound (`--out` elsewhere) and prints its path, frames, length and time taken. `--open`. |
+| `render <film.reel>` | A scene script (the Mac editor's `.reel`) rendered without opening the editor: the app's Mac build is found (in `app_reels/editor/`, the package `init` makes, else the app's own `build/`), or built there when missing or older than its sources (`--mode debug\|profile`, `--app`, `--no-build`), launched with its window out of sight (`--visible` shows it), under the machine's render lock (`--lock <dir>\|none`; default `$BLAQ_REEL_RENDER_LOCK`, else the folder named in `~/.blaqreel/render-lock`, else `~/.blaqreel/rendering`) and a watchdog (`--start-timeout`, default 120 s to the first frame, one more launch if missed; `--stall-timeout`, default 180 s without progress). Writes `app_reels/out/render/<film>/<film>.mp4` with the film's sound (`--out` elsewhere) and prints its path, frames, length and time taken. `--no-audio`, `--open`, `--reveal`. The JSON reels' other options do nothing for a `.reel` and it says so for each: other shapes come from `export`. |
 | `stills <film.reel>` | Stills of a scene script: `--at 2s,4.5,45f`, `--every 1s`, or by default four a scene and the middle of each join. Only the frames it takes are drawn (each scene replayed from its first frame). Writes the PNGs, `contact.png` (every still in a labelled grid: one picture to judge the film by) and `stills.json` to `app_reels/out/stills/<film>/`. The same build, lock, watchdog and window options as `render`. |
-| `repeat <film.reel>` | Render it in several fresh launches (`--runs`, default 6) and exit 1 if any frame or the sound differs. `--job <id>` for one export file, `--mode`, `--app`, `--out`, `--preset`, `--lock <dir>\|machine`, `--start-timeout`, `--stall-timeout`, `--visible`. |
-| `export <film.reel>` | Make every file the film's `export` block lists, one launch each, checked with ffprobe. `--list`, `--only`, `--out`, `--mode`, `--app`, `--lock`, `--start-timeout`, `--stall-timeout`, `--visible`. |
+| `repeat <film.reel>` | Render it in several fresh launches (`--runs`, default 6) and exit 1 if any frame or the sound differs. Builds the Mac app first when it is stale. `--job <id>` for one export file, `--mode`, `--app`, `--no-build`, `--out`, `--preset`, `--lock <dir>\|machine`, `--start-timeout`, `--stall-timeout`, `--visible`. |
+| `export <film.reel>` | Make every file the film's `export` block lists, one launch each, checked with ffprobe. Builds the Mac app first when it is stale. `--list`, `--only`, `--out`, `--mode`, `--app`, `--no-build`, `--lock`, `--start-timeout`, `--stall-timeout`, `--visible`. |
+| `edit <film.reel>` | Open the Mac editor on that film, building the Mac app first when it is stale. A film not there yet starts as the starter. `--wait` stays attached; `--mode`, `--app`, `--no-build`. |
 | `check <reel>` | Stills at every action's word, the first and last frames, and what the engine finds wrong in them (a tap that misses, a press that changes nothing, a focus off screen, the app on its splash), in `out/check/<reel>-<format>/` with an `index.html`. Exits 1 on a problem. `-f`, `--fps`, `--open`. See *Iterate fast*. |
 | `studio [<reel>]` | The studio, above. `-f`, `--port`, `--[no-]watch`, `--[no-]open`, `--old-editor`. |
 | `draft <reel> "<brief>"` | Draft a narrated reel with Claude Code. `--brief`, `--arc walkthrough\|explainer`, `--length` (30), `--pace` (150), `--tone`, `--format`, `--from <reel>` (revise), `--force`, `--hooks <N>`. |
@@ -1069,7 +1111,7 @@ spec's name (or a Dart reel's); a variant is named with dots (`say-it.fr`,
 | `sfx` | Write the built-in sounds; `--pad 30` also writes a 30-second placeholder pad. |
 | `media frames <video>` | Turn a clip into frames a reel can play, in `app_reels/media/<name>/`: `--name`, `--fps`, `--width`. |
 | `media cutout <photo>` | Cut a hand, person or object out of a photo into a transparent PNG in `app_reels/media/`: `--name`, `--subject person\|object`, `--region` (keep only this polygon), `--[no-]solid`, `--fade rb` (soften cut-off edges), `--drop-dark`, `--tip left` (find the fingertip for a hand), `--credit`. Uses Apple's Vision on macOS, `rembg` elsewhere. |
-| `lsp` | The scene script's language server, on stdin and stdout: problems, autocomplete, hover help and quick fixes for the Mac editor's `.reel` scene files, in any editor that speaks the Language Server Protocol (`editors/vscode/` sets up VS Code). `--check <file.reel> …` prints the problems instead and exits 1 on an error. The format is in [`docs/scene-script.md`](docs/scene-script.md). |
+| `lsp` | The scene script's language server, on stdin and stdout: problems, autocomplete, hover help and quick fixes for the Mac editor's `.reel` scene files, in any editor that speaks the Language Server Protocol (`editors/vscode/` sets up VS Code). `--check <file.reel> …` prints the problems instead (with any `phone` whose screen `kit.dart` does not stage) and exits 1 on an error. The format is in [`docs/scene-script.md`](docs/scene-script.md). |
 | `clean` | Clear out `app_reels/out/`: scratch previews, stills, pages, thumbnails, stray files. `--finals` also removes older finished videos with their captions, posters and loops, keeping the newest (`--keep 3` keeps three); `--dry-run` lists what would go. |
 
 ## Output
@@ -1213,7 +1255,8 @@ about 2.8 times as long a frame, Orbit Rings 2, Neon Tech 1.7.
 
 | Problem | Fix |
 | --- | --- |
-| `doctor` says FFmpeg is missing or lacks libx264 | `brew install ffmpeg`, and set `ffmpeg:` in reel.yaml to its path |
+| `doctor` says FFmpeg is missing or lacks libx264 | `brew install ffmpeg`, and set `ffmpeg:` in reel.yaml to its path (the Mac app uses that path too) |
+| `--format does nothing for a .reel` | A film's shapes are its `export` block's `format` lines: `dart run blaq_reel export <film.reel>` |
 | A render hangs with no error | Something awaits real I/O inside the fake clock: wrap it in `tester.runAsync` |
 | A screen draws blank or throws | The host's wrap is missing a provider, theme or demo data that screen needs; the full error is in `app_reels/out/last.log` |
 | The studio's Screens are empty | Nothing is staged yet: **Screens → Add from the app**. With no `app_reels/kit.dart` at all, run `init` again (it keeps your files) or pass a kit to `blaqReelMain` |

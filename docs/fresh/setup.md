@@ -1,5 +1,10 @@
 # Fresh project, headless: the setup half
 
+> Since then, a fresh-install rehearsal's fixes changed parts of this
+> (`setup-fix.md` beside this file): `init` writes a Mac-path host and
+> points at the `.reel` flow, `edit <film.reel>` opens the editor on any
+> film, and `export` and `repeat` build a stale app first.
+
 What a new app gets from `blaq_reel doctor` and `blaq_reel init` now, so the
 Mac editor and its 3D renderer build and render with no hand work. Branch
 `fresh-setup`, off `flutter-bridge`. The render side (a `.reel` render and
@@ -17,9 +22,9 @@ dart run blaq_reel init              # app_reels/, and on a Mac app_reels/editor
 #    write app_reels/host.dart (theme, fonts, no backend) and stage screens
 #    in app_reels/kit.dart; run init again if the host imports test fakes
 dart run blaq_reel doctor            # every required line ✓
-cd app_reels/editor && flutter build macos --debug -t ../editor_main.dart && cd ../..
-dart run blaq_reel repeat app_reels/shots/first.reel --runs 2
-cd app_reels/editor && flutter run -d macos -t ../editor_main.dart   # the editor
+dart run blaq_reel stills app_reels/shots/first.reel   # builds the Mac app first
+dart run blaq_reel repeat app_reels/shots/first.reel --runs 2 --lock machine
+dart run blaq_reel edit app_reels/shots/first.reel     # the editor
 ```
 
 ## What was built
@@ -36,7 +41,7 @@ cd app_reels/editor && flutter run -d macos -t ../editor_main.dart   # the edito
 | A missing `.reel` | `studio_app.dart` (`writeStarter`) | When the editor is opened on a `.reel` that is not there (and no `.json` to import), it writes the starter on the kit's first screen, and the status line says so. A render of a missing file still fails. |
 | A screen the kit lacks | `shot_stage.dart` | The phone shows "No screen “x” in the kit. Stage it in app_reels/kit.dart: …" instead of failing on a null. |
 | Finding the app | `editor_app.dart` (`reelAppFolder`) | The editor run from `app_reels/editor/` (as `flutter run` does) or opened from its build folder walks up to the folder that holds `app_reels/reel.yaml`. |
-| Finding the build | `repeat.dart` (`builtAppExecutable`) | `repeat` and `export` look in `app_reels/editor/build/…` first, then the app's own `build/` (an app that kept blaq_reel in its dependencies, like Khumio's bridge). |
+| Finding the build | `repeat.dart` (`builtAppExecutable`) | `repeat` and `export` look in `app_reels/editor/build/…` first, then the app's own `build/` (an app that kept blaq_reel in its dependencies, like Khumio's bridge). Now they find it from the film's path and rebuild it when stale, as `render` does (`mac_render.dart`, `macAppOf`). |
 | Watchers | `studio.dart`, `live_build.dart` | The browser studio no longer rebuilds when the editor package's builds or packages change. |
 
 `cli.dart` only registers `DoctorCommand` in place of `_Doctor` (moved, with `handBoxNotes`, to `doctor.dart`), and gives `init` its `--mac` and `--pub` flags and the call to `setUpMac`.

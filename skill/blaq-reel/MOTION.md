@@ -172,12 +172,13 @@ Longer travel takes longer, but less than in proportion.
 - **The pause test.** Stop anywhere: either one thing is clearly on its way
   somewhere, or the frame is a deliberate, composed hold. Two things
   fighting, or nothing with no reason, fails.
-- **Look at stills, not just the plan.** `dart run blaq_reel stills <reel>
-  -f wide --at …` at every action's word: is the ring round the part and
-  only the part, is the typed or heard text where the app shows it, has the
-  app made what the line says by the time it says it? For a `.reel`:
-  `dart run blaq_reel stills <film.reel>` (`--every 0.5s` through a busy
-  moment) and read `contact.png`.
+- **Look at stills, not just the plan.** For a `.reel`: `dart run
+  blaq_reel stills <film.reel> --at 2s,4.5s` at every action's moment
+  (`--every 0.5s` through a busy one) and read `contact.png`: is the ring
+  round the part and only the part, is the typed or heard text where the
+  app shows it, has the app made what the line says by the time it says
+  it? (A JSON reel takes its name and seconds: `stills <reel> -f wide --at
+  1,3.5`.)
 - **Bounds.** With the studio's Sketch preview, select each action and look
   at its outline over the phone: a box over a listed part should have
   become the part.

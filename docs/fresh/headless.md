@@ -180,7 +180,7 @@ After the merge, on a new app in my own sandbox (`flutter create --platforms=ios
 
 | Step | Result |
 | --- | --- |
-| `dart run blaq_reel init --no-ai` | `app_reels/`, the editor package `app_reels/editor/` with its macOS target and the hidden-window runner, the launcher, `shots/first.reel` |
+| `dart run blaq_reel init` | `app_reels/`, the editor package `app_reels/editor/` with its macOS target and the hidden-window runner, the launcher, `shots/first.reel` |
 | `dart run blaq_reel stills app_reels/shots/first.reel` | **built the editor package itself** (`flutter build macos --debug -t ../editor_main.dart` in `app_reels/editor/`, 137 s). Then 4 stills, 141 of 150 frames drawn, window `hidden (clear)`, 2 min 40 s in all (`contact-fresh-app.png`) |
 | `dart run blaq_reel render app_reels/shots/first.reel` | no rebuild (current); `app_reels/out/render/first/first.mp4`, 150 frames, 5.00 s (ffprobe: h264, 150 frames, 5.000 s); 62 s. The starter has no sound, and it says so |
 | `dart run blaq_reel repeat app_reels/shots/first.reel --runs 2 --lock machine` | both match the render on all 150 frames (frame 0 `a15bcc16640d`) |

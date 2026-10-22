@@ -47,10 +47,10 @@ Then `flutter pub get` (from the workspace root in a pub workspace).
 
 | File | What it is |
 | --- | --- |
-| `host.dart` | How a screen is drawn: theme, fonts, no backend ([below](#the-host-and-the-kit)). |
-| `kit.dart` | The screens a film can show, the app's type, palette, logos and address. When `lib/main.dart` has `home: [const] Widget(literals…)` and the widget is public, it is staged as `home`. |
+| `host.dart` | How a screen is drawn: theme, fonts, no backend ([below](#the-host-and-the-kit)). Written for the Mac path: a `prepare`, the screen on `Material(type: MaterialType.transparency)`, the app's theme when init finds one (a public `static ThemeData` such as `AppTheme.light`, in the app or a package it takes by path, else main.dart's `theme: ThemeData(…)` when that is made of Flutter's own names), `ProviderScope` (from `hooks_riverpod` when the app has it) or `MultiRepositoryProvider` for riverpod or bloc. An app that imports `package:material_ui` and depends on it gets material_ui's `MaterialApp` and `Material` inside its `MaterialUiCompatibilityBridge`, and no `package:flutter/material.dart`. |
+| `kit.dart` | The screens a film can show, the app's type, palette, logos and address. When `lib/main.dart` has `home: [const] Widget(literals…)` and the widget is public, it is staged as `home`. `type` is set from the fonts the app's pubspec and its path packages' declare (the first as the headline: check it), `palette` from the theme init found (`fromTheme`, or `fromTokens` of its colours for a material_ui theme). |
 | `editor/` | On a Mac: the package the editor and the renderer are built from (below). |
-| `editor_main.dart` | On a Mac: the launcher, `blaqReelStudio(host: host, kit: kit, shot: 'app_reels/shots/first.reel')`. |
+| `editor_main.dart` | On a Mac: the launcher, `blaqReelStudio(host: host, kit: kit)`. It names no film: the editor opens the one it is launched on ([The editor](#the-editor)). |
 | `shots/first.reel` | On a Mac: the starter. One scene, 5 s, 1080×1920 at 30 fps, the kit's first screen on the 3D phone, the camera from turn -22° tilt 10° distance 24 to turn 10° tilt 4° distance 21.5, `ease cinematic`. |
 | `reel.yaml`, `render_test.dart`, `REELS.md`, `specs/`, `cuts/`, `scenes/`, `music/`, `voice/` | For the [older JSON reels](#older-json-reels) and their tools. `music/` is a good home for a film's music too. |
 
@@ -62,11 +62,23 @@ It also appends `app_reels/out/` and `app_reels/sound/` to the app's
 | `--[no-]mac` | Set up the Mac editor and renderer (on by default on a Mac). |
 | `--[no-]pub` | Run `flutter pub get` in the editor package afterwards (on). |
 | `--force` | Overwrite `app_reels/`'s first files (`host.dart`, `kit.dart`, …) when they are there. |
-| `--[no-]ai` | Declared, but nothing reads it yet. |
+
+(`--ai`/`--no-ai` is still accepted, does nothing and says so: `inventory`
+lists the screens with Claude Code.)
+
+`reel.yaml`'s brand colours come from the colours the source names by role
+(`accent:`/`primary:`/`seedColor:`, `ink:`/`onSurface:`, `bg:`/`page:`/
+`surface:`, in `lib/` and in the packages the app takes by path), and only
+when none is named from the commonest colours; init prints `(guessed)` by
+each it guessed.
 
 Running `init` again keeps every file that is there and adds what is
 missing: a dev dependency the host now imports, an asset folder or font the
-app has added, the starter, a window written by an earlier template.
+app has added, the starter, a window or launcher written by an earlier
+template. It also keeps the editor package's `blaq_reel` as the app's
+pubspec names it, and its `pubspec_overrides.yaml` in line with the app's
+(an override the editor has of its own is kept). It prints next steps for
+the `.reel` flow: the host, the kit, `doctor`, `stills`, `render`, `edit`.
 
 ### The editor package, `app_reels/editor/`
 
@@ -94,8 +106,8 @@ nothing else. So the Mac build is made from a small package of its own:
   renders, kept out of App Nap).
 
 **If you change how the app's pubspec fetches `blaq_reel`** (HTTPS to SSH,
-another `ref`, a local path), change `app_reels/editor/pubspec.yaml` the
-same way: `init` adds what is missing but does not change what is there.
+another `ref`, a local path), run `init` again: the editor's follows.
+`doctor` flags the two when they differ.
 
 ## The host and the kit
 
@@ -108,10 +120,20 @@ final host = ReelHost(
       home: Material(type: MaterialType.transparency, child: screen)),
   ),
   prepare: () async {},          // the Mac build: once, before anything is drawn
-  ready: (tester) async {},      // flutter test only: once mounted
-  settle: (tester) async {},     // flutter test only: once lifted parts are copied
   cues: {'speech': speech.hear}, // the app's seams a `type` action (or `hear`) feeds
 );
+```
+
+An app that draws with `package:material_ui` imports
+`package:material_ui/material_ui.dart` (never `package:flutter/material.dart`)
+and wraps the screen in its bridge, as `init` writes it:
+
+```dart
+    child: MaterialApp(theme: AppTheme.light, debugShowCheckedModeBanner: false,
+      // ignore: deprecated_member_use
+      home: MaterialUiCompatibilityBridge(
+        child: Material(type: MaterialType.transparency, child: screen),
+      )),
 ```
 
 - **`wrap`** draws a screen, or a widget lifted from one, the way the app
@@ -120,11 +142,13 @@ final host = ReelHost(
   `Material(type: MaterialType.transparency)`, or a lifted row with an
   `InkWell` throws "No Material widget found".
 - **`prepare`** is what the Mac editor and renderer run, once, before the
-  first frame: fonts loaded at run time, pictures put in the image cache, a
-  gate opened. There is no `WidgetTester` there, so `ready` and `settle` do
-  not run. If the app's screenshot harness only opens inside a test, write
-  a test-free version of its set-up here.
-- Fonts the app's pubspec declares load by themselves in the Mac build.
+  first frame: fakes registered, a clock pinned, pictures put in the image
+  cache, a gate opened, fonts loaded at run time (Google Fonts fetched at
+  run time, say). There is no `WidgetTester` there, so `ready` and
+  `settle` do not run. If the app's screenshot harness only opens inside a
+  test, write a test-free version of its set-up here.
+- Fonts the app's pubspec declares (and its path packages', as
+  `packages/<package>/<Family>`) load by themselves in the Mac build.
 - **`cues`** are the app's own seams, by name. A `.reel` `type "<words>"
   into <seam>` (`speech` when left out) feeds the words to that seam a
   character at a time, so the app's own code makes what follows.
@@ -156,17 +180,79 @@ final kit = ReelKit(
 
 - **`screens`**: a `.reel`'s `phone <id>` names one of these ids. Stage
   only what the brief names; each screen brings the demo data it alone
-  needs. The doctor reads the kit as text (`'<id>': ReelScreen(`): a map
-  built another way reads as staging nothing.
+  needs. The doctor and `lsp --check` read the kit as text, an entry each
+  as `'<id>': ReelScreen(` or `'<id>': const ReelScreen(` (either reads):
+  a map built another way (spread from a variable) reads as staging
+  nothing.
 - **`type`**: the faces for titles, words (`font headline`, the default, or
   `font body`) and captions. Without it they are set in BlaqReel's bundled
   Anton.
-- **`palette`**: the app's colour roles, `fromTokens(…)`,
-  `fromTheme(ThemeData)` or `fromSeed(accent)`.
+- **`palette`**: the app's colour roles. `fromTokens(…)` takes colours, so
+  it works with any theme. `fromTheme` takes **`package:flutter`'s**
+  `ThemeData`: a `package:material_ui` theme is another class and does not
+  fit it, so pass a material_ui theme's colours to `fromTokens`
+  (`page: t.scaffoldBackgroundColor, card:
+  t.colorScheme.surfaceContainerLowest, ink: t.colorScheme.onSurface,
+  inkSoft: t.colorScheme.onSurfaceVariant, accent: t.colorScheme.primary,
+  onAccent: t.colorScheme.onPrimary`; `init` writes that). `fromSeed(accent)`
+  is the last fallback; with no palette, reel.yaml's brand colours make one.
 - **`device`** (default `Device.iphone`: a 393×852 screen, insets 59 and
   34, corners 55, a 12-unit bezel) is the one phone every renderer draws:
   screens are laid out at that size. Change it in the kit, never in one
   renderer.
+
+### The constructors
+
+As `package:blaq_reel/blaq_reel.dart` declares them:
+
+```dart
+const ReelHost({
+  required Widget Function(Widget screen) wrap,
+  Future<void> Function(WidgetTester tester)? ready,  // flutter test only: once mounted
+  Future<void> Function(WidgetTester tester)? settle, // flutter test only: once lifted parts are in place
+  Future<void> Function()? prepare,                   // the Mac editor and renderer: once, before the first frame
+  Map<String, void Function(String heard)> cues = const {},
+});
+
+const ReelScreen(Widget widget, {required String label, List<Scroll> scrolls = const []});
+const ReelScreen.component(Widget widget,           // a piece of the app on its own (older reels)
+    {required String label, required Size size, List<Tap> taps = const []});
+
+const ReelKit({
+  required Map<String, ReelScreen> screens,
+  Map<String, Widget Function(Duration t, Color color)> logos = const {},
+  Map<String, Size> logoSizes = const {},
+  Widget? statusBar,                     // drawn over the top of each screen
+  Widget Function(double radius)? hole,  // what a lifted widget leaves (older reels)
+  double liftRadius = 24,                // the corner radius of the app's cards
+  String? url,                           // for end cards
+  ReelPalette? palette,
+  Device device = Device.iphone,
+  ReelType? type,
+});
+
+const ReelType({required ReelFace headline, ReelFace? body});
+const ReelFace(String family,          // as a TextStyle names it: 'packages/<package>/<Family>' for a package's font
+    {double height = 1.1,              // line height, a multiple of the size
+     double tracking = 0,              // letter spacing in ems (-0.03 is tighter)
+     double spacing = 0,               // letter spacing added in points
+     bool variable = false});          // a variable font, its weight set on the wght axis
+
+factory ReelPalette.fromTokens({
+  required Color page, Color? card, required Color ink, Color? inkSoft,
+  required Color accent, Color? onAccent, Brightness? brightness,
+  GroundMood mood = GroundMood.match,
+});
+factory ReelPalette.fromTheme(ThemeData theme,      // package:flutter's ThemeData only
+    {GroundMood mood = GroundMood.match});
+factory ReelPalette.fromSeed(Color accent,
+    {Brightness brightness = Brightness.light, GroundMood mood = GroundMood.match});
+```
+
+`statusBar` is any widget: it is drawn over the top strip of every screen
+the phone shows (the strip `device` keeps clear, 59 points on the default
+iPhone), so a screen that leaves it empty shows the time, signal and
+battery. A kit without one leaves the strip as the screen draws it.
 
 ## The scene script in brief
 
@@ -236,21 +322,24 @@ scene ends, a morph with no partner) do not stop a render.
 ## Commands for a scene script
 
 All take the script's path; the app is found from it (the nearest folder
-above it with a `pubspec.yaml` and `app_reels/`). `repeat` and `export`
-look for the build from the current folder: run every command from the
-app's folder.
+above it with a `pubspec.yaml` and `app_reels/`), and so is its Mac build,
+made first when it is missing or stale, so they run from anywhere.
+`dart run blaq_reel --help` lists them under "Films"; the older JSON reels'
+commands have a heading of their own.
 
 | Command | |
 | --- | --- |
-| `doctor [--json]` | What the Mac path needs, each line ✓ or ✗ with its fix, grouped: this Mac (macOS 12+, a Metal GPU, Xcode, its first launch and licence, the command line tools, CocoaPods optional), this machine (Flutter ≥ 3.47.0, FFmpeg, libx264, the filters `tmix`, `noise`, `loudnorm`, `sidechaincompress`), the app (`app_reels/`), the editor package (its dependencies, links, macOS target, Flutter GPU, entitlements, launcher, every `shots/*.reel` read with no errors and each phone's screen staged, packages resolved, built), then the optional narration, loop, hero and device-clip tools. Exits 1 when a required line is missing. `--json`: `ok`, `platform`, `app`, and each check's `group`, `id`, `name`, `ok`, `required`, `fix`. |
+| `doctor [--json]` | What the Mac path needs, each line ✓, ✗ (required, missing) or ○ (optional, or made later by itself, such as the build), with its fix, grouped: this Mac (macOS 12+, a Metal GPU, Xcode, its first launch and licence, the command line tools, CocoaPods optional), this machine (Flutter ≥ 3.47.0, FFmpeg, libx264, the filters `tmix`, `noise`, `loudnorm`, `sidechaincompress`), the app (`app_reels/`), the editor package (its dependencies, its `blaq_reel` taken as the app's is, links, macOS target, Flutter GPU, entitlements, launcher, every `shots/*.reel` read with no errors and each phone's screen staged, packages resolved, built), then the optional narration, loop, hero and device-clip tools. Exits 1 when a required line is missing. `--json`: `ok`, `platform`, `app`, and each check's `group`, `id`, `name`, `ok`, `required`, `fix`. |
 | `init [--no-mac] [--no-pub] [--force]` | [Setting up](#setting-up). |
-| `lsp --check <file.reel> …` | Prints each file's problems (or `no problems`), exits 1 on an error. Pure Dart: it runs anywhere and needs no build. Without `--check`: the language server on stdin and stdout (VS Code: `editors/vscode/` in the BlaqReel repository). |
-| `stills <film.reel> [--at 2s,4.5s,45f \| --every 1s]` | PNG stills and a contact sheet. By default four a scene (6 %, 35 %, 65 %, 94 % of the way through) and the middle of each join. Only the frames needed are drawn: each still is replayed from the start of the earliest scene showing on it. Writes `app_reels/out/stills/<film>/`. Its `--at` shows a default of 0.5 for JSON reels; a `.reel` with no `--at` gets the four a scene. |
-| `render <film.reel>` | The film's MP4 with its sound mixed under it, at the film's own size and rate: `app_reels/out/render/<film>/<film>.mp4`. Prints the path, frames, length, size, time taken, the sound (music, cues, voice lines, LUFS) and the report's path. The JSON-reel options (`--format`, `--4k`, `--quick`, `--draft`, `--no-audio`, `--fps`, `--loudness`, …) do nothing for a `.reel`: other shapes come from `export`. |
-| `export <film.reel> [--list] [--only id,id] [--out <dir>]` | Everything the film's `export` block lists, each file in its own launch, one at a time, each checked with ffprobe (size, frames, length, alpha); writes `export.json`. `--list` prints the files and their ids and makes none. Uses the build that is there (it does not rebuild). |
-| `repeat <film.reel> [--runs 6] [--job <id>] [--out <dir>] [--preset ultrafast]` | Renders it in several fresh launches and exits 1 if any frame or the decoded sound differs; `--job` checks one export file instead. Writes `app_reels/out/repeat/<film>/`. Uses the build that is there. |
+| `lsp --check <file.reel> …` | Prints each file's problems (or `no problems`), exits 1 on an error: the grammar, and, for a script in an app with a `kit.dart`, a `phone` whose screen the kit does not stage. Pure Dart: it runs anywhere and needs no build. Without `--check`: the language server on stdin and stdout (VS Code: `editors/vscode/` in the BlaqReel repository). |
+| `stills <film.reel> [--at 2s,4.5s,45f \| --every 1s]` | PNG stills and a contact sheet. By default four a scene (6 %, 35 %, 65 %, 94 % of the way through) and the middle of each join. Only the frames needed are drawn: each still is replayed from the start of the earliest scene showing on it. Writes `app_reels/out/stills/<film>/`. `--format`, `--fps`, `--lang` and `--hooks` are the JSON reels': given for a `.reel`, each is named as doing nothing. |
+| `render <film.reel>` | The film's MP4 with its sound mixed under it, at the film's own size and rate: `app_reels/out/render/<film>/<film>.mp4`. Prints the path, frames, length, size, time taken, the sound (music, cues, voice lines, LUFS) and the report's path. `--no-audio` renders it silent; `--open` and `--reveal` show the MP4. The other JSON-reel options (`--format`, `--4k`, `--quick`, `--draft`, `--fps`, `--loudness`, `--jobs`, …) do nothing for a `.reel`, and the command says so for each one given: a film's size and rate are its own, and other shapes come from `export`. |
+| `export <film.reel> [--list] [--only id,id] [--out <dir>]` | Everything the film's `export` block lists, each file in its own launch, one at a time, each checked with ffprobe (size, frames, length, alpha); writes `export.json`. `--list` prints the files and their ids and makes none. Builds the Mac app first when it is stale, as `render` does. |
+| `repeat <film.reel> [--runs 6] [--job <id>] [--out <dir>] [--preset ultrafast]` | Renders it in several fresh launches and exits 1 if any frame or the decoded sound differs; `--job` checks one export file instead. Writes `app_reels/out/repeat/<film>/`. Builds the Mac app first when it is stale. |
+| `edit <film.reel> [--wait]` | Opens the Mac editor on that film, building the Mac app first when it is stale (the film itself never needs a build). A film not there yet starts as the starter. It returns once the editor is open; `--wait` stays attached and prints what the editor prints. |
 
-Options `render` and `stills` share (`a .reel` in their help):
+Options `render` and `stills` share (`a .reel` in their help); `export`,
+`repeat` and `edit` take the first three:
 
 | Option | |
 | --- | --- |
@@ -264,7 +353,7 @@ Options `render` and `stills` share (`a .reel` in their help):
 | `--visible` | Show the render's window. |
 | `--open` | Open the MP4, or the contact sheet. |
 
-`export` and `repeat` take `--app`, `--mode`, `--out`, `--start-timeout`,
+`export` and `repeat` also take `--out`, `--start-timeout`,
 `--stall-timeout`, `--visible`, and `--lock <dir>|machine`: they take **no
 lock unless asked**, so pass `--lock machine`.
 
@@ -287,7 +376,7 @@ Also useful with a `.reel`:
 with `-t app_reels/editor_main.dart`. The build's log goes to
 `app_reels/out/build/`.
 
-**When `render` and `stills` rebuild.** When the build is missing, or
+**When `render`, `stills`, `export`, `repeat` and `edit` rebuild.** When the build is missing, or
 anything it is made from is newer than it: the app's `lib/`,
 `app_reels/**/*.dart` and `assets/`; the building package's `macos/` (not
 `Pods`, `ephemeral`, `xcuserdata`); the pubspecs, locks and overrides of
@@ -296,8 +385,8 @@ a folder of its own (a path dependency). The check takes under a second.
 What a render reads at run time never rebuilds: `.reel` files, sounds,
 media, `app_reels/out/`. A debug build takes minutes (2 to 15 on a busy
 machine), and the first launch of a fresh build is slower than the next.
-`export` and `repeat` never build: run `stills` or `render` first after a
-Dart change.
+`--no-build` uses the build as it is (saying it is stale), and `--app`
+names another build to use as it is.
 
 **The render lock.** One render at a time on a machine. The lock is a
 folder made with `mkdir` and removed after, so commands, the editor's
@@ -333,8 +422,9 @@ again: a difference at frame 0 alone means run once more; a real fault
 differs from frame 25 or later.
 
 **Environment a render passes on** to the app: `BLAQ_REEL_FFMPEG` (the
-FFmpeg to use; else `/opt/homebrew/bin/ffmpeg`, else `ffmpeg` on the
-PATH), `BLAQ_REEL_GROUNDS` (swap grounds), `BLAQ_REEL_SOUND=0` (no sound),
+FFmpeg to use; else reel.yaml's `ffmpeg` when that file is there, else
+`/opt/homebrew/bin/ffmpeg`, else `ffmpeg` on the PATH; the app looks the
+same way when it is launched from the editor), `BLAQ_REEL_GROUNDS` (swap grounds), `BLAQ_REEL_SOUND=0` (no sound),
 `BLAQ_REEL_PRESET` (libx264's preset, `medium`), `BLAQ_REEL_HASH=0` (skip
 each frame's SHA-256), `BLAQ_REEL_FRAMES=75,149` (keep those frames as PNGs
 in `<film>.frames/`), `BLAQ_REEL_WARMUP=0` (skip the warm-up pass),
@@ -362,14 +452,27 @@ slow (about 20 minutes for 30 s at 1080×1920).
 ## The editor
 
 ```bash
-cd app_reels/editor && flutter run -d macos -t ../editor_main.dart
+dart run blaq_reel edit app_reels/shots/<film>.reel
 ```
 
-It opens the script `app_reels/editor_main.dart` names (`shot: …`); to open
-another film, change that path. It walks up to the folder that holds
+It opens that film: the command finds the app's Mac build (building it
+first when it is stale, as `render` does) and launches it with the film's
+path in `BLAQ_REEL_SHOT`. No edit to `editor_main.dart` and no rebuild is
+needed to open another film. With hot reload of the screens, from the
+editor package:
+
+```bash
+cd app_reels/editor && flutter run -d macos -t ../editor_main.dart \
+  --dart-define=BLAQ_REEL_SHOT=app_reels/shots/<film>.reel
+```
+
+With no film named, it opens the `.reel` in `app_reels/shots/` changed
+last (`first.reel` in a new project). It walks up to the folder that holds
 `app_reels/reel.yaml`, so it finds the app from `app_reels/editor/`. A
 `.reel` that is not there yet is written as the starter on the kit's first
-screen.
+screen. A launcher an earlier `init` pinned to `first.reel` (`shot: …`) is
+brought up to date by `init` when untouched; a `shot:` of the person's own
+still works, as the film opened when none is named.
 
 - **The script is the project.** The editor saves into the `.reel`; a
   change made to the file while it is open is read again by itself (with
@@ -379,7 +482,11 @@ screen.
 - The scene strip, the film timeline (titles, ground, music, cues, voice
   lanes), layers, the inspector, the viewport with handles on parts and
   keys, Play (with sound), Render, and Export (the dialog makes what the
-  `export` block lists, through the same queue as the command).
+  `export` block lists, through the same queue as the command). Render
+  renders in a launch of its own under the machine's render lock and the
+  watchdog, as `render` does: the status line says when it waits for the
+  lock, and a launch that draws nothing is killed, its output kept in
+  `app_reels/out/render/<film>/launch.txt`.
 - **Notes**: pin one on a layer, a box or a moment, and **Ask Claude**. It
   runs the `claude` CLI already on the Mac, with no tools and none of the
   machine's settings, and applies its answer to the script as one undo
@@ -405,9 +512,11 @@ test` renderer with the 2D phone, the browser studio, `check`, narration.
 | `doctor`: Flutter older than 3.47.0, or a 3.47.0 pre-release | `flutter upgrade` (ask first). |
 | `doctor`: no GPU with Metal | A virtual machine or a Mac without one cannot draw the 3D phone. |
 | `doctor`: blaq_reel is a dev dependency of the editor package | It must be under `dependencies` there, or its shaders are left out ("The engine shader bundle is missing" at run time). |
-| `doctor`: a screen a scene shows is not staged | Stage it in `kit.dart` under that id, or change the scene's `phone` line. |
+| `doctor` or `lsp --check`: a screen a scene shows is not staged | Stage it in `kit.dart` under that id, or change the scene's `phone` line. |
+| `doctor`: blaq_reel taken otherwise than the app's pubspec takes it | The app's `blaq_reel` changed (HTTPS to SSH, another `ref`, a path): `dart run blaq_reel init` brings the editor's in line. |
+| `--format does nothing for a .reel` (or `--4k`, `--fps`, …) | Those are the JSON reels' options. A film's shapes are its `export` block's `format` lines (`dart run blaq_reel export <film.reel>`); its size and rate are its `size` and `fps` lines. |
 | The build fails | Read the log in `app_reels/out/build/`. A host or kit that does not compile is the usual cause: `dart analyze app_reels`. |
-| `The render failed: a scene never found its parts: <scene>: <Type>, …` | A `part` matches no widget on its screen within 20 s. The message lists every part of the scenes showing: find the wrong one (a misspelt class, an `#n` past the count, a widget the demo data does not draw) in the screen's source. |
+| `The render failed: a scene never found its parts in 20 s: <scene>: part <Type> matches no widget on the screen “<id>” (…)` | That `part` matches nothing on its screen. The brackets say what the screen does draw: `it draws 2 <Type>, so #3 is past the last` (an `#n` too high), `it draws <Like>, <Alike>` (types with a name like it: a misspelling, or a private `_Type`), or `no widget of that type is drawn there` (the demo data does not draw it, or it is on another screen). |
 | `the app drew no first frame in 120 s (2 launches); killed` | Read `launch.txt` and the `hang-1.txt` beside it. A host's `prepare` that waits on something that never comes (a network call, a gate) is the usual cause. On a very loaded machine, `--start-timeout 300`. |
 | `made no progress for 180 s` | A stall after the start. Same files; voicing a long line or mixing is the longest quiet stretch, so raise `--stall-timeout` if the stacks show that. |
 | `waiting for the render lock …` and nothing renders | A killed run left it: `rmdir` the folder named (ask first). If you took it yourself, pass `--lock none`. |
@@ -416,7 +525,7 @@ test` renderer with the 2D phone, the browser studio, `check`, narration.
 | A part lifts the wrong widget | Another widget of that type comes first: add `#n`, or pick the widget's own class rather than a wrapper's. |
 | Words cut off, or over the part | Positions are points from the frame's centre (±270 wide, ±480 tall in 9:16); move them or set them smaller. |
 | A voice line is silent | Kokoro or whisper.cpp is missing: `doctor` → Narration; `dart run blaq_reel voice setup`. The report's `sound` section says why. |
-| An export file is from an old build | `export` and `repeat` do not rebuild: run `stills` or `render` first. |
+| An export file is from an old build | It was made with `--no-build` or `--app`: run `export` without them, and it rebuilds when the build is stale. |
 | A zoom-through blacks out the phone in a render | Seen with nested scaled layers; render and look before relying on one. |
 
 ## Older JSON reels

@@ -54,6 +54,14 @@ git ls-remote https://github.com/Creative-Blaq-Studios/blaqreel.git HEAD
 `gh auth login` is interactive: ask the person to run it if you can't
 answer its prompts. Choose GitHub.com, HTTPS, and sign in with the browser.
 
+`gh auth setup-git` changes the person's **global** git configuration: it
+adds a credential helper for `github.com` to `~/.gitconfig`, so every git
+command on this machine (not only BlaqReel's) signs in through `gh`. Say so
+and ask before running it. Skip it if `git ls-remote` above already prints
+a hash (a credential helper or SSH is set up), or use SSH instead (below).
+To undo it later: `git config --global --unset-all
+credential.https://github.com.helper`.
+
 Or use SSH, if the person's GitHub account has an SSH key on this machine:
 
 ```bash
@@ -136,8 +144,10 @@ the tool for a minute.) If `pub get` asks for a password or says
 dart run blaq_reel doctor          # --json for the same as JSON
 ```
 
-Each line is ✓ or ✗; under each ✗ is its fix. Before `init`, the lines for
-`app_reels/` and the editor package fail: that is expected. Fix the rest.
+Each line is ✓, ✗ (required and missing) or ○ (optional, or made later by
+itself, such as the Mac build); under each is its fix. It exits 1 only for
+a ✗. Before `init`, the lines for `app_reels/` and the editor package fail:
+that is expected. Fix the rest.
 Ask before anything system-wide, and ask the person to run anything with
 `sudo` themselves (Xcode's licence and first launch:
 `sudo xcodebuild -license accept && sudo xcodebuild -runFirstLaunch`).
@@ -173,6 +183,11 @@ Tell the person in one line: *"BlaqReel added `app_reels/` (a host, a kit,
 the scripts, and a small Mac editor package of its own); your `lib/`, your
 platforms and your pubspec are untouched, apart from the dev dependency."*
 
+It prints what it read of the app (its state management, whether it draws
+with `package:material_ui`, its theme, its colours, each marked `(guessed)`
+when the source does not name it), what it made, and the next steps: the
+host, the kit, `doctor`, `stills`, `render` and `edit`.
+
 **Check:** `app_reels/editor/pubspec.yaml` and `app_reels/shots/first.reel`
 exist. Read every line `init` printed with `!`: each is something to do.
 
@@ -182,9 +197,11 @@ Follow `SKILL.md` step 4 (and `reference.md` → The host and the kit):
 
 - `app_reels/host.dart` draws a screen the way the app does, with no
   backend: its theme, its fonts, fakes for every provider that reaches a
-  server, a database or a platform plugin. Base it on the app's own widget
-  tests or store-screenshot set-up. Whatever must happen before the first
-  frame outside a test goes in `prepare`.
+  server, a database or a platform plugin. `init` writes it with the app's
+  theme when it finds one, the screen on a transparent `Material`, and
+  `package:material_ui` and its bridge when the app draws with it; fill in
+  the fakes. Base them on the app's own widget tests or store-screenshot
+  set-up. Whatever must happen before the first frame goes in `prepare`.
 - `app_reels/kit.dart` stages at least the screen `first.reel` shows
   (`home`, unless you change its `phone` line).
 - If the host imports test fakes, run `dart run blaq_reel init` again.
@@ -208,10 +225,10 @@ has the error).
 If the person asked for a video, go straight on with `SKILL.md` from step
 5. Otherwise tell them BlaqReel is ready and how a film is made: ask you
 for one ("a 30-second vertical promo of sharing a wallet and Say it"), or
-open the editor themselves:
+open the editor themselves, on any film:
 
 ```bash
-cd app_reels/editor && flutter run -d macos -t ../editor_main.dart
+dart run blaq_reel edit app_reels/shots/first.reel
 ```
 
 Mention that `app_reels/out/` holds the renders and `dart run blaq_reel
@@ -281,5 +298,6 @@ The next `stills` or `render` rebuilds the Mac app, since its packages
 changed.
 
 If you change how the app's pubspec fetches `blaq_reel` (HTTPS to SSH,
-another `ref`), make the same change in `app_reels/editor/pubspec.yaml`:
-`init` adds what is missing there but does not change what is there.
+another `ref`, a local path), run `dart run blaq_reel init` again: the
+editor package's `blaq_reel` follows the app's, and so do the overrides in
+its `pubspec_overrides.yaml`. `doctor` says when they differ.

@@ -76,7 +76,8 @@ or SSH. In short: clone it to `~/.blaqreel`, link this skill, add
 (from the workspace root in a pub workspace).
 
 **Check:** `dart run blaq_reel --help` lists `doctor`, `init`, `render`,
-`stills` and `export`.
+`stills`, `export` and `edit` (a film's commands are grouped under
+"Films"; the older JSON reels' under their own heading).
 
 ### 2. Doctor
 
@@ -84,8 +85,10 @@ or SSH. In short: clone it to `~/.blaqreel`, link this skill, add
 dart run blaq_reel doctor          # --json gives ok, platform, and each check's id, ok, required, fix
 ```
 
-Each ✗ line has its fix under it. Fix what it says. Before `init`, the
-lines about `app_reels/` and the editor package are expected to fail.
+Each ✗ line (required, missing) has its fix under it. Fix what it says. A
+○ line is optional or made later by itself (the Mac build): leave it.
+Before `init`, the lines about `app_reels/` and the editor package are
+expected to fail.
 Installing Xcode or FFmpeg (`brew install ffmpeg`) is system-wide: ask
 first. A fix that needs `sudo` (Xcode's licence and first launch:
 `sudo xcodebuild -license accept && sudo xcodebuild -runFirstLaunch`):
@@ -107,7 +110,8 @@ It writes `app_reels/`: the host (`host.dart`), the kit (`kit.dart`),
   target and Flutter GPU on. It depends on the app by path and on
   `blaq_reel`. The app's assets and fonts are listed there again through
   links, so they keep their names.
-- `app_reels/editor_main.dart`, the launcher.
+- `app_reels/editor_main.dart`, the launcher. It names no film: `dart run
+  blaq_reel edit <film.reel>` opens any one.
 - `app_reels/shots/first.reel`, a five-second starter: the kit's first
   screen on the 3D phone, the camera easing round it.
 
@@ -120,6 +124,11 @@ kit, the scripts, and a small Mac editor package of its own); your
 `lib/`, your platforms and your pubspec are untouched, apart from the dev
 dependency."*
 
+What init read is printed: the state management, whether the app draws
+with `package:material_ui`, the theme it found, and the colours (a colour
+marked `(guessed)` was not named in the source: check it in `reel.yaml`).
+Its "Next:" lines are this skill's steps 4 to 8.
+
 **Check:** `app_reels/editor/pubspec.yaml` and `app_reels/shots/first.reel`
 exist. Read any line init printed with `!`: they are things to do (most
 often "the starter shows `home`, which kit.dart does not stage yet").
@@ -131,7 +140,12 @@ does, with **no backend**: its theme, its fonts, the providers that would
 reach a server, a database or a platform plugin replaced by fakes with
 demo data. Base it on the app's own widget tests, golden tests or
 store-screenshot set-up: they already do this. It must put screens on
-`Material(type: MaterialType.transparency)`.
+`Material(type: MaterialType.transparency)`. `init` writes it that way, with
+the app's theme when it finds one (`AppTheme.light`, or main.dart's
+`ThemeData(…)`), and for an app that draws with `package:material_ui`, with
+material_ui's `MaterialApp` and `Material` inside its
+`MaterialUiCompatibilityBridge` (never `package:flutter/material.dart`
+there). What is left to you is the fakes and demo data.
 
 - **`prepare`** runs once before anything is drawn in the Mac build, where
   there is no test. `ready` and `settle` take a `WidgetTester`, so they
@@ -158,8 +172,12 @@ store-screenshot set-up: they already do this. It must put screens on
   ReelFace(…))`, so titles and captions are set in the app's type (else
   BlaqReel's bundled Anton).
 - `palette`: the app's real colour tokens, `ReelPalette.fromTokens(page:,
-  card:, ink:, inkSoft:, accent:, onAccent:)` or
-  `ReelPalette.fromTheme(theme)`.
+  card:, ink:, inkSoft:, accent:, onAccent:)`, or
+  `ReelPalette.fromTheme(theme)` for a `package:flutter` `ThemeData`. A
+  material_ui theme is another class, which `fromTheme` does not take:
+  pass its colours to `fromTokens` (init writes it so).
+- `statusBar`: a widget drawn over the top of each screen (the time,
+  signal and battery), when the app's screens leave that strip empty.
 - `logos` and `url`, when the app has a mark and a website.
 
 Write `app_reels/copy.md`: what the app does, in its own words. On-screen
@@ -273,8 +291,8 @@ before `brew install whisper-cpp`). A line that cannot be voiced renders
 silent and the render report says why.
 
 **Check:** `dart run blaq_reel lsp --check app_reels/shots/<film>.reel`
-prints no error, and `doctor` still exits 0 (it reads every `shots/*.reel`
-and checks each phone's screen is staged).
+prints `no problems` (it reads the grammar, and checks each `phone`'s
+screen is staged in `kit.dart`), and `doctor` still exits 0.
 
 ### 6. Stills, then the person's notes
 
@@ -334,8 +352,8 @@ dart run blaq_reel export app_reels/shots/<film>.reel --lock machine   # make th
   layer apart, see-through.
 - Clips, alpha and layers are made in the **first** shape listed.
 
-`export` and `repeat` use the build that is there: run `render` or
-`stills` after any Dart change first, so the build is fresh.
+`export` and `repeat` find the app and its build from the film's path, as
+`render` does, and rebuild it first when it is stale.
 
 When the person needs proof the film renders the same every time (a
 release, a bug report, a comparison):
@@ -363,23 +381,23 @@ Tell the person:
 - how to open the editor if they want to adjust by hand:
 
   ```bash
-  cd app_reels/editor && flutter run -d macos -t ../editor_main.dart
+  dart run blaq_reel edit app_reels/shots/<film>.reel
   ```
 
-  It opens the script `app_reels/editor_main.dart` names
-  (`app_reels/shots/first.reel` as init writes it). Change that path to
-  the film's before they run it; the first run builds for minutes. The
-  editor saves into the `.reel`, and reads it again by itself when it
-  changes on disk with nothing unsaved. There they can drag parts and keys
+  It opens that film, building the Mac app first when it is stale
+  (minutes; the film itself never needs a build). The editor saves into
+  the `.reel`, and reads it again by itself when it changes on disk with
+  nothing unsaved. There they can drag parts and keys
   on the canvas, edit the script in its Script pane, set the export,
   render, and pin notes that Claude answers by editing the script (this
   needs the `claude` CLI on the Mac).
 
 ## How the machine behaves
 
-- **The build.** `render` and `stills` find the Mac build (the editor
-  package's, `app_reels/editor/build/macos/…`) and rebuild it when anything
-  it is made from changed: the app's `lib/`, `app_reels/**/*.dart`,
+- **The build.** `render`, `stills`, `export`, `repeat` and `edit` find
+  the Mac build (the editor package's, `app_reels/editor/build/macos/…`)
+  from the film's path and rebuild it when anything it is made from
+  changed: the app's `lib/`, `app_reels/**/*.dart`,
   `assets/`, the pubspecs and locks, the editor's `macos/`, or a
   path-dependency package. A debug build takes minutes; the first launch of
   a fresh build is slower than the next. `.reel` files, sounds and media
