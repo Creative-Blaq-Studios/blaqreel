@@ -197,7 +197,8 @@ every format.
 | Flutter 3.47 or newer (Dart 3.12+) | everything | flutter.dev |
 | FFmpeg with libx264 | encoding, sound | `brew install ffmpeg` |
 | Claude Code (`claude`), signed in (optional) | the AI features: drafting a script or a promo, translating, writing an intro, finding and staging screens | claude.com/claude-code |
-| Kokoro and whisper.cpp (optional) | a free local voice, and listening to any take to time it | `dart run blaq_reel voice setup`, and `brew install whisper-cpp` |
+| Kokoro (optional) | a free local voice that times its own words, for captions | `dart run blaq_reel voice setup` (into `~/.blaqreel`, nothing system-wide) |
+| whisper.cpp (optional) | listening to a recording, or a voice that does not time its words | `brew install whisper.cpp`, or the user-space build in INSTALL.md §10 |
 | An OpenAI, Azure or ElevenLabs key (optional) | hosted voices | from the environment only |
 | `img2webp` (optional) | animated WebP loops when FFmpeg lacks libwebp | `brew install webp` |
 | Chrome or Chromium (optional) | 3D hero clips | google.com/chrome |
@@ -396,12 +397,13 @@ AI drafts only from claims it finds there.
 ### 6. For narration: the free voice (once per machine)
 
 ```bash
-dart run blaq_reel voice setup     # Kokoro in ~/.blaqreel, the listening models
-brew install whisper-cpp           # BlaqReel does not install whisper.cpp itself
+dart run blaq_reel voice setup     # Kokoro in ~/.blaqreel: it voices and times every line
+brew install whisper.cpp           # optional: only to listen to recordings (or build it: INSTALL.md §10)
 ```
 
-`voice setup` needs Python 3.10 to 3.13, downloads about 420 MB of models,
-and is safe to run again. Skip it if you only make promos, or only silent
+`voice setup` needs Python 3.10 to 3.13, downloads about 170 MB (2 to 12
+minutes), and is safe to run again. With whisper.cpp it also fetches its
+English model (148 MB); `--multilingual` adds the multilingual one. Skip it if you only make promos, or only silent
 click-throughs.
 
 ### 7. Give the skill to your AI agent (once per machine)
@@ -1263,7 +1265,7 @@ about 2.8 times as long a frame, Orbit Rings 2, Neon Tech 1.7.
 | A part lands in the wrong place, or twice | Check the editor's ⚠ warnings; refresh the catalogue (Screens) after the app changes |
 | AI buttons or `draft` fail | Install Claude Code and sign in; the studio runs `claude -p` in the app's folder |
 | "Kokoro is not set up" | `dart run blaq_reel voice setup` |
-| "Listening needs whisper.cpp" | `brew install whisper-cpp` (or build it and put `whisper-cli` on the `PATH`), then `voice setup` |
+| "Listening needs whisper.cpp" | `brew install whisper.cpp` (or build it into `~/.blaqreel/bin`: INSTALL.md §10), then `voice setup --whisper` |
 | A tap lands on the wrong word | Open `app_reels/voice/<reel>/timing.json`: compare `heard` with the script; add misheard names to `voice.names`, then `voice` again |
 | "OPENAI_API_KEY is not set" | Export it in the shell that runs BlaqReel (the studio inherits its environment) |
 | A hero clip or device clip "cannot play" | Run the command the message names (`hero render …`, `clip record …`) |

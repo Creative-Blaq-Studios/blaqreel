@@ -2619,7 +2619,7 @@ $('#libBody').addEventListener('click', (e) => {
   if (el('[data-prov]')) { const p = el('[data-prov]').dataset.prov; edit((s) => { s.voice = { ...(s.voice || {}), provider: p }; const P = PROVIDERS.find((x) => x.p === p); if (P.voices.length && !P.voices.includes(s.voice.voice)) s.voice.voice = P.voices[0]; if (!P.voices.length && p !== 'elevenlabs') delete s.voice.voice; }); drawLib(); return; }
   if (el('#playTakeB')) { if (audio.paused) { audio.currentTime = 0; audio.muted = false; audio.play(); } else audio.pause(); return; }
   if (el('[data-music]')) { const v = el('[data-music]').dataset.music; if (v === 'none') setReel('music', 'none'); else setMusicFile(''); drawTimeline(); drawLib(); return; }
-  if (el('#musicFileB')) { const f = prompt('The track, relative to the app (an MP3 or WAV):', musicFile() || 'app_reels/sound/'); if (f) { setMusicFile(f.trim()); drawTimeline(); drawLib(); } return; }
+  if (el('#musicFileB')) { const f = prompt('The track, relative to the app (an MP3 or WAV):', musicFile() || 'app_reels/music/'); if (f) { setMusicFile(f.trim()); drawTimeline(); drawLib(); } return; }
   if (el('[data-ai]')) { aiAction(el('[data-ai]').dataset.ai); return; }
 });
 $('#libBody').addEventListener('click', (e) => { const b = e.target.closest('#soundL button'); if (b) { setReel('sound', b.dataset.v === 'all' ? null : b.dataset.v); drawTimeline(); drawLib(); } });

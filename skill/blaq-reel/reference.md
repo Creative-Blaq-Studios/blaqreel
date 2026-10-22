@@ -52,10 +52,13 @@ Then `flutter pub get` (from the workspace root in a pub workspace).
 | `editor/` | On a Mac: the package the editor and the renderer are built from (below). |
 | `editor_main.dart` | On a Mac: the launcher, `blaqReelStudio(host: host, kit: kit)`. It names no film: the editor opens the one it is launched on ([The editor](#the-editor)). |
 | `shots/first.reel` | On a Mac: the starter. One scene, 5 s, 1080×1920 at 30 fps, the kit's first screen on the 3D phone, the camera from turn -22° tilt 10° distance 24 to turn 10° tilt 4° distance 21.5, `ease cinematic`. |
-| `reel.yaml`, `render_test.dart`, `REELS.md`, `specs/`, `cuts/`, `scenes/`, `music/`, `voice/` | For the [older JSON reels](#older-json-reels) and their tools. `music/` is a good home for a film's music too. |
+| `reel.yaml`, `render_test.dart`, `REELS.md`, `specs/`, `cuts/`, `scenes/`, `music/`, `voice/` | For the [older JSON reels](#older-json-reels) and their tools. `music/` is the home for a film's music too: git keeps it, so a clone renders with it. |
 
 It also appends `app_reels/out/` and `app_reels/sound/` to the app's
-`.gitignore`. The app's `lib/`, platforms and pubspec are not changed.
+`.gitignore`: both are made again by BlaqReel (`sound/` by `sfx`), so a
+film's own music or sounds kept there are missing from a clone. Keep them
+in `music/`, and play an own cue by path (`cue "app_reels/music/x.wav"`).
+The app's `lib/`, platforms and pubspec are not changed.
 
 | Option | |
 | --- | --- |
@@ -306,10 +309,15 @@ is x and y from its slot, z above the glass.
   are one a letter, at most every 45 ms. The mix is set to -16 LUFS.
 - **Voice**: `by kokoro:<voice>` (the default, `kokoro:af_heart`) is
   free and publishable; `say:<voice>` is macOS's, drafts only; `take
-  "<file>"` plays a recording instead. whisper.cpp times the words for the
-  captions and the ducking. Lines are cached in
-  `app_reels/voice/film/<film>/lines/`, so a line is voiced again only when
-  its words, provider or voice change. Captions: up to 5 words and 30
+  "<file>"` plays a recording instead. Kokoro (and ElevenLabs) report when
+  each word is said as they speak, which times the captions and the
+  ducking. A recording, and the openai, azure and say voices, are listened
+  to by whisper.cpp; without it they still play, their word times estimated
+  from the sound (captions close, not exact), with a note in the report.
+  Lines are cached in `app_reels/voice/film/<film>/lines/` (`<key>.wav`,
+  and `<key>.words.json` with `timedBy`: `voice`, `listened` or
+  `estimate`), so a line is voiced again only when its words, provider or
+  voice change; an estimate is made again until something can time it. Captions: up to 5 words and 30
   letters a phrase, the spoken word lit, in the kit's body face.
 - **Grounds can be swapped at render time** without editing the script:
   `BLAQ_REEL_GROUNDS='film=#FFD97A #FFF3D1;goals=image "media/wash.png"'`.
@@ -361,8 +369,8 @@ Also useful with a `.reel`:
 
 | Command | |
 | --- | --- |
-| `sfx [--pad 31]` | The built-in sounds, and a placeholder music pad that long, into `app_reels/sound/` (`pad-31s.m4a`). |
-| `voice setup` | Kokoro and whisper.cpp's models in `~/.blaqreel`, for `voice` lines (Python 3.10 to 3.13; whisper.cpp itself is `brew install whisper-cpp`). |
+| `sfx [--pad 31] [--out <file>]` | The built-in sounds into `app_reels/sound/` (ignored by git, made again on demand), and a placeholder music pad that long into `app_reels/music/pad-31s.m4a` (kept in git). |
+| `voice setup [--whisper\|--no-whisper] [--multilingual]` | Kokoro in `~/.blaqreel`, which voices and times `voice` lines (Python 3.10 to 3.13; about 170 MB, 2 to 12 minutes; nothing system-wide). whisper.cpp's English model only with `--whisper` or when whisper.cpp is installed; its multilingual one only with `--multilingual`. Exits 0 when Kokoro is ready; a missing whisper.cpp is a `!` warning. |
 | `inventory [--find "the settings sheet"]` | The app's screens worth showing, listed with Claude Code into `app_reels/inventory.json`. |
 | `clean [--finals] [--keep 1] [--dry-run]` | Clear out `app_reels/out/`. |
 
@@ -524,7 +532,8 @@ test` renderer with the 2D phone, the browser studio, `check`, narration.
 | A screen draws blank or red | A provider, theme or demo data the host's `wrap` does not give it; the error is in `launch.txt`. |
 | A part lifts the wrong widget | Another widget of that type comes first: add `#n`, or pick the widget's own class rather than a wrapper's. |
 | Words cut off, or over the part | Positions are points from the frame's centre (±270 wide, ±480 tall in 9:16); move them or set them smaller. |
-| A voice line is silent | Kokoro or whisper.cpp is missing: `doctor` → Narration; `dart run blaq_reel voice setup`. The report's `sound` section says why. |
+| A voice line is silent | Kokoro is not set up: `doctor` → Narration; `dart run blaq_reel voice setup`. The report's `sound.notes` says why. |
+| A voice line's captions are a little off | Its words were estimated: a `take` or an openai, azure or say voice with no whisper.cpp (`sound.notes` says so). Install whisper.cpp ([INSTALL.md](../../INSTALL.md), "whisper.cpp without Homebrew" needs no Homebrew) and render again, or use Kokoro, which times its own words. |
 | An export file is from an old build | It was made with `--no-build` or `--app`: run `export` without them, and it rebuilds when the build is stale. |
 | A zoom-through blacks out the phone in a render | Seen with nested scaled layers; render and look before relying on one. |
 
@@ -578,8 +587,11 @@ Every spec in `app_reels/specs/` is then a reel, by its file name. Names
 starting with `_` are the studio's scratch files.
 
 For narrated reels, once per machine: `dart run blaq_reel voice setup`
-(Kokoro and the listening models in `~/.blaqreel`; Python 3.10 to 3.13) and
-`brew install whisper-cpp` (or a built `whisper-cli` in `~/.blaqreel/bin`).
+(Kokoro in `~/.blaqreel`, which times its own words; Python 3.10 to 3.13).
+whisper.cpp is optional, for recordings and the voices that do not time
+their words: `brew install whisper.cpp` or a built `whisper-cli` in
+`~/.blaqreel/bin` ([INSTALL.md](../../INSTALL.md) §10), then `voice setup
+--whisper` (`--multilingual` for reels in other languages).
 `doctor` shows them under "Narration (optional)". Hosted voices read
 `OPENAI_API_KEY`, `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION`, or
 `ELEVENLABS_API_KEY` from the environment only. Hero clips need Chrome;
@@ -888,7 +900,9 @@ System draw from chapters: give lines a `chapter`.
 | `file` | none | a recording: `align` |
 
 Keys are read from the environment only and never written anywhere. The
-take is listened to with whisper.cpp; `app_reels/voice/<reel>/timing.json`
+take's words are timed by the voice itself (Kokoro, ElevenLabs) or
+listened to with whisper.cpp (estimated from the sound without it);
+`app_reels/voice/<reel>/timing.json`
 records every word (`source`, `matched` of `total`, `heard`). Lines are
 cached by their words, provider, voice and speed, so changing an action
 never voices a line again; changing a word does, and until then the reel
@@ -984,7 +998,7 @@ ask.)
 | `draft <reel> "<brief>" [--arc walkthrough\|explainer] [--length 30] [--pace 150] [--tone "…"] [--format wide] [--from <reel>] [--force] [--hooks 3]` | a narrated script drafted with Claude Code and checked against the app; prints the voice script and the problems left. `--brief` instead of the positional brief |
 | `script <reel> [--pace 150] [--tags] [--lang fr]` | `voice-script.txt`, `tts.txt` and an estimated `timing.json` in `app_reels/voice/<reel>/` |
 | `voice <reel> [--provider kokoro\|openai\|azure\|elevenlabs\|say\|file] [--voice v] [--model m] [--speed 1] [--line N] [--audio f] [--lang fr] [--hooks]` | voice the script and time every word |
-| `voice setup` | install Kokoro and the listening models (once per machine) |
+| `voice setup [--whisper] [--multilingual]` | install Kokoro, which voices and times lines (once per machine); whisper.cpp's models only when asked or installed |
 | `align <reel> [--audio take.wav] [--lang fr]` | time a recording you bring |
 | `translate <reel> --to fr,de,pt [--force]` | translate a narrated reel with Claude Code |
 | `beats <track or reel> [--force] [--json]` | a track's tempo, beats and bars, cached |
@@ -1141,9 +1155,10 @@ Ask nothing here that the app can answer.
    `_setup` spec, and the screen too unless the brief asks for it.
 
 For a voiced narrated reel, `doctor`'s "Narration (optional)" section must
-also show whisper.cpp, its models and (for Kokoro) the Kokoro voice: if
-not, run `dart run blaq_reel voice setup` and ask before `brew install
-whisper-cpp`.
+show the Kokoro voice (for Kokoro, which times its own words), or
+whisper.cpp and its model (for a recording, or a hosted voice other than
+ElevenLabs, whose times are otherwise estimated): if not, run `dart run
+blaq_reel voice setup`, and ask before `brew install whisper.cpp`.
 
 #### Step 1 (JSON): stage what the brief names, and start the reel
 
@@ -1573,7 +1588,8 @@ with the media in before showing the person.
   If the words changed since voicing, the reel runs on an estimate until
   voiced again.
 - **"Kokoro is not set up" / "Listening needs whisper.cpp".** `voice setup`;
-  `brew install whisper-cpp`.
+  for a recording (`align`, `--audio`), `brew install whisper.cpp` or the
+  user-space build in INSTALL.md §10, then `voice setup --whisper`.
 - **"… is not set".** A hosted voice's key is missing from the environment:
   ask the person to export it; never write it anywhere.
 - **"The hero clip … cannot play" / "The device clip … cannot play".** Run

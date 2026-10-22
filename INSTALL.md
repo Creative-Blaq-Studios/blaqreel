@@ -174,8 +174,9 @@ older renderer's files) and, on a Mac:
   first screen on the 3D phone, the camera easing round it.
 
 It also adds `app_reels/out/` and `app_reels/sound/` to the app's
-`.gitignore`, and runs `flutter pub get` in `app_reels/editor/`. Running it
-again keeps what is there and adds what is missing, such as a dev
+`.gitignore` (both are made again by BlaqReel; keep a film's music in
+`app_reels/music/`, which a clone has), and runs `flutter pub get` in
+`app_reels/editor/`. Running it again keeps what is there and adds what is missing, such as a dev
 dependency the host has come to import (the app's test fakes' `mocktail`)
 or an asset folder the app has added.
 
@@ -237,31 +238,65 @@ clean` clears it out.
 ## 10. Voice-over (optional)
 
 A `voice` line in a film is voiced by **Kokoro** (free, local, fine to
-publish) and timed by **whisper.cpp** for its captions and the music's
-ducking. Both are set up once per machine. Ask before installing.
+publish). Kokoro also reports when it says each word, so the line gets its
+captions and the music ducks under it with nothing else installed: no
+Homebrew, nothing system-wide, only `~/.blaqreel`. Set it up once per
+machine. Ask before installing, and say what it costs:
 
 ```bash
 dart run blaq_reel voice setup
 ```
 
-It is safe to run again and does only what is missing:
+It prints what it still has to fetch, with sizes and a time, then:
 
-- finds Python 3.10 to 3.13 (3.14 is not supported yet; on macOS
-  `brew install python@3.13` if none is found);
+- finds Python 3.10 to 3.13 (3.14 is not supported yet; if none is found,
+  `brew install python@3.13` or the installer from python.org);
 - makes a Python environment for Kokoro in `~/.blaqreel/kokoro/` and
-  downloads its model files (about 120 MB);
-- downloads whisper.cpp's English and multilingual base models (about
-  300 MB) to `~/.blaqreel/models/`, checked against their published SHA-1;
-- voices a test word.
+  installs its packages into it (about 50 MB to download, 210 MB on disk);
+- downloads Kokoro's model and voices (about 120 MB);
+- voices and times a test line.
 
-It does not install whisper.cpp itself: `brew install whisper-cpp`, then
-run `voice setup` again. Without Homebrew, build whisper.cpp from its
-repository and put `whisper-cli` in `~/.blaqreel/bin/` (or on the `PATH`,
-or point `WHISPER_CLI` at it).
+Expect **2 to 12 minutes**: on a busy Mac pip alone took 6 minutes from
+cold, and the whole of it 95 s with pip's cache warm. It is safe to run
+again and does only what is missing. It exits 0 when Kokoro is ready, and
+prints a `!` warning for anything optional still missing (whisper.cpp).
+
+whisper.cpp is **optional**. It listens to sound to find its words, which
+Kokoro lines do not need. It is for a recording someone brings (a `take`
+line, `--audio`, `align`) and for the OpenAI, Azure and `say` voices.
+Without it those lines still play, with their word times estimated from
+the sound, so their captions may be a little off. To add it:
+
+- `brew install whisper.cpp` (ask first: it is a system-wide install), or
+  the build below, then
+- `dart run blaq_reel voice setup --whisper`, which fetches its English
+  model (148 MB). Add `--multilingual` for its multilingual model (another
+  148 MB, only to listen to recordings in other languages). With
+  whisper.cpp installed, `voice setup` fetches the English model by itself;
+  `--no-whisper` skips it.
+
+### whisper.cpp without Homebrew
+
+Built in a throwaway folder and copied into `~/.blaqreel/bin/`, where
+BlaqReel looks first (or point `WHISPER_CLI` at it). It needs the Xcode
+command line tools and takes about 15 minutes on a busy Mac, most of it
+getting `cmake` from pip:
+
+```bash
+WB=$(mktemp -d)
+git clone --depth 1 https://github.com/ggml-org/whisper.cpp "$WB/whisper.cpp"
+python3 -m venv "$WB/venv" && "$WB/venv/bin/pip" install --quiet cmake
+"$WB/venv/bin/cmake" -S "$WB/whisper.cpp" -B "$WB/build" \
+  -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
+"$WB/venv/bin/cmake" --build "$WB/build" --target whisper-cli -j 4
+mkdir -p ~/.blaqreel/bin && cp "$WB/build/bin/whisper-cli" ~/.blaqreel/bin/
+dart run blaq_reel voice setup --whisper
+```
 
 **Check:** `dart run blaq_reel doctor` shows, under "Narration
-(optional)", a tick for whisper.cpp, both whisper models, Python and the
-Kokoro voice.
+(optional)", a tick for Python and the Kokoro voice. That is all a film's
+voice lines and captions need; the whisper.cpp lines are ticked only once
+it is installed.
 
 **Hosted voices** (OpenAI, Azure, ElevenLabs; the older narrated reels)
 need an API key, **only from the environment**: ask the person to export

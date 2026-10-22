@@ -65,6 +65,39 @@
   prints to stderr with no newline, so the command's first line no longer
   joins it.
 
+### Voice-over and captions
+
+- **Kokoro times its own words**, so a film's voice lines get captions and
+  ducking with no whisper.cpp, no Homebrew and nothing system-wide.
+  `synth.py` asks the Kokoro model for one more of its tensors, the frames
+  each phoneme lasts (25 ms each), by appending a protobuf `graph.output`
+  to the model as it is loaded; `kokoroWordTimes` lines the line's
+  phonemes up with each word spelled alone (Kokoro says "for a" as one
+  word), so every written word gets its stretch. The sound is the same,
+  sample for sample. `KokoroProvider.timesWords` is now true; the JSON
+  reels and hooks skip listening for Kokoro too. An older `synth.py` is
+  rewritten by the provider itself.
+- **A voiced line is never dropped for want of whisper.cpp.** A recording
+  (`take`) or an openai, azure or say line with no whisper.cpp plays with
+  its word times estimated from the sound (`estimateWordTimes`: the speech
+  shared by syllables, pauses at punctuation), a `!` warning, and a note in
+  the render report's `sound.notes`. `<key>.words.json` records `timedBy`
+  (`voice`, `listened` or `estimate`); an estimate is made again on the
+  next voicing, in case it can be timed by then.
+- **`voice setup` fetches only what is needed and says what it costs.** It
+  prints each part still to fetch with its size and a time (about 170 MB,
+  2 to 12 minutes, for Kokoro), installs Kokoro, and fetches whisper.cpp's
+  English model only when whisper.cpp is installed or `--whisper` is given
+  (`--no-whisper` skips it), the multilingual one only with
+  `--multilingual`. A missing whisper.cpp is a warning: it exits 0.
+- **`doctor`** marks whisper.cpp and its models optional, says Kokoro lines
+  need neither, and names the Homebrew formula `whisper.cpp` (it was
+  renamed from `whisper-cpp`). INSTALL.md gives a user-space build of
+  `whisper-cli` into `~/.blaqreel/bin`.
+- **`sfx --pad` writes the pad to `app_reels/music/`** (`--out` for
+  elsewhere), which git keeps. It wrote to `app_reels/sound/`, which `init`
+  ignores, so a film that named the pad rendered without music on a clone.
+
 ### Changed
 
 - **The Colour row is now Tint**: one swatch showing the colour at its

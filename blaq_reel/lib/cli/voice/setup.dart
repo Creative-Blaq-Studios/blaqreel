@@ -61,13 +61,72 @@ String tilde(String path) {
       : path;
 }
 
-/// Runs the setup described at [voiceSetup].
-Future<void> runVoiceSetup({
+/// What setup fetches, in megabytes, for its estimate: the Python packages
+/// (onnxruntime and numpy are most of it), Kokoro's model and voices, and
+/// each whisper.cpp model.
+const setupMegabytes = (packages: 50, kokoro: 120, whisperModel: 148);
+
+/// What [runVoiceSetup] still has to fetch into [h], and about how long it
+/// takes: one line per part, then the total. Empty when nothing is left.
+List<String> setupPlan(
+  BlaqHome h, {
+  required bool packages,
+  required bool whisper,
+  required bool multilingual,
+}) {
+  final parts = <(String, int)>[
+    if (packages)
+      (
+        'the Python packages for Kokoro (kokoro-onnx, onnxruntime, numpy, '
+            'espeak-ng)',
+        setupMegabytes.packages,
+      ),
+    if (!File(h.kokoroModel).existsSync() || !File(h.kokoroVoices).existsSync())
+      ('the Kokoro model and voices', setupMegabytes.kokoro),
+    if (whisper && !File(h.whisperModel).existsSync())
+      (
+        "whisper.cpp's English model (for recordings and voices that do not "
+            'time their words)',
+        setupMegabytes.whisperModel,
+      ),
+    if (multilingual && !File(h.whisperMultilingualModel).existsSync())
+      (
+        "whisper.cpp's multilingual model (to listen to other languages)",
+        setupMegabytes.whisperModel,
+      ),
+  ];
+  if (parts.isEmpty) return const [];
+  final total = parts.fold<int>(0, (n, p) => n + p.$2);
+  // Measured on a busy Mac: pip took 6 minutes for its 50 MB (it resolves
+  // and unpacks 34 packages), everything with both whisper models 15, and
+  // Kokoro alone 95 s with pip's cache warm. So pip's 1 to 6 minutes, then
+  // the models at 3 MB/s down to 0.3 MB/s.
+  final models = total - (packages ? setupMegabytes.packages : 0);
+  final low = (packages ? 1 : 0) + (models / 180).ceil();
+  final high = (packages ? 6 : 0) + (models / 20).ceil();
+  return [
+    for (final (what, mb) in parts) '  … $what, about $mb MB',
+    '  About $total MB in all: $low to $high minutes, depending on the '
+        'connection and how busy the machine is.',
+  ];
+}
+
+/// Runs the setup described at [voiceSetup]: Kokoro always; whisper.cpp's
+/// English model when [whisper] is true, or (when it is null) when
+/// whisper.cpp is installed; the multilingual model with [multilingual].
+/// Returns the warnings about optional parts still missing (whisper.cpp
+/// itself): Kokoro voices and times its own lines without them. Throws a
+/// [CliError] when Kokoro cannot be set up.
+Future<List<String>> runVoiceSetup({
   void Function(String message)? log,
   BlaqHome? home,
+  bool? whisper,
+  bool multilingual = false,
 }) async {
   void say(String m) => log?.call(m);
   final h = home ?? BlaqHome.of();
+  final cli = findWhisperCli(h);
+  final wantWhisper = whisper ?? (cli != null || multilingual);
   say('Setting up the free local voice tools in ${tilde(h.root)}');
 
   // 1. Python.
@@ -75,10 +134,22 @@ Future<void> runVoiceSetup({
   if (py == null) {
     throw const CliError(
       'Kokoro needs Python 3.10 to 3.13 and none was found. Install one '
-      '(`brew install python@3.13` on macOS), then run `voice setup` again.',
+      '(`brew install python@3.13`, or the installer from python.org), then '
+      'run `voice setup` again.',
     );
   }
   say('✓ Python ${py.version} (${py.exe})');
+
+  final want = kokoroRequirements.join('\n');
+  final marker = File(h.kokoroMarker);
+  final have = marker.existsSync() ? marker.readAsStringSync().trim() : '';
+  final packagesReady = have == want && await _imports(h);
+  setupPlan(
+    h,
+    packages: !packagesReady,
+    whisper: wantWhisper,
+    multilingual: multilingual,
+  ).forEach(say);
 
   // 2. The environment.
   Directory(h.kokoro).createSync(recursive: true);
@@ -90,13 +161,14 @@ Future<void> runVoiceSetup({
   }
 
   // 3. The packages.
-  final want = kokoroRequirements.join('\n');
-  final marker = File(h.kokoroMarker);
-  final have = marker.existsSync() ? marker.readAsStringSync().trim() : '';
-  if (have == want && await _imports(h)) {
+  if (packagesReady) {
     say('✓ packages (${kokoroRequirements.join(', ')})');
   } else {
-    say('… installing ${kokoroRequirements.join(', ')} (a minute or two)');
+    say(
+      '… installing ${kokoroRequirements.join(', ')} and what they need '
+      '(about ${setupMegabytes.packages} MB; pip prints nothing until it is '
+      'done)',
+    );
     await _run(
       h.python,
       [
@@ -111,6 +183,7 @@ Future<void> runVoiceSetup({
       onLine: (l) => say('    $l'),
     );
     marker.writeAsStringSync('$want\n');
+    say('✓ packages');
   }
 
   // 4. The synthesis script (always rewritten: it belongs to this version).
@@ -154,49 +227,74 @@ Future<void> runVoiceSetup({
     'Kokoro voices',
     say,
   );
-  await _fetch(
-    whisperModelUrl,
-    h.whisperModel,
-    _minWhisperModel,
-    'whisper model',
-    say,
-    sha1: whisperModelSha1['ggml-base.en.bin'],
-  );
-  await _fetch(
-    whisperMultilingualUrl,
-    h.whisperMultilingualModel,
-    _minWhisperModel,
-    'multilingual whisper model (for reels in other languages)',
-    say,
-    sha1: whisperModelSha1['ggml-base.bin'],
-  );
+  if (wantWhisper) {
+    await _fetch(
+      whisperModelUrl,
+      h.whisperModel,
+      _minWhisperModel,
+      'whisper model',
+      say,
+      sha1: whisperModelSha1['ggml-base.en.bin'],
+    );
+  }
+  if (multilingual) {
+    await _fetch(
+      whisperMultilingualUrl,
+      h.whisperMultilingualModel,
+      _minWhisperModel,
+      'multilingual whisper model (for reels in other languages)',
+      say,
+      sha1: whisperModelSha1['ggml-base.bin'],
+    );
+  }
 
-  // 7. A word through Kokoro, to know it works.
+  // 7. A line through Kokoro, to know it speaks and times its words.
   final work = Directory.systemTemp.createTempSync('blaq_reel_setup');
   try {
-    final job = SynthJob('Ready.', '${work.path}/ready.wav');
+    final job = SynthJob('Ready to go.', '${work.path}/ready.wav');
     await KokoroProvider(
       h,
       voice: kokoroDefaultVoice,
       speed: 1,
     ).synthesize([job], (_) async {});
     final secs = Pcm.parse(File(job.wav).readAsBytesSync()).seconds;
-    say('✓ Kokoro voiced a test word (${secs.toStringAsFixed(1)} s)');
+    say(
+      '✓ Kokoro voiced a test line (${secs.toStringAsFixed(1)} s) and '
+      '${job.estimated == null ? 'timed its ${job.words?.length ?? 0} words' : 'could not time its words: ${job.estimated}'}',
+    );
   } finally {
     work.deleteSync(recursive: true);
   }
 
-  // 8. whisper.cpp, which only Homebrew (or a build) can provide.
-  final cli = findWhisperCli(h);
-  if (cli == null) {
-    throw const CliError(
-      'Everything is ready except whisper.cpp, which times the voice. '
-      'Install it with `brew install whisper-cpp` (or build it and put '
-      '`whisper-cli` on your PATH), then run `voice setup` again.',
+  // 8. whisper.cpp: optional, for what Kokoro does not time.
+  final warnings = <String>[];
+  if (cli != null) {
+    say('✓ whisper.cpp (${tilde(cli)})');
+    if (!File(h.whisperModel).existsSync()) {
+      warnings.add(
+        'whisper.cpp has no model yet: run `voice setup --whisper` to fetch '
+        'its English one (${setupMegabytes.whisperModel} MB).',
+      );
+    }
+  } else {
+    warnings.add(
+      'whisper.cpp is not installed. Kokoro lines do not need it: Kokoro '
+      'times its own words, so they get captions. It times a recording you '
+      'bring (`take`, `--audio`, `align`) and the openai, azure and say '
+      'voices, whose captions are estimated without it. To add it: '
+      '`brew install whisper.cpp`, or build it with no Homebrew (INSTALL.md, '
+      '"whisper.cpp without Homebrew"), then `voice setup` again.',
     );
   }
-  say('✓ whisper.cpp (${tilde(cli)})');
-  say('Voice tools are ready.');
+  say(
+    warnings.isEmpty
+        ? 'Voice tools are ready.'
+        : 'Kokoro is ready: voice lines will play with captions.',
+  );
+  for (final w in warnings) {
+    say('! $w');
+  }
+  return warnings;
 }
 
 Future<bool> _imports(BlaqHome h) async {
@@ -351,8 +449,9 @@ Future<void> downloadFile(
   }
 }
 
-/// What `doctor` reports: whisper.cpp and its model, Python, the Kokoro
-/// environment, and whether the keys of the hosted voices are set
+/// What `doctor` reports: Python and the Kokoro environment (which voices
+/// and times a line alone), whisper.cpp and its models (optional, for
+/// recordings and the voices that do not time their words), and whether the keys of the hosted voices are set
 /// (`OPENAI_API_KEY`, `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION`,
 /// `ELEVENLABS_API_KEY`), never their values.
 List<VoiceCheck> checkVoiceTools({BlaqHome? home, Map<String, String>? env}) {
@@ -368,18 +467,23 @@ List<VoiceCheck> checkVoiceTools({BlaqHome? home, Map<String, String>? env}) {
     VoiceCheck(
       cli == null ? 'whisper.cpp (whisper-cli)' : 'whisper.cpp: ${tilde(cli)}',
       cli != null,
-      'brew install whisper-cpp',
+      'optional: Kokoro times its own words, so Kokoro lines have captions '
+      'without it. It times recordings you bring (take, --audio, align) '
+      'and the openai, azure and say voices (estimated without it). '
+      '`brew install whisper.cpp`, or build it with no Homebrew: '
+      'INSTALL.md, "whisper.cpp without Homebrew"',
     ),
     VoiceCheck(
       'whisper model ${tilde(h.whisperModel)}',
       File(h.whisperModel).existsSync(),
-      'dart run blaq_reel voice setup',
+      'optional: only with whisper.cpp; dart run blaq_reel voice setup '
+          '--whisper',
     ),
     VoiceCheck(
       'multilingual whisper model ${tilde(h.whisperMultilingualModel)}',
       File(h.whisperMultilingualModel).existsSync(),
-      'optional: only for reels in other languages; '
-          'dart run blaq_reel voice setup',
+      'optional: only to listen to recordings in other languages; '
+          'dart run blaq_reel voice setup --multilingual',
     ),
     VoiceCheck(
       py == null ? 'Python 3.10 to 3.13' : 'Python ${py.version}',
@@ -388,7 +492,8 @@ List<VoiceCheck> checkVoiceTools({BlaqHome? home, Map<String, String>? env}) {
     ),
     VoiceCheck(
       missing.isEmpty
-          ? 'Kokoro voice ${tilde(h.kokoro)}'
+          ? 'Kokoro voice ${tilde(h.kokoro)} (voices and times a line: '
+                'captions need nothing else)'
           : 'Kokoro voice (missing ${missing.join(', ')})',
       missing.isEmpty,
       'dart run blaq_reel voice setup',

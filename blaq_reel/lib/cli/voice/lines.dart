@@ -18,7 +18,8 @@ import 'wav.dart';
 ///
 /// For a provider that reports word times ([SpeechProvider.timesWords]) each
 /// [CachedLine.words] holds them, in seconds from the start of the trimmed
-/// line; for the others it is null.
+/// line; for the others it is null. A line whose provider could not time it
+/// carries estimated words ([SynthJob.estimated]), which are not cached.
 Future<List<CachedLine>> voiceLines({
   required SpeechProvider provider,
   required List<String> texts,
@@ -88,10 +89,11 @@ Future<List<CachedLine>> voiceLines({
         final words = job.words == null
             ? null
             : shiftWords(job.words!, -t.removed / raw.rate);
+        // Estimated times are not kept, so the next voicing tries again.
         cache.write(
           key,
           t.pcm,
-          words: words,
+          words: job.estimated == null ? words : null,
           note: {
             'text': job.text,
             'provider': provider.id,
@@ -99,11 +101,17 @@ Future<List<CachedLine>> voiceLines({
             'speed': provider.speed,
           },
         );
-        resolved[key] = CachedLine(t.pcm, words);
+        resolved[key] = CachedLine(t.pcm, words, estimated: job.estimated);
         say(
           '  line ${keys.indexOf(key) + 1}/$count  '
           '${t.pcm.seconds.toStringAsFixed(1)} s  "${job.text}"',
         );
+        if (job.estimated != null) {
+          say(
+            '  ! ${job.estimated}: its word times are estimated from the '
+            'sound, so its captions may be a little off.',
+          );
+        }
       });
     } finally {
       work.deleteSync(recursive: true);
