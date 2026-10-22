@@ -24,6 +24,7 @@ import 'files.dart';
 import 'hero.dart';
 import 'init.dart';
 import 'lsp_command.dart';
+import 'mac_render.dart';
 import 'mac_setup.dart';
 import 'narration_draft.dart';
 import 'pages.dart';
@@ -364,6 +365,7 @@ class _Render extends _ReelCommand {
             'One video per hook (the spec\'s "hooks"), named -hook1, -hook2…; '
             'only the hooks\' own lines are voiced.',
       );
+    addMacOptions(argParser);
   }
 
   @override
@@ -373,10 +375,12 @@ class _Render extends _ReelCommand {
   String get description => 'Render a reel to MP4.';
 
   @override
-  String get invocation => 'blaq_reel render <reel> [--format all]';
+  String get invocation =>
+      'blaq_reel render <reel> [--format all] | <film.reel> [--mode debug]';
 
   @override
   Future<int> run() async {
+    if (isSceneScript(reelName())) return renderSceneScript(argResults!, usage);
     final reel = reelName();
     final r = argResults!;
     final fourK = r['4k'] as bool, half = r['half'] as bool;
@@ -549,7 +553,12 @@ class _Stills extends _ReelCommand {
         'hooks',
         negatable: false,
         help: 'Stills of the reel opened with each of its hooks.',
+      )
+      ..addOption(
+        'every',
+        help: 'A .reel: a still every this long (1s, 15f), not --at.',
       );
+    addMacOptions(argParser);
   }
 
   @override
@@ -559,10 +568,12 @@ class _Stills extends _ReelCommand {
   String get description => 'Save PNG stills of a reel at given seconds.';
 
   @override
-  String get invocation => 'blaq_reel stills <reel> --at 1,3.5';
+  String get invocation =>
+      'blaq_reel stills <reel> --at 1,3.5 | <film.reel> [--at 2s,45f | --every 1s]';
 
   @override
   Future<int> run() async {
+    if (isSceneScript(reelName())) return stillsSceneScript(argResults!, usage);
     final project = Project.find();
     final reel = reelName();
     final r = argResults!;

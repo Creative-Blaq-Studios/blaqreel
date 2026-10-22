@@ -23,8 +23,10 @@ import '../doc/backdrop.dart';
 import '../doc/film.dart';
 import '../export/job.dart';
 import '../export/plan.dart';
+import '../export/stills.dart';
 import '../time.dart';
 import '../sound/film_sound.dart';
+import 'contact_sheet.dart';
 import 'film_stage.dart';
 import 'shot_stage.dart';
 
@@ -54,6 +56,11 @@ import 'shot_stage.dart';
 ///   in what is written).
 /// - `BLAQ_REEL_SOUND=0`: frames only, no sound laid under them (on by
 ///   default: the film's music, cues and voice-over, step 5).
+/// - `BLAQ_REEL_STILLS=<pick>`: stills in place of a clip (for `blaq_reel
+///   stills`): the moments a [StillsPick] names (`auto:4`, `at:1s,2.5s`,
+///   `every:1s`), each scene replayed from the frame it mounts on, as PNGs
+///   in `<folder>`, with `contact.png` and `stills.json`.
+/// - `BLAQ_REEL_WARMUP=0`: no warm-up pass before the frames.
 class ShotConfig {
   /// The shot's JSON.
   final String script;
@@ -96,6 +103,12 @@ class ShotConfig {
   /// Whether the film's sound is laid under the frames.
   final bool sound;
 
+  /// Stills to draw in place of a clip; null renders the clip.
+  final StillsPick? stills;
+
+  /// Whether the frames are played through once before they are drawn.
+  final bool warmUp;
+
   /// A launch's settings.
   const ShotConfig({
     required this.script,
@@ -111,6 +124,8 @@ class ShotConfig {
     this.hash = true,
     this.grounds = const {},
     this.sound = true,
+    this.stills,
+    this.warmUp = true,
   });
 
   /// Reads `BLAQ_REEL_GROUNDS`' form: `<scene>=<ground>` pairs between
@@ -145,6 +160,9 @@ class ShotConfig {
     const plan = String.fromEnvironment('BLAQ_REEL_PLAN');
     const exportOut = String.fromEnvironment('BLAQ_REEL_EXPORT_OUT');
     const sound = String.fromEnvironment('BLAQ_REEL_SOUND');
+    const stills = String.fromEnvironment('BLAQ_REEL_STILLS');
+    const warmUp = String.fromEnvironment('BLAQ_REEL_WARMUP');
+    final stillsWords = get(stills, 'BLAQ_REEL_STILLS');
     const brew = '/opt/homebrew/bin/ffmpeg';
     final framesWord = get(frames, 'BLAQ_REEL_FRAMES');
     final pngs = framesWord == null || framesWord == '1' || framesWord == '0'
@@ -175,6 +193,8 @@ class ShotConfig {
       hash: get(hash, 'BLAQ_REEL_HASH') != '0',
       grounds: parseGrounds(get(grounds, 'BLAQ_REEL_GROUNDS')),
       sound: get(sound, 'BLAQ_REEL_SOUND') != '0',
+      stills: stillsWords == null ? null : StillsPick.fromWords(stillsWords),
+      warmUp: get(warmUp, 'BLAQ_REEL_WARMUP') != '0',
     );
   }
 }
@@ -296,6 +316,7 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
 
   Future<void> _start() async {
     try {
+      if (_rendering) _say('started: the first frame is up');
       await loadBundledFonts();
       await widget.host.prepare?.call();
       final spec = PhoneSpec(
@@ -314,6 +335,7 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
       }
       // Brings flutter_scene's shaders up; each phone gets its own stage.
       await Stage3DScene.create(spec: spec);
+      if (_rendering) _say('the 3D stage is up');
       final pool = Stage3DPool(spec);
       if (!_rendering) {
         FrameClock.instance.inApp(() {
@@ -335,7 +357,8 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
         return;
       }
       _pool = pool;
-      await _ShotRender(this).run();
+      final render = _ShotRender(this);
+      await (widget.config.stills == null ? render.run() : render.stills());
       exit(0);
     } on Object catch (e, st) {
       _say('failed: $e\n$st');
@@ -478,6 +501,7 @@ class _ShotRender {
   bool get straight => config.alpha || (job?.seeThrough ?? false);
 
   final _log = StringBuffer();
+  bool _drawn = false;
 
   void _note(String s) {
     _log.writeln('[${DateTime.now().toIso8601String()}] $s');
@@ -488,6 +512,10 @@ class _ShotRender {
   /// reaches their apps, the stage moves to it, and it settles. A scene
   /// first shown on it is found and read first, then acted on again.
   Future<int> _frame(int n) async {
+    if (!_drawn) {
+      _drawn = true;
+      _note('first frame drawn');
+    }
     final t = film.frameAt(n);
     clock.inApp(() {
       app._handle.act(secondsOf(t));
@@ -537,15 +565,27 @@ class _ShotRender {
   /// (flutter_svg parses its icons in one outside debug builds), which the
   /// clock cannot wait for, lands in the caches here, so in the render it
   /// is already there on the frame that asks for it.
-  Future<void> _warmUp() async {
+  Future<void> _warmUp([int? first, int? end]) async {
     final watch = Stopwatch()..start();
+    final a = first ?? from, b = end ?? to;
+    if (!config.warmUp) {
+      _note('no warm-up pass');
+      return;
+    }
     clock.hold();
     app._mount(true);
-    for (var n = from; n < to; n++) {
+    var told = 0;
+    for (var n = a; n < b; n++) {
       await _frame(n);
       await FrameClock.realPause(const Duration(milliseconds: 12));
       await clock.redraw();
       await clock.settle();
+      // Progress for whoever watches the launch (not `frame n of N`,
+      // which is the render's own).
+      if (watch.elapsedMilliseconds - told > 2000) {
+        told = watch.elapsedMilliseconds;
+        _note('warming up: ${n - a + 1}/${b - a}');
+      }
     }
     await FrameClock.realPause(const Duration(milliseconds: 400));
     await clock.redraw();
@@ -674,6 +714,7 @@ class _ShotRender {
       );
     }
     clock.release();
+    _note('closing the clip');
     await encoder.close();
     await png?.close();
     clockWatch.stop();
@@ -738,6 +779,120 @@ class _ShotRender {
       'real time',
     );
     File('$stem.log.txt').writeAsStringSync('$_log');
+  }
+
+  /// Stills in place of a clip (`BLAQ_REEL_STILLS`): the moments asked
+  /// for, each scene replayed from the frame it mounts on (so a still is
+  /// the frame a full render draws there), only as many frames drawn as
+  /// that takes, the stills captured as PNGs into the render folder, with
+  /// a contact sheet of them all and `stills.json`.
+  Future<void> stills() async {
+    final out = config.out!;
+    Directory(out).createSync(recursive: true);
+    final spans = [
+      for (var i = 0; i < film.scenes.length; i++)
+        SceneSpan(film.scenes[i].name, film.startFrame(i), film.endFrame(i)),
+    ];
+    final picked = stillsOf(config.stills!, spans, film.fps);
+    final runs = stillRuns([for (final s in picked) s.frame], spans);
+    final drawing = runs.fold(0, (a, r) => a + r.frames);
+    _note(
+      'stills of ${film.name}: ${picked.length} moments, drawing $drawing '
+      'of ${film.frames} frames in ${runs.length} '
+      'run${runs.length == 1 ? '' : 's'}',
+    );
+    final watch = Stopwatch()..start();
+    final byFrame = {for (final s in picked) s.frame: s};
+    final rgba = <int, Uint8List>{};
+    final hashes = <int, String>{};
+    var done = 0, drawn = 0, told = 0;
+    for (final run in runs) {
+      await _warmUp(run.from, run.to);
+      clock.hold();
+      app._mount(true);
+      final want = run.capture.toSet();
+      for (var n = run.from; n < run.to; n++) {
+        await _frame(n);
+        drawn++;
+        if (want.contains(n)) {
+          final frame = await captureFrame(
+            app._stageKey,
+            pixelRatio: app._ratio,
+            straight: straight,
+          );
+          rgba[n] = frame.rgba;
+          hashes[n] = sha256.convert(frame.rgba).toString();
+          done++;
+        }
+        if (watch.elapsedMilliseconds - told > 1000 || n == run.to - 1) {
+          told = watch.elapsedMilliseconds;
+          _note('frame $drawn of $drawing ($done of ${picked.length} stills)');
+        }
+      }
+      app._mount(false);
+      await clock.redraw();
+      clock.release();
+      await FrameClock.realPause(const Duration(milliseconds: 300));
+    }
+    final width = film.width, height = film.height;
+    final files = <String>[];
+    for (final s in picked) {
+      final file = '$out/${s.fileName}';
+      await _writePng(config.ffmpeg, rgba[s.frame]!, width, height, file);
+      files.add(file);
+    }
+    final layout = ContactSheetLayout(
+      picked.length,
+      frameWidth: width,
+      frameHeight: height,
+    );
+    final sheet = await drawContactSheet(
+      layout: layout,
+      stills: [for (final s in picked) rgba[s.frame]!],
+      labels: [for (final s in picked) s.label],
+      frameWidth: width,
+      frameHeight: height,
+      title:
+          '${film.name} · ${film.scenes.length} scene'
+          '${film.scenes.length == 1 ? '' : 's'} · '
+          '${film.duration.toStringAsFixed(2)}s · ${picked.length} stills',
+    );
+    final contact = '$out/contact.png';
+    File(contact).writeAsBytesSync(sheet);
+    final seconds = watch.elapsedMicroseconds / 1e6;
+    File('$out/stills.json').writeAsStringSync(
+      const JsonEncoder.withIndent('  ').convert({
+        'film': film.name,
+        'script': config.script,
+        'size': [width, height],
+        'fps': film.fps,
+        'filmFrames': film.frames,
+        'pick': config.stills!.words,
+        'contactSheet': contact,
+        'framesDrawn': drawing,
+        'runs': [
+          for (final r in runs) {'from': r.from, 'capture': r.capture},
+        ],
+        'wallSeconds': seconds,
+        'stills': [
+          for (final s in picked)
+            {
+              'frame': s.frame,
+              'seconds': s.seconds,
+              'scenes': s.scenes,
+              'file': '$out/${s.fileName}',
+              'sha256': hashes[s.frame],
+            },
+        ],
+        'heldEvents': clock.heldEvents,
+      }),
+    );
+    _note(
+      'drew ${picked.length} stills ($drawing frames) in '
+      '${seconds.toStringAsFixed(1)}s; contact sheet $contact',
+    );
+    File('$out/stills.log.txt').writeAsStringSync('$_log');
+    if (byFrame.isEmpty) throw StateError('no stills to draw');
   }
 
   /// What frame [n] shows: each scene at its own time, how its join moves
@@ -805,6 +960,30 @@ String _stem(String path) {
   final slash = path.lastIndexOf('/');
   final dot = path.lastIndexOf('.');
   return dot > slash ? path.substring(0, dot) : path;
+}
+
+/// [rgba] (straight or opaque) as a PNG at [file], through FFmpeg.
+Future<void> _writePng(
+  String ffmpeg,
+  Uint8List rgba,
+  int width,
+  int height,
+  String file,
+) async {
+  final p = await Process.start(ffmpeg, [
+    '-y', '-loglevel', 'error', //
+    '-f', 'rawvideo',
+    '-pix_fmt', 'rgba',
+    '-s', '${width}x$height',
+    '-i', 'pipe:0',
+    '-frames:v', '1',
+    file,
+  ]);
+  p.stdout.drain<void>().ignore();
+  p.stderr.drain<void>().ignore();
+  p.stdin.add(rgba);
+  await p.stdin.close();
+  if (await p.exitCode != 0) throw StateError('FFmpeg could not write $file');
 }
 
 /// Frames as PNGs, in `<stem>.frames/f<n>.png` (by their place in the

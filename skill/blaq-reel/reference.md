@@ -506,6 +506,10 @@ ask.)
 | `render … [--quick \| --half \| --4k] [--loudness -16\|social]` | a quick look, a quicker soft one, or 2160p; the master level |
 | `render … [--no-chapters] [--no-thumbnail] [--loop 4.2-10.6\|off] [--loop-width 800] [--loop-fps 20]` | chapters, the poster image, a silent loop |
 | `render … [--lang fr,pt\|all] [--hooks]` | languages; one video per hook |
+| `render <film.reel> [--mode debug\|profile] [--app <app>] [--no-build] [--out dir] [--lock dir\|none] [--start-timeout 120] [--stall-timeout 180] [--visible] [--open]` | a scene script rendered by the app's Mac build (`app_reels/editor/`'s, which `init` makes, else the app's own; built first when missing or older than its sources), its window kept out of sight, under the machine's render lock and a watchdog: `app_reels/out/render/<film>/<film>.mp4` with the film's sound mixed under it; prints the path, frames, seconds and time taken |
+| `stills <film.reel> [--at 2s,4.5,45f \| --every 1s] [same options as render]` | stills of a scene script (default four a scene and each join's middle), drawing only the frames it takes (a scene replays from its mount): PNGs, `contact.png` (a labelled grid of them all, to look at instead of opening the editor) and `stills.json` in `app_reels/out/stills/<film>/` |
+| `repeat <film.reel> [--runs 6] [--job <id>] [--mode debug \| --app <app>] [--lock dir\|machine] [--start-timeout 120] [--stall-timeout 180] [--visible]` | renders it in several fresh launches and exits 1 if any frame or the sound differs |
+| `export <film.reel> [--list] [--only id,id] [--out dir] [--lock dir\|machine] [--start-timeout 120] [--stall-timeout 180] [--visible]` | every file the film's `export` block lists, each in its own launch, checked with ffprobe |
 | `studio [<reel>] [-f wide] [--port 4455] [--no-watch] [--no-open] [--old-editor]` | the studio in the browser (the editor at `/`, the hand-written one at `/old`, or at `/` with `--old-editor`: the app's screens, sheets, dialogs and components, the reel, its renders); it re-renders when files change unless `--no-watch` |
 | `draft <reel> "<brief>" [--arc walkthrough\|explainer] [--length 30] [--pace 150] [--tone "…"] [--format wide] [--from <reel>] [--force] [--hooks 3]` | a narrated script drafted with Claude Code and checked against the app; prints the voice script and the problems left. `--brief` instead of the positional brief |
 | `script <reel> [--pace 150] [--tags] [--lang fr]` | `voice-script.txt`, `tts.txt` and an estimated `timing.json` in `app_reels/voice/<reel>/` |
@@ -530,6 +534,13 @@ ask.)
 | `voice --script app_reels/voice/script.yaml [--voice Tessa] [--rate 172]`, `voice --text "…" --out line.m4a` | placeholder voice-over for promos (macOS) |
 
 ## Output
+
+A scene script's (`.reel`) renders go to `app_reels/out/render/<film>/`
+(`<film>.mp4`, `<film>.report.json` with every frame's SHA-256,
+`<film>.sound.wav`, `launch.txt`), its stills to
+`app_reels/out/stills/<film>/`, its exports to
+`app_reels/out/export/<film>/`, and the Mac build's log to
+`app_reels/out/build/`.
 
 `app_reels/out/`: `<reel>.mp4` in reel.yaml's format, `<reel>-<format>.mp4`
 in others (`-4k` for 4K, `.fr` for a language, `-hook1` for a hook), each

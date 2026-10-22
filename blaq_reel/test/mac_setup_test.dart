@@ -322,6 +322,47 @@ class MyHomePage extends StatelessWidget {
     });
 
     test(
+      'Given a fresh app, when set up, then a render\'s window is kept '
+      'out of sight and out of App Nap, and opens on the first display',
+      () async {
+        final project = scratch();
+        await setUpMac(project, run: _Fake().call);
+        final w = read('app_reels/editor/macos/Runner/MainFlutterWindow.swift');
+        expect(w, contains('NSApp.setActivationPolicy(.prohibited)'));
+        expect(w, contains('self.alphaValue = 0'));
+        expect(w, contains('env["BLAQ_REEL_VISIBLE"] != "1"'));
+        expect(w, contains('beginActivity('));
+        expect(w, contains('} else if rendering, let first = screens.first {'));
+        for (final kind in [
+          'BLAQ_REEL_RENDER',
+          'BLAQ_REEL_JOB',
+          'BLAQ_REEL_PLAN',
+        ]) {
+          expect(w, contains('"$kind"'));
+        }
+      },
+    );
+
+    test(
+      'Given the window an earlier init wrote, when set up again, then it '
+      'is brought up to date; a window of the person\'s own is kept',
+      () async {
+        final project = scratch();
+        await setUpMac(project, run: _Fake().call);
+        final path =
+            '${app.path}/app_reels/editor/macos/Runner/MainFlutterWindow.swift';
+        File(path).writeAsStringSync(earlierMainFlutterWindows.single);
+        await setUpMac(project, run: _Fake().call);
+        expect(File(path).readAsStringSync(), mainFlutterWindow);
+
+        final own = '${earlierMainFlutterWindows.single}// mine\n';
+        File(path).writeAsStringSync(own);
+        await setUpMac(project, run: _Fake().call);
+        expect(File(path).readAsStringSync(), own);
+      },
+    );
+
+    test(
       'Given a fresh app, when set up, then the launcher opens the '
       'starter, which shows the app\'s home and reads with no problems',
       () async {

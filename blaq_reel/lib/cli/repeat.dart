@@ -9,7 +9,9 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 
 import '../src/export/job.dart';
+import '../src/export/launch.dart';
 import '../src/export/queue.dart';
+import 'mac_render.dart';
 
 /// How a set of renders of one scene compare, frame by frame.
 class RepeatResult {
@@ -113,6 +115,7 @@ class RepeatCommand extends Command<int> {
             "libx264's preset for the clips. Only the frames are compared, "
             'so the fastest will do.',
       );
+    addWatchOptions(argParser, lockByDefault: false);
   }
 
   @override
@@ -125,7 +128,8 @@ class RepeatCommand extends Command<int> {
 
   @override
   String get invocation =>
-      'blaq_reel repeat <scene.reel> [--runs 6] [--mode debug | --app <app>]';
+      'blaq_reel repeat <scene.reel> [--runs 6] [--mode debug | --app <app>] '
+      '[--lock machine] [--visible]';
 
   @override
   Future<int> run() async {
@@ -166,6 +170,8 @@ class RepeatCommand extends Command<int> {
       '$runs times with $app',
     );
 
+    final watchdog = watchdogOf(r, usage);
+    final lock = lockOf(r, byDefault: false);
     final hashes = <String, List<String>>{};
     // The sound of each run (step 5): the SHA-256 of the PCM decoded back
     // from its MP4, or null for a film with nothing to hear.
@@ -183,32 +189,43 @@ class RepeatCommand extends Command<int> {
           jsonEncode(job.writingTo('${dir.path}/$name').toJson()),
         );
       }
-      final p = await Process.run(
-        app,
-        const [],
-        environment: {
-          for (final k in const ['BLAQ_REEL_FFMPEG', 'BLAQ_REEL_GROUNDS'])
-            if (Platform.environment[k] != null) k: Platform.environment[k]!,
-          'BLAQ_REEL_ROOT': Directory.current.path,
-          'BLAQ_REEL_RENDER': dir.path,
-          'BLAQ_REEL_SHOT': scene.path,
-          'BLAQ_REEL_JOB': ?jobFile,
-          'BLAQ_REEL_PRESET': r['preset'] as String,
-          'BLAQ_REEL_FRAMES': '0',
-          'BLAQ_REEL_HASH': '1',
-        },
+      // Each run takes its turn (when --lock is given) and is watched: a
+      // launch that never draws, or stops, is killed, not waited on.
+      final p = await RenderLock.around(
+        lock,
+        () => AppLaunch(
+          app: app,
+          environment: {
+            for (final k in const [
+              'BLAQ_REEL_FFMPEG',
+              'BLAQ_REEL_GROUNDS',
+              'BLAQ_REEL_VISIBLE',
+            ])
+              if (Platform.environment[k] != null) k: Platform.environment[k]!,
+            if (r['visible'] as bool) 'BLAQ_REEL_VISIBLE': '1',
+            'BLAQ_REEL_ROOT': Directory.current.path,
+            'BLAQ_REEL_RENDER': dir.path,
+            'BLAQ_REEL_SHOT': scene.path,
+            'BLAQ_REEL_JOB': ?jobFile,
+            'BLAQ_REEL_PRESET': r['preset'] as String,
+            'BLAQ_REEL_FRAMES': '0',
+            'BLAQ_REEL_HASH': '1',
+          },
+          watchdog: watchdog,
+          log: (m) => stdout.writeln('  run $i: watchdog: $m'),
+          diagnose: (n) => '${dir.path}/hang-$n.txt',
+        ).run(),
+        waiting: (m) => stdout.writeln('  $m'),
       );
-      File(
-        '${dir.path}/stdout.txt',
-      ).writeAsStringSync('${p.stdout}${p.stderr}');
+      File('${dir.path}/stdout.txt').writeAsStringSync(p.output);
       final reports = dir
           .listSync()
           .whereType<File>()
           .where((f) => f.path.endsWith('.report.json'))
           .toList();
-      if (p.exitCode != 0 || reports.isEmpty) {
+      if (!p.ok || reports.isEmpty) {
         stderr.writeln(
-          'Run $i failed (exit ${p.exitCode}): see ${dir.path}/stdout.txt'
+          'Run $i failed (${p.problem ?? 'no report'}): see ${dir.path}/stdout.txt'
           '${File('${dir.path}/error.txt').existsSync() ? ' and error.txt' : ''}',
         );
         return 1;
@@ -225,6 +242,11 @@ class RepeatCommand extends Command<int> {
       hashes['run$i'] = frames;
       final sound = report['sound'];
       sounds['run$i'] = sound is Map ? sound['pcmSha256'] as String? : null;
+      if (p.attempts > 1) {
+        stdout.writeln(
+          '  run $i: took ${p.attempts} launches (no first frame)',
+        );
+      }
       stdout.writeln(
         '  run $i: ${frames.length} frames in '
         '${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s, '

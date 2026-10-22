@@ -1,0 +1,418 @@
+// `blaq_reel render <film.reel>` and `blaq_reel stills <film.reel>`: a
+// scene script rendered from the terminal, never opening the editor. The
+// app's Mac build (found, or built when stale) is launched in render mode,
+// its window kept out of sight, under the machine's render lock and a
+// watchdog; the MP4 (with the film's mixed sound) or the stills and their
+// contact sheet land at a path printed at the end.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:args/args.dart';
+import 'package:args/command_runner.dart';
+
+import '../src/export/launch.dart';
+import '../src/export/stills.dart';
+import 'mac_app.dart';
+
+/// Whether [path] names a scene script, which renders through the Mac app
+/// (a reel's JSON spec keeps the `flutter test` path).
+bool isSceneScript(String path) => path.endsWith('.reel');
+
+/// The options a Mac-path launch takes, added to [p] (`render`, `stills`).
+void addMacOptions(ArgParser p) {
+  p
+    ..addOption(
+      'app',
+      help:
+          'A .reel: the built Mac app to launch (a .app or its executable), '
+          'used as it is. Default: the app\'s own build, made first when it '
+          'is missing or older than its sources.',
+    )
+    ..addOption(
+      'mode',
+      allowed: ['debug', 'profile', 'release'],
+      defaultsTo: 'debug',
+      help: 'A .reel: which Mac build to find or make.',
+    )
+    ..addFlag(
+      'build',
+      defaultsTo: true,
+      help:
+          'A .reel: build the Mac app when it is missing or stale. '
+          '--no-build uses whatever build is there.',
+    )
+    ..addOption(
+      'out',
+      help:
+          'A .reel: the folder written to. Default: '
+          'app_reels/out/render/<film> (stills: app_reels/out/stills/<film>).',
+    );
+  addWatchOptions(p, prefix: 'A .reel: ');
+}
+
+/// The lock, watchdog and window options of a launch, added to [p]: also
+/// `repeat`'s and `export`'s. With [lockByDefault] the machine's lock is
+/// taken unless `--lock none`; without, only a `--lock` given is.
+void addWatchOptions(
+  ArgParser p, {
+  String prefix = '',
+  bool lockByDefault = true,
+}) {
+  p
+    ..addOption(
+      'lock',
+      help:
+          '${prefix}the render lock, a folder made while the app renders so '
+          'renders on this machine take turns'
+          '${lockByDefault ? ' ("none" takes none). Default: '
+                    r'$BLAQ_REEL_RENDER_LOCK, else the folder named in '
+                    '~/.blaqreel/render-lock, else ~/.blaqreel/rendering.' : ' ("machine": the machine\'s default lock, as render takes).'}',
+    )
+    ..addOption(
+      'start-timeout',
+      valueHelp: 'SECONDS|off',
+      help:
+          '${prefix}kill a launch that draws no first frame in this long, '
+          'and try once more. Default ${Watchdog.defaultStart.inSeconds}.',
+    )
+    ..addOption(
+      'stall-timeout',
+      valueHelp: 'SECONDS|off',
+      help:
+          '${prefix}kill a launch that prints no progress for this long. '
+          'Default ${Watchdog.defaultStall.inSeconds}.',
+    )
+    ..addFlag(
+      'visible',
+      negatable: false,
+      help:
+          '${prefix}show the render\'s window (it is kept out of sight and '
+          'never takes the focus otherwise).',
+    );
+}
+
+/// The lock [r]'s `--lock` names: with [byDefault] the machine's unless
+/// `none`; without, none unless one is given (`machine` for the
+/// machine's).
+String? lockOf(ArgResults r, {bool byDefault = true}) {
+  final o = r['lock'] as String?;
+  if (byDefault) return RenderLock.fromOption(o);
+  if (o == null) return null;
+  return o.trim() == 'machine'
+      ? RenderLock.machineDefault()
+      : RenderLock.fromOption(o);
+}
+
+/// The watchdog [r]'s `--start-timeout` and `--stall-timeout` ask for.
+Watchdog watchdogOf(ArgResults r, String usage) {
+  try {
+    return Watchdog(
+      start: Watchdog.parseSeconds(
+        r.options.contains('start-timeout')
+            ? r['start-timeout'] as String?
+            : null,
+        Watchdog.defaultStart,
+      ),
+      stall: Watchdog.parseSeconds(
+        r.options.contains('stall-timeout')
+            ? r['stall-timeout'] as String?
+            : null,
+        Watchdog.defaultStall,
+      ),
+    );
+  } on FormatException catch (e) {
+    throw UsageException(e.message, usage);
+  }
+}
+
+/// The film's name as its script's first line gives it (`film "promo"`,
+/// `scene "say-it" 5s`); else the file's name.
+String filmNameOf(String script) {
+  final file = File(script);
+  final m = RegExp(
+    r'^(?:film|scene)\s+"([^"]+)"',
+    multiLine: true,
+  ).firstMatch(file.existsSync() ? file.readAsStringSync() : '');
+  return m?.group(1) ?? file.uri.pathSegments.last.split('.').first;
+}
+
+/// Environment variables a render launch is handed when they are set.
+const passedOn = [
+  'BLAQ_REEL_FFMPEG',
+  'BLAQ_REEL_GROUNDS',
+  'BLAQ_REEL_SCREEN',
+  'BLAQ_REEL_SOUND',
+  'BLAQ_REEL_PRESET',
+  'BLAQ_REEL_HASH',
+  'BLAQ_REEL_FRAMES',
+  'BLAQ_REEL_WARMUP',
+  'BLAQ_REEL_VISIBLE',
+];
+
+/// A launch of a `.reel` through the Mac app: what `render` and `stills`
+/// share (the app found or built, the lock, the watchdog, the summary).
+class MacReelRun {
+  /// A run of the script [r] names.
+  MacReelRun(this.r, this.usage) {
+    if (r.rest.isEmpty) throw UsageException('Name a .reel.', usage);
+    final s = File(r.rest.first).absolute;
+    if (!s.existsSync()) throw UsageException('No script at ${s.path}.', usage);
+    script = s.path;
+    root = appRootOf(script, Directory.current.path);
+    film = filmNameOf(script);
+  }
+
+  /// The command's options.
+  final ArgResults r;
+
+  /// The command's usage, for errors.
+  final String usage;
+
+  /// The script's absolute path.
+  late final String script;
+
+  /// The app's folder.
+  late final String root;
+
+  /// The film's name.
+  late final String film;
+
+  void _say(String s) => stdout.writeln(s);
+
+  /// The executable to launch: `--app`, else the app's build (made first
+  /// when stale).
+  Future<String> app() async {
+    final given = r['app'] as String?;
+    if (given != null) {
+      if (given.endsWith('.app') || Directory(given).existsSync()) {
+        return executableOf(Directory(given).absolute);
+      }
+      if (!File(given).existsSync()) {
+        throw UsageException('No app at $given.', usage);
+      }
+      return File(given).absolute.path;
+    }
+    try {
+      return await ensureMacApp(
+        root: root,
+        mode: r['mode'] as String,
+        build: r['build'] as bool,
+        log: (m) => _say('  $m'),
+      );
+    } on StateError catch (e) {
+      throw UsageException(e.message, usage);
+    }
+  }
+
+  /// Launches [app] with [environment] under the lock and the watchdog;
+  /// lines from the app are shown when [show] says so. Writes its output
+  /// to [logFile].
+  Future<LaunchResult> launch(
+    String app,
+    Map<String, String> environment, {
+    required String logFile,
+    bool Function(String line)? show,
+  }) {
+    final lock = lockOf(r);
+    final watchdog = watchdogOf(r, usage);
+    return RenderLock.around(lock, () async {
+      final launch = AppLaunch(
+        app: app,
+        environment: {
+          for (final k in passedOn)
+            if (Platform.environment[k] != null) k: Platform.environment[k]!,
+          if (r['visible'] as bool) 'BLAQ_REEL_VISIBLE': '1',
+          ...environment,
+        },
+        watchdog: watchdog,
+        log: (m) => _say('  watchdog: $m'),
+        onAttempt: (n) {
+          if (n > 1) _say('  launch $n');
+        },
+        diagnose: (n) => '$logFile.hang-$n.txt',
+        onLine: (l) {
+          final i = l.indexOf(appLineMark);
+          if (i >= 0 && (show?.call(l) ?? false)) {
+            _say('  ${l.substring(i + appLineMark.length)}');
+          }
+        },
+      );
+      final result = await launch.run();
+      File(logFile)
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(result.output);
+      return result;
+    }, waiting: (m) => _say('  $m'));
+  }
+}
+
+/// `blaq_reel render <film.reel>`: the film's MP4, sound laid under it.
+Future<int> renderSceneScript(ArgResults r, String usage) async {
+  final run = MacReelRun(r, usage);
+  final watch = Stopwatch()..start();
+  stdout.writeln('Rendering ${run.film} (${_rel(run.script)})');
+  final app = await run.app();
+  final out = r['out'] == null
+      ? '${run.root}/app_reels/out/render/${run.film}'
+      : Directory(r['out'] as String).absolute.path;
+  Directory(out).createSync(recursive: true);
+  for (final f in ['$out/error.txt']) {
+    if (File(f).existsSync()) File(f).deleteSync();
+  }
+  final started = DateTime.now();
+  var lastShown = 0;
+  final result = await run.launch(
+    app,
+    {
+      'BLAQ_REEL_ROOT': run.root,
+      'BLAQ_REEL_RENDER': out,
+      'BLAQ_REEL_SHOT': run.script,
+    },
+    logFile: '$out/launch.txt',
+    show: (l) {
+      // Every line but the progress, which shows every 30 s.
+      final progress =
+          l.contains('warming up') ||
+          (l.contains('frame ') && l.contains(' of '));
+      if (!progress) return true;
+      final now = watch.elapsedMilliseconds;
+      if (now - lastShown < 30000) return false;
+      lastShown = now;
+      return true;
+    },
+  );
+  final reportFile = File('$out/${run.film}.report.json');
+  final error = File('$out/error.txt');
+  if (!result.ok ||
+      !reportFile.existsSync() ||
+      reportFile.lastModifiedSync().isBefore(started)) {
+    stderr.writeln(
+      'The render failed: ${result.problem ?? 'it wrote no report'}.'
+      '${error.existsSync() ? '\n  ${error.readAsLinesSync().first}\n  see ${error.path}' : ''}'
+      '\n  the launch\'s output: $out/launch.txt',
+    );
+    return 1;
+  }
+  final report =
+      jsonDecode(reportFile.readAsStringSync()) as Map<String, Object?>;
+  final clip = '${report['clip']}';
+  final frames = report['frames'];
+  final seconds = (report['videoSeconds'] as num?)?.toDouble() ?? 0;
+  final sound = report['sound'];
+  final loud = sound is Map ? sound['loudness'] : null;
+  stdout
+    ..writeln('')
+    ..writeln(clip)
+    ..writeln(
+      '  $frames frames, ${seconds.toStringAsFixed(2)} s of video at '
+      '${report['fps']} fps, ${_size(File(clip))}; rendered in '
+      '${_secs(watch.elapsed)} (the launch: '
+      '${((report['wallSeconds'] as num?) ?? 0).toStringAsFixed(0)} s on the '
+      'frame clock)',
+    )
+    ..writeln(
+      sound is Map
+          ? '  sound: ${sound['music']} music, ${sound['cueSounds']} cue sounds, '
+                '${sound['voiceLines']} voice lines'
+                '${loud is Map ? ', ${(loud['lufs'] as num).toStringAsFixed(1)} LUFS' : ''}'
+          : '  sound: none (the film has nothing to hear)',
+    )
+    ..writeln('  report: ${reportFile.path}');
+  if (result.attempts > 1) {
+    stdout.writeln(
+      '  (took ${result.attempts} launches: the first drew no frame)',
+    );
+  }
+  if (r.options.contains('open') && r['open'] as bool) {
+    await Process.run('open', [clip]);
+  }
+  return 0;
+}
+
+/// `blaq_reel stills <film.reel>`: the moments asked for as PNGs, and a
+/// contact sheet of them all.
+Future<int> stillsSceneScript(ArgResults r, String usage) async {
+  final run = MacReelRun(r, usage);
+  final StillsPick pick;
+  try {
+    pick = StillsPick.parse(
+      at: r.wasParsed('at') ? r['at'] as String : null,
+      every: r.options.contains('every') ? r['every'] as String? : null,
+    );
+  } on FormatException catch (e) {
+    throw UsageException(e.message, usage);
+  }
+  final watch = Stopwatch()..start();
+  stdout.writeln('Stills of ${run.film} (${_rel(run.script)}): ${pick.words}');
+  final app = await run.app();
+  final out = r['out'] == null
+      ? '${run.root}/app_reels/out/stills/${run.film}'
+      : Directory(r['out'] as String).absolute.path;
+  // Last time's stills go, so the folder holds this run's only.
+  final dir = Directory(out);
+  if (dir.existsSync()) {
+    for (final f in dir.listSync().whereType<File>()) {
+      final n = f.uri.pathSegments.last;
+      if (n.endsWith('.png') || n == 'stills.json' || n == 'error.txt') {
+        f.deleteSync();
+      }
+    }
+  }
+  dir.createSync(recursive: true);
+  final result = await run.launch(
+    app,
+    {
+      'BLAQ_REEL_ROOT': run.root,
+      'BLAQ_REEL_RENDER': out,
+      'BLAQ_REEL_SHOT': run.script,
+      'BLAQ_REEL_STILLS': pick.words,
+    },
+    logFile: '$out/launch.txt',
+    show: (l) => !l.contains('warming up') && !l.contains(' of '),
+  );
+  final json = File('$out/stills.json');
+  final error = File('$out/error.txt');
+  if (!result.ok || !json.existsSync()) {
+    stderr.writeln(
+      'The stills failed: ${result.problem ?? 'they wrote no stills.json'}.'
+      '${error.existsSync() ? '\n  ${error.readAsLinesSync().first}\n  see ${error.path}' : ''}'
+      '\n  the launch\'s output: $out/launch.txt',
+    );
+    return 1;
+  }
+  final j = jsonDecode(json.readAsStringSync()) as Map<String, Object?>;
+  final stills = (j['stills'] as List).cast<Map<String, Object?>>();
+  stdout
+    ..writeln('')
+    ..writeln('${j['contactSheet']}')
+    ..writeln(
+      '  ${stills.length} stills (${j['framesDrawn']} of ${j['filmFrames']} '
+      'frames drawn) in ${_secs(watch.elapsed)}; each in $out/',
+    );
+  for (final s in stills) {
+    stdout.writeln(
+      '    ${'${s['file']}'.split('/').last}  ${(s['scenes'] as List).join(' → ')}',
+    );
+  }
+  if (r.options.contains('open') && r['open'] as bool) {
+    await Process.run('open', ['${j['contactSheet']}']);
+  }
+  return 0;
+}
+
+String _rel(String p) {
+  final here = '${Directory.current.path}/';
+  return p.startsWith(here) ? p.substring(here.length) : p;
+}
+
+String _secs(Duration d) => d.inSeconds < 90
+    ? '${(d.inMilliseconds / 1000).toStringAsFixed(1)} s'
+    : '${d.inMinutes} min ${d.inSeconds % 60} s';
+
+String _size(File f) {
+  if (!f.existsSync()) return 'missing';
+  final b = f.lengthSync();
+  return b > 1 << 20
+      ? '${(b / (1 << 20)).toStringAsFixed(1)} MB'
+      : '${(b / 1024).toStringAsFixed(0)} KB';
+}

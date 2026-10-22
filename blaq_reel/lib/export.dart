@@ -6,5 +6,7 @@ library;
 
 export 'src/doc/export.dart';
 export 'src/export/job.dart';
+export 'src/export/launch.dart';
 export 'src/export/plan.dart';
 export 'src/export/queue.dart';
+export 'src/export/stills.dart';

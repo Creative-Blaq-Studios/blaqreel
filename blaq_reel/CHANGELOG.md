@@ -18,6 +18,25 @@
 
 ### Added
 
+- **A scene script renders from the terminal**: `blaq_reel render
+  <film.reel>` finds the app's Mac build (or builds it when it is missing
+  or older than its sources), launches it in render mode with its window
+  out of sight, and writes the MP4 with the film's sound to
+  `app_reels/out/render/<film>/`, printing the path and a summary.
+  `blaq_reel stills <film.reel>` (`--at`, `--every`, or a handful a scene)
+  draws only the frames it needs and writes the stills with a labelled
+  contact sheet. Both take the machine's render lock themselves.
+- **A watchdog on every render launch** (`render`, `stills`, `repeat`,
+  `export` and the editor's Export dialog): a launch that draws no first
+  frame in 120 s is killed and launched once more; one that prints no
+  progress for 180 s is killed; either way the render lock is let go and
+  the reason printed, with the hung app's stacks beside its log.
+  `--start-timeout` and `--stall-timeout` set them.
+- **Renders keep their window out of sight**: the app never becomes active
+  or takes the focus, and stays out of App Nap. `--visible` shows it.
+  `init`'s editor window does the same, and an editor window from an
+  earlier `init`, left untouched, is brought up to date. `render` and
+  `stills` build in `app_reels/editor/` when `init` made it.
 - **`blaq_reel init` sets up the Mac editor and 3D renderer** (on a Mac;
   `--no-mac` leaves it out): `app_reels/editor/`, a package of its own that
   depends on the app and on blaq_reel, with a macOS target, Flutter GPU on,

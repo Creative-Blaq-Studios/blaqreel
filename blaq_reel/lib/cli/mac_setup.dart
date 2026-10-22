@@ -527,9 +527,130 @@ const entitlementFiles = [
 
 /// The window BlaqReel's renders want (from Khumio's editor, where it was
 /// found): sized for the editor, on one display in one colour space whatever
-/// has the focus, so a frame never depends on the display; kept in front and
-/// out of App Nap for scripted runs.
+/// has the focus, so a frame never depends on the display. A render's
+/// window is kept out of sight (the app never becomes active, so it never
+/// takes the focus; `BLAQ_REEL_VISIBLE=1` shows it), and every render is
+/// kept out of App Nap.
 const mainFlutterWindow = r'''
+import Cocoa
+import FlutterMacOS
+
+// The runner of BlaqReel's editor and renderer (app_reels/editor/), made by
+// `blaq_reel init`.
+enum ReelActivity { static var token: NSObjectProtocol? }
+
+class MainFlutterWindow: NSWindow {
+  override func awakeFromNib() {
+    let flutterViewController = FlutterViewController()
+    self.contentViewController = flutterViewController
+
+    // The editor wants room: BLAQ_REEL_WINDOW=WxH, else 1600x960 (or the
+    // screen, if smaller).
+    let env = ProcessInfo.processInfo.environment
+    let rendering = ["BLAQ_REEL_RENDER", "BLAQ_REEL_JOB", "BLAQ_REEL_PLAN"].contains {
+      !(env[$0] ?? "").isEmpty
+    }
+    // A render is kept out of sight (BLAQ_REEL_VISIBLE=1 shows it): the
+    // app never becomes active (no Dock icon, never takes the focus) and
+    // its window stays where a shown one would be, on the first display,
+    // drawn fully clear and passing clicks through. BLAQ_REEL_HIDE picks
+    // how: `clear` (that), `out` (never ordered onto a screen).
+    let hidden = rendering && env["BLAQ_REEL_VISIBLE"] != "1"
+    let hide = env["BLAQ_REEL_HIDE"] ?? "clear"
+    if hidden {
+      NSApp.setActivationPolicy(.prohibited)
+      self.isExcludedFromWindowsMenu = true
+      self.collectionBehavior = [.transient, .ignoresCycle]
+      self.ignoresMouseEvents = true
+      self.hasShadow = false
+      self.alphaValue = 0
+    }
+    var size = NSSize(width: 1600, height: 960)
+    if let spec = env["BLAQ_REEL_WINDOW"], case let parts = spec.split(separator: "x"),
+       parts.count == 2, let w = Double(parts[0]), let h = Double(parts[1]) {
+      size = NSSize(width: w, height: h)
+    }
+    // The display it opens on: BLAQ_REEL_SCREEN=<n> picks one (0 is the
+    // one with the menu bar); a render always opens on that one, so its
+    // frames never depend on which display had the focus.
+    let screens = NSScreen.screens
+    var target = NSScreen.main
+    if let n = env["BLAQ_REEL_SCREEN"].flatMap({ Int($0) }), n >= 0, n < screens.count {
+      target = screens[n]
+    } else if rendering, let first = screens.first {
+      target = first
+    }
+    if let screen = target?.visibleFrame.size {
+      size = NSSize(width: min(size.width, screen.width), height: min(size.height, screen.height - 28))
+    }
+    // Not restored from a last launch's size: the size is set here.
+    self.isRestorable = false
+    let place: (NSWindow) -> Void = { window in
+      window.setContentSize(size)
+      if let area = target?.visibleFrame {
+        let f = window.frame
+        window.setFrameOrigin(NSPoint(x: area.midX - f.width / 2, y: area.midY - f.height / 2))
+      } else {
+        window.center()
+      }
+    }
+    // One colour space whatever the display: the display's own profile
+    // otherwise changes how gradients and soft edges come out.
+    self.colorSpace = NSColorSpace.sRGB
+    place(self)
+    // Again once launched, after anything that sizes the window on the way.
+    DispatchQueue.main.async { [weak self] in
+      guard let self else { return }
+      place(self)
+      if hidden && hide == "out" {
+        self.orderOut(nil)
+      }
+      if rendering {
+        let name = self.screen?.localizedName ?? "none"
+        let space = self.screen?.colorSpace?.localizedName ?? "none"
+        print("blaq_reel window: on display \(name) (\(space)), window \(self.colorSpace?.localizedName ?? "none")"
+          + (hidden ? ", hidden (\(hide))" : ", shown"))
+        // Printed to a pipe, a line waits in a buffer the app's own exit
+        // never flushes.
+        fflush(stdout)
+        // What macOS makes of it a moment later: whether the app came to
+        // the front, and whether the window counts as seen.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+          print("blaq_reel window: app active \(NSApp.isActive), key \(self.isKeyWindow), "
+            + "on screen \(self.isVisible), seen \(self.occlusionState.contains(.visible)), "
+            + "alpha \(self.alphaValue)")
+          fflush(stdout)
+        }
+      }
+    }
+    // A render runs whether or not its window can be seen: kept out of App
+    // Nap, which would slow its timers to a crawl once the window is
+    // covered or clear.
+    if rendering {
+      ReelActivity.token = ProcessInfo.processInfo.beginActivity(
+        options: [.userInitiated, .latencyCritical, .idleSystemSleepDisabled],
+        reason: "BlaqReel render")
+    }
+    // BLAQ_REEL_FLOAT=1 keeps the window above others (macOS stops drawing
+    // a covered window) and out of App Nap: for scripted runs.
+    if env["BLAQ_REEL_FLOAT"] == "1" {
+      self.level = .floating
+      ReelActivity.token = ReelActivity.token ?? ProcessInfo.processInfo.beginActivity(
+        options: [.userInitiated, .latencyCritical],
+        reason: "BlaqReel scripted run")
+    }
+
+    RegisterGeneratedPlugins(registry: flutterViewController)
+
+    super.awakeFromNib()
+  }
+}
+''';
+
+/// The window an earlier `init` wrote: brought up to date when found
+/// untouched.
+const earlierMainFlutterWindows = [
+  r'''
 import Cocoa
 import FlutterMacOS
 
@@ -602,7 +723,8 @@ class MainFlutterWindow: NSWindow {
     super.awakeFromNib()
   }
 }
-''';
+''',
+];
 
 /// Whether [swift] is the window `flutter create` writes, untouched.
 bool isStockWindow(String swift) =>
@@ -763,9 +885,15 @@ Future<MacSetup> setUpMac(
     }
   }
   final window = File('${macos.path}/Runner/MainFlutterWindow.swift');
-  if (window.existsSync() && isStockWindow(window.readAsStringSync())) {
-    window.writeAsStringSync(mainFlutterWindow);
-    s.done.add('${rel(window.path)}: one display, one colour space');
+  if (window.existsSync()) {
+    final had = window.readAsStringSync();
+    if (isStockWindow(had) || earlierMainFlutterWindows.contains(had)) {
+      window.writeAsStringSync(mainFlutterWindow);
+      s.done.add(
+        '${rel(window.path)}: one display, one colour space, renders out '
+        'of sight',
+      );
+    }
   }
 
   // The launcher and the starter scene.
