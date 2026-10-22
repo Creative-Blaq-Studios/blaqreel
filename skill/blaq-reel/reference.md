@@ -167,6 +167,17 @@ final kit = ReelKit(
   34, corners 55, a 12-unit bezel) is the one phone every renderer draws:
   screens are laid out at that size. Change it in the kit, never in one
   renderer.
+- **`statusBar`** is drawn over each screen's top inset (59 points). Left
+  out, a `.reel` draws BlaqReel's own `ReelStatusBar`: 9:41, the island,
+  signal, Wi-Fi and a full battery, in near-black, so a screen that leaves
+  its top inset free (a `SafeArea`) does not show an empty strip there.
+  Over a dark app give `statusBar: const ReelStatusBar(color:
+  Color(0xFFFFFFFF))`; `ReelStatusBar(time: '10:09', island: false)` for
+  another time or no island; the app's own status-bar widget if it has
+  one; `const SizedBox()` for none.
+- **`liftRadius`** (24) is the corner a lifted part is given when neither
+  it nor the card round it draws one: a row of a list lifts on its own
+  background in its card's corners, or in these.
 
 ## The scene script in brief
 
@@ -186,9 +197,9 @@ is x and y from its slot, z above the glass.
 | --- | --- |
 | `film "<name>"` | `size`, `fps`, `ground …`, `title "<words>"`, `music`, `cue`, `voice`, `export`, `note`, then `scene`s with joins between them |
 | `scene "<name>" <length>` | `ground` (or `ground image "<path>"`, `ground none`), `camera`, `text "<words>"`, `phone <screen>` (one or more, back to front), `music`, `cue`, `voice`, `note`. A lone scene's file also takes `size`, `fps`, `export`. |
-| joins (between scenes) | `crossfade for <t>`, `push left\|right\|up\|down for <t>`, `zoom-through for <t>`, `cut` (also what no line means); each `[ease …]`. A join's length is how long its scenes overlap. |
+| joins (between scenes) | `crossfade for <t>`, `push left\|right\|up\|down for <t>`, `zoom-through for <t>`, `cut` (also what no line means); each `[ease …]`. A join's length is how long its scenes overlap. With no preference, `push` (or a `morph` across a crossfade); a crossfade carries the camera from one scene's framing to the next, so the phone stays one phone while its screen dissolves. |
 | `camera` | key lines: `at <t> turn <°> tilt <°> distance <n> fov <°> aim x <n> aim y <n> [ease …]` |
-| `phone <screen>` | `id`, `name`, `hidden`, `focus dim\|blur` (the rest of the screen while parts lift), keys (`at <t> x … y … z … turn y … scale … opacity …`), presets, actions, `part`s |
+| `phone <screen>` | `id`, `name`, `hidden`, `focus dim\|blur` (the rest of the screen while parts lift; left out it stays as it is, which is usually best), keys (`at <t> x … y … z … turn y … scale … opacity …`), presets, actions, `part`s |
 | `part <WidgetType> [#n]` | `id`, `name`, `kind row\|card\|button\|text\|field\|photo`, `hidden`, `lift at <t>`, `leave original\|ghost\|gap\|well\|skeleton`, `shadow <%>`, `ghost <%> [blur …] [saturation …] [patch …]`, `morph <name>`, path keys `at <t> move <x y z> [bend <x y z>] [in …] [out …] [ease …]`, look keys `at <t> turn … scale … opacity … tint <colour> <%> blur … corners …`, presets, actions |
 | `text` / `title` | `id`, `name`, `size <n>` (44), `weight <n>` (800), `colour`, `font headline\|body\|"<family>"`, `shows from <t> [to <t>]`, `hidden`, keys, presets, actions. A `title` is on the film's clock and spans scenes. |
 | presets | `rise in`, `fade out`, `pop`, `slide`, `fly in`, `lift off` (or `preset "<name>"`) `at <t> for <t>` |
@@ -232,6 +243,37 @@ The parser places every problem on its words, says it plainly, and offers a
 quick fix where it can guess (`Unknown ease “smoth”. Did you mean
 smooth?`, `Write the time with its unit: 2s.`). Warnings (a key after the
 scene ends, a morph with no partner) do not stop a render.
+
+## Framing: the camera, the phone and the captions
+
+**The camera, in plain words.** It orbits what it looks at.
+
+| Line | Bigger means | In numbers |
+| --- | --- | --- |
+| `turn` | the camera swings round to the phone's right (you see more of that edge); negative, to its left | degrees; 0 is straight on. ±10 to 25° reads as a phone held at an angle |
+| `tilt` | the camera rises and looks down on the phone | degrees; 4 to 12° is natural |
+| `distance` | the phone is smaller in the frame | world units (1 is 100 points). At `fov 35°` the frame shows 0.63 × `distance` units top to bottom, and the phone's body is 8.8 units tall: 62% of the frame's height at 22.5, 68% at 20.5, 87% at 16 |
+| `fov` | the phone is smaller, and its near edges grow against its far ones (more perspective) | degrees, the vertical field of view. Keep 30 to 40° and frame with `distance` |
+| `aim y` | the camera looks higher, so **the phone moves down** in the frame | world units. One unit moves it by 1 / (0.63 × `distance`) of the frame's height: about 7% at 22.5. Negative lifts the phone |
+| `aim x` | the camera looks further right, so **the phone moves left** | world units, as `aim y` |
+
+A scene with no `camera` block is seen from the default: straight on, at
+`distance 16`, the phone filling 87% of the frame's height. Write a camera.
+
+**Captions.** A voice line's caption is drawn on a dark pill whose middle
+sits **150 points above the frame's foot** (300 px on a 1080×1920 frame,
+y 1,620), in the kit's body face at 21 points, two lines at most. The pill
+is up to 80 points tall, so it covers **110 to 190 points above the foot**
+(y 1,540 to 1,700 px in 9:16), 28 points in from each side. Keep the
+phone's foot, and anything the viewer must read, above **200 points from
+the foot: the top 79% of the frame** (y 1,520 px), with a little to spare
+for the tilt. The starter scene (`distance 23.5`, `aim y -0.45`) does: its
+phone's foot sits near 76% (y 1,455 px). As a rule, for a film with voice:
+`distance 23` or more with `aim y` about `-0.4`, or closer with `aim y`
+lower still. Look at a still with a caption up before rendering.
+
+**Titles** go in the space above the phone: `at 0s y -380` puts one 100
+points from the frame's top, clear of a phone framed as above.
 
 ## Commands for a scene script
 
@@ -417,7 +459,9 @@ test` renderer with the 2D phone, the browser studio, `check`, narration.
 | Words cut off, or over the part | Positions are points from the frame's centre (±270 wide, ±480 tall in 9:16); move them or set them smaller. |
 | A voice line is silent | Kokoro or whisper.cpp is missing: `doctor` → Narration; `dart run blaq_reel voice setup`. The report's `sound` section says why. |
 | An export file is from an old build | `export` and `repeat` do not rebuild: run `stills` or `render` first. |
-| A zoom-through blacks out the phone in a render | Seen with nested scaled layers; render and look before relying on one. |
+| A lifted part draws wrong: a square or grey box behind it, words floating with no background, its ghost doubled under it, its patch a different colour from what was round it | Make sure it is the widget you mean (the `kind` does not change how it draws). A part that draws its own background (a card) lifts as it is and leaves a ghost in its own corners. A part that draws none (a row of a list, words on a card) lifts on a background of the colour it sat on, in the corners of the card that holds it (else the kit's `liftRadius`); its ghost and patch keep that card's corners. If it still looks wrong, lift the card that holds it, or a widget that draws its own background, and look at a still again. `ghost … patch <colour>` sets the patch's colour by hand. |
+| Captions cover the bottom of the phone | Frame the phone higher and smaller: see [Framing](#framing-the-camera-the-phone-and-the-captions) (`aim y` lower, `distance` larger). |
+| The screen turns grey while a card is lifted | That is `focus dim`, which darkens the whole screen by 38%. Leave `focus` out (the screen stays as it is, the default), or use `focus blur`. |
 
 ## Older JSON reels
 

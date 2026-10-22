@@ -83,6 +83,8 @@ What each join does, with `e` the eased progress:
 | push | moves `way × e` | moves `way × (e − 1)`, a frame behind it |
 | zoom-through | on top, grows to 1 + 0.9e² and fades out over e 0.3–0.8 | grows from 0.72 to 1 and fades in over e 0.1–0.6 |
 
+Since the look fixes (`docs/fresh/look-fix.md`), a crossfade also draws both scenes through one camera (`SceneShow.camera`), each value eased from the scene before's camera at its moment to the scene after's at its own, so the two phones lie on each other and only the screens and grounds dissolve. A zoom-through's growing is drawn by each scene's camera (its field of view's tangent divided by the scale, its words moved and sized with it), not by scaling the scene's picture, and a scene at opacity 0 is still painted, so the next scene's parts are found while it is still invisible.
+
 `evaluate(scene, t, carried: …)` is unchanged otherwise. A carried part's slot shows what it leaves (its ghost, gap, and so on), and its own copy is not drawn.
 
 ## The script
@@ -209,7 +211,7 @@ All of this is in the Mac editor (`blaq_reel/lib/src/editor/studio/`); the pictu
   - `FilmDoc.pairable(j)` finds the same widget, at the same match, on the same screen in both scenes. That is what the join offers to pair.
 - **The flight** (`film_stage.dart`):
   1. Each scene's stage reports where the part's slot-sized box is drawn right now, at its pose through its camera, as four corners in the stage's points (`ShotStageHandle.quad`). This works even while the scene does not draw the part.
-  2. Each corner is moved as its scene is moved by the join (the push's shift, the zoom's scale).
+  2. Each corner is moved as its scene is moved by the join (the push's shift; a zoom's scale is drawn by the scene's camera, so its corners have it already).
   3. The flying corners are the two sets mixed by the eased progress, corner by corner.
   4. The part's live copy is laid on those corners by a homography (`boxOntoQuad`, with a test that every corner lands to 1e-9). Drawing goes through `FlatTransform`, so its pixels repeat.
   5. The partner's copy is drawn underneath, and the part's own copy fades off it. They are the same widget here, so only a difference between the two would show.
@@ -240,7 +242,7 @@ From the render's report (`render/khumio-promo.report.json`, `checks`):
   2. each scene as a layer: its ground, then a `ShotStage` per phone;
   3. the morphs;
   4. the titles.
-- **A join's move and scale are applied through `FlatTransform`**, like every tilted layer, so its pixels repeat between launches. A crossfade's opacity is a plain `Opacity`.
+- **A join's move is applied through `FlatTransform`**, like every tilted layer, so its pixels repeat between launches. A crossfade's opacity is a plain `Opacity`. (A zoom-through's scale was a `FlatTransform` too, until a render showed the zoomed phone's screen black: it is the camera's now.)
 - **Grounds can be swapped at render time.** `BLAQ_REEL_GROUNDS="film=#FFD97A #FFF3D1;goals=image \"media/wash.png\""` replaces the film's ground (one ground for the whole film) or a scene's, for that launch. The grounds swapped are written into the report.
 - The report gained `scenes` (where each starts), `joins` (frames and morphs), and per frame the scenes shown, their times and join moves, the carried parts, each part's corners, and each morph's two ends.
 

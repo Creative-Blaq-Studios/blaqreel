@@ -10,8 +10,8 @@ import 'lexer.dart';
 /// slowly from the left to the right of it and comes a little closer.
 ///
 /// It frames the phone a little above the middle (`aim y -0.45` lifts it;
-/// `distance 23.5` keeps it about 59% of the frame's height), so its foot
-/// stays above about 77% of the frame: clear of captions, whose pill sits
+/// `distance 23.5` keeps it about 57% of the frame's height), so its foot
+/// stays above about 76% of the frame: clear of captions, whose pill sits
 /// 150 points above the frame's foot, when the film gets a voice-over.
 /// [label] (what people call the screen) goes in the remark at the top.
 ///
