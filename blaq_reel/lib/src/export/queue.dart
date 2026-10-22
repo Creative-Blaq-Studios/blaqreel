@@ -8,6 +8,7 @@ import 'dart:io';
 
 import '../clock/frame_encoder.dart';
 import 'job.dart';
+import 'launch.dart';
 
 /// Where a job is in the queue.
 enum JobState {
@@ -71,8 +72,11 @@ class ExportQueue {
       'BLAQ_REEL_SCREEN',
       'BLAQ_REEL_FRAMES',
       'BLAQ_REEL_SOUND',
+      'BLAQ_REEL_VISIBLE',
     ],
     this.extraEnvironment = const {},
+    this.watchdog = const Watchdog(),
+    this.starter,
   });
 
   /// The built app's executable.
@@ -98,22 +102,28 @@ class ExportQueue {
   /// More environment for each launch.
   final Map<String, String> extraEnvironment;
 
+  /// When a launch is given up on (no first frame, no progress).
+  final Watchdog watchdog;
+
+  /// Starts each launch (tests pass a fake); null is `Process.start`.
+  final ProcessStarter? starter;
+
   /// The runs, in order, once [run] is called.
   final runs = <JobRun>[];
 
   /// Rings whenever a run changes.
   final changes = StreamController<void>.broadcast();
 
-  Process? _process;
+  AppLaunch? _launch;
   bool _stopped = false;
 
   /// Whether a job is rendering now.
-  bool get busy => _process != null;
+  bool get busy => _launch != null;
 
   /// Stops after the job rendering now (which is ended too).
   void stop() {
     _stopped = true;
-    _process?.kill();
+    _launch?.stop();
   }
 
   /// Renders [jobs], one after another; completes when all have run.
@@ -134,24 +144,20 @@ class ExportQueue {
     return runs;
   }
 
+  RenderLock? _held;
+
+  // mkdir, not Directory.create: that succeeds on a folder already there,
+  // so it would never wait.
   Future<void> _takeLock() async {
     final l = lock;
     if (l == null) return;
-    // mkdir, not Directory.create: that succeeds on a folder already
-    // there, so it would never wait.
-    while ((await Process.run('mkdir', [l])).exitCode != 0) {
-      await Future<void>.delayed(const Duration(seconds: 15));
-    }
+    _held = RenderLock(l);
+    await _held!.take();
   }
 
   void _dropLock() {
-    final l = lock;
-    if (l == null) return;
-    try {
-      Directory(l).deleteSync();
-    } on FileSystemException {
-      // Already gone.
-    }
+    _held?.release();
+    _held = null;
   }
 
   Future<void> _one(JobRun r) async {
@@ -176,9 +182,9 @@ class ExportQueue {
     try {
       r.message = 'starting';
       changes.add(null);
-      final p = await Process.start(
-        app,
-        const [],
+      final progress = RegExp(r'frame (\d+) of (\d+)');
+      final launch = _launch = AppLaunch(
+        app: app,
         environment: {
           for (final k in passEnvironment)
             if (Platform.environment[k] != null) k: Platform.environment[k]!,
@@ -188,43 +194,46 @@ class ExportQueue {
           'BLAQ_REEL_HASH': '1',
           ...extraEnvironment,
         },
+        watchdog: watchdog,
+        starter: starter ?? Process.start,
+        diagnose: (n) => '$stem.hang-$n.txt',
+        onAttempt: (n) {
+          if (n == 1) return;
+          r
+            ..written = 0
+            ..message = 'no first frame: launching again';
+          changes.add(null);
+        },
+        onLine: (line) {
+          final m = progress.firstMatch(line);
+          if (m != null) {
+            r.written = int.parse(m.group(1)!);
+            r.message = 'rendering';
+            changes.add(null);
+          } else if (line.contains('warm-up pass')) {
+            r.message = 'warmed up';
+            changes.add(null);
+          } else if (line.contains('warming up')) {
+            r.message = 'warming up';
+            changes.add(null);
+          }
+        },
       );
-      _process = p;
-      final log = StringBuffer();
-      final progress = RegExp(r'frame (\d+) of (\d+)');
-      final out = p.stdout
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())
-          .listen((line) {
-            log.writeln(line);
-            final m = progress.firstMatch(line);
-            if (m != null) {
-              r.written = int.parse(m.group(1)!);
-              r.message = 'rendering';
-              changes.add(null);
-            } else if (line.contains('warm-up pass')) {
-              r.message = 'warmed up';
-              changes.add(null);
-            }
-          });
-      final err = p.stderr.transform(utf8.decoder).listen(log.write);
-      final code = await p.exitCode;
-      await out.cancel();
-      await err.cancel();
-      _process = null;
-      File('$stem.stdout.txt').writeAsStringSync('$log');
+      final result = await launch.run();
+      _launch = null;
+      File('$stem.stdout.txt').writeAsStringSync(result.output);
       r.took = watch.elapsed;
-      if (code != 0 || !file.existsSync()) {
+      if (!result.ok || !file.existsSync()) {
         final e = File('$stem.error.txt');
         r
           ..state = JobState.failed
           ..message =
-              'render failed (exit $code)'
+              'render failed (${result.problem ?? 'no file written'})'
               '${e.existsSync() ? ': ${e.readAsLinesSync().first}' : ''}';
         return;
       }
     } finally {
-      _process = null;
+      _launch = null;
       _dropLock();
     }
     r.message = 'checking';
@@ -405,13 +414,15 @@ Future<List<ExportJob>> planWithApp({
   required String root,
   required String script,
   String? out,
+  Watchdog watchdog = const Watchdog(framesExpected: false),
 }) async {
   final dir = Directory.systemTemp.createTempSync('blaq_reel_plan');
   try {
     final plan = '${dir.path}/plan.json';
-    final r = await Process.run(
-      app,
-      const [],
+    // The plan launch draws nothing: it must be done within the start-up
+    // time, and gets a second launch if not.
+    final r = await AppLaunch(
+      app: app,
       environment: {
         'BLAQ_REEL_ROOT': root,
         'BLAQ_REEL_SHOT': script,
@@ -419,10 +430,17 @@ Future<List<ExportJob>> planWithApp({
         'BLAQ_REEL_PLAN': plan,
         'BLAQ_REEL_EXPORT_OUT': ?out,
       },
-    );
+      watchdog: Watchdog(
+        start: watchdog.start,
+        stall: null,
+        startRetries: watchdog.startRetries,
+        framesExpected: false,
+      ),
+    ).run();
     if (!File(plan).existsSync()) {
       throw StateError(
-        'the app wrote no plan (exit ${r.exitCode}): ${r.stdout}${r.stderr}',
+        'the app wrote no plan (${r.problem ?? 'exit ${r.exitCode}'}): '
+        '${r.output}',
       );
     }
     return [

@@ -7,8 +7,9 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 
-import '../src/export/job.dart';
+import '../src/export/launch.dart';
 import '../src/export/queue.dart';
+import 'mac_render.dart';
 import 'repeat.dart';
 
 /// `blaq_reel export <film.reel>`.
@@ -31,13 +32,8 @@ class ExportCommand extends Command<int> {
       ..addOption(
         'out',
         help: 'Where the files go. Default: app_reels/out/export/<film>.',
-      )
-      ..addOption(
-        'lock',
-        help:
-            'A folder each render makes while it runs and removes after, so '
-            'renders on this machine take turns.',
       );
+    addWatchOptions(argParser, lockByDefault: false);
   }
 
   @override
@@ -68,24 +64,19 @@ class ExportCommand extends Command<int> {
     final out = r['out'] == null
         ? null
         : Directory(r['out'] as String).absolute.path;
-    final lock = r['lock'] as String?;
+    final lock = lockOf(r, byDefault: false);
+    final watchdog = watchdogOf(r, usage);
     // Even the launch that only plans takes its turn.
-    if (lock != null) {
-      while ((await Process.run('mkdir', [lock])).exitCode != 0) {
-        await Future<void>.delayed(const Duration(seconds: 15));
-      }
-    }
-    List<ExportJob> jobs;
-    try {
-      jobs = await planWithApp(
+    var jobs = await RenderLock.around(
+      lock,
+      () => planWithApp(
         app: app,
         root: Directory.current.path,
         script: script.path,
         out: out,
-      );
-    } finally {
-      if (lock != null) Directory(lock).deleteSync();
-    }
+      ),
+      waiting: stdout.writeln,
+    );
     final only = (r['only'] as String?)
         ?.split(',')
         .map((s) => s.trim())
@@ -116,6 +107,8 @@ class ExportCommand extends Command<int> {
       script: script.path,
       ffmpeg: Platform.environment['BLAQ_REEL_FFMPEG'],
       lock: lock,
+      watchdog: watchdog,
+      extraEnvironment: {if (r['visible'] as bool) 'BLAQ_REEL_VISIBLE': '1'},
     );
     var last = '';
     queue.changes.stream.listen((_) {

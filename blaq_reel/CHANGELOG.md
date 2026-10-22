@@ -18,6 +18,22 @@
 
 ### Added
 
+- **A scene script renders from the terminal**: `blaq_reel render
+  <film.reel>` finds the app's Mac build (or builds it when it is missing
+  or older than its sources), launches it in render mode with its window
+  out of sight, and writes the MP4 with the film's sound to
+  `app_reels/out/render/<film>/`, printing the path and a summary.
+  `blaq_reel stills <film.reel>` (`--at`, `--every`, or a handful a scene)
+  draws only the frames it needs and writes the stills with a labelled
+  contact sheet. Both take the machine's render lock themselves.
+- **A watchdog on every render launch** (`render`, `stills`, `repeat`,
+  `export` and the editor's Export dialog): a launch that draws no first
+  frame in 120 s is killed and launched once more; one that prints no
+  progress for 180 s is killed; either way the render lock is let go and
+  the reason printed, with the hung app's stacks beside its log.
+  `--start-timeout` and `--stall-timeout` set them.
+- **Renders keep their window out of sight**: the app never becomes active
+  or takes the focus, and stays out of App Nap. `--visible` shows it.
 - **Exports** (`blaq_reel export <film.reel>`, and the editor's Export
   dialog): a film's `export` block makes the film in every shape (9:16,
   16:9, 1:1, 4:5, each with per-scene framing nudges), a clip per scene
