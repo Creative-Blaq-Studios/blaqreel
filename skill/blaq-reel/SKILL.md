@@ -197,7 +197,9 @@ dart run blaq_reel stills app_reels/shots/first.reel
 ```
 
 The first `stills` builds the Mac app: **several minutes** (2 to 15 on a
-busy machine). Later runs reuse the build.
+busy machine). Later runs reuse the build, and the render app stays up out
+of sight for 10 minutes after each `stills`, so the next one skips its
+start.
 
 **Check:** `doctor` exits 0, and you have opened
 `app_reels/out/stills/first/contact.png` and looked at it: the app's real
@@ -330,7 +332,23 @@ the middle of each join, and
 lays them out on `app_reels/out/stills/<film>/contact.png`, each labelled
 with its scene, time and frame. `--at 2s,4.5s,45f` or `--every 1s` pick
 other moments. It draws only the frames it needs, so it is much faster than
-a render.
+a render. Its last line says where the time went (`time: … warm-up 7.8 s
+· draw 1.3 s …`).
+
+**After the first sheet, add `--changed`** every time:
+
+```bash
+dart run blaq_reel stills app_reels/shots/<film>.reel --changed
+```
+
+It keeps each still whose scene, the joins beside it and the film level
+(size, grounds, titles, captions) are unchanged since the last sheet, and
+draws only the rest, so a note about one scene redraws that scene's stills
+(and the joins it shows in). The kept stills are byte for byte what a full
+run draws; the list marks them `(kept)`. A still in a join replays the
+scene before it from its start, so a change to a scene redraws the
+neighbour's frames up to the join too. An edit to the film level, a
+scene's length or the build redraws everything, by itself.
 
 1. **Look at `contact.png` yourself first.** Fix what reads badly: a part
    that lifted the wrong widget, words over a busy screen or cut off at the
@@ -341,7 +359,9 @@ a render.
    and say what the film is, scene by scene.
 3. **Take their notes in plain words** ("the card lands too hard", "hold
    here longer", "make it yellow"). Turn each into the smallest `.reel`
-   edit that does it, say which lines changed, and show the stills again.
+   edit that does it, say which lines changed, and show the stills again
+   (`stills --changed`). For a note about one moment, `--at` that moment
+   first is quicker still; finish with the sheet.
 
 Editing the `.reel` never rebuilds the app. Editing `host.dart`,
 `kit.dart`, the app's Dart or its assets does: the next `stills` or
@@ -425,10 +445,16 @@ Tell the person:
   from the film's path and rebuild it when anything it is made from
   changed: the app's `lib/`, `app_reels/**/*.dart`,
   `assets/`, the pubspecs and locks, the editor's `macos/`, or a
-  path-dependency package. A debug build takes minutes; the first launch of
-  a fresh build is slower than the next. `.reel` files, sounds and media
-  are read at run time and never cause a rebuild. `--no-build` uses the
-  build as it is.
+  path-dependency package. The build is a **profile** build (`--mode
+  debug` for another): several times faster to render than debug, with the
+  same pixels. It takes minutes; the first launch of a fresh build is
+  slower than the next. `.reel` files, sounds and media are read at run
+  time and never cause a rebuild. `--no-build` uses the build as it is.
+- **The warm app.** `stills` leaves the render app up, out of sight, for
+  10 minutes (`--warm 30` for longer, `--warm off` for none, which also
+  tells one that is up to quit). It reads the film afresh each time, takes
+  the render lock only while it draws, and quits when its build changes.
+  It is watched as a launch is.
 - **The render lock.** Only one render runs on a machine at a time.
   `render` and `stills` take the machine's lock themselves: **never wrap
   them in a lock of your own**, or they wait for you forever. `repeat` and

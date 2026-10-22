@@ -382,7 +382,7 @@ commands have a heading of their own.
 | `doctor [--json]` | What the Mac path needs, each line ✓, ✗ (required, missing) or ○ (optional, or made later by itself, such as the build), with its fix, grouped: this Mac (macOS 12+, a Metal GPU, Xcode, its first launch and licence, the command line tools, CocoaPods optional), this machine (Flutter ≥ 3.47.0, FFmpeg, libx264, the filters `tmix`, `noise`, `loudnorm`, `sidechaincompress`), the app (`app_reels/`), the editor package (its dependencies, its `blaq_reel` taken as the app's is, links, macOS target, Flutter GPU, entitlements, launcher, every `shots/*.reel` read with no errors and each phone's screen staged, packages resolved, built), then the optional narration, loop, hero and device-clip tools. Exits 1 when a required line is missing. `--json`: `ok`, `platform`, `app`, and each check's `group`, `id`, `name`, `ok`, `required`, `fix`. |
 | `init [--no-mac] [--no-pub] [--force]` | [Setting up](#setting-up). |
 | `lsp --check <file.reel> …` | Prints each file's problems (or `no problems`), exits 1 on an error: the grammar, and, for a script in an app with a `kit.dart`, a `phone` whose screen the kit does not stage. Pure Dart: it runs anywhere and needs no build. Without `--check`: the language server on stdin and stdout (VS Code: `editors/vscode/` in the BlaqReel repository). |
-| `stills <film.reel> [--at 2s,4.5s,45f \| --every 1s]` | PNG stills and a contact sheet. By default four a scene (6 %, 35 %, 65 %, 94 % of the way through) and the middle of each join. Only the frames needed are drawn: each still is replayed from the start of the earliest scene showing on it. Writes `app_reels/out/stills/<film>/`. `--format`, `--fps`, `--lang` and `--hooks` are the JSON reels': given for a `.reel`, each is named as doing nothing. |
+| `stills <film.reel> [--at 2s,4.5s,45f \| --every 1s] [--changed] [--warm 10\|off]` | PNG stills and a contact sheet. By default four a scene (6 %, 35 %, 65 %, 94 % of the way through) and the middle of each join. Only the frames needed are drawn: each still is replayed from the start of the earliest scene showing on it. Writes `app_reels/out/stills/<film>/`. `--changed` keeps each still of the last sheet whose key is unchanged and draws only the rest (below). The render app stays up out of sight for `--warm` minutes (10) after, so the next call skips its start; `--warm off` launches it for this call alone and tells a warm one to quit. The last line says where the time went. `--format`, `--fps`, `--lang` and `--hooks` are the JSON reels': given for a `.reel`, each is named as doing nothing. |
 | `render <film.reel>` | The film's MP4 with its sound mixed under it, at the film's own size and rate: `app_reels/out/render/<film>/<film>.mp4`. Prints the path, frames, length, size, time taken, the sound (music, cues, voice lines, LUFS) and the report's path. `--no-audio` renders it silent; `--open` and `--reveal` show the MP4. The other JSON-reel options (`--format`, `--4k`, `--quick`, `--draft`, `--fps`, `--loudness`, `--jobs`, …) do nothing for a `.reel`, and the command says so for each one given: a film's size and rate are its own, and other shapes come from `export`. |
 | `export <film.reel> [--list] [--only id,id] [--out <dir>]` | Everything the film's `export` block lists, each file in its own launch, one at a time, each checked with ffprobe (size, frames, length, alpha); writes `export.json`. `--list` prints the files and their ids and makes none. Builds the Mac app first when it is stale, as `render` does. |
 | `repeat <film.reel> [--runs 6] [--job <id>] [--out <dir>] [--preset ultrafast]` | Renders it in several fresh launches and exits 1 if any frame or the decoded sound differs; `--job` checks one export file instead. Writes `app_reels/out/repeat/<film>/`. Builds the Mac app first when it is stale. |
@@ -394,7 +394,7 @@ Options `render` and `stills` share (`a .reel` in their help); `export`,
 | Option | |
 | --- | --- |
 | `--app <.app or executable>` | Launch that build as it is. |
-| `--mode debug\|profile\|release` | Which build to find or make (debug). |
+| `--mode debug\|profile\|release` | Which build to find or make (profile). |
 | `--no-build` | Use the build that is there, even when stale (it says so). |
 | `--out <dir>` | Write there instead. |
 | `--lock <dir>\|none` | The render lock (default: the machine's, below). |
@@ -433,7 +433,10 @@ anything it is made from is newer than it: the app's `lib/`,
 the app, the editor package and the workspace; and every package taken from
 a folder of its own (a path dependency). The check takes under a second.
 What a render reads at run time never rebuilds: `.reel` files, sounds,
-media, `app_reels/out/`. A debug build takes minutes (2 to 15 on a busy
+media, `app_reels/out/`. The build is a profile build unless `--mode`
+names another: its Dart is compiled ahead of time, so frames draw about
+three times faster than in a debug build, with the same pixels (a test
+film's 600 frames were byte for byte the same in both). A build takes minutes (2 to 15 on a busy
 machine), and the first launch of a fresh build is slower than the next.
 `--no-build` uses the build as it is (saying it is stale), and `--app`
 names another build to use as it is.
@@ -461,6 +464,36 @@ retried. Before a kill the app's stacks are written with macOS `sample`
 beside the log (`launch.txt.hang-1.txt`). The failure says why: `The render
 failed: the app drew no first frame in 120 s (2 launches); killed.`
 
+**`stills --changed`.** Every still in `stills.json` carries a key: a
+SHA-256 of what its pixels are made from. That is the film level as a
+frame draws it (size, rate, length, grounds, titles), the frame's number,
+each scene showing on it (its JSON without notes, music or cue sounds, its
+first frame, and the joins on either side of it), and the launch (the
+build, by its files' sizes and times; grounds swapped with
+`BLAQ_REEL_GROUNDS`; the captions). Nothing else reaches a frame: a scene
+draws on its own clock from its mount, and only a join reaches across two
+scenes. With `--changed`, a still whose key is in the last `stills.json`
+is read back from its PNG, checked against its recorded SHA-256, and kept;
+the rest are drawn as usual, each from its scene's start. Notes, music,
+cues, remarks, the export block and other scenes change no key; a scene's
+length moves every later frame, so it changes them all.
+
+**The warm app.** `stills` hands its job to a render app left up from the
+last call (`app_reels/out/warm/stills-<mode>.json` says where it listens,
+on 127.0.0.1, with a token), or starts one, detached and out of sight.
+Each job brings its own settings and reads the film afresh; the app takes
+the render lock while it draws and lets it go after, and stays up
+`--warm` minutes idle. It quits when its state file goes (`--warm off`
+removes it), when a job fails, or when the command that sent the job goes
+away mid-job; a command whose build is newer ends the old app and starts
+one of its own. The job is watched as a launch is: waiting for the lock
+is not a stall, but once the app holds it, no line for
+`--stall-timeout` gets the app's stacks sampled and the app killed (and
+the lock let go if it held it). An app that does not come up within
+`--start-timeout` is killed, and the call launches cold. Its own log is
+`app_reels/out/warm/stills-<mode>.json.log`. Only `stills` uses it;
+`render`, `export` and `repeat` launch fresh.
+
 **The window.** A render launch never takes the focus, has no Dock icon and
 is drawn out of sight (`NSApp.setActivationPolicy(.prohibited)`, alpha 0),
 on the first display; its frames are identical to a visible window's.
@@ -478,14 +511,17 @@ same way when it is launched from the editor), `BLAQ_REEL_GROUNDS` (swap grounds
 `BLAQ_REEL_PRESET` (libx264's preset, `medium`), `BLAQ_REEL_HASH=0` (skip
 each frame's SHA-256), `BLAQ_REEL_FRAMES=75,149` (keep those frames as PNGs
 in `<film>.frames/`), `BLAQ_REEL_WARMUP=0` (skip the warm-up pass),
-`BLAQ_REEL_VISIBLE`.
+`BLAQ_REEL_VISIBLE`. The commands set `BLAQ_REEL_STILLS_KEEP=1` for
+`--changed` and `BLAQ_REEL_SERVE` (with `BLAQ_REEL_SERVE_IDLE`) for a warm
+app themselves.
 
 ## Output of a scene script
 
 | Where | What |
 | --- | --- |
-| `app_reels/out/render/<film>/` | `<film>.mp4` (H.264, AAC 48 kHz stereo when there is sound), `<film>.report.json` (every frame's SHA-256, the scenes, joins, morphs, each part's corners per frame, the sound: loudness, duck stretches, captions, who voiced each line), `<film>.sound.wav`, `launch.txt` (all the app printed), `error.txt` on a failure |
-| `app_reels/out/stills/<film>/` | `f0287-9.57s.png` and the like, `contact.png` (every still in a grid, labelled `scene → scene · time · frame`), `stills.json` (frames, times, scenes, files, hashes); emptied of last time's PNGs first |
+| `app_reels/out/render/<film>/` | `<film>.mp4` (H.264, AAC 48 kHz stereo when there is sound), `<film>.report.json` (every frame's SHA-256, the scenes, joins, morphs, each part's corners per frame, the sound: loudness, duck stretches, captions, who voiced each line, `timings`: each stage's milliseconds), `<film>.sound.wav`, `launch.txt` (all the app printed), `error.txt` on a failure |
+| `app_reels/out/stills/<film>/` | `f0287-9.57s.png` and the like, `contact.png` (every still in a grid, labelled `scene → scene · time · frame`), `stills.json` (frames, times, scenes, files, hashes, each still's key and whether it was kept, the runs drawn, and `timings`: each stage's milliseconds); last time's PNGs go first (with `--changed`, those not kept) |
+| `app_reels/out/warm/` | the warm app's state file and log |
 | `app_reels/out/export/<film>/` | `<film>-9x16.mp4`, `-16x9`, `-1x1`, `-4x5` (`<film>.mp4` with no `format`), `clips/<film>-01-<scene>-9x16.mp4`, `<film>-9x16-alpha.mov\|webm`, `layers/<film>[-<scene>]-9x16-<layer>.mov\|webm`, each with `.report.json`, `.job.json`, `.log.txt`; `export.json` |
 | `app_reels/out/repeat/<film>/` | each run's MP4 and report, and `repeat.json` |
 | `app_reels/out/build/` | the Mac build's log |

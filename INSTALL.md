@@ -212,8 +212,10 @@ dart run blaq_reel doctor
 dart run blaq_reel stills app_reels/shots/first.reel
 ```
 
-The first `stills` builds the Mac app: it takes several minutes (2 to 15),
-then draws four stills and a contact sheet.
+The first `stills` builds the Mac app (a profile build): it takes several
+minutes (2 to 15), then draws four stills and a contact sheet. It leaves
+the render app running out of sight for 10 minutes, so the next `stills`
+starts at once; it quits by itself (`--warm off` stops it now).
 
 **Check:** `doctor` exits 0, and `app_reels/out/stills/first/contact.png`
 shows the app's real screen on the 3D phone, in its own fonts and theme.
