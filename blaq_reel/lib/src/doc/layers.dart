@@ -216,8 +216,15 @@ class PartLayer extends DocLayer {
   @override
   List<Prop> get props => Prop.layer;
 
-  /// What it leaves: its own choice, else its kind's default, else Ghost.
-  LeaveBehind get leaves => leave ?? partKind?.leaves ?? LeaveBehind.ghost;
+  /// What it leaves: its own choice, else its kind's default (for a part
+  /// that [moves], one that never leaves the original), else Ghost.
+  LeaveBehind get leaves =>
+      leave ??
+      (moves ? partKind?.leavesMoving : partKind?.leaves) ??
+      LeaveBehind.ghost;
+
+  /// Whether its path takes it off its slot: a key with x, y or z not 0.
+  bool get moves => path.any((k) => k.at.x != 0 || k.at.y != 0 || k.at.z != 0);
 
   @override
   (double, double) span(double duration) => (lift, duration);

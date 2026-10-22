@@ -474,6 +474,43 @@ void main() {
       expect(part(PartKind.photo).leaves, LeaveBehind.gap);
     });
 
+    test('given no choice, when a part moves off its slot, then it never '
+        'leaves its original, so the screen does not show it twice', () {
+      // Given parts of every kind whose path lifts them off the glass
+      PartLayer part(PartKind? k) => PartLayer(
+        id: 'p',
+        type: 'X',
+        partKind: k,
+        path: [
+          PathKey(0, vm.Vector3.zero()),
+          PathKey(1, vm.Vector3(0, -10, 120)),
+        ],
+      );
+
+      // When what each leaves is read
+      // Then fields, buttons and words leave a ghost, photos still a gap
+      expect(part(PartKind.field).moves, isTrue);
+      expect(part(PartKind.field).leaves, LeaveBehind.ghost);
+      expect(part(PartKind.button).leaves, LeaveBehind.ghost);
+      expect(part(PartKind.text).leaves, LeaveBehind.ghost);
+      expect(part(PartKind.row).leaves, LeaveBehind.ghost);
+      expect(part(PartKind.photo).leaves, LeaveBehind.gap);
+      // And a part whose keys all sit in its slot keeps its kind's default
+      final still = PartLayer(
+        id: 'p',
+        type: 'X',
+        partKind: PartKind.field,
+        path: [PathKey(0, vm.Vector3.zero())],
+      );
+      expect(still.moves, isFalse);
+      expect(still.leaves, LeaveBehind.original);
+      // And a choice still wins
+      expect(
+        (part(PartKind.field)..leave = LeaveBehind.original).leaves,
+        LeaveBehind.original,
+      );
+    });
+
     test(
       'given a choice, when evaluated, then the choice wins over the kind',
       () {

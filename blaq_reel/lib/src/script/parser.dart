@@ -3,6 +3,7 @@
 // indent, which line it is from its first words, and its values from the
 // slots and clauses its form allows. Every problem has its place and, when
 // the script can guess what was meant, a quick fix.
+import '../doc/leave.dart';
 import 'lexer.dart';
 import 'numbers.dart';
 import 'schema.dart';
@@ -1165,6 +1166,7 @@ class _Parser {
         parts++;
         _layer(p, length);
         _path(p);
+        _leaveOriginal(p);
       }
     }
     final camera = scene.child('camera');
@@ -1498,6 +1500,26 @@ class _Parser {
         }
       }
     }
+  }
+
+  /// A part that moves off its slot while leaving its original shows
+  /// twice: the original stays and the copy flies.
+  void _leaveOriginal(ScriptLine part) {
+    final leave = part.child('leave');
+    if (leave?.values['leave'] != LeaveBehind.original.word) return;
+    final moves = part.childrenOf('at').any((k) {
+      final v = k.values['move'];
+      return v is List<double> && v.any((x) => x != 0);
+    });
+    if (!moves) return;
+    diagnostics.add(
+      Diagnostic(
+        leave!.spans['leave']!,
+        'This part moves off its slot, so its original stays and the screen '
+        'shows it twice: leave ghost or gap, or keep it in its slot.',
+        severity: Severity.warning,
+      ),
+    );
   }
 
   /// What each line points at.

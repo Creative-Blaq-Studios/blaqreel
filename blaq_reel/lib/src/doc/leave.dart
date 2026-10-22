@@ -96,6 +96,14 @@ enum PartKind {
     button || text || field => LeaveBehind.original,
     photo => LeaveBehind.gap,
   };
+
+  /// What this kind leaves when nothing is chosen and it moves off its
+  /// slot: never the original, which would show the part twice (a lifted
+  /// field over its own field). Photos a Gap, everything else a Ghost.
+  LeaveBehind get leavesMoving => switch (this) {
+    photo => LeaveBehind.gap,
+    _ => LeaveBehind.ghost,
+  };
 }
 
 /// What the rest of the screen does while parts are lifted.

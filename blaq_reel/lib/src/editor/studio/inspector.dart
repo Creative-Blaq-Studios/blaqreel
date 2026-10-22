@@ -608,8 +608,10 @@ class _LeaveSection extends StatelessWidget {
         const SizedBox(height: 5),
         Text(
           part.leave == null
-              ? 'The default for a ${kind?.label ?? 'part'}.'
-              : 'Chosen for this lift.${kind == null ? '' : ' A ${kind.label} would leave ${kind.leaves.label}.'}',
+              ? 'The default for a ${kind?.label ?? 'part'}'
+                    '${part.moves ? ' that moves off its slot' : ''}.'
+              : 'Chosen for this lift.${kind == null ? '' : ' A ${kind.label} would leave ${(part.moves ? kind.leavesMoving : kind.leaves).label}.'}'
+                    '${part.leave == LeaveBehind.original && part.moves ? ' It moves off its slot, so the screen shows it twice.' : ''}',
           style: const TextStyle(color: St.fg3, fontSize: 11),
         ),
         if (part.leave != null)

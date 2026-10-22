@@ -4,6 +4,12 @@
 
 ### Fixed
 
+- **A lifted field or button no longer shows twice.** Buttons, words and
+  fields leave their original by default, so one lifted off its slot
+  showed on the screen twice (Ask's two input bars). A part whose path
+  moves it (any `move` key with x, y or z not 0) now leaves a ghost by
+  default (a photo a gap), the inspector says so, and `lsp --check` warns
+  when `leave original` is written on a part that moves.
 - **A part the app builds later can lift.** Parts were found only when a
   scene mounted, so a widget the app makes later (Say it's rows as the
   words are heard, Ask's chart once it answers) failed the scene with

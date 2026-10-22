@@ -432,11 +432,14 @@ is x and y from its slot, z above the glass.
   top to bottom. A part has to be on its screen only from its `lift at`:
   one the app builds later (a row as speech is heard, a chart once an
   answer comes) is looked for every frame until then, and a render fails
-  naming the part only when it is still missing at its lift. A part leaves its kind's default in its slot (rows and
-  cards a ghost; buttons, text and fields the original; photos a gap). To
-  take a widget off the screen without a trace: `leave gap` and `at 0s
-  opacity 0%`, not `hidden` (a hidden part leaves nothing in its slot, so
-  the original still shows).
+  naming the part only when it is still missing at its lift. A part leaves
+  its kind's default in its slot (rows and cards a ghost; buttons, text
+  and fields the original; photos a gap), but a part that moves off its
+  slot never leaves its original (the screen would show it twice): it
+  leaves a ghost, a photo a gap, and `lsp --check` warns on `leave
+  original` there. To take a widget off the screen without a trace: `leave
+  gap` and `at 0s opacity 0%`, not `hidden` (a hidden part leaves nothing
+  in its slot, so the original still shows).
 - **Ids**: phones `phone`, `phone-1`, …; parts `part-0`, `part-1`, … in
   their scene; words `text-0`; titles `title-0`; notes `note-0`.
 - **Morphs**: a part with `morph <name>` in scene j flies into the part

@@ -285,6 +285,24 @@ void main() {
       expect(parseScript('scene "x" 5s\n  phone p\n    at 6s x 1\n').ok, true);
     });
 
+    test('given a part that moves and leaves its original, then a warning '
+        'that it shows twice', () {
+      final d = only(
+        'scene "x" 5s\n  phone p\n    part T\n      leave original\n'
+        '      at 1s move 0 -10 120\n',
+      );
+      expect(d.severity, Severity.warning);
+      expect(d.message, contains('shows it twice'));
+      // A part that stays in its slot may leave its original
+      expect(
+        parseScript(
+          'scene "x" 5s\n  phone p\n    part T\n      leave original\n'
+          '      at 1s move 0 0 0\n',
+        ).diagnostics,
+        isEmpty,
+      );
+    });
+
     test('given corners on the phone, then a warning that they do nothing', () {
       final d = only('scene "x" 5s\n  phone p\n    at 1s corners 8\n');
       expect(d.severity, Severity.warning);

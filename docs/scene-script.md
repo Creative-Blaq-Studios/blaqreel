@@ -316,7 +316,7 @@ A key line keys every property it names at that time, arriving along its `ease` 
 | `kind row\|card\|button\|text\|field\|photo` | What kind of widget it is, which picks its default look. |
 | `hidden` | Not drawn. |
 | `lift at <time>` | When it leaves the glass. The part has to be on the screen only from then: one the app builds later (a row as speech is heard, a chart once an answer comes) is looked for every frame until its lift, and a render fails naming it only when it is still missing at its lift. |
-| `leave original\|ghost\|gap\|well\|skeleton` | What it leaves in its slot. Left out: its kind's default (rows and cards a ghost; buttons, text and fields the original; photos a gap). What it leaves keeps the part's shape: a card's own corners, or for a part that draws no background of its own (a row of a list) its slot inside the corners of the card that holds it. Such a part lifts on a background of the colour it sat on, in that card's corners (else the kit's `liftRadius`). |
+| `leave original\|ghost\|gap\|well\|skeleton` | What it leaves in its slot. Left out: its kind's default (rows and cards a ghost; buttons, text and fields the original; photos a gap), except that a part that moves off its slot (any `move` key with x, y or z not 0) never leaves its original, which would show it twice: it leaves a ghost (a photo a gap). `lsp --check` warns when `leave original` is written on a part that moves. What it leaves keeps the part's shape: a card's own corners, or for a part that draws no background of its own (a row of a list) its slot inside the corners of the card that holds it. Such a part lifts on a background of the colour it sat on, in that card's corners (else the kit's `liftRadius`). |
 | `shadow <percent>` | How dark its shadow gets (18%). |
 | `ghost <percent> [blur <n>] [saturation <percent>] [patch <colour>]` | How a ghost looks. |
 | `at <time> move <x y z> [bend <x y z>] [in <x y z>] [out <x y z>] [ease …]` | A key of its path: x and y from its slot, z above the glass. `bend` is a smooth handle (it leaves along it and arrives along its opposite); `in` and `out` set the two sides apart. Without `ease`, the path keeps its own even timing. Path keys go in time order. |
@@ -366,7 +366,7 @@ The parser places every problem on the words it is about, says it plainly, and o
 - `“x” is set twice on this line.` · `There is a “fps” line here already (line 2).`
 - `The path's keys go in time order: …` · `“bend” bends the path, so it goes on a line with move.`
 - `A scene needs its phone: …` · `Two layers have the id “same” …`
-- Warnings, which do not stop the scene being read: a key after the scene ends; corners on the phone or on words.
+- Warnings, which do not stop the scene being read: a key after the scene ends; corners on the phone or on words; `leave original` on a part that moves off its slot.
 
 ## Tools
 
