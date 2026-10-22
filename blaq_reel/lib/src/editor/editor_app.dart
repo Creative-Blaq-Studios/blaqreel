@@ -9,6 +9,7 @@ import '../fonts.dart';
 import '../ground.dart';
 import '../reel.dart';
 import '../spec.dart';
+import '../status_bar.dart';
 import 'screen_mount.dart';
 
 /// Starts the editor's window: a desktop app built together with the app
@@ -320,7 +321,8 @@ class _EditorHarnessState extends State<EditorHarness> {
                             host: widget.host,
                             screen: screen,
                             device: widget.kit.device,
-                            statusBar: widget.kit.statusBar,
+                            statusBar:
+                                widget.kit.statusBar ?? const ReelStatusBar(),
                             boundary: _boundary,
                           ),
                         ),

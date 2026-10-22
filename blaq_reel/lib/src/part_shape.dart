@@ -145,6 +145,10 @@ class PartShape {
     return found;
   }
 
+  /// The outline [box] itself draws or clips to, in its own box: a card's
+  /// decoration, a `Material`'s shape, a clip. Null when it draws none.
+  static PartShape? drawnBy(RenderBox box) => _read(box);
+
   /// Whether [ro] sits where [top] does and is as large, to within [_fit].
   static bool _fits(RenderBox ro, RenderBox top) {
     final r = MatrixUtils.transformRect(

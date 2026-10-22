@@ -26,7 +26,9 @@ import '../doc/path.dart' show radians;
 import '../doc/scene.dart';
 import '../editor/screen_mount.dart';
 import '../reel_type.dart';
+import '../status_bar.dart';
 import '../layer.dart';
+import '../part_shape.dart';
 import '../reel.dart';
 import '../spec.dart';
 import '../stage3d/flat_transform.dart';
@@ -203,7 +205,19 @@ class ShotStage extends StatefulWidget {
     this.layers,
     this.frameSize,
     this.fovScale = 1,
+    this.camera,
+    this.zoom = 1,
   });
+
+  /// A camera to draw through in place of the scene's own, for a join that
+  /// carries the camera from one scene's framing to the next (a
+  /// crossfade); the editor's [viewCamera] still comes first.
+  final CameraPose? camera;
+
+  /// The whole picture enlarged by this about the frame's centre (a
+  /// zoom-through): done by narrowing the camera's field of view, and
+  /// moving and sizing the words with it, so nothing is resampled.
+  final double zoom;
 
   /// The layers of the frame drawn (an export's layer apart); null draws
   /// every one. The rest still run and paint, unseen.
@@ -302,6 +316,14 @@ class _Found {
   /// What it looks like.
   final PartKind kind;
 
+  /// The outline it draws itself (a card's), in its own box; null when it
+  /// draws no background of its own (a row in a list, bare words).
+  PartShape? own;
+
+  /// The outline of the nearest widget round it that draws one and holds
+  /// it (the card a row sits in), and where that sits in screen points.
+  (PartShape, Rect)? holder;
+
   /// A third live copy, for the onion skin (made when first wanted).
   Widget? onion;
 
@@ -348,7 +370,7 @@ class _ShotStageState extends State<ShotStage> {
     screen: _screen,
     device: _device,
     boundary: _screenKey,
-    statusBar: widget.kit.statusBar,
+    statusBar: widget.kit.statusBar ?? const ReelStatusBar(),
   );
   late StageState _now = evaluate(
     widget.scene,
@@ -358,8 +380,10 @@ class _ShotStageState extends State<ShotStage> {
   late final ValueNotifier<StageCamera> _camera = ValueNotifier(_cameraNow());
 
   StageCamera _cameraNow() {
-    final c = stageCameraOf(widget.viewCamera?.value ?? _now.camera);
-    final k = widget.fovScale;
+    final c = stageCameraOf(
+      widget.viewCamera?.value ?? widget.camera ?? _now.camera,
+    );
+    final k = widget.fovScale / widget.zoom;
     if (k == 1) return c;
     return c.copyWith(fovY: 2 * math.atan(math.tan(c.fovY / 2) * k));
   }
@@ -508,12 +532,14 @@ class _ShotStageState extends State<ShotStage> {
             ..ground.value = given
             ..groundKnown = true;
         }
+        _shapeOf(found, root);
         _found[i] = found;
         changed = true;
       } else if (f.element != e || f.slot != rect) {
         f
           ..element = e
           ..slot = rect;
+        _shapeOf(f, root);
         changed = true;
       }
     }
@@ -534,6 +560,36 @@ class _ShotStageState extends State<ShotStage> {
     }
     widget.handle?._ready = all && _found.values.every((f) => f.groundKnown);
     if (!all) _lookSoon();
+  }
+
+  /// Reads [f]'s own outline, and the outline of what holds it when it
+  /// has none: what its ghost, its patch, its shadow and its lifted
+  /// background are drawn in.
+  static void _shapeOf(_Found f, Element root) {
+    f.own = PartShape.of(f.element);
+    f.holder = f.own == null ? _holderOf(root, f.element, f.slot) : null;
+  }
+
+  /// The outline of the nearest widget round [e] (below [root]) that draws
+  /// one and holds all of [slot], with its box in screen points.
+  static (PartShape, Rect)? _holderOf(Element root, Element e, Rect slot) {
+    (PartShape, Rect)? found;
+    e.visitAncestorElements((a) {
+      if (a == root) return false;
+      final ro = a is RenderObjectElement ? a.renderObject : null;
+      if (ro is RenderBox && ro.hasSize && ro.attached) {
+        final shape = PartShape.drawnBy(ro);
+        final box = shape == null ? null : _rectIn(root, a);
+        if (box != null &&
+            box.inflate(1).contains(slot.topLeft) &&
+            box.inflate(1).contains(slot.bottomRight - const Offset(1, 1))) {
+          found = (shape!, box);
+          return false;
+        }
+      }
+      return true;
+    });
+    return found;
   }
 
   /// The first element [pick] names among what the screen shows (a route
@@ -649,19 +705,37 @@ class _ShotStageState extends State<ShotStage> {
         image.dispose();
       }
       if (bytes == null || !mounted) return;
+      final data = bytes;
       final w = boundary.size.width.round();
+      final h = boundary.size.height.round();
+      Color at(double px, double py) {
+        final x = px.round().clamp(0, w - 1), y = py.round().clamp(0, h - 1);
+        final o = (y * w + x) * 4;
+        return Color.fromARGB(
+          255,
+          data.getUint8(o),
+          data.getUint8(o + 1),
+          data.getUint8(o + 2),
+        );
+      }
+
       for (final f in _found.values) {
         if (f.groundKnown) continue;
-        final x = (f.slot.left - 4).round().clamp(0, w - 1);
-        final y = f.slot.center.dy.round();
-        final o = (y * w + x) * 4;
+        final r = f.slot;
+        // A part that draws its own background (a card) sat on what is
+        // just outside it. One that draws none (a row in a list) sat on
+        // what shows through it: read inside its edges, where its padding
+        // is, and take the colour most of them agree on.
         f
-          ..ground.value = Color.fromARGB(
-            255,
-            bytes.getUint8(o),
-            bytes.getUint8(o + 1),
-            bytes.getUint8(o + 2),
-          )
+          ..ground.value = f.own != null
+              ? at(r.left - 4, r.center.dy)
+              : _most([
+                  at(r.left + 2, r.center.dy),
+                  at(r.left + 2, r.top + 3),
+                  at(r.right - 3, r.top + 3),
+                  at(r.left + 2, r.bottom - 3),
+                  at(r.right - 3, r.bottom - 3),
+                ])
           ..groundKnown = true;
       }
       setState(() {});
@@ -669,6 +743,51 @@ class _ShotStageState extends State<ShotStage> {
     } finally {
       _reading = false;
     }
+  }
+
+  /// The colour that shows up most in [cs] (the first, on a tie).
+  static Color _most(List<Color> cs) {
+    var best = cs.first, most = 0;
+    for (final c in cs) {
+      final n = cs.where((d) => d == c).length;
+      if (n > most) {
+        best = c;
+        most = n;
+      }
+    }
+    return best;
+  }
+
+  /// The outline part [f]'s lifted copy, its shadow and its look are drawn
+  /// in: its own, or (for a part with no background of its own) continuous
+  /// corners like the card that holds it, else the kit's [ReelKit.liftRadius].
+  PartShape _liftShape(_Found f) {
+    if (f.own case final own?) return own;
+    final h = f.holder?.$1;
+    final r = switch (h?.kind) {
+      PartShapeKind.superellipse || PartShapeKind.rounded => h!.radius,
+      _ => widget.kit.liftRadius,
+    };
+    return PartShape.superellipse(math.min(r, f.slot.shortestSide / 2));
+  }
+
+  /// The patch a part leaves, in the box its look is drawn in (the slot
+  /// grown by a point on every side, its origin a point above and left of
+  /// the slot's): the part's own outline grown by that point, or, for a part
+  /// with no outline of its own, its slot inside the outline of what holds
+  /// it (so a row's patch keeps its card's corners).
+  Path _patchPath(_Found f) {
+    final o = f.slot.topLeft - const Offset(1, 1);
+    final slot = (Offset.zero & f.slot.size).shift(const Offset(1, 1));
+    if (f.own case final own?) return own.pathIn(slot, grow: 1);
+    final box = Path()..addRect(slot.inflate(1));
+    final h = f.holder;
+    if (h == null) return box;
+    return Path.combine(
+      PathOperation.intersect,
+      box,
+      h.$1.pathIn(h.$2.shift(-o)),
+    );
   }
 
   /// The box a part's copy is laid out in: as wide as the part, and tall
@@ -698,6 +817,18 @@ class _ShotStageState extends State<ShotStage> {
         (ghost ? f.ghostBuilt : f.cardBuilt).element = el;
       },
     );
+    if (!ghost) {
+      // A part with no background of its own (a row of a list) lifts on
+      // one: the colour it sat on, in its card's corners, so it reads as a
+      // piece of the app and not as words floating over it.
+      copy = _Backing(
+        of: () {
+          final f = _found[i];
+          return f == null || f.own != null ? null : (f.ground, _liftShape(f));
+        },
+        child: copy,
+      );
+    }
     if (ghost) {
       final g = widget.scene.parts[i].ghost;
       copy = Stack(
@@ -1093,7 +1224,7 @@ class _ShotStageState extends State<ShotStage> {
   // ── Drawing ──────────────────────────────────────────────────────────
 
   Widget _leaveFor(_Found f, PartState s, int i) {
-    final radius = widget.kit.liftRadius;
+    final radius = _liftShape(f).radius;
     Widget patch(CustomPainter Function(Color) painter) =>
         ValueListenableBuilder<Color>(
           valueListenable: f.ground,
@@ -1117,7 +1248,8 @@ class _ShotStageState extends State<ShotStage> {
       ),
     };
     // The ghost's copy stays built whatever is shown, so switching back to
-    // a Ghost finds it live.
+    // a Ghost finds it live. Whatever it leaves keeps the part's shape: a
+    // rounded card's patch has its corners, a row's its card's.
     return Positioned(
       left: f.slot.left - 1,
       top: f.slot.top - 1,
@@ -1126,15 +1258,18 @@ class _ShotStageState extends State<ShotStage> {
         maintainState: true,
         maintainAnimation: true,
         maintainSize: true,
-        child: s.leave == LeaveBehind.ghost
-            ? f.ghost
-            : Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  ?look,
-                  Offstage(child: f.ghost),
-                ],
-              ),
+        child: ClipPath(
+          clipper: _PathClipper(_patchPath(f)),
+          child: s.leave == LeaveBehind.ghost
+              ? f.ghost
+              : Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    ?look,
+                    Offstage(child: f.ghost),
+                  ],
+                ),
+        ),
       ),
     );
   }
@@ -1179,29 +1314,6 @@ class _ShotStageState extends State<ShotStage> {
 
     Widget screen = _mount;
     if (widget.frozen) screen = TickerMode(enabled: false, child: screen);
-    if (s.focusAmount > 0) {
-      screen = switch (s.focus) {
-        ScreenFocus.blur => ImageFiltered(
-          imageFilter: ui.ImageFilter.blur(
-            sigmaX: 6 * s.focusAmount,
-            sigmaY: 6 * s.focusAmount,
-            tileMode: TileMode.clamp,
-          ),
-          child: screen,
-        ),
-        ScreenFocus.dim => Stack(
-          children: [
-            screen,
-            Positioned.fill(
-              child: ColoredBox(
-                color: Color.fromRGBO(10, 12, 18, 0.38 * s.focusAmount),
-              ),
-            ),
-          ],
-        ),
-        ScreenFocus.unchanged => screen,
-      };
-    }
     final screenChildren = <Widget>[screen];
     final layers = <StageLayer>[];
     _placements.clear();
@@ -1222,7 +1334,7 @@ class _ShotStageState extends State<ShotStage> {
                 at: pose.position,
                 light: widget.stage.keyLight,
                 darkness: ps.shadow * pose.opacity,
-                radius: widget.kit.liftRadius,
+                shape: _liftShape(f),
               ),
             ),
           ),
@@ -1254,6 +1366,33 @@ class _ShotStageState extends State<ShotStage> {
         ),
       );
     }
+    // What the rest of the screen does while parts are lifted covers what
+    // they leave too: a patch read off the screen as it was must dim (or
+    // blur) with the screen round it, or it shows as a bright box.
+    Widget surface = Stack(clipBehavior: Clip.none, children: screenChildren);
+    if (s.focusAmount > 0) {
+      surface = switch (s.focus) {
+        ScreenFocus.blur => ImageFiltered(
+          imageFilter: ui.ImageFilter.blur(
+            sigmaX: 6 * s.focusAmount,
+            sigmaY: 6 * s.focusAmount,
+            tileMode: TileMode.clamp,
+          ),
+          child: surface,
+        ),
+        ScreenFocus.dim => Stack(
+          children: [
+            surface,
+            Positioned.fill(
+              child: ColoredBox(
+                color: Color.fromRGBO(10, 12, 18, 0.38 * s.focusAmount),
+              ),
+            ),
+          ],
+        ),
+        ScreenFocus.unchanged => surface,
+      };
+    }
     if (s.phoneVisible) {
       layers.insert(
         0,
@@ -1264,10 +1403,7 @@ class _ShotStageState extends State<ShotStage> {
           clip: _clip,
           child: KeyedSubtree(
             key: _screenLayerKey,
-            child: _looks(
-              Stack(clipBehavior: Clip.none, children: screenChildren),
-              s.phone,
-            ),
+            child: _looks(surface, s.phone),
           ),
         ),
       );
@@ -1322,6 +1458,7 @@ class _ShotStageState extends State<ShotStage> {
                   width: frame.width - 48,
                   textKey: _textKeys.putIfAbsent(t.id, GlobalKey.new),
                   type: widget.kit.type,
+                  zoom: widget.zoom,
                 ),
           ],
         );
@@ -1383,7 +1520,12 @@ class TextOnFrame extends StatelessWidget {
     required this.width,
     required this.textKey,
     this.type,
+    this.zoom = 1,
   });
+
+  /// How much the whole picture is enlarged about [centre] (a
+  /// zoom-through): the words are moved out and sized by as much.
+  final double zoom;
 
   /// The words now.
   final TextState state;
@@ -1410,7 +1552,7 @@ class TextOnFrame extends StatelessWidget {
       ..rotateZ(radians(p.rotateZ))
       ..rotateY(radians(p.rotateY))
       ..rotateX(radians(p.rotateX))
-      ..scaleByDouble(p.scale, p.scale, p.scale, 1);
+      ..scaleByDouble(p.scale * zoom, p.scale * zoom, p.scale, 1);
     final text = Text(
       state.text,
       key: textKey,
@@ -1421,8 +1563,8 @@ class TextOnFrame extends StatelessWidget {
           .style(size: state.size, weight: state.weight, color: state.color),
     );
     return Positioned(
-      left: centre.dx + p.x - width / 2,
-      top: centre.dy + p.y,
+      left: centre.dx + p.x * zoom - width / 2,
+      top: centre.dy + p.y * zoom,
       width: width,
       child: FractionalTranslation(
         translation: const Offset(0, -0.5),
@@ -1546,14 +1688,14 @@ class _ShadowPainter extends CustomPainter {
     required this.at,
     required this.light,
     required this.darkness,
-    required this.radius,
+    required this.shape,
   });
 
   final Rect slot;
   final vm.Vector3 at;
   final vm.Vector3 light;
   final double darkness;
-  final double radius;
+  final PartShape shape;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1568,9 +1710,7 @@ class _ShadowPainter extends CustomPainter {
     final alpha = darkness * rise * (1 - 0.45 * (h / 320).clamp(0.0, 1.0));
     final sigma = 4 + h * 0.07;
     canvas.drawPath(
-      RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.circular(radius + grow),
-      ).getOuterPath(rect),
+      shape.grown(grow).pathIn(rect),
       Paint()
         ..color = Color.fromRGBO(16, 20, 32, alpha)
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma),
@@ -1579,7 +1719,61 @@ class _ShadowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ShadowPainter old) =>
-      old.slot != slot || old.at != at || old.darkness != darkness;
+      old.slot != slot ||
+      old.at != at ||
+      old.darkness != darkness ||
+      old.shape != shape;
+}
+
+/// Clips to a path given in the clipped box's own points.
+class _PathClipper extends CustomClipper<Path> {
+  _PathClipper(this.path);
+
+  final Path path;
+
+  @override
+  Path getClip(Size size) => path;
+
+  @override
+  bool shouldReclip(_PathClipper old) => old.path != path;
+}
+
+/// A lifted copy on a background of its own, when [of] gives one: the
+/// colour its part sat on, in [PartShape]'s outline. With none, the copy
+/// as it is.
+class _Backing extends StatelessWidget {
+  const _Backing({required this.of, required this.child});
+
+  final (ValueNotifier<Color>, PartShape)? Function() of;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final backing = of();
+    if (backing == null) return child;
+    final (ground, shape) = backing;
+    return ClipPath(
+      clipper: _ShapeClipper(shape),
+      child: ValueListenableBuilder<Color>(
+        valueListenable: ground,
+        builder: (_, colour, child) => ColoredBox(color: colour, child: child),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Clips to a [PartShape] fitted to the clipped box.
+class _ShapeClipper extends CustomClipper<Path> {
+  _ShapeClipper(this.shape);
+
+  final PartShape shape;
+
+  @override
+  Path getClip(Size size) => shape.pathIn(Offset.zero & size);
+
+  @override
+  bool shouldReclip(_ShapeClipper old) => old.shape != shape;
 }
 
 /// A copy of [source]'s widget as the screen has it now: rebuilt whenever

@@ -22,7 +22,14 @@ class SceneShow {
     this.dy = 0,
     this.scale = 1,
     this.carried = const {},
+    this.camera,
   });
+
+  /// The camera it is drawn through, when the join carries the camera
+  /// (a crossfade: both scenes share one, eased from this scene's framing
+  /// to the next's, so the phone stays one phone and only what is on it
+  /// and round it dissolves); null draws it through its own.
+  final CameraPose? camera;
 
   /// Which scene.
   final int index;
@@ -43,12 +50,13 @@ class SceneShow {
   final Set<String> carried;
 
   /// Whether the join leaves it as drawn.
-  bool get still => opacity == 1 && dx == 0 && dy == 0 && scale == 1;
+  bool get still =>
+      opacity == 1 && dx == 0 && dy == 0 && scale == 1 && camera == null;
 
   @override
   String toString() =>
       'SceneShow($index at $local, opacity $opacity, dx $dx, dy $dy, '
-      'scale $scale, carried $carried)';
+      'scale $scale, carried $carried, camera $camera)';
 }
 
 /// A morph at a moment: [pair] flying from its spot in the scene before
@@ -162,6 +170,7 @@ FilmState evaluateFilm(FilmDoc film, double t) {
       double dx = 0,
       double dy = 0,
       double scale = 1,
+      CameraPose? camera,
     }) => SceneShow(
       index: s.index,
       local: s.local,
@@ -170,14 +179,27 @@ FilmState evaluateFilm(FilmDoc film, double t) {
       dy: dy,
       scale: scale,
       carried: carried,
+      camera: camera,
     );
+    // Through a crossfade both scenes are seen through one camera, eased
+    // from where this scene's has it to where the next scene's has it: the
+    // two phones lie exactly on each other, so the phone reads as one
+    // while its screen, its parts and the ground dissolve, never as two
+    // phones in two places at half strength.
+    final carry = jn.kind == JoinKind.crossfade
+        ? lerpCamera(
+            cameraAt(film.scenes[a.index], a.local),
+            cameraAt(film.scenes[b.index], b.local),
+            e,
+          )
+        : null;
     shows
       ..clear()
       ..addAll(switch (jn.kind) {
         // The next scene underneath; this one fades away over it.
         JoinKind.crossfade || JoinKind.cut => [
-          out(b, toCarried),
-          out(a, fromCarried, opacity: 1 - e),
+          out(b, toCarried, camera: carry),
+          out(a, fromCarried, opacity: 1 - e, camera: carry),
         ],
         // Both travel the same way: this one off the frame, the next on.
         JoinKind.push => [
