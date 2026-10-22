@@ -279,7 +279,7 @@ void main() {
     });
   });
 
-  group('Voice-over, by Kokoro and whisper.cpp', () {
+  group('Voice-over, by Kokoro, which times its own words', () {
     test(
       'given a line, when voiced twice, then Kokoro says it once, every '
       'word has its time, and the second is read from where it was kept',
@@ -296,6 +296,7 @@ void main() {
             log: print,
           );
           expect(a.source, 'kokoro:af_heart');
+          expect(a.timedBy, 'voice');
           expect(a.words.map((w) => w.word), lineWords(text));
           for (var i = 1; i < a.words.length; i++) {
             expect(
@@ -317,7 +318,7 @@ void main() {
       },
       skip: Platform.environment['BLAQ_REEL_VOICE_TEST'] == '1'
           ? false
-          : 'set BLAQ_REEL_VOICE_TEST=1 (needs Kokoro and whisper.cpp: '
+          : 'set BLAQ_REEL_VOICE_TEST=1 (needs Kokoro: '
                 '`dart run blaq_reel voice setup`)',
       timeout: const Timeout(Duration(minutes: 3)),
     );

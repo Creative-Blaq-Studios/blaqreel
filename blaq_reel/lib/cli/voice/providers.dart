@@ -14,9 +14,13 @@ class SynthJob {
   final String wav;
 
   /// When each word is spoken in [wav], in seconds from its first sample.
-  /// Set by a provider that knows (ElevenLabs); left null otherwise, so the
-  /// line is listened to.
+  /// Set by a provider that knows (Kokoro, ElevenLabs); left null otherwise,
+  /// so the line is listened to.
   List<HeardWord>? words;
+
+  /// Why [words] are only an estimate, spread over the sound, when the
+  /// provider meant to time them and could not; null when they are its own.
+  String? estimated;
 
   /// A job.
   SynthJob(this.text, this.wav);

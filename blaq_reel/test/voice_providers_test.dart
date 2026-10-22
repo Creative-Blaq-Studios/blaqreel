@@ -142,7 +142,8 @@ void main() {
         (k.id, k.voice, k.source),
         ('kokoro', 'af_heart', 'kokoro:af_heart'),
       );
-      expect(k.timesWords, isFalse);
+      // Kokoro reports its own word times: no listening.
+      expect(k.timesWords, isTrue);
       final e = speechProvider(
         const VoiceOptions(provider: 'elevenlabs'),
         p,
@@ -450,7 +451,7 @@ void main() {
       );
       expect(checks.where((c) => !c.ok).length, greaterThanOrEqualTo(2));
       final text = checks.map((c) => '${c.name} ${c.fix}').join('\n');
-      expect(text, contains('brew install whisper-cpp'));
+      expect(text, contains('brew install whisper.cpp'));
       expect(text, contains('voice setup'));
       expect(text, isNot(contains('sk-secret-value')));
       final eleven = checks.firstWhere((c) => c.name.contains('ELEVENLABS'));

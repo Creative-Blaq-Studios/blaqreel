@@ -14,10 +14,11 @@
 /// 3. The lines are joined into `take.wav`: [takeLead] seconds of silence,
 ///    then each line followed by [takeGap] plus its hold. Mono, 16-bit PCM at
 ///    24 kHz (what Kokoro makes natively), loudest sample at -1 dB.
-/// 4. Each line's words are found: the provider reports them (ElevenLabs), or
-///    whisper.cpp listens to the line. The lines' words, moved to where the
-///    line sits in the take, are matched to the script by `alignToHeard`,
-///    and `timing.json` is written.
+/// 4. Each line's words are found: the provider reports them (Kokoro,
+///    ElevenLabs), or whisper.cpp listens to the take; without whisper.cpp
+///    they are estimated from each line's sound ([estimateWordTimes]). The
+///    lines' words, moved to where the line sits in the take, are matched to
+///    the script by `alignToHeard`, and `timing.json` is written.
 library;
 
 import 'dart:io';
@@ -38,6 +39,7 @@ import 'setup.dart';
 import 'take.dart';
 import 'wav.dart';
 import 'whisper.dart';
+import 'word_times.dart';
 
 export 'wav.dart' show takeGap, takeLead;
 
@@ -269,7 +271,7 @@ Future<VoiceResult> voiceReel(
   final provider = speechProvider(opts, project)..check();
   final whisper = provider.timesWords
       ? null
-      : Whisper.locate(BlaqHome.of(), project.ffmpeg, language: files.language);
+      : optionalListener(project.ffmpeg, files.language, say);
   if (provider.notice != null) say(provider.notice!);
 
   final parts = await voiceLines(
@@ -296,7 +298,11 @@ Future<VoiceResult> voiceReel(
   if (whisper == null) {
     heard = [
       for (var i = 0; i < parts.length; i++)
-        ...shiftWords(parts[i].words ?? const [], plan.startOf(i)),
+        ...shiftWords(
+          parts[i].words ??
+              estimateWordTimes(script.lines[i].words, parts[i].pcm),
+          plan.startOf(i),
+        ),
     ];
   } else {
     say('Listening to the take…');
@@ -320,6 +326,26 @@ Future<VoiceResult> voiceReel(
     '${timing.matched} of ${timing.words.length} words matched.',
   );
   return VoiceResult(timing.audio!, timing);
+}
+
+/// whisper.cpp, ready to listen to [language], or null when it is not
+/// installed: [say] then hears that the words will be estimated from the
+/// sound, and what would time them. For a voice that does not time its own
+/// words (OpenAI, Azure, `say`); a recording ([alignReel]) needs it.
+Whisper? optionalListener(
+  String ffmpeg,
+  String language,
+  void Function(String message) say,
+) {
+  final home = BlaqHome.of();
+  final gone = Whisper.missing(home, language: language);
+  if (gone.isEmpty) return Whisper.locate(home, ffmpeg, language: language);
+  say(
+    '! Word times will be estimated from the sound, because timing this '
+    'voice needs ${gone.join(' and ')}. Kokoro times its own words; '
+    'captions of an estimate may be a little off.',
+  );
+  return null;
 }
 
 /// Listens to [audio] (or the take already in `app_reels/voice/<reel>/`) and
@@ -394,12 +420,18 @@ Future<Timing> alignReel(
 }
 
 /// Sets up the free local tools once per machine: a Python environment with
-/// Kokoro and its model in `~/.blaqreel/kokoro`, and a whisper.cpp model in
-/// `~/.blaqreel/models`. whisper.cpp itself comes from Homebrew. Safe to run
-/// again: it does only what is missing. Throws a [CliError] at the end when
-/// something it cannot install (whisper.cpp) is still missing.
-Future<void> voiceSetup({void Function(String message)? log}) =>
-    runVoiceSetup(log: log);
+/// Kokoro and its model in `~/.blaqreel/kokoro`, and (when whisper.cpp is
+/// installed, or [whisper] asks) whisper.cpp's English model in
+/// `~/.blaqreel/models`, the multilingual one too with [multilingual].
+/// whisper.cpp itself is optional and comes from Homebrew or a build. Safe
+/// to run again: it does only what is missing. Returns the warnings about
+/// optional parts still missing; throws a [CliError] when Kokoro cannot be
+/// set up.
+Future<List<String>> voiceSetup({
+  void Function(String message)? log,
+  bool? whisper,
+  bool multilingual = false,
+}) => runVoiceSetup(log: log, whisper: whisper, multilingual: multilingual);
 
 /// What `doctor` reports about voicing and timing.
 List<VoiceCheck> voiceDoctor() => checkVoiceTools();

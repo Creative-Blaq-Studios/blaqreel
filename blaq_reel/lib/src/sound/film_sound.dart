@@ -35,7 +35,9 @@ class FilmSound {
   /// Voices every line of [film] that is not voiced yet (in [root]'s
   /// `app_reels/voice/film/<film>/lines/`) and reads the rest. A line
   /// that cannot be voiced (Kokoro not set up, say) is left silent, with a
-  /// note saying why, rather than stopping the render.
+  /// note saying why, rather than stopping the render. A line voiced but
+  /// not timed (whisper.cpp missing for a recording or a voice other than
+  /// Kokoro) plays, its captions estimated, with a note.
   static Future<FilmSound> prepare(
     FilmDoc film, {
     required String root,
@@ -56,6 +58,13 @@ class FilmSound {
           log: log,
         );
         src.takes[SoundSources.takeKey(v)] = take;
+        if (take.estimated) {
+          notes.add(
+            '“${v.text}” plays with word times estimated from its sound, '
+            'so its captions may be a little off (`doctor` → Narration '
+            'says what would time it).',
+          );
+        }
         if (!take.publishable) {
           notes.add(
             '“${v.text}” is said by ${take.source}: macOS voices are for '

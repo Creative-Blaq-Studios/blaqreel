@@ -165,8 +165,12 @@ class CachedLine {
   /// Its words, or null when none were found yet.
   final List<HeardWord>? words;
 
+  /// Why [words] are only an estimate (see `SynthJob.estimated`), for a line
+  /// just voiced; null when they are the provider's own, or none.
+  final String? estimated;
+
   /// A cached line.
-  const CachedLine(this.pcm, this.words);
+  const CachedLine(this.pcm, this.words, {this.estimated});
 }
 
 /// The cached lines of a reel: `lines/<key>.wav` and `lines/<key>.json`.

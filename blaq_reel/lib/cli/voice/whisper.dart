@@ -1,6 +1,8 @@
 /// Listening: whisper.cpp turns a recording into words with times, which
 /// `alignToHeard` then matches to the script. It runs on this machine, from
-/// the `whisper-cli` that `brew install whisper-cpp` provides.
+/// the `whisper-cli` that `brew install whisper.cpp` provides (or one built
+/// into `~/.blaqreel/bin`). Kokoro and ElevenLabs time their own words; this
+/// is for recordings and the voices that do not.
 library;
 
 import 'dart:convert';
@@ -200,12 +202,14 @@ class Whisper {
     String language = 'en',
   }) => [
     if (findWhisperCli(home, env: env) == null)
-      'whisper.cpp (`brew install whisper-cpp`)',
+      'whisper.cpp (`brew install whisper.cpp`, or built with no Homebrew: '
+          'INSTALL.md, "whisper.cpp without Homebrew")',
     if (!File(home.whisperModelFor(language)).existsSync())
       language.split('-').first == 'en'
-          ? 'the whisper model (`dart run blaq_reel voice setup`)'
+          ? 'the whisper model (`dart run blaq_reel voice setup --whisper`)'
           : 'the multilingual whisper model, which listens to languages '
-                'other than English (`dart run blaq_reel voice setup`)',
+                'other than English (`dart run blaq_reel voice setup '
+                '--multilingual`)',
   ];
 
   /// A listener for [language] from what is installed (the English model

@@ -731,12 +731,25 @@ class _Studio extends Command<int> {
   }
 }
 
+/// Where `sfx --pad` writes a [seconds]-long pad: `app_reels/music/`, which
+/// a clone has (`app_reels/sound/`, the built-in sounds' folder, is
+/// ignored by git, so a film's music there would be missing from a clone).
+String padPath(Project project, int seconds) =>
+    '${project.reels}/music/pad-${seconds}s.m4a';
+
 class _Sfx extends Command<int> {
   _Sfx() {
-    argParser.addOption(
-      'pad',
-      help: 'Also write a placeholder pad this many seconds long.',
-    );
+    argParser
+      ..addOption(
+        'pad',
+        help:
+            'Also write a placeholder pad this many seconds long, into '
+            'app_reels/music/ (kept in git, so a clone renders with it).',
+      )
+      ..addOption(
+        'out',
+        help: 'Where to write the pad (default app_reels/music/pad-<n>s.m4a).',
+      );
   }
 
   @override
@@ -756,9 +769,18 @@ class _Sfx extends Command<int> {
     final pad = argResults!['pad'] as String?;
     if (pad != null) {
       final seconds = int.parse(pad);
-      final path = '${project.sound}/pad-${seconds}s.m4a';
+      final out = argResults!['out'] as String?;
+      final path = out == null
+          ? padPath(project, seconds)
+          : out.startsWith('/')
+          ? out
+          : '${project.root.path}/$out';
+      Directory(File(path).parent.path).createSync(recursive: true);
       Sfx.pad(path, Duration(seconds: seconds), project.ffmpeg);
-      stdout.writeln('  ✓ $path');
+      final shown = path.startsWith('${project.root.path}/')
+          ? path.substring(project.root.path.length + 1)
+          : path;
+      stdout.writeln('  ✓ $shown  (music "$shown")');
     }
     return 0;
   }
@@ -842,6 +864,21 @@ class _Voice extends Command<int> {
         'rate',
         defaultsTo: '172',
         help: 'Placeholder use: words per minute.',
+      )
+      ..addFlag(
+        'whisper',
+        help:
+            'With `setup`: fetch whisper.cpp\'s English model (148 MB). By '
+            'default it is fetched only when whisper.cpp is installed; Kokoro '
+            'times its own words without it.',
+      )
+      ..addFlag(
+        'multilingual',
+        negatable: false,
+        help:
+            'With `setup`: also fetch whisper.cpp\'s multilingual model '
+            '(148 MB), to listen to recordings in languages other than '
+            'English.',
       );
   }
 
@@ -858,7 +895,7 @@ class _Voice extends Command<int> {
   String get invocation =>
       'blaq_reel voice <reel> [--provider kokoro|openai|azure|elevenlabs|say] '
       '[--line N]\n'
-      '       blaq_reel voice setup\n'
+      '       blaq_reel voice setup [--whisper|--no-whisper] [--multilingual]\n'
       '       blaq_reel voice --text "…" --out line.m4a';
 
   @override
@@ -866,7 +903,12 @@ class _Voice extends Command<int> {
     final r = argResults!;
     final rest = r.rest;
     if (rest.isNotEmpty && rest.first == 'setup') {
-      await voiceSetup(log: stdout.writeln);
+      // Missing optional parts are warnings, printed by setup: exit 0.
+      await voiceSetup(
+        log: stdout.writeln,
+        whisper: r.wasParsed('whisper') ? r['whisper'] as bool : null,
+        multilingual: r['multilingual'] as bool,
+      );
       return 0;
     }
     if (r['text'] != null || r['script'] != null) return _placeholder(r);

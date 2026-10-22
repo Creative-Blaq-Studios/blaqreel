@@ -9,13 +9,12 @@ import '../../src/narration/model.dart';
 import '../../src/narration/variants.dart';
 import '../project.dart';
 import 'align.dart';
-import 'home.dart';
 import 'lines.dart';
 import 'providers.dart';
 import 'take.dart';
 import 'voice.dart';
 import 'wav.dart';
-import 'whisper.dart';
+import 'word_times.dart';
 
 /// What voicing one hook made.
 class HookTake {
@@ -84,7 +83,7 @@ Future<List<HookTake>> voiceHooks(
   final provider = speechProvider(options, project)..check();
   final whisper = provider.timesWords
       ? null
-      : Whisper.locate(BlaqHome.of(), project.ffmpeg, language: files.language);
+      : optionalListener(project.ffmpeg, files.language, say);
   final cache = LineCache(files.lines);
   // The reel's own lines (all in the cache), to know where each lay.
   final own = await voiceLines(
@@ -131,7 +130,11 @@ Future<List<HookTake>> voiceHooks(
     if (whisper == null) {
       heard = [
         for (var i = 0; i < h; i++)
-          ...shiftWords(parts[i].words ?? const [], starts[i]),
+          ...shiftWords(
+            parts[i].words ??
+                estimateWordTimes(hooked.lines[i].words, parts[i].pcm),
+            starts[i],
+          ),
       ];
     } else {
       final head = Directory.systemTemp.createTempSync('blaq_reel_hook');
