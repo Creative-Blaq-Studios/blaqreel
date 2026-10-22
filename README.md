@@ -63,7 +63,14 @@ app's folder:
 > 30-second vertical promo of sharing a wallet and Say it.
 
 The agent signs `git` in through the GitHub CLI (`gh auth login`, `gh auth
-setup-git`), clones BlaqReel to `~/.blaqreel`, adds the dev dependency, runs
+setup-git`) and clones BlaqReel to `~/.blaqreel`. Then, before anything
+heavy, it asks you a few rounds of questions, each with a "You decide"
+option: how much you want to decide, where the video goes, how long, voice
+and music; then the features by name, the pace and the look; then the
+words. Answer "Decide everything for me" to skip the rest. It keeps the
+answers in `app_reels/brief.md`, so the next film starts from them, and
+builds only what they need (no voice-over, no voice set-up). It adds the
+dev dependency, runs
 `doctor` and `init`, makes the host draw your screens with no backend,
 writes the film, and shows you a contact sheet of stills to give notes on.
 Then it renders the MP4. The same, by hand:
@@ -1080,7 +1087,8 @@ films, sound and voice, the older JSON reels.
 | Command | What it does |
 | --- | --- |
 | `init` | Write `app_reels/` and, on a Mac, the editor package and the starter film (`--no-mac` skips them, `--no-pub` skips their `pub get`). `--force` overwrites. |
-| `doctor` | Check the Mac (macOS, a Metal GPU, Xcode), Flutter, FFmpeg, `app_reels/` and the editor package, and the optional tools: narration (whisper.cpp, its models, Python, Kokoro, whether each API key is set), loops, Chrome, Maestro and the simulators. ✓ there, ✗ required and missing (exit 1), ○ optional or made later. `--json`. |
+| `brief` | Print and check `app_reels/brief.md`, the answers the agent asks for before a film (exit 1 when missing or wrong); `--features` lists the app's screens by area, named in plain words with a line each, from its source (nothing is built); `--json`. |
+| `doctor` | Check the Mac (macOS, a Metal GPU, Xcode), Flutter, FFmpeg, `app_reels/` and the editor package, and the optional tools: narration (whisper.cpp, its models, Python, Kokoro, whether each API key is set; not needed when the brief has no voice-over, Python and Kokoro required when it has one), loops, Chrome, Maestro and the simulators. ✓ there, ✗ required and missing (exit 1), ○ optional or made later. `--json`. |
 | `list` | The reels, their scenes and lengths. |
 | `render <reel>` | Render to MP4 and print where each video and what sits beside it went. `-f vertical,wide` or `-f all`, `--fps`, `--no-audio`, `--open`, `--reveal` (show it in Finder), `--quick`, `--half`, `--draft`, `--jobs N`, `--4k`, `--loudness <LUFS\|social>`, `--[no-]chapters`, `--[no-]thumbnail`, `--loop <FROM-TO\|off>`, `--loop-width` (800), `--loop-fps` (20), `--lang <fr\|fr,pt\|all>`, `--hooks`. |
 | `stills <reel> --at 1,3.5` | PNG stills at those seconds. `-f`, `--fps`, `--open`, `--lang`, `--hooks`. |

@@ -17,6 +17,7 @@ import 'package:yaml/yaml.dart';
 
 import '../reel_script.dart';
 import '../src/narration/deliver_ffmpeg.dart';
+import 'brief.dart';
 import 'categories.dart';
 import 'clips.dart';
 import 'hero.dart';
@@ -80,7 +81,7 @@ const doctorGroups = {
   'app': 'The app',
   'editor': "The app's Mac editor (app_reels/editor/)",
   'warnings': 'Hand-measured boxes (warnings only)',
-  'narration': 'Narration (optional)',
+  'narration': 'Narration (optional, unless the brief wants a voice-over)',
   'loops': 'Loops (optional)',
   'hero': 'Hero clips (optional)',
   'clips': 'Device clips (optional)',
@@ -685,18 +686,12 @@ Future<List<DoctorCheck>> doctorChecks(
       ),
     );
   }
-  for (final c in voiceDoctor()) {
-    out.add(
-      DoctorCheck(
-        'narration',
-        'voice:${c.name}',
-        c.name,
-        ok: c.ok,
-        required: false,
-        fix: c.fix,
-      ),
-    );
-  }
+  out.addAll(
+    narrationChecks(
+      voiceDoctor(),
+      project == null ? null : Brief.read(project),
+    ),
+  );
   final webp = await webpEncoder(
     project != null && project.initialized ? project.ffmpeg : 'ffmpeg',
   );
@@ -735,6 +730,42 @@ Future<List<DoctorCheck>> doctorChecks(
     );
   }
   return out;
+}
+
+/// The narration lines for [tools], as the app's [brief] (null: none)
+/// wants them. A brief whose sound has no voice-over makes them one line,
+/// not needed, so `voice setup` is skipped; one that wants a voice-over
+/// makes Python and the Kokoro voice required. With no brief, or one that
+/// does not say, every line is optional.
+List<DoctorCheck> narrationChecks(List<VoiceCheck> tools, Brief? brief) {
+  final voice = brief?.voice;
+  if (voice == false) {
+    return [
+      DoctorCheck(
+        'narration',
+        'voice:not-needed',
+        'not needed: app_reels/brief.md says sound: ${brief!['sound']}, so '
+            'no voice setup',
+        ok: true,
+        required: false,
+      ),
+    ];
+  }
+  bool needed(VoiceCheck c) =>
+      c.name.startsWith('Kokoro') || c.name.startsWith('Python');
+  return [
+    for (final c in tools)
+      DoctorCheck(
+        'narration',
+        'voice:${c.name}',
+        voice == true && needed(c) && !c.ok
+            ? '${c.name}: needed, app_reels/brief.md wants a voice-over'
+            : c.name,
+        ok: c.ok,
+        required: voice == true && needed(c),
+        fix: c.fix,
+      ),
+  ];
 }
 
 Future<ProcessResult> _processRun(

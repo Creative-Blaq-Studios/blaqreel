@@ -1,6 +1,6 @@
 ---
 name: blaq-reel
-description: Use when someone wants a promo video, reel, Short, ad, launch film, product walkthrough or explainer of their Flutter app, made from the app's real screens (for social, YouTube or a website; not App Store previews). Works headless from the terminal. It installs BlaqReel, sets the app up (doctor, init, a host that draws the screens with no backend, a kit of the screens the brief names), writes the film as a .reel scene script (scenes, the 3D phone, lifted parts, camera, joins, titles, ground, music, cues, voice-over with captions, export), checks it on a contact sheet of stills, and renders the MP4 and the other shapes. The person opens the editor only if they want to. The 3D path needs a Mac with Xcode and a Metal GPU. Also for editing an existing .reel, exporting clips, shapes or see-through layers, older JSON reels, or questions about how BlaqReel works.
+description: Use when someone wants a promo video, reel, Short, ad, launch film, product walkthrough or explainer of their Flutter app, made from the app's real screens (for social, YouTube or a website; not App Store previews). Works headless from the terminal. It installs BlaqReel, first asks the person a few rounds of questions (how much they want to decide, shape, length, sound, the features by name, pace, look, the words) and keeps the answers in app_reels/brief.md so it builds only what the brief needs, sets the app up (doctor, init, a host that draws the screens with no backend, a kit of the screens the brief names), writes the film as a .reel scene script (scenes, the 3D phone, lifted parts, camera, joins, titles, ground, music, cues, voice-over with captions, export), checks it on a contact sheet of stills, and renders the MP4 and the other shapes. The person opens the editor only if they want to. The 3D path needs a Mac with Xcode and a Metal GPU. Also for editing an existing .reel, exporting clips, shapes or see-through layers, older JSON reels, or questions about how BlaqReel works.
 ---
 
 # BlaqReel: films from a Flutter app's real screens
@@ -12,13 +12,15 @@ sound cues and a voice-over play over it. The film is a plain-text
 rendered by a Mac build of the app, frame by frame on a fixed clock, and
 encoded with FFmpeg.
 
-You do all of it from the terminal. The person sees a contact sheet of
+You do all of it from the terminal. The person answers a few questions
+first (or says "decide everything for me"), sees a contact sheet of
 stills, gives notes in plain words, and gets the MP4. They open the editor
 only if they want to adjust by hand.
 
 This file is the flow and the decisions. Read these too:
 
-- `reference.md` (beside this file): every command and option, the
+- `reference.md` (beside this file): the brief's format and what each
+  answer sets, every command and option, the
   `.reel` lines in brief, the host and the kit, the build, the lock, the
   watchdog, the output, troubleshooting, and the older JSON reels.
 - `MOTION.md` (beside this file): how a film should move. Read it before
@@ -64,40 +66,158 @@ those, or to finish the film on a Mac.
 
 ## The flow
 
-Eight steps. Each ends in a check: do not go on until it passes. Tell the
+Nine steps. Each ends in a check: do not go on until it passes. Tell the
 person in a line or two what each step did.
 
-### 1. Install BlaqReel
+The questions all come early (steps 2 and 4), before the first build, so
+the person answers them and the rest runs without them.
+
+### 1. Install BlaqReel's skill
 
 Follow `INSTALL.md` in the BlaqReel repository (in `~/.blaqreel` once
-cloned). The repository is private: it needs GitHub access through `gh`
-or SSH. In short: clone it to `~/.blaqreel`, link this skill, add
-`blaq_reel` as a git `dev_dependency` of the app, and run `flutter pub get`
-(from the workspace root in a pub workspace).
+cloned), steps 1 to 4: check the machine, get access (the repository is
+private: GitHub access through `gh` or SSH), clone it to `~/.blaqreel`,
+link this skill, and find the app's folder. **Stop there**: the brief
+comes before the dependency.
 
-**Check:** `dart run blaq_reel --help` lists `doctor`, `init`, `render`,
-`stills`, `export` and `edit` (a film's commands are grouped under
-"Films"; the older JSON reels' under their own heading).
+**Check:** you can read this file from `~/.blaqreel/skill/blaq-reel/`,
+and you know the app's folder.
 
-### 2. Doctor
+### 2. Brief first: round 1
+
+Before anything heavy (the dependency, `init`, `voice setup`, any build),
+ask what the film is for. The answers go in **`app_reels/brief.md`**, each
+with who chose it (make `app_reels/` for it; `init` keeps the file), and
+they decide what gets built: only the features the brief names are
+staged, and a film with no voice-over never runs `voice setup`.
+
+**A brief is there already** (a later session, or a second film): read it
+(`dart run blaq_reel brief` once the dependency is in, else the file) and
+**do not ask again**. Say in one line what it holds ("30 s, vertical, Say
+it and budgets, music only, steady") and go on. Ask again only what the
+person says they want to change, and write the new answer over the old.
+
+**How to ask.** In Claude Code, with its AskUserQuestion tool: up to 4
+questions a call, 2 to 4 options each, a `header` of 12 characters or
+fewer, `multiSelect` where several answers fit. The person can always type
+their own answer instead ("Other"). In Codex, Cursor or another agent, ask
+the same questions in one chat message: numbered, the options lettered,
+and say they can reply like `1b 2a 3d 4a` or in their own words.
+
+Every question follows these rules:
+
+- **Its last option is "You decide"**, with a description that says what
+  you would pick. So a question has three real choices at most.
+- Mark the option you recommend with `(Recommended)` at the end of its
+  label, and put it first (question 1 keeps the order below: the way out
+  comes first).
+- **Don't ask what the request already says.** "A 30-second vertical
+  promo of sharing a wallet and Say it" answers the shape, the length and
+  the features: write those as the person's and leave the questions out.
+- **Nothing is built or rendered to ask a question.** Features are offered
+  by name, never as previews.
+
+Round 1 is one call of four questions:
+
+```
+1  header "Decide"   How much do you want to decide?
+   a  Decide everything for me               I choose from the app and its store listing. No more questions until the film is made.
+   b  Ask me the key choices (Recommended)   Features, pace, look and the words; I decide the rest.
+   c  Ask me everything                      Also the scene changes, titles, the end card, captions and the extras.
+   d  You decide                             I'll ask just the key choices.
+2  header "Shape"    Where will the video go?
+   a  Vertical 9:16 (Recommended)            Reels, Shorts, TikTok, Stories.
+   b  Wide 16:9                              YouTube, a website, a talk.
+   c  Every shape                            9:16, then 16:9, square 1:1 and 4:5 from the same film.
+   d  You decide                             9:16: most promos are watched on a phone.
+3  header "Length"   How long should it be?
+   a  About 30 s (Recommended)               Three or four features: the usual promo.
+   b  About 15 s                             One or two features: a teaser.
+   c  About 60 s                             A walkthrough of five or more.
+   d  You decide                             30 s, or what the features need.
+4  header "Sound"    Voice-over and music?
+   a  Music only (Recommended)               Music and the app's taps and whooshes. Nothing to install.
+   b  Voice and music                        A free voice (Kokoro) with captions, over music. Sets up about 170 MB in ~/.blaqreel once: 2 to 12 minutes.
+   c  Neither                                The app's taps and whooshes only.
+   d  You decide                             Music only, unless the features need explaining.
+```
+
+A square film alone is a typed answer ("Other: square"); so is the
+person's own music ("music only, app_reels/music/bed.m4a").
+
+Write the answers to `app_reels/brief.md` straight away (the format is
+`reference.md` → The brief): what the person picked as `(person)`, what
+"You decide" left to you as the value you chose and `(agent)`. Name the
+film too (`film`, a file name: `launch`).
+
+```markdown
+# Brief: launch
+
+## Round 1
+- asks: key (person)
+- film: launch (agent)
+- shape: 9:16 (person)
+- length: 30s (agent)
+- sound: music only (person)
+```
+
+**"Decide everything for me"** (`asks: none`) means no round 2 and no
+round 3. Choose every later answer yourself, write each `(agent)`, and
+run to the end without another question: at the stills you look and fix
+on your own (up to three rounds), then render and export, and show the
+contact sheet and the film at the hand-over, where the person can still
+give notes. The only stops left are the ones the rules require: a yes
+before installing anything system-wide (Xcode, FFmpeg, Homebrew packages,
+Python, whisper.cpp) or changing the global git configuration (`gh auth
+setup-git`), the person's own GitHub sign-in if access is missing, and,
+only if something goes wrong, removing a render lock a killed run left.
+Answers the person gave on round 1's other three questions still stand.
+
+**No voice** (`sound: music only` or `none`): never run `voice setup`. It
+saves 2 to 12 minutes and 170 MB, and `doctor` says the voice is not
+needed.
+
+**Check:** `app_reels/brief.md` holds `asks`, `shape`, `length` and
+`sound`, each marked `(person)` or `(agent)`.
+
+### 3. The dependency and the doctor
+
+Add `blaq_reel` as a git `dev_dependency` of the app and run `flutter pub
+get` (from the workspace root in a pub workspace): `INSTALL.md` step 5.
 
 ```bash
+dart run blaq_reel brief           # the brief, checked, and what it means for the film
 dart run blaq_reel doctor          # --json gives ok, platform, and each check's id, ok, required, fix
 ```
 
-Each ✗ line (required, missing) has its fix under it. Fix what it says. A
-○ line is optional or made later by itself (the Mac build): leave it.
-Before `init`, the lines about `app_reels/` and the editor package are
-expected to fail.
+`brief` prints each answer with who chose it, then what it means: the
+frame size, the other shapes to export, whether a voice is needed, the
+music, the pace in seconds. It exits 1 on a ✗ line: put it right.
+
+In the doctor's report, each ✗ line (required, missing) has its fix under
+it. Fix what it says. A ○ line is optional or made later by itself (the
+Mac build): leave it. Before `init`, the lines about `app_reels/` and the
+editor package are expected to fail.
 Installing Xcode or FFmpeg (`brew install ffmpeg`) is system-wide: ask
 first. A fix that needs `sudo` (Xcode's licence and first launch:
 `sudo xcodebuild -license accept && sudo xcodebuild -runFirstLaunch`):
 ask the person to run it themselves.
 
-**Check:** every required line in "The Mac editor and 3D renderer" and
+With the brief's sound `music only` or `none`, "Narration" is one ✓ line:
+not needed. With a voice, Python and the Kokoro voice are required lines:
+**start `dart run blaq_reel voice setup` now**, in the background where
+your environment allows it (it touches only `~/.blaqreel`, so it runs
+safely beside `init` and the host), and check it has ended before the
+first `stills`. The person's "Voice and music" was their yes to it; a
+missing Python is a system-wide install, so that one still needs a yes.
+
+**Check:** `dart run blaq_reel --help` lists `brief`, `doctor`, `init`,
+`render`, `stills`, `export` and `edit` (a film's commands are grouped
+under "Films"; the older JSON reels' under their own heading), `brief`
+exits 0, and every required line in "The Mac editor and 3D renderer" and
 "This machine" has a ✓.
 
-### 3. Init
+### 4. Init, then rounds 2 and 3
 
 ```bash
 dart run blaq_reel init
@@ -117,7 +237,8 @@ It writes `app_reels/`: the host (`host.dart`), the kit (`kit.dart`),
 
 It adds `app_reels/out/` and `app_reels/sound/` to the app's `.gitignore`,
 and runs `flutter pub get` in the editor package. Running it again changes
-nothing that is there and adds what is missing.
+nothing that is there and adds what is missing; it never touches
+`brief.md`.
 
 Tell the person, in one line: *"BlaqReel added `app_reels/` (the host, the
 kit, the scripts, and a small Mac editor package of its own); your
@@ -127,13 +248,129 @@ dependency."*
 What init read is printed: the state management, whether the app draws
 with `package:material_ui`, the theme it found, and the colours (a colour
 marked `(guessed)` was not named in the source: check it in `reel.yaml`).
-Its "Next:" lines are this skill's steps 4 to 8.
+Its "Next:" lines are this skill's steps 5 to 9.
 
-**Check:** `app_reels/editor/pubspec.yaml` and `app_reels/shots/first.reel`
-exist. Read any line init printed with `!`: they are things to do (most
-often "the starter shows `home`, which kit.dart does not stage yet").
+#### Round 2: what the film shows and how it looks
 
-### 4. Make the screens draw, and stage the ones the brief names
+Skip it under `asks: none`: choose the answers yourself and write them
+`(agent)`.
+
+1. **Find the features.** `dart run blaq_reel brief --features` lists the
+   app's screens by area (its folder under `lib/features/` or the like),
+   each with a kit id, a name in plain words, the first line of its doc
+   comment, its widget and its route, plus the sheets and dialogs
+   `app_reels/inventory.json` names if there is one; signing in, the
+   splash and settings come last. It reads the source only: nothing is
+   built. Read the router and the screens it names where a line is thin,
+   and the app's store listing or copy (its README, `fastlane/metadata/`,
+   `app_shots/`) to know what the app is for.
+2. **Ask one multi-select question an area**, up to four areas a call:
+   the three features of that area that best show what the app is for,
+   each a plain-words name and one line saying what a person does there,
+   and "You decide". Mark the ones you would choose `(Recommended)`.
+   Leave out signing in, the splash and settings unless the person asks.
+   More than three in an area, or more than four areas: offer the best,
+   and the person can name any other in "Other". Areas of one or two
+   features go together, three features a question (header "Features").
+
+   ```
+   header "Capture"   Which of these should the film show?   (multiSelect)
+     a  Say it (Recommended)   Speak an expense and it's written down.
+     b  Scan                   Photograph a receipt and its lines are read.
+     c  Keypad                 Type an amount on a big keypad.
+     d  You decide             The ones that best show what the app is for.
+   ```
+
+   "You decide" picked beside features means those, and any you would
+   add. Keep the total to what the length holds at the pace (`brief` says
+   about how many scenes). Write `features` as the kit ids, in the film's
+   order.
+3. **Ask how it looks**, one call:
+
+   ```
+   header "Pace"      How should it move?
+     a  Steady (Recommended)   Even and clear: a scene every 6 to 8 s.
+     b  Calm                   Long holds, slow lifts: a scene every 8 to 12 s.
+     c  Punchy                 Quick holds, fast changes: a scene every 3 to 5 s.
+     d  You decide             Steady; punchy for a 15 s film.
+   header "Look"      What should the film stand on?   (Other: Butter, Cool grey, Mint, Sky, Blush, Orange, or a picture)
+     a  The app's colours (Recommended)   A soft gradient of the app's own page colour.
+     b  Paper                  Warm off-white: quiet, the screens lead.
+     c  Night                  Near-black: the phone glows. Best for a dark app.
+     d  You decide             The app's colours.
+   ```
+
+   Under `asks: all`, add to that call:
+
+   ```
+   header "Changes"   How should one scene change to the next?
+     a  Push (Recommended)     The next screen slides in, one way all film.
+     b  Crossfade              One phone; its screen dissolves into the next.
+     c  Morph                  A card flies from one screen into the next.
+     d  You decide             Push, with a morph where a part carries over.
+   header "Captions"  Show the voice's words?   (only with a voice)
+     a  On (Recommended)       The words, each lit as it is said.
+     b  Off                    The voice alone; a cleaner frame.
+     c  You decide             On: most people watch with the sound off.
+   ```
+
+   and one more call:
+
+   ```
+   header "Titles"    How should words appear on screen?
+     a  One big title (Recommended)   A headline over the opening, then the app.
+     b  Words each scene       The title, then a short line over each feature.
+     c  No words               Just the app (and the voice, if any).
+     d  You decide             A title, and a line a scene when there is no voice.
+   header "End card"  How should it end?
+     a  Name and address (Recommended)   The app's name and website, held 2 s.
+     b  Home screen            Pull back to the phone on the app's home.
+     c  No end card            End on the last feature.
+     d  You decide             The name and address when the kit has a url, else the name.
+   header "Extras"    Anything to export besides the film?   (multiSelect)
+     a  Clips per scene        One file a scene, for a video editor.
+     b  See-through film       The film with no background (ProRes 4444).
+     c  Separate layers        Ground, phone, app and words, each apart.
+     d  You decide             None: the film in its shapes.
+   ```
+
+   Under `asks: key`, choose the scene changes, titles, end card and
+   extras yourself, `(agent)`, and captions `on` only when there is a
+   voice (with none, leave `captions` out).
+
+#### Round 3: the words
+
+First write `app_reels/copy.md`: what the app does, in its own words,
+from its store listing, README and screens. Then, unless `asks: none`
+(where you choose them yourself and write them `(agent)`), draft the
+title and a line for each scene
+(the voice lines with a voice, else the words on screen) from the store
+listing, `app_reels/copy.md` or the app's own copy: only what the app
+really does. Show them in chat, numbered by scene. Then ask:
+
+- `asks: key`: one question.
+
+  ```
+  header "Words"     Use these words?
+    a  Use them (Recommended)   As drafted above.
+    b  Shorter                  Fewer words a line.
+    c  Plainer                  Simpler words, no slogans.
+    d  You decide               I'll tighten them once I see the stills.
+  ```
+
+- `asks: all`: one question for the title and one a line, four a call
+  (each header the scene's name), the same options.
+
+Make a change they ask for, show the new words once, and go on. Write
+`title` and a `line <scene>` each to the brief, `(person)` for what they
+approved, `(agent)` for "You decide".
+
+**Check:** `dart run blaq_reel brief` exits 0 and lists the features;
+`app_reels/editor/pubspec.yaml` and `app_reels/shots/first.reel` exist.
+Read any line init printed with `!`: they are things to do (most often
+"the starter shows `home`, which kit.dart does not stage yet").
+
+### 5. Make the screens draw, and stage the ones the brief names
 
 **The host** (`app_reels/host.dart`) draws any screen the way the app
 does, with **no backend**: its theme, its fonts, the providers that would
@@ -166,8 +403,9 @@ there). What is left to you is the fakes and demo data.
   `ProviderScope` with its overrides, a fixture id). Choose the moment
   where the feature's result shows (a code already made, a sentence already
   heard), unless the film shows it being made. Demo data that only one
-  screen needs stays with that screen. When the brief names no features,
-  stage the app's home and ask what to show.
+  screen needs stays with that screen. The brief's `features` are kit
+  ids (`brief --features` gave them): stage each under that id, in the
+  brief's order, and nothing else.
 - `type`: the app's faces, `ReelType(headline: ReelFace(…), body:
   ReelFace(…))`, so titles and captions are set in the app's type (else
   BlaqReel's bundled Anton).
@@ -185,8 +423,8 @@ there). What is left to you is the fakes and demo data.
   Color(0xFFFFFFFF))`; the app's own widget if it has one; `const
   SizedBox()` for none.
 
-Write `app_reels/copy.md`: what the app does, in its own words. On-screen
-words come from here.
+`app_reels/copy.md` (written in round 3) holds what the app does, in its
+own words: every word on screen comes from it or from the brief.
 
 Then make the starter show a staged screen (stage it as `home`, or change
 `phone home` in `first.reel`), and:
@@ -206,19 +444,28 @@ start.
 screen on the phone, in its own fonts and theme, with data, not an error
 or a blank. If not, see `reference.md` → When it goes wrong.
 
-### 5. Write the film
+### 6. Write the film
 
-Take what you need from the brief. Ask in one short message only what you
-cannot work out yourself:
+Everything the film needs is in the brief (`dart run blaq_reel brief`
+prints what each answer means). If something is still open, such as a
+feature the brief names that no screen draws, decide it yourself under
+`asks: none`; otherwise ask that one thing, in the same shape as the
+rounds, and write the answer to the brief.
 
-| Decide | How |
+| The brief says | In the film |
 | --- | --- |
-| Where it is posted, so the shape | Reels, Shorts, TikTok: 9:16 (`size 1080×1920`). YouTube, a website: 16:9. A feed: 4:5 or 1:1. Make the film in its main shape; the others come from `export`. |
-| How long | 15 to 30 s for social, 20 to 60 s for a site. A scene a feature, 5 to 12 s each. |
-| What it shows | The features the brief names, in its order. A scene each, on the screen staged for it. |
-| What it says | A title or a few words per scene, from `copy.md`. Short, a verb the person does. |
-| Sound | Music (theirs, or a placeholder pad), the suggested cues, a voice-over, or silent. |
-| The voice | Kokoro (free, local, publishable) unless they want another. A voice line has captions unless `captions off`. |
+| `shape` | The first shape is the film's `size` (9:16 `1080×1920`, 16:9 `1920×1080`, 1:1 `1080×1080`, 4:5 `1080×1350`); each other one a `format` line under `export`, with `output film`. |
+| `length` and `pace` | About length ÷ the pace's scene length scenes, each held, lifted and joined at the pace's numbers (`reference.md` → The brief). A 30 s steady film: about 4 scenes of 6 to 8 s. |
+| `features` | A scene each, in the brief's order, on the screen staged for it, lifting the part that shows the feature. |
+| `look` | `ground`: the app's page colour into a slightly deeper tone of it for `app colours`, else the named ground's two colours (`reference.md` → The brief), or `ground image "<path>"`. |
+| `joins` | That join between every scene, one direction all film (`push left`, `crossfade`, `zoom-through`); `morph` is a `morph <name>` on the part that carries over, across a short crossfade. |
+| `sound` | `voice and music`: `music` and a `voice` line a scene. `music only`: `music` and cues. `voice only`: the voice and cues. `none`: cues only. |
+| `music` | Left out or `pad`: `dart run blaq_reel sfx --pad <length + 1>` and say it is a placeholder; else that file, kept in `app_reels/music/`. |
+| `title`, `line <scene>` | The film's `title`, and each scene's `voice` line (or its `text`, with no voice), word for word. |
+| `titles` | `one title`: the title over the opening only. `words each scene`: the title, then a `text` a scene from its `line`. `none`: no words but the captions. |
+| `captions` | `off`: `captions off` under each `voice`. |
+| `end card` | `name and address`: a last scene of 2 s with the app's name and the kit's `url` as `text`, the phone hidden. `home screen`: a last scene pulling back from the home screen with the name. `none`: end on the last feature. |
+| `extras` | `clips`: `output clips handles 1s`. `alpha`: `output alpha prores`. `layers`: `output layers ground phone app text`. |
 
 Write `app_reels/shots/<film>.reel`. A sketch (the full grammar is
 `docs/scene-script.md`; `reference.md` has the lines in brief):
@@ -309,7 +556,7 @@ git, so a teammate's clone would render without it.
 
 A voice line is voiced by Kokoro during the render, and Kokoro reports when
 it says each word, which times the captions and the ducking. Kokoro is all
-it needs: `doctor` → "Narration (optional)" ticks Python and the Kokoro
+it needs: `doctor` → "Narration" ticks Python and the Kokoro
 voice; else run `dart run blaq_reel voice setup` (about 170 MB into
 `~/.blaqreel`, 2 to 12 minutes; nothing system-wide). whisper.cpp is
 optional: it times a recording the person brings (`take`) and the openai
@@ -321,7 +568,7 @@ at all (Kokoro not set up) renders silent, and the notes say why.
 prints `no problems` (it reads the grammar, and checks each `phone`'s
 screen is staged in `kit.dart`), and `doctor` still exits 0.
 
-### 6. Stills, then the person's notes
+### 7. Stills, then the person's notes
 
 ```bash
 dart run blaq_reel stills app_reels/shots/<film>.reel
@@ -363,13 +610,21 @@ scene's length or the build redraws everything, by itself.
    (`stills --changed`). For a note about one moment, `--at` that moment
    first is quicker still; finish with the sheet.
 
+Under `asks: none`, skip 2 and 3: when your own look passes, go on to
+the render without waiting, and show the sheet at the hand-over.
+
+A note that changes an answer in the brief ("make it calmer", "drop the
+voice") is written to the brief too, `(person)`, so a later session keeps
+it.
+
 Editing the `.reel` never rebuilds the app. Editing `host.dart`,
 `kit.dart`, the app's Dart or its assets does: the next `stills` or
 `render` rebuilds first (minutes).
 
-**Check:** the person says it reads right.
+**Check:** the person says it reads right (under `asks: none`: your own
+look finds nothing to fix).
 
-### 7. Render, and export the rest
+### 8. Render, and export the rest
 
 ```bash
 dart run blaq_reel render app_reels/shots/<film>.reel
@@ -415,7 +670,7 @@ difference at frame 0 only: run it once more before calling it a fault.
 audio stream unless the film is silent. Look at a frame from each scene
 (`ffmpeg -i <mp4> -vf fps=1,scale=240:-1,tile=6x5 grid.png`).
 
-### 8. Hand over
+### 9. Hand over
 
 Tell the person:
 
@@ -423,7 +678,10 @@ Tell the person:
 - what is a placeholder (the synthesized pad, a `say:` draft voice) and
   any licence duty (an OpenAI voice must be disclosed);
 - that the film is the `.reel` file, which they can edit or ask you to
-  edit;
+  edit, and that `app_reels/brief.md` keeps their answers, so the next
+  film starts from them without the questions;
+- under `asks: none`, what you chose (one line: shape, length, features,
+  sound, pace, look) and that a note on any of it is welcome;
 - how to open the editor if they want to adjust by hand:
 
   ```bash

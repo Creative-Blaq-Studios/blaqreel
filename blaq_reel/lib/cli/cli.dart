@@ -16,6 +16,7 @@ import '../src/narration/variants.dart';
 import '../src/sfx.dart';
 import 'ai.dart';
 import 'beats_command.dart';
+import 'brief.dart';
 import 'categories.dart';
 import 'claude_run.dart';
 import 'clips.dart';
@@ -49,6 +50,7 @@ Future<int> runCli(List<String> args) async {
         )
         ..addCommand(_Init())
         ..addCommand(DoctorCommand())
+        ..addCommand(BriefCommand())
         ..addCommand(_List())
         ..addCommand(_Render())
         ..addCommand(RepeatCommand())

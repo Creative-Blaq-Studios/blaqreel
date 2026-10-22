@@ -110,12 +110,32 @@ instructions:
 
 **Check:** you can read `~/.blaqreel/skill/blaq-reel/SKILL.md`.
 
-## 4. Find the app
+## 4. Find the app, then take round 1 of the brief
 
 Work in the Flutter app's folder: the one with a `pubspec.yaml` that
 depends on `flutter` and has a `lib/main.dart`. In a monorepo, ask which
 app if there is more than one. In a pub workspace, note the workspace root
 (the folder whose `pubspec.yaml` lists `workspace:`).
+
+**If the person asked for a video, take round 1 of the brief now, before
+anything heavy**: before the dependency, `init`, `voice setup` or any
+build. It is `SKILL.md` step 2 (Brief first): four questions (how much
+they want to decide, where the video goes, how long, voice-over and
+music), each with a "You decide" option, asked with Claude Code's
+AskUserQuestion tool or, in another agent, in one chat message. Write the
+answers to `app_reels/brief.md` (make the folder; `init` keeps the file).
+If `app_reels/brief.md` is there already, read it and don't ask again.
+
+"Decide everything for me" ends the questions there: every later choice
+is yours, and the install and the film run to the end with no other stop
+than a yes before something system-wide and the person's own GitHub
+sign-in. With no voice-over in the brief, skip step 10 entirely.
+
+If they only asked to install BlaqReel, leave the brief for when they ask
+for a film.
+
+**Check:** you know the app's folder (and the workspace root), and for a
+video, `app_reels/brief.md` holds round 1's four answers.
 
 ## 5. Add the dependency
 
@@ -133,8 +153,9 @@ In the app's `pubspec.yaml`, under `dev_dependencies` (never
 Then `flutter pub get`, from the workspace root if the app is in a pub
 workspace.
 
-**Check:** `dart run blaq_reel --help` lists the commands, `doctor`,
-`init`, `render`, `stills` and `export` among them. (The first run compiles
+**Check:** `dart run blaq_reel --help` lists the commands, `brief`,
+`doctor`, `init`, `render`, `stills` and `export` among them, and for a
+video `dart run blaq_reel brief` exits 0. (The first run compiles
 the tool for a minute.) If `pub get` asks for a password or says
 "Repository not found", go back to step 2.
 
@@ -151,6 +172,12 @@ that is expected. Fix the rest.
 Ask before anything system-wide, and ask the person to run anything with
 `sudo` themselves (Xcode's licence and first launch:
 `sudo xcodebuild -license accept && sudo xcodebuild -runFirstLaunch`).
+
+With a brief, "Narration" follows it: one ✓ line, not needed, when its
+sound has no voice-over; Python and the Kokoro voice as required lines
+when it has one. Then start step 10's `voice setup` now, in the
+background if you can (it touches only `~/.blaqreel`), so it is done by
+the first `stills`.
 
 **Check:** every line under "The Mac editor and 3D renderer" and "This
 machine" has a ✓ (CocoaPods is optional).
@@ -192,6 +219,12 @@ host, the kit, `doctor`, `stills`, `render` and `edit`.
 **Check:** `app_reels/editor/pubspec.yaml` and `app_reels/shots/first.reel`
 exist. Read every line `init` printed with `!`: each is something to do.
 
+For a video, take rounds 2 and 3 of the brief now (`SKILL.md` step 4),
+unless it says `asks: none`: the features by name (`dart run blaq_reel
+brief --features` lists them from the source; nothing is built), the pace
+and the look, then the words. All the questions come before the first
+build, so the person is free while it runs.
+
 ## 8. Make one screen draw
 
 Follow `SKILL.md` step 4 (and `reference.md` → The host and the kit):
@@ -204,7 +237,8 @@ Follow `SKILL.md` step 4 (and `reference.md` → The host and the kit):
   the fakes. Base them on the app's own widget tests or store-screenshot
   set-up. Whatever must happen before the first frame goes in `prepare`.
 - `app_reels/kit.dart` stages at least the screen `first.reel` shows
-  (`home`, unless you change its `phone` line).
+  (`home`, unless you change its `phone` line), and for a video every
+  feature the brief names, under the ids `brief --features` gave.
 - If the host imports test fakes, run `dart run blaq_reel init` again.
 
 ```bash
@@ -226,7 +260,8 @@ has the error).
 ## 9. Go on, or hand over
 
 If the person asked for a video, go straight on with `SKILL.md` from step
-5. Otherwise tell them BlaqReel is ready and how a film is made: ask you
+6 (the brief's rounds are done, and the screens it names staged in step
+8). Otherwise tell them BlaqReel is ready and how a film is made: ask you
 for one ("a 30-second vertical promo of sharing a wallet and Say it"), or
 open the editor themselves, on any film:
 
@@ -239,11 +274,16 @@ clean` clears it out.
 
 ## 10. Voice-over (optional)
 
+Only when the brief wants one (`sound: voice and music` or `voice
+only`), or the person asks. With `music only` or `none`, skip this step:
+it saves 2 to 12 minutes and 170 MB.
+
 A `voice` line in a film is voiced by **Kokoro** (free, local, fine to
 publish). Kokoro also reports when it says each word, so the line gets its
 captions and the music ducks under it with nothing else installed: no
 Homebrew, nothing system-wide, only `~/.blaqreel`. Set it up once per
-machine. Ask before installing, and say what it costs:
+machine. Ask before installing, and say what it costs (the brief's "Voice
+and music" answer named the cost, so it is that yes):
 
 ```bash
 dart run blaq_reel voice setup
@@ -295,8 +335,8 @@ mkdir -p ~/.blaqreel/bin && cp "$WB/build/bin/whisper-cli" ~/.blaqreel/bin/
 dart run blaq_reel voice setup --whisper
 ```
 
-**Check:** `dart run blaq_reel doctor` shows, under "Narration
-(optional)", a tick for Python and the Kokoro voice. That is all a film's
+**Check:** `dart run blaq_reel doctor` shows, under "Narration",
+a tick for Python and the Kokoro voice. That is all a film's
 voice lines and captions need; the whisper.cpp lines are ticked only once
 it is installed.
 

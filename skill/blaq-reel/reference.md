@@ -1,12 +1,14 @@
 # BlaqReel reference
 
-The facts behind `SKILL.md`: every command, the scene script in brief, the
+The facts behind `SKILL.md`: the brief, every command, the scene script in brief, the
 host and the kit, how the Mac build, the render lock and the watchdog
 behave, what is written where, and what to do when it goes wrong. Paths
 are relative to the app's folder; commands run there as `dart run
 blaq_reel <command>`.
 
 - [Setting up](#setting-up)
+- [The brief](#the-brief): `app_reels/brief.md`, its keys, the paces,
+  the grounds, and `brief --features`
 - [The host and the kit](#the-host-and-the-kit)
 - [The scene script in brief](#the-scene-script-in-brief)
 - [Commands for a scene script](#commands-for-a-scene-script)
@@ -111,6 +113,131 @@ nothing else. So the Mac build is made from a small package of its own:
 **If you change how the app's pubspec fetches `blaq_reel`** (HTTPS to SSH,
 another `ref`, a local path), run `init` again: the editor's follows.
 `doctor` flags the two when they differ.
+
+## The brief
+
+`app_reels/brief.md` keeps what the person asked for before a film is
+made (`SKILL.md` → Brief first, and round 2 and 3 in step 4). It is
+written by the agent as the answers come, read by every later session
+instead of asking again, and checked by `dart run blaq_reel brief`.
+`init` never writes or overwrites it, so it can be made before `init`.
+
+**The format.** Markdown. An answer is a bullet, `- <key>: <value>
+(person)` or `(agent)`: `person` when the person chose it or approved the
+agent's draft, `agent` when they said "You decide" (or "Decide everything
+for me"). Headings, remarks (`<!-- … -->`) and other lines are free:
+round headings, a Notes section, anything. A bullet with an unknown key
+and a chooser is a warning, read as a note. When a key is answered twice,
+the last answer counts, so a changed answer can be written below the old
+one or over it.
+
+```markdown
+# Brief: launch
+
+## Round 1
+- asks: key (person)
+- film: launch (agent)
+- shape: 9:16, 16:9 (person)
+- length: 30s (agent)
+- sound: voice and music (person)
+
+## Round 2
+- features: say-it, shared-wallet-setup, budgets (person)
+- pace: steady (agent)
+- look: app colours (person)
+- joins: push left (agent)
+- captions: on (agent)
+
+## Round 3
+- title: "Share a wallet. Then just say it." (person)
+- line say-it: "Say what you spent, and it's written down." (person)
+- line budgets: "See what's left before you spend it." (agent)
+
+## Notes
+- The person wants Butter kept as the accent.
+```
+
+| Key | Round | Values | Sets |
+| --- | --- | --- | --- |
+| `asks` | 1 | `none` (decide everything), `key` (the key choices), `all` (everything) | Which later questions are asked: `none` none, `key` features, pace, look and the words in one question, `all` every one. |
+| `film` | 1 | a file name: lower-case letters, digits, `-` | `app_reels/shots/<film>.reel` |
+| `shape` | 1 | `9:16`, `16:9`, `1:1`, `4:5` (also `vertical`, `wide`, `square`, `portrait`), several with commas, the main one first; or `all` | The first is the film's `size`; the rest are `format` lines under `export`. |
+| `length` | 1 | seconds: `15s`, `30s`, `60s` (5 to 180) | The film's length, and with the pace how many scenes. |
+| `sound` | 1 | `voice and music`, `music only`, `voice only`, `none` (also `neither`) | With no voice, `voice setup` is skipped and `doctor` counts the voice not needed; with one, Python and Kokoro are required lines in `doctor`. |
+| `music` | 1 or 2 | `pad`, or a file in `app_reels/music/` | Left out with music: the placeholder pad (`sfx --pad <length + 1>`). |
+| `features` | 2 | kit ids from `brief --features`, with commas, in the film's order | What `kit.dart` stages, and a scene each. |
+| `pace` | 2 | `calm`, `steady`, `punchy` | The numbers below. |
+| `look` | 2 | `app colours`, or a ground by name (below), or colours `#F4F1EA #E4DED2`, or `image "<path>"` | The film's `ground`. |
+| `joins` | 2 (`all`) | `push [left\|right\|up\|down]`, `crossfade`, `morph`, `zoom-through`, `cut`, with commas for a mix | The joins between scenes; `morph` is a morph across a short crossfade. |
+| `captions` | 2 (`all`, with a voice) | `on`, `off` | `captions off` under each `voice` line. A warning with no voice. |
+| `titles` | 2 (`all`) | `one title`, `words each scene`, `none` | A film `title` over the opening; that and a `text` a scene (its `line`); or no words but the captions. |
+| `end card` | 2 (`all`) | `name and address`, `home screen`, `none` | A short last scene: the name and the kit's `url` as words, or the home screen with the name, or none. |
+| `extras` | 2 (`all`) | `none`, or `clips`, `alpha`, `layers` with commas | `output clips handles 1s`, `output alpha prores`, `output layers ground phone app text`. |
+| `voice` | any | a voice, `kokoro:af_heart` | `by <voice>` on the voice lines; Kokoro's default when left out. |
+| `title` | 3 | the words, in quotes | The film's `title`, word for word. |
+| `line <scene>` | 3 | the words, in quotes | That scene's `voice` line, or its `text` with no voice. |
+
+`asks`, `shape`, `length` and `sound` are needed (round 1); the rest
+are written as they are answered or chosen. Under `asks: none` the agent
+writes every later key itself, `(agent)`.
+
+**The paces**, in seconds:
+
+| | Calm | Steady | Punchy |
+| --- | --- | --- | --- |
+| A scene | 8 to 12 | 6 to 8 | 3 to 5 |
+| The result holds still before the next move | 2 to 3 | 1.2 to 1.8 | 0.6 to 0.9 |
+| A lift, from the slot to its rest | 0.9 to 1.1 | 0.6 to 0.7 | 0.4 to 0.5 |
+| A join | 0.8 to 1.0 | 0.6 | 0.35 to 0.45 |
+| Camera keys a scene | 2: one slow move | 2 or 3 | 3 or 4 |
+| Landings with `spring` | none | one, the hero | up to two |
+| Typing, between keys | 100 to 120 ms | 70 to 100 ms | 60 to 70 ms |
+
+A film holds about its length ÷ the middle of the scene range scenes: 30 s
+steady is about 4, 15 s punchy about 4, 60 s calm about 6. Fit the
+features to it; an end card takes 2 s of the length. Every other move
+keeps `MOTION.md`'s rules (one hero at a time, chain moves 0.3 s before
+the last rests).
+
+**The grounds** a `look` can name: `app colours` (a gradient from the
+kit palette's page colour into a slightly deeper tone of it), and the
+editor's swatches: `butter` `#FFF6DC #FFE3A3`, `cool grey` `#E9ECF1
+#CDD2DB`, `mint` `#E6F4EC #C5E4D3`, `sky` `#E8F0FB #C9D9F2`, `blush`
+`#FBEDEA #F2CFC8`, `paper` `#F4F1EA #E4DED2`, `night` `#1B1C22 #0E0F13`,
+`orange` `#FF8A3D #FF6B00`.
+
+**The command.**
+
+```bash
+dart run blaq_reel brief              # each answer, who chose it, what it means; exit 1 on a ✗
+dart run blaq_reel brief --json       # the same as JSON: ok, answers, problems, voice, music, shapes, size, seconds, pace, meaning
+dart run blaq_reel brief --features   # the app's candidate features by area (--json too)
+```
+
+`brief` with no `app_reels/brief.md` says so and exits 1. Its "What it
+means" lines give the film's path, the size and the other shapes, the
+voice (with what `voice setup` costs, or that it is skipped), the music,
+the pace's numbers with about how many scenes, and which questions are
+left.
+
+`brief --features` reads the app's `lib/` and nothing else: every public
+widget named `…Screen` or `…Page`, with
+
+- **a kit id and a name** from its class (`SayItScreen`: `say-it`, "Say
+  it");
+- **its area**, the first folder under `lib/` that says something
+  (`lib/features/capture/…`: Capture; a file straight in `lib/`: App);
+- **a line**, from `app_reels/inventory.json`'s description when there is
+  one, else the first sentence of the class's doc comment;
+- **its route**, from a `GoRoute(path: …)` that builds it, a
+  `MaterialApp`'s `routes` map, or the screen's own `static const
+  routeLocation`;
+- the inventory's sheets and dialogs too (not its components).
+
+Signing in, the splash, the shell and settings are listed last, under
+"Usually left out of a promo". Nothing is built, run or sent anywhere:
+it is safe before the first build. The names are raw material: offer each
+in plain words, saying what a person does there.
 
 ## The host and the kit
 
@@ -379,7 +506,8 @@ commands have a heading of their own.
 
 | Command | |
 | --- | --- |
-| `doctor [--json]` | What the Mac path needs, each line ✓, ✗ (required, missing) or ○ (optional, or made later by itself, such as the build), with its fix, grouped: this Mac (macOS 12+, a Metal GPU, Xcode, its first launch and licence, the command line tools, CocoaPods optional), this machine (Flutter ≥ 3.47.0, FFmpeg, libx264, the filters `tmix`, `noise`, `loudnorm`, `sidechaincompress`), the app (`app_reels/`), the editor package (its dependencies, its `blaq_reel` taken as the app's is, links, macOS target, Flutter GPU, entitlements, launcher, every `shots/*.reel` read with no errors and each phone's screen staged, packages resolved, built), then the optional narration, loop, hero and device-clip tools. Exits 1 when a required line is missing. `--json`: `ok`, `platform`, `app`, and each check's `group`, `id`, `name`, `ok`, `required`, `fix`. |
+| `brief [--features] [--json]` | [The brief](#the-brief): prints and checks `app_reels/brief.md` (exit 1 when it is missing or has an error), or lists the app's candidate features by area from its source. Pure Dart: nothing is built. |
+| `doctor [--json]` | What the Mac path needs, each line ✓, ✗ (required, missing) or ○ (optional, or made later by itself, such as the build), with its fix, grouped: this Mac (macOS 12+, a Metal GPU, Xcode, its first launch and licence, the command line tools, CocoaPods optional), this machine (Flutter ≥ 3.47.0, FFmpeg, libx264, the filters `tmix`, `noise`, `loudnorm`, `sidechaincompress`), the app (`app_reels/`), the editor package (its dependencies, its `blaq_reel` taken as the app's is, links, macOS target, Flutter GPU, entitlements, launcher, every `shots/*.reel` read with no errors and each phone's screen staged, packages resolved, built), then the narration tools (as the brief wants them: one ✓ line, not needed, when its sound has no voice; Python and the Kokoro voice required when it has one; all optional with no brief), loop, hero and device-clip tools. Exits 1 when a required line is missing. `--json`: `ok`, `platform`, `app`, and each check's `group`, `id`, `name`, `ok`, `required`, `fix`. |
 | `init [--no-mac] [--no-pub] [--force]` | [Setting up](#setting-up). |
 | `lsp --check <file.reel> …` | Prints each file's problems (or `no problems`), exits 1 on an error: the grammar, and, for a script in an app with a `kit.dart`, a `phone` whose screen the kit does not stage. Pure Dart: it runs anywhere and needs no build. Without `--check`: the language server on stdin and stdout (VS Code: `editors/vscode/` in the BlaqReel repository). |
 | `stills <film.reel> [--at 2s,4.5s,45f \| --every 1s] [--changed] [--warm 10\|off]` | PNG stills and a contact sheet. By default four a scene (6 %, 35 %, 65 %, 94 % of the way through) and the middle of each join. Only the frames needed are drawn: each still is replayed from the start of the earliest scene showing on it. Writes `app_reels/out/stills/<film>/`. `--changed` keeps each still of the last sheet whose key is unchanged and draws only the rest (below). The render app stays up out of sight for `--warm` minutes (10) after, so the next call skips its start; `--warm off` launches it for this call alone and tells a warm one to quit. The last line says where the time went. `--format`, `--fps`, `--lang` and `--hooks` are the JSON reels': given for a `.reel`, each is named as doing nothing. |
@@ -672,7 +800,7 @@ whisper.cpp is optional, for recordings and the voices that do not time
 their words: `brew install whisper.cpp` or a built `whisper-cli` in
 `~/.blaqreel/bin` ([INSTALL.md](../../INSTALL.md) §10), then `voice setup
 --whisper` (`--multilingual` for reels in other languages).
-`doctor` shows them under "Narration (optional)". Hosted voices read
+`doctor` shows them under "Narration". Hosted voices read
 `OPENAI_API_KEY`, `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION`, or
 `ELEVENLABS_API_KEY` from the environment only. Hero clips need Chrome;
 device clips need Maestro and an iOS simulator or a running Android
@@ -1234,7 +1362,7 @@ Ask nothing here that the app can answer.
    the screen, no error in `app_reels/out/last.log`. Then delete the
    `_setup` spec, and the screen too unless the brief asks for it.
 
-For a voiced narrated reel, `doctor`'s "Narration (optional)" section must
+For a voiced narrated reel, `doctor`'s "Narration" section must
 show the Kokoro voice (for Kokoro, which times its own words), or
 whisper.cpp and its model (for a recording, or a hosted voice other than
 ElevenLabs, whose times are otherwise estimated): if not, run `dart run

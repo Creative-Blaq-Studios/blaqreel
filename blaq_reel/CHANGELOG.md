@@ -2,6 +2,38 @@
 
 ## Unreleased (render-3d)
 
+### The brief
+
+- **The skill asks before it builds.** Before the dependency, `init`,
+  `voice setup` or any build, the agent asks round 1: how much the person
+  wants to decide ("Decide everything for me" skips every later question),
+  where the video goes, how long, and voice-over and music. After `init`,
+  round 2 offers the app's features by name (one multi-select question an
+  area, never a rendered preview), the pace and the look, and under "Ask
+  me everything" the scene changes, captions, titles, end card and
+  extras. Round 3 is the words. Every question has a "You decide" option
+  that says what the agent would pick. Claude Code asks with its
+  AskUserQuestion picker; other agents ask the same in chat.
+- **`app_reels/brief.md`** keeps each answer and whether the person or the
+  agent chose it. A later session reads it and asks again only what the
+  person wants to change. Its format, the keys and what each sets in the
+  film, the three paces in seconds and the grounds by name are in
+  `reference.md` → The brief. `init` never touches it.
+- **`dart run blaq_reel brief`** prints and checks the brief (exit 1 when
+  it is missing or wrong) and says what it means: the frame size, the other
+  shapes, whether `voice setup` is needed, the music, the pace's numbers and
+  about how many scenes. `--json` for agents.
+- **`dart run blaq_reel brief --features`** lists the app's candidate
+  features by area from its source alone (every `…Screen` and `…Page`, a
+  kit id and a plain name, the first sentence of its doc comment or the
+  inventory's line, its route from `GoRoute`, a `routes` map, `home:` or
+  its own `routeLocation`, and the inventory's sheets and dialogs), with
+  signing in, the splash and settings last. Nothing is built.
+- **`doctor` follows the brief**: with no voice-over its narration lines
+  are one ✓, not needed; with one, Python and the Kokoro voice are required.
+  The heading is now "Narration (optional, unless the brief wants a
+  voice-over)".
+
 ### Fast stills
 
 - **Builds are profile builds by default** (`--mode debug` for the old

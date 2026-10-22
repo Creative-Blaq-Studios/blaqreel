@@ -40,7 +40,8 @@ When you change any of the following, update the files listed against it:
 | The studio or its editor (`lib/cli/studio*.dart`, `editor_page.dart`, `editor/`) | `README.md` → The studio; `docs/narration.md` → The studio's endpoints; `SKILL.md` if it changes how a person and an agent work together |
 | A voice provider, a setup step or an environment variable (`lib/cli/voice/`) | `INSTALL.md` step 10; `docs/narration.md` → Voice and timing; `README.md` → Requirements |
 | Where files go (`app_reels/out/`, `app_reels/media/`) | `reference.md` → Output; `README.md` → Output |
-| Setting up in an app (`init`, `doctor`, the editor package, the host, the kit) | `INSTALL.md`; `SKILL.md` → steps 2–4; `reference.md` → Setting up, The host and the kit; `README.md` → Quick start and Set it up in an app |
+| Setting up in an app (`init`, `doctor`, the editor package, the host, the kit) | `INSTALL.md`; `SKILL.md` → steps 3–5; `reference.md` → Setting up, The host and the kit; `README.md` → Quick start and Set it up in an app |
+| The brief (`lib/cli/brief.dart`, `features.dart`: its keys, values, paces, grounds, `brief --features`) | `reference.md` → The brief first (it is the format), then `SKILL.md` → steps 2 and 4 (the questions), `INSTALL.md` steps 4 and 7, `README.md` → Quick start and The command line |
 | The `.reel` grammar (`lib/src/script/schema.dart`, the parser, the writer) | `docs/scene-script.md` first (it is the contract), then `reference.md` → The scene script in brief, and `SKILL.md` if the sketch there uses it |
 | A Mac-path command or option (`render`/`stills` of a `.reel`, `export`, `repeat`, `doctor`, `init`; `lib/cli/mac_*.dart`, `doctor.dart`, `export_command.dart`, `repeat.dart`) | `reference.md` → Commands for a scene script and The build, the lock and the watchdog; `SKILL.md` where the flow uses it; `INSTALL.md` if setting up changes |
 | Anything a user would notice | `blaq_reel/CHANGELOG.md`, under the version being worked on |
@@ -66,6 +67,9 @@ repositories. So:
   to the skill's own folder. Never `/Volumes/...` or `/Users/...`.
 - **No tool-specific names.** Say "render a still and look at it", not the
   name of one agent's tool. Commands are shell commands any agent can run.
+  The one exception is the brief's questions: Claude Code asks them with
+  its AskUserQuestion picker, so the skill names it, with the chat form
+  for every other agent beside it.
 - **Plain, exact language.** Short sentences, concrete values, real
   defaults. Say what the person decides and what the agent does.
 - **Generated media is optional.** Only an agent that can generate images or
