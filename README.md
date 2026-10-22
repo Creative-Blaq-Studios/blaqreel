@@ -23,56 +23,77 @@
   <a href="docs/media/narrated-wide.mp4">wide (16:9)</a>
 </p>
 
-BlaqReel turns the screens you already built into videos for social media,
-YouTube and websites. It makes two kinds:
-
-- **Promos**: real widgets floating in 3D, a moving camera, words that
-  arrive on the beat, typing, taps and sound. Choose a style pack, pick the
-  screens and parts, render.
-- **Narrated walkthroughs and explainers**: write what the voice says, put
-  `[brackets]` round the words where something should happen, and BlaqReel
-  voices it (or listens to your recording), finds when every word is said,
-  and lands each tap, focus, typed word and screen change on its word. In
-  any of 24 looks, with captions, chapters, a poster image and a loop.
-
-It is not a screen recorder and not a mock-up tool. Every frame is your
-app's own widget tree, drawn by Flutter inside `flutter test` on a fixed
-clock and encoded by FFmpeg. Change the app, render again, and the video
+BlaqReel turns the screens you already built into films for social media,
+YouTube and websites. Your app's real widgets run live on a 3D phone; a
+camera moves round it, parts of the screen lift off the glass, and titles,
+music, sound cues and a voice-over with captions play over it. The film is
+a plain-text scene script (`.reel`) that you, your AI agent or the Mac
+editor write, and a Mac build of your app renders it frame by frame on a
+fixed clock, encoded by FFmpeg. Change the app, render again, and the film
 follows.
 
-It is a dev dependency. Nothing ships in your app, and `lib/` is never
-touched: everything lives in the app's own `app_reels/` folder.
+It is not a screen recorder and not a mock-up tool. It is a dev
+dependency: nothing ships in your app, and `lib/`, your platforms and your
+pubspec (beyond that one line) are never touched. Everything lives in the
+app's own `app_reels/` folder.
+
+The older path is still there: promos and narrated walkthroughs written as
+JSON specs, drawn inside `flutter test` with a 2D phone, in any of 24
+looks, with a browser studio. Most of this README describes it; the skill's
+`reference.md` covers both.
 
 > Status: 0.6, early. In use on Khumio, Creative Blaq Studios' finance app.
-> MIT licensed. Expect the spec format to change before 1.0.
+> MIT licensed. The repository is private: you need access to
+> `Creative-Blaq-Studios/blaqreel` on GitHub. Expect the formats to change
+> before 1.0.
 
 ---
 
-## Install with your AI agent
+## Quick start
 
-Point your agent (Claude Code, Codex, Cursor or another) at the repository
-and ask. In the Flutter app's folder:
+You need a Mac with Xcode and a Metal GPU (any Apple silicon Mac),
+Flutter 3.47 or newer, FFmpeg with libx264, and access to the repository.
+Ask your AI agent (Claude Code, Codex, Cursor or another), in your Flutter
+app's folder:
 
-> Install BlaqReel in this Flutter app by following
-> https://github.com/Creative-Blaq-Studios/blaqreel/blob/main/INSTALL.md
+> Install BlaqReel in this Flutter app. Its install guide is INSTALL.md in
+> the private GitHub repository Creative-Blaq-Studios/blaqreel (read it
+> with `gh api -H "Accept: application/vnd.github.raw"
+> repos/Creative-Blaq-Studios/blaqreel/contents/INSTALL.md`). Then make a
+> 30-second vertical promo of sharing a wallet and Say it.
 
-Then:
+The agent signs `git` in through the GitHub CLI (`gh auth login`, `gh auth
+setup-git`), clones BlaqReel to `~/.blaqreel`, adds the dev dependency, runs
+`doctor` and `init`, makes the host draw your screens with no backend,
+writes the film, and shows you a contact sheet of stills to give notes on.
+Then it renders the MP4. The same, by hand:
 
-> Make a 30-second vertical promo of this app with BlaqReel.
+```bash
+dart run blaq_reel doctor                                    # what is missing, each with its fix
+dart run blaq_reel init                                      # app_reels/, and app_reels/editor/ on a Mac
+dart run blaq_reel stills app_reels/shots/first.reel         # builds the Mac app (minutes, once), then contact.png
+dart run blaq_reel render app_reels/shots/first.reel         # app_reels/out/render/first/first.mp4
+dart run blaq_reel export app_reels/shots/first.reel --lock machine   # other shapes, clips, see-through layers
+```
 
-> Make a narrated 40-second walkthrough of how to add an expense, with BlaqReel.
+To adjust a film by hand, open the editor:
 
-Or, to make it yourself: `dart run blaq_reel studio`.
+```bash
+cd app_reels/editor && flutter run -d macos -t ../editor_main.dart
+```
 
 To update later:
 
-> Update BlaqReel: pull ~/.blaqreel and run flutter pub upgrade blaq_reel.
+> Update BlaqReel: pull ~/.blaqreel, run flutter pub upgrade blaq_reel in
+> the app and in app_reels/editor, then dart run blaq_reel init.
 
-[`INSTALL.md`](INSTALL.md) is the step-by-step the agent follows; the rest
-of this README is for people.
+[`INSTALL.md`](INSTALL.md) is the step by step the agent follows, and
+[`skill/blaq-reel/`](skill/blaq-reel) is how it makes the film. The rest of
+this README is for people.
 
 ## Contents
 
+- [Quick start](#quick-start)
 - [What's in this repository](#whats-in-this-repository)
 - [How it works](#how-it-works)
 - [A promo or a narrated reel?](#a-promo-or-a-narrated-reel)
@@ -111,8 +132,9 @@ of this README is for people.
 
 | Path | What it is |
 | --- | --- |
-| [`blaq_reel/`](blaq_reel) | The Dart package: the engine (`package:blaq_reel/blaq_reel.dart`), the narration core (`package:blaq_reel/narration.dart`), four style packs (`package:blaq_reel/packs.dart`), 24 narrated looks, and the command-line tool (`dart run blaq_reel …`) with the browser studio. |
-| [`skill/blaq-reel/`](skill/blaq-reel) | An agent skill for Claude Code, Codex, Cursor or any AI agent: it sets BlaqReel up in an app and makes promos and narrated reels by conversation, step by step. |
+| [`blaq_reel/`](blaq_reel) | The Dart package: the Mac editor and 3D renderer (`package:blaq_reel/editor.dart`), the engine (`package:blaq_reel/blaq_reel.dart`), the narration core (`package:blaq_reel/narration.dart`), four style packs (`package:blaq_reel/packs.dart`), 24 narrated looks, and the command-line tool (`dart run blaq_reel …`) with the browser studio. |
+| [`skill/blaq-reel/`](skill/blaq-reel) | An agent skill for Claude Code, Codex, Cursor or any AI agent: it sets BlaqReel up in an app and makes a film from the terminal (a `.reel` script, stills to give notes on, the render), and still covers the older JSON reels. |
+| [`docs/scene-script.md`](docs/scene-script.md) | The `.reel` scene script: every line and value. |
 | [`docs/narration.md`](docs/narration.md) | The complete reference for narrated reels: every key, action, look rule and file. |
 | [`docs/looks.md`](docs/looks.md) | The 24 looks, with their moves. |
 | [`docs/contributing-looks.md`](docs/contributing-looks.md) | How a look is built, and how to add one. |

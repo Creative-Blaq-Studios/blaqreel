@@ -8,6 +8,18 @@ Times are seconds on the video's clock. Distances are the app's logical
 pixels (a phone screen is about 393 wide). Eases are BlaqReel's own:
 `Ease.out`, `arrive`, `inOut`, `leave`, `linear`, `drift`, `pop`.
 
+**In a `.reel` scene script** the taste is the same, but the words are
+the script's. It has four eases: `smooth` (slow in, slow out, the default:
+parts travelling, fades, look changes), `cinematic` (no jolt at either end:
+every camera move and a phone landing), `spring` (past the mark and back:
+the one or two true landings a film gets) and `linear` (grounds and
+drifts). Other names are read as `smooth` (`pop` as `spring`). Positions
+are the frame's points, half its pixels (540 across a 1080 frame), and a
+part's `move` is from its slot, z above the glass. Joins are `cut`,
+`crossfade`, `push` and `zoom-through`; the narrated `hear` is a `type`
+into a host seam. Section 8's "no crossfade by default" holds: a crossfade
+is for a join a morph flies across.
+
 ## 1. The thesis
 
 The app's real interface is the hero. Every move exists to show what the
@@ -163,7 +175,9 @@ Longer travel takes longer, but less than in proportion.
 - **Look at stills, not just the plan.** `dart run blaq_reel stills <reel>
   -f wide --at …` at every action's word: is the ring round the part and
   only the part, is the typed or heard text where the app shows it, has the
-  app made what the line says by the time it says it?
+  app made what the line says by the time it says it? For a `.reel`:
+  `dart run blaq_reel stills <film.reel>` (`--every 0.5s` through a busy
+  moment) and read `contact.png`.
 - **Bounds.** With the studio's Sketch preview, select each action and look
   at its outline over the phone: a box over a listed part should have
   become the part.

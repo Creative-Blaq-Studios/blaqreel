@@ -1,37 +1,441 @@
 # BlaqReel reference
 
-Everything an agent needs to write and render a reel. Paths are relative
-to the app's folder; commands run there as `dart run blaq_reel <command>`.
+The facts behind `SKILL.md`: every command, the scene script in brief, the
+host and the kit, how the Mac build, the render lock and the watchdog
+behave, what is written where, and what to do when it goes wrong. Paths
+are relative to the app's folder; commands run there as `dart run
+blaq_reel <command>`.
 
 - [Setting up](#setting-up)
-- [The spec](#the-spec): a promo as data, `app_reels/specs/<name>.json`
-- [Narrated reels](#narrated-reels): `lines`, anchors, actions, voices, looks
-- [Media](#media)
-- [The command line](#the-command-line)
-- [Output](#output)
-- [Reels in Dart](#reels-in-dart)
+- [The host and the kit](#the-host-and-the-kit)
+- [The scene script in brief](#the-scene-script-in-brief)
+- [Commands for a scene script](#commands-for-a-scene-script)
+- [The build, the lock and the watchdog](#the-build-the-lock-and-the-watchdog)
+- [Output of a scene script](#output-of-a-scene-script)
+- [The editor](#the-editor)
+- [Off a Mac](#off-a-mac)
+- [When it goes wrong](#when-it-goes-wrong)
+- [Older JSON reels](#older-json-reels): specs, narrated reels, looks,
+  media, their commands and output, reels in Dart, and how to work
+  through one with a person
 
-The full reference for narrated reels, with every key and the plan they
-make, is `docs/narration.md` in the BlaqReel repository (two folders up
-from this file in a clone); the looks are in `docs/looks.md`. How a reel
-should move (eases, durations, the camera, what is banned) is
-[`MOTION.md`](MOTION.md), beside this file: read it before writing moves.
+The full `.reel` grammar, every line and value, is `docs/scene-script.md`
+in the BlaqReel repository (`~/.blaqreel/docs/scene-script.md` once it is
+cloned there). How a film should move is [`MOTION.md`](MOTION.md), beside
+this file.
 
 ## Setting up
 
+`INSTALL.md` in the BlaqReel repository is the step by step. The
+repository is private, so git and pub need GitHub access: `gh auth login`
+then `gh auth setup-git` (HTTPS), or an SSH key on the GitHub account.
+
 ```yaml
-# pubspec.yaml
+# the app's pubspec.yaml
 dev_dependencies:
   blaq_reel:
     git:
-      url: https://github.com/Creative-Blaq-Studios/blaqreel.git
+      url: https://github.com/Creative-Blaq-Studios/blaqreel.git   # or git@github.com:Creative-Blaq-Studios/blaqreel.git
       path: blaq_reel
       ref: main
-    # or: path: ../BlaqReel/blaq_reel
+    # or, for a local checkout: path: ../blaqreel/blaq_reel
 ```
 
-`dart run blaq_reel init` writes `app_reels/`: `reel.yaml`, `host.dart`,
-`render_test.dart`, a first reel in `cuts/`, `REELS.md`. Then:
+Then `flutter pub get` (from the workspace root in a pub workspace).
+
+`dart run blaq_reel init` writes into `app_reels/`:
+
+| File | What it is |
+| --- | --- |
+| `host.dart` | How a screen is drawn: theme, fonts, no backend ([below](#the-host-and-the-kit)). |
+| `kit.dart` | The screens a film can show, the app's type, palette, logos and address. When `lib/main.dart` has `home: [const] Widget(literals…)` and the widget is public, it is staged as `home`. |
+| `editor/` | On a Mac: the package the editor and the renderer are built from (below). |
+| `editor_main.dart` | On a Mac: the launcher, `blaqReelStudio(host: host, kit: kit, shot: 'app_reels/shots/first.reel')`. |
+| `shots/first.reel` | On a Mac: the starter. One scene, 5 s, 1080×1920 at 30 fps, the kit's first screen on the 3D phone, the camera from turn -22° tilt 10° distance 24 to turn 10° tilt 4° distance 21.5, `ease cinematic`. |
+| `reel.yaml`, `render_test.dart`, `REELS.md`, `specs/`, `cuts/`, `scenes/`, `music/`, `voice/` | For the [older JSON reels](#older-json-reels) and their tools. `music/` is a good home for a film's music too. |
+
+It also appends `app_reels/out/` and `app_reels/sound/` to the app's
+`.gitignore`. The app's `lib/`, platforms and pubspec are not changed.
+
+| Option | |
+| --- | --- |
+| `--[no-]mac` | Set up the Mac editor and renderer (on by default on a Mac). |
+| `--[no-]pub` | Run `flutter pub get` in the editor package afterwards (on). |
+| `--force` | Overwrite `app_reels/`'s first files (`host.dart`, `kit.dart`, …) when they are there. |
+| `--[no-]ai` | Declared, but nothing reads it yet. |
+
+Running `init` again keeps every file that is there and adds what is
+missing: a dev dependency the host now imports, an asset folder or font the
+app has added, the starter, a window written by an earlier template.
+
+### The editor package, `app_reels/editor/`
+
+Why it exists: flutter_scene's shaders are assets of flutter_scene, and
+Flutter bundles a package's assets into a build only when the package is a
+regular dependency. A dev dependency's assets reach `flutter test` and
+nothing else. So the Mac build is made from a small package of its own:
+
+- its `pubspec.yaml` depends on Flutter, on the app by path, on
+  `blaq_reel` exactly as the app's pubspec names it, and on any of the
+  app's dev dependencies that `app_reels/*.dart` imports (`flutter_test`,
+  `mocktail`);
+- it lists the app's `assets`, `fonts` and `shaders` again, as the app
+  writes them, through links to the app's folders (`app_reels/editor/assets
+  → ../../assets`), so `Image.asset('assets/…')` and `fontFamily: 'Anton'`
+  find them under the same names;
+- it gets the app's `pubspec.lock` (or the workspace root's) before its
+  first `pub get`, so it resolves the same versions, and the app's
+  `dependency_overrides` and `pubspec_overrides.yaml`, their paths moved;
+- it is not a workspace member and resolves on its own;
+- its macOS target is `flutter create --platforms=macos` for this package
+  alone, with `FLTEnableFlutterGPU` on in `Info.plist`, no app sandbox
+  (network out allowed) in both entitlements files, and BlaqReel's window
+  (`MainFlutterWindow.swift`: on the first display, hidden while it
+  renders, kept out of App Nap).
+
+**If you change how the app's pubspec fetches `blaq_reel`** (HTTPS to SSH,
+another `ref`, a local path), change `app_reels/editor/pubspec.yaml` the
+same way: `init` adds what is missing but does not change what is there.
+
+## The host and the kit
+
+```dart
+// app_reels/host.dart: how any screen is drawn
+final host = ReelHost(
+  wrap: (screen) => ProviderScope(
+    overrides: demoOverrides,               // the fakes the app's widget tests use
+    child: MaterialApp(theme: AppTheme.light, debugShowCheckedModeBanner: false,
+      home: Material(type: MaterialType.transparency, child: screen)),
+  ),
+  prepare: () async {},          // the Mac build: once, before anything is drawn
+  ready: (tester) async {},      // flutter test only: once mounted
+  settle: (tester) async {},     // flutter test only: once lifted parts are copied
+  cues: {'speech': speech.hear}, // the app's seams a `type` action (or `hear`) feeds
+);
+```
+
+- **`wrap`** draws a screen, or a widget lifted from one, the way the app
+  does, with no backend: every provider that would reach a server, a
+  database or a platform plugin replaced. Put screens on
+  `Material(type: MaterialType.transparency)`, or a lifted row with an
+  `InkWell` throws "No Material widget found".
+- **`prepare`** is what the Mac editor and renderer run, once, before the
+  first frame: fonts loaded at run time, pictures put in the image cache, a
+  gate opened. There is no `WidgetTester` there, so `ready` and `settle` do
+  not run. If the app's screenshot harness only opens inside a test, write
+  a test-free version of its set-up here.
+- Fonts the app's pubspec declares load by themselves in the Mac build.
+- **`cues`** are the app's own seams, by name. A `.reel` `type "<words>"
+  into <seam>` (`speech` when left out) feeds the words to that seam a
+  character at a time, so the app's own code makes what follows.
+
+```dart
+// app_reels/kit.dart: what a film can use
+final kit = ReelKit(
+  screens: {
+    'home': const ReelScreen(HomeScreen(), label: 'Home'),
+    'invite': ReelScreen(ProviderScope(overrides: [inviteOverride], child: const InviteScreen()),
+        label: 'Invite someone · code'),
+  },
+  type: const ReelType(
+    headline: ReelFace('packages/my_shared/Gabarito', height: 1.12, tracking: -0.03),
+    body: ReelFace('packages/my_shared/PlusJakartaSans', height: 1.35),
+  ),
+  palette: ReelPalette.fromTokens(page: AppColors.light.bg,
+      card: AppColors.light.card, ink: AppColors.light.ink,
+      inkSoft: AppColors.light.ink2, accent: AppColors.light.accent,
+      onAccent: AppColors.light.onAccent),
+  logos: {   // built from the clock, so they animate
+    'mark': (t, color) => AppMark(color: color, progress: progress(t, 150.ms, 1500.ms)),
+    'wordmark': (t, color) => AppWordmark(color: color),
+  },
+  logoSizes: const {'mark': Size(220, 220), 'wordmark': Size(340, 110)},
+  statusBar: const MyStatusBar(), liftRadius: 24, url: 'myapp.com',
+);
+```
+
+- **`screens`**: a `.reel`'s `phone <id>` names one of these ids. Stage
+  only what the brief names; each screen brings the demo data it alone
+  needs. The doctor reads the kit as text (`'<id>': ReelScreen(`): a map
+  built another way reads as staging nothing.
+- **`type`**: the faces for titles, words (`font headline`, the default, or
+  `font body`) and captions. Without it they are set in BlaqReel's bundled
+  Anton.
+- **`palette`**: the app's colour roles, `fromTokens(…)`,
+  `fromTheme(ThemeData)` or `fromSeed(accent)`.
+- **`device`** (default `Device.iphone`: a 393×852 screen, insets 59 and
+  34, corners 55, a 12-unit bezel) is the one phone every renderer draws:
+  screens are laid out at that size. Change it in the kit, never in one
+  renderer.
+
+## The scene script in brief
+
+One thing a line, indented two spaces under what it belongs to. `//` starts
+a remark. Defaults are left out. Every word comes from one list
+(`ReelSchema`), which the parser, `lsp`, the editor and the VS Code grammar
+all read, so `lsp --check` knows exactly what is valid.
+
+**Units.** A time has its `s` (`1.2s`); a level its `dB` (`-6dB`); an
+angle `°` (or a bare number); a percent `%`; a size `1080×1920`; a colour
+`#RRGGBB` or `#RRGGBBAA`. Positions are in the frame's **points, half its
+pixels** (a 1080×1920 frame is 540×960 points), from the frame's centre,
+y down. The camera is in world units (1 is 100 points). A part's `move`
+is x and y from its slot, z above the glass.
+
+| Block | Lines under it |
+| --- | --- |
+| `film "<name>"` | `size`, `fps`, `ground …`, `title "<words>"`, `music`, `cue`, `voice`, `export`, `note`, then `scene`s with joins between them |
+| `scene "<name>" <length>` | `ground` (or `ground image "<path>"`, `ground none`), `camera`, `text "<words>"`, `phone <screen>` (one or more, back to front), `music`, `cue`, `voice`, `note`. A lone scene's file also takes `size`, `fps`, `export`. |
+| joins (between scenes) | `crossfade for <t>`, `push left\|right\|up\|down for <t>`, `zoom-through for <t>`, `cut` (also what no line means); each `[ease …]`. A join's length is how long its scenes overlap. |
+| `camera` | key lines: `at <t> turn <°> tilt <°> distance <n> fov <°> aim x <n> aim y <n> [ease …]` |
+| `phone <screen>` | `id`, `name`, `hidden`, `focus dim\|blur` (the rest of the screen while parts lift), keys (`at <t> x … y … z … turn y … scale … opacity …`), presets, actions, `part`s |
+| `part <WidgetType> [#n]` | `id`, `name`, `kind row\|card\|button\|text\|field\|photo`, `hidden`, `lift at <t>`, `leave original\|ghost\|gap\|well\|skeleton`, `shadow <%>`, `ghost <%> [blur …] [saturation …] [patch …]`, `morph <name>`, path keys `at <t> move <x y z> [bend <x y z>] [in …] [out …] [ease …]`, look keys `at <t> turn … scale … opacity … tint <colour> <%> blur … corners …`, presets, actions |
+| `text` / `title` | `id`, `name`, `size <n>` (44), `weight <n>` (800), `colour`, `font headline\|body\|"<family>"`, `shows from <t> [to <t>]`, `hidden`, keys, presets, actions. A `title` is on the film's clock and spans scenes. |
+| presets | `rise in`, `fade out`, `pop`, `slide`, `fly in`, `lift off` (or `preset "<name>"`) `at <t> for <t>` |
+| actions | `type "<words>" [into <seam>] [on "<widget>"] at <t> for <t>`, `tap ["<widget>"] at <t> for <t>`, `scroll ["<list>"] by <points> at <t> for <t>` |
+| sound | `music "<file>" [from <t>] [to <t>]` with `trim`, `gain`, `fade in`, `fade out`, `duck on\|off`; `cue "<file>"\|sound <name> at <t> [gain …] [auto …]`; `voice "<words>" at <t>` with `by <provider>:<voice>`, `take "<file>"`, `gain`, `captions on\|off` |
+| `export` | `quality draft\|final`, `fps`, `format 9:16\|16:9\|1:1\|4:5 [size <w>×<h>]` (with `scene <name> [x …] [y …] [scale …]` nudges under it), `output film`, `output clips [handles <t>]`, `output alpha prores\|webm`, `output layers <ground phone app text> [as prores\|webm] [scene <name>]` |
+| `note "<words>" [by <name>]` | `id`, `on <layer> [at <t>]` or `box <x> <y> <w> <h> at <t>` or `at <t>`, `status open\|resolved`, `change <id>`, `reply "<words>" [by …] [change …]` |
+
+- **Eases**: `smooth` (slow in, slow out; the default), `cinematic` (no
+  jolt at either end; the camera), `spring` (past the mark and back),
+  `linear`.
+- **Parts** are found by the widget's class name as the source writes it
+  (private names too, `_LeadGoalCard`), `#2` for the second of that type,
+  top to bottom. A part leaves its kind's default in its slot (rows and
+  cards a ghost; buttons, text and fields the original; photos a gap). To
+  take a widget off the screen without a trace: `leave gap` and `at 0s
+  opacity 0%`, not `hidden` (a hidden part leaves nothing in its slot, so
+  the original still shows).
+- **Ids**: phones `phone`, `phone-1`, …; parts `part-0`, `part-1`, … in
+  their scene; words `text-0`; titles `title-0`; notes `note-0`.
+- **Morphs**: a part with `morph <name>` in scene j flies into the part
+  with the same name in scene j + 1 across their join (not a cut). Hide the
+  second scene's phone (`hidden`) when only the part should show there.
+- **Sound**: music (a path from the app's folder) ducks 12 dB under the
+  voice by itself. Built-in cues: `tap`, `tick`, `key`, `pop`, `rise`,
+  `whoosh`, `chime`; an app's own `app_reels/sound/<name>.wav` plays in a
+  built-in's place. `auto <origin>` marks a cue the editor suggested
+  (`<layer>.action-<n>`, `<part>.lift`, `join-<n>`); a typing cue's clicks
+  are one a letter, at most every 45 ms. The mix is set to -16 LUFS.
+- **Voice**: `by kokoro:<voice>` (the default, `kokoro:af_heart`) is
+  free and publishable; `say:<voice>` is macOS's, drafts only; `take
+  "<file>"` plays a recording instead. whisper.cpp times the words for the
+  captions and the ducking. Lines are cached in
+  `app_reels/voice/film/<film>/lines/`, so a line is voiced again only when
+  its words, provider or voice change. Captions: up to 5 words and 30
+  letters a phrase, the spoken word lit, in the kit's body face.
+- **Grounds can be swapped at render time** without editing the script:
+  `BLAQ_REEL_GROUNDS='film=#FFD97A #FFF3D1;goals=image "media/wash.png"'`.
+
+The parser places every problem on its words, says it plainly, and offers a
+quick fix where it can guess (`Unknown ease “smoth”. Did you mean
+smooth?`, `Write the time with its unit: 2s.`). Warnings (a key after the
+scene ends, a morph with no partner) do not stop a render.
+
+## Commands for a scene script
+
+All take the script's path; the app is found from it (the nearest folder
+above it with a `pubspec.yaml` and `app_reels/`). `repeat` and `export`
+look for the build from the current folder: run every command from the
+app's folder.
+
+| Command | |
+| --- | --- |
+| `doctor [--json]` | What the Mac path needs, each line ✓ or ✗ with its fix, grouped: this Mac (macOS 12+, a Metal GPU, Xcode, its first launch and licence, the command line tools, CocoaPods optional), this machine (Flutter ≥ 3.47.0, FFmpeg, libx264, the filters `tmix`, `noise`, `loudnorm`, `sidechaincompress`), the app (`app_reels/`), the editor package (its dependencies, links, macOS target, Flutter GPU, entitlements, launcher, every `shots/*.reel` read with no errors and each phone's screen staged, packages resolved, built), then the optional narration, loop, hero and device-clip tools. Exits 1 when a required line is missing. `--json`: `ok`, `platform`, `app`, and each check's `group`, `id`, `name`, `ok`, `required`, `fix`. |
+| `init [--no-mac] [--no-pub] [--force]` | [Setting up](#setting-up). |
+| `lsp --check <file.reel> …` | Prints each file's problems (or `no problems`), exits 1 on an error. Pure Dart: it runs anywhere and needs no build. Without `--check`: the language server on stdin and stdout (VS Code: `editors/vscode/` in the BlaqReel repository). |
+| `stills <film.reel> [--at 2s,4.5s,45f \| --every 1s]` | PNG stills and a contact sheet. By default four a scene (6 %, 35 %, 65 %, 94 % of the way through) and the middle of each join. Only the frames needed are drawn: each still is replayed from the start of the earliest scene showing on it. Writes `app_reels/out/stills/<film>/`. Its `--at` shows a default of 0.5 for JSON reels; a `.reel` with no `--at` gets the four a scene. |
+| `render <film.reel>` | The film's MP4 with its sound mixed under it, at the film's own size and rate: `app_reels/out/render/<film>/<film>.mp4`. Prints the path, frames, length, size, time taken, the sound (music, cues, voice lines, LUFS) and the report's path. The JSON-reel options (`--format`, `--4k`, `--quick`, `--draft`, `--no-audio`, `--fps`, `--loudness`, …) do nothing for a `.reel`: other shapes come from `export`. |
+| `export <film.reel> [--list] [--only id,id] [--out <dir>]` | Everything the film's `export` block lists, each file in its own launch, one at a time, each checked with ffprobe (size, frames, length, alpha); writes `export.json`. `--list` prints the files and their ids and makes none. Uses the build that is there (it does not rebuild). |
+| `repeat <film.reel> [--runs 6] [--job <id>] [--out <dir>] [--preset ultrafast]` | Renders it in several fresh launches and exits 1 if any frame or the decoded sound differs; `--job` checks one export file instead. Writes `app_reels/out/repeat/<film>/`. Uses the build that is there. |
+
+Options `render` and `stills` share (`a .reel` in their help):
+
+| Option | |
+| --- | --- |
+| `--app <.app or executable>` | Launch that build as it is. |
+| `--mode debug\|profile\|release` | Which build to find or make (debug). |
+| `--no-build` | Use the build that is there, even when stale (it says so). |
+| `--out <dir>` | Write there instead. |
+| `--lock <dir>\|none` | The render lock (default: the machine's, below). |
+| `--start-timeout <s>\|off` | Kill a launch that draws no first frame in this long, and launch once more (120). |
+| `--stall-timeout <s>\|off` | Kill a launch that prints nothing for this long (180). |
+| `--visible` | Show the render's window. |
+| `--open` | Open the MP4, or the contact sheet. |
+
+`export` and `repeat` take `--app`, `--mode`, `--out`, `--start-timeout`,
+`--stall-timeout`, `--visible`, and `--lock <dir>|machine`: they take **no
+lock unless asked**, so pass `--lock machine`.
+
+Also useful with a `.reel`:
+
+| Command | |
+| --- | --- |
+| `sfx [--pad 31]` | The built-in sounds, and a placeholder music pad that long, into `app_reels/sound/` (`pad-31s.m4a`). |
+| `voice setup` | Kokoro and whisper.cpp's models in `~/.blaqreel`, for `voice` lines (Python 3.10 to 3.13; whisper.cpp itself is `brew install whisper-cpp`). |
+| `inventory [--find "the settings sheet"]` | The app's screens worth showing, listed with Claude Code into `app_reels/inventory.json`. |
+| `clean [--finals] [--keep 1] [--dry-run]` | Clear out `app_reels/out/`. |
+
+## The build, the lock and the watchdog
+
+**Where the build is.** The editor package's
+`app_reels/editor/build/macos/Build/Products/<Mode>/*.app`, made with
+`nice flutter build macos --<mode> -t ../editor_main.dart` in
+`app_reels/editor/`. An app without the editor package (one that keeps
+`blaq_reel` in its own `dependencies`) uses its own `build/macos/…`, made
+with `-t app_reels/editor_main.dart`. The build's log goes to
+`app_reels/out/build/`.
+
+**When `render` and `stills` rebuild.** When the build is missing, or
+anything it is made from is newer than it: the app's `lib/`,
+`app_reels/**/*.dart` and `assets/`; the building package's `macos/` (not
+`Pods`, `ephemeral`, `xcuserdata`); the pubspecs, locks and overrides of
+the app, the editor package and the workspace; and every package taken from
+a folder of its own (a path dependency). The check takes under a second.
+What a render reads at run time never rebuilds: `.reel` files, sounds,
+media, `app_reels/out/`. A debug build takes minutes (2 to 15 on a busy
+machine), and the first launch of a fresh build is slower than the next.
+`export` and `repeat` never build: run `stills` or `render` first after a
+Dart change.
+
+**The render lock.** One render at a time on a machine. The lock is a
+folder made with `mkdir` and removed after, so commands, the editor's
+Export dialog and scripts all take turns. The machine's lock is, in order:
+`$BLAQ_REEL_RENDER_LOCK`; the folder named on the one line of
+`~/.blaqreel/render-lock`; `~/.blaqreel/rendering`. `render` and `stills`
+take it by default; **never wrap them in a lock of your own** (they would
+wait for you). `repeat` and `export` take it only with `--lock machine` (or
+`--lock <dir>`), so a script that already holds the lock by hand can run
+them. A command that waits says so, then every 10 minutes: `waiting for the
+render lock … (held since 15:47; if you took it yourself, pass --lock
+none)`. The lock is let go after the launch, after a failure, and on Ctrl-C
+or SIGTERM; a run killed with SIGKILL leaves it, and then `rmdir` the
+folder (when nothing is rendering).
+
+**The watchdog.** Every launch prints `blaq_reel shot: started: the first
+frame is up` once its first frame is drawn, then progress at least every
+2 s (`warming up: n/N`, `frame n of N`). No first line within
+`--start-timeout` (120 s): killed and launched once more; a second miss
+fails. No line for `--stall-timeout` (180 s) once started: killed, not
+retried. Before a kill the app's stacks are written with macOS `sample`
+beside the log (`launch.txt.hang-1.txt`). The failure says why: `The render
+failed: the app drew no first frame in 120 s (2 launches); killed.`
+
+**The window.** A render launch never takes the focus, has no Dock icon and
+is drawn out of sight (`NSApp.setActivationPolicy(.prohibited)`, alpha 0),
+on the first display; its frames are identical to a visible window's.
+`--visible` (or `BLAQ_REEL_VISIBLE=1`) shows it.
+
+**Repeats.** A render is the same, byte for byte, on the same machine and
+display. One launch once differed at frame 0 only and passed when run
+again: a difference at frame 0 alone means run once more; a real fault
+differs from frame 25 or later.
+
+**Environment a render passes on** to the app: `BLAQ_REEL_FFMPEG` (the
+FFmpeg to use; else `/opt/homebrew/bin/ffmpeg`, else `ffmpeg` on the
+PATH), `BLAQ_REEL_GROUNDS` (swap grounds), `BLAQ_REEL_SOUND=0` (no sound),
+`BLAQ_REEL_PRESET` (libx264's preset, `medium`), `BLAQ_REEL_HASH=0` (skip
+each frame's SHA-256), `BLAQ_REEL_FRAMES=75,149` (keep those frames as PNGs
+in `<film>.frames/`), `BLAQ_REEL_WARMUP=0` (skip the warm-up pass),
+`BLAQ_REEL_VISIBLE`.
+
+## Output of a scene script
+
+| Where | What |
+| --- | --- |
+| `app_reels/out/render/<film>/` | `<film>.mp4` (H.264, AAC 48 kHz stereo when there is sound), `<film>.report.json` (every frame's SHA-256, the scenes, joins, morphs, each part's corners per frame, the sound: loudness, duck stretches, captions, who voiced each line), `<film>.sound.wav`, `launch.txt` (all the app printed), `error.txt` on a failure |
+| `app_reels/out/stills/<film>/` | `f0287-9.57s.png` and the like, `contact.png` (every still in a grid, labelled `scene → scene · time · frame`), `stills.json` (frames, times, scenes, files, hashes); emptied of last time's PNGs first |
+| `app_reels/out/export/<film>/` | `<film>-9x16.mp4`, `-16x9`, `-1x1`, `-4x5` (`<film>.mp4` with no `format`), `clips/<film>-01-<scene>-9x16.mp4`, `<film>-9x16-alpha.mov\|webm`, `layers/<film>[-<scene>]-9x16-<layer>.mov\|webm`, each with `.report.json`, `.job.json`, `.log.txt`; `export.json` |
+| `app_reels/out/repeat/<film>/` | each run's MP4 and report, and `repeat.json` |
+| `app_reels/out/build/` | the Mac build's log |
+| `app_reels/voice/film/<film>/lines/` | voiced lines (`<key>.wav`) and their word times (`<key>.words.json`); commit them so a render needs no voice tools |
+
+A shape keeps the film's whole frame: the stage grows around it (16:9 of a
+9:16 film is 1,706.7×960 points), so nothing is cut and nothing shrinks; a
+nudge moves and sizes one scene's picture through the camera. Clips are a
+scene alone on its own clock (no join, no morph), under the film's titles;
+the head handle holds the scene's first frame, and clips have no sound.
+Clips, alpha and layers are made in the first shape listed. VP9 alpha is
+slow (about 20 minutes for 30 s at 1080×1920).
+
+## The editor
+
+```bash
+cd app_reels/editor && flutter run -d macos -t ../editor_main.dart
+```
+
+It opens the script `app_reels/editor_main.dart` names (`shot: …`); to open
+another film, change that path. It walks up to the folder that holds
+`app_reels/reel.yaml`, so it finds the app from `app_reels/editor/`. A
+`.reel` that is not there yet is written as the starter on the kit's first
+screen.
+
+- **The script is the project.** The editor saves into the `.reel`; a
+  change made to the file while it is open is read again by itself (with
+  nothing unsaved), else the status line says `Read again`.
+- Top bar: Canvas | Split | Script. The Script pane colours the script,
+  underlines problems with Quick fix (⌘.), and autocompletes (⌃Space).
+- The scene strip, the film timeline (titles, ground, music, cues, voice
+  lanes), layers, the inspector, the viewport with handles on parts and
+  keys, Play (with sound), Render, and Export (the dialog makes what the
+  `export` block lists, through the same queue as the command).
+- **Notes**: pin one on a layer, a box or a moment, and **Ask Claude**. It
+  runs the `claude` CLI already on the Mac, with no tools and none of the
+  machine's settings, and applies its answer to the script as one undo
+  step. `BLAQ_REEL_CLAUDE` (the CLI's path), `BLAQ_REEL_CLAUDE_MODEL`,
+  `BLAQ_REEL_CLAUDE_TIMEOUT` (seconds), `BLAQ_REEL_AUTHOR` (the note's
+  author) set it up. About US$0.10 a request on the default model.
+- A screen the kit lacks shows on the phone as "No screen “x” in the kit.
+  Stage it in app_reels/kit.dart: …".
+
+## Off a Mac
+
+`doctor` prints one line, not a failure: 3D rendering needs a Mac. `init`
+skips the editor package (as `--no-mac`). A `.reel` can be written and
+checked with `lsp --check`; `render`, `stills`, `export` and `repeat` of it
+cannot run. The [older JSON reels](#older-json-reels) work: the `flutter
+test` renderer with the 2D phone, the browser studio, `check`, narration.
+
+## When it goes wrong
+
+| It says, or does | Do |
+| --- | --- |
+| `pub get` fails: "Repository not found", "Authentication failed", a password prompt | GitHub access: `gh auth login`, `gh auth setup-git`; check with `gh repo view Creative-Blaq-Studios/blaqreel`; or the SSH URL. `INSTALL.md` step 2. |
+| `doctor`: Flutter older than 3.47.0, or a 3.47.0 pre-release | `flutter upgrade` (ask first). |
+| `doctor`: no GPU with Metal | A virtual machine or a Mac without one cannot draw the 3D phone. |
+| `doctor`: blaq_reel is a dev dependency of the editor package | It must be under `dependencies` there, or its shaders are left out ("The engine shader bundle is missing" at run time). |
+| `doctor`: a screen a scene shows is not staged | Stage it in `kit.dart` under that id, or change the scene's `phone` line. |
+| The build fails | Read the log in `app_reels/out/build/`. A host or kit that does not compile is the usual cause: `dart analyze app_reels`. |
+| `The render failed: a scene never found its parts: <scene>: <Type>, …` | A `part` matches no widget on its screen within 20 s. The message lists every part of the scenes showing: find the wrong one (a misspelt class, an `#n` past the count, a widget the demo data does not draw) in the screen's source. |
+| `the app drew no first frame in 120 s (2 launches); killed` | Read `launch.txt` and the `hang-1.txt` beside it. A host's `prepare` that waits on something that never comes (a network call, a gate) is the usual cause. On a very loaded machine, `--start-timeout 300`. |
+| `made no progress for 180 s` | A stall after the start. Same files; voicing a long line or mixing is the longest quiet stretch, so raise `--stall-timeout` if the stacks show that. |
+| `waiting for the render lock …` and nothing renders | A killed run left it: `rmdir` the folder named (ask first). If you took it yourself, pass `--lock none`. |
+| Every letter a box, or the wrong face | The kit's `type` names a family the editor package does not bundle, or the host loads fonts only in `ready` (test-only): load them in `prepare`. |
+| A screen draws blank or red | A provider, theme or demo data the host's `wrap` does not give it; the error is in `launch.txt`. |
+| A part lifts the wrong widget | Another widget of that type comes first: add `#n`, or pick the widget's own class rather than a wrapper's. |
+| Words cut off, or over the part | Positions are points from the frame's centre (±270 wide, ±480 tall in 9:16); move them or set them smaller. |
+| A voice line is silent | Kokoro or whisper.cpp is missing: `doctor` → Narration; `dart run blaq_reel voice setup`. The report's `sound` section says why. |
+| An export file is from an old build | `export` and `repeat` do not rebuild: run `stills` or `render` first. |
+| A zoom-through blacks out the phone in a render | Seen with nested scaled layers; render and look before relying on one. |
+
+## Older JSON reels
+
+The first BlaqReel, still working on any platform: JSON specs and Dart
+reels drawn inside `flutter test`, a 2D phone, a browser studio, four style
+packs, 24 narrated looks, voiced narration aligned word by word, hero
+clips and device clips. `render <name>` and `stills <name>` (a name, not a
+`.reel` path) take this path. Use it when the person asks for it, already
+has such a reel, or is not on a Mac. The full reference for narrated reels,
+with every key and the plan they make, is `docs/narration.md` in the
+BlaqReel repository; the looks are in `docs/looks.md`.
+
+### Setting up a JSON reel
+
+The dependency and `init` are the same as for a `.reel` ([Setting up](#setting-up)).
+`init` also writes this path's files: `reel.yaml`, `render_test.dart`,
+`REELS.md`, and the empty `specs/`, `cuts/`, `scenes/`, `music/` and
+`voice/`. Then:
 
 ```yaml
 # app_reels/reel.yaml
@@ -48,49 +452,12 @@ brand: {ink: "#17181A", accent: "#FFD97A", paper: "#F1F1F3",
         fonts: {display: packages/my_shared/Gabarito, text: packages/my_shared/PlusJakartaSans}}
 ```
 
-```dart
-// app_reels/host.dart: how a screen is drawn
-final host = ReelHost(
-  wrap: (screen) => ProviderScope(
-    overrides: demoOverrides,
-    child: MaterialApp(theme: AppTheme.light, debugShowCheckedModeBanner: false,
-      home: Material(type: MaterialType.transparency, child: screen)),
-  ),
-  ready: (tester) async {},    // once mounted: load fonts, warm caches
-  settle: (tester) async {},   // once lifted parts are copied
-  cues: {'speech': speech.hear}, // the app's seams a `hear` action feeds
-);
-```
-
-A kit's `device` (default `Device.iphone`: a 393×852 screen, insets 59 and
-34, corners 55, a 12-unit bezel) is the one phone: its screens are captured
-at that size, and the 2D and 3D phones are built to it. Change it in the kit,
-never in one renderer.
+The host and the kit are the ones the Mac path uses ([The host and the
+kit](#the-host-and-the-kit)); this path also runs their `ready` and
+`settle` steps, inside the test. `render_test.dart` hands them to the
+renderer:
 
 ```dart
-
-// app_reels/kit.dart: what a spec can use
-final kit = ReelKit(
-  screens: {
-    'home': const ReelScreen(HomeScreen(), label: 'Home'),
-    'save': ReelScreen.component(SaveButton(), label: 'Save button',
-        size: const Size(320, 64),
-        taps: [Tap(where: Pick.type<SaveButton>(), at: 1.s, press: true)]),
-  },
-  logos: {   // built from the clock, so they animate
-    'mark': (t, color) => AppMark(color: color, progress: progress(t, 150.ms, 1500.ms)),
-    'wordmark': (t, color) => AppWordmark(color: color),
-  },
-  logoSizes: const {'mark': Size(220, 220), 'wordmark': Size(340, 110)},
-  statusBar: const MyStatusBar(), liftRadius: 24, url: 'myapp.com',
-  // The app's theme: every ground's colours come from it. Its real tokens,
-  // or ReelPalette.fromTheme(AppTheme.light); null uses reel.yaml's brand.
-  palette: ReelPalette.fromTokens(page: AppColors.light.bg,
-      card: AppColors.light.card, ink: AppColors.light.ink,
-      inkSoft: AppColors.light.ink2, accent: AppColors.light.accent,
-      onAccent: AppColors.light.onAccent),
-);
-
 // app_reels/render_test.dart
 void main() {
   final config = ReelConfig.load('app_reels/reel.yaml');
@@ -112,7 +479,7 @@ emulator. An app that should render in other languages gives its host
 `locale: reelLocale` (or follows the device) and its own
 `localizationsDelegates` and `supportedLocales`.
 
-## The spec
+### The spec
 
 ```json
 {
@@ -132,7 +499,7 @@ emulator. An app that should render in other languages gives its host
 }
 ```
 
-### The reel
+#### The reel
 
 | Key | Values |
 | --- | --- |
@@ -156,7 +523,7 @@ emulator. An app that should render in other languages gives its host
 | `motionBlur` | frames blended per output frame |
 | `hook`, `problem`, `meetLine`, `proof` | Story Ad's lines |
 
-### A beat
+#### A beat
 
 | Key | |
 | --- | --- |
@@ -172,7 +539,7 @@ emulator. An app that should render in other languages gives its host
 | `type`, `typeInto` | text typed into a field that stays on the screen (not lifted), and which field: `{"type": "TextField", "text": null}`; the screen's first field if no `typeInto` |
 | `skip` | `true`: left out of the video, kept in the spec |
 
-### A part
+#### A part
 
 | Key | |
 | --- | --- |
@@ -186,7 +553,7 @@ emulator. An app that should render in other languages gives its host
 | `layer` | stacking among the beat's parts, lowest drawn first |
 | `typing` | `{"text": "186", "at": ms into the beat, "every": ms per key, "sound": false}` |
 
-### Words
+#### Words
 
 | Key | |
 | --- | --- |
@@ -199,7 +566,7 @@ emulator. An app that should render in other languages gives its host
 | `layer` | `behind` puts them behind the phone |
 | `places` | per format: `{"vertical": {"pos": "bl", "dx": 0, "dy": 5, "width": 80}}`; `pos` is `t`/`m`/`b` then `l`/`c`/`r`; `dx`, `dy`, `width` are percent of the frame |
 
-### The intro and the end card
+#### The intro and the end card
 
 | Key | Intro (`open`) | End card (`end`) |
 | --- | --- | --- |
@@ -215,7 +582,7 @@ emulator. An app that should render in other languages gives its host
 | `media` | pictures in the intro | pictures in the end card |
 | `off` | `true`: off, settings kept | same |
 
-### A ground
+#### A ground
 
 A moving pattern in the app's own colours (no hexes; prefer this):
 
@@ -244,7 +611,7 @@ Colours of its own instead (only when the person asks for specific ones):
 
 A picture: `{"image": "app_reels/media/bg.png", "dim": 0.2, "light": false}`.
 
-## Narrated reels
+### Narrated reels
 
 A spec with `lines` is narrated. The script is the timeline: each line
 names its screen, words in `[brackets]` are anchors, and `do` says what
@@ -279,7 +646,7 @@ focus on the next line lands on a row the viewer saw being made. Targets
 are named parts; the mic is a point only because the map has no part of
 its own for it.
 
-### The reel
+#### The reel
 
 | Key | |
 | --- | --- |
@@ -304,7 +671,7 @@ its own for it.
 
 The voice sets the length. With no voice (`"timing": "read"`), `length` fits the reel, intro and end card included, to that many seconds: the reading pace follows (the plan's `fit` says at what pace); without one, `voice.pace` sets the reading speed.
 
-### A line
+#### A line
 
 | Key | |
 | --- | --- |
@@ -315,7 +682,7 @@ The voice sets the length. With no voice (`"timing": "read"`), `length` fits the
 | `chapter` | a step starts here: the step label, a YouTube chapter |
 | `look`, `borrow`, `reveal` | this line's look (held to the next chapter), borrowed slots, how its words arrive |
 
-### Actions
+#### Actions
 
 Targets: a part (`{"type", "text", "nth"}`, or `{"label"}` for an accessibility label (an icon button), as the map or catalogue lists
 it), or in fractions of the screen a point `[x, y]` or a box `[l, t, w, h]`.
@@ -362,7 +729,7 @@ look's.
 a shape), `zoomThrough`, `cut`, `fly` (one camera between screens in space).
 First match: the `go`'s, the look's.
 
-### Looks
+#### Looks
 
 | Look | | Look | |
 | --- | --- | --- | --- |
@@ -400,7 +767,7 @@ replaces one slot with another look's: `camera`, `ground`, `type`, `device`,
 render, naming it. Steps, Word Cards, Type Wall, Colour Blocks and Shape
 System draw from chapters: give lines a `chapter`.
 
-### Voices and timing
+#### Voices and timing
 
 | Provider | Key | Note |
 | --- | --- | --- |
@@ -418,7 +785,7 @@ cached by their words, provider, voice and speed, so changing an action
 never voices a line again; changing a word does, and until then the reel
 runs on an estimate.
 
-### Languages and hooks
+#### Languages and hooks
 
 `translate <reel> --to fr,pt` writes `app_reels/specs/<reel>.fr.json`
 beside the reel (only what the language changes: lines, voice, intro and
@@ -438,7 +805,7 @@ A hook replaces the first line (or the first `replaces` lines). `render
 voices only their own lines. Variants are named with dots: `say-it.fr`,
 `say-it.hook2`.
 
-### Hero scenes and device clips
+#### Hero scenes and device clips
 
 `app_reels/hero/<name>.json`: `{"mood": "studio"|"orbit"|"desk"|"macro",
 "objects": [{"id": "phone", "face": "home"}, {"id": "card", "face":
@@ -454,7 +821,7 @@ a line); `clip record` records it. reel.yaml: `clips: {device: ios, id:
 <bundle id>, ios: {app: <.app build>, simulator: "iPhone 17 Pro"}, android:
 {app: <.apk>, emulator: <serial>}}`.
 
-## Media
+### Media
 
 Pictures (PNG, JPEG, WebP) and clips live in `app_reels/media/`.
 
@@ -486,12 +853,10 @@ A hand's `tip` is where the fingertip is in its picture, as fractions:
 never shows people: offer a hand only as the person's own picture, if they
 ask.)
 
-## The command line
+### Commands for JSON reels
 
 | Command | |
 | --- | --- |
-| `init [--force] [--no-ai]` | write `app_reels/` |
-| `doctor` | check FFmpeg, Flutter, `app_reels/`, and the optional narration, loop, hero and device-clip tools |
 | `list` | reels, scenes, lengths |
 | `map <reel>` | every screen with its parts numbered, on a page |
 | `looks <reel> --at 4.2 [--looks ink,mesh]` | that moment on every Glass Layers ground |
@@ -506,10 +871,6 @@ ask.)
 | `render … [--quick \| --half \| --4k] [--loudness -16\|social]` | a quick look, a quicker soft one, or 2160p; the master level |
 | `render … [--no-chapters] [--no-thumbnail] [--loop 4.2-10.6\|off] [--loop-width 800] [--loop-fps 20]` | chapters, the poster image, a silent loop |
 | `render … [--lang fr,pt\|all] [--hooks]` | languages; one video per hook |
-| `render <film.reel> [--mode debug\|profile] [--app <app>] [--no-build] [--out dir] [--lock dir\|none] [--start-timeout 120] [--stall-timeout 180] [--visible] [--open]` | a scene script rendered by the app's Mac build (`app_reels/editor/`'s, which `init` makes, else the app's own; built first when missing or older than its sources), its window kept out of sight, under the machine's render lock and a watchdog: `app_reels/out/render/<film>/<film>.mp4` with the film's sound mixed under it; prints the path, frames, seconds and time taken |
-| `stills <film.reel> [--at 2s,4.5,45f \| --every 1s] [same options as render]` | stills of a scene script (default four a scene and each join's middle), drawing only the frames it takes (a scene replays from its mount): PNGs, `contact.png` (a labelled grid of them all, to look at instead of opening the editor) and `stills.json` in `app_reels/out/stills/<film>/` |
-| `repeat <film.reel> [--runs 6] [--job <id>] [--mode debug \| --app <app>] [--lock dir\|machine] [--start-timeout 120] [--stall-timeout 180] [--visible]` | renders it in several fresh launches and exits 1 if any frame or the sound differs |
-| `export <film.reel> [--list] [--only id,id] [--out dir] [--lock dir\|machine] [--start-timeout 120] [--stall-timeout 180] [--visible]` | every file the film's `export` block lists, each in its own launch, checked with ffprobe |
 | `studio [<reel>] [-f wide] [--port 4455] [--no-watch] [--no-open] [--old-editor]` | the studio in the browser (the editor at `/`, the hand-written one at `/old`, or at `/` with `--old-editor`: the app's screens, sheets, dialogs and components, the reel, its renders); it re-renders when files change unless `--no-watch` |
 | `draft <reel> "<brief>" [--arc walkthrough\|explainer] [--length 30] [--pace 150] [--tone "…"] [--format wide] [--from <reel>] [--force] [--hooks 3]` | a narrated script drafted with Claude Code and checked against the app; prints the voice script and the problems left. `--brief` instead of the positional brief |
 | `script <reel> [--pace 150] [--tags] [--lang fr]` | `voice-script.txt`, `tts.txt` and an estimated `timing.json` in `app_reels/voice/<reel>/` |
@@ -530,17 +891,9 @@ ask.)
 | `clean [--finals] [--keep 1] [--dry-run]` | clear out `app_reels/out/` |
 | `inventory [--find "the settings sheet"]` | the app's screens worth showing, found with Claude Code |
 | `sfx [--pad 30]` | the built-in sounds and a placeholder pad |
-| `lsp [--check <file.reel> …]` | the scene script's language server on stdin and stdout (problems, autocomplete, hover help, quick fixes for `.reel` files; `editors/vscode` in the BlaqReel repo uses it); `--check` prints the files' problems and exits 1 on an error. The format: `docs/scene-script.md` |
 | `voice --script app_reels/voice/script.yaml [--voice Tessa] [--rate 172]`, `voice --text "…" --out line.m4a` | placeholder voice-over for promos (macOS) |
 
-## Output
-
-A scene script's (`.reel`) renders go to `app_reels/out/render/<film>/`
-(`<film>.mp4`, `<film>.report.json` with every frame's SHA-256,
-`<film>.sound.wav`, `launch.txt`), its stills to
-`app_reels/out/stills/<film>/`, its exports to
-`app_reels/out/export/<film>/`, and the Mac build's log to
-`app_reels/out/build/`.
+### Output of JSON reels
 
 `app_reels/out/`: `<reel>.mp4` in reel.yaml's format, `<reel>-<format>.mp4`
 in others (`-4k` for 4K, `.fr` for a language, `-hook1` for a hook), each
@@ -553,7 +906,7 @@ last run's full log in `last.log`. A narrated reel's voice is in
 `tts.txt`, `lines/`). A new render of the same reel and format replaces
 the old file.
 
-## Reels in Dart
+### Reels in Dart
 
 For what specs can't do. Register in `render_test.dart`:
 `reels: {'promo': (format) => promo(config, format)}`.
@@ -609,3 +962,510 @@ Scene(name: 'Share.', length: 5.s,
 Inside `flutter test`, real I/O only finishes in `tester.runAsync` or done
 synchronously; anything awaited on disk or a process outside it hangs
 without an error.
+
+### Working through a JSON reel with a person
+
+How the older path is run with a person: in the browser studio by
+default, or from the terminal when they ask. The rules in `SKILL.md`
+(pure product, keys from the environment, voices and licences) hold here
+too.
+
+#### How it is run
+
+- **You set up; the studio is where the reel is made.** Do what the studio
+  cannot (set up), stage what the brief asked for and start the reel from
+  it (Step 1), then open the studio on that reel and hand over (Step 2).
+  Refining the parts, the ground, the words, previews and the render all
+  happen in the studio, where the person sees them.
+- **Start from what they asked for.** When the brief names features or
+  screens ("sharing a wallet, adding by voice, scanning a receipt"), the
+  studio opens with a screen staged for each and a starter reel with a line
+  per feature, in their order. Never hand over an empty kit to someone who
+  has already said what to show.
+- **Don't open pages for the person to choose from.** No `map`, `looks`,
+  `storyboard` or `stills` pages unless they ask: the studio has all of it.
+- **Don't add screens they didn't ask for.** Stage only what the brief
+  names. When it names nothing, hand over an empty kit: the studio's **Add
+  from the app** takes the inventory of the app's screens and components,
+  and the person picks.
+- **Demo data belongs to its screen.** The host carries only what every
+  screen needs (theme, fonts, no backend). What one screen needs to look
+  its best (an override, a fixture id) is staged with that screen.
+- **Never touch `lib/`.** Everything goes in `app_reels/`.
+- **Only true claims.** Words on screen and in the voice come from what the
+  app really does: `app_reels/copy.md`, its store listing, its screens. No
+  invented numbers, testimonials or awards.
+- **Build it from the terminal only when asked** ("you make it", "do it all
+  for me"): then follow **Making a promo** or **Making a narrated reel**
+  below, one decision at a time.
+
+Commands run from the app's folder as `dart run blaq_reel <command>`.
+
+#### Setting a JSON reel up
+
+Check, in order, and fix what's missing (see [Setting up a JSON reel](#setting-up-a-json-reel)).
+Ask nothing here that the app can answer.
+
+1. `pubspec.yaml` has `blaq_reel` under `dev_dependencies` (from git or a
+   local path), and `flutter pub get` has run.
+2. `dart run blaq_reel init` has written `app_reels/` (it keeps existing
+   files), and `dart run blaq_reel doctor` passes (FFmpeg with libx264,
+   Flutter).
+3. `app_reels/host.dart` draws any screen the way the app does: its theme,
+   its **fonts** (or every letter draws as a box), and **no backend**: the
+   providers that would reach a server, a database or a platform plugin
+   replaced, as the app's widget tests do (reuse their overrides and fakes).
+   Nothing screen-specific: that comes with staging.
+4. `app_reels/kit.dart` (`init` writes it with no screens): fill in the
+   app's `logos` (its real mark and wordmark widgets, animated from the
+   clock), `url` (the app's website), and `palette:` from the app's real
+   theme tokens (`ReelPalette.fromTokens(page:, card:, ink:, inkSoft:,
+   accent:, onAccent:)`, or `ReelPalette.fromTheme(theme)`). Leave `screens`
+   empty.
+5. `app_reels/reel.yaml`'s `brand` has the app's real colours and font
+   families (`init` only guesses them), and `app_reels/copy.md` says what
+   the app does, in its own words.
+6. **Prove it draws.** Stage the app's main screen for a moment (in
+   `screens` and a one-beat `specs/_setup.json`), run `dart run blaq_reel
+   stills _setup --at 2`, and look: real fonts, the app's theme, data on
+   the screen, no error in `app_reels/out/last.log`. Then delete the
+   `_setup` spec, and the screen too unless the brief asks for it.
+
+For a voiced narrated reel, `doctor`'s "Narration (optional)" section must
+also show whisper.cpp, its models and (for Kokoro) the Kokoro voice: if
+not, run `dart run blaq_reel voice setup` and ask before `brew install
+whisper-cpp`.
+
+#### Step 1 (JSON): stage what the brief names, and start the reel
+
+Skip this step only when the brief names no feature or screen.
+
+1. **A screen for each feature.** Find it with `dart run blaq_reel
+   inventory --find "<the feature>"`, or take it from the app's own
+   store-screenshot or golden-test set-up when it has one: those already
+   stage each screen at its best, and reusing them keeps the reel and the
+   store listing showing the same thing. Choose the screen where the
+   feature's result shows (the invite code, a sentence already heard, a slip
+   already read, a question already answered), not an empty form. Where
+   that set-up's data suits the whole reel (a demo household), the host may
+   use it; anything one screen alone needs stays with that screen.
+2. **Stage them** in `kit.dart`, each with the demo state it needs (a
+   nested `ProviderScope` with its overrides, a fixture id), under a label
+   the person recognises ("Invite someone · code").
+3. **Write the starter reel for the studio's editor,**
+   `app_reels/specs/<name>.json`, as a script (`lines`): the editor at `/`
+   opens only reels with lines, and it is the studio people use. Never write
+   a starter as `beats`: the studio does not open them.
+   - **One line per feature, in their order,** each on its screen, with a
+     `chapter`, and a `lift` or `focus` on the part that shows the feature,
+     anchored on the words that name it. The last line is on `end` with
+     `"go": "end"`; the end card has the logo, a closing line and the
+     website.
+   - **A promo** (an ad, a launch, a feed post): `"timing": "read"` (no
+     voice: the words carry it), music (`"sound": "all"`, `"beats": true`),
+     an intro (`"open": {"logo": "mark", "lines": [...]}`), and a look that
+     fits the format: `glass` in every format, `kinetic` in wide and square.
+     Lines short and punchy, from `copy.md`. Adjust the lines' `hold` until
+     `dart run blaq_reel list` shows the length the brief asked for.
+   - **A walkthrough or explainer:** the voice they choose (Step N1), and
+     the script drafted on these screens (Step N2).
+   - Targets come from the map: run `dart run blaq_reel map <reel>` without
+     `--open` and read `app_reels/out/map/<reel>/map.json`, where each part
+     has the `name` and `text` a part target copies.
+4. **Look at it yourself.** `dart run blaq_reel check <reel> -f <format>`
+   renders a still at every action and names the faults it finds; look at
+   its stills and fix what reads badly: a part that matched nothing, words
+   over a busy screen, a card cut off.
+
+#### Step 2 (JSON): open the studio and hand over
+
+Start `dart run blaq_reel studio <reel>` in the background: it opens the
+editor at `/` on that reel. Give the person its address. Then tell them, in
+a few lines:
+
+- What is staged, and the starter reel line by line (the words, the
+  screen and the part that lifts), with the format, length, look and sound
+  you took from the brief.
+- Where to change it, all in the editor: the script panel and the
+  inspector for each line's words, on the timeline (drag a line's hatched
+  end for its pacing or a scene's edge to hold it, drag a move to another
+  word, right-click for looks, cameras, transitions, text styles and
+  moves), **Parts** (P) to pick parts of the screen (Shift for several) and
+  drag, size, order and arrange them, each a `move` on one word, the preview in **Rendered** (the renderer's frame at the
+  playhead; **Render line** plays the line moving), the intro and end
+  card, the music; the
+  **Screens** panel for anything else in the app (tick it, **Stage with
+  Claude**, or **Ask Claude to find it**).
+- With no brief to start from (Step 1 skipped): `/` → **New reel**, the
+  **Screens** panel to stage what to show, and **Draft the script** with
+  the brief.
+- What is a placeholder (the synthesized music pad, a `say` draft voice)
+  and any licence duty (below).
+
+Then stop. Stay available: when they ask, fix a screen that draws badly,
+change the host or the kit, or take over any step from the terminal.
+
+#### When the person asks you to build it
+
+Then you make the choices with them, from the terminal:
+
+- **One decision at a time.** End each step with a clear question and stop.
+  Don't stack decisions, and don't choose for them unless they say "you
+  pick". Say which step you are on ("Step N3 of 7: the look").
+- **Look before you show.** Render stills and look at them yourself before
+  asking the person to look. Fix what reads badly first.
+- **Iterate fast: check, draft, final once.** `dart run blaq_reel check
+  <reel> -f wide` first (stills at every action, and the faults the engine
+  finds itself, in seconds), then `render <reel> --draft` to see it move,
+  and the final render only once both are clean.
+- **Write the reel as a spec,** `app_reels/specs/<name>.json`, so the
+  person can open it in the studio later. Write Dart (`app_reels/cuts/`)
+  only for what specs can't do yet, and say so.
+- Screens come from the brief (Step 1), or from the inventory (`dart run
+  blaq_reel inventory`) when it named none: agree which to show, then
+  stage them in `kit.dart`, each with its own demo data.
+
+##### What kind of video
+
+Ask what the video is for, then recommend one kind:
+
+| Choose | When |
+| --- | --- |
+| **A promo** (a style pack) | a short ad, a launch, a feed post: the feeling of the app, a word or a line per beat, music. 10–60 s |
+| **A narrated reel** | showing how something is done (a walkthrough, a tutorial), or explaining one idea (an explainer): a spoken script, each tap and screen landing on its word, captions. Length set by the script |
+
+Then follow **Making a promo** or **Making a narrated reel** below.
+
+#### Making a promo
+
+##### Step P1: the brief
+
+Ask, in one short message, only what you can't find out yourself:
+
+- **Where it will be posted.** This decides the frame and a sensible length:
+  Shorts, Reels, TikTok → `vertical`, 15–30 s; YouTube or a website →
+  `wide`, 20–60 s; a feed → `portrait` or `square`.
+- **What it should say:** the features to show, in their words.
+- **How long:** a length in seconds. Every beat stays and the reel plays
+  faster or slower to fit; the intro and end card keep their own seconds.
+- **The style:** Glass Layers (the default: screens whose cards lift off as
+  glass layers, one word per beat), Kinetic Launch, Dark Glow or Story Ad;
+  or "you pick".
+- **Sound:** music and effects, effects only, or silent (no audio at all).
+- **Generated media,** only if you can generate images or video (see
+  below). Ask whether they'd like any; otherwise ask whether they have
+  pictures or clips of their own to use.
+
+##### Step P2: the screens and what each beat features
+
+Draft the spec: one beat per feature, each on a screen from the kit (its id
+in `kit.dart`). Then run `dart run blaq_reel map <reel>`: it draws every
+screen in the reel flat with each card, row, field and photo numbered and
+named, and opens a page. Ask the person which parts each beat should lift,
+in order ("Home: 2 and 5"). Write them into the beat's `parts` using the
+type and text the map shows.
+
+For each beat choose a move: `lift`, `scan` (reading a receipt or document),
+`spread` (several things at once), `fan` (a set of similar things), `zoom`
+(one figure or answer), `tap` (something pressed), `pop` (quick wins),
+`orbit` (a big moment). Vary them. Push back on picks that won't read: a
+beat should show the thing it is about, and a tall part lifted low on the
+screen runs into the words.
+
+A part holding a text field can type into it like a keyboard (`typing`):
+the app formats it, so "5000" in a money field shows R5,000.00. A beat can
+also be one piece of the app on its own (a button and its loading state) if
+the kit offers it as a component.
+
+##### Step P3: the ground and the media
+
+Run `dart run blaq_reel looks <reel> --at <a telling second>`: the same
+moment on every ground, side by side. Recommend one with a reason; let them
+pick. A ground can be a look (`ink`, `mesh`, `butter`, `echo`, `studio`,
+`grid`), a moving pattern in the app's own colours (`{"preset": "silk",
+"mood": "match"}`: no hexes), or a picture (generated or theirs). Any beat
+can have its own. Do not invent colours for a ground: the app's palette
+already has them; give hexes only when the person asks for specific ones.
+
+If they want generated media, make it now (below), put it in
+`app_reels/media/`, wire it into the spec, and show stills with it in.
+
+##### Step P4: the words, the intro and the end card
+
+Write each beat's words (Glass Layers: one or two words ending in a full
+stop, a verb the person does: "Share.", "Add it."). Offer an intro: up to
+three short hook lines before the logo, a question or a feeling the viewer
+recognises ("Who paid for {groceries}?"; braces take the accent colour), or
+just the logo. Write the end card's closing line. The app's logos play their
+own animation. If they have a music track, offer `"beatSync": true` so the
+scene changes land on its beats.
+
+##### Step P5: check it
+
+Run `dart run blaq_reel storyboard <reel>`: a frame per scene with its
+timing, words and sounds, and a notes box under each. Before showing it,
+look at stills yourself (`dart run blaq_reel stills <reel> --at 2,5.5,9`)
+and fix: words over busy screens, lifted cards out of place or covered,
+something cut off, a part showing twice, text that doesn't fit. Then ask
+the person for changes and repeat until they say it reads right.
+
+##### Step P6: render and hand over
+
+Go to **Rendering and handing over** below.
+
+#### Making a narrated reel
+
+Before you write a line, read `MOTION.md`. Three rules run through every
+step below:
+
+- **The camera looks at what the voice talks about.** A line that names a
+  part of the screen carries a focus, lift or tap on those words.
+- **Targets are named parts.** Copy them from the map (`{"type", "text",
+  "nth"}`); a point or box only where nothing can be named. A box drawn
+  over a listed part misses or overlaps its neighbours.
+- **The app does what the line says.** Screens start as the app does. When
+  a line says the person speaks, `hear` the words (when the app's host
+  offers a cue: `ReelHost(cues: …)` in `app_reels/host.dart`); when they
+  type, `type`; when they press, `tap` (with `"press": true` where the
+  button really works). Never stage a screen already showing what the line
+  is about to make.
+
+##### Step N1: how it will be voiced (ask this first)
+
+Ask which of three ways they want, in one message:
+
+1. **A generated voice.** BlaqReel voices the script and times every word.
+   Recommend **Kokoro**: free, runs on their machine, fine to publish
+   (Apache-2.0). Hosted options: **OpenAI** (needs `OPENAI_API_KEY`; must
+   be disclosed to viewers as AI), **Azure AI Speech** (`AZURE_SPEECH_KEY`
+   and `AZURE_SPEECH_REGION`), **ElevenLabs** (`ELEVENLABS_API_KEY`; the
+   free plan is not for commercial use). Apple's `say` voices only for a
+   quick draft.
+2. **Script only.** They record it themselves, or use their own voice tool.
+   You write the voice script with target times; BlaqReel listens to their
+   recording later and aligns the script to it.
+3. **A silent click-through,** paced for reading, captions on screen.
+
+Also ask where it will be posted (the format: `wide` for YouTube and
+websites, `vertical` for Shorts and Reels), how long (30–60 s is typical),
+and, for a walkthrough, the one task it shows; for an explainer, the one
+idea. Write their choice into the spec: `voice.provider` (`kokoro`,
+`openai`, `azure`, `elevenlabs`), `voice.audio` for a recording, or
+`"timing": "read"` for silent.
+
+##### Step N2: the script
+
+Draft it with BlaqReel's drafter, which uses the person's own Claude Code
+and checks the draft against the app:
+
+```bash
+dart run blaq_reel draft add-expense "How to add an expense in ten seconds, for new users" \
+  --length 40 --arc walkthrough --format wide
+```
+
+It prints the voice script and any problems left (`Line 3: …`). If the
+drafter is not available (no Claude Code), write the lines by hand
+([Narrated reels](#narrated-reels)). Either way, read it and fix it:
+
+- **One idea a line**, at most about 22 words; a hook first, a short end
+  line on the screen `end` whose last words carry `"go": "end"`.
+- **Write `say` for the ear:** no digits or symbols ("eight forty-two");
+  typed text is as the app shows it (`"R842"`).
+- **Brackets mark anchors**; every `do` key is a bracketed phrase of that
+  line, letter for letter. A `chapter` on each line that starts a step.
+- **Say only what the screens show**, in the order it happens; "saved" only
+  after the line where it is saved.
+- **Make the app do it.** Where the person speaks to the app, a `hear` on
+  their words: the text as the phone writes it (`"842 at Fynbos Market"`)
+  while the voice says it naturally ("eight forty-two at Fynbos Market").
+  Write spoken input in the order the app reads it, so what it hears turns
+  into what the line promises; if the app would read the words as
+  something else, change the words. Where they type, a `type`.
+- **Look at what is named.** A line that mentions a button, a row or a
+  total by name points at it on those words.
+
+Show the person the script as it will be heard (`dart run blaq_reel script
+<reel>` writes `app_reels/voice/<reel>/voice-script.txt`) and ask for
+changes.
+
+##### Step N3: check every anchor's target
+
+For each action, the target must exist on the screen showing at that word:
+
+- Run `dart run blaq_reel map <reel>` (or open the studio) to see each
+  screen's parts with their type and text. A part target copies them
+  (`{"type": "SaveButton"}`, `{"type": "AppBtn", "text": "Save"}`). Use a
+  part wherever one is listed: it fits the ring to the part and follows the
+  app's layout.
+- Only where there is nothing to name, use a point `[x, y]` or a box `[l,
+  t, w, h]` in fractions of the screen, on what it points at. The drafter's
+  check flags a box that sits on a listed part (`part`) and names the part
+  to use; the studio turns a box drawn on a part into the part.
+- Every `hear` uses a cue the host offers (the check says when it does not,
+  `cue`). Lines that name a part and look at nothing are flagged
+  (`unseen`).
+- Every `screen` and `go` is a kit screen id or `end`. A line starts on the
+  screen the one before left on.
+- Render a still at each action's moment and look: is the fingertip on the
+  button, the focus round the part and only that part, the typed text in
+  its box, and has the app made what the line says by the time it is said?
+
+##### Step N4: the look
+
+Recommend a look for the brief and the frame, with a reason, and show it:
+
+```bash
+dart run blaq_reel looks --narrated                    # the 24, one line each
+dart run blaq_reel stills <reel> -f wide --at 4,9      # with "look" set in the spec
+```
+
+Good first picks: `clean` (calm, the default), `spot` (a how-to: tooltips
+name each tap), `steps` (numbered steps), `saas` (a desktop-feeling
+product), `glass` or `violet` (polished), `type` or `wall` (an explainer
+carried by its words), `drawn` (friendly). Offer **mixing** when it helps:
+a look per chapter (`"chapters": {"payoff": {"look": "glass"}}`), a look per
+format, or one slot borrowed (`"borrow": {"camera": "macro"}`). The full
+list and rules are in [Looks](#looks).
+
+##### Step N5: voice it and align it, then look
+
+- **A generated voice:** `dart run blaq_reel voice <reel>` (with
+  `--provider` and `--voice` if not the spec's). Read the log's "N of M
+  words matched"; if low, add misheard names to `voice.names` and voice
+  again. `--line N` voices one line again.
+- **Script only:** give the person `app_reels/voice/<reel>/voice-script.txt`
+  (or `tts.txt` for a voice tool). When they bring the recording:
+  `dart run blaq_reel align <reel> --audio <their file>`.
+- **Silent:** nothing to voice; the reel paces itself.
+
+Then render stills and **look at them yourself** before showing anyone:
+
+```bash
+dart run blaq_reel stills <reel> -f wide --at 2,6,11,17
+```
+
+Better, for a narrated reel, start with `check`, which draws a still at
+every action's word and tells you what is wrong without anyone looking:
+
+```bash
+dart run blaq_reel check <reel> -f wide     # out/check/<reel>-wide/index.html
+```
+
+It exits non-zero and says which line and word when a tap's part is not on
+its screen, a real press changes nothing, a focus is off screen, or the app
+is still on its splash. Fix those, then look at the page: each tap, focus
+and screen change lands on its word (the times are in
+`app_reels/voice/<reel>/timing.json`), the spoken line reads, nothing covers
+what is being named, and the end card is whole. Fix and repeat. For motion,
+render a draft (`dart run blaq_reel render <reel> --draft`: half size, 15 fps,
+hardware encoder, in `out/drafts/`) and only then the final, all formats at
+once (`render <reel> -f all`; `--jobs N` caps how many run together).
+
+##### Step N6: extras, only if wanted
+
+Offer, one at a time and only where they fit: an end card button
+(`"end": {"cta": "Get the app"}`) and the fold into the logo
+(`"morph": true`); a figure counting up (`count`), a pill (`pill`), a
+tooltip (`tip`), chips orbiting (`orbit`), a product diagram (`diagram`);
+music synced to its beats (`"beats": true`); other languages (`dart run
+blaq_reel translate <reel> --to fr,pt`) and alternative openings (`hooks`);
+a 3D hero clip (needs Chrome) or a device clip of the real app (needs
+Maestro and a simulator). [Narrated reels](#narrated-reels) has each.
+
+##### Step N7: render and hand over
+
+Go to **Rendering and handing over**. For a narrated reel, also offer:
+
+- a **poster image** moment and title (`"thumbnail": {"line": 3, "title":
+  "…"}`);
+- a **loop** for a website or a README (`--loop 4.2-10.6`);
+- **chapters** for YouTube (each line with a `chapter`; YouTube needs three,
+  each at least 10 s, and the render says when it won't show them).
+
+#### Rendering and handing over
+
+```bash
+dart run blaq_reel render <reel> --format all          # or the formats they need
+dart run blaq_reel render <reel> -f wide --loop 4.2-10.6 --loudness social
+```
+
+`render` prints each video and what it wrote beside it: captions (`.srt`,
+`.vtt`), chapters, the poster image (`.jpg`) and any loop. Add `--4k` for
+2160p, `--reveal` to show it in Finder. Check each file (`ffprobe`: size,
+duration, an audio stream unless silent) and look at one frame a second as
+a grid (`ffmpeg -i <video> -vf fps=1,scale=240:-1,tile=10x3 grid.png`).
+
+Tell the person exactly where the videos are, what is a placeholder (the
+synthesized music pad, a `say` draft voice), any licence duty (OpenAI:
+disclose the AI voice), and that they can open the reel in the studio
+(`dart run blaq_reel studio`) to adjust anything by hand.
+
+When renders pile up: `dart run blaq_reel clean` (add `--finals` to remove
+older videos too; `--dry-run` first to see what would go).
+
+#### Generated media
+
+Do this only if your environment can generate images or video (an image
+tool, a video tool, an API you have been given). Ask first; never generate
+without a yes. If you can't generate, offer to use pictures or clips the
+person provides instead.
+
+| Media | Make it | Use it |
+| --- | --- | --- |
+| A background | The frame's shape (1080×1920 vertical, 1920×1080 wide), calm, no text, soft detail, the brand's colours, a quiet middle where the phone sits | `"ground": {"image": "app_reels/media/bg.png", "dim": 0.2}` |
+| Stickers, shapes, textures | Transparent PNGs, simple, in the brand's colours | `"media"`, with a box, timing and a move |
+| A short clip (waves, light, particles) | A few seconds, loopable, no text | `dart run blaq_reel media frames clip.mp4 --name waves`, then `"media": [{"frames": "app_reels/media/waves", "fps": 30, "behind": true}]` |
+
+Pictures in `"media"` take a `box` (left, top, width, height in percent of
+the frame), `at` and `until` (seconds), `behind`, and a `move`: `float`,
+`rise`, `drift`, `zoom`, `spin` or `pop`. One moving thing at a time reads
+better.
+
+**Free media instead.** Search Openverse
+(`https://api.openverse.org/v1/images/?q=...&license=cc0,pdm`, no key) for
+CC0 or public-domain pictures. Open each one and look for watermarks or
+signatures before using it. Note each source in
+`app_reels/media/CREDITS.md`.
+
+**Rules:** use a real image or video model, never pictures drawn with code
+passed off as generated; no text inside generated pictures; no people,
+faces, hands or characters, and no other companies' logos; keep the app's
+screens the hero. Save everything in `app_reels/media/`. Look at stills
+with the media in before showing the person.
+
+#### When a JSON reel goes wrong
+
+- **A part matched nothing.** Use the type and text the map shows; check the
+  screen's demo data draws it.
+- **"No Material widget found"** from a lifted row: the host's wrap must put
+  screens on `Material(type: MaterialType.transparency)`.
+- **Every letter is a box.** The host isn't loading the app's fonts.
+- **A part shows twice.** It sits inside another lifted part; lift one.
+- **Words over a busy screen.** Move the words, give them a plate, or (in a
+  narrated reel) choose a look whose line sits on a plate.
+- **A render hangs with no error.** Something in a scene waits on real I/O
+  inside the test's clock: wrap it in `tester.runAsync`.
+- **A screen throws or draws blank.** It needs a provider, theme or demo
+  data the host's wrap doesn't give it. The full error is in
+  `app_reels/out/last.log`.
+- **Taps that navigate.** A real press (`"press": true`) runs the app's
+  code; a router the host doesn't have will throw. Show navigation with
+  `go` instead.
+- **The focus ring overlaps a neighbour, or misses.** Its target is a
+  hand-measured box: name the part instead.
+- **The screen shows the result before the line says it.** It is staged in
+  its end state. Start it as the app does and `hear` or `type` the words
+  that make the result.
+- **A `hear` changes nothing.** The host has no seam with that cue, or the
+  app reads the words in another order: check `ReelHost(cues: …)` in
+  `app_reels/host.dart`, and write the text the way the app parses it.
+- **A tap lands early or late.** The take was misheard: compare `heard`
+  with the script in `timing.json`, add names to `voice.names`, voice again.
+  If the words changed since voicing, the reel runs on an estimate until
+  voiced again.
+- **"Kokoro is not set up" / "Listening needs whisper.cpp".** `voice setup`;
+  `brew install whisper-cpp`.
+- **"… is not set".** A hosted voice's key is missing from the environment:
+  ask the person to export it; never write it anywhere.
+- **"The hero clip … cannot play" / "The device clip … cannot play".** Run
+  the command the message names.

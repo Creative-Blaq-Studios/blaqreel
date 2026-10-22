@@ -11,9 +11,9 @@ narrated walkthroughs. It has these parts:
 
 | Path | What it is |
 | --- | --- |
-| `blaq_reel/` | A Dart package: the engine (`lib/src/`), the narration core and looks (`lib/src/narration/`, `lib/src/looks/`), the style packs (`lib/src/packs/`), and the command-line tool with its browser studio (`lib/cli/`, `bin/`). |
-| `skill/blaq-reel/` | An agent skill: `SKILL.md` (how to make a promo or a narrated reel with a person, step by step), `reference.md` (the spec formats, the Dart API, every command) and `MOTION.md` (how a reel moves: eases, durations, the camera, bans). Agents in *other* repositories read it to use BlaqReel. |
-| `docs/` | `narration.md` (the narrated spec, the plan and the files: the contract the narration code works to), `looks.md` (the 24 looks), `contributing-looks.md` (how to add one), the examples `narration-spec.example.json` and `narration-plan.example.json`, and `media/` for the README. |
+| `blaq_reel/` | A Dart package: the Mac editor and 3D renderer for `.reel` scene scripts (`lib/editor.dart`; `lib/src/doc/`, `script/`, `shot/`, `stage3d/`, `editor/`, `sound/`, `export/`, `notes/`), the older engine (`lib/src/`), the narration core and looks (`lib/src/narration/`, `lib/src/looks/`), the style packs (`lib/src/packs/`), and the command-line tool with its browser studio (`lib/cli/`, `bin/`). |
+| `skill/blaq-reel/` | An agent skill: `SKILL.md` (how an agent makes a film headless on a Mac: install, doctor, init, the host and kit, a `.reel`, stills and notes, render and export), `reference.md` (every command, the `.reel` lines in brief, the build, lock and watchdog, and the older JSON reels: their specs, Dart API and commands) and `MOTION.md` (how a reel moves: eases, durations, the camera, bans). Agents in *other* repositories read it to use BlaqReel. |
+| `docs/` | `scene-script.md` (the `.reel` grammar: the contract the script code works to), `HANDOFF.md`, `fresh/` and `step*/` (reports on how the Mac path was built and tested), `narration.md` (the narrated spec, the plan and the files: the contract the narration code works to), `looks.md` (the 24 looks), `contributing-looks.md` (how to add one), the examples `narration-spec.example.json` and `narration-plan.example.json`, and `media/` for the README. |
 
 Apps use BlaqReel as a dev dependency; their reels live in their own
 `app_reels/` folder. `INSTALL.md` sets one up, and `reference.md` shows a
@@ -38,16 +38,19 @@ When you change any of the following, update the files listed against it:
 | A look (`lib/src/looks/`) | `docs/looks.md`, the look tables in `README.md` and `reference.md`; `docs/contributing-looks.md` if a look can now set something new |
 | The engine's public API (`lib/src/`, `lib/src/packs/`) | `reference.md` → Reels in Dart; `README.md` → The building blocks |
 | The studio or its editor (`lib/cli/studio*.dart`, `editor_page.dart`, `editor/`) | `README.md` → The studio; `docs/narration.md` → The studio's endpoints; `SKILL.md` if it changes how a person and an agent work together |
-| A voice provider, a setup step or an environment variable (`lib/cli/voice/`) | `INSTALL.md` step 11; `docs/narration.md` → Voice and timing; `README.md` → Requirements |
+| A voice provider, a setup step or an environment variable (`lib/cli/voice/`) | `INSTALL.md` step 10; `docs/narration.md` → Voice and timing; `README.md` → Requirements |
 | Where files go (`app_reels/out/`, `app_reels/media/`) | `reference.md` → Output; `README.md` → Output |
-| Setting up in an app (`init`, the host, the kit) | `INSTALL.md`; `SKILL.md` → Step 0; `reference.md` → Setting up; `README.md` → Set it up in an app |
+| Setting up in an app (`init`, `doctor`, the editor package, the host, the kit) | `INSTALL.md`; `SKILL.md` → steps 2–4; `reference.md` → Setting up, The host and the kit; `README.md` → Quick start and Set it up in an app |
+| The `.reel` grammar (`lib/src/script/schema.dart`, the parser, the writer) | `docs/scene-script.md` first (it is the contract), then `reference.md` → The scene script in brief, and `SKILL.md` if the sketch there uses it |
+| A Mac-path command or option (`render`/`stills` of a `.reel`, `export`, `repeat`, `doctor`, `init`; `lib/cli/mac_*.dart`, `doctor.dart`, `export_command.dart`, `repeat.dart`) | `reference.md` → Commands for a scene script and The build, the lock and the watchdog; `SKILL.md` where the flow uses it; `INSTALL.md` if setting up changes |
 | Anything a user would notice | `blaq_reel/CHANGELOG.md`, under the version being worked on |
 
 Before you finish, check:
 
 1. Every option in `cli.dart` and the subcommands (`hero.dart`,
-   `clips.dart`, `translate.dart`, `beats_command.dart`) appears in
-   `reference.md`'s and `README.md`'s command tables.
+   `clips.dart`, `translate.dart`, `beats_command.dart`, `doctor.dart`,
+   `mac_render.dart`, `export_command.dart`, `repeat.dart`) appears in
+   `reference.md`'s command tables, and the older ones in `README.md`'s.
 2. Every key `spec.dart` reads (`json['…']`, `b['…']`, `end['…']`) appears
    in `reference.md`'s spec tables, and every key the narration code reads
    in `docs/narration.md`.
@@ -142,7 +145,9 @@ From an app that uses BlaqReel: `dart run blaq_reel <command>`; see
   `dart run` has no `dart:ui`. That is why `sfx.dart` is apart from
   `audio.dart`, why the narration core, `catalogue.dart` and the delivery
   maths are pure Dart, and why the CLI reaches the engine only by running
-  `flutter test` on the app's `render_test.dart`.
+  `flutter test` on the app's `render_test.dart` (the older path) or by
+  launching the app's Mac build in render mode (`lib/cli/mac_app.dart`,
+  `mac_render.dart`, `lib/src/export/launch.dart`).
   - `studio.dart`: the studio's server, its render worker and endpoints
     (`/api/n/*` for narration).
   - `editor_page.dart`: the hand-written narration editor, served at
@@ -228,7 +233,10 @@ changelog.
   invented claims.
 - Commits: plain, imperative subject; a body that says why. **No AI
   attribution or co-author trailers.**
-- The repository is public, MIT licensed: `Creative-Blaq-Studios/blaqreel`.
-  Ordinary pushes to `main` are fine; ask before anything that changes its
-  visibility, creates releases, or publishes the package. Nothing private
-  goes in: no keys, no machine paths, no client app's code or screens.
+- The repository, `Creative-Blaq-Studios/blaqreel`, is MIT licensed and
+  is being made private; its history was public, so write every file as
+  if it may be read outside the studio. Ordinary pushes to `main` are fine;
+  ask before anything that changes its visibility, creates releases, or
+  publishes the package. Nothing private goes in: no keys, no machine
+  paths, no client app's code or screens (Khumio, the studio's own app, is
+  the one example).
