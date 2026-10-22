@@ -517,7 +517,9 @@ void main() {
         [for (final l in list) (l as Map)['id']],
         [for (final l in lookCatalogue) l.id],
       );
-    });
+      // `dart run` compiles the whole command line first, which takes more
+      // than the default 30 s while the rest of the suite loads the machine.
+    }, timeout: const Timeout(Duration(minutes: 2)));
   });
 
   group('the registry', () {
