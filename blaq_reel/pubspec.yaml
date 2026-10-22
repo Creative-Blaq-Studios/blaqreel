@@ -22,6 +22,9 @@ dependencies:
   flutter_test:
     sdk: flutter
   yaml: ^3.1.2
+  # Adds what is missing to the Mac editor's own pubspec (lib/cli/mac_setup.dart)
+  # and keeps the rest as written. Already in the graph (flutter_scene).
+  yaml_edit: ^2.2.1
   # Pure Dart, and already in every Flutter app's graph (the SDK pins it):
   # HCT colour maths for a reel's grounds (lib/src/palette/).
   material_color_utilities: ">=0.11.1 <1.0.0"

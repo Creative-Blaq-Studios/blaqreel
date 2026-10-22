@@ -78,7 +78,10 @@ void blaqReelEditor({
 /// The app's folder, for a window started outside it: [root], else the
 /// `BLAQ_REEL_ROOT` dart-define, else the `BLAQ_REEL_ROOT` environment
 /// variable (a built app launched by a script); null when the folder it was
-/// started from already holds `app_reels/`.
+/// started from already holds `app_reels/`. Otherwise the nearest folder
+/// above the one it was started from, or above the app itself, that holds
+/// `app_reels/reel.yaml`: the editor built in `app_reels/editor/` and run
+/// from there, or opened from its build folder.
 String? reelAppFolder([String? root]) {
   const defined = String.fromEnvironment('BLAQ_REEL_ROOT');
   final env = Platform.environment['BLAQ_REEL_ROOT'];
@@ -87,6 +90,18 @@ String? reelAppFolder([String? root]) {
       (defined.isNotEmpty ? defined : (env?.isNotEmpty ?? false ? env : null));
   if (pick != null) return pick;
   if (Directory('app_reels').existsSync()) return null;
+  for (final start in [
+    Directory.current.absolute,
+    File(Platform.resolvedExecutable).parent,
+  ]) {
+    for (
+      Directory? d = start;
+      d != null;
+      d = d.parent.path == d.path ? null : d.parent
+    ) {
+      if (File('${d.path}/app_reels/reel.yaml').existsSync()) return d.path;
+    }
+  }
   // Started by Finder or `open`, from `/`: the app's folder is not known.
   debugPrint(
     'blaq_reel editor: ${Directory.current.path} has no app_reels/; pass '
