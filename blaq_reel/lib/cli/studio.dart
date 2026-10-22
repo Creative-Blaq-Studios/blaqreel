@@ -542,6 +542,8 @@ class Studio {
       final path = e.path;
       if (!path.endsWith('.dart') && !path.endsWith('.yaml')) return;
       if (path.contains('/out/') || path.contains('/sound/')) return;
+      // The Mac editor's package: its builds and packages, not the reels.
+      if (path.contains('/app_reels/editor/')) return;
       debounce?.cancel();
       debounce = Timer(const Duration(milliseconds: 700), () {
         stdout.writeln('studio: ${path.split('/').last} changed');

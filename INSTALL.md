@@ -11,18 +11,26 @@ optional: do them when the person wants that kind of reel.
 BlaqReel lives at `https://github.com/Creative-Blaq-Studios/blaqreel`:
 `blaq_reel/` is the Dart package, `skill/blaq-reel/` is the skill that
 tells you how to make a reel. Nothing goes into the app's `lib/`;
-everything BlaqReel adds is in `app_reels/` and `pubspec.yaml`.
+everything BlaqReel adds is in `app_reels/` and `pubspec.yaml` (a dev
+dependency). The Mac editor and 3D renderer are built from a package of
+their own, `app_reels/editor/`, so the app's dependencies and platforms
+stay as they are.
 
 ## 1. Check the machine
 
 ```bash
-flutter --version          # Flutter 3.44 or newer
+flutter --version          # Flutter 3.47 or newer (flutter_scene's floor)
 ffmpeg -hide_banner -encoders 2>/dev/null | grep libx264   # FFmpeg with libx264
 git --version
+xcodebuild -version        # on a Mac: Xcode, for the editor and 3D renders
 ```
 
 - No FFmpeg: on macOS `brew install ffmpeg`; on Linux the package manager;
   on Windows `winget install ffmpeg`. Ask the person before installing.
+- 3D scenes (the editor and its renderer) need a Mac with a Metal GPU and
+  Xcode. On Linux and Windows the rest works: `render`, `stills`, `check`,
+  the browser `studio`, `lsp` and narration (the 2D phone). Step 5's
+  `doctor` checks all of it.
 
 ## 2. Get BlaqReel's skill
 
@@ -85,11 +93,39 @@ workspace).
 
 ```bash
 dart run blaq_reel init
-dart run blaq_reel doctor
+dart run blaq_reel doctor          # --json for the same as JSON
 ```
 
-**Check:** `doctor` passes. Fix what it reports (usually FFmpeg's path in
-`app_reels/reel.yaml`).
+`init` writes `app_reels/` (reel.yaml, the host, the kit with the app's
+home staged when `lib/main.dart` names one, the guide). On a Mac it also
+sets up the editor and 3D renderer (`--no-mac` leaves them out):
+
+- `app_reels/editor/`: a small package that depends on the app (by path)
+  and on blaq_reel, with its own macOS target (`flutter create
+  --platforms=macos`, for this package alone), Flutter GPU on
+  (`FLTEnableFlutterGPU`), no app sandbox, and BlaqReel's window. The
+  app's assets, fonts and shaders are listed again there, through links to
+  the app's folders, so they keep their names;
+- `app_reels/editor_main.dart`, the launcher;
+- `app_reels/shots/first.reel`, a five-second starter scene: the kit's
+  first screen on the 3D phone, the camera easing round it.
+
+Running `init` again changes nothing that is there; it adds what is
+missing, such as a dev dependency the host has come to import (the app's
+test fakes' `mocktail`, say) or an asset folder the app has added.
+
+**Check:** `doctor` passes: every required line has a ✓. Each ✗ comes with
+its fix (FFmpeg's path in `app_reels/reel.yaml`, Xcode, a screen the scene
+shows that the kit does not stage). On a Mac, once the host draws a screen
+(step 6), build the editor and render the starter once:
+
+```bash
+cd app_reels/editor && flutter build macos --debug -t ../editor_main.dart && cd ../..
+dart run blaq_reel repeat app_reels/shots/first.reel --runs 2
+```
+
+Look at a frame of `app_reels/out/repeat/first/run1/first.mp4`. To open the
+editor: `cd app_reels/editor && flutter run -d macos -t ../editor_main.dart`.
 
 ## 6. Write the host
 
@@ -217,5 +253,6 @@ commit. `doctor` says whether each is set, never its value.
 ```bash
 git -C ~/.blaqreel pull           # the skill
 flutter pub upgrade blaq_reel     # the package, in the app
+(cd app_reels/editor && flutter pub upgrade blaq_reel)   # and in the Mac editor
 dart run blaq_reel voice setup    # if narration is set up: fetches anything new
 ```

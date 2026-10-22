@@ -25,6 +25,7 @@ import '../../fonts.dart';
 import '../../notes/notes_controller.dart';
 import '../../notes/notes_overlay.dart';
 import '../../reel.dart';
+import '../../script/starter.dart';
 import '../../shot/film_stage.dart';
 import '../../shot/shot_app.dart';
 import '../../shot/shot_stage.dart';
@@ -108,6 +109,11 @@ void blaqReelStudio({
             'Imported ${File(json).uri.pathSegments.last} into '
             '${File(shot).uri.pathSegments.last}';
       }
+    }
+    // Nor a JSON one: the scene starts as the starter, the kit's first
+    // screen on the phone, so a new project opens on something to work on.
+    if (SceneDoc.isScript(shot) && !File(shot).existsSync()) {
+      imported = writeStarter(shot, kit);
     }
     const scriptDefined = String.fromEnvironment('BLAQ_REEL_SCRIPT_TOUR');
     final scriptEnv = Platform.environment['BLAQ_REEL_SCRIPT_TOUR'] ?? '';
@@ -206,6 +212,29 @@ void blaqReelStudio({
       ),
     );
   });
+}
+
+/// Writes the starter scene ([starterScript]) to [path], which is not
+/// there yet: named after the file, showing [kit]'s first screen (`home`
+/// when the kit has none staged; the stage then says so). Returns what to
+/// tell the person.
+String writeStarter(String path, ReelKit kit) {
+  final file = File(path);
+  final name = file.uri.pathSegments.last;
+  final first = kit.screens.entries.firstOrNull;
+  final screen = first?.key ?? 'home';
+  file
+    ..createSync(recursive: true)
+    ..writeAsStringSync(
+      starterScript(
+        name: name.substring(0, name.lastIndexOf('.')),
+        screen: screen,
+        label: first?.value.label,
+      ),
+    );
+  return first == null
+      ? 'Made $name. Stage a screen as “home” in app_reels/kit.dart to see it.'
+      : 'Made $name: ${first.value.label} on the phone.';
 }
 
 R _rootZone<R>(R Function() body) => Zone.root.run(body);
