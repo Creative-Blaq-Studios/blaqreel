@@ -27,36 +27,38 @@ void main() {
     return Offset(v.x / v.w, v.y / v.w);
   }
 
-  test('given a layer on the glass, when its homography is scaled to w = 1 at '
-      'its centre, then every point still lands where flutter_scene draws it',
-      () {
-    for (final (yaw, pitch, distance) in [
-      (-40.0, 24.0, 30.0),
-      (-22.0, 8.0, 22.5),
-      (35.0, -15.0, 16.0),
-    ]) {
-      final camera = StageCamera(
-        yaw: yaw * math.pi / 180,
-        pitch: pitch * math.pi / 180,
-        distance: distance,
-        targetX: 0.15,
-        targetY: 0.9,
-      );
-      final plain = camera.layerTransform(viewport, layer);
-      final scaled = camera.layerTransform(
-        viewport,
-        layer,
-        centre: const Offset(196.5, 426),
-      );
-      // w is 1 at the centre, so the engine reads the true local scale.
-      final c = scaled.transform(vm64.Vector4(196.5, 426, 0, 1));
-      expect(c.w, closeTo(1, 1e-9));
-      for (final p in corners) {
-        final world = layer.transformed3(vm.Vector3(p.dx, p.dy, 0));
-        final drawn = camera.project(world, viewport)!;
-        expect((paint(scaled, p) - drawn).distance, lessThan(0.01));
-        expect((paint(scaled, p) - paint(plain, p)).distance, lessThan(1e-6));
+  test(
+    'given a layer on the glass, when its homography is scaled to w = 1 at '
+    'its centre, then every point still lands where flutter_scene draws it',
+    () {
+      for (final (yaw, pitch, distance) in [
+        (-40.0, 24.0, 30.0),
+        (-22.0, 8.0, 22.5),
+        (35.0, -15.0, 16.0),
+      ]) {
+        final camera = StageCamera(
+          yaw: yaw * math.pi / 180,
+          pitch: pitch * math.pi / 180,
+          distance: distance,
+          targetX: 0.15,
+          targetY: 0.9,
+        );
+        final plain = camera.layerTransform(viewport, layer);
+        final scaled = camera.layerTransform(
+          viewport,
+          layer,
+          centre: const Offset(196.5, 426),
+        );
+        // w is 1 at the centre, so the engine reads the true local scale.
+        final c = scaled.transform(vm64.Vector4(196.5, 426, 0, 1));
+        expect(c.w, closeTo(1, 1e-9));
+        for (final p in corners) {
+          final world = layer.transformed3(vm.Vector3(p.dx, p.dy, 0));
+          final drawn = camera.project(world, viewport)!;
+          expect((paint(scaled, p) - drawn).distance, lessThan(0.01));
+          expect((paint(scaled, p) - paint(plain, p)).distance, lessThan(1e-6));
+        }
       }
-    }
-  });
+    },
+  );
 }

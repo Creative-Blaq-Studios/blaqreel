@@ -25,13 +25,16 @@ void main() {
   double gap(vm.Vector3 a, List<double> b) =>
       (a - vm.Vector3(b[0], b[1], b[2])).length;
 
-  test('given the keys, when the clock reaches each, then the part is there', () {
-    expect(gap(path.at(0), [0, 0, 0]), lessThan(1e-9));
-    expect(gap(path.at(1.2), [0, 0, 0]), lessThan(1e-9));
-    expect(gap(path.at(2.8), [-40, -110, 170]), lessThan(0.05));
-    expect(gap(path.at(4.4), [60, -190, 240]), lessThan(1e-9));
-    expect(gap(path.at(5), [60, -190, 240]), lessThan(1e-9));
-  });
+  test(
+    'given the keys, when the clock reaches each, then the part is there',
+    () {
+      expect(gap(path.at(0), [0, 0, 0]), lessThan(1e-9));
+      expect(gap(path.at(1.2), [0, 0, 0]), lessThan(1e-9));
+      expect(gap(path.at(2.8), [-40, -110, 170]), lessThan(0.05));
+      expect(gap(path.at(4.4), [60, -190, 240]), lessThan(1e-9));
+      expect(gap(path.at(5), [60, -190, 240]), lessThan(1e-9));
+    },
+  );
 
   test('given the path, when time runs on, then distance never goes back', () {
     var last = -1.0;

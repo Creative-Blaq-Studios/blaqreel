@@ -1,0 +1,7 @@
+[IMPORTANT:flutter/shell/platform/embedder/embedder_surface_metal_impeller.mm(53)] Using the Impeller rendering backend (MetalSDF).
+flutter: The Dart VM service is listening on http://127.0.0.1:60112/QZy96y4D67Y=/
+flutter: flutter_scene: depth is 32-bit float, reversed, near 0.50 m, fitted to 8.0 m. Faces 1 cm apart stay distinct beyond 10 km face-on; an overlay that touches its surface needs a higher Material.depthLayer.
+flutter: flutter_scene: depth is 32-bit float, reversed, near 0.50 m, fitted to 4.0 m. Faces 1 cm apart stay distinct beyond 10 km face-on; an overlay that touches its surface needs a higher Material.depthLayer.
+flutter: flutter_scene: depth is 32-bit float, reversed, near 0.50 m, fitted to 4.0 m. Faces 1 cm apart stay distinct beyond 10 km face-on; an overlay that touches its surface needs a higher Material.depthLayer.
+flutter: flutter_scene: depth is 32-bit float, reversed, near 0.50 m, fitted to 5.7 m. Faces 1 cm apart stay distinct beyond 10 km face-on; an overlay that touches its surface needs a higher Material.depthLayer.
+flutter: blaq_reel editor: notes tour done: true

@@ -188,6 +188,14 @@ void main() {
       expect(parseScript(d.fix!.apply(t)).diagnostics, isEmpty);
     });
 
+    test('given "lift at 1" with no unit, then it asks for the unit and '
+        'does not crash', () {
+      const t = 'scene "x" 5s\n  phone p\n    part T\n      lift at 1\n';
+      final d = only(t);
+      expect(d.message, 'Write the time with its unit: 1s.');
+      expect(parseScript(d.fix!.apply(t)).diagnostics, isEmpty);
+    });
+
     test('given a percent with no %, then the fix adds it', () {
       const t = 'scene "x" 5s\n  phone p\n    at 2s opacity 40\n';
       final d = only(t);
