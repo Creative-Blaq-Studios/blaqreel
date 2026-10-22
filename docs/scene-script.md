@@ -91,7 +91,7 @@ film "khumio-promo"
 | `ground <colours> [from <time>] [to <time>]` | The film's ground, behind every scene with none of its own, on the film's clock. |
 | `ground image "<path>" [from …] [to …]` | A picture (from the app's folder) for the film's ground. |
 | `title "<words>"` | Words over every scene, on the film's clock: a title that stays up across a join. Its lines are a `text`'s; its `shows`, keys and presets are in film seconds. Ids are `title-<n>`. |
-| `music "<file>" [from …] [to …]` | Music under the film, its settings indented under it (see Sound, below). Kept for step 5: read, written and shown, not yet heard. |
+| `music "<file>" [from …] [to …]` | Music under the film, its settings indented under it (see Sound, below). |
 | `cue …`, `voice "<words>" at <time>` | Sounds at moments and voice-over, on the film's clock (see Sound). |
 | `export` | How the film is exported, its lines indented under it (see Export). Kept for step 6. |
 | `note "<words>" [by <name>]` | A note pinned to the film level (see Notes). Kept for step 7. |
@@ -116,7 +116,7 @@ The parser says plainly when a join is not between two scenes, two joins sit in 
 
 ## Sound (step 5)
 
-Under `film`, on the film's clock, or under a `scene`, on the scene's clock (it moves with the scene). Read, written, kept in the JSON, placed on the film's clock (`FilmDoc.sounds`) and shown in the editor's Sound lane and inspector; **nothing is heard yet**.
+Under `film`, on the film's clock, or under a `scene`, on the scene's clock (it moves with the scene). Placed on the film's clock (`FilmDoc.sounds`), mixed to the sample under the render's frames (music ducked under the voice-over, the whole at -16 LUFS), edited in the editor's Music, Cues and Voice lanes and its Sound inspector, and heard there on Play.
 
 ```
   music "media/bed.m4a" from 0s to 30s
@@ -144,13 +144,15 @@ Under `film`, on the film's clock, or under a `scene`, on the scene's clock (it 
 | `fade in <time>`, `fade out <time>` (under `music`) | How long it fades in (0.6s) and out (2s). |
 | `duck on\|off` (under `music`) | Whether it dips under voice-over (on). |
 | `cue "<file>" at <time> [gain <level>] [auto <origin>]` | A sound from a file at a moment, at a level from its own (0dB). |
-| `cue sound <name> at <time> [gain …] [auto …]` | One of BlaqReel's own sounds (`Sfx.sources`): `tap`, `tick`, `pop`, `rise`, `whoosh`, `chime`. |
-| `auto <origin>` (on a cue) | A cue BlaqReel suggested, and what from: `<layer id>.action-<n>` (that layer's nth app action, from 0) or `join-<n>` (the film's nth join). Left out, the cue was placed by hand. |
+| `cue sound <name> at <time> [gain …] [auto …]` | One of BlaqReel's own sounds (`Sfx.sources`): `tap`, `tick`, `key`, `pop`, `rise`, `whoosh`, `chime`. An app's own `app_reels/sound/<name>.wav` plays in its place when there is one. |
+| `auto <origin>` (on a cue) | A cue BlaqReel suggested, and what from: `<layer id>.action-<n>` (that layer's nth app action, from 0), `<part id>.lift` (the part leaving the glass) or `join-<n>` (the film's nth join). Left out, the cue was placed by hand. A cue suggested from a Type action plays once a letter (at most every 45 ms), moved with the cue. |
 | `voice "<words>" at <time>` | A line of voice-over: what it says, and when it starts. |
 | `by <provider>:<voice>` (under `voice`) | Who says it (`kokoro:af_heart`). |
 | `take "<file>"` (under `voice`) | A recording of the line, played instead of voicing it. |
 | `gain <level>` (under `voice`) | Its level (0dB). |
 | `captions on\|off` (under `voice`) | Whether its words show as captions (on). |
+
+What BlaqReel suggests: a tap is a `tick`, a run of typing a `key` click a letter, a part that rises off the glass a `rise` at its lift (not a part that arrives by a morph), and each join (not a cut) a `whoosh` centred on the join's middle. A voice line is said by Kokoro (`kokoro:<voice>`, free and publishable) unless it names another provider (`say:<voice>` is macOS's, for drafts only) or brings a `take`; whisper.cpp then times its words for the captions and the ducking. Voiced lines are kept in `app_reels/voice/film/<film>/lines/`.
 
 The writer puts music first, then the cues (one run, a blank line before it), then the voice-over. The parser warns when a scene's sound starts after the scene ends, and says `Write the level with its unit: -8dB.` (with the fix) for a bare level.
 

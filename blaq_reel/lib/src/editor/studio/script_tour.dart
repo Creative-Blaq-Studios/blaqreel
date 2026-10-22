@@ -301,7 +301,8 @@ class ScriptTour extends TourDriver {
         'before': before.trim(),
         'after': afterLine.trim(),
         'litLines': [for (final l in lit) l + 1],
-        'paneShowsIt': _pane.text.text == ctrl.scriptText &&
+        'paneShowsIt':
+            _pane.text.text == ctrl.scriptText &&
             _pane.text.text.contains(afterLine),
         'litIsThatLine': lit.contains(
           ctrl.script.lineAt(ctrl.scriptText.indexOf('at 2.8s move')),

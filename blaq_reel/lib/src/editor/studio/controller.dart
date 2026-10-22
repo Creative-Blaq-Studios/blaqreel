@@ -1419,6 +1419,18 @@ class EditorController extends ChangeNotifier {
     _changed(actions: true);
   }
 
+  // ── Sound (step 5) ───────────────────────────────────────────────────
+
+  /// An edit to the film's sound or a scene's, called [label]: one undo
+  /// step (a drag between [beginEdit] and [endEdit] is one), then the
+  /// script and the stage follow. The sound panels (sound_edit.dart) make
+  /// every change through this.
+  void editSound(String label, void Function() change) {
+    _record(label);
+    change();
+    _changed();
+  }
+
   // ── Undo and redo ────────────────────────────────────────────────────
 
   final _undo = <_Snapshot>[];

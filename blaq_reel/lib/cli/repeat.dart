@@ -135,6 +135,9 @@ class RepeatCommand extends Command<int> {
     stdout.writeln('Rendering ${scene.path} $runs times with $app');
 
     final hashes = <String, List<String>>{};
+    // The sound of each run (step 5): the SHA-256 of the PCM decoded back
+    // from its MP4, or null for a film with nothing to hear.
+    final sounds = <String, String?>{};
     for (var i = 1; i <= runs; i++) {
       final dir = Directory('${out.path}/run$i');
       if (dir.existsSync()) dir.deleteSync(recursive: true);
@@ -179,10 +182,13 @@ class RepeatCommand extends Command<int> {
         return 1;
       }
       hashes['run$i'] = frames;
+      final sound = report['sound'];
+      sounds['run$i'] = sound is Map ? sound['pcmSha256'] as String? : null;
       stdout.writeln(
         '  run $i: ${frames.length} frames in '
         '${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s, '
-        'frame 0 ${frames.first.substring(0, 12)}',
+        'frame 0 ${frames.first.substring(0, 12)}'
+        '${sounds['run$i'] == null ? '' : ', sound ${sounds['run$i']!.substring(0, 12)}'}',
       );
     }
 
@@ -190,13 +196,27 @@ class RepeatCommand extends Command<int> {
     final frames = hashes.values.first.length;
     final lines = result.describe(frames);
     lines.forEach(stdout.writeln);
+    final heard = sounds.values.toSet();
+    final soundSame = heard.length <= 1;
+    if (heard.any((h) => h != null) || !soundSame) {
+      stdout.writeln(
+        soundSame
+            ? 'All ${sounds.length} renders sound the same: the decoded PCM '
+                  'matches, sample for sample.'
+            : 'The sound differs between renders: '
+                  '${[for (final e in sounds.entries) '${e.key} ${e.value?.substring(0, 12)}'].join(', ')}.',
+      );
+    }
     File('${out.path}/repeat.json').writeAsStringSync(
       const JsonEncoder.withIndent('  ').convert({
         'scene': scene.path,
         'app': app,
         'runs': runs,
         'frames': frames,
-        'same': result.same,
+        'same': result.same && soundSame,
+        'framesSame': result.same,
+        'soundSame': soundSame,
+        'soundPcmSha256': sounds,
         'groups': result.groups,
         'differences': [
           for (final d in result.differences)
@@ -205,7 +225,7 @@ class RepeatCommand extends Command<int> {
         'frameSha256': hashes,
       }),
     );
-    return result.same ? 0 : 1;
+    return result.same && soundSame ? 0 : 1;
   }
 
   /// The executable to launch: [given] (a .app is opened to its binary), or
