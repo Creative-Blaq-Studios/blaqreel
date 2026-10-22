@@ -579,6 +579,17 @@ Future<int> stillsSceneScript(ArgResults r, String usage) async {
       '${s['kept'] == true ? '  (kept)' : ''}'
       '${s['displayChanged'] == true ? '  (the display changed as it was drawn)' : ''}',
     );
+    for (final w in s['wordsOverScreen'] as List? ?? const []) {
+      stdout.writeln('      warning: $w');
+    }
+  }
+  final over = stills.where((s) => s['wordsOverScreen'] is List).length;
+  if (over > 0) {
+    stderr.writeln(
+      '  warning: in $over still${over == 1 ? '' : 's'} words over the frame '
+      'run onto the phone\'s screen: move the words, or the camera, so the '
+      'app is not covered (or keep it, if it is meant).',
+    );
   }
   if (j['displayChanged'] == true) {
     stderr.writeln(

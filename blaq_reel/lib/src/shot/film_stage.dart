@@ -26,6 +26,7 @@ import '../stage3d/view_space.dart';
 import '../sound/caption_view.dart';
 import '../sound/captions.dart';
 import '../time.dart';
+import 'overlap.dart';
 import 'shot_stage.dart';
 
 /// The 3D stages a film's phones are drawn on: one for each phone of each
@@ -270,6 +271,10 @@ class FilmStageHandle {
   /// scrolls). Called before the stage is moved to [t], as a render does.
   void act(double t) => _state?._act(t);
 
+  /// Words over the frame that run onto a phone's screen now, a line each:
+  /// a scene's words over its own phones, a film's titles over any.
+  List<String> wordsOverScreens() => _state?._wordsOverScreens() ?? const [];
+
   /// Draws again (after a scene became ready, say).
   void refresh() => _state?._refreshNow();
 }
@@ -507,6 +512,41 @@ class _FilmStageState extends State<FilmStage> {
       final t = s.local.s;
       if (m.time.value != t) m.time.value = t;
     }
+  }
+
+  List<String> _wordsOverScreens() {
+    final out = <String>[];
+    String said(String id, String text) {
+      final one = text.replaceAll('\n', ' ');
+      return '“${one.length > 40 ? '${one.substring(0, 39)}…' : one}” ($id)';
+    }
+
+    final screens = <List<Offset>>[];
+    for (final s in _shows) {
+      final m = _mounted[s.index];
+      if (m == null) continue;
+      final scene = widget.film.scenes[s.index];
+      final mine = [
+        for (final p in scene.phones) ?m.handle.phones[p.id]?.screenOnFrame(),
+      ];
+      screens.addAll(mine);
+      final front = m.handle.phones[scene.phones.last.id];
+      if (front == null) continue;
+      for (final w in front.wordsOnFrame()) {
+        if (mine.any((q) => wordsCover(q, w.lines))) {
+          out.add(
+            '${said(w.id, w.text)} in "${scene.name}" runs over the '
+            'phone\'s screen',
+          );
+        }
+      }
+    }
+    for (final w in wordsOnFrame(_now.titles, _titleKeys)) {
+      if (screens.any((q) => wordsCover(q, w.lines))) {
+        out.add('title ${said(w.id, w.text)} runs over a phone\'s screen');
+      }
+    }
+    return out;
   }
 
   void _act(double t) {

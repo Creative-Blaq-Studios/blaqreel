@@ -1096,6 +1096,8 @@ class _ShotRender {
     };
     final rgba = <int, Uint8List>{};
     final hashes = <int, String>{};
+    // Words over the frame that run onto a phone's screen, by still.
+    final over = <int, List<String>>{};
     // `stills --changed`: a still whose key is last sheet's is kept as it
     // was drawn (read back and checked against its hash), not drawn again.
     final kept = <int>{};
@@ -1117,6 +1119,7 @@ class _ShotRender {
                 if (last.file != file) File(last.file).copySync(file);
                 rgba[s.frame] = bytes;
                 hashes[s.frame] = last.sha;
+                over[s.frame] = last.words;
                 kept.add(s.frame);
               }(),
         ]);
@@ -1156,6 +1159,7 @@ class _ShotRender {
           onStill: (n, bytes) {
             rgba[n] = bytes;
             hashes[n] = frameSha256(bytes);
+            over[n] = app._handle.wordsOverScreens();
             final file =
                 '$out/${picked.firstWhere((s) => s.frame == n).fileName}';
             // Its PNG is made while the next frames draw.
@@ -1248,6 +1252,8 @@ class _ShotRender {
               'sha256': hashes[s.frame],
               'key': unsure.contains(s.frame) ? null : keys[s.frame],
               'kept': kept.contains(s.frame),
+              if (over[s.frame] case final w? when w.isNotEmpty)
+                'wordsOverScreen': w,
               if (unsure.contains(s.frame)) 'displayChanged': true,
             },
         ],
@@ -1383,9 +1389,12 @@ String _stem(String path) {
   return dot > slash ? path.substring(0, dot) : path;
 }
 
-/// The last sheet's stills (`stills.json`) by key: their files and hashes.
-/// None when there is no sheet, or one written before keys.
-Map<String, ({String file, String sha})> _lastStills(String path) {
+/// The last sheet's stills (`stills.json`) by key: their files, hashes and
+/// the words that ran over a screen. None when there is no sheet, or one
+/// written before keys.
+Map<String, ({String file, String sha, List<String> words})> _lastStills(
+  String path,
+) {
   final f = File(path);
   if (!f.existsSync()) return const {};
   try {
@@ -1397,6 +1406,9 @@ Map<String, ({String file, String sha})> _lastStills(String path) {
           s['key']! as String: (
             file: s['file']! as String,
             sha: s['sha256']! as String,
+            words: [
+              for (final w in s['wordsOverScreen'] as List? ?? const []) '$w',
+            ],
           ),
     };
   } on Object {

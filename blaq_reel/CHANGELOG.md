@@ -20,6 +20,16 @@
   widget itself; only the match on a phone's own screen draws, not the
   copies BlaqReel keeps.
 
+### Stills
+
+- **`stills` warns when words cover the phone.** Each still drawn checks
+  every line of words over the frame (a scene's `text` against its own
+  phones, a film's `title` against any) against the phone's screen as
+  the camera draws it, and warns under the still when one runs more than
+  two points onto it; `stills.json` lists them as `wordsOverScreen`.
+  Kept stills keep their warnings. Khumio's scan title was caught running
+  into the top of the phone.
+
 ### Fixed
 
 - **A lifted row's backing covers all it draws.** The backing was the

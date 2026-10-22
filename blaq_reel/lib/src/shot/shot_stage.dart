@@ -132,6 +132,15 @@ class ShotStageHandle {
   List<DetachCandidate> candidatesAt(Offset point) =>
       _state?._candidatesAt(point) ?? const [];
 
+  /// Where the phone's screen is drawn now, as its four corners in the
+  /// window's points; null when the phone is hidden or not drawn.
+  List<Offset>? screenOnFrame() => _state?._screenOnFrame();
+
+  /// The words drawn over the frame now, each with the quad of every line
+  /// of them in the window's points (words faded out are left out).
+  List<({String id, String text, List<List<Offset>> lines})> wordsOnFrame() =>
+      _state?._wordsOnFrame() ?? const [];
+
   /// The corners of [rect] (screen points) on the glass, in the stage's
   /// points ([phoneId] says which phone's, on a stage of several).
   List<Offset>? screenOutline(Rect rect, {String? phoneId}) =>
@@ -1120,6 +1129,22 @@ class _ShotStageState extends State<ShotStage> {
     ];
   }
 
+  List<Offset>? _screenOnFrame() {
+    final s = _now;
+    if (!s.phoneVisible || s.phone.opacity < 0.05) return null;
+    final box = _screenLayerKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    final m = box.getTransformTo(null);
+    final r = Offset.zero & box.size;
+    return [
+      for (final p in [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft])
+        MatrixUtils.transformPoint(m, p),
+    ];
+  }
+
+  List<({String id, String text, List<List<Offset>> lines})> _wordsOnFrame() =>
+      wordsOnFrame(_now.texts, _textKeys);
+
   List<Offset>? _outline(String id) {
     if (id == widget.scene.phone.id) return _corners(_screenLayerKey);
     final textKey = _textKeys[id];
@@ -1759,6 +1784,41 @@ class TextOnFrame extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The words of [texts] drawn now (by [TextOnFrame]s keyed in [keys]),
+/// each with the quad of every line of them in the window's points; words
+/// hidden or faded out are left out.
+List<({String id, String text, List<List<Offset>> lines})> wordsOnFrame(
+  List<TextState> texts,
+  Map<String, GlobalKey> keys,
+) {
+  final out = <({String id, String text, List<List<Offset>> lines})>[];
+  for (final t in texts) {
+    if (!t.visible || t.pose.opacity < 0.05) continue;
+    final box = keys[t.id]?.currentContext?.findRenderObject();
+    if (box is! RenderParagraph || !box.attached || !box.hasSize) continue;
+    final m = box.getTransformTo(null);
+    final text = box.text.toPlainText();
+    // The boxes come a run at a time: one box a line, round them all.
+    final rows = <double, Rect>{};
+    for (final b in box.getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: text.length),
+    )) {
+      if (b.right <= b.left || b.bottom <= b.top) continue;
+      final r = b.toRect();
+      rows.update(b.top.roundToDouble(), r.expandToInclude, ifAbsent: () => r);
+    }
+    final lines = [
+      for (final r in rows.values)
+        [
+          for (final p in [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft])
+            MatrixUtils.transformPoint(m, p),
+        ],
+    ];
+    if (lines.isNotEmpty) out.add((id: t.id, text: t.text, lines: lines));
+  }
+  return out;
 }
 
 /// The patch under a ghost: the colour its part sat on, once read.
