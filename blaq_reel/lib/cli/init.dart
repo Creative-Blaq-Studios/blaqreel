@@ -10,11 +10,18 @@ class AppSurvey {
   /// The package name.
   final String name;
 
-  /// Font families declared in pubspec.yaml.
+  /// Font families the screens can use, as a `TextStyle` names them: the
+  /// app's own (`Inter`) and those of the packages it takes by path
+  /// (`packages/my_ui/Gabarito`), the app's first.
   final List<String> fonts;
 
-  /// Colours that appear most in lib/, most frequent first, as #RRGGBB.
+  /// Colours that appear most in lib/ (and in the lib/ of the packages the
+  /// app takes by path), most frequent first, as #RRGGBB.
   final List<String> colors;
+
+  /// Colours the source names by their role (`accent: Color(…)`, `ink =
+  /// Color(…)`, `seedColor: Colors.teal`): `accent`, `ink`, `paper`.
+  final Map<String, String> named;
 
   /// Screen classes found in lib/: `(class, import)`.
   final List<(String, String)> screens;
@@ -22,10 +29,23 @@ class AppSurvey {
   /// `riverpod`, `bloc`, `get_it`, `provider` or `none`.
   final String state;
 
+  /// The package `ProviderScope` is imported from (`hooks_riverpod` or
+  /// `flutter_riverpod`), for a riverpod app.
+  final String riverpod;
+
+  /// Whether the app draws with `package:material_ui` (the unbundled
+  /// Material) rather than `package:flutter/material.dart`.
+  final bool materialUi;
+
   /// The app's home as lib/main.dart builds it (`home: const
   /// MyHomePage(title: 'Home')`), when it is a public widget built from
   /// literals alone, so a kit can stage it as written; else null.
   final AppHome? home;
+
+  /// The app's light theme: a public `static ThemeData` of a class
+  /// (`AppTheme.light`), or the `theme:` main.dart gives its `MaterialApp`
+  /// when that is made of Flutter's own names alone; else null.
+  final AppThemeRef? theme;
 
   /// A survey.
   const AppSurvey({
@@ -34,7 +54,11 @@ class AppSurvey {
     required this.colors,
     required this.screens,
     required this.state,
+    this.named = const {},
+    this.riverpod = 'flutter_riverpod',
+    this.materialUi = false,
     this.home,
+    this.theme,
   });
 
   /// Surveys [project].
@@ -43,15 +67,8 @@ class AppSurvey {
       File('${project.root.path}/pubspec.yaml').readAsStringSync(),
     );
     final name = pubspec is YamlMap ? '${pubspec['name']}' : 'app';
-    final fonts = <String>[];
     final deps = <String>{};
     if (pubspec is YamlMap) {
-      final flutter = pubspec['flutter'];
-      if (flutter is YamlMap && flutter['fonts'] is YamlList) {
-        for (final f in flutter['fonts'] as YamlList) {
-          if (f is YamlMap) fonts.add('${f['family']}');
-        }
-      }
       for (final key in ['dependencies', 'dev_dependencies']) {
         final d = pubspec[key];
         if (d is YamlMap) deps.addAll(d.keys.map((k) => '$k'));
@@ -68,37 +85,190 @@ class AppSurvey {
         ? 'provider'
         : 'none';
 
+    // The app, then the packages it takes by path (a workspace's shared
+    // package, where the theme and the fonts often live).
+    final packages = <(String, Directory)>[
+      (name, project.root),
+      ..._pathPackages(project.root, pubspec),
+    ];
+    final fonts = <String>[
+      for (final (pkg, dir) in packages)
+        for (final family in _fontFamilies(dir))
+          pkg == name ? family : 'packages/$pkg/$family',
+    ];
+
     final counts = <String, int>{};
+    final roles = <String, Map<String, int>>{};
     final screens = <(String, String)>[];
-    final lib = Directory('${project.root.path}/lib');
-    if (lib.existsSync()) {
-      final color = RegExp(r'Color\(0x[fF]{2}([0-9a-fA-F]{6})\)');
-      final screen = RegExp(r'class (\w+Screen) extends');
+    final themes = <AppThemeRef>[];
+    var materialUi = false;
+    final color = RegExp(r'Color\(0x[fF]{2}([0-9a-fA-F]{6})\)');
+    final namedColor = RegExp(
+      r'\b(\w+)\s*[:=]\s*(?:const\s+)?Color\(0x[fF]{2}([0-9a-fA-F]{6})\)',
+    );
+    final namedSwatch = RegExp(
+      r'\b(seedColor|primarySwatch)\s*:\s*Colors\.(\w+)',
+    );
+    final screen = RegExp(r'class (\w+Screen) extends');
+    for (final (pkg, dir) in packages) {
+      final lib = Directory('${dir.path}/lib');
+      if (!lib.existsSync()) continue;
       for (final f in lib.listSync(recursive: true).whereType<File>()) {
         if (!f.path.endsWith('.dart') || f.path.endsWith('.g.dart')) continue;
         final text = f.readAsStringSync();
+        final rel = f.path.substring(lib.path.length + 1);
         for (final m in color.allMatches(text)) {
           final hex = '#${m.group(1)!.toUpperCase()}';
           counts[hex] = (counts[hex] ?? 0) + 1;
         }
-        for (final m in screen.allMatches(text)) {
-          final rel = f.path.substring(lib.path.length + 1);
-          screens.add((m.group(1)!, 'package:$name/$rel'));
+        void role(String label, String hex) {
+          final r = _roleOf(label);
+          if (r == null) return;
+          final seen = roles.putIfAbsent(r, () => {});
+          seen[hex] = (seen[hex] ?? 0) + 1;
         }
+
+        for (final m in namedColor.allMatches(text)) {
+          role(m.group(1)!, '#${m.group(2)!.toUpperCase()}');
+        }
+        for (final m in namedSwatch.allMatches(text)) {
+          final hex = _materialColors[m.group(2)!];
+          if (hex != null) role(m.group(1)!, hex);
+        }
+        if (pkg == name) {
+          if (text.contains("'package:material_ui/")) materialUi = true;
+          for (final m in screen.allMatches(text)) {
+            screens.add((m.group(1)!, 'package:$name/$rel'));
+          }
+        }
+        final t = AppThemeRef.find(text, 'package:$pkg/$rel');
+        if (t != null) themes.add(t);
       }
     }
+    if (!deps.contains('material_ui')) materialUi = false;
     final colors = counts.keys.toList()
       ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
     screens.sort((a, b) => a.$1.compareTo(b.$1));
+    final lib = Directory('${project.root.path}/lib');
     return AppSurvey(
       name: name,
       fonts: fonts,
       colors: colors.take(12).toList(),
+      named: {
+        for (final MapEntry(:key, :value) in roles.entries)
+          // The commonest value the role is given; the first seen on a tie
+          // (a light theme is usually written before its dark one).
+          key: value.entries.reduce((a, b) => b.value > a.value ? b : a).key,
+      },
       screens: screens,
       state: state,
+      riverpod: deps.contains('hooks_riverpod')
+          ? 'hooks_riverpod'
+          : 'flutter_riverpod',
+      materialUi: materialUi,
       home: lib.existsSync() ? AppHome.find(lib, name) : null,
+      theme:
+          AppThemeRef.best(themes) ??
+          (lib.existsSync() ? AppThemeRef.inMain(lib) : null),
     );
   }
+
+  /// The packages [pubspec] (the app's, in [root]) takes by a relative
+  /// path, by name, with their folders.
+  static List<(String, Directory)> _pathPackages(
+    Directory root,
+    Object? pubspec,
+  ) {
+    if (pubspec is! YamlMap) return const [];
+    final out = <(String, Directory)>[];
+    final deps = pubspec['dependencies'];
+    if (deps is! YamlMap) return out;
+    for (final e in deps.entries) {
+      final spec = e.value;
+      if (spec is! YamlMap || spec['path'] is! String) continue;
+      final path = spec['path'] as String;
+      final dir = Directory(
+        path.startsWith('/') ? path : '${root.path}/$path',
+      ).absolute;
+      if (!File('${dir.path}/pubspec.yaml').existsSync()) continue;
+      out.add(('${e.key}', dir));
+    }
+    return out;
+  }
+
+  static List<String> _fontFamilies(Directory dir) {
+    final f = File('${dir.path}/pubspec.yaml');
+    if (!f.existsSync()) return const [];
+    final doc = loadYaml(f.readAsStringSync());
+    if (doc is! YamlMap) return const [];
+    final flutter = doc['flutter'];
+    if (flutter is! YamlMap || flutter['fonts'] is! YamlList) return const [];
+    return [
+      for (final font in flutter['fonts'] as YamlList)
+        if (font is YamlMap && font['family'] != null) '${font['family']}',
+    ];
+  }
+
+  /// The role a colour named [label] plays, or null.
+  static String? _roleOf(String label) {
+    final l = label.toLowerCase();
+    const accent = {
+      'accent',
+      'accentcolor',
+      'primary',
+      'primarycolor',
+      'seed',
+      'seedcolor',
+      'primaryswatch',
+      'brand',
+      'brandcolor',
+    };
+    const ink = {
+      'ink',
+      'onsurface',
+      'onbackground',
+      'text',
+      'textcolor',
+      'textprimary',
+      'foreground',
+    };
+    const paper = {
+      'bg',
+      'background',
+      'backgroundcolor',
+      'page',
+      'paper',
+      'surface',
+      'scaffold',
+      'scaffoldbackgroundcolor',
+    };
+    if (accent.contains(l)) return 'accent';
+    if (ink.contains(l)) return 'ink';
+    if (paper.contains(l)) return 'paper';
+    return null;
+  }
+
+  /// Material's swatches at 500, for a `seedColor: Colors.teal`.
+  static const _materialColors = {
+    'red': '#F44336',
+    'pink': '#E91E63',
+    'purple': '#9C27B0',
+    'deepPurple': '#673AB7',
+    'indigo': '#3F51B5',
+    'blue': '#2196F3',
+    'lightBlue': '#03A9F4',
+    'cyan': '#00BCD4',
+    'teal': '#009688',
+    'green': '#4CAF50',
+    'lightGreen': '#8BC34A',
+    'lime': '#CDDC39',
+    'yellow': '#FFEB3B',
+    'amber': '#FFC107',
+    'orange': '#FF9800',
+    'deepOrange': '#FF5722',
+    'brown': '#795548',
+    'blueGrey': '#607D8B',
+  };
 
   static double _luma(String hex) {
     final v = int.parse(hex.substring(1), radix: 16);
@@ -112,20 +282,129 @@ class AppSurvey {
     return (math.max(r, math.max(g, b)) - math.min(r, math.min(g, b))) / 255;
   }
 
-  /// The darkest of the common colours.
-  String get ink => colors.isEmpty
-      ? '#111111'
-      : colors.reduce((a, b) => _luma(a) <= _luma(b) ? a : b);
+  /// The ink: the colour named so, else the darkest of the common ones.
+  String get ink =>
+      named['ink'] ??
+      (colors.isEmpty
+          ? '#111111'
+          : colors.reduce((a, b) => _luma(a) <= _luma(b) ? a : b));
 
-  /// The lightest.
-  String get paper => colors.isEmpty
-      ? '#F5F5F5'
-      : colors.reduce((a, b) => _luma(a) >= _luma(b) ? a : b);
+  /// The paper: the colour named so, else the lightest.
+  String get paper =>
+      named['paper'] ??
+      (colors.isEmpty
+          ? '#F5F5F5'
+          : colors.reduce((a, b) => _luma(a) >= _luma(b) ? a : b));
 
-  /// The most colourful.
-  String get accent => colors.isEmpty
-      ? '#FF6B00'
-      : colors.reduce((a, b) => _chroma(a) >= _chroma(b) ? a : b);
+  /// The accent: the colour named so, else the most colourful.
+  String get accent =>
+      named['accent'] ??
+      (colors.isEmpty
+          ? '#FF6B00'
+          : colors.reduce((a, b) => _chroma(a) >= _chroma(b) ? a : b));
+
+  /// Whether a colour was read from its name rather than guessed.
+  bool isNamed(String role) => named.containsKey(role);
+}
+
+/// The app's theme, as a kit and a host can name it.
+class AppThemeRef {
+  /// How Dart writes it: `AppTheme.light`, or main.dart's `ThemeData(…)`.
+  final String expression;
+
+  /// The library to import for it; null when [expression] is made of
+  /// Flutter's own names.
+  final String? import;
+
+  /// The class to `show` from [import].
+  final String? type;
+
+  /// A theme.
+  const AppThemeRef({required this.expression, this.import, this.type});
+
+  /// The first public `static ThemeData` of a public class in [text] (the
+  /// library [import]), the one named `light` when there are several.
+  static AppThemeRef? find(String text, String import) {
+    final member = RegExp(
+      r'static\s+(?:final\s+|const\s+)?ThemeData\s+(?:get\s+)?([a-zA-Z]\w*)',
+    );
+    final classes = RegExp(r'\bclass\s+(\w+)');
+    AppThemeRef? first;
+    for (final m in member.allMatches(text)) {
+      String? owner;
+      for (final c in classes.allMatches(text.substring(0, m.start))) {
+        owner = c.group(1);
+      }
+      if (owner == null || owner.startsWith('_')) continue;
+      final ref = AppThemeRef(
+        expression: '$owner.${m.group(1)}',
+        import: import,
+        type: owner,
+      );
+      if (m.group(1)!.toLowerCase() == 'light') return ref;
+      first ??= ref;
+    }
+    return first;
+  }
+
+  /// The likeliest of [found] to be the app's light theme: a `light` of a
+  /// class named for a theme first.
+  static AppThemeRef? best(List<AppThemeRef> found) {
+    int score(AppThemeRef t) =>
+        (t.expression.toLowerCase().endsWith('.light') ? 2 : 0) +
+        ((t.type ?? '').contains('Theme') ? 1 : 0);
+    AppThemeRef? best;
+    for (final t in found) {
+      if (best == null || score(t) > score(best)) best = t;
+    }
+    return best;
+  }
+
+  /// The `theme:` lib/main.dart gives its `MaterialApp`, when it is a
+  /// `ThemeData(…)` made of Flutter's own names and literals alone (as
+  /// `flutter create` writes it).
+  static AppThemeRef? inMain(Directory lib) {
+    final main = File('${lib.path}/main.dart');
+    if (!main.existsSync()) return null;
+    final text = main.readAsStringSync().replaceAll(
+      RegExp(r'^\s*//.*$', multiLine: true),
+      '',
+    );
+    final m = RegExp(r'\btheme:\s*(ThemeData)\s*\(').firstMatch(text);
+    if (m == null) return null;
+    final close = AppHome._closing(text, m.end - 1);
+    if (close == null) return null;
+    final raw = text.substring(m.start, close + 1);
+    // A remark at a line's end would swallow the rest once joined.
+    if (raw.contains('//') || raw.contains('/*')) return null;
+    final expression = text
+        .substring(m.start + m.group(0)!.indexOf('ThemeData'), close + 1)
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll('( ', '(')
+        .replaceAll(RegExp(r',?\s*\)'), ')');
+    const flutter = {
+      'ThemeData',
+      'ColorScheme',
+      'Colors',
+      'Color',
+      'Brightness',
+      'true',
+      'false',
+      'null',
+      'const',
+    };
+    final bare = expression
+        .replaceAll(RegExp(r"'(?:[^'\\]|\\.)*'"), "''")
+        .replaceAll(RegExp(r'"(?:[^"\\]|\\.)*"'), "''");
+    for (final id in RegExp(
+      r'(\.)?\b([A-Za-z_]\w*)\b(\s*:)?',
+    ).allMatches(bare)) {
+      // A member (`.fromSeed`, `Colors.teal`) or a named argument.
+      if (id.group(1) != null || id.group(3) != null) continue;
+      if (!flutter.contains(id.group(2))) return null;
+    }
+    return AppThemeRef(expression: expression);
+  }
 }
 
 /// The widget an app's `MaterialApp` opens on, as lib/main.dart writes it.
@@ -228,15 +507,16 @@ List<String> initReels(Project project, {bool force = false}) {
   final ffmpeg = _which('ffmpeg') ?? 'ffmpeg';
   final files = <String, String>{
     'reel.yaml': _reelYaml(s, ffmpeg),
-    'host.dart': _host(s),
-    'kit.dart': _kit(s),
+    'host.dart': hostTemplate(s),
+    'kit.dart': kitTemplate(s),
     'render_test.dart': _renderTest(s),
     'REELS.md': _guide(s),
     // The studio's scratch reel: a beat, the intro or the outro on its own.
     '.gitignore': 'out/\nsound/\nspecs/_beat.json\n',
+    'shots/.gitkeep': '',
+    'music/.gitkeep': '',
     'specs/.gitkeep': '',
     'cuts/.gitkeep': '',
-    'music/.gitkeep': '',
     'voice/.gitkeep': '',
     'scenes/.gitkeep': '',
   };
@@ -244,11 +524,48 @@ List<String> initReels(Project project, {bool force = false}) {
   for (final MapEntry(:key, :value) in files.entries) {
     final file = File('${project.reels}/$key');
     if (file.existsSync() && !force) continue;
+    // A folder already in use needs no placeholder.
+    if (key.endsWith('/.gitkeep') &&
+        file.parent.existsSync() &&
+        file.parent.listSync().isNotEmpty &&
+        !force) {
+      continue;
+    }
     file.parent.createSync(recursive: true);
     file.writeAsStringSync(value);
     written.add('app_reels/$key');
   }
   return written;
+}
+
+/// What `init` prints after it has set [s]'s app up: the next steps, a
+/// line each, for the `.reel` flow (on a Mac, [mac]) or for the older
+/// JSON reels off one. [staged] is whether the kit stages a screen yet.
+List<String> nextSteps(AppSurvey s, {required bool mac, required bool staged}) {
+  if (!mac) {
+    return [
+      'Next (no Mac here, so no 3D editor or renderer):',
+      '  1. app_reels/host.dart: the app\'s theme and demo data, no backend.',
+      '  2. app_reels/kit.dart: stage the screens a film shows.',
+      '  3. Write a film in app_reels/shots/<film>.reel and check it: '
+          '`dart run blaq_reel lsp --check app_reels/shots/<film>.reel`.',
+      '  Render it on a Mac (`dart run blaq_reel render <film.reel>`), or '
+          'use the older JSON reels here (reference.md → Older JSON reels).',
+    ];
+  }
+  return [
+    'Next:',
+    '  1. app_reels/host.dart: the app\'s theme and demo data, no backend '
+        '(take them from its widget tests or screenshot set-up).',
+    '  2. app_reels/kit.dart: ${staged ? 'check the staged home, and stage' : 'stage'} '
+        "the screens a film shows ('<id>': ReelScreen(TheScreen(), label: '…')).",
+    '  3. dart run blaq_reel doctor',
+    '  4. dart run blaq_reel stills app_reels/shots/first.reel   '
+        '(builds the Mac app the first time: minutes), then open its contact.png',
+    '  5. Write app_reels/shots/<film>.reel; '
+        '`dart run blaq_reel render app_reels/shots/<film>.reel` makes the MP4.',
+    '  To adjust by hand: dart run blaq_reel edit app_reels/shots/<film>.reel',
+  ];
 }
 
 String? _which(String bin) {
@@ -266,21 +583,24 @@ String? _which(String bin) {
 String _reelYaml(AppSurvey s, String ffmpeg) {
   final display = s.fonts.isEmpty ? 'Roboto' : s.fonts.first;
   final text = s.fonts.length > 1 ? s.fonts[1] : display;
+  String note(String role) =>
+      s.isNamed(role) ? ' # named $role in the source' : '';
   return '''
 # BlaqReel: ${s.name}'s promo reels. See REELS.md.
 name: ${s.name}
 fps: 30
 format: vertical # vertical 1080x1920 · wide 1920x1080 · square · portrait 4:5
 out: app_reels/out
+# The FFmpeg every render uses, the Mac app's too (\$BLAQ_REEL_FFMPEG wins).
 ffmpeg: $ffmpeg
 music: pad # a synthesized placeholder; point at a track in app_reels/music/
 sound: app_reels/sound
 
 brand:
-  # Guessed from the colours lib/ uses most: check them.
-  ink: "${s.ink}"
-  accent: "${s.accent}"
-  paper: "${s.paper}"
+  # Read from the colours lib/ uses: check them.
+  ink: "${s.ink}"${note('ink')}
+  accent: "${s.accent}"${note('accent')}
+  paper: "${s.paper}"${note('paper')}
   # Other common colours: ${s.colors.join(', ')}
   fonts:
     # A font in a package is "packages/<package>/<family>".
@@ -289,81 +609,97 @@ brand:
 ''';
 }
 
-String _host(AppSurvey s) {
+/// The imports a host or kit for [s] draws Material from.
+String _materialImport(AppSurvey s) => s.materialUi
+    ? "import 'package:material_ui/material_ui.dart';\n"
+    : "import 'package:flutter/material.dart';\n";
+
+String _themeImport(AppThemeRef? t) =>
+    t?.import == null ? '' : "import '${t!.import}' show ${t.type};\n";
+
+/// `app_reels/host.dart` for [s]: the Mac path's host (a `prepare`, the
+/// screen on a transparent `Material`, the app's theme), with
+/// `package:material_ui` and its compatibility bridge for an app that
+/// draws with it.
+String hostTemplate(AppSurvey s) {
+  final theme = s.theme;
+  // The MaterialApp, its lines indented by [pad] (where it sits in wrap).
+  String app(String pad) {
+    final themeLine = theme == null
+        ? "$pad  // TODO: the app's theme, as its MaterialApp has it.\n"
+        : '$pad  theme: ${theme.expression},\n';
+    final screen = s.materialUi
+        ? '$pad  // ignore: deprecated_member_use\n'
+              '$pad  home: MaterialUiCompatibilityBridge(\n'
+              '$pad    child: Material(type: MaterialType.transparency, child: screen),\n'
+              '$pad  ),\n'
+        : '$pad  home: Material(type: MaterialType.transparency, child: screen),\n';
+    return 'MaterialApp(\n'
+        '$pad  debugShowCheckedModeBanner: false,\n'
+        '$themeLine'
+        "$pad  // A film in another language sets the device's language: give\n"
+        "$pad  // this the app's localizationsDelegates and supportedLocales, as\n"
+        '$pad  // main.dart does (an app fixed to one language: locale: reelLocale).\n'
+        '$screen'
+        '$pad)';
+  }
+
   final wrap = switch (s.state) {
     'riverpod' =>
       '''
   wrap: (screen) => ProviderScope(
-    // TODO: the overrides your widget tests use for demo data.
+    // TODO: the overrides the app's widget tests use for demo data, so
+    // nothing reaches a server, a database or a platform plugin.
     overrides: const [],
-    child: MaterialApp(
-      debugShowCheckedModeBanner: false,
-      // TODO: your app's theme.
-      home: screen,
-    ),
+    child: ${app('    ')},
   ),''',
     'bloc' =>
       '''
   wrap: (screen) => MultiRepositoryProvider(
-    // TODO: fake repositories with demo data, as in your widget tests.
+    // TODO: fake repositories with demo data, as the app's widget tests
+    // have them.
     providers: const [],
-    child: MaterialApp(debugShowCheckedModeBanner: false, home: screen),
+    child: ${app('    ')},
   ),''',
     'get_it' =>
       '''
-  // TODO: register fakes with demo data in GetIt before the reel mounts,
-  // as your widget tests do.
-  wrap: (screen) =>
-      MaterialApp(debugShowCheckedModeBanner: false, home: screen),''',
+  // TODO: register fakes with demo data in GetIt in prepare, as the app's
+  // widget tests do.
+  wrap: (screen) => ${app('  ')},''',
     _ =>
       '''
-  wrap: (screen) =>
-      MaterialApp(debugShowCheckedModeBanner: false, home: screen),''',
+  wrap: (screen) => ${app('  ')},''',
   };
   final imports = switch (s.state) {
-    'riverpod' => "import 'package:flutter_riverpod/flutter_riverpod.dart';\n",
+    'riverpod' => "import 'package:${s.riverpod}/${s.riverpod}.dart';\n",
     'bloc' => "import 'package:flutter_bloc/flutter_bloc.dart';\n",
     _ => '',
   };
   return '''
-// BlaqReel's one adapter for ${s.name}: given a screen, return it ready to
-// draw — the app's theme, fonts and demo data, and no backend. Your widget
-// tests already do this; copy from them.
-import 'package:blaq_reel/blaq_reel.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-$imports
-// A reel in another language (`dart run blaq_reel render <reel> --lang fr`)
-// sets the device's language, so an app that follows it is drawn in it: give
-// the MaterialApp below your app's localizationsDelegates and
-// supportedLocales, as main.dart does. An app fixed to one language sets
-// `locale: reelLocale` (null for the reel's own language).
+// BlaqReel's one adapter for ${s.name}: given a screen, return it drawn the
+// way the app draws it (its theme, its fonts, demo data) with no backend.
+// The app's widget tests, golden tests or store-screenshot set-up already
+// do this: take the fakes from there. If this imports them (test/…,
+// mocktail), run `dart run blaq_reel init` again: it adds those packages to
+// app_reels/editor/.
+${([_materialImport(s), imports, _themeImport(theme), "import 'package:blaq_reel/blaq_reel.dart';\n"]..sort()).join()}
 final host = ReelHost(
 $wrap
-  // Load the app's fonts, or every glyph draws as a box.
-  ready: (tester) async {
-    await tester.runAsync(loadFonts);
-    await tester.pumpAndSettle();
-  },
+  // Runs once in the Mac editor and renderer, before anything is drawn:
+  // whatever the screens need first (fakes registered, a clock pinned,
+  // pictures put in the image cache, a gate the test harness opens). The
+  // fonts the app's pubspec declares load by themselves there.
+  prepare: () async {},
 );
-
-/// Loads the fonts reel.yaml names. Add every family the screens use.
-Future<void> loadFonts() async {
-  // TODO: one FontLoader per family, with its files:
-  // final loader = FontLoader('Inter')
-  //   ..addFont(rootBundle.load('assets/fonts/Inter-Regular.ttf'));
-  // await loader.load();
-}
 ''';
 }
 
-String _renderTest(AppSurvey s) =>
-    '''
-// Renders ${s.name}'s reels. Outside test/, so the normal `flutter test` run
-// never picks it up. Every spec in specs/ is a reel; use the CLI from the
-// app's root:
+String _renderTest(AppSurvey s) => '''
+// The older renderer (JSON reels in specs/, Dart reels in cuts/), run
+// inside `flutter test`. Outside test/, so the app's own `flutter test` run
+// never picks it up. A film in shots/*.reel never comes here: it renders
+// through the Mac app (`dart run blaq_reel render app_reels/shots/<film>.reel`).
 //
-//   dart run blaq_reel studio
 //   dart run blaq_reel render <reel>
 import 'package:blaq_reel/blaq_reel.dart';
 
@@ -377,96 +713,142 @@ void main() {
 }
 ''';
 
-/// The kit with the app's home staged, when main.dart names one a kit can
-/// make, else with nothing staged yet: the studio's inventory finds the
-/// app's screens, and staging one adds it here with its own demo data.
-String _kit(AppSurvey s) {
+/// `app_reels/kit.dart` for [s]: the app's home staged when main.dart
+/// names one a kit can make (else nothing staged), its fonts as the
+/// film's type, its theme as the palette.
+String kitTemplate(AppSurvey s) {
   final home = s.home;
-  final import = home == null
-      ? ''
-      : "import '${home.import}' show ${home.type};\n";
+  final theme = s.theme;
   final screens = home == null
       ? '''
-  // Staged by the studio: 'home': ReelScreen(HomeScreen(), label: 'Home').
+  // The screens a film shows, by id (a .reel's `phone <id>`), each in the
+  // demo state it needs (a ProviderScope with its own overrides, a
+  // fixture id):
+  //   'home': ReelScreen(HomeScreen(), label: 'Home'),
   screens: {},'''
       : '''
-  // Staged by the studio: 'home': ReelScreen(HomeScreen(), label: 'Home').
-  // The app's home, as lib/main.dart makes it, to start from.
+  // The screens a film shows, by id (a .reel's `phone <id>`), each in the
+  // demo state it needs (a ProviderScope with its own overrides, a
+  // fixture id). The app's home, as lib/main.dart makes it, to start from.
   screens: {
     'home': ${home.isConst ? 'const ' : ''}ReelScreen(
       ${home.expression},
       label: 'Home',
     ),
   },''';
+  final type = s.fonts.isEmpty
+      ? '''
+  // The app's faces for titles, words and captions (else BlaqReel's Anton):
+  // type: ReelType(headline: ReelFace('Display'), body: ReelFace('Text')),'''
+      : '''
+  // The app's faces for titles, words and captions, from its pubspecs:
+  // check which is the display face.
+  type: const ReelType(
+    headline: ReelFace('${s.fonts.first}'),
+    body: ReelFace('${s.fonts.length > 1 ? s.fonts[1] : s.fonts.first}'),
+  ),''';
+  final String palette;
+  if (theme == null) {
+    palette = '''
+  // The app's colours, which every ground takes its own from. Null uses
+  // reel.yaml's brand; better, the app's real tokens:
+  // ReelPalette.fromTokens(page:, card:, ink:, inkSoft:, accent:, onAccent:)
+  palette: null,''';
+  } else if (s.materialUi) {
+    palette = '''
+  // The app's colours, which every ground takes its own from. A
+  // material_ui theme is not package:flutter's ThemeData, which
+  // ReelPalette.fromTheme takes, so its colours go in one by one.
+  palette: ReelPalette.fromTokens(
+    page: _theme.scaffoldBackgroundColor,
+    card: _theme.colorScheme.surfaceContainerLowest,
+    ink: _theme.colorScheme.onSurface,
+    inkSoft: _theme.colorScheme.onSurfaceVariant,
+    accent: _theme.colorScheme.primary,
+    onAccent: _theme.colorScheme.onPrimary,
+  ),''';
+  } else {
+    palette = '''
+  // The app's colours, which every ground takes its own from.
+  palette: ReelPalette.fromTheme(_theme),''';
+  }
+  final imports = [
+    if (home != null) "import '${home.import}' show ${home.type};\n",
+    if (theme != null && theme.import == null) _materialImport(s),
+    if (theme != null && theme.import != null) _themeImport(theme),
+  ]..sort();
   return '''
-// What a reel can use: ${s.name}'s screens, its logos and its web address.
-// The studio fills `screens`: take the inventory, choose what to show, and
-// stage it; each staged screen brings its own demo data. Fill in the rest.
-import 'package:blaq_reel/blaq_reel.dart';
-$import
+// What a film can use: ${s.name}'s screens, its type, its colours, its logos
+// and its web address.
+${([...imports, "import 'package:blaq_reel/blaq_reel.dart';\n"]..sort()).join()}
 final kit = ReelKit(
 $screens
+$type
+$palette
   // The app's logos, built from the clock so they animate:
   // 'mark': (t, color) => AppMark(color: color),
   logos: {},
-  // The app's web address, on the end card.
+  // The app's web address, on an end card.
   url: null,
-  // The app's theme, which every ground takes its colours from:
-  // ReelPalette.fromTokens(page:, card:, ink:, inkSoft:, accent:, onAccent:)
-  // or ReelPalette.fromTheme(AppTheme.light). Null uses reel.yaml's brand.
-  palette: null,
 );
-''';
+${theme == null ? '' : '\nfinal _theme = ${theme.expression};\n'}''';
 }
 
 String _guide(AppSurvey s) =>
     '''
-# Reels for ${s.name}
+# Films of ${s.name}
 
-Promo videos rendered from ${s.name}'s real screens by
-[BlaqReel](https://github.com/Creative-Blaq-Studios/blaqreel). Nothing here
-ships in the app.
+Promo videos made from ${s.name}'s real screens by
+[BlaqReel](https://github.com/Creative-Blaq-Studios/blaqreel): the app's
+widgets, live, on a 3D phone, rendered by a Mac build of the app. Nothing
+here ships in the app.
 
-## Commands (from the app's root)
+## A film, from the terminal (from the app's root)
 
-| | |
-| --- | --- |
-| `dart run blaq_reel studio` | the studio: find and stage screens, build a reel, preview and render it |
-| `dart run blaq_reel list` | the reels, their scenes and lengths |
-| `dart run blaq_reel stills <reel> --at 1,3.5` | PNGs at those seconds, in `out/stills/` |
-| `dart run blaq_reel render <reel> [--format all]` | the MP4s, in `out/` |
-| `dart run blaq_reel sfx` | the built-in sounds and the placeholder pad, in `sound/` |
-| `cd app_reels/editor && flutter run -d macos -t ../editor_main.dart` | the Mac editor: the screens live on the 3D phone, over a scene script in `shots/` |
-| `dart run blaq_reel repeat app_reels/shots/first.reel --runs 2` | a scene rendered twice in the built Mac editor, frames compared |
+1. `app_reels/host.dart` draws any screen the way the app does, with demo
+   data and no backend. State management found: **${s.state}**.
+2. `app_reels/kit.dart` stages the screens a film shows, by id.
+3. `dart run blaq_reel doctor` says what is missing, each with its fix.
+4. A film is a scene script, `app_reels/shots/<film>.reel`.
+   `dart run blaq_reel lsp --check app_reels/shots/<film>.reel` checks it.
+5. `dart run blaq_reel stills app_reels/shots/<film>.reel` draws stills and
+   a contact sheet (`app_reels/out/stills/<film>/contact.png`). The first
+   run builds the Mac app (minutes); later runs rebuild only when the Dart
+   changed.
+6. `dart run blaq_reel render app_reels/shots/<film>.reel` makes the MP4
+   (`app_reels/out/render/<film>/<film>.mp4`).
+7. `dart run blaq_reel export app_reels/shots/<film>.reel --lock machine`
+   makes what the film's `export` block lists (other shapes, scene clips,
+   see-through layers).
+8. `dart run blaq_reel edit app_reels/shots/<film>.reel` opens the film in
+   the Mac editor, to adjust it by hand.
+
+`dart run blaq_reel repeat app_reels/shots/<film>.reel --runs 2 --lock machine`
+renders it twice and fails if any frame differs.
 
 ## Files
 
-- `reel.yaml`: brand colours and faces, fps, format, music, FFmpeg.
-- `host.dart`: the one adapter: the app's theme and fonts, and no backend.
-  State management found: **${s.state}**.
-- `kit.dart`: the screens a reel can use (staged from the studio, each with
-  its own demo data), the logos, the web address and the palette.
-- `specs/`: the reels, one JSON file each, made and edited in the studio.
-- `cuts/`: reels written in Dart, for what a spec cannot do.
-- `scenes/`: scenes written straight from the blocks, when no pack fits.
-- `music/`, `voice/`: tracks and voice-over lines.
-- `out/`, `sound/`: generated; git-ignored.
+- `reel.yaml`: FFmpeg, brand colours and faces, and the older reels' settings.
+- `host.dart`: how a screen is drawn: theme, fonts, demo data, no backend.
+- `kit.dart`: the screens a film can show, the type, palette, logos and address.
+- `shots/`: the films, one `.reel` each; `first.reel` is the starter.
+- `music/`: tracks for films (commit them; `sound/` is generated and ignored).
 - `editor/`: on a Mac, the package the editor and the 3D renderer are built
   from (its own pubspec and macOS target, so the app's stay as they are);
-  `editor_main.dart` is its launcher and `shots/*.reel` its scenes.
+  `editor_main.dart` is its launcher.
+- `out/`, `sound/`: generated; git-ignored.
+- `render_test.dart`, `specs/`, `cuts/`, `scenes/`, `voice/`: the older JSON
+  and Dart reels, rendered inside `flutter test` with a 2D phone.
 
 ## Screens in lib/
 
 ${s.screens.isEmpty ? '_None found._' : s.screens.map((e) => '- `${e.$1}`, `${e.$2}`').join('\n')}
 
-## How a reel is made
+## Older JSON reels
 
-Open the studio (`dart run blaq_reel studio`), take the inventory of the
-app's screens, stage the ones to show, and build the reel there; it saves a
-spec in `specs/`. For what a spec cannot do, a reel can also be Dart: a pack (`GlassLayers(beats: [...])`) or scenes built from
-the blocks: `Layer`, `Layer.screen`, `Lift`, `Tap`, `Scroll`, `TypeText`,
-`Camera`, `Words`, `Backdrop`, `Transition`, `Soundtrack`. Pick widgets in a
-screen with `Pick`: `Pick.type<WalletCard>()`, `Pick.text('Done')`,
-`Pick.type<Card>().containing(Pick.text('Total'))`, `Pick.typeName('_Private')`.
-Look at stills at the moments that matter, fix, look again, then render.
+A reel can also be a JSON spec in `specs/` (made in the browser studio,
+`dart run blaq_reel studio`) or Dart in `cuts/`, rendered inside
+`flutter test` with a 2D phone: `dart run blaq_reel render <name>`. That
+path works off a Mac too. BlaqReel's `skill/blaq-reel/reference.md` →
+Older JSON reels has the rest.
 ''';

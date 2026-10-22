@@ -16,10 +16,12 @@ import '../src/narration/variants.dart';
 import '../src/sfx.dart';
 import 'ai.dart';
 import 'beats_command.dart';
+import 'categories.dart';
 import 'claude_run.dart';
 import 'clips.dart';
 import 'cutout_swift.dart';
 import 'doctor.dart';
+import 'edit_command.dart';
 import 'files.dart';
 import 'hero.dart';
 import 'init.dart';
@@ -51,6 +53,7 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(_Render())
         ..addCommand(RepeatCommand())
         ..addCommand(ExportCommand())
+        ..addCommand(EditCommand())
         ..addCommand(_Stills())
         ..addCommand(_Check())
         ..addCommand(_Studio())
@@ -86,6 +89,9 @@ String _formats(ArgResults r) => r['format'] as String? ?? '';
 Future<void> _open(String path) => openFile(path);
 
 class _Init extends Command<int> {
+  @override
+  String get category => setUpCategory;
+
   _Init() {
     argParser
       ..addFlag(
@@ -93,11 +99,9 @@ class _Init extends Command<int> {
         negatable: false,
         help: 'Overwrite files that are already there.',
       )
-      ..addFlag(
-        'ai',
-        defaultsTo: true,
-        help: 'Take the inventory of screens with Claude Code.',
-      )
+      // Was meant to take the inventory with Claude Code, and never did:
+      // kept so a script that passes it still runs, and says so.
+      ..addFlag('ai', hide: true)
       ..addFlag(
         'mac',
         defaultsTo: Platform.isMacOS,
@@ -125,23 +129,30 @@ class _Init extends Command<int> {
   Future<int> run() async {
     final project = Project.find();
     final survey = AppSurvey.of(project);
+    if (argResults!.wasParsed('ai')) {
+      stdout.writeln(
+        '  (--ai/--no-ai does nothing: `dart run blaq_reel inventory` lists '
+        "the app's screens with Claude Code.)",
+      );
+    }
     final written = initReels(project, force: argResults!['force'] as bool);
     stdout.writeln('BlaqReel for ${survey.name}');
     for (final f in written) {
       stdout.writeln('  ✓ $f');
     }
     if (written.isEmpty) stdout.writeln('  app_reels/ is already set up.');
+    String how(String role) => survey.isNamed(role) ? '' : ' (guessed)';
     stdout
       ..writeln('  state management: ${survey.state}')
+      ..writeln(
+        '  draws with: ${survey.materialUi ? 'package:material_ui' : 'package:flutter/material.dart'}'
+        '${survey.theme == null ? '' : ', theme ${survey.theme!.expression}'}',
+      )
       ..writeln('  screens found: ${survey.screens.length}')
       ..writeln(
-        '  colours guessed: ink ${survey.ink}, accent ${survey.accent}, '
-        'paper ${survey.paper}',
-      )
-      ..writeln(
-        'Next: fill in app_reels/host.dart (theme, fonts, no backend) and '
-        "the kit's logos, address and palette, then "
-        '`dart run blaq_reel studio` to find and stage the screens.',
+        '  colours: ink ${survey.ink}${how('ink')}, accent '
+        '${survey.accent}${how('accent')}, paper ${survey.paper}'
+        '${how('paper')} (reel.yaml)',
       );
     final ignore = File('${project.root.path}/.gitignore');
     if (ignore.existsSync() &&
@@ -152,32 +163,49 @@ class _Init extends Command<int> {
       );
       stdout.writeln('  ✓ .gitignore: app_reels/out/, app_reels/sound/');
     }
+    final mac = Platform.isMacOS && argResults!['mac'] as bool;
     if (!Platform.isMacOS) {
       stdout.writeln(
         'The Mac editor and 3D renderer need a Mac with a GPU: run init '
-        'there to set them up. Here, render, stills, check, the browser '
-        'studio and narration work.',
+        'there to set them up.',
       );
-    } else if (argResults!['mac'] as bool) {
-      final mac = await setUpMac(project, pub: argResults!['pub'] as bool);
+    } else if (mac) {
+      final setup = await setUpMac(project, pub: argResults!['pub'] as bool);
       stdout.writeln('The Mac editor and 3D renderer ($editorPackage/):');
-      for (final f in mac.done) {
+      for (final f in setup.done) {
         stdout.writeln('  ✓ $f');
       }
-      if (mac.done.isEmpty) stdout.writeln('  already set up.');
-      for (final n in mac.notes) {
+      if (setup.done.isEmpty) stdout.writeln('  already set up.');
+      for (final n in setup.notes) {
         stdout.writeln('  ! $n');
       }
-      stdout.writeln(
-        'Then: `dart run blaq_reel doctor`, and open the editor with '
-        '`cd $editorPackage && flutter run -d macos -t ../editor_main.dart`.',
-      );
     }
+    // What init wrote, laid out as dart format lays it out.
+    final dart = [
+      for (final f in [...written, editorLauncher])
+        if (f.endsWith('.dart') && File('${project.root.path}/$f').existsSync())
+          '${project.root.path}/$f',
+    ];
+    if (dart.isNotEmpty && written.isNotEmpty) {
+      try {
+        await Process.run('dart', ['format', ...dart]);
+      } on ProcessException {
+        // No dart on the PATH: the files are as written, which is fine.
+      }
+    }
+    nextSteps(
+      survey,
+      mac: mac,
+      staged: kitScreens(project).isNotEmpty,
+    ).forEach(stdout.writeln);
     return 0;
   }
 }
 
 class _List extends Command<int> {
+  @override
+  String get category => jsonCategory;
+
   @override
   String get name => 'list';
 
@@ -263,6 +291,9 @@ abstract class _ReelCommand extends Command<int> {
 }
 
 class _Render extends _ReelCommand {
+  @override
+  String get category => filmCategory;
+
   _Render() {
     argParser
       ..addFlag('audio', defaultsTo: true, help: 'Mix the soundtrack.')
@@ -372,7 +403,9 @@ class _Render extends _ReelCommand {
   String get name => 'render';
 
   @override
-  String get description => 'Render a reel to MP4.';
+  String get description =>
+      'Render a film (.reel) to MP4 through the Mac app; a JSON reel by '
+      'name takes the older flutter test path.';
 
   @override
   String get invocation =>
@@ -541,9 +574,18 @@ class _Render extends _ReelCommand {
 }
 
 class _Stills extends _ReelCommand {
+  @override
+  String get category => filmCategory;
+
   _Stills() {
     argParser
-      ..addOption('at', defaultsTo: '0.5', help: 'Seconds, comma-separated.')
+      ..addOption(
+        'at',
+        help:
+            'When: a JSON reel takes seconds, comma between (default 0.5); '
+            'a .reel takes 2s, 4.5s, 45f (default four a scene and the '
+            'middle of each join).',
+      )
       ..addOption(
         'lang',
         valueHelp: 'fr|fr,pt|all',
@@ -565,7 +607,9 @@ class _Stills extends _ReelCommand {
   String get name => 'stills';
 
   @override
-  String get description => 'Save PNG stills of a reel at given seconds.';
+  String get description =>
+      'PNG stills and a contact sheet of a film (.reel); a JSON reel by '
+      'name takes the older path.';
 
   @override
   String get invocation =>
@@ -585,7 +629,7 @@ class _Stills extends _ReelCommand {
         lang: r['lang'] as String?,
         hooks: r['hooks'] as bool,
       ).join(','),
-      'BLAQ_REEL_AT': r['at'] as String,
+      'BLAQ_REEL_AT': r['at'] as String? ?? '0.5',
       if (_formats(r).isNotEmpty) 'BLAQ_REEL_FORMATS': _formats(r),
     });
     if (code == 0) {
@@ -597,6 +641,9 @@ class _Stills extends _ReelCommand {
 }
 
 class _Check extends _ReelCommand {
+  @override
+  String get category => jsonCategory;
+
   @override
   String get name => 'check';
 
@@ -652,6 +699,9 @@ class _Check extends _ReelCommand {
 }
 
 class _Studio extends Command<int> {
+  @override
+  String get category => jsonCategory;
+
   _Studio() {
     argParser
       ..addOption('format', abbr: 'f', help: 'The format to preview.')
@@ -732,6 +782,9 @@ class _Studio extends Command<int> {
 }
 
 class _Sfx extends Command<int> {
+  @override
+  String get category => soundCategory;
+
   _Sfx() {
     argParser.addOption(
       'pad',
@@ -765,6 +818,9 @@ class _Sfx extends Command<int> {
 }
 
 class _Voice extends Command<int> {
+  @override
+  String get category => soundCategory;
+
   _Voice() {
     argParser
       ..addOption(
@@ -986,6 +1042,9 @@ class _Voice extends Command<int> {
 }
 
 class _Script extends Command<int> {
+  @override
+  String get category => jsonCategory;
+
   _Script() {
     argParser
       ..addOption(
@@ -1072,6 +1131,9 @@ class _Script extends Command<int> {
 }
 
 class _Draft extends Command<int> {
+  @override
+  String get category => jsonCategory;
+
   _Draft() {
     argParser
       ..addOption(
@@ -1234,6 +1296,9 @@ class _Draft extends Command<int> {
 }
 
 class _Align extends Command<int> {
+  @override
+  String get category => jsonCategory;
+
   _Align() {
     argParser
       ..addOption(
@@ -1292,6 +1357,9 @@ String _stem(Project p, String reel, String format) =>
 
 class _Map extends _ReelCommand {
   @override
+  String get category => jsonCategory;
+
+  @override
   String get name => 'map';
 
   @override
@@ -1336,6 +1404,9 @@ const _lookBlurbs = {
 };
 
 class _Looks extends _ReelCommand {
+  @override
+  String get category => jsonCategory;
+
   _Looks() {
     argParser
       ..addOption(
@@ -1416,7 +1487,7 @@ class _Looks extends _ReelCommand {
         'BLAQ_REEL_TASK': 'stills',
         'BLAQ_REEL_NAME': reel,
         'BLAQ_REEL_FORMATS': format,
-        'BLAQ_REEL_AT': r['at'] as String,
+        'BLAQ_REEL_AT': r['at'] as String? ?? '0.5',
         // A narrated look has a define of its own: packs read
         // BLAQ_REEL_LOOK as one of Glass Layers' grounds.
         narrated ? 'BLAQ_REEL_NARRATED_LOOK' : 'BLAQ_REEL_LOOK': look,
@@ -1448,6 +1519,9 @@ class _Looks extends _ReelCommand {
 }
 
 class _Storyboard extends _ReelCommand {
+  @override
+  String get category => jsonCategory;
+
   @override
   String get name => 'storyboard';
 
@@ -1534,6 +1608,9 @@ void Function(ClaudeRun run) _printSteps() {
 }
 
 class _Inventory extends Command<int> {
+  @override
+  String get category => setUpCategory;
+
   _Inventory() {
     argParser.addOption(
       'find',
@@ -1570,6 +1647,9 @@ class _Inventory extends Command<int> {
 }
 
 class _Clean extends Command<int> {
+  @override
+  String get category => tidyCategory;
+
   _Clean() {
     argParser
       ..addFlag(
@@ -1627,6 +1707,9 @@ class _Clean extends Command<int> {
 }
 
 class _Media extends Command<int> {
+  @override
+  String get category => jsonCategory;
+
   _Media() {
     addSubcommand(_MediaFrames());
     addSubcommand(_MediaCutout());

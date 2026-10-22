@@ -35,6 +35,7 @@ import '../../stage3d/stage.dart';
 import '../../time.dart';
 import '../editor_app.dart' show reelAppFolder;
 import '../../export/job.dart' show FrameFit;
+import '../../export/launch.dart';
 import '../../export/plan.dart';
 import 'controller.dart';
 import 'export_panel.dart';
@@ -54,14 +55,20 @@ import 'tour_driver.dart';
 import 'ui.dart';
 import 'viewport.dart';
 
-/// Opens the editor on the scene file [shot] (against the app's folder):
-/// the app's `app_reels/editor_main.dart` holds only
+/// Opens the editor on a film (against the app's folder): the one
+/// `BLAQ_REEL_SHOT` names (a define, or the environment, as `blaq_reel
+/// edit` launches it), else [shot], else the newest `.reel` in
+/// `app_reels/shots/` ([editorShot]). The app's `app_reels/editor_main.dart`
+/// holds only
 ///
 /// ```dart
-/// void main() => blaqReelStudio(host: host, kit: kit, shot: 'app_reels/shots/say_it.json');
+/// void main() => blaqReelStudio(host: host, kit: kit);
 /// ```
 ///
-/// and runs with `flutter run -d macos -t app_reels/editor_main.dart`.
+/// and runs with `dart run blaq_reel edit app_reels/shots/promo.reel`, or
+/// `flutter run -d macos -t ../editor_main.dart
+/// --dart-define=BLAQ_REEL_SHOT=app_reels/shots/promo.reel` from
+/// `app_reels/editor/`.
 ///
 /// The same build renders: launched with `BLAQ_REEL_RENDER=<folder>` in
 /// its environment (the Render button does this, with `BLAQ_REEL_SHOT`
@@ -78,7 +85,7 @@ import 'viewport.dart';
 void blaqReelStudio({
   required ReelHost host,
   required ReelKit kit,
-  required String shot,
+  String? shot,
   String? root,
 }) {
   const render = String.fromEnvironment('BLAQ_REEL_RENDER');
@@ -88,32 +95,38 @@ void blaqReelStudio({
         'BLAQ_REEL_JOB',
         'BLAQ_REEL_PLAN',
       ].any((k) => (Platform.environment[k] ?? '').isNotEmpty)) {
-    blaqReelShot(host: host, kit: kit, script: shot, root: root);
+    blaqReelShot(
+      host: host,
+      kit: kit,
+      script: shot ?? starterShotPath,
+      root: root,
+    );
     return;
   }
   FrameClock.run(() {
     final dir = reelAppFolder(root);
     if (dir != null) Directory.current = dir;
+    final opened = editorShot(shot);
     const defined = String.fromEnvironment('BLAQ_REEL_TOUR');
     final env = Platform.environment['BLAQ_REEL_TOUR'] ?? '';
     var tour = defined.isNotEmpty ? defined : (env.isNotEmpty ? env : null);
-    var path = shot;
+    var path = opened;
     // The script is the project: a .reel not made yet is imported from the
     // JSON scene beside it.
     String? imported;
-    if (SceneDoc.isScript(shot) && !File(shot).existsSync()) {
-      final json = '${shot.substring(0, shot.length - 5)}.json';
+    if (SceneDoc.isScript(opened) && !File(opened).existsSync()) {
+      final json = '${opened.substring(0, opened.length - 5)}.json';
       if (File(json).existsSync()) {
-        importSceneJson(json, shot);
+        importSceneJson(json, opened);
         imported =
             'Imported ${File(json).uri.pathSegments.last} into '
-            '${File(shot).uri.pathSegments.last}';
+            '${File(opened).uri.pathSegments.last}';
       }
     }
     // Nor a JSON one: the scene starts as the starter, the kit's first
     // screen on the phone, so a new project opens on something to work on.
-    if (SceneDoc.isScript(shot) && !File(shot).existsSync()) {
-      imported = writeStarter(shot, kit);
+    if (SceneDoc.isScript(opened) && !File(opened).existsSync()) {
+      imported = writeStarter(opened, kit);
     }
     const scriptDefined = String.fromEnvironment('BLAQ_REEL_SCRIPT_TOUR');
     final scriptEnv = Platform.environment['BLAQ_REEL_SCRIPT_TOUR'] ?? '';
@@ -121,7 +134,7 @@ void blaqReelStudio({
         ? scriptDefined
         : (scriptEnv.isNotEmpty ? scriptEnv : null);
     String copyName(String dir, String tag) {
-      final name = File(shot).uri.pathSegments.last;
+      final name = File(opened).uri.pathSegments.last;
       final dot = name.lastIndexOf('.');
       return '$dir/${name.substring(0, dot)}-$tag${name.substring(dot)}';
     }
@@ -155,7 +168,7 @@ void blaqReelStudio({
       // The notes tour works on a copy of the shot, beside its pictures.
       Directory(notesTour).createSync(recursive: true);
       path = copyName(notesTour, 'notes');
-      File(shot).copySync(path);
+      File(opened).copySync(path);
       tour = notesTour;
     } else if (soundTour != null) {
       // The sound tour puts sound on the shot itself (step 5).
@@ -175,25 +188,25 @@ void blaqReelStudio({
       // pictures; the shot itself is only read.
       Directory(rebuild).createSync(recursive: true);
       path = copyName(rebuild, 'rebuilt');
-      emptyLike(SceneDoc.load(shot)).save(path);
+      emptyLike(SceneDoc.load(opened)).save(path);
       tour = rebuild;
     } else if (exportTour != null) {
       // The export tour edits a copy, and exports beside its pictures.
       Directory(exportTour).createSync(recursive: true);
       path = copyName(exportTour, 'tour');
-      File(shot).copySync(path);
+      File(opened).copySync(path);
       tour = exportTour;
     } else if (scriptTour != null) {
       // The script tour edits a copy too.
       Directory(scriptTour).createSync(recursive: true);
       path = copyName(scriptTour, 'tour');
-      File(shot).copySync(path);
+      File(opened).copySync(path);
       tour = scriptTour;
     } else if (tour != null) {
       // The tour edits a copy, never the scene itself.
       Directory(tour).createSync(recursive: true);
       path = copyName(tour, 'tour');
-      File(shot).copySync(path);
+      File(opened).copySync(path);
     }
     runApp(
       StudioApp(
@@ -208,10 +221,35 @@ void blaqReelStudio({
         exportTour: exportTour != null,
         notesTour: notesTour != null,
         soundTour: soundTour != null,
-        target: filmTour != null ? shot : null,
+        target: filmTour != null ? opened : null,
       ),
     );
   });
+}
+
+/// Where a new project's starter film is, against the app's folder.
+const starterShotPath = 'app_reels/shots/first.reel';
+
+/// The film the editor opens: the one `BLAQ_REEL_SHOT` names (a define, or
+/// the environment), else [given], else the `.reel` in [shots] changed
+/// last, else [starterShotPath] (written as the starter when it is not
+/// there). Paths are against the app's folder, or absolute.
+String editorShot(String? given, {String shots = 'app_reels/shots'}) {
+  const defined = String.fromEnvironment('BLAQ_REEL_SHOT');
+  final env = Platform.environment['BLAQ_REEL_SHOT'] ?? '';
+  if (defined.isNotEmpty) return defined;
+  if (env.isNotEmpty) return env;
+  if (given != null && given.isNotEmpty) return given;
+  final dir = Directory(shots);
+  final films = dir.existsSync()
+      ? [
+          for (final f in dir.listSync().whereType<File>())
+            if (f.path.endsWith('.reel')) f,
+        ]
+      : <File>[];
+  if (films.isEmpty) return starterShotPath;
+  films.sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
+  return '$shots/${films.first.uri.pathSegments.last}';
 }
 
 /// Writes the starter scene ([starterScript]) to [path], which is not
@@ -321,7 +359,7 @@ class StudioAppState extends State<StudioApp>
   String? _error;
   Ticker? _ticker;
   double _playFrom = 0;
-  Process? _render;
+  AppLaunch? _render;
 
   /// Whether the app is being replayed to a moment (or one is waiting).
   bool get replaying => _replaying || _pending != null;
@@ -631,7 +669,9 @@ class StudioAppState extends State<StudioApp>
 
   /// Saves the scene, then renders it in a launch of its own: this same
   /// app, started with `BLAQ_REEL_RENDER`, renders on the frame clock and
-  /// quits.
+  /// quits. The launch takes the machine's render lock (as `blaq_reel
+  /// render` does) and is watched: one that draws no first frame, or stops
+  /// making progress, is killed rather than left running.
   Future<void> render() async {
     if (_render != null) return;
     scriptKey.currentState?.flush();
@@ -647,42 +687,48 @@ class StudioAppState extends State<StudioApp>
     final root = Directory.current.path;
     final name = ctrl.film.name;
     final out = '$root/app_reels/out/render/$name';
+    final launch = AppLaunch(
+      app: Platform.resolvedExecutable,
+      environment: {
+        for (final k in const [
+          'BLAQ_REEL_FRAMES',
+          'BLAQ_REEL_FFMPEG',
+          'BLAQ_REEL_PRESET',
+        ])
+          if (Platform.environment[k] != null) k: Platform.environment[k]!,
+        'BLAQ_REEL_ROOT': root,
+        'BLAQ_REEL_RENDER': out,
+        'BLAQ_REEL_SHOT': File(ctrl.path).absolute.path,
+      },
+      log: (m) => _say('Render: $m'),
+      diagnose: (n) => '$out/launch.txt.hang-$n.txt',
+      onLine: (line) {
+        final i = line.indexOf(appLineMark);
+        if (i >= 0) _say(line.substring(i + appLineMark.length));
+      },
+    );
+    _render = launch;
     await FrameClock.offClock(() async {
       try {
-        final p = await Process.start(
-          Platform.resolvedExecutable,
-          const [],
-          environment: {
-            for (final k in const [
-              'BLAQ_REEL_FRAMES',
-              'BLAQ_REEL_FFMPEG',
-              'BLAQ_REEL_PRESET',
-            ])
-              if (Platform.environment[k] != null) k: Platform.environment[k]!,
-            'BLAQ_REEL_ROOT': root,
-            'BLAQ_REEL_RENDER': out,
-            'BLAQ_REEL_SHOT': File(ctrl.path).absolute.path,
-          },
-        );
-        _render = p;
         _say('Rendering $name in its own launch …');
-        p.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(
-          (line) {
-            final i = line.indexOf('blaq_reel shot: ');
-            if (i >= 0) _say(line.substring(i + 16));
-          },
+        final r = await RenderLock.around(
+          RenderLock.machineDefault(),
+          launch.run,
+          waiting: _say,
         );
-        p.stderr.drain<void>().ignore();
-        final code = await p.exitCode;
-        _render = null;
+        File('$out/launch.txt')
+          ..parent.createSync(recursive: true)
+          ..writeAsStringSync(r.output);
         _say(
-          code == 0
+          r.ok
               ? 'Rendered: $out/$name.mp4'
-              : 'The render failed (exit $code): see $out/error.txt',
+              : 'The render failed (${r.problem}): see $out/launch.txt'
+                    '${File('$out/error.txt').existsSync() ? ' and error.txt' : ''}',
         );
       } on Object catch (e) {
-        _render = null;
         _say('Could not start the render: $e');
+      } finally {
+        _render = null;
       }
     });
   }

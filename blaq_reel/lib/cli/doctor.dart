@@ -17,6 +17,7 @@ import 'package:yaml/yaml.dart';
 
 import '../reel_script.dart';
 import '../src/narration/deliver_ffmpeg.dart';
+import 'categories.dart';
 import 'clips.dart';
 import 'hero.dart';
 import 'mac_setup.dart';
@@ -367,6 +368,27 @@ List<DoctorCheck> editorChecks(Project project) {
           'it when missing)',
     ),
   );
+  if (deps.containsKey('blaq_reel')) {
+    // The editor's blaq_reel follows the app's: a change there that init
+    // has not carried over builds the editor from another BlaqReel.
+    final wantedSource = editorDependencies(project, app)['blaq_reel'];
+    final same =
+        jsonEncode(jsonDecode(jsonEncode(deps['blaq_reel']))) ==
+        jsonEncode(wantedSource);
+    out.add(
+      DoctorCheck(
+        g,
+        'blaq-reel-source',
+        same
+            ? "blaq_reel taken as the app's pubspec takes it"
+            : "blaq_reel taken otherwise than the app's pubspec takes it "
+                  '(${jsonEncode(deps['blaq_reel'])} against '
+                  '${jsonEncode(wantedSource)})',
+        ok: same,
+        fix: '$init (brings it in line with the app\'s)',
+      ),
+    );
+  }
   out.add(
     DoctorCheck(
       g,
@@ -580,7 +602,9 @@ List<DoctorCheck> editorChecks(Project project) {
     DoctorCheck(
       g,
       'built',
-      built ? 'built (debug)' : 'not built yet',
+      built
+          ? 'built (debug)'
+          : 'not built yet (stills, render and edit build it when needed)',
       ok: built,
       required: false,
       fix:
@@ -721,13 +745,14 @@ List<String> doctorReport(List<DoctorCheck> checks) {
     if (mine.isEmpty) continue;
     out.add(heading);
     for (final c in mine) {
+      // An optional thing not there yet is not a failure: ○, not ✗.
       final mark = c.ok
           ? '✓'
           : c.required
           ? '✗'
           : group == 'warnings'
           ? '!'
-          : '✗';
+          : '○';
       final lines = c.name.split('\n');
       out.add('  $mark ${lines.first}');
       for (final l in lines.skip(1)) {
@@ -741,15 +766,17 @@ List<String> doctorReport(List<DoctorCheck> checks) {
       if (!c.ok && c.required) c,
   ];
   out.add(
-    missing.isEmpty
-        ? 'Everything required is there.'
-        : '${missing.length} required thing${missing.length == 1 ? ' is' : 's are'} missing.',
+    '${missing.isEmpty ? 'Everything required is there.' : '${missing.length} required thing${missing.length == 1 ? ' is' : 's are'} missing.'}'
+    '${checks.any((c) => !c.ok && !c.required && c.group != 'warnings') ? ' ○ is optional, or made later by itself.' : ''}',
   );
   return out;
 }
 
 /// `blaq_reel doctor`.
 class DoctorCommand extends Command<int> {
+  @override
+  String get category => setUpCategory;
+
   /// The command.
   DoctorCommand() {
     argParser.addFlag(

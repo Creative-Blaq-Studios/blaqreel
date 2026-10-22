@@ -12,19 +12,21 @@ import 'package:args/command_runner.dart';
 
 import '../src/export/launch.dart';
 import '../src/export/stills.dart';
+import '../src/ffmpeg_path.dart';
 import 'mac_app.dart';
 
 /// Whether [path] names a scene script, which renders through the Mac app
 /// (a reel's JSON spec keeps the `flutter test` path).
 bool isSceneScript(String path) => path.endsWith('.reel');
 
-/// The options a Mac-path launch takes, added to [p] (`render`, `stills`).
-void addMacOptions(ArgParser p) {
+/// Which Mac build a command launches, added to [p]: `--app`, `--mode`
+/// and `--[no-]build` (`render`, `stills`, `export`, `repeat`, `edit`).
+void addBuildOptions(ArgParser p, {String prefix = ''}) {
   p
     ..addOption(
       'app',
       help:
-          'A .reel: the built Mac app to launch (a .app or its executable), '
+          '${prefix}the built Mac app to launch (a .app or its executable), '
           'used as it is. Default: the app\'s own build, made first when it '
           'is missing or older than its sources.',
     )
@@ -32,21 +34,66 @@ void addMacOptions(ArgParser p) {
       'mode',
       allowed: ['debug', 'profile', 'release'],
       defaultsTo: 'debug',
-      help: 'A .reel: which Mac build to find or make.',
+      help: '${prefix}which Mac build to find or make.',
     )
     ..addFlag(
       'build',
       defaultsTo: true,
       help:
-          'A .reel: build the Mac app when it is missing or stale. '
+          '${prefix}build the Mac app when it is missing or stale. '
           '--no-build uses whatever build is there.',
-    )
-    ..addOption(
-      'out',
-      help:
-          'A .reel: the folder written to. Default: '
-          'app_reels/out/render/<film> (stills: app_reels/out/stills/<film>).',
     );
+}
+
+/// The executable a command launches for the app in [root]: `--app` as it
+/// is, else the app's Mac build, made first when it is missing or stale
+/// (unless `--no-build`). [log] hears what the build does.
+Future<String> macAppOf(
+  ArgResults r,
+  String usage, {
+  required String root,
+  void Function(String message)? log,
+}) async {
+  final given = r['app'] as String?;
+  try {
+    if (given != null) {
+      if (given.endsWith('.app') || Directory(given).existsSync()) {
+        return executableOf(Directory(given).absolute);
+      }
+      if (!File(given).existsSync()) {
+        throw UsageException('No app at $given.', usage);
+      }
+      return File(given).absolute.path;
+    }
+    return await ensureMacApp(
+      root: root,
+      mode: r['mode'] as String,
+      build: r['build'] as bool,
+      log: log,
+    );
+  } on StateError catch (e) {
+    throw UsageException(e.message, usage);
+  }
+}
+
+/// The environment every Mac-path launch for the app in [root] starts
+/// from: what [passedOn] names that is set here, and the FFmpeg reel.yaml
+/// keeps (a Mac app has no shell PATH to find one on).
+Map<String, String> launchEnvironment(String root) => {
+  for (final k in passedOn)
+    if (Platform.environment[k] != null) k: Platform.environment[k]!,
+  'BLAQ_REEL_FFMPEG': reelFfmpeg(root: root),
+};
+
+/// The options a Mac-path launch takes, added to [p] (`render`, `stills`).
+void addMacOptions(ArgParser p) {
+  addBuildOptions(p, prefix: 'A .reel: ');
+  p.addOption(
+    'out',
+    help:
+        'A .reel: the folder written to. Default: '
+        'app_reels/out/render/<film> (stills: app_reels/out/stills/<film>).',
+  );
   addWatchOptions(p, prefix: 'A .reel: ');
 }
 
@@ -181,28 +228,8 @@ class MacReelRun {
 
   /// The executable to launch: `--app`, else the app's build (made first
   /// when stale).
-  Future<String> app() async {
-    final given = r['app'] as String?;
-    if (given != null) {
-      if (given.endsWith('.app') || Directory(given).existsSync()) {
-        return executableOf(Directory(given).absolute);
-      }
-      if (!File(given).existsSync()) {
-        throw UsageException('No app at $given.', usage);
-      }
-      return File(given).absolute.path;
-    }
-    try {
-      return await ensureMacApp(
-        root: root,
-        mode: r['mode'] as String,
-        build: r['build'] as bool,
-        log: (m) => _say('  $m'),
-      );
-    } on StateError catch (e) {
-      throw UsageException(e.message, usage);
-    }
-  }
+  Future<String> app() =>
+      macAppOf(r, usage, root: root, log: (m) => _say('  $m'));
 
   /// Launches [app] with [environment] under the lock and the watchdog;
   /// lines from the app are shown when [show] says so. Writes its output
@@ -219,8 +246,7 @@ class MacReelRun {
       final launch = AppLaunch(
         app: app,
         environment: {
-          for (final k in passedOn)
-            if (Platform.environment[k] != null) k: Platform.environment[k]!,
+          ...launchEnvironment(root),
           if (r['visible'] as bool) 'BLAQ_REEL_VISIBLE': '1',
           ...environment,
         },
@@ -249,6 +275,9 @@ class MacReelRun {
 /// `blaq_reel render <film.reel>`: the film's MP4, sound laid under it.
 Future<int> renderSceneScript(ArgResults r, String usage) async {
   final run = MacReelRun(r, usage);
+  for (final line in ignoredForScript(r, render: true)) {
+    stderr.writeln(line);
+  }
   final watch = Stopwatch()..start();
   stdout.writeln('Rendering ${run.film} (${_rel(run.script)})');
   final app = await run.app();
@@ -267,6 +296,8 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
       'BLAQ_REEL_ROOT': run.root,
       'BLAQ_REEL_RENDER': out,
       'BLAQ_REEL_SHOT': run.script,
+      if (r.options.contains('audio') && !(r['audio'] as bool))
+        'BLAQ_REEL_SOUND': '0',
     },
     logFile: '$out/launch.txt',
     show: (l) {
@@ -326,13 +357,55 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
   if (r.options.contains('open') && r['open'] as bool) {
     await Process.run('open', [clip]);
   }
+  if (r.options.contains('reveal') && r['reveal'] as bool) {
+    await Process.run('open', ['-R', clip]);
+  }
   return 0;
+}
+
+/// What a JSON reel's options do for a `.reel`, a line each for those [r]
+/// was given that it does not take ([render]: `render`'s, else `stills`'):
+/// a film's size and rate are its own, and its other shapes come from its
+/// `export` block.
+List<String> ignoredForScript(ArgResults r, {required bool render}) {
+  final why = <String, String>{
+    'format':
+        'the film keeps its own size; other shapes come from its '
+        '`export` block (`dart run blaq_reel export <film.reel>`)',
+    'fps': "the film's rate is its `fps` line",
+    if (render) ...{
+      '4k': 'the film renders at its `size`; set it there',
+      'quick': 'a film renders one way; `stills` is the quick look',
+      'half': 'a film renders one way; `stills` is the quick look',
+      'draft': 'a film renders one way; `stills` is the quick look',
+      'loudness': "the mix is levelled to the film's own loudness",
+      'jobs': 'a film renders in one launch',
+      'lang': 'a film has one language',
+      'hooks': 'a film has no hooks',
+      'chapters': 'a film writes no chapters',
+      'thumbnail': 'a film writes no poster image',
+      'loop': 'a film makes no loop',
+      'loop-width': 'a film makes no loop',
+      'loop-fps': 'a film makes no loop',
+    } else ...{
+      'lang': 'a film has one language',
+      'hooks': 'a film has no hooks',
+    },
+  };
+  return [
+    for (final MapEntry(:key, :value) in why.entries)
+      if (r.options.contains(key) && r.wasParsed(key))
+        '  --$key does nothing for a .reel: $value.',
+  ];
 }
 
 /// `blaq_reel stills <film.reel>`: the moments asked for as PNGs, and a
 /// contact sheet of them all.
 Future<int> stillsSceneScript(ArgResults r, String usage) async {
   final run = MacReelRun(r, usage);
+  for (final line in ignoredForScript(r, render: false)) {
+    stderr.writeln(line);
+  }
   final StillsPick pick;
   try {
     pick = StillsPick.parse(

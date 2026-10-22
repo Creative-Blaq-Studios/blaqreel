@@ -9,21 +9,20 @@ import 'package:args/command_runner.dart';
 
 import '../src/export/launch.dart';
 import '../src/export/queue.dart';
+import '../src/ffmpeg_path.dart';
+import 'categories.dart';
+import 'mac_app.dart';
 import 'mac_render.dart';
-import 'repeat.dart';
 
 /// `blaq_reel export <film.reel>`.
 class ExportCommand extends Command<int> {
+  @override
+  String get category => filmCategory;
+
   /// The command and its options.
   ExportCommand() {
+    addBuildOptions(argParser);
     argParser
-      ..addOption('app', help: 'The built Mac app (a .app or its executable).')
-      ..addOption(
-        'mode',
-        allowed: ['debug', 'profile', 'release'],
-        defaultsTo: 'debug',
-        help: 'Which build to find when --app is not given.',
-      )
       ..addFlag('list', negatable: false, help: 'List the files; make none.')
       ..addOption(
         'only',
@@ -31,7 +30,8 @@ class ExportCommand extends Command<int> {
       )
       ..addOption(
         'out',
-        help: 'Where the files go. Default: app_reels/out/export/<film>.',
+        help:
+            "Where the files go. Default: the app's app_reels/out/export/<film>.",
       );
     addWatchOptions(argParser, lockByDefault: false);
   }
@@ -56,10 +56,14 @@ class ExportCommand extends Command<int> {
     if (!script.existsSync()) {
       throw UsageException('No film at ${script.path}.', usage);
     }
-    final app = builtAppExecutable(
-      r['app'] as String?,
-      r['mode'] as String,
+    // The app is the film's (as render and stills find it), and its build
+    // is made again first when anything it is made from has changed.
+    final root = appRootOf(script.path, Directory.current.path);
+    final app = await macAppOf(
+      r,
       usage,
+      root: root,
+      log: (m) => stdout.writeln('  $m'),
     );
     final out = r['out'] == null
         ? null
@@ -69,12 +73,7 @@ class ExportCommand extends Command<int> {
     // Even the launch that only plans takes its turn.
     var jobs = await RenderLock.around(
       lock,
-      () => planWithApp(
-        app: app,
-        root: Directory.current.path,
-        script: script.path,
-        out: out,
-      ),
+      () => planWithApp(app: app, root: root, script: script.path, out: out),
       waiting: stdout.writeln,
     );
     final only = (r['only'] as String?)
@@ -103,12 +102,15 @@ class ExportCommand extends Command<int> {
 
     final queue = ExportQueue(
       app: app,
-      root: Directory.current.path,
+      root: root,
       script: script.path,
-      ffmpeg: Platform.environment['BLAQ_REEL_FFMPEG'],
+      ffmpeg: reelFfmpeg(root: root),
       lock: lock,
       watchdog: watchdog,
-      extraEnvironment: {if (r['visible'] as bool) 'BLAQ_REEL_VISIBLE': '1'},
+      extraEnvironment: {
+        'BLAQ_REEL_FFMPEG': reelFfmpeg(root: root),
+        if (r['visible'] as bool) 'BLAQ_REEL_VISIBLE': '1',
+      },
     );
     var last = '';
     queue.changes.stream.listen((_) {

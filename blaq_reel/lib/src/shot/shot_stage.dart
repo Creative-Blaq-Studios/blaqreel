@@ -73,6 +73,12 @@ class ShotStageHandle {
   /// For part [i]: the kind of widget it looked like when it was found.
   PartKind? kindOf(int i) => _state?._found[i]?.kind;
 
+  /// What the stage still waits for before it is [ready], a line each: a
+  /// part no widget on its screen matches (with what the screen does
+  /// draw that is like it), or one whose ground was never read.
+  List<String> waitingFor() =>
+      _state?._waitingFor() ?? const ['its stage was never drawn'];
+
   /// The four corners of layer [id] (`phone` for the screen, a part's or a
   /// text's id) as drawn now, in the stage's own points, clockwise from its
   /// top-left; null when it is not drawn.
@@ -534,6 +540,76 @@ class _ShotStageState extends State<ShotStage> {
     }
     widget.handle?._ready = all && _found.values.every((f) => f.groundKnown);
     if (!all) _lookSoon();
+  }
+
+  /// See [ShotStageHandle.waitingFor].
+  List<String> _waitingFor() {
+    final parts = widget.scene.parts;
+    final screen = widget.scene.phone.screen;
+    final root = _screenKey.currentContext;
+    // What the screen draws, by type name, counted, for a part no widget
+    // matches: the count of its own type, or the names like it.
+    final drawn = <String, int>{};
+    if (root is Element) {
+      void visit(Element e) {
+        final name = e.widget.runtimeType.toString();
+        drawn[name] = (drawn[name] ?? 0) + 1;
+        e.debugVisitOnstageChildren(visit);
+      }
+
+      root.debugVisitOnstageChildren(visit);
+    }
+    String hint(PartLayer p) {
+      final count = drawn[p.type] ?? 0;
+      if (count > 0) {
+        return ' (it draws $count ${p.type}, so #${p.index + 1} is past the '
+            'last)';
+      }
+      final want = p.type.toLowerCase().replaceAll('_', '');
+      // A name that holds the other, or is a slip of the keys from it.
+      bool alike(String n) {
+        final have = n.toLowerCase().replaceAll('_', '');
+        if (have.length < 4) return false;
+        if (have.contains(want) || want.contains(have)) return true;
+        return _editDistance(have, want) <= math.max(2, want.length ~/ 6);
+      }
+
+      final like = [
+        for (final n in drawn.keys)
+          if (alike(n)) n,
+      ]..sort((a, b) => drawn[b]!.compareTo(drawn[a]!));
+      return like.isEmpty
+          ? ' (no widget of that type is drawn there)'
+          : ' (it draws ${like.take(4).join(', ')})';
+    }
+
+    return [
+      for (var i = 0; i < parts.length; i++)
+        if (_found[i] == null)
+          'part ${parts[i].type}'
+              '${parts[i].index > 0 ? ' #${parts[i].index + 1}' : ''} '
+              'matches no widget on the screen “$screen”${hint(parts[i])}'
+        else if (!_found[i]!.groundKnown)
+          'part ${parts[i].type}: found, but the colour under it was never '
+              'read',
+    ];
+  }
+
+  /// How many letters must change to make [a] into [b] (Levenshtein).
+  static int _editDistance(String a, String b) {
+    if ((a.length - b.length).abs() > 3) return 99;
+    var row = List<int>.generate(b.length + 1, (j) => j);
+    for (var i = 1; i <= a.length; i++) {
+      final next = List<int>.filled(b.length + 1, i);
+      for (var j = 1; j <= b.length; j++) {
+        next[j] = math.min(
+          math.min(next[j - 1] + 1, row[j] + 1),
+          row[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1),
+        );
+      }
+      row = next;
+    }
+    return row[b.length];
   }
 
   /// The first element [pick] names among what the screen shows (a route

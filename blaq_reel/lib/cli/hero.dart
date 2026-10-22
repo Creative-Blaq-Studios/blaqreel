@@ -21,6 +21,7 @@ import 'package:args/command_runner.dart';
 import '../src/hero/clip.dart';
 import '../src/hero/hash.dart';
 import '../src/hero/scene.dart';
+import 'categories.dart';
 import 'files.dart';
 import 'project.dart';
 
@@ -788,6 +789,9 @@ List<({bool ok, String name, String? fix})> heroDoctor() {
 
 /// `blaq_reel hero`: render, list and start hero scenes.
 class HeroCommand extends Command<int> {
+  @override
+  String get category => jsonCategory;
+
   /// The command.
   HeroCommand() {
     addSubcommand(_HeroRender());

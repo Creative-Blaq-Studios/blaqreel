@@ -98,6 +98,15 @@ class SceneStageHandle extends ShotStageHandle {
   bool get ready => scene.phones.every((p) => phones[p.id]?.ready ?? false);
 
   @override
+  List<String> waitingFor() => [
+    for (final p in scene.phones)
+      if (phones[p.id] case final h?)
+        ...h.waitingFor()
+      else
+        'phone ${p.id} was never drawn',
+  ];
+
+  @override
   (String, String)? texts(int i) {
     final at = _part(i);
     return at?.$1.texts(at.$2);
@@ -182,6 +191,9 @@ class LiveSceneHandle extends ShotStageHandle {
 
   @override
   bool get ready => of()?.ready ?? false;
+
+  @override
+  List<String> waitingFor() => of()?.waitingFor() ?? const [];
 
   @override
   (String, String)? texts(int i) => of()?.texts(i);

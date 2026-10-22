@@ -347,9 +347,10 @@ String editorPubspec(Project project, AppPubspec app) {
 # BlaqReel's Mac editor and 3D renderer for ${app.name}, built apart from the
 # app so that its 3D engine and shaders never reach the app's own builds.
 # Made by `blaq_reel init`, which also adds what is missing here when run
-# again (the dev dependencies app_reels/ imports, the app's assets and fonts).
+# again (the dev dependencies app_reels/ imports, the app's assets and fonts)
+# and keeps blaq_reel as the app's pubspec names it.
 #
-#   cd $editorPackage && flutter run -d macos -t ../editor_main.dart
+#   dart run blaq_reel edit app_reels/shots/<film>.reel   (from the app's folder)
 #
 # The app's assets, fonts and shaders are listed as the app lists them,
 # through links to its folders, so they keep their names.
@@ -401,6 +402,34 @@ String _scalar(Object? v) {
   return plain.hasMatch(s) && !other.hasMatch(s) ? s : jsonEncode(s);
 }
 
+/// [text], the editor's `pubspec_overrides.yaml`, with the app's local
+/// overrides ([local], moved to the editor's folder) laid over it: each one
+/// the app has is added or brought up to date; any other is kept. Null when
+/// nothing changes.
+String? updateEditorOverrides(String text, Map<String, Object?> local) {
+  final doc = loadYaml(text);
+  final ed = YamlEditor(text);
+  final have = doc is YamlMap && doc['dependency_overrides'] is YamlMap
+      ? _plain(doc['dependency_overrides']) as Map<String, Object?>
+      : null;
+  if (have == null) {
+    if (local.isEmpty) return null;
+    if (doc is YamlMap) {
+      ed.update(['dependency_overrides'], local);
+    } else {
+      return '$text${text.isEmpty || text.endsWith('\n') ? '' : '\n'}'
+          '${writeYaml({'dependency_overrides': local})}';
+    }
+  } else {
+    for (final e in local.entries) {
+      if (jsonEncode(have[e.key]) == jsonEncode(e.value)) continue;
+      ed.update(['dependency_overrides', e.key], e.value);
+    }
+  }
+  final out = ed.toString();
+  return out == text ? null : out;
+}
+
 /// [text], an editor pubspec, with what [project]'s app now needs added:
 /// dependencies it lacks, and asset, font and shader entries the app lists
 /// that it does not. Nothing there is changed or taken away. Null when
@@ -411,7 +440,15 @@ String? updateEditorPubspec(String text, Project project, AppPubspec app) {
   final ed = YamlEditor(text);
   final deps = doc['dependencies'];
   for (final e in editorDependencies(project, app).entries) {
-    if (deps is YamlMap && deps.containsKey(e.key)) continue;
+    if (deps is YamlMap && deps.containsKey(e.key)) {
+      // blaq_reel follows the app's: a change there (HTTPS to SSH, another
+      // ref, a local path) reaches the editor the next time init runs.
+      if (e.key == 'blaq_reel' &&
+          jsonEncode(_plain(deps['blaq_reel'])) != jsonEncode(e.value)) {
+        ed.update(['dependencies', 'blaq_reel'], e.value);
+      }
+      continue;
+    }
     if (deps is YamlMap) {
       ed.update(['dependencies', e.key], e.value);
     } else {
@@ -800,6 +837,12 @@ Future<MacSetup> setUpMac(
       '${writeYaml({'dependency_overrides': local})}',
     );
     s.done.add(rel(overrides.path));
+  } else if (local.isNotEmpty) {
+    final updated = updateEditorOverrides(overrides.readAsStringSync(), local);
+    if (updated != null) {
+      overrides.writeAsStringSync(updated);
+      s.done.add("${rel(overrides.path)}: brought up to date with the app's");
+    }
   }
   // The versions the app resolved, so the editor builds against the same.
   final lock = File('${app.resolutionRoot.path}/pubspec.lock');
@@ -899,8 +942,14 @@ Future<MacSetup> setUpMac(
   // The launcher and the starter scene.
   final launcher = File('${project.root.path}/$editorLauncher');
   if (!launcher.existsSync()) {
-    launcher.writeAsStringSync(_launcher(app.name));
+    launcher.writeAsStringSync(launcherSource(app.name));
     s.done.add(editorLauncher);
+  } else if (earlierLaunchers(app.name).contains(launcher.readAsStringSync())) {
+    launcher.writeAsStringSync(launcherSource(app.name));
+    s.done.add(
+      '$editorLauncher: opens the film named at launch (no longer pinned '
+      'to first.reel)',
+    );
   }
   final starter = File('${project.root.path}/$starterShot');
   if (!starter.existsSync()) {
@@ -937,8 +986,39 @@ Future<MacSetup> setUpMac(
   return s;
 }
 
-String _launcher(String app) =>
+/// The launcher `init` writes for [app]: the editor opens the film named
+/// at launch, not one written into it.
+String launcherSource(String app) =>
     '''
+// BlaqReel's Mac editor for $app: the app's real screens, live, on the 3D
+// stage, over one film. It is built from app_reels/editor/, a package of
+// its own, so the app's pubspec and platforms stay as they are. From the
+// app's folder:
+//
+//   dart run blaq_reel edit app_reels/shots/<film>.reel
+//
+// or, to hot reload the screens while it is open:
+//
+//   cd app_reels/editor && flutter run -d macos -t ../editor_main.dart \\
+//     --dart-define=BLAQ_REEL_SHOT=app_reels/shots/<film>.reel
+//
+// With no film named it opens the newest in app_reels/shots/ (first.reel,
+// the starter, in a new project). A film not there yet starts as the
+// starter.
+// The same build renders: `blaq_reel render`, `stills`, `export`, `repeat`
+// and the editor's Render button launch it with BLAQ_REEL_RENDER set.
+import 'package:blaq_reel/editor.dart';
+
+import 'host.dart';
+import 'kit.dart';
+
+void main() => blaqReelStudio(host: host, kit: kit);
+''';
+
+/// The launchers earlier versions of `init` wrote for [app], pinned to the
+/// starter: brought up to date when found untouched.
+List<String> earlierLaunchers(String app) => [
+  '''
 // BlaqReel's Mac editor for $app: the app's real screens, live, on the 3D
 // stage, over one scene script. It is built from app_reels/editor/, a
 // package of its own, so the app's pubspec and platforms stay as they are:
@@ -955,7 +1035,8 @@ import 'kit.dart';
 
 void main() =>
     blaqReelStudio(host: host, kit: kit, shot: '$starterShot');
-''';
+''',
+];
 
 /// The screens `app_reels/kit.dart` stages, in order: each id and its
 /// label, read from the source (`'home': ReelScreen(HomeScreen(), label:

@@ -2,6 +2,69 @@
 
 ## Unreleased (render-3d)
 
+### Setting up, from a fresh-install rehearsal
+
+- **`init` writes a Mac-path host**: a `prepare`, the screen on
+  `Material(type: MaterialType.transparency)`, the app's theme when it finds
+  one (a public `static ThemeData` such as `AppTheme.light`, in the app or a
+  package it takes by path, or main.dart's `ThemeData(…)` made of Flutter's
+  own names), and no font loader or `ready`. An app that draws with
+  `package:material_ui` gets material_ui's imports, `MaterialApp` and
+  `Material` inside its `MaterialUiCompatibilityBridge`. `ProviderScope`
+  comes from `hooks_riverpod` when the app has it.
+- **`init`'s kit** sets `type` from the app's fonts (its path packages'
+  too, as `packages/<package>/<Family>`) and `palette` from the theme
+  (`fromTheme`, or `fromTokens` of its colours for a material_ui theme,
+  which `fromTheme` cannot take). It no longer points to the studio.
+- **`init`'s colours** come from the colours the source names by role
+  (`accent:`, `primary:`, `seedColor: Colors.teal`, `ink:`, `bg:`, …) in
+  the app and its path packages, before the commonest-colour guess; each
+  guessed one is marked `(guessed)`.
+- **`init`'s next steps and `REELS.md` are the `.reel` flow**: the host,
+  the kit, `doctor`, `stills`, `render`, `export`, `edit`. The browser
+  studio is named only among the older JSON reels.
+- **`init --ai`/`--no-ai`** is hidden: it never did anything, and now says
+  so when given.
+- **`init` keeps the editor package's `blaq_reel` as the app's pubspec
+  names it**, and its `pubspec_overrides.yaml` in line with the app's (an
+  override of the editor's own is kept). `doctor` flags the two when they
+  differ.
+- **`blaq_reel edit <film.reel>`** opens the Mac editor on any film,
+  building the Mac app first when it is stale; `--wait` stays attached. The
+  editor reads the film from `BLAQ_REEL_SHOT` (a define or the
+  environment), else `shot:`, else the newest `.reel` in `app_reels/shots/`.
+  `blaqReelStudio`'s `shot` is optional, the launcher `init` writes names no
+  film, and an untouched launcher an earlier `init` pinned to `first.reel`
+  is brought up to date.
+- **`export` and `repeat` find the app and its build from the film's
+  path**, as `render` and `stills` do, and rebuild a stale build first
+  (`--no-build`, `--app` as before).
+- **`render <film.reel>` says which JSON-reel options it does not take**
+  (`--format`, `--4k`, `--quick`, `--draft`, `--fps`, `--loudness`,
+  `--jobs`, …), one line each with why; `--no-audio` and `--reveal` now
+  work for a `.reel`. `stills` does the same for `--format`, `--fps`,
+  `--lang` and `--hooks`, and its `--at` no longer shows the JSON reels'
+  default of 0.5 for a `.reel`.
+- **The Mac app takes reel.yaml's `ffmpeg`** (after `BLAQ_REEL_FFMPEG`,
+  before Homebrew's), for renders, the editor's sound and an export's
+  probe; the commands pass it to every launch.
+- **The editor's Render button runs under the watchdog and the machine's
+  render lock**, as `render` does, and keeps the launch's output in
+  `launch.txt`.
+- **A part that matches nothing is named alone**: `a scene never found its
+  parts in 20 s: say-it: part SayItRow #3 matches no widget on the screen
+  “say-it” (it draws 2 SayItRow, so #3 is past the last)`, or the types on
+  the screen with a name like it.
+- **`lsp --check` catches a `phone` whose screen `kit.dart` does not
+  stage**, as `doctor` does.
+- **`doctor` marks an optional thing not there with ○, not ✗** (the Mac
+  build, a narration tool), and says what ○ means.
+- **`--help` groups the commands**: setting up, films (`.reel`), sound and
+  voice, the older JSON reels, tidying up.
+- **`dart run blaq_reel` ends the "Running build hooks..." line** Dart
+  prints to stderr with no newline, so the command's first line no longer
+  joins it.
+
 ### Changed
 
 - **The Colour row is now Tint**: one swatch showing the colour at its

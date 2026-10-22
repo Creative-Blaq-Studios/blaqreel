@@ -15,6 +15,7 @@ import '../../export/job.dart';
 import '../../export/plan.dart';
 import '../../export/queue.dart';
 import '../../script/numbers.dart';
+import '../../ffmpeg_path.dart';
 import 'controller.dart';
 import 'film_panels.dart';
 import 'ui.dart';
@@ -413,7 +414,7 @@ class ExportDialogState extends State<ExportDialog> {
       app: Platform.resolvedExecutable,
       root: Directory.current.path,
       script: File(widget.ctrl.path).absolute.path,
-      ffmpeg: Platform.environment['BLAQ_REEL_FFMPEG'],
+      ffmpeg: reelFfmpeg(),
       lock: Platform.environment['BLAQ_REEL_RENDER_LOCK'],
     );
     queue = q;

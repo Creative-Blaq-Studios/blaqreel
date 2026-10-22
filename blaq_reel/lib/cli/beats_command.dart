@@ -11,12 +11,16 @@ import 'package:args/command_runner.dart';
 import 'package:yaml/yaml.dart';
 
 import '../beats.dart';
+import 'categories.dart';
 import 'project.dart';
 
 /// `dart run blaq_reel beats <track or reel>`: the tempo, the first beats and
 /// bars of a track (or of the music a reel plays), written to the cache the
 /// renders read.
 class BeatsCommand extends Command<int> {
+  @override
+  String get category => soundCategory;
+
   final StringSink _out;
 
   /// The command, printing to [out] (the terminal by default).

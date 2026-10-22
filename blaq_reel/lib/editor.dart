@@ -10,9 +10,11 @@
 /// import 'host.dart';
 /// import 'kit.dart';
 ///
-/// void main() =>
-///     blaqReelStudio(host: host, kit: kit, shot: 'app_reels/shots/say_it.json');
+/// void main() => blaqReelStudio(host: host, kit: kit);
 /// ```
+///
+/// `dart run blaq_reel edit app_reels/shots/<film>.reel` builds it when it
+/// is stale and opens it on that film (`BLAQ_REEL_SHOT`).
 ///
 /// Imports flutter_scene (the stage is the 3D one), so the app turns
 /// Flutter GPU on (`FLTEnableFlutterGPU`).

@@ -17,6 +17,7 @@ import 'package:flutter/services.dart' show HardwareKeyboard;
 import '../../audio.dart' show LoudnessStats;
 import '../../clock/frame_clock.dart';
 import '../../doc/film.dart';
+import '../../ffmpeg_path.dart';
 import '../../sfx.dart';
 import '../../sound/captions.dart';
 import '../../sound/mix.dart';
@@ -96,12 +97,7 @@ class SoundEditor extends ChangeNotifier {
 
   FilmDoc get _film => ctrl.film;
 
-  static String _findFfmpeg() {
-    final set = Platform.environment['BLAQ_REEL_FFMPEG'];
-    if (set != null && set.isNotEmpty) return set;
-    const brew = '/opt/homebrew/bin/ffmpeg';
-    return File(brew).existsSync() ? brew : 'ffmpeg';
-  }
+  static String _findFfmpeg() => reelFfmpeg();
 
   /// The sound picked in the lanes, shown in the inspector.
   SoundRef? picked;

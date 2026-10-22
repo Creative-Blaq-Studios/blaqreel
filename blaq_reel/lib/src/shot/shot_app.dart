@@ -14,6 +14,7 @@ import '../clock/frame_capture.dart';
 import '../clock/frame_clock.dart';
 import '../clock/frame_encoder.dart';
 import '../editor/editor_app.dart' show reelAppFolder;
+import '../ffmpeg_path.dart';
 import '../fonts.dart';
 import '../reel.dart';
 import '../spec.dart';
@@ -163,7 +164,6 @@ class ShotConfig {
     const stills = String.fromEnvironment('BLAQ_REEL_STILLS');
     const warmUp = String.fromEnvironment('BLAQ_REEL_WARMUP');
     final stillsWords = get(stills, 'BLAQ_REEL_STILLS');
-    const brew = '/opt/homebrew/bin/ffmpeg';
     final framesWord = get(frames, 'BLAQ_REEL_FRAMES');
     final pngs = framesWord == null || framesWord == '1' || framesWord == '0'
         ? null
@@ -186,9 +186,7 @@ class ShotConfig {
             ),
       plan: get(plan, 'BLAQ_REEL_PLAN'),
       exportOut: get(exportOut, 'BLAQ_REEL_EXPORT_OUT'),
-      ffmpeg:
-          get(ffmpeg, 'BLAQ_REEL_FFMPEG') ??
-          (File(brew).existsSync() ? brew : 'ffmpeg'),
+      ffmpeg: get(ffmpeg, 'BLAQ_REEL_FFMPEG') ?? reelFfmpeg(),
       preset: get(preset, 'BLAQ_REEL_PRESET') ?? 'medium',
       hash: get(hash, 'BLAQ_REEL_HASH') != '0',
       grounds: parseGrounds(get(grounds, 'BLAQ_REEL_GROUNDS')),
@@ -542,10 +540,17 @@ class _ShotRender {
     final watch = Stopwatch()..start();
     while (!app._handle.ready) {
       if (watch.elapsed > const Duration(seconds: 20)) {
+        // Only what is still missing: the part that matched nothing, not
+        // every part of the scenes showing.
+        final missing = [
+          for (final i in app._handle.shown)
+            for (final w
+                in app._handle.scene(i)?.waitingFor() ?? const <String>[])
+              '${film.scenes[i].name}: $w',
+        ];
         throw StateError(
-          'a scene never found its parts: '
-          '${[for (final i in app._handle.shown)
-            for (final p in film.scenes[i].parts) '${film.scenes[i].name}: ${p.type}'].join(', ')}',
+          'a scene never found its parts in 20 s: '
+          '${missing.isEmpty ? 'the stage never said it was ready' : missing.join('; ')}',
         );
       }
       await FrameClock.realPause(const Duration(milliseconds: 4));

@@ -5,6 +5,7 @@ import 'package:args/command_runner.dart';
 import '../src/narration/languages.dart';
 import '../src/narration/variant_files.dart';
 import '../src/narration/variants.dart';
+import 'categories.dart';
 import 'claude_run.dart';
 import 'project.dart';
 import 'translate.dart';
@@ -79,6 +80,9 @@ List<String> variantNames(
 
 /// `blaq_reel translate <reel> --to fr,de,pt`.
 class TranslateCommand extends Command<int> {
+  @override
+  String get category => jsonCategory;
+
   /// The command.
   TranslateCommand() {
     argParser

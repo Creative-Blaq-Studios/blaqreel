@@ -11,6 +11,9 @@ import 'package:args/command_runner.dart';
 import '../src/export/job.dart';
 import '../src/export/launch.dart';
 import '../src/export/queue.dart';
+import '../src/ffmpeg_path.dart';
+import 'categories.dart';
+import 'mac_app.dart';
 import 'mac_render.dart';
 
 /// How a set of renders of one scene compare, frame by frame.
@@ -76,24 +79,13 @@ class RepeatResult {
 
 /// `blaq_reel repeat <scene>`.
 class RepeatCommand extends Command<int> {
+  @override
+  String get category => filmCategory;
+
   /// The command and its options.
   RepeatCommand() {
+    addBuildOptions(argParser);
     argParser
-      ..addOption(
-        'app',
-        help:
-            'The built Mac app to launch (a .app or its executable). '
-            'Default: the one build/macos/Build/Products/<mode> holds.',
-      )
-      ..addOption(
-        'mode',
-        allowed: ['debug', 'profile', 'release'],
-        defaultsTo: 'debug',
-        help:
-            'Which build to find when --app is not given. The editor run '
-            'with `flutter run` is a debug build, and its Render button '
-            'launches that same build.',
-      )
       ..addOption('runs', defaultsTo: '6', help: 'How many launches.')
       ..addOption(
         'job',
@@ -105,8 +97,8 @@ class RepeatCommand extends Command<int> {
       ..addOption(
         'out',
         help:
-            'Where the renders go. Default: app_reels/out/repeat/<scene>, '
-            'or …/<scene>-<job> for a job.',
+            "Where the renders go. Default: the app's "
+            'app_reels/out/repeat/<scene>, or …/<scene>-<job> for a job.',
       )
       ..addOption(
         'preset',
@@ -143,20 +135,24 @@ class RepeatCommand extends Command<int> {
         int.tryParse(r['runs'] as String) ??
         (throw UsageException('--runs takes a whole number.', usage));
     if (runs < 2) throw UsageException('--runs needs 2 or more.', usage);
-    final app = _executable(r['app'] as String?, r['mode'] as String);
+    // The app is the script's (as render and stills find it), and its build
+    // is made again first when anything it is made from has changed.
+    final root = appRootOf(scene.path, Directory.current.path);
+    final app = await macAppOf(
+      r,
+      usage,
+      root: root,
+      log: (m) => stdout.writeln('  $m'),
+    );
     final base = scene.uri.pathSegments.last.split('.').first;
     final jobId = r['job'] as String?;
     final out = Directory(
       r['out'] as String? ??
-          'app_reels/out/repeat/$base${jobId == null ? '' : '-$jobId'}',
+          '$root/app_reels/out/repeat/$base${jobId == null ? '' : '-$jobId'}',
     ).absolute;
     ExportJob? job;
     if (jobId != null) {
-      final jobs = await planWithApp(
-        app: app,
-        root: Directory.current.path,
-        script: scene.path,
-      );
+      final jobs = await planWithApp(app: app, root: root, script: scene.path);
       job = jobs.where((j) => j.id == jobId).firstOrNull;
       if (job == null) {
         throw UsageException(
@@ -196,14 +192,11 @@ class RepeatCommand extends Command<int> {
         () => AppLaunch(
           app: app,
           environment: {
-            for (final k in const [
-              'BLAQ_REEL_FFMPEG',
-              'BLAQ_REEL_GROUNDS',
-              'BLAQ_REEL_VISIBLE',
-            ])
+            for (final k in const ['BLAQ_REEL_GROUNDS', 'BLAQ_REEL_VISIBLE'])
               if (Platform.environment[k] != null) k: Platform.environment[k]!,
+            'BLAQ_REEL_FFMPEG': reelFfmpeg(root: root),
             if (r['visible'] as bool) 'BLAQ_REEL_VISIBLE': '1',
-            'BLAQ_REEL_ROOT': Directory.current.path,
+            'BLAQ_REEL_ROOT': root,
             'BLAQ_REEL_RENDER': dir.path,
             'BLAQ_REEL_SHOT': scene.path,
             'BLAQ_REEL_JOB': ?jobFile,
@@ -290,13 +283,11 @@ class RepeatCommand extends Command<int> {
     );
     return result.same && soundSame ? 0 : 1;
   }
-
-  String _executable(String? given, String mode) =>
-      builtAppExecutable(given, mode, usage);
 }
 
 /// The executable to launch: [given] (a .app is opened to its binary), or
-/// the one app in the [mode]'s build folder.
+/// the one app in the [mode]'s build folder against the current folder, as
+/// it is (no staleness check: the commands use [macAppOf]).
 String builtAppExecutable(String? given, String mode, String usage) {
   // The bundle's executable, as its Info.plist names it (a debug build
   // keeps dylibs beside it).

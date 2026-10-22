@@ -369,10 +369,13 @@ class MyHomePage extends StatelessWidget {
         final project = scratch();
         await setUpMac(project, run: _Fake().call);
         expect(read('app_reels/kit.dart'), contains('show MyHomePage;'));
+        // The launcher names no film: the editor opens the one it is
+        // launched on (`blaq_reel edit`), else the newest, the starter.
         expect(
           read(editorLauncher),
-          contains("shot: 'app_reels/shots/first.reel'"),
+          contains('blaqReelStudio(host: host, kit: kit);'),
         );
+        expect(read(editorLauncher), isNot(contains('shot:')));
         final starter = read(starterShot);
         final doc = parseScript(starter);
         expect(doc.diagnostics, isEmpty);
@@ -526,6 +529,81 @@ dependency_overrides:
       final o = local['dependency_overrides'] as YamlMap;
       expect((o['blaq_reel'] as YamlMap)['path'], '/src/blaqreel/blaq_reel');
       expect(o.containsKey('shop'), isFalse);
+    });
+
+    test('Given the launcher an earlier init wrote, when set up again, then '
+        'it opens the film named at launch, not first.reel', () async {
+      final project = scratch();
+      await setUpMac(project, run: _Fake().call);
+      File(
+        '${app.path}/$editorLauncher',
+      ).writeAsStringSync(earlierLaunchers('shop').single);
+      final s = await setUpMac(project, run: _Fake().call);
+      expect(s.done.single, contains('no longer pinned'));
+      expect(read(editorLauncher), launcherSource('shop'));
+      expect(read(editorLauncher), contains('blaq_reel edit'));
+    });
+
+    test('Given the app takes blaq_reel another way, when set up again, then '
+        "the editor's follows, and the doctor flags it until then", () async {
+      final project = scratch();
+      await setUpMac(project, run: _Fake().call);
+      final pubspec = File('${app.path}/pubspec.yaml');
+      pubspec.writeAsStringSync(
+        pubspec.readAsStringSync().replaceFirst(
+          '    path: ../blaqreel/blaq_reel',
+          '    git:\n      url: git@github.com:Creative-Blaq-Studios/blaqreel.git\n'
+              '      path: blaq_reel',
+        ),
+      );
+      final before = editorChecks(project);
+      expect(before.firstWhere((c) => c.id == 'blaq-reel-source').ok, isFalse);
+      expect(doctorOk(before), isFalse);
+      final s = await setUpMac(project, run: _Fake().call);
+      expect(s.done.first, contains('added what app_reels/ now needs'));
+      final deps =
+          (loadYaml(read('app_reels/editor/pubspec.yaml'))
+                  as YamlMap)['dependencies']
+              as YamlMap;
+      expect(
+        ((deps['blaq_reel'] as YamlMap)['git'] as YamlMap)['url'],
+        'git@github.com:Creative-Blaq-Studios/blaqreel.git',
+      );
+      expect((deps['shop'] as YamlMap)['path'], '../..');
+      expect(
+        editorChecks(project).firstWhere((c) => c.id == 'blaq-reel-source').ok,
+        isTrue,
+      );
+    });
+
+    test("Given the app's local overrides change, when set up again, then "
+        "the editor's are brought up to date and its own are kept", () async {
+      File('${app.path}/pubspec_overrides.yaml').writeAsStringSync(
+        'dependency_overrides:\n  blaq_reel:\n    path: /src/one/blaq_reel\n',
+      );
+      final project = scratch();
+      await setUpMac(project, run: _Fake().call);
+      final editor = File(
+        '${app.path}/app_reels/editor/pubspec_overrides.yaml',
+      );
+      editor.writeAsStringSync(
+        '${editor.readAsStringSync()}  extra_one:\n    path: /src/extra\n',
+      );
+      File('${app.path}/pubspec_overrides.yaml').writeAsStringSync(
+        'dependency_overrides:\n  blaq_reel:\n    path: /src/two/blaq_reel\n',
+      );
+      final s = await setUpMac(project, run: _Fake().call);
+      expect(s.done.first, contains('brought up to date'));
+      final o =
+          (loadYaml(editor.readAsStringSync())
+                  as YamlMap)['dependency_overrides']
+              as YamlMap;
+      expect((o['blaq_reel'] as YamlMap)['path'], '/src/two/blaq_reel');
+      expect((o['extra_one'] as YamlMap)['path'], '/src/extra');
+      expect(
+        await setUpMac(project, run: _Fake().call),
+        isA<MacSetup>().having((m) => m.done, 'done', isEmpty),
+      );
     });
 
     test('Given an app whose kit stages nothing, when set up, then the '
@@ -867,8 +945,8 @@ final kit = ReelKit(
       }
     });
 
-    test('Given checks, then the report prints ✓ and ✗ with the fixes, and '
-        'the JSON names each', () {
+    test('Given checks, then the report prints ✓, ✗ and (for an optional '
+        'one) ○ with the fixes, and the JSON names each', () {
       const checks = [
         DoctorCheck('mac', 'gpu', 'GPU with Metal: M4', ok: true),
         DoctorCheck(
@@ -895,9 +973,9 @@ final kit = ReelKit(
         '  ✗ Flutter GPU off',
         '      set it',
         'Hero clips (optional)',
-        '  ✗ Chrome',
+        '  ○ Chrome',
         '      install it',
-        '1 required thing is missing.',
+        '1 required thing is missing. ○ is optional, or made later by itself.',
       ]);
       expect(checks[1].toJson(), {
         'group': 'editor',

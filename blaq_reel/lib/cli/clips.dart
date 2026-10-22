@@ -22,6 +22,7 @@ import 'package:args/command_runner.dart';
 import '../src/clips/clip.dart';
 import '../src/clips/flow.dart';
 import '../src/hero/hash.dart';
+import 'categories.dart';
 import 'files.dart';
 import 'project.dart';
 
@@ -1088,6 +1089,9 @@ List<Map<String, Object?>> clipList(Project project) {
 
 /// `blaq_reel clip`: device clips, recorded from flows.
 class ClipCommand extends Command<int> {
+  @override
+  String get category => jsonCategory;
+
   /// The command.
   ClipCommand() {
     addSubcommand(_ClipNew());
