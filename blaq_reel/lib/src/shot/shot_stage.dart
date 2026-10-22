@@ -1828,28 +1828,34 @@ class _Backing extends StatelessWidget {
     final backing = of();
     if (backing == null) return child;
     final (ground, shape) = backing;
-    return ClipPath(
-      clipper: _ShapeClipper(shape),
-      child: ValueListenableBuilder<Color>(
-        valueListenable: ground,
-        builder: (_, colour, child) => ColoredBox(color: colour, child: child),
-        child: child,
-      ),
+    // The backing is painted behind the row, not clipped around it: a row
+    // runs to the edges of its slot, so clipping it to its card's corners
+    // cut the first and last letters of its top and bottom lines.
+    return ValueListenableBuilder<Color>(
+      valueListenable: ground,
+      builder: (_, colour, child) =>
+          CustomPaint(painter: _ShapePainter(shape, colour), child: child),
+      child: child,
     );
   }
 }
 
-/// Clips to a [PartShape] fitted to the clipped box.
-class _ShapeClipper extends CustomClipper<Path> {
-  _ShapeClipper(this.shape);
+/// Fills a [PartShape] fitted to the painted box.
+class _ShapePainter extends CustomPainter {
+  _ShapePainter(this.shape, this.colour);
 
   final PartShape shape;
+  final Color colour;
 
   @override
-  Path getClip(Size size) => shape.pathIn(Offset.zero & size);
+  void paint(Canvas canvas, Size size) => canvas.drawPath(
+    shape.pathIn(Offset.zero & size),
+    Paint()..color = colour,
+  );
 
   @override
-  bool shouldReclip(_ShapeClipper old) => old.shape != shape;
+  bool shouldRepaint(_ShapePainter old) =>
+      old.shape != shape || old.colour != colour;
 }
 
 /// A copy of [source]'s widget as the screen has it now: rebuilt whenever

@@ -12,6 +12,11 @@
   picture is now never drawn larger than that clip keeps, so a whole
   screen is drawn once over and only a part small enough to fit is
   drawn larger.
+- **A lifted row keeps its first and last letters.** A part with no
+  background of its own lifts on the colour it sat on, in its card's
+  corners; that backing clipped the row too, and a row runs to the edges
+  of its slot, so its corners' letters were cut ("ating out", "R1,50").
+  The backing is now painted behind the row, not clipped around it.
 
 ### The brief
 
