@@ -351,7 +351,7 @@ A preset that still has the saved keys is written by name alone.
 | Line | Means |
 | --- | --- |
 | `type "<words>" [into <seam>] [on "<widget>"] at <time> for <time>` | Words typed, a character at a time, into one of the host's seams (`speech` when left out). |
-| `tap ["<widget>"] at <time> for <time>` | A press on a widget (by its words or type; left out, the layer's own). |
+| `tap ["<widget>"] at <time> for <time>` | A press on a widget (by its exact words, then words that contain them, then its type; left out, the layer's own), down as the clip starts and up as it ends. It is hit-tested in the screen's own points, against the app's screen alone, so nothing drawn over the stage takes it and the app's own gesture code decides what it does. |
 | `scroll ["<list>"] by <points> at <time> for <time>` | A list moved by that many points (down is positive). |
 
 ## Problems

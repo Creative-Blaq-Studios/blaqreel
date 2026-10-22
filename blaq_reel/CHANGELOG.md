@@ -4,6 +4,16 @@
 
 ### Fixed
 
+- **`tap` reaches the app.** A tap was sent to the window at the point the
+  camera drew its widget, and in a render the panel laid over the stage
+  took every press (a stage larger than the window lost the rest), so no
+  key or button ever reacted. A press is now hit-tested in the screen's
+  own points against the app's screen alone (`ScreenPresses`), so words
+  over the frame, lifted copies, the editor's handles and the window's
+  size no longer stand in the way; a hidden phone's screen takes presses
+  too. A tap's words match exactly before they match as a part (a
+  keypad's `"1"` is its key, not `R100`). Khumio's keypad keys R412.30
+  from six `tap` lines.
 - **A screen brought close draws whole.** Under a close camera a live
   screen lost its right-hand values, its lower rows and its tab bar: the
   flat picture `FlatTransform` lays on the camera was drawn up to three

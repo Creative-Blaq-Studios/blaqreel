@@ -9,7 +9,6 @@ import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart' show Clock;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -39,6 +38,7 @@ import '../stage3d/stage_camera.dart';
 import '../stage3d/view_space.dart';
 import '../time.dart';
 import 'backing.dart';
+import 'press.dart';
 
 /// A shot is laid out at half its frame's pixels and captured at 2×.
 const double shotPixelRatio = 2;
@@ -1859,9 +1859,9 @@ class ShotActor {
   final ShotStageHandle handle;
 
   final _said = <String, String>{};
-  final _pressed = <ActionClip, int>{};
+  final _pressed = <ActionClip, bool>{};
+  final _presses = ScreenPresses();
   final _scrollFrom = <ActionClip, double>{};
-  var _pointer = 900;
 
   /// Acts out [state]: what each seam has been told, then each tap and
   /// scroll.
@@ -1890,22 +1890,26 @@ class ShotActor {
       host.cues[cue]?.call('');
     }
     _said.clear();
+    _presses.cancelAll();
     _pressed.clear();
     _scrollFrom.clear();
   }
 
+  /// A tap goes down on its widget as its clip starts and comes up as it
+  /// ends, pressed straight into the screen (see [ScreenPresses]).
   void _tap(ActionState a) {
     final down = _pressed[a.clip];
     if (a.progress > 0 && a.progress < 1 && down == null) {
-      final at = handle._state?._targetCentre(a.layerId, a.clip.target);
-      if (at == null) return;
-      final id = _pointer++;
-      _pressed[a.clip] = id;
-      _send(PointerDownEvent(pointer: id, position: at));
-    } else if (a.progress >= 1 && down != null && down >= 0) {
-      final at = handle._state?._targetCentre(a.layerId, a.clip.target);
-      _pressed[a.clip] = -1;
-      _send(PointerUpEvent(pointer: down, position: at ?? Offset.zero));
+      final state = handle._state;
+      final screen = state?._screenBox;
+      final target = state?._targetElement(a.layerId, a.clip.target);
+      final box = target?.findRenderObject();
+      if (screen == null || box is! RenderBox) return;
+      if (_presses.down(a.clip, screen, box) == null) return;
+      _pressed[a.clip] = true;
+    } else if (a.progress >= 1 && down == true) {
+      _pressed[a.clip] = false;
+      _presses.up(a.clip);
     }
   }
 
@@ -1922,15 +1926,6 @@ class ShotActor {
       ),
     );
   }
-
-  static void _send(PointerEvent e) {
-    final binding = WidgetsBinding.instance;
-    if (binding is FrameClock && binding.held) {
-      binding.dispatchSynthetic(e);
-    } else {
-      GestureBinding.instance.handlePointerEvent(e);
-    }
-  }
 }
 
 extension on _ShotStageState {
@@ -1943,18 +1938,17 @@ extension on _ShotStageState {
     final i = widget.scene.parts.indexWhere((p) => p.id == layerId);
     final within = i >= 0 ? _found[i]?.element ?? root : root;
     if (target.isEmpty) return within == root ? null : within;
-    final byText = _ShotStageState._find(
-      within,
-      Pick.text(target, contains: true),
-    );
-    return byText ?? _ShotStageState._find(within, Pick.typeName(target));
+    // Words exactly first: a keypad's "1" is its key, not "R100".
+    return _ShotStageState._find(within, Pick.text(target)) ??
+        _ShotStageState._find(within, Pick.text(target, contains: true)) ??
+        _ShotStageState._find(within, Pick.typeName(target));
   }
 
-  Offset? _targetCentre(String layerId, String target) {
-    final e = _targetElement(layerId, target);
-    final box = e?.findRenderObject();
-    if (box is! RenderBox || !box.hasSize || !box.attached) return null;
-    return box.localToGlobal(box.size.center(Offset.zero));
+  /// The box the app's screen is drawn in: what a press is hit-tested
+  /// against.
+  RenderBox? get _screenBox {
+    final box = _screenKey.currentContext?.findRenderObject();
+    return box is RenderBox && box.hasSize ? box : null;
   }
 
   ScrollableState? _scrollable(String layerId, String target) {
