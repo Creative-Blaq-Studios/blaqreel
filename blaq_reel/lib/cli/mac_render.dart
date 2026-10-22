@@ -12,6 +12,8 @@ import 'package:args/command_runner.dart';
 
 import '../src/export/launch.dart';
 import '../src/export/stills.dart';
+import '../src/export/timings.dart';
+import '../src/export/warm.dart';
 import '../src/ffmpeg_path.dart';
 import 'mac_app.dart';
 
@@ -33,7 +35,7 @@ void addBuildOptions(ArgParser p, {String prefix = ''}) {
     ..addOption(
       'mode',
       allowed: ['debug', 'profile', 'release'],
-      defaultsTo: 'debug',
+      defaultsTo: defaultBuildMode,
       help: '${prefix}which Mac build to find or make.',
     )
     ..addFlag(
@@ -194,6 +196,7 @@ const passedOn = [
   'BLAQ_REEL_FRAMES',
   'BLAQ_REEL_WARMUP',
   'BLAQ_REEL_VISIBLE',
+  'BLAQ_REEL_METRICS_AT',
 ];
 
 /// A launch of a `.reel` through the Mac app: what `render` and `stills`
@@ -226,10 +229,82 @@ class MacReelRun {
 
   void _say(String s) => stdout.writeln(s);
 
+  /// How long each stage of the command took, in the command's own words
+  /// (`check`, `lock`, `launch`, `app`, `quit`), for the timing line.
+  final spent = <String, Duration>{};
+
   /// The executable to launch: `--app`, else the app's build (made first
   /// when stale).
-  Future<String> app() =>
-      macAppOf(r, usage, root: root, log: (m) => _say('  $m'));
+  Future<String> app() async {
+    final w = Stopwatch()..start();
+    try {
+      return await macAppOf(r, usage, root: root, log: (m) => _say('  $m'));
+    } finally {
+      spent['check'] = w.elapsed;
+    }
+  }
+
+  /// Where the warm app of this folder and build mode keeps its state.
+  String get warmState =>
+      '$root/app_reels/out/warm/stills-${r['mode'] ?? defaultBuildMode}.json';
+
+  /// Hands [environment]'s job to the warm app of [app] (starting it when
+  /// none is up), which stays up [idle] after; it takes the lock while it
+  /// draws and is watched as a launch is. Null when no warm app could be
+  /// had: launch cold.
+  Future<LaunchResult?> launchWarm(
+    String app,
+    Map<String, String> environment, {
+    required String logFile,
+    required Duration idle,
+    bool Function(String line)? show,
+  }) async {
+    final lock = lockOf(r);
+    final watchdog = watchdogOf(r, usage);
+    final launched = Stopwatch()..start();
+    final warm = WarmApp(
+      app: app,
+      statePath: warmState,
+      environment: {
+        ...launchEnvironment(root),
+        'BLAQ_REEL_ROOT': root,
+        'BLAQ_REEL_RENDER': '$root/app_reels/out/warm',
+        'BLAQ_REEL_SHOT': script,
+      },
+      idle: idle,
+      watchdog: watchdog,
+      log: (m) => _say('  watchdog: $m'),
+      diagnose: () => '$logFile.hang-1.txt',
+    );
+    final result = await warm.run(
+      {...launchEnvironment(root), ...environment},
+      lock: lock,
+      onLine: (l) {
+        if (l.contains(warmLockTaken)) {
+          spent.putIfAbsent('lock', () => launched.elapsed - warm.startedIn);
+        }
+        final i = l.indexOf(appLineMark);
+        if (i >= 0 &&
+            !l.contains(warmLockTaken) &&
+            !l.contains(warmLockLetGo) &&
+            (show?.call(l) ?? false)) {
+          _say('  ${l.substring(i + appLineMark.length)}');
+        }
+      },
+    );
+    if (result == null) return null;
+    if (!warm.wasWarm) spent['warm start'] = warm.startedIn;
+    spent['app'] = launched.elapsed;
+    warmed = warm.wasWarm ? 'warm' : 'started warm';
+    File(logFile)
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync(result.output);
+    return result;
+  }
+
+  /// How the last launch ran: `warm` (a warm app took it), `started warm`
+  /// (one was started for it), or null (a launch of its own).
+  String? warmed;
 
   /// Launches [app] with [environment] under the lock and the watchdog;
   /// lines from the app are shown when [show] says so. Writes its output
@@ -242,7 +317,10 @@ class MacReelRun {
   }) {
     final lock = lockOf(r);
     final watchdog = watchdogOf(r, usage);
+    final waited = Stopwatch()..start();
     return RenderLock.around(lock, () async {
+      spent['lock'] = waited.elapsed;
+      final launched = Stopwatch()..start();
       final launch = AppLaunch(
         app: app,
         environment: {
@@ -258,18 +336,33 @@ class MacReelRun {
         diagnose: (n) => '$logFile.hang-$n.txt',
         onLine: (l) {
           final i = l.indexOf(appLineMark);
+          if (i >= 0) spent.putIfAbsent('launch', () => launched.elapsed);
           if (i >= 0 && (show?.call(l) ?? false)) {
             _say('  ${l.substring(i + appLineMark.length)}');
           }
         },
       );
       final result = await launch.run();
+      spent['app'] = launched.elapsed;
       File(logFile)
         ..parent.createSync(recursive: true)
         ..writeAsStringSync(result.output);
       return result;
     }, waiting: (m) => _say('  $m'));
   }
+}
+
+/// How long [r]'s `--warm` keeps a warm app up (null: none, launch cold).
+Duration? warmOf(ArgResults r, String usage) {
+  // `options` names only those given or with a default (stills' has one).
+  if (!r.options.contains('warm')) return null;
+  final w = (r['warm'] as String).trim().toLowerCase();
+  if (w == 'off' || w == '0' || w == 'none') return null;
+  final n = double.tryParse(w.endsWith('m') ? w.substring(0, w.length - 1) : w);
+  if (n == null || n < 0) {
+    throw UsageException('--warm takes minutes or off: $w', usage);
+  }
+  return Duration(seconds: (n * 60).round());
 }
 
 /// `blaq_reel render <film.reel>`: the film's MP4, sound laid under it.
@@ -348,7 +441,10 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
                 '${loud is Map ? ', ${(loud['lufs'] as num).toStringAsFixed(1)} LUFS' : ''}'
           : '  sound: none (the film has nothing to hear)',
     )
-    ..writeln('  report: ${reportFile.path}');
+    ..writeln('  report: ${reportFile.path}')
+    ..writeln(
+      '  time: ${timingLine(run.spent, (report['timings'] as Map?)?.cast<String, Object?>())}',
+    );
   if (result.attempts > 1) {
     stdout.writeln(
       '  (took ${result.attempts} launches: the first drew no frame)',
@@ -421,9 +517,11 @@ Future<int> stillsSceneScript(ArgResults r, String usage) async {
   final out = r['out'] == null
       ? '${run.root}/app_reels/out/stills/${run.film}'
       : Directory(r['out'] as String).absolute.path;
-  // Last time's stills go, so the folder holds this run's only.
+  final changed = r.options.contains('changed') && r['changed'] as bool;
+  // Last time's stills go, so the folder holds this run's only; with
+  // --changed the app keeps the ones still current and removes the rest.
   final dir = Directory(out);
-  if (dir.existsSync()) {
+  if (dir.existsSync() && !changed) {
     for (final f in dir.listSync().whereType<File>()) {
       final n = f.uri.pathSegments.last;
       if (n.endsWith('.png') || n == 'stills.json' || n == 'error.txt') {
@@ -432,17 +530,27 @@ Future<int> stillsSceneScript(ArgResults r, String usage) async {
     }
   }
   dir.createSync(recursive: true);
-  final result = await run.launch(
-    app,
-    {
-      'BLAQ_REEL_ROOT': run.root,
-      'BLAQ_REEL_RENDER': out,
-      'BLAQ_REEL_SHOT': run.script,
-      'BLAQ_REEL_STILLS': pick.words,
-    },
-    logFile: '$out/launch.txt',
-    show: (l) => !l.contains('warming up') && !l.contains(' of '),
-  );
+  final job = {
+    'BLAQ_REEL_ROOT': run.root,
+    'BLAQ_REEL_RENDER': out,
+    'BLAQ_REEL_SHOT': run.script,
+    'BLAQ_REEL_STILLS': pick.words,
+    if (changed) 'BLAQ_REEL_STILLS_KEEP': '1',
+  };
+  bool show(String l) => !l.contains('warming up') && !l.contains(' of ');
+  final idle = r['visible'] as bool ? null : warmOf(r, usage);
+  if (idle == null) WarmApp.stop(run.warmState);
+  final result =
+      (idle == null
+          ? null
+          : await run.launchWarm(
+              app,
+              job,
+              logFile: '$out/launch.txt',
+              idle: idle,
+              show: show,
+            )) ??
+      await run.launch(app, job, logFile: '$out/launch.txt', show: show);
   final json = File('$out/stills.json');
   final error = File('$out/error.txt');
   if (!result.ok || !json.existsSync()) {
@@ -455,23 +563,43 @@ Future<int> stillsSceneScript(ArgResults r, String usage) async {
   }
   final j = jsonDecode(json.readAsStringSync()) as Map<String, Object?>;
   final stills = (j['stills'] as List).cast<Map<String, Object?>>();
+  final kept = (j['kept'] as num?)?.toInt() ?? 0;
   stdout
     ..writeln('')
     ..writeln('${j['contactSheet']}')
     ..writeln(
-      '  ${stills.length} stills (${j['framesDrawn']} of ${j['filmFrames']} '
-      'frames drawn) in ${_secs(watch.elapsed)}; each in $out/',
+      '  ${stills.length} stills'
+      '${kept > 0 ? ', ${stills.length - kept} drawn and $kept unchanged since the last sheet' : ''} '
+      '(${j['framesDrawn']} of ${j['filmFrames']} frames drawn) in '
+      '${_secs(watch.elapsed)}; each in $out/',
     );
   for (final s in stills) {
     stdout.writeln(
-      '    ${'${s['file']}'.split('/').last}  ${(s['scenes'] as List).join(' → ')}',
+      '    ${'${s['file']}'.split('/').last}  ${(s['scenes'] as List).join(' → ')}'
+      '${s['kept'] == true ? '  (kept)' : ''}'
+      '${s['displayChanged'] == true ? '  (the display changed as it was drawn)' : ''}',
     );
   }
+  if (j['displayChanged'] == true) {
+    stderr.writeln(
+      '  warning: the window\'s display changed while some stills were '
+      'drawn, and again when they were drawn once more: they may not match '
+      'a render. Run stills again once the displays are settled.',
+    );
+  }
+  stdout.writeln(
+    '  time: ${timingLine(run.spent, (j['timings'] as Map?)?.cast<String, Object?>())}'
+    '${run.warmed == null ? '' : ' (${run.warmed}: the render app stays up ${_minutes(warmOf(r, usage)!)} idle)'}',
+  );
   if (r.options.contains('open') && r['open'] as bool) {
     await Process.run('open', ['${j['contactSheet']}']);
   }
   return 0;
 }
+
+String _minutes(Duration d) => d.inSeconds % 60 == 0
+    ? '${d.inMinutes} min'
+    : '${(d.inSeconds / 60).toStringAsFixed(1)} min';
 
 String _rel(String p) {
   final here = '${Directory.current.path}/';

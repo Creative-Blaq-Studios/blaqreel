@@ -20,6 +20,7 @@ import '../src/narration/deliver_ffmpeg.dart';
 import 'categories.dart';
 import 'clips.dart';
 import 'hero.dart';
+import 'mac_app.dart' show defaultBuildMode;
 import 'mac_setup.dart';
 import 'narration_check.dart';
 import 'narration_inventory.dart';
@@ -594,21 +595,34 @@ List<DoctorCheck> editorChecks(Project project) {
       fix: 'cd $editorPackage && flutter pub get',
     ),
   );
-  final products = Directory('${dir.path}/build/macos/Build/Products/Debug');
-  final built =
-      products.existsSync() &&
-      products.listSync().any((e) => e is Directory && e.path.endsWith('.app'));
+  bool builtIn(String folder) {
+    final products = Directory(
+      '${dir.path}/build/macos/Build/Products/$folder',
+    );
+    return products.existsSync() &&
+        products.listSync().any(
+          (e) => e is Directory && e.path.endsWith('.app'),
+        );
+  }
+
+  final builds = [
+    for (final m in ['profile', 'debug', 'release'])
+      if (builtIn(m[0].toUpperCase() + m.substring(1))) m,
+  ];
+  final built = builds.contains(defaultBuildMode);
   out.add(
     DoctorCheck(
       g,
       'built',
       built
-          ? 'built (debug)'
-          : 'not built yet (stills, render and edit build it when needed)',
+          ? 'built (${builds.join(', ')})'
+          : 'not built in $defaultBuildMode yet'
+                '${builds.isEmpty ? '' : ' (built in ${builds.join(', ')})'} '
+                '(stills, render and edit build it when needed)',
       ok: built,
       required: false,
       fix:
-          'cd $editorPackage && flutter build macos --debug -t ../editor_main.dart',
+          'cd $editorPackage && flutter build macos --$defaultBuildMode -t ../editor_main.dart',
     ),
   );
   return out;

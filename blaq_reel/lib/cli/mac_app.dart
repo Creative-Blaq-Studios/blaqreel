@@ -8,11 +8,22 @@
 import 'dart:convert';
 import 'dart:io';
 
+/// The build `render`, `stills`, `export`, `repeat` and `edit` use unless
+/// `--mode` names another: profile, whose Dart is compiled ahead of time,
+/// so a render draws, captures and hashes its frames several times faster
+/// than in a debug build, with the same pixels (all 600 frames of a test
+/// film byte for byte the same in both).
+const defaultBuildMode = 'profile';
+
 /// What the build is made from, and when it was made.
 class MacAppBuild {
   /// The build of the app at [root] in [mode] (`debug`, `profile`,
   /// `release`).
-  MacAppBuild(this.root, {this.mode = 'debug', this.target = defaultTarget});
+  MacAppBuild(
+    this.root, {
+    this.mode = defaultBuildMode,
+    this.target = defaultTarget,
+  });
 
   /// The entry point a `.reel` renders through: the editor, whose build
   /// renders when launched with `BLAQ_REEL_RENDER`.
@@ -335,7 +346,7 @@ class SourceSet {
 /// end of its output.
 Future<String> ensureMacApp({
   required String root,
-  String mode = 'debug',
+  String mode = defaultBuildMode,
   String target = MacAppBuild.defaultTarget,
   bool build = true,
   void Function(String message)? log,

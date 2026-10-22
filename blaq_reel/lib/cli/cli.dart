@@ -599,6 +599,23 @@ class _Stills extends _ReelCommand {
       ..addOption(
         'every',
         help: 'A .reel: a still every this long (1s, 15f), not --at.',
+      )
+      ..addFlag(
+        'changed',
+        negatable: false,
+        help:
+            'A .reel: keep each still of the last sheet whose scene, joins '
+            'and film level are unchanged (and the build the same), and '
+            'draw only the rest.',
+      )
+      ..addOption(
+        'warm',
+        valueHelp: 'MINUTES|off',
+        defaultsTo: '10',
+        help:
+            'A .reel: keep the render app up, out of sight, for this long '
+            'after the stills, so the next call skips its start ("off" '
+            'launches it for this call alone and ends a warm one).',
       );
     addMacOptions(argParser);
   }

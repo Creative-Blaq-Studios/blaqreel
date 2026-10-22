@@ -2,6 +2,40 @@
 
 ## Unreleased (render-3d)
 
+### Fast stills
+
+- **Builds are profile builds by default** (`--mode debug` for the old
+  one) for `render`, `stills`, `export`, `repeat` and `edit`. Their Dart
+  is compiled ahead of time, so a frame draws in about 3 ms where debug
+  took 9, with the same pixels: a 600-frame test film was byte for byte the
+  same in both. `doctor` reports which modes are built.
+- **Frames are hashed natively**: SHA-256 through macOS's CommonCrypto
+  (`frameSha256`), the same digest as package:crypto's in a few
+  milliseconds a frame where Dart's took about 145. A render spent more
+  time hashing its frames than drawing them; the stills' capture is 5×
+  quicker.
+- **`stills --changed`**: each still in `stills.json` now carries a key,
+  the SHA-256 of what its pixels are made from (the film level as drawn,
+  the frame, each scene showing with its first frame and the joins beside
+  it, the build, swapped grounds, captions). With `--changed`, stills whose
+  key is unchanged since the last sheet are read back, checked against
+  their hash and kept; only the rest are drawn. Notes, music, cues,
+  remarks and the export block change no key.
+- **A warm render app for `stills`**: the render app stays up out of sight
+  for `--warm` minutes (10) after a call and takes the next call's stills
+  as a job over a local socket, reading the film afresh. It holds the
+  render lock only while it draws, is watched like a launch (a job that
+  stops printing gets it sampled and killed, its lock let go), and quits
+  when idle, when its build changes, when a job fails or when its state
+  file (`app_reels/out/warm/`) goes. `--warm off` launches cold and tells a
+  warm one to quit.
+- **The stills' PNGs are written while the next frames draw**, and kept
+  stills are read back in parallel.
+- **Every `render` and `stills` says where its time went**: a last line
+  such as `time: check 0.0 s · launch 0.2 s · warm-up 11.4 s · draw 2.1 s
+  · capture 0.4 s · sheet 0.2 s`, and a `timings` block (each stage's
+  milliseconds) in the report and `stills.json`.
+
 ### Setting up, from a fresh-install rehearsal
 
 - **`init` writes a Mac-path host**: a `prepare`, the screen on

@@ -25,7 +25,7 @@ void main() {
     file('app_reels/editor_main.dart', t0);
     file('app_reels/shots/promo.reel', t0, 'film "promo"\n');
     file('macos/Runner/MainFlutterWindow.swift', t0);
-    const app = 'build/macos/Build/Products/Debug/app.app/Contents';
+    const app = 'build/macos/Build/Products/Profile/app.app/Contents';
     file(
       '$app/Info.plist',
       t0.add(const Duration(minutes: 5)),
@@ -105,20 +105,26 @@ void main() {
       expect(b.buildRoot, '$root/app_reels/editor');
       expect(
         b.products,
-        '$root/app_reels/editor/build/macos/Build/Products/Debug',
+        '$root/app_reels/editor/build/macos/Build/Products/Profile',
       );
       expect(b.buildArguments, [
         'build',
         'macos',
-        '--debug',
+        '--profile',
         '-t',
         '../editor_main.dart',
       ]);
       expect(b.staleBecause(), 'not built yet');
+      // A profile build unless asked for another, found in its own folder.
+      expect(defaultBuildMode, 'profile');
+      expect(
+        MacAppBuild(root, mode: 'debug').products,
+        '$root/app_reels/editor/build/macos/Build/Products/Debug',
+      );
 
       // And once built, the editor package's runner and pubspec count
       const app =
-          'app_reels/editor/build/macos/Build/Products/Debug/a.app/Contents';
+          'app_reels/editor/build/macos/Build/Products/Profile/a.app/Contents';
       file(
         '$app/Info.plist',
         t0.add(const Duration(minutes: 5)),

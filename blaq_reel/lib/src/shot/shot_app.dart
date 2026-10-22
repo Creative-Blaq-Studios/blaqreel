@@ -6,13 +6,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../clock/frame_capture.dart';
 import '../clock/frame_clock.dart';
 import '../clock/frame_encoder.dart';
+import '../clock/frame_hash.dart';
 import '../editor/editor_app.dart' show reelAppFolder;
 import '../ffmpeg_path.dart';
 import '../fonts.dart';
@@ -24,8 +24,12 @@ import '../doc/backdrop.dart';
 import '../doc/film.dart';
 import '../export/job.dart';
 import '../export/plan.dart';
+import '../export/still_keys.dart';
+import '../export/launch.dart' show RenderLock;
 import '../export/stills.dart';
+import '../export/warm.dart';
 import '../time.dart';
+import '../sound/captions.dart';
 import '../sound/film_sound.dart';
 import 'contact_sheet.dart';
 import 'film_stage.dart';
@@ -62,6 +66,15 @@ import 'shot_stage.dart';
 ///   `every:1s`), each scene replayed from the frame it mounts on, as PNGs
 ///   in `<folder>`, with `contact.png` and `stills.json`.
 /// - `BLAQ_REEL_WARMUP=0`: no warm-up pass before the frames.
+/// - `BLAQ_REEL_SERVE=<state file>`: stay up as a warm app (`blaq_reel
+///   stills` starts one): listen on 127.0.0.1, say where in that file, and
+///   take stills jobs one at a time, each with its own settings (these
+///   variables), under the render lock it names, until idle for
+///   `BLAQ_REEL_SERVE_IDLE` seconds (600), the file goes, or a job fails.
+/// - `BLAQ_REEL_STILLS_KEEP=1`: with `BLAQ_REEL_STILLS`, keep each still
+///   of the last sheet in `<folder>` whose key (what its pixels are made
+///   from: `still_keys.dart`) is unchanged, and draw only the rest
+///   (`blaq_reel stills --changed`).
 class ShotConfig {
   /// The shot's JSON.
   final String script;
@@ -110,6 +123,9 @@ class ShotConfig {
   /// Whether the frames are played through once before they are drawn.
   final bool warmUp;
 
+  /// Whether stills unchanged since the last sheet are kept, not drawn.
+  final bool keepStills;
+
   /// A launch's settings.
   const ShotConfig({
     required this.script,
@@ -127,6 +143,7 @@ class ShotConfig {
     this.sound = true,
     this.stills,
     this.warmUp = true,
+    this.keepStills = false,
   });
 
   /// Reads `BLAQ_REEL_GROUNDS`' form: `<scene>=<ground>` pairs between
@@ -139,13 +156,13 @@ class ShotConfig {
         ),
   };
 
-  /// Reads the defines and the environment; [script] when neither names a
-  /// shot.
-  factory ShotConfig.read(String script) {
-    final env = Platform.environment;
+  /// Reads the defines and the environment ([env], else the launch's own);
+  /// [script] when neither names a shot.
+  factory ShotConfig.read(String script, {Map<String, String>? env}) {
+    final vars = env ?? Platform.environment;
     String? get(String define, String key) {
       if (define.isNotEmpty) return define;
-      final v = env[key];
+      final v = vars[key];
       return v == null || v.isEmpty ? null : v;
     }
 
@@ -163,6 +180,7 @@ class ShotConfig {
     const sound = String.fromEnvironment('BLAQ_REEL_SOUND');
     const stills = String.fromEnvironment('BLAQ_REEL_STILLS');
     const warmUp = String.fromEnvironment('BLAQ_REEL_WARMUP');
+    const keep = String.fromEnvironment('BLAQ_REEL_STILLS_KEEP');
     final stillsWords = get(stills, 'BLAQ_REEL_STILLS');
     final framesWord = get(frames, 'BLAQ_REEL_FRAMES');
     final pngs = framesWord == null || framesWord == '1' || framesWord == '0'
@@ -193,6 +211,7 @@ class ShotConfig {
       sound: get(sound, 'BLAQ_REEL_SOUND') != '0',
       stills: stillsWords == null ? null : StillsPick.fromWords(stillsWords),
       warmUp: get(warmUp, 'BLAQ_REEL_WARMUP') != '0',
+      keepStills: get(keep, 'BLAQ_REEL_STILLS_KEEP') == '1',
     );
   }
 }
@@ -215,6 +234,7 @@ void blaqReelShot({
   required String script,
   String? root,
 }) {
+  launchStamps.mark('main');
   FrameClock.run(() {
     final dir = reelAppFolder(root);
     if (dir != null) Directory.current = dir;
@@ -243,6 +263,51 @@ void blaqReelShot({
     }
     runApp(ShotApp(host: host, kit: kit, film: film, config: config));
   });
+}
+
+/// When each stage of this launch was reached, for the timings a render's
+/// report and `stills.json` carry.
+final launchStamps = LaunchStamps();
+
+/// Moments of a launch by name, and how long stretches of it took: what a
+/// render or a stills run reports under `timings`, so the time a command
+/// takes can be put down to its stages.
+class LaunchStamps {
+  final _at = <String, DateTime>{};
+  final _spent = <String, int>{};
+
+  /// Marks [name] as reached now (the first time only).
+  void mark(String name) => _at.putIfAbsent(name, DateTime.now);
+
+  /// Adds [d] to the stretch [name].
+  void add(String name, Duration d) =>
+      _spent[name] = (_spent[name] ?? 0) + d.inMicroseconds;
+
+  /// Runs [body], adding the time it takes to [name].
+  Future<T> time<T>(String name, Future<T> Function() body) async {
+    final w = Stopwatch()..start();
+    try {
+      return await body();
+    } finally {
+      add(name, w.elapsed);
+    }
+  }
+
+  /// Starts a warm app's next job: its stretches from none, its moments
+  /// from now.
+  void startJob() {
+    _spent.clear();
+    _at.removeWhere((k, _) => k != 'main');
+  }
+
+  /// The moments (wall-clock, ISO) and the stretches (milliseconds).
+  Map<String, Object?> toJson() => {
+    'at': {for (final e in _at.entries) e.key: e.value.toIso8601String()},
+    'ms': {
+      for (final e in _spent.entries)
+        e.key: double.parse((e.value / 1000).toStringAsFixed(1)),
+    },
+  };
 }
 
 /// The shot's window: a film (a lone scene is a film of one), played live
@@ -284,14 +349,17 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
   Ticker? _ticker;
   FilmSound? _sound;
 
-  bool get _rendering => widget.config.out != null || _job != null;
+  /// The film and the launch's settings: the widget's, or a warm app's
+  /// current job's.
+  late FilmDoc _film = widget.film;
+  late ShotConfig _config = widget.config;
 
-  ExportJob? get _job => widget.config.job;
+  bool get _rendering => _config.out != null || _job != null;
+
+  ExportJob? get _job => _config.job;
 
   /// Pixels to a point: the job's frame's, else the film's two.
   double get _ratio => _job?.fit.ratio ?? shotPixelRatio;
-
-  FilmDoc get _film => widget.film;
 
   @override
   void initState() {
@@ -309,30 +377,56 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
   }
 
   void _say(String s) {
-    stdout.writeln('[${DateTime.now().toIso8601String()}] blaq_reel shot: $s');
+    final line = '[${DateTime.now().toIso8601String()}] blaq_reel shot: $s';
+    stdout.writeln(line);
+    _serveLog?.writeln(line);
+    final out = _jobOut;
+    if (out != null && !_jobGone) {
+      try {
+        out.writeln(line);
+      } on Object {
+        _jobGone = true;
+      }
+    }
   }
+
+  /// A warm app's log, its job's socket (which hears every line [_say]
+  /// prints), and whether the command that sent the job has gone.
+  IOSink? _serveLog;
+  Socket? _jobOut;
+  bool _jobGone = false;
 
   Future<void> _start() async {
     try {
+      launchStamps.mark('firstFrame');
       if (_rendering) _say('started: the first frame is up');
-      await loadBundledFonts();
-      await widget.host.prepare?.call();
+      await launchStamps.time('fonts', loadBundledFonts);
+      await launchStamps.time(
+        'hostPrepare',
+        () async => widget.host.prepare?.call(),
+      );
       final spec = PhoneSpec(
         screen: widget.kit.device.size,
         bezel: widget.kit.device.bezel,
       );
+      // A warm app's jobs each bring a film of their own.
+      final serve = Platform.environment['BLAQ_REEL_SERVE'] ?? '';
       // Every voice line voiced (or read from where it was kept) before a
       // frame is drawn, so its captions are there from the first.
-      if (widget.config.sound) {
-        _sound = await FilmSound.prepare(
-          _film,
-          root: Directory.current.path,
-          ffmpeg: widget.config.ffmpeg,
-          log: _say,
+      if (_config.sound && serve.isEmpty) {
+        _sound = await launchStamps.time(
+          'soundPrepare',
+          () => FilmSound.prepare(
+            _film,
+            root: Directory.current.path,
+            ffmpeg: _config.ffmpeg,
+            log: _say,
+          ),
         );
       }
       // Brings flutter_scene's shaders up; each phone gets its own stage.
-      await Stage3DScene.create(spec: spec);
+      await launchStamps.time('stage3d', () => Stage3DScene.create(spec: spec));
+      launchStamps.mark('ready');
       if (_rendering) _say('the 3D stage is up');
       final pool = Stage3DPool(spec);
       if (!_rendering) {
@@ -355,13 +449,17 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
         return;
       }
       _pool = pool;
+      if (serve.isNotEmpty) {
+        await _serve(serve);
+        return;
+      }
       final render = _ShotRender(this);
-      await (widget.config.stills == null ? render.run() : render.stills());
+      await (_config.stills == null ? render.run() : render.stills());
       exit(0);
     } on Object catch (e, st) {
       _say('failed: $e\n$st');
       final job = _job;
-      final out = job == null ? widget.config.out : File(job.file).parent.path;
+      final out = job == null ? _config.out : File(job.file).parent.path;
       if (out != null) {
         File(job == null ? '$out/error.txt' : '${_stem(job.file)}.error.txt')
           ..createSync(recursive: true)
@@ -370,6 +468,165 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
       }
       if (mounted) setState(() => _status = '$e');
     }
+  }
+
+  /// Stays up as a warm app: listens on 127.0.0.1, writes where to
+  /// [statePath], and takes stills jobs one at a time until it has been
+  /// idle too long, its state file goes (another build's app took its
+  /// place, or someone removed it), or a job fails.
+  Future<void> _serve(String statePath) async {
+    final idle = Duration(
+      seconds:
+          int.tryParse(Platform.environment['BLAQ_REEL_SERVE_IDLE'] ?? '') ??
+          600,
+    );
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final me = WarmState(
+      pid: pid,
+      port: server.port,
+      token: WarmState.newToken(),
+      build: buildIdentityOf(Platform.resolvedExecutable),
+      protocol: warmProtocol,
+    );
+    _serveLog = File('$statePath.log').openWrite();
+    me.write(statePath);
+    _say(
+      'warm: listening on ${server.port} (pid $pid); quits after '
+      '${idle.inSeconds} s idle',
+    );
+    var last = DateTime.now();
+    var busy = false;
+    Never quit(String why) {
+      _say('warm: quitting ($why)');
+      if (WarmState.read(statePath)?.pid == pid) {
+        try {
+          File(statePath).deleteSync();
+        } on FileSystemException {
+          // Gone already.
+        }
+      }
+      exit(0);
+    }
+
+    Timer.periodic(const Duration(seconds: 2), (_) {
+      if (busy) return;
+      if (WarmState.read(statePath)?.pid != pid) {
+        quit('its state file is gone');
+      }
+      if (DateTime.now().difference(last) > idle) quit('idle');
+    });
+    await for (final socket in server) {
+      busy = true;
+      var ok = true;
+      try {
+        ok = await _serveJob(socket, me.token);
+      } finally {
+        busy = false;
+        last = DateTime.now();
+      }
+      if (!ok) quit('a job failed');
+    }
+  }
+
+  /// One warm job from [socket]: its settings, its lock, its stills.
+  /// False when it failed (the app then quits, so the next starts clean).
+  Future<bool> _serveJob(Socket socket, String token) async {
+    final first = Completer<String?>();
+    socket
+        .cast<List<int>>()
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen(
+          (l) {
+            if (!first.isCompleted) first.complete(l);
+          },
+          onDone: () {
+            _jobGone = true;
+            if (!first.isCompleted) first.complete(null);
+          },
+          onError: (Object _) {
+            _jobGone = true;
+            if (!first.isCompleted) first.complete(null);
+          },
+          cancelOnError: true,
+        );
+    final line = await first.future.timeout(
+      const Duration(seconds: 10),
+      onTimeout: () => null,
+    );
+    Map<String, Object?>? ask;
+    try {
+      ask = line == null ? null : jsonDecode(line) as Map<String, Object?>;
+    } on FormatException {
+      ask = null;
+    }
+    if (ask == null || ask['token'] != token) {
+      socket.destroy();
+      return true;
+    }
+    _jobGone = false;
+    _jobOut = socket;
+    var code = 1;
+    RenderLock? lock;
+    var held = false;
+    try {
+      final lockPath = ask['lock'] as String?;
+      if (lockPath != null) {
+        lock = RenderLock(lockPath);
+        await lock.take(waiting: _say);
+      }
+      held = true;
+      _say(warmLockTaken);
+      launchStamps
+        ..startJob()
+        ..mark('firstFrame');
+      final env = (ask['env']! as Map).cast<String, String>();
+      final config = ShotConfig.read(widget.config.script, env: env);
+      if (config.stills == null || config.out == null) {
+        throw StateError('a warm app takes stills only');
+      }
+      final film = FilmDoc.load(config.script)..swapGrounds(config.grounds);
+      FrameClock.instance.inApp(
+        () => setState(() {
+          _film = film;
+          _config = config;
+        }),
+      );
+      _sound = config.sound
+          ? await launchStamps.time(
+              'soundPrepare',
+              () => FilmSound.prepare(
+                film,
+                root: Directory.current.path,
+                ffmpeg: config.ffmpeg,
+                log: _say,
+              ),
+            )
+          : null;
+      await _ShotRender(this).stills();
+      code = 0;
+    } on Object catch (e, st) {
+      _say('failed: $e\n$st');
+      final out = _config.out;
+      if (out != null) {
+        File('$out/error.txt')
+          ..createSync(recursive: true)
+          ..writeAsStringSync('$e\n$st');
+      }
+    } finally {
+      lock?.release();
+      if (held && lock != null) _say(warmLockLetGo);
+      _jobOut = null;
+    }
+    try {
+      socket.writeln(jsonEncode({'exit': code}));
+      await socket.flush();
+      await socket.close();
+    } on Object {
+      // The command went away; it reads the job's files, if any.
+    }
+    socket.destroy();
+    return code == 0;
   }
 
   void _mount(bool shown) => FrameClock.instance.inApp(
@@ -381,6 +638,24 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
       }
     }),
   );
+
+  /// What a still's pixels are made from beyond the script (see
+  /// [stillKey]): this build, the grounds swapped for this launch, the
+  /// frame's alpha and ratio, and the voice-over's captions.
+  Map<String, Object?> _stillLaunch() => {
+    'build': buildIdentityOf(Platform.resolvedExecutable),
+    'grounds': {for (final e in _config.grounds.entries) e.key: e.value.words},
+    'alpha': _config.alpha,
+    'ratio': _ratio,
+    'captions': [
+      for (final p in _sound?.captions.phrases ?? const <CaptionPhrase>[])
+        [
+          p.from,
+          p.to,
+          for (final w in p.words) [w.word, w.start, w.end],
+        ],
+    ],
+  };
 
   Size get _stageSize {
     final fit = _job?.fit;
@@ -399,7 +674,7 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
             pool: _pool!,
             time: _time,
             handle: _handle,
-            transparent: widget.config.alpha || _job?.kind == OutputKind.alpha,
+            transparent: _config.alpha || _job?.kind == OutputKind.alpha,
             pixelRatio: _rendering ? _ratio : null,
             onClock: _rendering,
             frameSize: _job == null ? null : _stageSize,
@@ -487,7 +762,7 @@ class _ShotRender {
   final _ShotAppState app;
 
   FilmDoc get film => app._film;
-  ShotConfig get config => app.widget.config;
+  ShotConfig get config => app._config;
   FrameClock get clock => FrameClock.instance;
   ExportJob? get job => config.job;
 
@@ -510,6 +785,9 @@ class _ShotRender {
   /// reaches their apps, the stage moves to it, and it settles. A scene
   /// first shown on it is found and read first, then acted on again.
   Future<int> _frame(int n) async {
+    if (app._jobGone) {
+      throw StateError('the command that asked for these stills went away');
+    }
     if (!_drawn) {
       _drawn = true;
       _note('first frame drawn');
@@ -626,7 +904,7 @@ class _ShotRender {
       '${film.scenes.length} scene${film.scenes.length == 1 ? '' : 's'}'
       '${straight ? ', see-through' : ''}',
     );
-    await _warmUp();
+    await launchStamps.time('warmUp', _warmUp);
 
     final encoder = await FrameEncoder.start(
       file,
@@ -683,7 +961,7 @@ class _ShotRender {
         );
       }
       final captured = one.elapsedMicroseconds;
-      final hash = config.hash ? sha256.convert(frame.rgba).toString() : '';
+      final hash = config.hash ? frameSha256(frame.rgba) : '';
       final hashed = one.elapsedMicroseconds;
       // A clip's head handle: its first frame, held.
       final times = n == from ? 1 + head : 1;
@@ -719,16 +997,23 @@ class _ShotRender {
       );
     }
     clock.release();
+    launchStamps.add('frames', clockWatch.elapsed);
     _note('closing the clip');
-    await encoder.close();
-    await png?.close();
+    await launchStamps.time('encoderClose', () async {
+      await encoder.close();
+      await png?.close();
+    });
     clockWatch.stop();
     // The sound, mixed and laid under the frames just encoded (step 5):
     // under the film's MP4 in every shape. An export's scene clips,
     // see-through films and layers are frames alone.
     final sound = straight || (j != null && j.kind != OutputKind.film)
         ? null
-        : await app._sound?.lay(encoder.path, log: _note);
+        : await launchStamps.time(
+            'soundMix',
+            () async => app._sound?.lay(encoder.path, log: _note),
+          );
+    launchStamps.mark('done');
 
     final seconds = total / film.fps;
     final wall = clockWatch.elapsedMicroseconds / 1e6;
@@ -772,6 +1057,7 @@ class _ShotRender {
       'displayChanged': moved,
       ...held,
       'sound': sound,
+      'timings': launchStamps.toJson(),
       'checks': checks,
       'frameSha256': hashes,
     };
@@ -799,53 +1085,121 @@ class _ShotRender {
         SceneSpan(film.scenes[i].name, film.startFrame(i), film.endFrame(i)),
     ];
     final picked = stillsOf(config.stills!, spans, film.fps);
-    final runs = stillRuns([for (final s in picked) s.frame], spans);
+    if (picked.isEmpty) throw StateError('no stills to draw');
+    final stamps = launchStamps;
+    final width = film.width, height = film.height;
+    final launch = app._stillLaunch();
+    final keys = {
+      for (final s in picked) s.frame: stillKey(film, s.frame, launch: launch),
+    };
+    final rgba = <int, Uint8List>{};
+    final hashes = <int, String>{};
+    // `stills --changed`: a still whose key is last sheet's is kept as it
+    // was drawn (read back and checked against its hash), not drawn again.
+    final kept = <int>{};
+    if (config.keepStills) {
+      await stamps.time('keep', () async {
+        final before = _lastStills('$out/stills.json');
+        await Future.wait([
+          for (final s in picked)
+            if (before[keys[s.frame]] case final last?)
+              () async {
+                final bytes = await _readPng(
+                  config.ffmpeg,
+                  last.file,
+                  width,
+                  height,
+                );
+                if (bytes == null || frameSha256(bytes) != last.sha) return;
+                final file = '$out/${s.fileName}';
+                if (last.file != file) File(last.file).copySync(file);
+                rgba[s.frame] = bytes;
+                hashes[s.frame] = last.sha;
+                kept.add(s.frame);
+              }(),
+        ]);
+      });
+    }
+    final runs = stillRuns([
+      for (final s in picked)
+        if (!kept.contains(s.frame)) s.frame,
+    ], spans);
     final drawing = runs.fold(0, (a, r) => a + r.frames);
+    final toDraw = picked.length - kept.length;
     _note(
-      'stills of ${film.name}: ${picked.length} moments, drawing $drawing '
-      'of ${film.frames} frames in ${runs.length} '
+      'stills of ${film.name}: ${picked.length} moments'
+      '${kept.isEmpty ? '' : ' (${kept.length} unchanged since the last sheet, kept)'}, '
+      'drawing $drawing of ${film.frames} frames in ${runs.length} '
       'run${runs.length == 1 ? '' : 's'}',
     );
     final watch = Stopwatch()..start();
-    final byFrame = {for (final s in picked) s.frame: s};
-    final rgba = <int, Uint8List>{};
-    final hashes = <int, String>{};
+    final pending = <Future<void>>[];
     var done = 0, drawn = 0, told = 0;
+    // What the platform told the app while the stills were drawn, and the
+    // stills drawn while the window's display changed (twice over): those
+    // may not match a render, so they get no key and are never kept.
+    final held = <String>[];
+    final unsure = <int>{};
     for (final run in runs) {
-      await _warmUp(run.from, run.to);
-      clock.hold();
-      app._mount(true);
-      final want = run.capture.toSet();
-      for (var n = run.from; n < run.to; n++) {
-        await _frame(n);
-        drawn++;
-        if (want.contains(n)) {
-          final frame = await captureFrame(
-            app._stageKey,
-            pixelRatio: app._ratio,
-            straight: straight,
+      for (var attempt = 1; ; attempt++) {
+        final moved = await _stillsRun(
+          run,
+          onFrame: () {
+            drawn++;
+            if (watch.elapsedMilliseconds - told > 1000) {
+              told = watch.elapsedMilliseconds;
+              _note('frame $drawn of $drawing ($done of $toDraw stills)');
+            }
+          },
+          onStill: (n, bytes) {
+            rgba[n] = bytes;
+            hashes[n] = frameSha256(bytes);
+            final file =
+                '$out/${picked.firstWhere((s) => s.frame == n).fileName}';
+            // Its PNG is made while the next frames draw.
+            pending.add(
+              stamps.time(
+                'pngEach',
+                () => _writePng(config.ffmpeg, bytes, width, height, file),
+              ),
+            );
+            if (attempt == 1) done++;
+          },
+        );
+        held.addAll(clock.heldEvents);
+        if (moved == null) break;
+        if (attempt == 2) {
+          unsure.addAll(run.capture);
+          _note(
+            'warning: the window\'s display changed while frames '
+            '${run.from}-${run.to - 1} were drawn, twice ($moved); their '
+            'stills may not match a render',
           );
-          rgba[n] = frame.rgba;
-          hashes[n] = sha256.convert(frame.rgba).toString();
-          done++;
+          break;
         }
-        if (watch.elapsedMilliseconds - told > 1000 || n == run.to - 1) {
-          told = watch.elapsedMilliseconds;
-          _note('frame $drawn of $drawing ($done of ${picked.length} stills)');
-        }
+        // Frames from then on may not match another launch's: the run is
+        // drawn again, on the display as it is now.
+        _note(
+          'the window\'s display changed while frames ${run.from}-'
+          '${run.to - 1} were drawn ($moved); drawing them again',
+        );
+        await Future.wait(pending);
       }
-      app._mount(false);
-      await clock.redraw();
-      clock.release();
       await FrameClock.realPause(const Duration(milliseconds: 300));
     }
-    final width = film.width, height = film.height;
-    final files = <String>[];
-    for (final s in picked) {
-      final file = '$out/${s.fileName}';
-      await _writePng(config.ffmpeg, rgba[s.frame]!, width, height, file);
-      files.add(file);
+    _note('frame $drawn of $drawing ($done of $toDraw stills)');
+    final pngWatch = Stopwatch()..start();
+    await Future.wait(pending);
+    stamps.add('png', pngWatch.elapsed);
+    // Last time's stills that are not this time's go.
+    final files = {for (final s in picked) '$out/${s.fileName}'};
+    for (final f in Directory(out).listSync().whereType<File>()) {
+      if (RegExp(r'/f\d{4,}-[\d.]+s\.png$').hasMatch(f.path) &&
+          !files.contains(f.path)) {
+        f.deleteSync();
+      }
     }
+    final sheetWatch = Stopwatch()..start();
     final layout = ContactSheetLayout(
       picked.length,
       frameWidth: width,
@@ -864,6 +1218,8 @@ class _ShotRender {
     );
     final contact = '$out/contact.png';
     File(contact).writeAsBytesSync(sheet);
+    stamps.add('contactSheet', sheetWatch.elapsed);
+    stamps.mark('done');
     final seconds = watch.elapsedMicroseconds / 1e6;
     File('$out/stills.json').writeAsStringSync(
       const JsonEncoder.withIndent('  ').convert({
@@ -875,6 +1231,7 @@ class _ShotRender {
         'pick': config.stills!.words,
         'contactSheet': contact,
         'framesDrawn': drawing,
+        'kept': kept.length,
         'runs': [
           for (final r in runs) {'from': r.from, 'capture': r.capture},
         ],
@@ -887,17 +1244,74 @@ class _ShotRender {
               'scenes': s.scenes,
               'file': '$out/${s.fileName}',
               'sha256': hashes[s.frame],
+              'key': unsure.contains(s.frame) ? null : keys[s.frame],
+              'kept': kept.contains(s.frame),
+              if (unsure.contains(s.frame)) 'displayChanged': true,
             },
         ],
-        'heldEvents': clock.heldEvents,
+        'displayChanged': unsure.isNotEmpty,
+        'heldEvents': held,
+        'timings': stamps.toJson(),
       }),
     );
     _note(
-      'drew ${picked.length} stills ($drawing frames) in '
+      'drew $toDraw of ${picked.length} stills ($drawing frames) in '
       '${seconds.toStringAsFixed(1)}s; contact sheet $contact',
     );
     File('$out/stills.log.txt').writeAsStringSync('$_log');
-    if (byFrame.isEmpty) throw StateError('no stills to draw');
+  }
+
+  /// `BLAQ_REEL_METRICS_AT=<frame>`: the window's metrics are said to
+  /// change on that frame, once (to test the stills' redraw).
+  static final _metricsAt = int.tryParse(
+    Platform.environment['BLAQ_REEL_METRICS_AT'] ?? '',
+  );
+  static bool _metricsDone = false;
+
+  /// Draws [run] once: its warm-up, then its frames from the scene's
+  /// mount, [onFrame] after each and [onStill] with each still's pixels.
+  /// Returns the first change of the window's display the clock held back
+  /// meanwhile (the frames after it may not match a render), or null.
+  Future<String?> _stillsRun(
+    StillRun run, {
+    required void Function() onFrame,
+    required void Function(int frame, Uint8List rgba) onStill,
+  }) async {
+    final stamps = launchStamps;
+    await stamps.time('warmUp', () => _warmUp(run.from, run.to));
+    clock.hold();
+    app._mount(true);
+    final want = run.capture.toSet();
+    try {
+      for (var n = run.from; n < run.to; n++) {
+        await stamps.time('draw', () => _frame(n));
+        if (n == _metricsAt && !_metricsDone) {
+          // A test of what follows: the engine's own call, as when the
+          // window's display changes.
+          _metricsDone = true;
+          clock.handleMetricsChanged();
+        }
+        onFrame();
+        if (want.contains(n)) {
+          final w = Stopwatch()..start();
+          final frame = await captureFrame(
+            app._stageKey,
+            pixelRatio: app._ratio,
+            straight: straight,
+          );
+          onStill(n, frame.rgba);
+          stamps.add('capture', w.elapsed);
+        }
+      }
+      for (final e in clock.heldEvents) {
+        if (e.contains('metrics')) return e;
+      }
+      return null;
+    } finally {
+      app._mount(false);
+      await clock.redraw();
+      clock.release();
+    }
   }
 
   /// What frame [n] shows: each scene at its own time, how its join moves
@@ -965,6 +1379,51 @@ String _stem(String path) {
   final slash = path.lastIndexOf('/');
   final dot = path.lastIndexOf('.');
   return dot > slash ? path.substring(0, dot) : path;
+}
+
+/// The last sheet's stills (`stills.json`) by key: their files and hashes.
+/// None when there is no sheet, or one written before keys.
+Map<String, ({String file, String sha})> _lastStills(String path) {
+  final f = File(path);
+  if (!f.existsSync()) return const {};
+  try {
+    final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+    return {
+      for (final s
+          in (j['stills'] as List? ?? const []).cast<Map<String, Object?>>())
+        if (s['key'] is String && s['sha256'] is String && s['file'] is String)
+          s['key']! as String: (
+            file: s['file']! as String,
+            sha: s['sha256']! as String,
+          ),
+    };
+  } on Object {
+    return const {};
+  }
+}
+
+/// The PNG at [file] read back as RGBA through FFmpeg; null when it is not
+/// there or not [width] × [height].
+Future<Uint8List?> _readPng(
+  String ffmpeg,
+  String file,
+  int width,
+  int height,
+) async {
+  if (!File(file).existsSync()) return null;
+  final p = await Process.start(ffmpeg, [
+    '-loglevel', 'error', //
+    '-i', file,
+    '-f', 'rawvideo',
+    '-pix_fmt', 'rgba',
+    'pipe:1',
+  ]);
+  p.stderr.drain<void>().ignore();
+  final b = BytesBuilder(copy: false);
+  await p.stdout.forEach(b.add);
+  if (await p.exitCode != 0) return null;
+  final bytes = b.takeBytes();
+  return bytes.length == width * height * 4 ? bytes : null;
 }
 
 /// [rgba] (straight or opaque) as a PNG at [file], through FFmpeg.
