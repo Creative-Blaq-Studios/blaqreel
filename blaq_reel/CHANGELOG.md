@@ -16,7 +16,9 @@
   background of its own lifts on the colour it sat on, in its card's
   corners; that backing clipped the row too, and a row runs to the edges
   of its slot, so its corners' letters were cut ("ating out", "R1,50").
-  The backing is now painted behind the row, not clipped around it.
+  The backing is now painted behind the row, not clipped around it
+  (`LiftBacking`), and `test/lift_backing_test.dart` checks a lifted
+  row's corner pixels are drawn.
 
 ### The brief
 

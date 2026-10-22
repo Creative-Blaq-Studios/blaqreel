@@ -38,6 +38,7 @@ import '../stage3d/stage.dart';
 import '../stage3d/stage_camera.dart';
 import '../stage3d/view_space.dart';
 import '../time.dart';
+import 'backing.dart';
 
 /// A shot is laid out at half its frame's pixels and captured at 2×.
 const double shotPixelRatio = 2;
@@ -897,7 +898,7 @@ class _ShotStageState extends State<ShotStage> {
       // A part with no background of its own (a row of a list) lifts on
       // one: the colour it sat on, in its card's corners, so it reads as a
       // piece of the app and not as words floating over it.
-      copy = _Backing(
+      copy = LiftBacking(
         of: () {
           final f = _found[i];
           return f == null || f.own != null ? null : (f.ground, _liftShape(f));
@@ -1812,50 +1813,6 @@ class _PathClipper extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(_PathClipper old) => old.path != path;
-}
-
-/// A lifted copy on a background of its own, when [of] gives one: the
-/// colour its part sat on, in [PartShape]'s outline. With none, the copy
-/// as it is.
-class _Backing extends StatelessWidget {
-  const _Backing({required this.of, required this.child});
-
-  final (ValueNotifier<Color>, PartShape)? Function() of;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final backing = of();
-    if (backing == null) return child;
-    final (ground, shape) = backing;
-    // The backing is painted behind the row, not clipped around it: a row
-    // runs to the edges of its slot, so clipping it to its card's corners
-    // cut the first and last letters of its top and bottom lines.
-    return ValueListenableBuilder<Color>(
-      valueListenable: ground,
-      builder: (_, colour, child) =>
-          CustomPaint(painter: _ShapePainter(shape, colour), child: child),
-      child: child,
-    );
-  }
-}
-
-/// Fills a [PartShape] fitted to the painted box.
-class _ShapePainter extends CustomPainter {
-  _ShapePainter(this.shape, this.colour);
-
-  final PartShape shape;
-  final Color colour;
-
-  @override
-  void paint(Canvas canvas, Size size) => canvas.drawPath(
-    shape.pathIn(Offset.zero & size),
-    Paint()..color = colour,
-  );
-
-  @override
-  bool shouldRepaint(_ShapePainter old) =>
-      old.shape != shape || old.colour != colour;
 }
 
 /// A copy of [source]'s widget as the screen has it now: rebuilt whenever
