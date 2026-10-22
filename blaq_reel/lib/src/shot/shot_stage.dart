@@ -554,7 +554,14 @@ class _ShotStageState extends State<ShotStage> {
       setState(() {});
       widget.handle?.found.ring();
     }
-    final all = _found.length == parts.length;
+    // A part is due at its lift: one the app builds later (a row as
+    // speech is heard, a chart once an answer comes) is looked for every
+    // frame until then, and only a part due and missing holds the stage.
+    final due = [
+      for (var i = 0; i < parts.length; i++)
+        if (_due(parts[i])) i,
+    ];
+    final all = due.every(_found.containsKey);
     // A hidden phone's screen is never painted, so there is nothing to
     // read: what its parts leave is never seen either.
     if (!widget.scene.phone.visible) {
@@ -566,8 +573,11 @@ class _ShotStageState extends State<ShotStage> {
       _readGrounds(root);
     }
     widget.handle?._ready = all && _found.values.every((f) => f.groundKnown);
-    if (!all) _lookSoon();
+    if (_found.length < parts.length) _lookSoon();
   }
+
+  /// Whether part [p] must be found by now: from its lift on.
+  bool _due(PartLayer p) => p.lift <= _now.t + 1e-6;
 
   /// See [ShotStageHandle.waitingFor].
   List<String> _waitingFor() {
@@ -610,17 +620,23 @@ class _ShotStageState extends State<ShotStage> {
           : ' (it draws ${like.take(4).join(', ')})';
     }
 
+    String lift(PartLayer p) =>
+        p.lift > 0 ? ' at its lift (${_seconds(p.lift)})' : '';
     return [
       for (var i = 0; i < parts.length; i++)
-        if (_found[i] == null)
+        if (_found[i] == null && _due(parts[i]))
           'part ${parts[i].type}'
               '${parts[i].index > 0 ? ' #${parts[i].index + 1}' : ''} '
-              'matches no widget on the screen “$screen”${hint(parts[i])}'
+              'matches no widget on the screen “$screen”${lift(parts[i])}'
+              '${hint(parts[i])}'
         else if (!_found[i]!.groundKnown)
           'part ${parts[i].type}: found, but the colour under it was never '
               'read',
     ];
   }
+
+  static String _seconds(double s) =>
+      '${s.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')}s';
 
   /// How many letters must change to make [a] into [b] (Levenshtein).
   static int _editDistance(String a, String b) {

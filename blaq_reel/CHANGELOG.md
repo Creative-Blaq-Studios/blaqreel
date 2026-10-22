@@ -4,6 +4,13 @@
 
 ### Fixed
 
+- **A part the app builds later can lift.** Parts were found only when a
+  scene mounted, so a widget the app makes later (Say it's rows as the
+  words are heard, Ask's chart once it answers) failed the scene with
+  "never found its parts in 20 s". A part now has to be on its screen
+  only from its `lift at`: it is looked for every frame until then, the
+  render waits for it on the frame it is due, and fails naming the part
+  and its lift only when it is still missing then.
 - **`tap` reaches the app.** A tap was sent to the window at the point the
   camera drew its widget, and in a render the panel laid over the stage
   took every press (a stage larger than the window lost the rest), so no

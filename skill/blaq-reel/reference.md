@@ -429,7 +429,10 @@ is x and y from its slot, z above the glass.
   `linear`.
 - **Parts** are found by the widget's class name as the source writes it
   (private names too, `_LeadGoalCard`), `#2` for the second of that type,
-  top to bottom. A part leaves its kind's default in its slot (rows and
+  top to bottom. A part has to be on its screen only from its `lift at`:
+  one the app builds later (a row as speech is heard, a chart once an
+  answer comes) is looked for every frame until then, and a render fails
+  naming the part only when it is still missing at its lift. A part leaves its kind's default in its slot (rows and
   cards a ghost; buttons, text and fields the original; photos a gap). To
   take a widget off the screen without a trace: `leave gap` and `at 0s
   opacity 0%`, not `hidden` (a hidden part leaves nothing in its slot, so

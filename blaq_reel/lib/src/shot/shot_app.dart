@@ -799,7 +799,9 @@ class _ShotRender {
     });
     await clock.step(t);
     var redraws = await clock.settle();
-    if (app._handle.takeMounted()) {
+    // A scene just mounted, or a part due at its lift on this frame that is
+    // not found and read yet: found first, then acted on again.
+    if (app._handle.takeMounted() || !app._handle.ready) {
       redraws += await _ready();
       clock.inApp(() {
         app._handle.act(secondsOf(t));

@@ -315,7 +315,7 @@ A key line keys every property it names at that time, arriving along its `ease` 
 | `name "<name>"` | What the editor calls it (its type when left out). |
 | `kind row\|card\|button\|text\|field\|photo` | What kind of widget it is, which picks its default look. |
 | `hidden` | Not drawn. |
-| `lift at <time>` | When it leaves the glass. |
+| `lift at <time>` | When it leaves the glass. The part has to be on the screen only from then: one the app builds later (a row as speech is heard, a chart once an answer comes) is looked for every frame until its lift, and a render fails naming it only when it is still missing at its lift. |
 | `leave original\|ghost\|gap\|well\|skeleton` | What it leaves in its slot. Left out: its kind's default (rows and cards a ghost; buttons, text and fields the original; photos a gap). What it leaves keeps the part's shape: a card's own corners, or for a part that draws no background of its own (a row of a list) its slot inside the corners of the card that holds it. Such a part lifts on a background of the colour it sat on, in that card's corners (else the kit's `liftRadius`). |
 | `shadow <percent>` | How dark its shadow gets (18%). |
 | `ghost <percent> [blur <n>] [saturation <percent>] [patch <colour>]` | How a ghost looks. |
