@@ -78,6 +78,7 @@ export 'src/reel_locale.dart';
 export 'src/render.dart';
 export 'src/runner.dart';
 export 'src/scene.dart';
+export 'src/status_bar.dart';
 export 'src/spec.dart';
 export 'src/stage.dart';
 export 'src/time.dart';

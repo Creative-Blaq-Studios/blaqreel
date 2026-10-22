@@ -672,6 +672,10 @@ class _FilmStageState extends State<FilmStage> {
             fovScale: place == null
                 ? widget.fovScale
                 : widget.fovScale * place.height / box.height / f!.scale,
+            // A crossfade's shared camera, and a zoom-through's enlargement,
+            // both drawn by the camera (see SceneShow.camera, ShotStage.zoom).
+            camera: s.camera,
+            zoom: s.scale,
           ),
         ),
       );
@@ -695,29 +699,49 @@ class _FilmStageState extends State<FilmStage> {
         ],
       );
     }
-    if (s.dx != 0 || s.dy != 0 || s.scale != 1) {
-      final c = box.center(Offset.zero);
-      final m =
-          Matrix4.translationValues(
-              // Whole pixels of the render (two to a point), so what the
-              // scene draws lands on the pixel grid it has when still.
-              onPixels(s.dx * frame.width) + c.dx,
-              onPixels(s.dy * frame.height) + c.dy,
-              0,
-            )
-            ..scaleByDouble(s.scale, s.scale, 1, 1)
-            ..translateByDouble(-c.dx, -c.dy, 0, 1);
+    // A push moves the scene's picture; a zoom-through's enlargement is the
+    // camera's (ShotStage.zoom), never a scale of the picture: a picture
+    // laid on a scale is drawn oversampled, and the live layers nested in
+    // it came out clipped (the phone's screen black) in a render.
+    if (s.dx != 0 || s.dy != 0) {
+      final m = Matrix4.translationValues(
+        // Whole pixels of the render (two to a point), so what the scene
+        // draws lands on the pixel grid it has when still.
+        onPixels(s.dx * frame.width),
+        onPixels(s.dy * frame.height),
+        0,
+      );
       // Laid on the move as a finished picture, as every tilted layer is,
       // so the join's pixels are the same on every launch.
       layer = FlatTransform(transform: m, child: layer);
     }
-    if (s.opacity < 1) layer = Opacity(opacity: s.opacity, child: layer);
-    return layer;
+    return fadeScene(s.opacity, layer);
   }
 }
 
+/// [child] at [opacity], still painted when it shows nothing: a scene
+/// that fades in from nothing (a zoom-through's next scene) must paint its
+/// first frames so its parts can be found and their grounds read, which
+/// an [Opacity] of 0 never lets it do.
+Widget fadeScene(double opacity, Widget child) {
+  if (opacity >= 1) return child;
+  if ((opacity * 255).round() > 0) {
+    return Opacity(opacity: opacity, child: child);
+  }
+  return ColorFiltered(
+    colorFilter: const ColorFilter.matrix([
+      1, 0, 0, 0, 0, //
+      0, 1, 0, 0, 0,
+      0, 0, 1, 0, 0,
+      0, 0, 0, 0, 0,
+    ]),
+    child: child,
+  );
+}
+
 /// [p] moved as a scene shown by [s] and framed by [f] is moved, in the
-/// stage's points (a [box] with the frame at its centre).
+/// stage's points (a [box] with the frame at its centre). A zoom-through's
+/// enlargement is drawn by the scene's camera, so it is in [p] already.
 Offset _shown(
   Offset p,
   SceneShow? s,
@@ -726,14 +750,12 @@ Offset _shown(
   SceneFraming? f,
   double ratio = shotPixelRatio,
 ]) {
-  final c = box.center(Offset.zero);
   if (f != null && !f.isNone) {
     // A stage's points are its box's: the box is moved by the framing.
     p += framingBox(f, box, ratio).topLeft;
   }
   if (s == null) return p;
-  return c +
-      (p - c) * s.scale +
+  return p +
       Offset(onPixels(s.dx * frame.width), onPixels(s.dy * frame.height));
 }
 

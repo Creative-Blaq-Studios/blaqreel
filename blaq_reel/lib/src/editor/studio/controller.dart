@@ -1146,6 +1146,17 @@ class EditorController extends ChangeNotifier {
       camera: CameraLayer(),
       phone: PhoneLayer(screen: screen),
     );
+    // Not the bare default (distance 16, the phone filling the frame), but
+    // the starter's resting framing, which leaves room at the foot for
+    // captions.
+    for (final (prop, v) in [
+      (Prop.yaw, 0.0),
+      (Prop.pitch, 6.0),
+      (Prop.distance, 23.5),
+      (Prop.targetY, -0.45),
+    ]) {
+      s.camera.track(prop).set(0, v, ease: DocEase.cinematic);
+    }
     _insertScene(s);
     status = 'Added the scene ${s.name}';
   }

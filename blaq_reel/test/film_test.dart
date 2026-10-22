@@ -179,6 +179,43 @@ void main() {
       expect(after.scenes.single.carried, isEmpty);
     });
 
+    test('given a crossfade, when evaluated, then both scenes are seen '
+        'through one camera, carried from the first framing to the next', () {
+      // Given the crossfade between invite (distance 24, turn -18°) and
+      // say-it (distance 26, turn -30°)
+      CameraPose own(int i, double local) => cameraAt(f.scenes[i], local);
+
+      // When its first, middle and last frames are evaluated
+      final first = evaluateFilm(f, 246 / 30);
+      final mid = evaluateFilm(f, (246 + 12) / 30);
+      final last = evaluateFilm(f, 269 / 30);
+
+      // Then on each, the two scenes share one camera
+      for (final s in [first, mid, last]) {
+        expect(s.show(0)!.camera, isNotNull);
+        expect(s.show(0)!.camera.toString(), s.show(1)!.camera.toString());
+      }
+      // It starts as the first scene's own and ends as the next's own
+      expect(
+        first.show(0)!.camera.toString(),
+        own(0, first.show(0)!.local).toString(),
+      );
+      expect(
+        last.show(1)!.camera.toString(),
+        own(1, last.show(1)!.local).toString(),
+      );
+      // And between, it is eased part of the way
+      final e = DocEase.smooth.curve.transform(12 / 23);
+      expect(mid.show(1)!.camera!.distance, closeTo(24 + 2 * e, 1e-9));
+      expect(mid.show(1)!.camera!.yaw, closeTo(-18 - 12 * e, 1e-9));
+      // A push leaves each scene its own camera
+      final push = evaluateFilm(f, (558 + 9) / 30);
+      expect(push.show(1)!.camera, isNull);
+      expect(push.show(2)!.camera, isNull);
+      // And a scene alone is drawn through its own
+      expect(evaluateFilm(f, 100 / 30).scenes.single.camera, isNull);
+    });
+
     test('given the push, when evaluated mid-way, then both scenes travel '
         'left by the same eased amount, a frame apart', () {
       final s = evaluateFilm(f, (558 + 9) / 30);

@@ -96,9 +96,9 @@ film "khumio-promo"
 | `export` | How the film is exported, its lines indented under it (see Export). Kept for step 6. |
 | `note "<words>" [by <name>]` | A note pinned to the film level (see Notes). Kept for step 7. |
 | `scene "<name>" <length>` | A scene, on its own clock from 0 s; names are unique in the film. |
-| `crossfade for <time> [ease …]` | A join between the scenes either side of it: this one fades out over the next. |
+| `crossfade for <time> [ease …]` | A join between the scenes either side of it: this one fades out over the next. Both are seen through one camera, eased from this scene's framing to the next's, so the phone stays one phone and only its screen, its parts and the ground dissolve. |
 | `push left\|right\|up\|down for <time> [ease …]` | Both scenes travel that way: the next pushes this one off. |
-| `zoom-through for <time> [ease …]` | The frame flies on into this scene as it fades; the next comes up from further back. |
+| `zoom-through for <time> [ease …]` | The frame flies on into this scene as it fades; the next comes up from further back. The enlarging is the camera's (its field of view narrows), so the screens stay sharp. |
 | `cut` | The next scene simply starts. It is also what no join line means, so the editor leaves it out. |
 
 A join's length is how long its two scenes overlap: scene B starts that long before scene A ends, and both play, each on its own clock. Scene i+1 starts on film frame `start(i) + frames(i) − joinFrames(i)`.
@@ -293,7 +293,7 @@ A key line keys every property it names at that time, arriving along its `ease` 
 | `tilt` | its tilt above the phone (pitch) | angle | the camera |
 | `distance` | to what it looks at | world units | the camera |
 | `fov` | its vertical field of view | angle | the camera |
-| `aim x`, `aim y` | what it looks at | world units | the camera |
+| `aim x`, `aim y` | what it looks at: a larger `aim y` moves the phone down in the frame, a larger `aim x` moves it left | world units | the camera |
 | `ease` | `smooth`, `cinematic`, `spring` or `linear` | | every key |
 
 ### Under `phone`
@@ -302,7 +302,7 @@ A key line keys every property it names at that time, arriving along its `ease` 
 | --- | --- |
 | `name "<name>"` | What the editor calls it (the screen's name when left out). |
 | `hidden` | Not drawn, in the preview or the render. |
-| `focus dim` / `focus blur` | What the rest of the screen does while parts are lifted. |
+| `focus dim` / `focus blur` | What the rest of the screen does while parts are lifted. Left out, it stays as it is (the default, and usually best). `dim` lays a 38% dark wash over it, which turns a light screen grey; `blur` softens it. Either covers what the parts leave in their slots too. |
 | `at …` | A key (above). |
 | presets, actions | (below) |
 | `part <Type> [#n]` | A widget of the screen detached as a part: the first of that type, or the nth. |
@@ -316,7 +316,7 @@ A key line keys every property it names at that time, arriving along its `ease` 
 | `kind row\|card\|button\|text\|field\|photo` | What kind of widget it is, which picks its default look. |
 | `hidden` | Not drawn. |
 | `lift at <time>` | When it leaves the glass. |
-| `leave original\|ghost\|gap\|well\|skeleton` | What it leaves in its slot. Left out: its kind's default (rows and cards a ghost; buttons, text and fields the original; photos a gap). |
+| `leave original\|ghost\|gap\|well\|skeleton` | What it leaves in its slot. Left out: its kind's default (rows and cards a ghost; buttons, text and fields the original; photos a gap). What it leaves keeps the part's shape: a card's own corners, or for a part that draws no background of its own (a row of a list) its slot inside the corners of the card that holds it. Such a part lifts on a background of the colour it sat on, in that card's corners (else the kit's `liftRadius`). |
 | `shadow <percent>` | How dark its shadow gets (18%). |
 | `ghost <percent> [blur <n>] [saturation <percent>] [patch <colour>]` | How a ghost looks. |
 | `at <time> move <x y z> [bend <x y z>] [in <x y z>] [out <x y z>] [ease …]` | A key of its path: x and y from its slot, z above the glass. `bend` is a smooth handle (it leaves along it and arrives along its opposite); `in` and `out` set the two sides apart. Without `ease`, the path keeps its own even timing. Path keys go in time order. |

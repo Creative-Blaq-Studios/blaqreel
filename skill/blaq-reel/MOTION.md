@@ -17,8 +17,11 @@ drifts). Other names are read as `smooth` (`pop` as `spring`). Positions
 are the frame's points, half its pixels (540 across a 1080 frame), and a
 part's `move` is from its slot, z above the glass. Joins are `cut`,
 `crossfade`, `push` and `zoom-through`; the narrated `hear` is a `type`
-into a host seam. Section 8's "no crossfade by default" holds: a crossfade
-is for a join a morph flies across.
+into a host seam. Which join, when nobody has asked for one, is section 8's
+rule: `push`, or a morph across a short crossfade. A crossfade the person
+asks for is fine: it keeps one phone (both scenes share the camera through
+it) and dissolves what is on it. While a part is lifted, the rest of the
+screen stays as it is unless you add `focus blur` (section 6).
 
 ## 1. The thesis
 
@@ -101,6 +104,11 @@ Longer travel takes longer, but less than in proportion.
   that say the number).
 - **Typing keeps a human cadence:** keys 60 to 120 ms apart, a little
   uneven, a pause at a space.
+- **The rest of the screen stays as it is** while a part is lifted: the
+  lift, its shadow and the ghost it leaves already say where to look. Add
+  `focus blur` for a true focus pull on a busy screen. `focus dim` lays a
+  38% dark wash over the whole screen, which turns a light app grey and
+  dull; keep it for a dark app, or a brief beat, never a whole film.
 
 ## 7. The camera
 
@@ -129,7 +137,14 @@ Longer travel takes longer, but less than in proportion.
 - **Match across the cut:** the screen leaving and the one arriving share
   the axis, the direction and the speed.
 - A tap that leads to a screen lands first; the screen follows 0.34 s
-  later (`go` on the tap's anchor does this). No crossfade by default.
+  later (`go` on the tap's anchor does this).
+- **When nobody asked for a kind:** `push`, one way for the whole film, or
+  a morph where a part carries from one screen to the next. A crossfade
+  only when it is asked for, or under a morph, and short (0.5 to 0.8 s).
+  In a `.reel` it reads as one phone whose screen dissolves into the next,
+  because the camera is carried from one framing to the other through it;
+  two scenes framed far apart make that a fast camera move, so frame them
+  alike.
 
 ## 9. Rhythm
 
@@ -164,7 +179,9 @@ Longer travel takes longer, but less than in proportion.
 - Focus rings drawn as hand-measured rectangles over a part the app names:
   name the part.
 - A screen staged in its end state while the voice describes it being made.
-- Uniform speed for everything; crossfades as the default transition.
+- Uniform speed for everything; a crossfade picked when nobody asked for
+  one (section 8).
+- A dark wash (`focus dim`) over a light app's screen for a whole scene.
 - People, faces, hands, presenters or characters, anywhere.
 
 ## 12. Check it yourself

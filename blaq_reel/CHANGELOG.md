@@ -98,6 +98,48 @@
   elsewhere), which git keeps. It wrote to `app_reels/sound/`, which `init`
   ignores, so a film that named the pad rendered without music on a clone.
 
+### Fixed (the look, from a fresh-install rehearsal: `docs/fresh/look-fix.md`)
+
+- **A row lifted out of a list draws as a piece of the app.** A part that
+  draws no background of its own (a row of a list) used to lift as words
+  floating over a square patch of the page's colour, read outside the
+  card it sat in, with its ghost showing through. It now lifts on a
+  background of the colour it sat on (read inside its edges), in the
+  corners of the card that holds it (else `ReelKit.liftRadius`), and its
+  patch keeps that card's corners.
+- **What a lifted part leaves keeps the part's shape.** The ghost, gap,
+  well and skeleton are clipped to the part's real outline (the
+  continuous or circular corners, pill or circle `PartShape` reads), and
+  its shadow is cast in that outline, not a fixed squircle.
+- **`focus dim` and `focus blur` cover what parts leave.** The patch was
+  drawn above the dim, so a ghost showed as a bright, square box on a
+  dimmed screen.
+- **A zoom-through no longer blacks out the phone**, and no longer fails
+  (`a scene never found its parts`) when the next scene has parts. The
+  zoom is drawn by each scene's camera, not by scaling its picture, and a
+  scene at opacity 0 is still painted (`fadeScene`).
+- **`stills` takes one still a join**, at its middle: a scene's own stills
+  fall where it shows alone, not three near-identical frames of a join.
+
+### Changed
+
+- **A crossfade reads as one phone.** Both scenes are drawn through one
+  camera through the join, eased from the first scene's framing to the
+  next's (`SceneShow.camera`, `lerpCamera`), so the phones lie on each
+  other and only the screens, parts and grounds dissolve.
+- **A status bar on the phone by default.** With no `ReelKit.statusBar`, a
+  `.reel` draws `ReelStatusBar` (9:41, the island, signal, Wi-Fi, battery;
+  `color`, `time`, `island`, `fontFamily`) over each screen's top inset.
+  `const SizedBox()` turns it off.
+- **The starter scene and a scene added in the editor leave room for
+  captions**: `distance 23.5`, `aim y -0.45`, the phone's foot near 76% of
+  the frame's height (a new scene used the bare default, distance 16).
+- **Docs**: the caption safe area and the camera's axes in plain words
+  (`reference.md` → Framing), the status bar, a row for "a lifted part
+  draws wrong", and the skill and `MOTION.md` now steer to `push` or a
+  morph when nobody asks for a crossfade, and away from `focus dim`
+  (MOTION.md's two contradicting crossfade rules are one).
+
 ### Changed
 
 - **The Colour row is now Tint**: one swatch showing the colour at its

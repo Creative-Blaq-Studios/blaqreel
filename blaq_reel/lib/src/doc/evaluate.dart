@@ -331,6 +331,20 @@ Pose poseAt(DocLayer layer, double t) {
   );
 }
 
+/// The camera [t] of the way from [a] to [b] (0 is [a], 1 is [b]), each
+/// of its values eased evenly between the two.
+CameraPose lerpCamera(CameraPose a, CameraPose b, double t) {
+  double l(double x, double y) => x + (y - x) * t;
+  return CameraPose(
+    yaw: l(a.yaw, b.yaw),
+    pitch: l(a.pitch, b.pitch),
+    distance: l(a.distance, b.distance),
+    fov: l(a.fov, b.fov),
+    targetX: l(a.targetX, b.targetX),
+    targetY: l(a.targetY, b.targetY),
+  );
+}
+
 /// The camera at [t].
 CameraPose cameraAt(SceneDoc scene, double t) {
   double v(Prop p) => scene.camera.baseAt(p, t);

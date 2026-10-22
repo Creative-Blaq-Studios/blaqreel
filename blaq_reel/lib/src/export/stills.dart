@@ -192,15 +192,22 @@ List<Still> stillsOf(StillsPick pick, List<SceneSpan> spans, int fps) {
       }
     default:
       final per = math.max(1, pick.perScene);
-      for (final s in spans) {
-        final last = s.end - 1;
+      for (var i = 0; i < spans.length; i++) {
+        final s = spans[i];
+        // Spread over the part of the scene that shows alone: a join is
+        // drawn once, at its middle, not again by both scenes' own stills.
+        final first = i > 0 ? math.max(s.start, spans[i - 1].end) : s.start;
+        final last = i + 1 < spans.length
+            ? math.min(s.end, spans[i + 1].start) - 1
+            : s.end - 1;
+        if (last < first) continue;
         for (var k = 0; k < per; k++) {
-          // Spread over the scene, a little in from each end.
+          // A little in from each end.
           final f = per == 1 ? 0.5 : 0.06 + 0.88 * k / (per - 1);
-          frames.add((s.start + f * (last - s.start)).round());
+          frames.add((first + f * (last - first)).round());
         }
       }
-      // Through each join: its middle frame.
+      // Through each join: its middle frame, once.
       for (var i = 0; i + 1 < spans.length; i++) {
         final from = spans[i + 1].start, to = spans[i].end;
         if (to > from) frames.add((from + to - 1) ~/ 2);

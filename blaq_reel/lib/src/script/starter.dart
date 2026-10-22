@@ -8,6 +8,11 @@ import 'lexer.dart';
 /// The starter scene's script: a scene called [name], five seconds long,
 /// showing the kit's screen [screen] on the phone while the camera turns
 /// slowly from the left to the right of it and comes a little closer.
+///
+/// It frames the phone a little above the middle (`aim y -0.45` lifts it;
+/// `distance 23.5` keeps it about 57% of the frame's height), so its foot
+/// stays above about 76% of the frame: clear of captions, whose pill sits
+/// 150 points above the frame's foot, when the film gets a voice-over.
 /// [label] (what people call the screen) goes in the remark at the top.
 ///
 /// It is written the way the editor writes a scene, so opening and saving
@@ -26,8 +31,8 @@ scene ${quote(name)} 5s
   fps 30
 
   camera
-    at 0s turn -22° tilt 10° distance 24 fov 35° aim x 0 aim y 0.45 ease cinematic
-    at 5s turn 10° tilt 4° distance 21.5 fov 35° aim x 0 aim y 0.45 ease cinematic
+    at 0s turn -22° tilt 10° distance 25 fov 35° aim x 0 aim y -0.45 ease cinematic
+    at 5s turn 10° tilt 4° distance 23.5 fov 35° aim x 0 aim y -0.45 ease cinematic
 
   phone ${word(screen)}
 ''';

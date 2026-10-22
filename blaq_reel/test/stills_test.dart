@@ -63,6 +63,24 @@ void main() {
       expect(frames.toSet().length, frames.length);
     });
 
+    test('a join is drawn once, at its middle, not by its scenes too', () {
+      // Given the rehearsal's film: three 7.2 s scenes, 0.8 s crossfades
+      const film = [
+        SceneSpan('say-it', 0, 216),
+        SceneSpan('wallet', 192, 408),
+        SceneSpan('goals', 384, 600),
+      ];
+
+      // When the default stills are picked
+      final s = stillsOf(const StillsPick.auto(), film, 30);
+
+      // Then exactly one still falls in each join, its middle
+      final inJoins = s.where((x) => x.scenes.length > 1).map((x) => x.frame);
+      expect(inJoins, [203, 395]);
+      // and each scene's four sit where it shows alone
+      expect(s.length, 14);
+    });
+
     test('every second, from the start, never past the end', () {
       final s = stillsOf(StillsPick.parse(every: '1s'), promo, 30);
       expect(s.length, 30);

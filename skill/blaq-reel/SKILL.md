@@ -179,6 +179,11 @@ there). What is left to you is the fakes and demo data.
 - `statusBar`: a widget drawn over the top of each screen (the time,
   signal and battery), when the app's screens leave that strip empty.
 - `logos` and `url`, when the app has a mark and a website.
+- `statusBar`: leave it out and BlaqReel draws a phone's status bar (9:41,
+  the island, signal, Wi-Fi, battery) in near-black over each screen's top
+  inset. Over a dark app, `statusBar: const ReelStatusBar(color:
+  Color(0xFFFFFFFF))`; the app's own widget if it has one; `const
+  SizedBox()` for none.
 
 Write `app_reels/copy.md`: what the app does, in its own words. On-screen
 words come from here.
@@ -238,8 +243,8 @@ film "launch"
 
   scene "invite" 10s
     camera
-      at 0s turn 28° tilt 14° distance 31 fov 35° aim x 0 aim y 0.3 ease cinematic
-      at 10s turn 0° tilt 0° distance 23 fov 35° aim x 0 aim y 0.8
+      at 0s turn 28° tilt 14° distance 28 fov 35° aim x 0 aim y -0.3 ease cinematic
+      at 10s turn 0° tilt 4° distance 23.5 fov 35° aim x 0 aim y -0.45
 
     phone invite
       part AppCard
@@ -248,7 +253,7 @@ film "launch"
         at 1.6s move 0 0 0 out 0 -20 80
         at 3.2s move 0 -40 150 ease spring
 
-  crossfade for 0.8s
+  push left for 0.6s
 
   scene "say-it" 12s
     …
@@ -258,13 +263,26 @@ What to put in:
 
 - **Scenes**, one a feature, each on its own clock from 0 s, joined by
   `cut` (no line), `crossfade`, `push left|right|up|down` or
-  `zoom-through`. Two or three kinds of join a film, one direction.
+  `zoom-through`. Two or three kinds of join a film, one direction. When
+  the person has no preference, join with `push` (one way for the whole
+  film), or with a `morph` flying a part across a short crossfade. A plain
+  crossfade carries the camera from one scene's framing to the next and
+  dissolves the screen; use it when asked for, not as the default.
 - **The phone**: `phone <kit screen id>`. A **part** (`part <WidgetType>
   [#n]`) is a widget of that screen lifted off the glass: the widget's
   class name as the app's source writes it, `#2` for the second of that
   type. It leaves a `ghost`, `gap`, `well`, `skeleton` or the `original`
-  in its slot. Lift what the scene is about, one hero at a time.
-- **The camera**: two to four keys a scene, `ease cinematic`.
+  in its slot. Lift what the scene is about, one hero at a time. A card
+  lifts best; a row of a list lifts on a background of its own, in its
+  card's corners. Leave `focus` out: the rest of the screen stays as it
+  is. `focus blur` is a focus pull; `focus dim` turns a light screen grey,
+  so keep it for a dark app or a beat that must isolate one part.
+- **The camera**: two to four keys a scene, `ease cinematic`. Larger
+  `distance` makes the phone smaller; a larger `aim y` moves it **down**
+  in the frame, a negative one lifts it. With a voice-over, keep the
+  phone's foot in the top 79% of the frame (captions sit 150 points above
+  its foot): `distance` 23 or more with `aim y` about `-0.4`, as the
+  starter does. `reference.md` → Framing has the numbers.
 - **The app acting**: `type "<words>" at … for …` into a host seam (the
   speech seam by default), `tap ["<widget>"]`, `scroll by <points>`.
 - **Morphs**: the same `morph <name>` on a part in two neighbouring scenes
@@ -307,7 +325,8 @@ screen is staged in `kit.dart`), and `doctor` still exits 0.
 dart run blaq_reel stills app_reels/shots/<film>.reel
 ```
 
-By default it takes four stills a scene and the middle of each join, and
+By default it takes four stills a scene (where it shows alone) and one in
+the middle of each join, and
 lays them out on `app_reels/out/stills/<film>/contact.png`, each labelled
 with its scene, time and frame. `--at 2s,4.5s,45f` or `--every 1s` pick
 other moments. It draws only the frames it needs, so it is much faster than

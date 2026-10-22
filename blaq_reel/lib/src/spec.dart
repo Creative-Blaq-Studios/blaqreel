@@ -82,7 +82,10 @@ class ReelKit {
   /// The logos' boxes, by name.
   final Map<String, Size> logoSizes;
 
-  /// Drawn over the top of each screen.
+  /// Drawn over the top of each screen, in its top inset. A `.reel` draws
+  /// [ReelStatusBar] (the time, the island, signal, Wi-Fi, battery) when
+  /// this is null; give `const SizedBox()` for none, or
+  /// `const ReelStatusBar(color: Color(0xFFFFFFFF))` over a dark app.
   final Widget? statusBar;
 
   /// What a lifted widget leaves.
