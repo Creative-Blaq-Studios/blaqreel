@@ -600,14 +600,23 @@ class _FilmStageState extends State<FilmStage> {
     final focus = widget.focus == null || widget.focus == s.index;
     final f = widget.framing[s.index];
     final framed = f != null && !f.isNone;
+    // A shape's framing is the camera's, not a picture's: the phones'
+    // stages sit in a box moved by the nudge (on whole pixels), grown so
+    // nothing at its edges is lost, and the camera zooms by its size. So
+    // nothing is drawn twice or resampled, and the 3D and the app's
+    // screens stay as sharp as ever; words over the frame move with the
+    // scene and keep their size.
+    final r = widget.pixelRatio ?? shotPixelRatio;
+    final place = framed ? framingBox(f, box, r) : null;
     final views = <Widget>[];
     for (var k = 0; k < scene.phones.length; k++) {
       final p = scene.phones[k];
       final top = k == scene.phones.length - 1;
       final view = scene.view(p, words: top);
       views.add(
-        Positioned.fill(
+        Positioned.fromRect(
           key: ValueKey('${p.id}:${p.screen}'),
+          rect: place ?? Offset.zero & box,
           child: ShotStage(
             host: widget.host,
             kit: widget.kit,
@@ -617,10 +626,7 @@ class _FilmStageState extends State<FilmStage> {
             edits: widget.edits,
             handle: m.handle.phone(p.id),
             transparent: widget.transparent,
-            // Drawn larger by its framing, the 3D is rendered finer to match.
-            pixelRatio: widget.pixelRatio == null
-                ? null
-                : widget.pixelRatio! * math.max(1, f?.scale ?? 1),
+            pixelRatio: widget.pixelRatio,
             onClock: widget.onClock,
             frozen: widget.frozen,
             viewCamera: focus ? widget.viewCamera : null,
@@ -630,7 +636,9 @@ class _FilmStageState extends State<FilmStage> {
             ground: k == 0 && !framed,
             layers: widget.layers,
             frameSize: widget.frameSize,
-            fovScale: widget.fovScale,
+            fovScale: place == null
+                ? widget.fovScale
+                : widget.fovScale * place.height / box.height / f!.scale,
           ),
         ),
       );
@@ -641,19 +649,7 @@ class _FilmStageState extends State<FilmStage> {
       children: views,
     );
     if (framed) {
-      // A shape's framing moves and sizes the scene's picture (its phones
-      // and words), on whole pixels, about the frame's centre; the scene's
-      // ground fills the frame behind it as ever.
-      final c = box.center(Offset.zero);
-      final r = widget.pixelRatio ?? shotPixelRatio;
-      final n =
-          Matrix4.translationValues(
-              (f.dx * r).round() / r + c.dx,
-              (f.dy * r).round() / r + c.dy,
-              0,
-            )
-            ..scaleByDouble(f.scale, f.scale, 1, 1)
-            ..translateByDouble(-c.dx, -c.dy, 0, 1);
+      // The scene's ground fills the frame behind the moved stages.
       final ground = scene.ground;
       layer = Stack(
         children: [
@@ -662,9 +658,7 @@ class _FilmStageState extends State<FilmStage> {
               ground != null &&
               !ground.isNone)
             Positioned.fill(child: BackdropView(ground)),
-          Positioned.fill(
-            child: FlatTransform(transform: n, child: layer),
-          ),
+          Positioned.fill(child: layer),
         ],
       );
     }
@@ -701,15 +695,27 @@ Offset _shown(
 ]) {
   final c = box.center(Offset.zero);
   if (f != null && !f.isNone) {
-    p =
-        c +
-        (p - c) * f.scale +
-        Offset(onPixels(f.dx, ratio), onPixels(f.dy, ratio));
+    // A stage's points are its box's: the box is moved by the framing.
+    p += framingBox(f, box, ratio).topLeft;
   }
   if (s == null) return p;
   return c +
       (p - c) * s.scale +
       Offset(onPixels(s.dx * frame.width), onPixels(s.dy * frame.height));
+}
+
+/// Where a scene's phones' stages sit in a [box] under framing [f] (at
+/// [ratio] pixels a point): moved by the nudge, on whole pixels, and grown
+/// by as much either side, so the frame is still covered to its edges and
+/// the camera's centre is the frame's centre moved.
+Rect framingBox(SceneFraming f, Size box, double ratio) {
+  final dx = onPixels(f.dx, ratio), dy = onPixels(f.dy, ratio);
+  return Rect.fromLTWH(
+    dx - dx.abs(),
+    dy - dy.abs(),
+    box.width + 2 * dx.abs(),
+    box.height + 2 * dy.abs(),
+  );
 }
 
 /// [film] at [t] as a [FilmStage] draws it: the film's moment, or with

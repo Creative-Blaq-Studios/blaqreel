@@ -266,6 +266,20 @@ void main() {
     });
   });
 
+  group('A framing on the stage', () {
+    test('given a nudge, when the stages are placed, then their box is moved '
+        'by it on whole pixels and grown to still cover the frame', () {
+      const f = SceneFraming(dx: -60.3, dy: 20, scale: 1.2);
+      final b = framingBox(f, const Size(1706, 960), 1.125);
+      final dx = (-60.3 * 1.125).round() / 1.125;
+      expect(b.center.dx, closeTo(853 + dx, 1e-9));
+      final dy = (20 * 1.125).round() / 1.125; // 23 px
+      expect(b.center.dy, closeTo(480 + dy, 1e-9));
+      expect(b.left <= 0 && b.top <= 0, isTrue);
+      expect(b.right >= 1706 && b.bottom >= 960, isTrue);
+    });
+  });
+
   group('A scene alone', () {
     test('given a scene drawn alone, when its film\'s time runs past its end '
         'and into a join, then it alone shows, unmoved, on its own clock, '
