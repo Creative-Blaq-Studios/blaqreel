@@ -22,6 +22,10 @@
 
 ### Fixed
 
+- **A lifted row's backing covers all it draws.** The backing was the
+  size of the row's own box, so an avatar the row paints left of that box
+  (Khumio's activity rows) stuck out of it. It now spans every box the
+  row's subtree lays out, at most 48 points past the row's own on a side.
 - **A lifted field or button no longer shows twice.** Buttons, words and
   fields leave their original by default, so one lifted off its slot
   showed on the screen twice (Ask's two input bars). A part whose path
