@@ -18,6 +18,24 @@
 
 ### Added
 
+- **`blaq_reel init` sets up the Mac editor and 3D renderer** (on a Mac;
+  `--no-mac` leaves it out): `app_reels/editor/`, a package of its own that
+  depends on the app and on blaq_reel, with a macOS target, Flutter GPU on,
+  no app sandbox and BlaqReel's window, the app's assets and fonts listed
+  again through links; the launcher `app_reels/editor_main.dart`; and a
+  starter scene, `app_reels/shots/first.reel`. A new kit stages the app's
+  home when `lib/main.dart` names one. Running it again adds only what is
+  missing (a dev dependency the host now imports, a new asset folder).
+- **`blaq_reel doctor` checks the Mac path**: macOS, a Metal GPU, Xcode and
+  its command line tools, Flutter 3.47 or newer, FFmpeg with libx264, and
+  the editor package (its dependency on blaq_reel, macOS target, Flutter
+  GPU, entitlements, window, launcher, scenes against the kit, packages,
+  build). Each line is ok or missing with its fix; it fails when something
+  required is missing; `--json` for agents. Off a Mac it says 3D rendering
+  needs one, and what still works.
+- **The editor opens on a scene that is not there yet** by writing the
+  starter (the kit's first screen); a phone whose screen the kit does not
+  stage shows how to stage it instead of failing.
 - **Exports** (`blaq_reel export <film.reel>`, and the editor's Export
   dialog): a film's `export` block makes the film in every shape (9:16,
   16:9, 1:1, 4:5, each with per-scene framing nudges), a clip per scene
