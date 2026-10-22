@@ -56,6 +56,15 @@ class ExportTour extends TourDriver {
       await idle();
       await type(const ValueKey('export-nudge-scale'), '115');
       await idle();
+      // Into the scene, past the join, where the nudge shows.
+      final ruler = await box(const ValueKey('ruler'));
+      await click(
+        Offset(
+          ruler.left + ruler.width * 5 / ctrl.scene.duration,
+          ruler.center.dy,
+        ),
+      );
+      await idle();
       await frames(30);
       log['nudge'] = ctrl.nudgeOf(ExportAspect.wide, ctrl.scene.name)?.toJson();
       log['scriptHasNudge'] = ctrl.scriptText.contains('scale 115%');

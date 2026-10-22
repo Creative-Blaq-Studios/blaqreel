@@ -1,0 +1,7 @@
+Layer passes of scene 2 (say-it) composited back to front (ground, phone, app, text; straight alpha, 'over'),
+against the say-it clip's own frame, from the PNGs each launch wrote (no video coding). Clip frame index:
+frame 0030: max 1, mean 0.0108, >1: 0.000%, >2: 0.000%, >4: 0.000% of pixels
+frame 0120: max 1, mean 0.0115, >1: 0.000%, >2: 0.000%, >4: 0.000% of pixels
+frame 0200: max 1, mean 0.0116, >1: 0.000%, >2: 0.000%, >4: 0.000% of pixels
+frame 0300: max 1, mean 0.0116, >1: 0.000%, >2: 0.000%, >4: 0.000% of pixels
+frame 0389: max 1, mean 0.0116, >1: 0.000%, >2: 0.000%, >4: 0.000% of pixels

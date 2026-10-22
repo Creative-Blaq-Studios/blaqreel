@@ -1,0 +1,612 @@
+{
+  "film": "app_reels/shots/promo.reel",
+  "app": "build/macos/Build/Products/Debug/khumio.app",
+  "seconds": 3408,
+  "jobs": [
+    {
+      "job": {
+        "id": "film-9x16",
+        "kind": "film",
+        "label": "The film, 9:16, 1080\u00d71920",
+        "file": "app_reels/out/export/khumio-promo/khumio-promo-9x16.mp4",
+        "fit": {
+          "size": [
+            1080,
+            1920
+          ],
+          "points": [
+            540.0,
+            960.0
+          ],
+          "ratio": 2.0,
+          "fovScale": 1.0
+        },
+        "aspect": "9:16",
+        "fps": 30,
+        "from": 0,
+        "to": 900,
+        "head": 0,
+        "codec": "h264",
+        "seeThrough": false,
+        "quality": "final"
+      },
+      "state": "done",
+      "message": "h264 1080\u00d71920, 900 frames, 30.00 s, yuv420p, 6.9 MB",
+      "seconds": 393.795,
+      "probe": {
+        "path": "app_reels/out/export/khumio-promo/khumio-promo-9x16.mp4",
+        "codec": "h264",
+        "size": [
+          1080,
+          1920
+        ],
+        "frames": 900,
+        "seconds": 30.0,
+        "pixelFormat": "yuv420p",
+        "alpha": false,
+        "bytes": 7259758
+      }
+    },
+    {
+      "job": {
+        "id": "film-16x9",
+        "kind": "film",
+        "label": "The film, 16:9, 1920\u00d71080",
+        "file": "app_reels/out/export/khumio-promo/khumio-promo-16x9.mp4",
+        "fit": {
+          "size": [
+            1920,
+            1080
+          ],
+          "points": [
+            1706.6666666666667,
+            960.0
+          ],
+          "ratio": 1.125,
+          "fovScale": 1.0
+        },
+        "aspect": "16:9",
+        "fps": 30,
+        "from": 0,
+        "to": 900,
+        "head": 0,
+        "codec": "h264",
+        "seeThrough": false,
+        "framing": {
+          "2": {
+            "dx": 0.0,
+            "dy": 0.0,
+            "scale": 1.12
+          }
+        },
+        "quality": "final"
+      },
+      "state": "done",
+      "message": "h264 1920\u00d71080, 900 frames, 30.00 s, yuv420p, 4.7 MB",
+      "seconds": 325.448,
+      "probe": {
+        "path": "app_reels/out/export/khumio-promo/khumio-promo-16x9.mp4",
+        "codec": "h264",
+        "size": [
+          1920,
+          1080
+        ],
+        "frames": 900,
+        "seconds": 30.0,
+        "pixelFormat": "yuv420p",
+        "alpha": false,
+        "bytes": 4877231
+      }
+    },
+    {
+      "job": {
+        "id": "film-1x1",
+        "kind": "film",
+        "label": "The film, 1:1, 1080\u00d71080",
+        "file": "app_reels/out/export/khumio-promo/khumio-promo-1x1.mp4",
+        "fit": {
+          "size": [
+            1080,
+            1080
+          ],
+          "points": [
+            960.0,
+            960.0
+          ],
+          "ratio": 1.125,
+          "fovScale": 1.0
+        },
+        "aspect": "1:1",
+        "fps": 30,
+        "from": 0,
+        "to": 900,
+        "head": 0,
+        "codec": "h264",
+        "seeThrough": false,
+        "quality": "final"
+      },
+      "state": "done",
+      "message": "h264 1080\u00d71080, 900 frames, 30.00 s, yuv420p, 4.0 MB",
+      "seconds": 190.221,
+      "probe": {
+        "path": "app_reels/out/export/khumio-promo/khumio-promo-1x1.mp4",
+        "codec": "h264",
+        "size": [
+          1080,
+          1080
+        ],
+        "frames": 900,
+        "seconds": 30.0,
+        "pixelFormat": "yuv420p",
+        "alpha": false,
+        "bytes": 4185383
+      }
+    },
+    {
+      "job": {
+        "id": "film-4x5",
+        "kind": "film",
+        "label": "The film, 4:5, 1080\u00d71350",
+        "file": "app_reels/out/export/khumio-promo/khumio-promo-4x5.mp4",
+        "fit": {
+          "size": [
+            1080,
+            1350
+          ],
+          "points": [
+            768.0,
+            960.0
+          ],
+          "ratio": 1.40625,
+          "fovScale": 1.0
+        },
+        "aspect": "4:5",
+        "fps": 30,
+        "from": 0,
+        "to": 900,
+        "head": 0,
+        "codec": "h264",
+        "seeThrough": false,
+        "quality": "final"
+      },
+      "state": "done",
+      "message": "h264 1080\u00d71350, 900 frames, 30.00 s, yuv420p, 4.9 MB",
+      "seconds": 234.877,
+      "probe": {
+        "path": "app_reels/out/export/khumio-promo/khumio-promo-4x5.mp4",
+        "codec": "h264",
+        "size": [
+          1080,
+          1350
+        ],
+        "frames": 900,
+        "seconds": 30.0,
+        "pixelFormat": "yuv420p",
+        "alpha": false,
+        "bytes": 5175052
+      }
+    },
+    {
+      "job": {
+        "id": "clip-01-9x16",
+        "kind": "clips",
+        "label": "Scene 1 \u201cinvite\u201d alone, 1 s handles, 9:16, 1080\u00d71920",
+        "file": "app_reels/out/export/khumio-promo/clips/khumio-promo-01-invite-9x16.mp4",
+        "fit": {
+          "size": [
+            1080,
+            1920
+          ],
+          "points": [
+            540.0,
+            960.0
+          ],
+          "ratio": 2.0,
+          "fovScale": 1.0
+        },
+        "aspect": "9:16",
+        "fps": 30,
+        "scene": 0,
+        "sceneName": "invite",
+        "from": 0,
+        "to": 330,
+        "head": 30,
+        "codec": "h264",
+        "seeThrough": false,
+        "quality": "final"
+      },
+      "state": "done",
+      "message": "h264 1080\u00d71920, 360 frames, 12.00 s, yuv420p, 2.7 MB",
+      "seconds": 67.879,
+      "probe": {
+        "path": "app_reels/out/export/khumio-promo/clips/khumio-promo-01-invite-9x16.mp4",
+        "codec": "h264",
+        "size": [
+          1080,
+          1920
+        ],
+        "frames": 360,
+        "seconds": 12.0,
+        "pixelFormat": "yuv420p",
+        "alpha": false,
+        "bytes": 2882744
+      }
+    },
+    {
+      "job": {
+        "id": "clip-02-9x16",
+        "kind": "clips",
+        "label": "Scene 2 \u201csay-it\u201d alone, 1 s handles, 9:16, 1080\u00d71920",
+        "file": "app_reels/out/export/khumio-promo/clips/khumio-promo-02-say-it-9x16.mp4",
+        "fit": {
+          "size": [
+            1080,
+            1920
+          ],
+          "points": [
+            540.0,
+            960.0
+          ],
+          "ratio": 2.0,
+          "fovScale": 1.0
+        },
+        "aspect": "9:16",
+        "fps": 30,
+        "scene": 1,
+        "sceneName": "say-it",
+        "from": 276,
+        "to": 666,
+        "head": 30,
+        "codec": "h264",
+        "seeThrough": false,
+        "quality": "final"
+      },
+      "state": "done",
+      "message": "h264 1080\u00d71920, 420 frames, 14.00 s, yuv420p, 1.2 MB",
+      "seconds": 80.472,
+      "probe": {
+        "path": "app_reels/out/export/khumio-promo/clips/khumio-promo-02-say-it-9x16.mp4",
+        "codec": "h264",
+        "size": [
+          1080,
+          1920
+        ],
+        "frames": 420,
+        "seconds": 14.0,
+        "pixelFormat": "yuv420p",
+        "alpha": false,
+        "bytes": 1272887
+      }
+    },
+    {
+      "job": {
+        "id": "clip-03-9x16",
+        "kind": "clips",
+        "label": "Scene 3 \u201cgoals\u201d alone, 1 s handles, 9:16, 1080\u00d71920",
+        "file": "app_reels/out/export/khumio-promo/clips/khumio-promo-03-goals-9x16.mp4",
+        "fit": {
+          "size": [
+            1080,
+            1920
+          ],
+          "points": [
+            540.0,
+            960.0
+          ],
+          "ratio": 2.0,
+          "fovScale": 1.0
+        },
+        "aspect": "9:16",
+        "fps": 30,
+        "scene": 2,
+        "sceneName": "goals",
+        "from": 618,
+        "to": 930,
+        "head": 30,
+        "codec": "h264",
+        "seeThrough": false,
+        "quality": "final"
+      },
+      "state": "done",
+      "message": "h264 1080\u00d71920, 342 frames, 11.40 s, yuv420p, 2.3 MB",
+      "seconds": 58.378,
+      "probe": {
+        "path": "app_reels/out/export/khumio-promo/clips/khumio-promo-03-goals-9x16.mp4",
+        "codec": "h264",
+        "size": [
+          1080,
+          1920
+        ],
+        "frames": 342,
+        "seconds": 11.4,
+        "pixelFormat": "yuv420p",
+        "alpha": false,
+        "bytes": 2375788
+      }
+    },
+    {
+      "job": {
+        "id": "alpha-prores-9x16",
+        "kind": "alpha",
+        "label": "The film see-through (prores), 9:16, 1080\u00d71920",
+        "file": "app_reels/out/export/khumio-promo/khumio-promo-9x16-alpha.mov",
+        "fit": {
+          "size": [
+            1080,
+            1920
+          ],
+          "points": [
+            540.0,
+            960.0
+          ],
+          "ratio": 2.0,
+          "fovScale": 1.0
+        },
+        "aspect": "9:16",
+        "fps": 30,
+        "from": 0,
+        "to": 900,
+        "head": 0,
+        "codec": "proRes4444",
+        "seeThrough": true,
+        "quality": "final"
+      },
+      "state": "done",
+      "message": "prores 1080\u00d71920, 900 frames, 30.00 s, yuva444p12le (alpha), 589.9 MB",
+      "seconds": 318.895,
+      "probe": {
+        "path": "app_reels/out/export/khumio-promo/khumio-promo-9x16-alpha.mov",
+        "codec": "prores",
+        "size": [
+          1080,
+          1920
+        ],
+        "frames": 900,
+        "seconds": 30.0,
+        "pixelFormat": "yuva444p12le",
+        "alpha": true,
+        "bytes": 618587712
+      }
+    },
+    {
+      "job": {
+        "id": "alpha-webm-9x16",
+        "kind": "alpha",
+        "label": "The film see-through (webm), 9:16, 1080\u00d71920",
+        "file": "app_reels/out/export/khumio-promo/khumio-promo-9x16-alpha.webm",
+        "fit": {
+          "size": [
+            1080,
+            1920
+          ],
+          "points": [
+            540.0,
+            960.0
+          ],
+          "ratio": 2.0,
+          "fovScale": 1.0
+        },
+        "aspect": "9:16",
+        "fps": 30,
+        "from": 0,
+        "to": 900,
+        "head": 0,
+        "codec": "vp9Alpha",
+        "seeThrough": true,
+        "quality": "final"
+      },
+      "state": "done",
+      "message": "vp9 1080\u00d71920, 900 frames, 30.00 s, yuv420p (alpha), 9.7 MB",
+      "seconds": 1158.827,
+      "probe": {
+        "path": "app_reels/out/export/khumio-promo/khumio-promo-9x16-alpha.webm",
+        "codec": "vp9",
+        "size": [
+          1080,
+          1920
+        ],
+        "frames": 900,
+        "seconds": 30.0,
+        "pixelFormat": "yuv420p",
+        "alpha": true,
+        "bytes": 10208215
+      }
+    },
+    {
+      "job": {
+        "id": "layer-02-ground-9x16",
+        "kind": "layers",
+        "label": "Layer \u201cground\u201d of scene 2 \u201csay-it\u201d (prores), 9:16, 1080\u00d71920",
+        "file": "app_reels/out/export/khumio-promo/layers/khumio-promo-say-it-9x16-ground.mov",
+        "fit": {
+          "size": [
+            1080,
+            1920
+          ],
+          "points": [
+            540.0,
+            960.0
+          ],
+          "ratio": 2.0,
+          "fovScale": 1.0
+        },
+        "aspect": "9:16",
+        "fps": 30,
+        "scene": 1,
+        "sceneName": "say-it",
+        "from": 276,
+        "to": 666,
+        "head": 30,
+        "codec": "proRes4444",
+        "seeThrough": true,
+        "layers": [
+          "ground"
+        ],
+        "quality": "final"
+      },
+      "state": "done",
+      "message": "prores 1080\u00d71920, 420 frames, 14.00 s, yuva444p12le (alpha), 398.5 MB",
+      "seconds": 154.936,
+      "probe": {
+        "path": "app_reels/out/export/khumio-promo/layers/khumio-promo-say-it-9x16-ground.mov",
+        "codec": "prores",
+        "size": [
+          1080,
+          1920
+        ],
+        "frames": 420,
+        "seconds": 14.0,
+        "pixelFormat": "yuva444p12le",
+        "alpha": true,
+        "bytes": 417875960
+      }
+    },
+    {
+      "job": {
+        "id": "layer-02-phone-9x16",
+        "kind": "layers",
+        "label": "Layer \u201cphone\u201d of scene 2 \u201csay-it\u201d (prores), 9:16, 1080\u00d71920",
+        "file": "app_reels/out/export/khumio-promo/layers/khumio-promo-say-it-9x16-phone.mov",
+        "fit": {
+          "size": [
+            1080,
+            1920
+          ],
+          "points": [
+            540.0,
+            960.0
+          ],
+          "ratio": 2.0,
+          "fovScale": 1.0
+        },
+        "aspect": "9:16",
+        "fps": 30,
+        "scene": 1,
+        "sceneName": "say-it",
+        "from": 276,
+        "to": 666,
+        "head": 30,
+        "codec": "proRes4444",
+        "seeThrough": true,
+        "layers": [
+          "phone"
+        ],
+        "quality": "final"
+      },
+      "state": "done",
+      "message": "prores 1080\u00d71920, 420 frames, 14.00 s, yuva444p12le (alpha), 199.3 MB",
+      "seconds": 114.965,
+      "probe": {
+        "path": "app_reels/out/export/khumio-promo/layers/khumio-promo-say-it-9x16-phone.mov",
+        "codec": "prores",
+        "size": [
+          1080,
+          1920
+        ],
+        "frames": 420,
+        "seconds": 14.0,
+        "pixelFormat": "yuva444p12le",
+        "alpha": true,
+        "bytes": 208938984
+      }
+    },
+    {
+      "job": {
+        "id": "layer-02-app-9x16",
+        "kind": "layers",
+        "label": "Layer \u201capp\u201d of scene 2 \u201csay-it\u201d (prores), 9:16, 1080\u00d71920",
+        "file": "app_reels/out/export/khumio-promo/layers/khumio-promo-say-it-9x16-app.mov",
+        "fit": {
+          "size": [
+            1080,
+            1920
+          ],
+          "points": [
+            540.0,
+            960.0
+          ],
+          "ratio": 2.0,
+          "fovScale": 1.0
+        },
+        "aspect": "9:16",
+        "fps": 30,
+        "scene": 1,
+        "sceneName": "say-it",
+        "from": 276,
+        "to": 666,
+        "head": 30,
+        "codec": "proRes4444",
+        "seeThrough": true,
+        "layers": [
+          "app"
+        ],
+        "quality": "final"
+      },
+      "state": "done",
+      "message": "prores 1080\u00d71920, 420 frames, 14.00 s, yuva444p12le (alpha), 114.6 MB",
+      "seconds": 116.389,
+      "probe": {
+        "path": "app_reels/out/export/khumio-promo/layers/khumio-promo-say-it-9x16-app.mov",
+        "codec": "prores",
+        "size": [
+          1080,
+          1920
+        ],
+        "frames": 420,
+        "seconds": 14.0,
+        "pixelFormat": "yuva444p12le",
+        "alpha": true,
+        "bytes": 120147043
+      }
+    },
+    {
+      "job": {
+        "id": "layer-02-text-9x16",
+        "kind": "layers",
+        "label": "Layer \u201ctext\u201d of scene 2 \u201csay-it\u201d (prores), 9:16, 1080\u00d71920",
+        "file": "app_reels/out/export/khumio-promo/layers/khumio-promo-say-it-9x16-text.mov",
+        "fit": {
+          "size": [
+            1080,
+            1920
+          ],
+          "points": [
+            540.0,
+            960.0
+          ],
+          "ratio": 2.0,
+          "fovScale": 1.0
+        },
+        "aspect": "9:16",
+        "fps": 30,
+        "scene": 1,
+        "sceneName": "say-it",
+        "from": 276,
+        "to": 666,
+        "head": 30,
+        "codec": "proRes4444",
+        "seeThrough": true,
+        "layers": [
+          "text"
+        ],
+        "quality": "final"
+      },
+      "state": "done",
+      "message": "prores 1080\u00d71920, 420 frames, 14.00 s, yuva444p12le (alpha), 23.6 MB",
+      "seconds": 116.595,
+      "probe": {
+        "path": "app_reels/out/export/khumio-promo/layers/khumio-promo-say-it-9x16-text.mov",
+        "codec": "prores",
+        "size": [
+          1080,
+          1920
+        ],
+        "frames": 420,
+        "seconds": 14.0,
+        "pixelFormat": "yuva444p12le",
+        "alpha": true,
+        "bytes": 24782535
+      }
+    }
+  ]
+}
