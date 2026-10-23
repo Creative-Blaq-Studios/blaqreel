@@ -1,6 +1,7 @@
 // The scene at one moment: a pure function from a document and a time to
 // everything the stage draws. The editor's preview and the render both
 // draw from it, so they cannot disagree.
+import 'dart:math' as math;
 import 'dart:ui' show Color;
 
 import 'package:vector_math/vector_math.dart' as vm;
@@ -8,6 +9,8 @@ import 'package:vector_math/vector_math.dart' as vm;
 import 'action.dart';
 import 'alone.dart';
 import 'become.dart';
+import 'camera_moves.dart';
+import 'group_moves.dart';
 import 'focus.dart';
 import 'color.dart';
 import 'ease.dart';
@@ -97,6 +100,22 @@ class Pose {
   /// Whether it is turned at all.
   bool get turned => rotateX != 0 || rotateY != 0 || rotateZ != 0;
 
+  /// This pose moved by [dx], [dy], [dz] points and turned [turnZ] degrees
+  /// more about z.
+  Pose moved(double dx, double dy, double dz, double turnZ) => Pose(
+    x: x + dx,
+    y: y + dy,
+    z: z + dz,
+    rotateX: rotateX,
+    rotateY: rotateY,
+    rotateZ: rotateZ + turnZ,
+    scale: scale,
+    opacity: opacity,
+    tint: tint,
+    blur: blur,
+    radius: radius,
+  );
+
   /// This pose with its opacity times [k].
   Pose fade(double k) => k == 1
       ? this
@@ -178,6 +197,16 @@ class PartState {
   /// How far the parts becoming this one have come, 0 to 1 (the furthest).
   final double arriving;
 
+  /// Whether it becomes another (or another becomes it) by turning over.
+  final bool flip;
+
+  /// Its copies now (`copies`), far ones first: each one's move from the
+  /// part (points), turn about z (degrees), size and how much shows.
+  final List<
+    ({double x, double y, double z, double turn, double scale, double opacity})
+  >
+  copies;
+
   /// A part's state.
   const PartState({
     required this.id,
@@ -198,6 +227,8 @@ class PartState {
     this.become = 0,
     this.arrivingFrom,
     this.arriving = 0,
+    this.flip = false,
+    this.copies = const [],
   });
 
   /// Whether its own copy is drawn off the glass now.
@@ -333,6 +364,10 @@ class StageState {
   /// is.
   final FocusState lens;
 
+  /// The part the camera's aim follows, and how firmly (0 to 1); null for
+  /// none.
+  final ({String part, double weight})? follow;
+
   /// The part the camera is going into (a match cut), how far (0 to 1) and
   /// how it takes the frame; null when it goes into no part.
   final ({String part, double amount, ScreenFit fit})? intoPart;
@@ -372,6 +407,7 @@ class StageState {
     this.screenFit = ScreenFit.fill,
     this.lens = FocusState.none,
     this.intoPart,
+    this.follow,
     this.phones = const [],
     required this.focus,
     required this.focusAmount,
@@ -449,6 +485,23 @@ double aloneAt(AloneClip? clip, double t) {
   );
 }
 
+/// The part [moves] (in time order) have the camera's aim following at
+/// [t], and how firmly; null for none.
+({String part, double weight})? followAt(List<FollowMove> moves, double t) {
+  FollowMove? last;
+  for (final m in moves) {
+    if (m.at <= t) last = m;
+  }
+  if (last == null) return null;
+  double ease(double x) => DocEase.smooth.curve.transform(x.clamp(0.0, 1.0));
+  var w = ease((t - last.at) / FollowMove.settle);
+  final until = last.until;
+  if (until != null && t >= until) {
+    w *= 1 - ease((t - until) / FollowMove.settle);
+  }
+  return w <= 0 ? null : (part: last.part, weight: w);
+}
+
 /// The camera's focus at [t] by [moves] (in time order).
 FocusState focusAt(List<FocusMove> moves, double t) {
   FocusMove? before, last;
@@ -524,11 +577,10 @@ CameraPose lerpCamera(CameraPose a, CameraPose b, double t) {
   );
 }
 
-/// The camera at [t]: its keys, and, while it goes into the first phone's
-/// screen or is in it (`into screen`), the way there.
-CameraPose cameraAt(SceneDoc scene, double t) {
+/// The camera's keys alone at [t].
+CameraPose keyedCameraAt(SceneDoc scene, double t) {
   double v(Prop p) => scene.camera.baseAt(p, t);
-  final keyed = CameraPose(
+  return CameraPose(
     yaw: v(Prop.yaw),
     pitch: v(Prop.pitch),
     distance: v(Prop.distance),
@@ -536,6 +588,36 @@ CameraPose cameraAt(SceneDoc scene, double t) {
     targetX: v(Prop.targetX),
     targetY: v(Prop.targetY),
   );
+}
+
+/// The camera at [t]: its keys, a dolly zoom's lens and distance, and,
+/// while it goes into the first phone's screen or is in it (`into
+/// screen`), the way there.
+CameraPose cameraAt(SceneDoc scene, double t) {
+  var keyed = keyedCameraAt(scene, t);
+  // A dolly zoom: from where the keys had the camera as it started, the
+  // lens changes and the distance with it, so the frame keeps its size at
+  // what the camera looks at. It holds once done.
+  DollyMove? dolly;
+  for (final d in scene.camera.dolly) {
+    if (d.at <= t) dolly = d;
+  }
+  if (dolly != null) {
+    final start = keyedCameraAt(scene, dolly.at);
+    final e = dolly.ease.curve.transform(
+      dolly.length <= 0 ? 1.0 : ((t - dolly.at) / dolly.length).clamp(0.0, 1.0),
+    );
+    final fov = start.fov + (dolly.fov - start.fov) * e;
+    double half(double deg) => math.tan(deg * math.pi / 360);
+    keyed = CameraPose(
+      yaw: keyed.yaw,
+      pitch: keyed.pitch,
+      distance: start.distance * half(start.fov) / half(fov),
+      fov: fov,
+      targetX: keyed.targetX,
+      targetY: keyed.targetY,
+    );
+  }
   final into = screenInAt(scene.camera.screen, t);
   // Into a part, the stage turns the camera: only it knows where the part
   // is.
@@ -606,14 +688,25 @@ StageState evaluate(
         : ((t - c.at) / c.length).clamp(0.0, 1.0),
   );
   final sources = <String, List<PartLayer>>{};
-  for (final p in scene.parts) {
+  // (A part of another phone can become one of these: a hand-off.)
+  for (final p in [...scene.parts, ...scene.elsewhere]) {
     final b = p.becomes;
     if (b != null && p.visible) sources.putIfAbsent(b.into, () => []).add(p);
   }
 
+  // Each phone's parts in order, for the moves that take them together.
+  final ofPhone = <String, List<String>>{};
+  for (final p in scene.parts) {
+    ofPhone.putIfAbsent(p.phone, () => []).add(p.id);
+  }
+  final groupsOf = {for (final ph in scene.phones) ph.id: ph.groups};
+  double ease(double x) => DocEase.smooth.curve.transform(x.clamp(0.0, 1.0));
+  double spring(double x) => DocEase.spring.curve.transform(x.clamp(0.0, 1.0));
+
   final parts = <PartState>[];
   for (var i = 0; i < scene.parts.length; i++) {
     final p = scene.parts[i];
+    final groups = groupsOf[p.phone] ?? const <GroupMove>[];
     final a = p.visible ? aloneAt(p.alone, t) : 0.0;
     final holder = holders[p.id];
     final from = sources[p.id] ?? const <PartLayer>[];
@@ -628,6 +721,19 @@ StageState evaluate(
         : holder.from;
     if (p.becomes != null && p.becomes!.at < lifts) lifts = p.becomes!.at;
     if (first != null && first < lifts) lifts = first;
+    // Moved with its phone's other parts, it is off the glass from then.
+    for (final g in groups) {
+      if (g.at < lifts) lifts = g.at;
+    }
+    var pose = poseAt(p, t);
+    if (groups.isNotEmpty) {
+      final mates = ofPhone[p.phone]!;
+      final k = mates.indexOf(p.id);
+      for (final g in groups) {
+        final o = g.offsetAt(k, mates.length, t, ease, spring);
+        pose = pose.moved(o.x, o.y, o.z, o.turn).fade(o.opacity);
+      }
+    }
     final become = p.becomes == null ? 0.0 : becomeAt(p.becomes!);
     final arriving = from.isEmpty
         ? 0.0
@@ -635,8 +741,20 @@ StageState evaluate(
     // Becoming another, it fades through the middle of the way, as the part
     // it becomes comes in; that part shows nothing before.
     var fade = 1.0;
-    if (p.becomes != null) fade *= 1 - ((become - 0.35) / 0.4).clamp(0.0, 1.0);
-    if (from.isNotEmpty) fade *= ((arriving - 0.3) / 0.4).clamp(0.0, 1.0);
+    // A flip shows one side, then the other, edge on between.
+    final flipping =
+        p.becomes?.style == BecomeStyle.flip ||
+        from.any((s) => s.becomes!.style == BecomeStyle.flip);
+    if (p.becomes != null) {
+      fade *= p.becomes!.style == BecomeStyle.flip
+          ? (become < 0.5 ? 1 : 0)
+          : 1 - ((become - 0.35) / 0.4).clamp(0.0, 1.0);
+    }
+    if (from.isNotEmpty) {
+      fade *= flipping
+          ? (arriving >= 0.5 ? 1 : 0)
+          : ((arriving - 0.3) / 0.4).clamp(0.0, 1.0);
+    }
     parts.add(
       PartState(
         id: p.id,
@@ -644,7 +762,7 @@ StageState evaluate(
         visible: p.visible,
         lifted: t >= lifts,
         // A part alone keeps all of itself; the others go with the rest.
-        pose: poseAt(p, t).fade((rest(p.phone) + a).clamp(0.0, 1.0) * fade),
+        pose: pose.fade((rest(p.phone) + a).clamp(0.0, 1.0) * fade),
         leave: p.leaves,
         ghost: p.ghost,
         shadow: p.shadow,
@@ -658,6 +776,10 @@ StageState evaluate(
         become: become,
         arrivingFrom: from.length == 1 ? from.single.id : null,
         arriving: arriving,
+        flip: flipping,
+        copies: p.copies == null || !p.visible || t < p.copies!.at
+            ? const []
+            : p.copies!.copiesAt(t, spring),
       ),
     );
   }
@@ -714,6 +836,7 @@ StageState evaluate(
     screenIn: into.amount,
     screenFit: into.fit,
     lens: focusAt(scene.camera.focus, t),
+    follow: followAt(scene.camera.follow, t),
     intoPart: onScreen || camIn.amount == 0
         ? null
         : (part: camIn.target, amount: camIn.amount, fit: camIn.fit),

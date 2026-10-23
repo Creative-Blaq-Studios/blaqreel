@@ -2,6 +2,22 @@
 
 ## Unreleased (render-3d)
 
+### What only 3D can do
+
+- **`fan`**, **`deal in`** and **`explode`** on a phone: its parts fan out
+  like a hand of cards and settle back, land in their slots in turn from
+  above, or separate into depth as an exploded view.
+- **`becomes … as flip`**: a part turns over where it is and another part
+  is on its back. **`becomes`** a part of another phone: a hand-off, the
+  part travelling between phones (each phone's stage can now find the
+  other phones' parts).
+- **`copies <n>`** on a part: live copies pop in, scattered in depth, until
+  they are a wall.
+- **`dolly to <°>`** on the camera: a dolly zoom. **`follow <part>`**: the
+  camera's aim stays on a moving part.
+- **`drop in`**, a preset: the phone falls into place and settles on its
+  shadow.
+
 ### One continuous take
 
 - **`becomes <part> at <t>`** on a part: it flies onto another part of its

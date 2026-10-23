@@ -61,20 +61,22 @@ void main() {
       expect(t.arriving, greaterThan(0));
     });
 
-    test('given a part becoming one that is not on its phone, then the script '
-        'warns', () {
-      final doc = parseScript('''
+    test(
+      'given a part becoming one the scene lacks, then the script warns',
+      () {
+        final doc = parseScript('''
 scene "become" 3s
   phone home
     part AppCard
       becomes part-9 at 1s
 ''');
-      expect(doc.errors, isEmpty);
-      expect(
-        doc.diagnostics.map((d) => d.message),
-        contains(contains('No part of this phone is called')),
-      );
-    });
+        expect(doc.errors, isEmpty);
+        expect(
+          doc.diagnostics.map((d) => d.message),
+          contains(contains('No part here is called')),
+        );
+      },
+    );
   });
 
   group('into a part', () {

@@ -1263,6 +1263,38 @@ abstract final class ReelSchema {
             'keys, the phone\'s body coming back round the screen.',
       ),
       LineForm(
+        'dolly',
+        const ['dolly', 'to'],
+        args: const [
+          Slot('fov', SlotKind.angle, about: 'The field of view it ends at.'),
+        ],
+        clauses: [_at, _for, _ease],
+        about:
+            'A dolly zoom: the lens goes to this field of view while the '
+            'camera moves so what it looks at keeps its size. Wider moves in '
+            'and stretches the world behind; narrower moves out and '
+            'flattens it. Once a film, at most.',
+      ),
+      LineForm(
+        'follow',
+        const ['follow'],
+        args: const [
+          Slot('part', SlotKind.name, about: 'The part followed, by its id.'),
+        ],
+        clauses: [
+          _at,
+          const Clause(
+            'until',
+            ['until'],
+            Slot('until', SlotKind.time, about: 'When it lets go.'),
+            about: 'When the camera lets go of it; left out, the end.',
+          ),
+        ],
+        about:
+            'The camera\'s aim follows a part as it moves, coming onto it '
+            'over 0.4s and off it as smoothly.',
+      ),
+      LineForm(
         'focus-on',
         const ['focus', 'on'],
         args: const [
@@ -1348,6 +1380,58 @@ abstract final class ReelSchema {
             'The phone\'s body: phone (left out), or none for its screen '
             'alone, with a soft shadow under it.',
         once: true,
+      ),
+      LineForm(
+        'fan',
+        const ['fan'],
+        clauses: [
+          _at,
+          _forOptional('How long, out and back (1.6s).'),
+          const Clause(
+            'spread',
+            ['spread'],
+            Slot('spread', SlotKind.angle, about: 'How wide the hand is.'),
+            about: 'How wide the hand opens, across all its parts (24°).',
+          ),
+        ],
+        about:
+            'Its parts rise and fan out in depth like a hand of cards, a '
+            'little after one another, then settle back.',
+      ),
+      LineForm(
+        'deal',
+        const ['deal', 'in'],
+        clauses: [
+          _at,
+          _forOptional('How long each part takes to land (0.6s).'),
+          const Clause(
+            'each',
+            ['each'],
+            Slot('each', SlotKind.time, about: 'Time between parts.'),
+            about: 'The time between one part landing and the next (0.18s).',
+          ),
+        ],
+        about:
+            'Its parts arrive from above the glass and land in their slots '
+            'one after another, as a feed fills.',
+      ),
+      LineForm(
+        'explode',
+        const ['explode'],
+        clauses: [
+          _at,
+          _forOptional('How long, apart and back (1.6s).'),
+          const Clause(
+            'depth',
+            ['depth'],
+            Slot('depth', SlotKind.number, about: 'Points between layers.'),
+            about: 'How far apart the layers stand, in points (90).',
+          ),
+        ],
+        about:
+            'An exploded view: its parts separate into depth, each a layer '
+            'above the last, then come back together. Turn the phone to '
+            'show it.',
       ),
       LineForm(
         'touches',
@@ -1463,11 +1547,58 @@ abstract final class ReelSchema {
             Slot('for', SlotKind.time, about: 'How long it takes (0.8s).'),
             about: 'How long it takes (0.8s).',
           ),
+          Clause(
+            'as',
+            ['as'],
+            Slot(
+              'as',
+              SlotKind.choice,
+              about: 'How it becomes the other.',
+              choices: [
+                Choice('morph', 'it flies onto the other, changing shape'),
+                Choice('flip', 'it turns over, the other on its back'),
+              ],
+            ),
+            about: 'How: morph (left out) or flip.',
+          ),
         ],
         about:
             'The part becomes another part of the scene: it flies onto that '
             'part\'s place and takes its size as the two crossfade. Several '
-            'parts becoming one fold into it, like rows into their total.',
+            'parts becoming one fold into it, like rows into their total. '
+            'As flip, it turns over where it is and the other is on its '
+            'back. A part of another phone: it travels there (a hand-off).',
+        once: true,
+      ),
+      const LineForm(
+        'copies',
+        ['copies'],
+        args: [Slot('count', SlotKind.integer, about: 'How many copies.')],
+        clauses: [
+          Clause(
+            'at',
+            ['at'],
+            Slot('at', SlotKind.time, about: 'When the first arrives.'),
+            about: 'When the first copy arrives, in seconds.',
+            required: true,
+          ),
+          Clause(
+            'for',
+            ['for'],
+            Slot('for', SlotKind.time, about: 'By when the last has.'),
+            about: 'How long until the last has arrived (1.2s).',
+          ),
+          Clause(
+            'seed',
+            ['seed'],
+            Slot('seed', SlotKind.integer, about: 'Another scatter.'),
+            about: 'Another scatter of the copies (7).',
+          ),
+        ],
+        about:
+            'The part copies itself: copies pop in one after another, '
+            'scattered through the frame and its depth, until they are a '
+            'wall. Many of one thing, made visible.',
         once: true,
       ),
       LineForm(

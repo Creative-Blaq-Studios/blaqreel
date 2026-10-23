@@ -1188,6 +1188,8 @@ class _Parser {
     var parts = 0;
     // The parts of the phone drawn last: the ones its words can hold.
     var top = <String>{};
+    final allParts = <String>{};
+    final allBecomes = <ScriptLine>[];
     for (var k = 0; k < phones.length; k++) {
       final phone = phones[k];
       id(
@@ -1208,19 +1210,22 @@ class _Parser {
         final b = p.child('becomes');
         if (b != null) becomes.add(b);
       }
-      // A part becomes another part of its own phone.
-      for (final b in becomes) {
-        final into = b.values['into'];
-        if (into is String && !top.contains(into)) {
-          diagnostics.add(
-            Diagnostic(
-              b.spans['into'] ?? b.span,
-              'No part of this phone is called “$into”: a part becomes '
-              'another part of its own phone, by its id (part-1).',
-              severity: Severity.warning,
-            ),
-          );
-        }
+      allBecomes.addAll(becomes);
+      allParts.addAll(top);
+    }
+    // A part becomes another part of the scene (of another phone, a
+    // hand-off).
+    for (final b in allBecomes) {
+      final into = b.values['into'];
+      if (into is String && !allParts.contains(into)) {
+        diagnostics.add(
+          Diagnostic(
+            b.spans['into'] ?? b.span,
+            'No part here is called “$into”: a part becomes another part of '
+            'the scene, by its id (part-1).',
+            severity: Severity.warning,
+          ),
+        );
       }
     }
     for (final t in scene.childrenOf('text')) {
@@ -1244,6 +1249,19 @@ class _Parser {
     final camera = scene.child('camera');
     if (camera != null) {
       _keys(camera, length);
+      for (final f in camera.childrenOf('follow')) {
+        final part = f.values['part'];
+        if (part is String && ids[part]?.form.id != 'part') {
+          diagnostics.add(
+            Diagnostic(
+              f.spans['part'] ?? f.span,
+              'No part here is called “$part”: the camera follows a part, by '
+              'its id (part-0).',
+              severity: Severity.warning,
+            ),
+          );
+        }
+      }
       for (final f in camera.childrenOf('focus-on')) {
         final on = f.values['on'];
         if (on is String && !ids.containsKey(on)) {

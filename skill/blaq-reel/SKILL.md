@@ -609,6 +609,15 @@ What to put in:
   one; `wipe star|circle|diamond [from <part>]` grows a shape into it. Use
   one of these where the story carries from one thing to the next, not as
   every join.
+- **What only 3D can do**: `drop in` (a preset) lands the phone on its
+  shadow; `explode` lifts a phone's parts into layers (turn the phone to
+  show them); `fan` spreads them like a hand of cards; `deal in` lands them
+  in turn; `becomes … as flip` turns a card over to its other side;
+  `becomes` a part of another phone hands a record from one phone to the
+  other; `copies <n>` makes a wall of one card; two phones keyed back to
+  back (one from turn y 0° to 180°, the other from -180° to 0°) turn over
+  to the next screen. On the camera, `follow <part>` keeps a moving part in
+  frame and `dolly to <°>` is a dolly zoom (once a film).
 - **Morphs**: the same `morph <name>` on a part in two neighbouring scenes
   flies it across the join.
 - **Titles** (`title`, on the film's clock, over every scene) and **words**

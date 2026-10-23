@@ -82,12 +82,13 @@ String stateAt(SceneDoc scene, double t) {
     '${c.yaw},${c.pitch},${c.distance},${c.fov},${c.targetX},${c.targetY}',
     pose(s.phone),
     '${s.phoneVisible} ${s.focus} ${s.focusAmount} ${s.body} ${s.screenIn} '
-        '${s.screenFit} ${s.lens.from} ${s.lens.to} ${s.lens.blur}',
+        '${s.screenFit} ${s.lens.from} ${s.lens.to} ${s.lens.blur} '
+        '${s.follow} ${s.intoPart}',
     for (final p in s.parts)
       '${p.id} ${p.visible} ${p.lifted} ${pose(p.pose)} ${p.leave} '
           '${p.shadow} ${p.ghost.opacity} ${p.ghost.blur} ${p.alone} '
           '${p.centring} ${p.becoming} ${p.become} ${p.arrivingFrom} '
-          '${p.arriving}',
+          '${p.arriving} ${p.flip} ${p.copies}',
     for (final x in s.texts)
       '${x.id} ${x.text} ${x.visible} ${pose(x.pose)} ${x.color.toARGB32()} '
           '${x.font} ${x.behind}',
@@ -416,9 +417,20 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
               ? pick(['phone', 'phone-1', 'hero'])
               : 'phone',
           morph: film && chance() ? pick(['card', 'invite-card', 'row']) : null,
+          copies: chance(0.2)
+              ? CopiesClip(
+                  count: 1 + r.nextInt(20),
+                  at: time(),
+                  length: chance()
+                      ? CopiesClip.defaultLength
+                      : 0.2 + r.nextInt(20) / 10,
+                  seed: chance() ? 7 : r.nextInt(99),
+                )
+              : null,
           becomes: chance(0.25)
               ? BecomeClip(
                   into: pick(['part-0', 'part-1']),
+                  style: pick(BecomeStyle.values),
                   at: time(),
                   length: chance()
                       ? BecomeClip.defaultLength
@@ -559,6 +571,23 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
             ease: chance() ? DocEase.cinematic : ease(),
           ),
       ],
+      dolly: [
+        if (chance(0.25))
+          DollyMove(
+            fov: 20 + r.nextInt(50).toDouble(),
+            at: time(),
+            length: 0.2 + r.nextInt(20) / 10,
+            ease: chance() ? DocEase.cinematic : ease(),
+          ),
+      ],
+      follow: [
+        if (chance(0.25))
+          FollowMove(
+            part: 'part-0',
+            at: time(),
+            until: chance() ? null : duration,
+          ),
+      ],
       focus: [
         for (var i = 0; i < r.nextInt(3); i++)
           () {
@@ -586,6 +615,20 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
       touches: pick(TouchStyle.values),
       touchColour: chance() ? Color(colour()) : null,
       framed: chance(0.8),
+      groups: [
+        for (var i = 0; i < r.nextInt(3); i++)
+          () {
+            final kind = pick(GroupKind.values);
+            return GroupMove(
+              kind: kind,
+              at: i * 2 + r.nextInt(10) / 10,
+              length: chance()
+                  ? GroupMove.defaultLength(kind)
+                  : 0.3 + r.nextInt(20) / 10,
+              amount: chance() ? null : 1 + r.nextInt(60).toDouble(),
+            );
+          }(),
+      ],
       visible: chance(0.9),
       tracks: tracks(Prop.layer),
       presets: presets(),

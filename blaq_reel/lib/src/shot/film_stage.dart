@@ -739,6 +739,7 @@ class _FilmStageState extends State<FilmStage> {
             time: m.time,
             edits: widget.edits,
             handle: m.handle.phone(p.id),
+            siblings: m.handle.phones,
             transparent: widget.transparent,
             pixelRatio: widget.pixelRatio,
             onClock: widget.onClock,

@@ -6,6 +6,27 @@
 // Pure Dart, as the script's words come from here: evaluate eases it, and
 // the stage, which knows where each part is, lays them on each other.
 
+/// How one part becomes another.
+enum BecomeStyle {
+  /// It flies onto the other's place and the two change shape into one.
+  morph('morph', 'it flies onto the other and they change shape into one'),
+
+  /// It turns over where it is, and the other is on its back.
+  flip('flip', 'it turns over where it is, and the other is on its back');
+
+  const BecomeStyle(this.key, this.about);
+
+  /// How a scene file writes it.
+  final String key;
+
+  /// What it does.
+  final String about;
+
+  /// The style called [key]; [morph] for anything else.
+  static BecomeStyle parse(String? key) =>
+      values.firstWhere((s) => s.key == key, orElse: () => morph);
+}
+
 /// Part [into] taking this part's place from [at], over [length].
 class BecomeClip {
   /// A part becoming [into].
@@ -13,7 +34,11 @@ class BecomeClip {
     required this.into,
     required this.at,
     this.length = defaultLength,
+    this.style = BecomeStyle.morph,
   });
+
+  /// How: flying onto it, or turning over into it.
+  final BecomeStyle style;
 
   /// How long it takes when a scene does not say: 0.8 s.
   static const defaultLength = 0.8;
@@ -29,6 +54,7 @@ class BecomeClip {
     'into': into,
     'at': at,
     if (length != defaultLength) 'for': length,
+    if (style != BecomeStyle.morph) 'as': style.key,
   };
 
   /// Reads [toJson]'s form; null for null.
@@ -38,5 +64,6 @@ class BecomeClip {
           into: j['into'] as String? ?? '',
           at: (j['at'] as num?)?.toDouble() ?? 0,
           length: (j['for'] as num?)?.toDouble() ?? defaultLength,
+          style: BecomeStyle.parse(j['as'] as String?),
         );
 }

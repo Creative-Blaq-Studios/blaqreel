@@ -104,6 +104,12 @@ class ShotStageHandle {
   List<String> waitingFor() =>
       _state?._waitingFor() ?? const ['its stage was never drawn'];
 
+  /// Part [id]'s own placement now (its path and look, in world units) with
+  /// its slot's size and corners; null when this stage has no such part
+  /// found.
+  (vm.Matrix4, ({Size slot, double radius}))? ownPlace(String id) =>
+      _state?._localPlace(id);
+
   /// The four corners of layer [id] (`phone` for the screen, a part's or a
   /// text's id) as drawn now, in the stage's own points, clockwise from its
   /// top-left; null when it is not drawn.
@@ -245,7 +251,12 @@ class ShotStage extends StatefulWidget {
     this.fovScale = 1,
     this.camera,
     this.zoom = 1,
+    this.siblings,
   });
+
+  /// The stages of the scene's other phones, by phone id: where a part of
+  /// one of them is, for a part of this phone becoming it (a hand-off).
+  final Map<String, ShotStageHandle>? siblings;
 
   /// A camera to draw through in place of the scene's own, for a join that
   /// carries the camera from one scene's framing to the next (a
@@ -368,6 +379,9 @@ class _Found {
   /// A live copy for a morph to fly (made when first wanted).
   Widget? morph;
 
+  /// Live copies for the part's copies (made as they are wanted).
+  final copies = <Widget>[];
+
   /// The colour it sat on: the patch a lift leaves.
   final ground = ValueNotifier<Color>(const Color(0x00000000));
 
@@ -427,6 +441,30 @@ class _ShotStageState extends State<ShotStage> {
         pose = into.amount >= 1
             ? facing
             : lerpCamera(pose, facing, into.amount);
+      }
+    }
+    // Following a part: the aim eases onto the part's middle (where it
+    // meets the glass's plane, along the way the camera looks).
+    final follow = _now.follow;
+    if (follow != null && widget.viewCamera == null && widget.camera == null) {
+      final own = _ownPlace(follow.part, _now);
+      if (own != null) {
+        final (m, f) = own;
+        final mid = m.transformed3(
+          vm.Vector3(f.slot.width / 2, f.slot.height / 2, 0),
+        );
+        final look = stageCameraOf(pose);
+        final back = (look.eye - look.target).normalized();
+        final aim = back.z.abs() < 1e-6 ? mid : mid + back * (-mid.z / back.z);
+        final w = follow.weight;
+        pose = CameraPose(
+          yaw: pose.yaw,
+          pitch: pose.pitch,
+          distance: pose.distance,
+          fov: pose.fov,
+          targetX: pose.targetX + (aim.x - pose.targetX) * w,
+          targetY: pose.targetY + (aim.y - pose.targetY) * w,
+        );
       }
     }
     final c = stageCameraOf(pose);
@@ -1659,12 +1697,36 @@ class _ShotStageState extends State<ShotStage> {
 
   /// Part [id]'s own placement now (its path and look, not a morph's or a
   /// line's), with what was found of it; null before it is found.
-  (vm.Matrix4, _Found)? _ownPlace(String id, StageState s) {
+  ///
+  /// A part of another phone of the scene is asked of that phone's stage
+  /// ([ShotStage.siblings]): they all stand in one world, under one camera.
+  (vm.Matrix4, ({Size slot, double radius}))? _ownPlace(
+    String id,
+    StageState s,
+  ) {
+    final here = _localPlace(id, s);
+    if (here != null) return here;
+    for (final h in widget.siblings?.values ?? const <ShotStageHandle>[]) {
+      if (identical(h, widget.handle)) continue;
+      final there = h.ownPlace(id);
+      if (there != null) return there;
+    }
+    return null;
+  }
+
+  (vm.Matrix4, ({Size slot, double radius}))? _localPlace(
+    String id, [
+    StageState? state,
+  ]) {
+    final s = state ?? _now;
     final parts = widget.scene.parts;
     for (var j = 0; j < parts.length; j++) {
       final f = _found[j];
       if (parts[j].id != id || f == null || j >= s.parts.length) continue;
-      return (_placeAt(f, _poseOf(f, s.parts[j]))(), f);
+      return (
+        _placeAt(f, _poseOf(f, s.parts[j]))(),
+        (slot: f.slot.size, radius: _liftShape(f).radius),
+      );
     }
     return null;
   }
@@ -1672,39 +1734,52 @@ class _ShotStageState extends State<ShotStage> {
   /// [place] (the placement of part [to]) laid out for part [from]: its
   /// middle on [to]'s middle, sized evenly to [to]'s width (never
   /// stretched: the shape round it changes, see [_morphClip]).
-  static vm.Matrix4 _onto(vm.Matrix4 place, _Found from, _Found to) {
-    final k = to.slot.width / math.max(1, from.slot.width);
+  static vm.Matrix4 _onto(vm.Matrix4 place, Size from, Size to) {
+    final k = to.width / math.max(1, from.width);
     return mul([
       place,
-      vm.Matrix4.translationValues(to.slot.width / 2, to.slot.height / 2, 0),
+      vm.Matrix4.translationValues(to.width / 2, to.height / 2, 0),
       vm.Matrix4.diagonal3Values(k, k, 1),
-      vm.Matrix4.translationValues(
-        -from.slot.width / 2,
-        -from.slot.height / 2,
-        0,
-      ),
+      vm.Matrix4.translationValues(-from.width / 2, -from.height / 2, 0),
     ]);
   }
+
+  /// [place] turned [degrees] about the vertical through the middle of a
+  /// part of [size]: a flip.
+  static vm.Matrix4 _turnedAbout(vm.Matrix4 place, Size size, double degrees) =>
+      degrees == 0
+      ? place
+      : mul([
+          place,
+          vm.Matrix4.translationValues(size.width / 2, size.height / 2, 0),
+          vm.Matrix4.rotationY(radians(degrees)),
+          vm.Matrix4.translationValues(-size.width / 2, -size.height / 2, 0),
+        ]);
 
   /// The rounded shape part [f] is seen through while it becomes [other]
   /// ([leaving]) or grows out of it, [k] of the way: one box changing from
   /// the first part's size and corners to the second's, in [f]'s own
   /// points, so the two read as one thing changing shape.
-  RRect _morphClip(_Found f, _Found other, double k, {required bool leaving}) {
+  static RRect _morphClip(
+    ({Size slot, double radius}) f,
+    ({Size slot, double radius}) other,
+    double k, {
+    required bool leaving,
+  }) {
     final a = leaving ? f : other, b = leaving ? other : f;
     // [f]'s points per point of the box: [f] is drawn at the other's width
     // at the far end of the way.
     final scale = leaving
         ? b.slot.width / math.max(1, a.slot.width)
         : a.slot.width / math.max(1, b.slot.width);
-    final fromSize = leaving ? a.slot.size : a.slot.size / scale;
-    final toSize = leaving ? b.slot.size / scale : b.slot.size;
-    final ra = _liftShape(a).radius, rb = _liftShape(b).radius;
+    final fromSize = leaving ? a.slot : a.slot / scale;
+    final toSize = leaving ? b.slot / scale : b.slot;
+    final ra = a.radius, rb = b.radius;
     final fromR = leaving ? ra : ra / scale, toR = leaving ? rb / scale : rb;
     final size = Size.lerp(fromSize, toSize, k)!;
     return RRect.fromRectAndRadius(
       Rect.fromCenter(
-        center: f.slot.size.center(Offset.zero),
+        center: f.slot.center(Offset.zero),
         width: size.width,
         height: size.height,
       ),
@@ -2129,32 +2204,59 @@ class _ShotStageState extends State<ShotStage> {
       var look = pose;
       // Becoming another, or growing out of one: the shape it is seen
       // through changes from one part's box to the other's.
-      final leavingFor = ps.becoming == null || ps.become <= 0
+      final me = (slot: f.slot.size, radius: _liftShape(f).radius);
+      final leavingFor = ps.becoming == null || ps.become <= 0 || ps.flip
           ? null
           : _ownPlace(ps.becoming!, s)?.$2;
-      final grownFrom = ps.arrivingFrom == null || ps.arriving >= 1
+      final grownFrom = ps.arrivingFrom == null || ps.arriving >= 1 || ps.flip
           ? null
           : _ownPlace(ps.arrivingFrom!, s)?.$2;
       final morphClip = leavingFor != null
-          ? _morphClip(f, leavingFor, ps.become, leaving: true)
+          ? _morphClip(me, leavingFor, ps.become, leaving: true)
           : grownFrom != null
-          ? _morphClip(f, grownFrom, ps.arriving, leaving: false)
+          ? _morphClip(me, grownFrom, ps.arriving, leaving: false)
           : null;
       vm.Matrix4 place() {
         var own = placeAt(pose);
-        // Becoming another part: onto its place, at its size.
-        final into = ps.becoming == null || ps.become <= 0
-            ? null
-            : _ownPlace(ps.becoming!, s);
-        if (into != null) {
-          own = _between(own, _onto(into.$1, f, into.$2), ps.become);
-        }
-        // Become from one part: growing out of that part's place.
-        final out = ps.arrivingFrom == null || ps.arriving >= 1
-            ? null
-            : _ownPlace(ps.arrivingFrom!, s);
-        if (out != null) {
-          own = _between(_onto(out.$1, f, out.$2), own, ps.arriving);
+        if (ps.flip) {
+          // A flip: the first turns over where it is; the other is on its
+          // back, laid on its place, and stays there.
+          if (ps.becoming != null) {
+            own = _turnedAbout(own, me.slot, 90 * math.min(1, ps.become / 0.5));
+          }
+          final back = ps.arrivingFrom == null
+              ? null
+              : _ownPlace(ps.arrivingFrom!, s);
+          if (back != null && ps.arriving > 0) {
+            own = _turnedAbout(
+              _onto(back.$1, me.slot, back.$2.slot),
+              me.slot,
+              -90 * (1 - ((ps.arriving - 0.5) / 0.5).clamp(0.0, 1.0)),
+            );
+          }
+        } else {
+          // Becoming another part: onto its place, at its size.
+          final into = ps.becoming == null || ps.become <= 0
+              ? null
+              : _ownPlace(ps.becoming!, s);
+          if (into != null) {
+            own = _between(
+              own,
+              _onto(into.$1, me.slot, into.$2.slot),
+              ps.become,
+            );
+          }
+          // Become from one part: growing out of that part's place.
+          final out = ps.arrivingFrom == null || ps.arriving >= 1
+              ? null
+              : _ownPlace(ps.arrivingFrom!, s);
+          if (out != null) {
+            own = _between(
+              _onto(out.$1, me.slot, out.$2.slot),
+              own,
+              ps.arriving,
+            );
+          }
         }
         if (slot == null) return own;
         final rise = (1 - slot.progress) * 0.35 * slot.rect.height;
@@ -2233,6 +2335,36 @@ class _ShotStageState extends State<ShotStage> {
         );
       }
 
+      // Its copies, behind it: each a live copy of its own, scattered.
+      for (var k = 0; k < ps.copies.length; k++) {
+        final c = ps.copies[k];
+        if (c.opacity <= 0) continue;
+        while (f.copies.length <= k) {
+          f.copies.add(_copy(f.element, f.slot, i, ghost: false, onion: true));
+        }
+        final at = pose.moved(c.x, c.y, c.z, c.turn);
+        final scaled = Pose(
+          x: at.x,
+          y: at.y,
+          z: at.z,
+          rotateX: at.rotateX,
+          rotateY: at.rotateY,
+          rotateZ: at.rotateZ,
+          scale: at.scale * c.scale,
+          opacity: c.opacity,
+          tint: at.tint,
+          blur: at.blur,
+          radius: at.radius,
+        );
+        layers.add(
+          StageLayer(
+            id: 'part-$i-copy-$k',
+            size: box,
+            placement: () => placeAt(scaled),
+            child: _looks(f.copies[k], scaled, clipTo: f.slot.size),
+          ),
+        );
+      }
       final back = orbitLayer(OrbitHalf.back);
       if (back != null) layers.add(back);
 

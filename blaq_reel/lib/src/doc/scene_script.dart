@@ -17,6 +17,8 @@ import '../script/writer.dart';
 import 'action.dart';
 import 'alone.dart';
 import 'become.dart';
+import 'camera_moves.dart';
+import 'group_moves.dart';
 import 'focus.dart';
 import '../ground_pattern.dart';
 import 'backdrop.dart';
@@ -96,6 +98,21 @@ ScriptLine sceneToLines(SceneDoc s, {bool inFilm = false, ExportDoc? export}) {
             if (m.fit != ScreenFit.fill) 'to': m.fit.key,
             if (m.ease != DocEase.cinematic) 'ease': m.ease.key,
           },
+        ),
+      for (final d in s.camera.dolly)
+        ScriptLine(
+          cb.form('dolly'),
+          values: {
+            'fov': d.fov,
+            'at': d.at,
+            'for': d.length,
+            if (d.ease != DocEase.cinematic) 'ease': d.ease.key,
+          },
+        ),
+      for (final f in s.camera.follow)
+        ScriptLine(
+          cb.form('follow'),
+          values: {'part': f.part, 'at': f.at, 'until': ?f.until},
         ),
       for (final f in s.camera.focus)
         ScriptLine(
@@ -616,6 +633,19 @@ ScriptLine _phone(PhoneLayer p, int k, List<PartLayer> parts, int first) {
     c.add(ScriptLine(b.form('focus'), values: {'focus': p.focus.key}));
   }
   if (!p.framed) c.add(ScriptLine(b.form('frame'), values: {'frame': 'none'}));
+  for (final g in p.groups) {
+    c.add(
+      ScriptLine(
+        b.form(g.kind.key),
+        values: {
+          'at': g.at,
+          if (!_same(g.length, GroupMove.defaultLength(g.kind)))
+            'for': g.length,
+          if (g.amount != 0) g.kind.amountWord: g.amount,
+        },
+      ),
+    );
+  }
   if (p.touches != TouchStyle.press || p.touchColour != null) {
     c.add(
       ScriptLine(
@@ -668,6 +698,22 @@ ScriptLine _part(PartLayer p, int i) {
           'at': becomes.at,
           if (!_same(becomes.length, BecomeClip.defaultLength))
             'for': becomes.length,
+          if (becomes.style != BecomeStyle.morph) 'as': becomes.style.key,
+        },
+      ),
+    );
+  }
+  final copies = p.copies;
+  if (copies != null) {
+    c.add(
+      ScriptLine(
+        b.form('copies'),
+        values: {
+          'count': copies.count,
+          'at': copies.at,
+          if (!_same(copies.length, CopiesClip.defaultLength))
+            'for': copies.length,
+          if (copies.seed != 7) 'seed': copies.seed,
         },
       ),
     );
@@ -913,6 +959,21 @@ SceneDoc sceneFromLines(ScriptLine scene, {(int, int)? size, int? fps}) {
           ? null
           : Color(l.child('touches')!.values['colour']! as int),
       framed: l.child('frame')?.str('frame') != 'none',
+      groups: [
+        for (final g in l.children)
+          if (GroupKind.values.any((k) => k.key == g.form.id))
+            () {
+              final kind = GroupKind.parse(g.form.id);
+              return GroupMove(
+                kind: kind,
+                at: g.dbl('at'),
+                length:
+                    (g.values['for'] as double?) ??
+                    GroupMove.defaultLength(kind),
+                amount: g.values[kind.amountWord] as double?,
+              );
+            }(),
+      ]..sort((a, b) => a.at.compareTo(b.at)),
       visible: l.child('hidden') == null,
       tracks: _readKeys(l, Prop.layer),
       presets: _readPresets(l),
@@ -946,6 +1007,23 @@ SceneDoc sceneFromLines(ScriptLine scene, {(int, int)? size, int? fps}) {
                 DocEase.cinematic,
               ),
             ),
+      ]..sort((a, b) => a.at.compareTo(b.at)),
+      dolly: [
+        for (final m in camera?.childrenOf('dolly') ?? const <ScriptLine>[])
+          DollyMove(
+            fov: m.dbl('fov'),
+            at: m.dbl('at'),
+            length: m.dbl('for'),
+            ease: DocEase.parse(m.values['ease'] as String?, DocEase.cinematic),
+          ),
+      ]..sort((a, b) => a.at.compareTo(b.at)),
+      follow: [
+        for (final m in camera?.childrenOf('follow') ?? const <ScriptLine>[])
+          FollowMove(
+            part: m.str('part'),
+            at: m.dbl('at'),
+            until: m.values['until'] as double?,
+          ),
       ]..sort((a, b) => a.at.compareTo(b.at)),
       focus: [
         for (final m in camera?.children ?? const <ScriptLine>[])
@@ -1054,6 +1132,16 @@ PartLayer _readPart(ScriptLine l, int i, String phone) {
         into: b.str('into'),
         at: b.dbl('at'),
         length: (b.values['for'] as double?) ?? BecomeClip.defaultLength,
+        style: BecomeStyle.parse(b.values['as'] as String?),
+      ),
+    },
+    copies: switch (l.child('copies')) {
+      null => null,
+      final c => CopiesClip(
+        count: c.values['count'] as int? ?? 8,
+        at: c.dbl('at'),
+        length: (c.values['for'] as double?) ?? CopiesClip.defaultLength,
+        seed: c.values['seed'] as int? ?? 7,
       ),
     },
     alone: switch (l.child('alone')) {

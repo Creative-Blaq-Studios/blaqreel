@@ -108,6 +108,13 @@ abstract final class Presets {
     Prop.opacity: [DocKey(0, 0), DocKey(0.35, 1)],
   }, about: 'turns in from the side and settles flat');
 
+  /// Falls into place from above the frame and settles on its shadow:
+  /// the phone arriving at the start of a film.
+  static final dropIn = PresetDef('Drop in', 0.9, {
+    Prop.y: [DocKey(0, -1100), DocKey(1, 0, ease: DocEase.spring)],
+    Prop.rotateX: [DocKey(0, -24), DocKey(1, 0, ease: DocEase.spring)],
+  }, about: 'falls into place and settles on its shadow');
+
   /// Every preset, in the order the editor lists them.
   static final all = [
     riseIn,
@@ -119,6 +126,7 @@ abstract final class Presets {
     blurIn,
     blurOut,
     turnIn,
+    dropIn,
   ];
 
   /// The preset called [name], or null.

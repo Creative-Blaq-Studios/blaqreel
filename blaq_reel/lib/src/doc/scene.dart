@@ -17,6 +17,8 @@ import 'dart:ui' show Color;
 import 'action.dart';
 import 'alone.dart';
 import 'become.dart';
+import 'camera_moves.dart';
+import 'group_moves.dart';
 import 'focus.dart';
 import 'backdrop.dart';
 import 'color.dart';
@@ -81,6 +83,11 @@ class SceneDoc {
   /// Notes pinned to the scene, on its clock (step 7 acts on them).
   final List<NotePin> notes;
 
+  /// In a view of one phone ([view]), the other phones' parts: not drawn
+  /// here, but a part of theirs can become one of this phone's (a hand-off
+  /// between phones). Empty otherwise; never saved.
+  final List<PartLayer> elsewhere;
+
   /// A scene.
   SceneDoc({
     required this.name,
@@ -97,6 +104,7 @@ class SceneDoc {
     Backdrop? ground,
     DocSound? sound,
     List<NotePin>? notes,
+    this.elsewhere = const [],
   }) : phones = [phone, ...?morePhones],
        parts = parts ?? [],
        texts = texts ?? [],
@@ -171,6 +179,10 @@ class SceneDoc {
     camera: camera,
     phone: p,
     parts: partsOf(p.id),
+    elsewhere: [
+      for (final x in parts)
+        if (x.phone != p.id) x,
+    ],
     texts: words ? texts : [],
     ground: ground,
     sound: sound,
@@ -268,6 +280,14 @@ class SceneDoc {
           for (final m in j['cameraFocus'] as List? ?? const [])
             FocusMove.fromJson(_map(m)!),
         ],
+        dolly: [
+          for (final m in j['cameraDolly'] as List? ?? const [])
+            DollyMove.fromJson(_map(m)!),
+        ],
+        follow: [
+          for (final m in j['cameraFollow'] as List? ?? const [])
+            FollowMove.fromJson(_map(m)!),
+        ],
       ),
       phone: _readPhone(j['screen']! as String, phoneJson, 'phone'),
       morePhones: [
@@ -322,6 +342,10 @@ class SceneDoc {
         'cameraScreen': [for (final m in camera.screen) _numbers(m.toJson())],
       if (camera.focus.isNotEmpty)
         'cameraFocus': [for (final m in camera.focus) _numbers(m.toJson())],
+      if (camera.dolly.isNotEmpty)
+        'cameraDolly': [for (final m in camera.dolly) _numbers(m.toJson())],
+      if (camera.follow.isNotEmpty)
+        'cameraFollow': [for (final m in camera.follow) _numbers(m.toJson())],
       if (phoneJson.isNotEmpty) 'phone': phoneJson,
       if (phones.length > 1)
         'phones': [
@@ -378,6 +402,12 @@ class SceneDoc {
     camera.focus
       ..clear()
       ..addAll(other.camera.focus);
+    camera.dolly
+      ..clear()
+      ..addAll(other.camera.dolly);
+    camera.follow
+      ..clear()
+      ..addAll(other.camera.follow);
     // The first phone stays this object (its id may change); the others
     // become the other scene's.
     final first = other.phone;
@@ -389,6 +419,9 @@ class SceneDoc {
         ..touches = first.touches
         ..touchColour = first.touchColour
         ..framed = first.framed;
+      phone.groups
+        ..clear()
+        ..addAll(first.groups);
       phones
         ..removeRange(1, phones.length)
         ..addAll(other.phones.skip(1));
@@ -426,6 +459,7 @@ PartLayer _readPart(Map<String, Object?> j, int i) {
     morph: j['morph'] as String?,
     alone: AloneClip.fromJson(j['alone']),
     becomes: BecomeClip.fromJson(j['becomes']),
+    copies: CopiesClip.fromJson(j['copies']),
     index: (j['index'] as num? ?? 0).toInt(),
     partKind: PartKind.tryParse(j['kind'] as String?),
     lift: _d(j['lift']),
@@ -471,6 +505,7 @@ Map<String, Object?> _writePart(PartLayer p) {
     if (p.morph != null) 'morph': p.morph,
     if (p.alone != null) 'alone': _numbers(p.alone!.toJson()),
     if (p.becomes != null) 'becomes': _numbers(p.becomes!.toJson()),
+    if (p.copies != null) 'copies': _numbers(p.copies!.toJson()),
     if (p.index != 0) 'index': p.index,
     if (p.partKind != null) 'kind': p.partKind!.key,
     if (!p.visible) 'visible': false,
@@ -502,6 +537,10 @@ PhoneLayer _readPhone(String screen, Map<String, Object?>? j, String id) =>
           ? null
           : parseColorHex(j!['touchColour']! as String),
       framed: j?['frame'] != 'none',
+      groups: [
+        for (final g in j?['groups'] as List? ?? const [])
+          GroupMove.fromJson(_map(g)!),
+      ],
       visible: j?['visible'] as bool? ?? true,
       tracks: readKeys(j?['keys'] as List?, Prop.layer),
       presets: _readPresets(j?['presets'] as List?),
@@ -515,6 +554,8 @@ Map<String, Object?> _writePhone(PhoneLayer p) => {
   if (p.touches != TouchStyle.press) 'touches': p.touches.key,
   if (p.touchColour != null) 'touchColour': colorHex(p.touchColour!),
   if (!p.framed) 'frame': 'none',
+  if (p.groups.isNotEmpty)
+    'groups': [for (final g in p.groups) _numbers(g.toJson())],
   if (p.tracks.values.any((t) => !t.isEmpty)) 'keys': writeKeys(p.tracks),
   if (p.presets.isNotEmpty) 'presets': _writePresets(p.presets),
   if (p.actions.isNotEmpty) 'actions': [for (final a in p.actions) a.toJson()],

@@ -9,6 +9,8 @@ import 'package:vector_math/vector_math.dart' as vm;
 import 'action.dart';
 import 'alone.dart';
 import 'become.dart';
+import 'camera_moves.dart';
+import 'group_moves.dart';
 import 'focus.dart';
 import 'color.dart';
 import 'ease.dart';
@@ -103,10 +105,23 @@ abstract class DocLayer {
 /// The camera: an orbit about the phone.
 class CameraLayer extends DocLayer {
   /// The camera.
-  CameraLayer({super.tracks, List<ScreenMove>? screen, List<FocusMove>? focus})
-    : screen = screen ?? [],
-      focus = focus ?? [],
-      super(id: 'camera', name: 'Camera');
+  CameraLayer({
+    super.tracks,
+    List<ScreenMove>? screen,
+    List<FocusMove>? focus,
+    List<DollyMove>? dolly,
+    List<FollowMove>? follow,
+  }) : screen = screen ?? [],
+       focus = focus ?? [],
+       dolly = dolly ?? [],
+       follow = follow ?? [],
+       super(id: 'camera', name: 'Camera');
+
+  /// Its dolly zooms, in time order.
+  final List<DollyMove> dolly;
+
+  /// The parts its aim follows, in time order.
+  final List<FollowMove> follow;
 
   /// Where it focuses, in time order: each line racks the focus to a layer
   /// (or off), softening what is nearer or further.
@@ -145,6 +160,10 @@ class PhoneLayer extends DocLayer {
   /// phone round it (`frame none`).
   bool framed;
 
+  /// Its parts moving together (fanned, dealt in, exploded), in time
+  /// order.
+  final List<GroupMove> groups;
+
   /// A phone, called [id]: a scene's first phone is `phone`, the ones after
   /// it `phone-1`, `phone-2` and so on, unless named otherwise.
   PhoneLayer({
@@ -155,11 +174,13 @@ class PhoneLayer extends DocLayer {
     this.touches = TouchStyle.press,
     this.touchColour,
     this.framed = true,
+    List<GroupMove>? groups,
     super.visible,
     super.tracks,
     super.presets,
     super.actions,
-  }) : super(name: name ?? screen);
+  }) : groups = groups ?? [],
+       super(name: name ?? screen);
 
   @override
   LayerKind get kind => LayerKind.phone;
@@ -226,6 +247,9 @@ class PartLayer extends DocLayer {
   /// place and takes its size as the two crossfade. Null for never.
   BecomeClip? becomes;
 
+  /// When it copies itself into a wall of copies. Null for never.
+  CopiesClip? copies;
+
   /// A part.
   PartLayer({
     required super.id,
@@ -235,6 +259,7 @@ class PartLayer extends DocLayer {
     this.morph,
     this.alone,
     this.becomes,
+    this.copies,
     this.index = 0,
     this.partKind,
     this.lift = 0,
