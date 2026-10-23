@@ -129,6 +129,22 @@ void main() {
       );
     });
 
+    test(
+      'Given a style in round 2, when what it means is asked, then it '
+      'gives the style\'s proportions; a short word for one is read as it',
+      () {
+        final b = Brief.parse('$_full\n- style: launch (agent)\n');
+
+        expect(b.problems, isEmpty);
+        expect(b['style'], 'words-led launch');
+        expect(
+          b.meaning,
+          contains(startsWith('style words-led launch: words lead about half')),
+        );
+        expect(b.toJson()['style'], 'words-led launch');
+      },
+    );
+
     test('Given words for the shapes and the sound, when read, then they '
         'read as their names', () {
       final b = Brief.parse('''

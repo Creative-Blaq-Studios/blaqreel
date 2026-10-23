@@ -144,6 +144,7 @@ one or over it.
 ## Round 2
 - features: say-it, shared-wallet-setup, budgets (person)
 - pace: steady (agent)
+- style: words-led launch (person)
 - look: app colours (person)
 - joins: push left (agent)
 - captions: on (agent)
@@ -167,6 +168,7 @@ one or over it.
 | `music` | 1 or 2 | `pad`, or a file in `app_reels/music/` | Left out with music: the placeholder pad (`sfx --pad <length + 1>`). |
 | `features` | 2 | kit ids from `brief --features`, with commas, in the film's order | What `kit.dart` stages, and a scene each. |
 | `pace` | 2 | `calm`, `steady`, `punchy` | The numbers below. |
+| `style` | 2 | `device showcase`, `words-led launch`, `component story`, `walkthrough`, `mixed` (also `showcase`, `launch`, `component`, `tour`, `you decide`) | The mix of beats and the techniques it leans on (`TECHNIQUES.md` → How to choose); `brief` says it. |
 | `look` | 2 | `app colours`, or a ground by name (below), or colours `#F4F1EA #E4DED2`, or `image "<path>"` | The film's `ground`. |
 | `joins` | 2 (`all`) | `push [left\|right\|up\|down]`, `crossfade`, `morph`, `zoom-through`, `cut`, with commas for a mix | The joins between scenes; `morph` is a morph across a short crossfade. |
 | `captions` | 2 (`all`, with a voice) | `on`, `off` | `captions off` under each `voice` line. A warning with no voice. |

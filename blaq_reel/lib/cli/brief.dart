@@ -168,6 +168,43 @@ const _aliases = {
     'music and voice': 'voice and music',
   },
   'look': {'app colors': 'app colours', 'cool gray': 'cool grey'},
+  'style': {
+    'showcase': 'device showcase',
+    'device': 'device showcase',
+    'launch': 'words-led launch',
+    'words': 'words-led launch',
+    'words-led': 'words-led launch',
+    'component': 'component story',
+    'components': 'component story',
+    'story': 'component story',
+    'tour': 'walkthrough',
+    'mix': 'mixed',
+    'you decide': 'mixed',
+  },
+};
+
+/// What each film style sets: its proportions of beats (the phone, words
+/// leading, pieces of the app alone) and the techniques it leans on. It
+/// sets proportions only; every beat still takes the technique that fits
+/// its action (TECHNIQUES.md has them all).
+const briefStyles = {
+  'device showcase':
+      'mostly the phone (about 6 beats in 10), words for a title and a '
+      'line or two, a component alone once or twice; lifts, pointing '
+      'marks, the camera into the screen, explode or fan once',
+  'words-led launch':
+      'words lead about half the beats (reveals, an accent, a swap, a '
+      'component in a sentence, a giant word), the phone in short beats '
+      'between them, the logo at the end',
+  'component story':
+      'pieces of the app on their own most of the film (alone, turn in, '
+      'becomes, depth, copies), the phone to place them and to end',
+  'walkthrough':
+      'the app in its own order in one take: into the screen, real taps and '
+      'drags, pointing marks, follow; calm, few words, captions with a voice',
+  'mixed':
+      'a mix, chosen beat by beat: about a third each of the phone, words '
+      'and pieces of the app',
 };
 
 /// The keys a brief answers, each with the values it takes (null: any
@@ -180,6 +217,13 @@ const briefKeys = <String, List<String>?>{
   'sound': ['voice and music', 'music only', 'voice only', 'none'],
   'features': null,
   'pace': ['calm', 'steady', 'punchy'],
+  'style': [
+    'device showcase',
+    'words-led launch',
+    'component story',
+    'walkthrough',
+    'mixed',
+  ],
   'look': null,
   'joins': null,
   'titles': ['one title', 'words each scene', 'none'],
@@ -386,6 +430,10 @@ class Brief {
         '${s == null ? '' : '; about ${p.scenesIn(s)} scenes in ${_n(s)} s'}',
       );
     }
+    final style = this['style'];
+    if (style != null && briefStyles[style] != null) {
+      out.add('style $style: ${briefStyles[style]}');
+    }
     final reference = this['reference'];
     if (reference != null && reference != 'none') {
       out.add(
@@ -424,6 +472,7 @@ class Brief {
     'size': shapes.isEmpty ? null : briefShapes[shapes.first],
     'seconds': seconds,
     'pace': pace?.name,
+    'style': this['style'],
     'meaning': meaning,
   };
 }

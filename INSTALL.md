@@ -221,8 +221,8 @@ exist. Read every line `init` printed with `!`: each is something to do.
 
 For a video, take rounds 2 and 3 of the brief now (`SKILL.md` step 4),
 unless it says `asks: none`: the features by name (`dart run blaq_reel
-brief --features` lists them from the source; nothing is built), the pace
-and the look, then the words. All the questions come before the first
+brief --features` lists them from the source; nothing is built), the
+style, the pace and the look, then the words. All the questions come before the first
 build, so the person is free while it runs.
 
 ## 8. Make one screen draw

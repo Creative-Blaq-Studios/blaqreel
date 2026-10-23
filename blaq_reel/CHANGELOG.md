@@ -2,6 +2,19 @@
 
 ## Unreleased (render-3d)
 
+### The skill: techniques, styles, variety
+
+- **`skill/blaq-reel/TECHNIQUES.md`**: every technique a film can use, the
+  moment each suits, its lines, variations and what spoils it; the styles
+  as mixes; the variety rules; and a worked example (a 17-second words-led
+  launch, rendered as written).
+- **`style`** in the brief (`device showcase`, `words-led launch`,
+  `component story`, `walkthrough`, `mixed`): the mix of beats; `brief`
+  says what it means. Round 2 asks it.
+- **Variety warnings** in the script: a join of one kind a third time in a
+  row, a second dolly zoom, words revealed the same way in three scenes in
+  a row.
+
 ### Rhythm and the end
 
 - **`whip left|right|up|down`**, a join: a smeared whip pan.

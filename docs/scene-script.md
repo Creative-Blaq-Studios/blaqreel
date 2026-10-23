@@ -471,6 +471,7 @@ The parser places every problem on the words it is about, says it plainly, and o
 - `The path's keys go in time order: …` · `“bend” bends the path, so it goes on a line with move.`
 - `A scene needs its phone: …` · `Two layers have the id “same” …`
 - Warnings, which do not stop the scene being read: a key after the scene ends; corners on the phone or on words; `leave original` on a part that moves off its slot.
+- The variety rules the script can see (`skill/blaq-reel/TECHNIQUES.md` → Variety), as warnings: a join of one kind a third time in a row, a second dolly zoom in a film, words revealed the same way in three scenes in a row, a second `burst` in a film.
 
 ## Tools
 

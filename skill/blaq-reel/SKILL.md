@@ -25,6 +25,10 @@ This file is the flow and the decisions. Read these too:
   watchdog, the output, troubleshooting, and the older JSON reels.
 - `MOTION.md` (beside this file): how a film should move. Read it before
   you write a camera key or a part's path.
+- `TECHNIQUES.md` (beside this file): everything a film can do, as a
+  repertoire: each technique, the moment it suits, its lines, and what
+  spoils it; the styles as mixes; the variety rules; a worked example. Read
+  it before you choose how each beat looks.
 - `docs/scene-script.md` in the BlaqReel clone (`~/.blaqreel` after
   install): the full `.reel` grammar, every line and value.
 
@@ -288,6 +292,11 @@ Skip it under `asks: none`: choose the answers yourself and write them
 3. **Ask how it looks**, one call:
 
    ```
+   header "Style"     What should carry the film?
+     a  Words-led launch (Recommended)   Words lead about half the beats; the app between them.
+     b  Device showcase        Mostly the phone: lifts, marks, the camera into the screen.
+     c  Component story        Pieces of the app on their own most of the film.
+     d  You decide             A mix, chosen beat by beat.
    header "Pace"      How should it move?
      a  Steady (Recommended)   Even and clear: a scene every 6 to 8 s.
      b  Calm                   Long holds, slow lifts: a scene every 8 to 12 s.
@@ -303,6 +312,11 @@ Skip it under `asks: none`: choose the answers yourself and write them
      b  Yes                    Give its file or link in Other: it sets how the film moves.
      c  You decide             No reference.
    ```
+
+   Write the style as `style: words-led launch`, `device showcase`,
+   `component story`, `walkthrough` (a person may ask for a plain tour of
+   the app in "Other") or `mixed` for "You decide". It sets the mix of
+   beats only (`TECHNIQUES.md` → How to choose); the pace sets the timing.
 
    A reference goes in the brief as `reference: <file or link>`. Keep a
    file in `app_reels/reference/`. Look at it before writing the film:
@@ -479,6 +493,15 @@ rounds, and write the answer to the brief.
 | `end card` | `name and address`: a last scene of 2 s with the app's name and the kit's `url` as `text`, the phone hidden. `home screen`: a last scene pulling back from the home screen with the name. `none`: end on the last feature. |
 | `extras` | `clips`: `output clips handles 1s`. `alpha`: `output alpha prores`. `layers`: `output layers ground phone app text`. |
 | `reference` | How the film moves: its camera, its scene changes and its holds follow the notes you took from it, over `MOTION.md`'s defaults. |
+| `style` | The mix of beats: how many are the phone, words leading, or pieces of the app alone, and the techniques it leans on (`TECHNIQUES.md` → How to choose). |
+
+**Choose how each beat looks.** Write the beats first, a line each: what
+happens in the app, in order. Then give each beat the technique from
+`TECHNIQUES.md` that shows that action best, keeping to the style's mix
+and the variety rules (no technique twice in a row; vary the joins, the
+reveals and the camera; one dolly zoom and one celebration a film at
+most). `dart run blaq_reel lsp --check <film>` warns where the script can
+see a rule broken. A technique that explains nothing the app did is cut.
 
 Write `app_reels/shots/<film>.reel`. A sketch (the full grammar is
 `docs/scene-script.md`; `reference.md` has the lines in brief):

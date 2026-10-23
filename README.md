@@ -416,7 +416,8 @@ click-throughs.
 ### 7. Give the skill to your AI agent (once per machine)
 
 The skill (`skill/blaq-reel/`) is plain Markdown any agent can follow:
-`SKILL.md` for the workflow, `reference.md` for the facts, `MOTION.md` for
+`SKILL.md` for the workflow, `reference.md` for the facts, `TECHNIQUES.md`
+for what a film can do, `MOTION.md` for
 how a reel moves (eases, durations, the camera, what is banned). Point your
 agent at it:
 
@@ -1303,7 +1304,7 @@ dart format lib test bin
 | `blaq_reel/lib/cli/` | the command line, the studio server and its pages, the drafter, translation, voices, hero and clip commands |
 | `blaq_reel/test/` | engine, narration, look and command tests |
 | `blaq_reel/CHANGELOG.md` | what changed, release by release |
-| `skill/blaq-reel/` | the agent skill: `SKILL.md` (the workflow), `reference.md` (the facts) and `MOTION.md` (how a reel moves) |
+| `skill/blaq-reel/` | the agent skill: `SKILL.md` (the workflow), `reference.md` (the facts), `TECHNIQUES.md` (the techniques, styles and variety rules) and `MOTION.md` (how a reel moves) |
 | `AGENTS.md` | the rules for AI agents working on BlaqReel, above all: the skill and this README change with the code |
 
 ## Contributing
