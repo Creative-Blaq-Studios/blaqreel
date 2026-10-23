@@ -140,6 +140,41 @@ class ActionMarksPainter extends CustomPainter {
           _check(canvas, t);
         case ActionKind.pulse:
           _pulse(canvas, t);
+        case ActionKind.orbit:
+          // Behind the widget, then in front of it: the half behind is cut
+          // where the widget is.
+          final shape = RRect.fromRectAndRadius(
+            t.rect,
+            Radius.circular(t.radius),
+          );
+          canvas
+            ..save()
+            ..clipPath(
+              Path.combine(
+                PathOperation.difference,
+                Path()..addRect(Offset.zero & size),
+                Path()..addRRect(shape),
+              ),
+            );
+          paintOrbit(
+            canvas,
+            t.rect,
+            t.radius,
+            t.age,
+            t.clip.length,
+            _accentOn(t),
+            OrbitHalf.back,
+          );
+          canvas.restore();
+          paintOrbit(
+            canvas,
+            t.rect,
+            t.radius,
+            t.age,
+            t.clip.length,
+            _accentOn(t),
+            OrbitHalf.front,
+          );
         case ActionKind.point ||
             ActionKind.type ||
             ActionKind.tap ||
@@ -644,6 +679,143 @@ class ActionMarksPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(ActionMarksPainter old) => true;
+}
+
+/// Which half of an orbit's ring: the far one, behind what it rings, or
+/// the near one, in front.
+enum OrbitHalf {
+  /// The far half.
+  back,
+
+  /// The near half, and the lit edge left behind.
+  front,
+}
+
+/// How far an orbit's ring reaches past what it rings, at most, in its
+/// points: room for it round a layer.
+double orbitReach(Rect rect) => math.max(36, rect.width * 0.16) + 24;
+
+/// One [half] of an orbit round [rect] (corners [radius]) [age] seconds
+/// into a clip of [length]: a streak of light circling once on a tilted
+/// ellipse, like a ring round a planet, a faint trace of the ring while it
+/// runs, and, as it ends, the edge of [rect] lit and fading. [glow] is the
+/// colour of the light round its white core: give it one that reads on
+/// what is behind (see [readableOn]), or a light ground swallows it.
+void paintOrbit(
+  Canvas canvas,
+  Rect rect,
+  double radius,
+  double age,
+  double length,
+  Color glow,
+  OrbitHalf half,
+) {
+  if (age < 0 || age > length + 1) return;
+  final p = length <= 0 ? 1.0 : (age / length).clamp(0.0, 1.0);
+  final e = smoothStep(p);
+  final c = rect.center;
+  final rx = rect.width / 2 + math.max(22, rect.width * 0.14);
+  final ry = rx * 0.3;
+  const tilt = -12 * math.pi / 180;
+  final ct = math.cos(tilt), st = math.sin(tilt);
+  Offset at(double a) {
+    final x = rx * math.cos(a), y = ry * math.sin(a);
+    return c + Offset(x * ct - y * st, x * st + y * ct);
+  }
+
+  bool mine(double a) => (math.sin(a) >= 0) == (half == OrbitHalf.front);
+  // In over the first tenth, out over the last.
+  final envelope = math.min(
+    (p / 0.1).clamp(0.0, 1.0),
+    ((1 - p) / 0.12).clamp(0.0, 1.0),
+  );
+  if (age <= length && envelope > 0) {
+    // The ring's faint trace.
+    final trace = Path();
+    var open = false;
+    for (var k = 0; k <= 96; k++) {
+      final a = k / 96 * 2 * math.pi;
+      if (!mine(a)) {
+        open = false;
+        continue;
+      }
+      final q = at(a);
+      if (open) {
+        trace.lineTo(q.dx, q.dy);
+      } else {
+        trace.moveTo(q.dx, q.dy);
+        open = true;
+      }
+    }
+    canvas.drawPath(
+      trace,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = glow.withValues(alpha: 0.3 * envelope),
+    );
+    // The streak: a head going once round from the left, a tail of a third
+    // of the ring fading behind it.
+    final head = math.pi + 2 * math.pi * e;
+    final tail = 2.1 * math.min(1.0, p * 4);
+    const n = 48;
+    for (var k = 0; k < n; k++) {
+      final a0 = head - tail * (1 - k / n),
+          a1 = head - tail * (1 - (k + 1) / n);
+      final mid = (a0 + a1) / 2;
+      if (!mine(mid)) continue;
+      final w = (k + 1) / n;
+      final from = at(a0), to = at(a1);
+      canvas
+        ..drawLine(
+          from,
+          to,
+          Paint()
+            ..strokeWidth = 3 + 9 * w
+            ..strokeCap = StrokeCap.round
+            ..color = glow.withValues(alpha: 0.85 * math.pow(w, 1.3) * envelope)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+        )
+        ..drawLine(
+          from,
+          to,
+          Paint()
+            ..strokeWidth = 0.8 + 2 * w
+            ..strokeCap = StrokeCap.round
+            ..color = Color.fromRGBO(
+              255,
+              255,
+              255,
+              0.95 * math.pow(w, 1.4) * envelope,
+            ),
+        );
+    }
+  }
+  // The edge left lit: rising as the streak finishes, fading after.
+  if (half == OrbitHalf.front) {
+    final lit = age <= length
+        ? ((p - 0.82) / 0.18).clamp(0.0, 1.0)
+        : 1 - ((age - length) / 1).clamp(0.0, 1.0);
+    if (lit > 0) {
+      final edge = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+      canvas
+        ..drawRRect(
+          edge,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 6
+            ..color = glow.withValues(alpha: 0.45 * lit)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+        )
+        ..drawRRect(
+          edge,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4
+            ..color = Color.fromRGBO(255, 255, 255, 0.85 * lit),
+        );
+    }
+  }
 }
 
 /// How a figure is written: its prefix, grouping, decimals and suffix, read

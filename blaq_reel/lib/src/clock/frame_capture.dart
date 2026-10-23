@@ -30,6 +30,50 @@ class CapturedFrame {
   }
 }
 
+/// [frames] (the same size, all premultiplied or all not) averaged: the
+/// drawings of one frame across an open shutter. Colour not multiplied by
+/// alpha is weighted by it, so a see-through edge does not darken.
+CapturedFrame averageFrames(List<CapturedFrame> frames) {
+  final first = frames.first;
+  if (frames.length == 1) return first;
+  final n = frames.length;
+  final length = first.rgba.length;
+  final out = Uint8List(length);
+  if (first.premultiplied) {
+    final sum = Uint32List(length);
+    for (final f in frames) {
+      final p = f.rgba;
+      for (var i = 0; i < length; i++) {
+        sum[i] += p[i];
+      }
+    }
+    for (var i = 0; i < length; i++) {
+      out[i] = (sum[i] + n ~/ 2) ~/ n;
+    }
+  } else {
+    final sum = Uint32List(length);
+    for (final f in frames) {
+      final p = f.rgba;
+      for (var i = 0; i < length; i += 4) {
+        final a = p[i + 3];
+        sum[i] += p[i] * a;
+        sum[i + 1] += p[i + 1] * a;
+        sum[i + 2] += p[i + 2] * a;
+        sum[i + 3] += a;
+      }
+    }
+    for (var i = 0; i < length; i += 4) {
+      final a = sum[i + 3];
+      if (a == 0) continue;
+      out[i] = (sum[i] + a ~/ 2) ~/ a;
+      out[i + 1] = (sum[i + 1] + a ~/ 2) ~/ a;
+      out[i + 2] = (sum[i + 2] + a ~/ 2) ~/ a;
+      out[i + 3] = (a + n ~/ 2) ~/ n;
+    }
+  }
+  return CapturedFrame(first.width, first.height, out, first.premultiplied);
+}
+
 /// The boundary [key] is on, as drawn by the last frame.
 RenderRepaintBoundary boundaryOf(GlobalKey key) {
   final r = key.currentContext?.findRenderObject();

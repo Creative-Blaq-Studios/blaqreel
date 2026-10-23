@@ -1,5 +1,5 @@
 // How one scene of a film hands over to the next: a cut, a crossfade, a
-// push or a zoom-through, how long the two overlap, and how it eases.
+// push, a zoom-through or a blur, how long the two overlap, and how it eases.
 //
 // Pure Dart: the scene script's words for joins come from here too.
 import 'ease.dart';
@@ -20,6 +20,13 @@ enum JoinKind {
     'zoom-through',
     'Zoom through',
     'the frame flies forward through this scene into the next',
+  ),
+
+  /// This scene goes out of focus as the next comes into it.
+  blur(
+    'blur',
+    'Blur',
+    'this scene goes out of focus as the next comes sharp out of a blur',
   );
 
   const JoinKind(this.word, this.label, this.about);

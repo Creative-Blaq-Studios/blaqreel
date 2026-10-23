@@ -29,6 +29,7 @@ export 'src/doc/evaluate.dart';
 export 'src/doc/film.dart';
 export 'src/doc/film_evaluate.dart';
 export 'src/doc/film_script.dart';
+export 'src/doc/focus.dart';
 export 'src/doc/ghost.dart';
 export 'src/doc/layers.dart';
 export 'src/doc/leave.dart';

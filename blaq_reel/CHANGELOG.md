@@ -2,6 +2,27 @@
 
 ## Unreleased (render-3d)
 
+### Blur and depth
+
+- **`focus on <layer>`** on the camera: depth of field. What is nearer or
+  further than the layer goes soft by how far it is (the 3D phone with its
+  screen, parts, words by their z); a later `focus on` racks the focus,
+  `focus off` lets go. The script warns about a layer the scene lacks.
+- **`behind`** on words: drawn behind the phone and its parts, over the
+  ground (on a title, behind every scene).
+- **`orbit`**, a pointing action: a streak of light rings a widget once,
+  behind it then in front, and leaves its edge lit; on a part, it rings the
+  part itself in 3D.
+- **`blur for <t>`**, a join: this scene goes out of focus as the next
+  comes sharp.
+- **`motion blur [shutter <°>] [samples <n>]`** under `export`: each final
+  frame is drawn across its open shutter and averaged, so everything that
+  moves smears by as far as it moved. A film is evaluated between frames
+  for it.
+- **Ghosts are soft by default**: blur 9, 30%, 10% colour (was 1.5, 28%,
+  15%), so what a lifted part leaves reads as a space where it was, not
+  as the part shown twice. A ghost a file writes out keeps its look.
+
 ### Leaving the device behind
 
 - **`frame none`** on a phone: its screen alone, in its own corners, on a

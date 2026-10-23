@@ -16,6 +16,7 @@ import '../script/tree.dart';
 import '../script/writer.dart';
 import 'action.dart';
 import 'alone.dart';
+import 'focus.dart';
 import '../ground_pattern.dart';
 import 'backdrop.dart';
 import 'ease.dart';
@@ -92,6 +93,18 @@ ScriptLine sceneToLines(SceneDoc s, {bool inFilm = false, ExportDoc? export}) {
             'for': m.length,
             if (m.fit != ScreenFit.fill) 'to': m.fit.key,
             if (m.ease != DocEase.cinematic) 'ease': m.ease.key,
+          },
+        ),
+      for (final f in s.camera.focus)
+        ScriptLine(
+          cb.form(f.on == null ? 'focus-off' : 'focus-on'),
+          values: {
+            'on': ?f.on,
+            'at': f.at,
+            if (!_same(f.length, FocusMove.defaultLength)) 'for': f.length,
+            if (f.on != null && !_same(f.blur, FocusMove.defaultBlur))
+              'blur': f.blur,
+            if (f.ease != DocEase.cinematic) 'ease': f.ease.key,
           },
         ),
     ]);
@@ -225,6 +238,14 @@ ScriptLine? exportLine(BlockSchema b, ExportDoc e) {
       if (e.quality != ExportQuality.full)
         ScriptLine(xb.form('quality'), values: {'quality': e.quality.word}),
       if (e.fps != null) ScriptLine(xb.form('fps'), values: {'fps': e.fps}),
+      if (e.motionBlur case final m?)
+        ScriptLine(
+          xb.form('motion-blur'),
+          values: {
+            if (m.shutter != 180) 'shutter': m.shutter,
+            if (m.samples != 8) 'samples': m.samples,
+          },
+        ),
       for (final f in e.formats)
         ScriptLine(
           xb.form('format'),
@@ -276,6 +297,13 @@ ExportDoc readExport(ScriptLine? l) {
   return ExportDoc(
     quality: ExportQuality.parse(l.child('quality')?.str('quality')),
     fps: fps,
+    motionBlur: switch (l.child('motion-blur')) {
+      null => null,
+      final m => MotionBlur(
+        shutter: (m.values['shutter'] as double?) ?? 180,
+        samples: (m.values['samples'] as int?) ?? 8,
+      ),
+    },
     formats: [
       for (final f in l.childrenOf('format'))
         ExportFormat(
@@ -556,6 +584,7 @@ ScriptLine textToLine(TextLayer t, int i, {bool title = false}) {
       ScriptLine(b.form('swap'), values: {'each': w.swapEach, 'at': ?w.swapAt}),
     );
   }
+  if (t.behind) c.add(ScriptLine(b.form('behind')));
   if (!t.visible) c.add(ScriptLine(b.form('hidden')));
   c
     ..addAll(_keyLines(b, t.tracks, Prop.layer))
@@ -649,17 +678,18 @@ ScriptLine _part(PartLayer p, int i) {
     c.add(ScriptLine(b.form('shadow'), values: {'shadow': p.shadow}));
   }
   final g = p.ghost;
-  if (!_same(g.opacity, 0.28) ||
-      !_same(g.blur, 1.5) ||
-      !_same(g.saturation, 0.15) ||
+  if (!_same(g.opacity, GhostLook.defaultOpacity) ||
+      !_same(g.blur, GhostLook.defaultBlur) ||
+      !_same(g.saturation, GhostLook.defaultSaturation) ||
       g.patch != null) {
     c.add(
       ScriptLine(
         b.form('ghost'),
         values: {
           'opacity': g.opacity,
-          if (!_same(g.blur, 1.5)) 'blur': g.blur,
-          if (!_same(g.saturation, 0.15)) 'saturation': g.saturation,
+          if (!_same(g.blur, GhostLook.defaultBlur)) 'blur': g.blur,
+          if (!_same(g.saturation, GhostLook.defaultSaturation))
+            'saturation': g.saturation,
           if (g.patch != null) 'patch': _argb(g.patch!),
         },
       ),
@@ -776,7 +806,8 @@ List<ScriptLine> _actions(BlockSchema b, List<ActionClip> actions) => [
         ActionKind.touch ||
         ActionKind.scan ||
         ActionKind.check ||
-        ActionKind.pulse => {
+        ActionKind.pulse ||
+        ActionKind.orbit => {
           if (a.target.isNotEmpty) 'target': a.target,
           'at': a.at,
           'for': a.length,
@@ -899,6 +930,20 @@ SceneDoc sceneFromLines(ScriptLine scene, {(int, int)? size, int? fps}) {
               ),
             ),
       ]..sort((a, b) => a.at.compareTo(b.at)),
+      focus: [
+        for (final m in camera?.children ?? const <ScriptLine>[])
+          if (m.form.id == 'focus-on' || m.form.id == 'focus-off')
+            FocusMove(
+              on: m.values['on'] as String?,
+              at: m.dbl('at'),
+              length: (m.values['for'] as double?) ?? FocusMove.defaultLength,
+              blur: (m.values['blur'] as double?) ?? FocusMove.defaultBlur,
+              ease: DocEase.parse(
+                m.values['ease'] as String?,
+                DocEase.cinematic,
+              ),
+            ),
+      ]..sort((a, b) => a.at.compareTo(b.at)),
     ),
     phone: phones.first,
     morePhones: phones.skip(1).toList(),
@@ -1005,8 +1050,10 @@ PartLayer _readPart(ScriptLine l, int i, String phone) {
         ? null
         : GhostLook(
             opacity: ghost.dbl('opacity'),
-            blur: (ghost.values['blur'] as double?) ?? 1.5,
-            saturation: (ghost.values['saturation'] as double?) ?? 0.15,
+            blur: (ghost.values['blur'] as double?) ?? GhostLook.defaultBlur,
+            saturation:
+                (ghost.values['saturation'] as double?) ??
+                GhostLook.defaultSaturation,
             patch: ghost.has('patch')
                 ? Color(ghost.values['patch']! as int)
                 : null,
@@ -1052,6 +1099,7 @@ TextLayer readTextLine(ScriptLine l, int i, {bool title = false}) {
     from: shows?.dbl('from') ?? 0,
     to: shows != null && shows.has('to') ? shows.dbl('to') : double.infinity,
     words: _readWords(l),
+    behind: l.child('behind') != null,
     visible: l.child('hidden') == null,
     tracks: _readKeys(l, Prop.layer),
     presets: _readPresets(l),

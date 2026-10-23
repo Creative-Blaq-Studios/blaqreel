@@ -8,6 +8,7 @@ import 'package:vector_math/vector_math.dart' as vm;
 
 import 'action.dart';
 import 'alone.dart';
+import 'focus.dart';
 import 'color.dart';
 import 'ease.dart';
 import 'ghost.dart';
@@ -101,9 +102,14 @@ abstract class DocLayer {
 /// The camera: an orbit about the phone.
 class CameraLayer extends DocLayer {
   /// The camera.
-  CameraLayer({super.tracks, List<ScreenMove>? screen})
+  CameraLayer({super.tracks, List<ScreenMove>? screen, List<FocusMove>? focus})
     : screen = screen ?? [],
+      focus = focus ?? [],
       super(id: 'camera', name: 'Camera');
+
+  /// Where it focuses, in time order: each line racks the focus to a layer
+  /// (or off), softening what is nearer or further.
+  final List<FocusMove> focus;
 
   /// Its moves into the first phone's screen and back out, in time order:
   /// while in, the screen is the frame and the keys wait.
@@ -371,6 +377,10 @@ class TextLayer extends DocLayer {
   /// and emphasis.
   WordsLook words;
 
+  /// Whether they are drawn behind the phone and its parts, over the
+  /// ground (`behind`): a huge soft word the component stands in front of.
+  bool behind;
+
   /// A text layer.
   TextLayer({
     required super.id,
@@ -383,6 +393,7 @@ class TextLayer extends DocLayer {
     this.from = 0,
     this.to = double.infinity,
     this.words = const WordsLook(),
+    this.behind = false,
     super.visible,
     super.tracks,
     super.presets,

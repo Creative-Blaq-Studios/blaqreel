@@ -314,10 +314,14 @@ class ExportDoc {
   ExportDoc({
     this.quality = ExportQuality.full,
     this.fps,
+    this.motionBlur,
     List<ExportFormat>? formats,
     List<ExportOutput>? outputs,
   }) : formats = formats ?? [],
        outputs = outputs ?? [];
+
+  /// Real motion blur in the final render, or null for none.
+  MotionBlur? motionBlur;
 
   /// How good.
   ExportQuality quality;
@@ -335,6 +339,7 @@ class ExportDoc {
   bool get isEmpty =>
       quality == ExportQuality.full &&
       fps == null &&
+      motionBlur == null &&
       formats.isEmpty &&
       outputs.isEmpty;
 
@@ -342,6 +347,7 @@ class ExportDoc {
   Map<String, Object?> toJson() => {
     if (quality != ExportQuality.full) 'quality': quality.word,
     'fps': ?fps,
+    if (motionBlur != null) 'motionBlur': motionBlur!.toJson(),
     if (formats.isNotEmpty) 'formats': [for (final f in formats) f.toJson()],
     if (outputs.isNotEmpty) 'outputs': [for (final o in outputs) o.toJson()],
   };
@@ -352,6 +358,7 @@ class ExportDoc {
       : ExportDoc(
           quality: ExportQuality.parse(j['quality'] as String?),
           fps: (j['fps'] as num?)?.toInt(),
+          motionBlur: MotionBlur.fromJson(j['motionBlur']),
           formats: [
             for (final f in j['formats'] as List? ?? const [])
               ExportFormat.fromJson((f! as Map).cast<String, Object?>()),
@@ -360,6 +367,44 @@ class ExportDoc {
             for (final o in j['outputs'] as List? ?? const [])
               ExportOutput.fromJson((o! as Map).cast<String, Object?>()),
           ],
+        );
+}
+
+/// Real motion blur: each frame of a final render is drawn [samples]
+/// times across the moment a camera's shutter is open, [shutter] degrees
+/// of the frame (180°, half the frame's time, as film cameras shoot), and
+/// the drawings are averaged. Everything that moves smears by exactly as
+/// far as it moved, the 3D phone and the app's own motion too. It costs as
+/// many drawings a frame; a draft has none.
+class MotionBlur {
+  /// Motion blur.
+  const MotionBlur({this.shutter = 180, this.samples = 8});
+
+  /// The shutter, in degrees of a frame: 0 to 360.
+  final double shutter;
+
+  /// How many drawings a frame is made of: 2 to 32.
+  final int samples;
+
+  /// Where each drawing falls, in frames from the frame's own moment:
+  /// evenly across the open shutter, centred on it.
+  List<double> get offsets => [
+    for (var k = 0; k < samples; k++)
+      ((k + 0.5) / samples - 0.5) * shutter.clamp(0, 360) / 360,
+  ];
+
+  /// As a scene file holds it.
+  Map<String, Object?> toJson() => {
+    if (shutter != 180) 'shutter': _num(shutter),
+    if (samples != 8) 'samples': samples,
+  };
+
+  /// Reads [toJson]'s form; null for null.
+  static MotionBlur? fromJson(Object? j) => j is! Map
+      ? null
+      : MotionBlur(
+          shutter: (j['shutter'] as num?)?.toDouble() ?? 180,
+          samples: (j['samples'] as num?)?.toInt() ?? 8,
         );
 }
 

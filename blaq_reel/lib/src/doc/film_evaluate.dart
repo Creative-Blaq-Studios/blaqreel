@@ -21,9 +21,14 @@ class SceneShow {
     this.dx = 0,
     this.dy = 0,
     this.scale = 1,
+    this.blur = 0,
     this.carried = const {},
     this.camera,
   });
+
+  /// How out of focus it is, a blur's sigma in the frame's points (a blur
+  /// join).
+  final double blur;
 
   /// The camera it is drawn through, when the join carries the camera
   /// (a crossfade: both scenes share one, eased from this scene's framing
@@ -51,12 +56,17 @@ class SceneShow {
 
   /// Whether the join leaves it as drawn.
   bool get still =>
-      opacity == 1 && dx == 0 && dy == 0 && scale == 1 && camera == null;
+      opacity == 1 &&
+      dx == 0 &&
+      dy == 0 &&
+      scale == 1 &&
+      blur == 0 &&
+      camera == null;
 
   @override
   String toString() =>
       'SceneShow($index at $local, opacity $opacity, dx $dx, dy $dy, '
-      'scale $scale, carried $carried, camera $camera)';
+      'scale $scale, blur $blur, carried $carried, camera $camera)';
 }
 
 /// A morph at a moment: [pair] flying from its spot in the scene before
@@ -124,10 +134,17 @@ class FilmState {
   }
 }
 
+/// How out of focus a blur join takes its scenes, at the softest: a blur's
+/// sigma in the frame's points.
+const joinBlur = 22.0;
+
 double _ramp(double a, double b, double x) =>
     ((x - a) / (b - a)).clamp(0.0, 1.0).toDouble();
 
-/// [film] at [t] seconds on its clock (the frame nearest it).
+/// [film] at [t] seconds on its clock: which scenes show is the frame
+/// nearest's, and each scene's clock, the join's progress and the titles
+/// run on from it by however far [t] is past that frame (a motion blur's
+/// drawings between frames).
 ///
 /// Through join j, scene j and scene j + 1 both show, each at its own time.
 /// The join's progress runs from 0 on the first frame they share to 1 on
@@ -139,6 +156,10 @@ FilmState evaluateFilm(FilmDoc film, double t) {
       .round()
       .clamp(0, math.max(0, film.frames - 1))
       .toInt();
+  // How far past frame n, in frames (a frame's own moment, to a hair, is
+  // the frame itself).
+  final past = t * film.fps - n;
+  final sub = past.abs() < 1e-3 ? 0.0 : past.clamp(-0.5, 0.5).toDouble();
   final shows = <SceneShow>[];
   final morphs = <MorphShow>[];
   int? join;
@@ -146,13 +167,13 @@ FilmState evaluateFilm(FilmDoc film, double t) {
   for (var i = 0; i < film.scenes.length; i++) {
     final s = film.startFrame(i), e = film.endFrame(i);
     if (n < s || n >= e) continue;
-    shows.add(SceneShow(index: i, local: (n - s) / film.fps));
+    shows.add(SceneShow(index: i, local: (n - s + sub) / film.fps));
   }
   if (shows.length == 2) {
     final a = shows[0], b = shows[1];
     final j = a.index;
     final k = film.joinFrames(j);
-    final p = k <= 1 ? 1.0 : (n - film.startFrame(b.index)) / (k - 1);
+    final p = k <= 1 ? 1.0 : (n + sub - film.startFrame(b.index)) / (k - 1);
     final jn = film.joins[j];
     final e = jn.ease.curve.transform(p.clamp(0.0, 1.0).toDouble());
     join = j;
@@ -170,6 +191,7 @@ FilmState evaluateFilm(FilmDoc film, double t) {
       double dx = 0,
       double dy = 0,
       double scale = 1,
+      double blur = 0,
       CameraPose? camera,
     }) => SceneShow(
       index: s.index,
@@ -178,6 +200,7 @@ FilmState evaluateFilm(FilmDoc film, double t) {
       dx: dx,
       dy: dy,
       scale: scale,
+      blur: blur,
       carried: carried,
       camera: camera,
     );
@@ -222,9 +245,28 @@ FilmState evaluateFilm(FilmDoc film, double t) {
             opacity: 1 - _ramp(0.3, 0.8, e),
           ),
         ],
+        // This scene goes soft and a touch closer as it fades; the next
+        // comes sharp out of a blur, settling from a touch further back.
+        // The two are softest as they cross, so neither reads as doubled.
+        JoinKind.blur => [
+          out(
+            b,
+            toCarried,
+            blur: joinBlur * (1 - _ramp(0.35, 1, e)),
+            scale: 0.97 + 0.03 * e,
+            opacity: _ramp(0.2, 0.65, e),
+          ),
+          out(
+            a,
+            fromCarried,
+            blur: joinBlur * _ramp(0, 0.65, e),
+            scale: 1 + 0.04 * e,
+            opacity: 1 - _ramp(0.35, 0.8, e),
+          ),
+        ],
       });
   }
-  final ft = n / film.fps;
+  final ft = (n + sub) / film.fps;
   return FilmState(
     t: ft,
     frame: n,
@@ -244,6 +286,7 @@ FilmState evaluateFilm(FilmDoc film, double t) {
           words: x.words,
           t: ft,
           from: x.from,
+          behind: x.behind,
         ),
     ],
     morphs: morphs,

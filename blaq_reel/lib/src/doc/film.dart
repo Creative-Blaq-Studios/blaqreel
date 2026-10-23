@@ -547,7 +547,8 @@ class FilmDoc {
     sound.assign(other.sound);
     export
       ..quality = other.export.quality
-      ..fps = other.export.fps;
+      ..fps = other.export.fps
+      ..motionBlur = other.export.motionBlur;
     export.formats
       ..clear()
       ..addAll(other.export.formats);

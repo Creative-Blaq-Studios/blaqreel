@@ -49,7 +49,16 @@ enum ActionKind {
   check('check', 'Check', 'a ring and a tick drawing themselves: done'),
 
   /// Rings spreading from a widget: syncing, listening, live.
-  pulse('pulse', 'Pulse', 'rings spreading from a widget: live, syncing');
+  pulse('pulse', 'Pulse', 'rings spreading from a widget: live, syncing'),
+
+  /// A streak of light ringing a widget once, like a ring round a planet,
+  /// behind it and then in front, leaving its edge lit: the moment it is
+  /// ready.
+  orbit(
+    'orbit',
+    'Orbit',
+    'a streak of light rings it once and leaves its edge lit',
+  );
 
   const ActionKind(this.key, this.label, this.about);
 

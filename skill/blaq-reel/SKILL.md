@@ -589,6 +589,17 @@ What to put in:
   part comes in with the reveal and carries on alone when the words go.
   Use these where a beat is about one piece of the app; a film can be
   mostly device, mostly words, or mostly components.
+- **Blur and depth**: `focus on <layer>` on the camera is a lens: what is
+  nearer or further goes soft, and a later `focus on` racks to another
+  layer (a part rising off a softening screen, words sharp among soft
+  pieces of the app). `behind` sets words behind the phone (a huge soft
+  word the card stands in front of). `orbit` rings a widget or a lifted
+  part with a streak of light once, for the moment it is ready. `blur for
+  <t>` is a join out of focus into the next scene. `motion blur` under
+  `export` smears what moves fast in the final render (a whip of the
+  camera, a card flying in); it costs eight drawings a frame, so use it
+  when a film has fast moves. A ghost is soft by default, a space where the
+  part was; keep it that way.
 - **Morphs**: the same `morph <name>` on a part in two neighbouring scenes
   flies it across the join.
 - **Titles** (`title`, on the film's clock, over every scene) and **words**

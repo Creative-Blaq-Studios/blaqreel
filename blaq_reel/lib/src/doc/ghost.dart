@@ -18,11 +18,22 @@ class GhostLook {
 
   /// A ghost.
   GhostLook({
-    this.opacity = 0.28,
-    this.blur = 1.5,
-    this.saturation = 0.15,
+    this.opacity = defaultOpacity,
+    this.blur = defaultBlur,
+    this.saturation = defaultSaturation,
     this.patch,
   });
+
+  /// How much shows when a scene does not say: 30%.
+  static const defaultOpacity = 0.3;
+
+  /// How soft, when a scene does not say: a sigma of 9 points, enough that
+  /// nothing in it can be read. A ghost says only that something was
+  /// there; a sharper one reads as the part shown twice.
+  static const defaultBlur = 9.0;
+
+  /// How much colour it keeps when a scene does not say: 10%.
+  static const defaultSaturation = 0.1;
 
   /// A copy.
   GhostLook copy() => GhostLook(

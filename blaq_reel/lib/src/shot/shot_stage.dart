@@ -31,6 +31,7 @@ import '../doc/action.dart';
 import '../doc/alone.dart' show ScreenFit;
 import '../doc/backdrop.dart';
 import '../doc/evaluate.dart';
+import '../doc/focus.dart' show FocusState;
 import '../doc/export.dart' show ExportLayer;
 import '../doc/layers.dart';
 import '../doc/leave.dart';
@@ -583,9 +584,13 @@ class _ShotStageState extends State<ShotStage> {
     final screen = _screenBox;
     if (screen == null) return const [];
     final out = <MarkTarget>[];
+    final partIds = {for (final p in widget.scene.parts) p.id};
     for (final a in s.actions) {
       final c = a.clip;
       if (!_pointing.contains(c.kind)) continue;
+      // An orbit on a part rings the part itself, wherever it has gone:
+      // drawn with its layer, not on the screen.
+      if (c.kind == ActionKind.orbit && partIds.contains(a.layerId)) continue;
       final age = s.t - c.at;
       // A mark is drawn through its clip and a short fall after it.
       if (age < 0 || age > c.length + 1.5) continue;
@@ -660,6 +665,7 @@ class _ShotStageState extends State<ShotStage> {
     ActionKind.scan,
     ActionKind.check,
     ActionKind.pulse,
+    ActionKind.orbit,
   };
 
   /// The first paragraph in [box] (with digits in it, for a count).
@@ -1437,6 +1443,85 @@ class _ShotStageState extends State<ShotStage> {
 
   /// Where a part's box goes for [pose]: its slot moved by the pose's x and
   /// y, lifted by its z, turned and sized about its own centre.
+  /// The lens now: its focal plane's depth from the eye (world units) and
+  /// how soft out of focus is; null when nothing is soft.
+  ({double depth, double blur})? _lensNow(StageState s) {
+    final lens = s.lens;
+    if (!lens.any || _viewport.isEmpty) return null;
+    final from = _depthOf(lens.from, s), to = _depthOf(lens.to, s);
+    final depth = from == null
+        ? to
+        : to == null
+        ? from
+        : from + (to - from) * lens.progress;
+    if (depth == null) return null;
+    return (depth: depth, blur: lens.blur);
+  }
+
+  /// How far in front of the eye [world] is, along the way it looks.
+  double _along(vm.Vector3 world) {
+    final c = _camera.value;
+    return (world - c.eye).dot((c.target - c.eye).normalized());
+  }
+
+  /// Where the middle of the phone's screen is, in world units.
+  vm.Vector3 get _screenMiddle =>
+      widget.stage.phone.screenToWorld().transformed3(
+        vm.Vector3(_device.size.width / 2, _device.size.height / 2, 0),
+      );
+
+  /// Where the middle of part [i] is now, in world units.
+  vm.Vector3 _partMiddle(int i, _Found f, StageState s) => _placeAt(
+    f,
+    _poseOf(f, s.parts[i]),
+  )().transformed3(vm.Vector3(f.slot.width / 2, f.slot.height / 2, 0));
+
+  /// How far in front of the eye words over the frame are: on the plane
+  /// the camera looks at, moved toward it by their z.
+  double _wordsDepth(TextState t) =>
+      _camera.value.distance - t.pose.z * stageUnitsPerPoint;
+
+  /// How far in front of the eye the layer [id] is; null for none.
+  double? _depthOf(String? id, StageState s) {
+    if (id == null) return null;
+    if (id == widget.scene.phone.id) return _along(_screenMiddle);
+    final parts = widget.scene.parts;
+    for (var i = 0; i < parts.length; i++) {
+      final f = _found[i];
+      if (parts[i].id == id && f != null && i < s.parts.length) {
+        return _along(_partMiddle(i, f, s));
+      }
+    }
+    for (final t in s.texts) {
+      if (t.id == id) return _wordsDepth(t);
+    }
+    return null;
+  }
+
+  /// How soft [depth] is under [lens]: a blur's sigma in the frame's points.
+  static double _defocus(({double depth, double blur})? lens, double depth) =>
+      lens == null ? 0 : FocusState.sigmaAt(depth - lens.depth, lens.blur);
+
+  /// [sigma] frame points in the own points of a layer of [scale] at
+  /// [world]: what its blur is set to, before the camera lays it out.
+  double _inLayer(double sigma, vm.Vector3 world, double scale) {
+    if (sigma <= 0) return 0;
+    final perPoint = ViewSpace(_camera.value, _viewport).unitsPerPoint(world);
+    return sigma * perPoint / (stageUnitsPerPoint * scale);
+  }
+
+  /// [child] out of focus by [sigma] of its own points (passed through, as
+  /// drawn, when sharp: the same widget either way).
+  static Widget _soft(double sigma, Widget child) => ImageFiltered(
+    enabled: sigma > 0,
+    imageFilter: ui.ImageFilter.blur(
+      sigmaX: sigma,
+      sigmaY: sigma,
+      tileMode: TileMode.decal,
+    ),
+    child: child,
+  );
+
   /// How much room a part takes in a line of [size]-point words: its slot's
   /// shape, [heldHeight] times the words' size tall.
   static Size _heldSize(_Found f, double size) {
@@ -1864,6 +1949,11 @@ class _ShotStageState extends State<ShotStage> {
     final phone = widget.stage.phone;
     final parts = widget.scene.parts;
     final ground = widget.scene.ground;
+    // The lens: each layer soft by how far it is from the focal plane.
+    final lens = _lensNow(s);
+    final screenSoft = lens == null
+        ? 0.0
+        : _defocus(lens, _along(_screenMiddle));
 
     Widget screen = _mount;
     if (widget.frozen) screen = TickerMode(enabled: false, child: screen);
@@ -1960,6 +2050,58 @@ class _ShotStageState extends State<ShotStage> {
         layers.addAll(_onionLayers(f, i, parts[i], box, placeAt));
       }
 
+      // A light ringing the part: its far half just behind it, its near half
+      // just in front, both laid on the part's own place.
+      final orbits = [
+        for (final a in parts[i].actions)
+          if (a.kind == ActionKind.orbit &&
+              s.t >= a.at &&
+              s.t <= a.at + a.length + 1)
+            a,
+      ];
+      StageLayer? orbitLayer(OrbitHalf half) {
+        if (!up || orbits.isEmpty) return null;
+        final card = Offset.zero & f.slot.size;
+        final reach = orbitReach(card);
+        final room = card.inflate(reach);
+        final radius = _liftShape(f).radius;
+        // The light in the accent, deep enough to read on the ground.
+        final ground = widget.scene.ground?.colours;
+        final glow = readableOn(
+          widget.kit.palette?.accent ?? const Color(0xFFFF6B00),
+          ground == null || ground.isEmpty
+              ? const Color(0xFFEDEFF3)
+              : Color.lerp(ground.first, ground.last, 0.5)!,
+        );
+        return StageLayer(
+          id: 'part-$i-orbit-${half.name}',
+          size: room.size,
+          placement: () => mul([
+            place(),
+            vm.Matrix4.translationValues(
+              -reach,
+              -reach,
+              half == OrbitHalf.back ? 18 : -18,
+            ),
+          ]),
+          child: Opacity(
+            opacity: look.opacity.clamp(0.0, 1.0),
+            child: CustomPaint(
+              painter: _OrbitPainter(
+                card.shift(Offset(reach, reach)),
+                radius,
+                [for (final a in orbits) (s.t - a.at, a.length)],
+                glow,
+                half,
+              ),
+            ),
+          ),
+        );
+      }
+
+      final back = orbitLayer(OrbitHalf.back);
+      if (back != null) layers.add(back);
+
       Widget card = KeyedSubtree(key: f.cardKey, child: f.card);
       if (widget.frozen) card = TickerMode(enabled: false, child: card);
       _placements[parts[i].id] = place;
@@ -1972,10 +2114,21 @@ class _ShotStageState extends State<ShotStage> {
             visible: up,
             maintainState: true,
             maintainAnimation: true,
-            child: _looks(card, look, clipTo: f.slot.size),
+            child: _soft(
+              lens == null
+                  ? 0
+                  : _inLayer(
+                      _defocus(lens, _along(_partMiddle(i, f, s))),
+                      _partMiddle(i, f, s),
+                      look.scale,
+                    ),
+              _looks(card, look, clipTo: f.slot.size),
+            ),
           ),
         ),
       );
+      final front = orbitLayer(OrbitHalf.front);
+      if (front != null) layers.add(front);
     }
     // Where a finger touches, over the app's screen and under the camera.
     final marks = _marks();
@@ -2072,9 +2225,12 @@ class _ShotStageState extends State<ShotStage> {
           // shows, so the colour under a part can be read off it.
           child: KeyedSubtree(
             key: _screenLayerKey,
-            child: s.phone.opacity > 0
-                ? _looks(surface, s.phone)
-                : PaintHidden(child: surface),
+            child: _soft(
+              _inLayer(screenSoft, _screenMiddle, 1),
+              s.phone.opacity > 0
+                  ? _looks(surface, s.phone)
+                  : PaintHidden(child: surface),
+            ),
           ),
         ),
       );
@@ -2118,6 +2274,45 @@ class _ShotStageState extends State<ShotStage> {
       );
     }
 
+    final showWords = widget.shows(ExportLayer.text);
+    Widget words(TextState t, Offset centre) => TextOnFrame(
+      key: ValueKey(t.id),
+      state: t,
+      centre: centre,
+      width: widget.frame.width - 48,
+      textKey: _textKeys.putIfAbsent(t.id, GlobalKey.new),
+      type: widget.kit.type,
+      zoom: widget.zoom,
+      accent: widget.kit.palette?.accent,
+      onAccent: widget.kit.palette?.onAccent,
+      held: _heldIn(t),
+      defocus: _defocus(lens, _wordsDepth(t)),
+    );
+    final Widget? groundView =
+        widget.transparent ||
+            !widget.ground ||
+            !widget.shows(ExportLayer.ground) ||
+            ground == null ||
+            ground.isNone
+        ? null
+        : BackdropView(ground, seconds: s.t);
+    // Words set behind stand over the ground, under the phone. (Built the
+    // same way whenever the scene has any, so the stage's own layers keep
+    // their places as the words come and go.)
+    final Widget? backdrop = !showWords || !s.texts.any((t) => t.behind)
+        ? groundView
+        : LayoutBuilder(
+            builder: (context, c) => Stack(
+              fit: StackFit.expand,
+              clipBehavior: Clip.hardEdge,
+              children: [
+                ?groundView,
+                for (final t in s.texts)
+                  if (t.visible && t.behind)
+                    words(t, c.biggest.center(Offset.zero)),
+              ],
+            ),
+          );
     final stage = Stage3D(
       stage: widget.stage,
       camera: _camera,
@@ -2127,42 +2322,23 @@ class _ShotStageState extends State<ShotStage> {
       onTick: widget.onClock ? (_, dt) => widget.stage.scene.update(dt) : null,
       hideScene: !widget.shows(ExportLayer.phone),
       sceneOpacity: s.phoneVisible ? s.body : 1,
+      sceneBlur: screenSoft,
       hideLive: !widget.shows(ExportLayer.app),
-      background:
-          widget.transparent ||
-              !widget.ground ||
-              !widget.shows(ExportLayer.ground) ||
-              ground == null ||
-              ground.isNone
-          ? null
-          : BackdropView(ground, seconds: s.t),
+      background: backdrop,
     );
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
         // Read by a held part's placement, as the stage lays out below.
         _viewport = size;
-        if (s.texts.isEmpty || !widget.shows(ExportLayer.text)) return stage;
-        final frame = widget.frame;
+        if (s.texts.isEmpty || !showWords) return stage;
         return Stack(
           fit: StackFit.expand,
           clipBehavior: Clip.hardEdge,
           children: [
             stage,
             for (final t in s.texts)
-              if (t.visible)
-                TextOnFrame(
-                  key: ValueKey(t.id),
-                  state: t,
-                  centre: size.center(Offset.zero),
-                  width: frame.width - 48,
-                  textKey: _textKeys.putIfAbsent(t.id, GlobalKey.new),
-                  type: widget.kit.type,
-                  zoom: widget.zoom,
-                  accent: widget.kit.palette?.accent,
-                  onAccent: widget.kit.palette?.onAccent,
-                  held: _heldIn(t),
-                ),
+              if (t.visible && !t.behind) words(t, size.center(Offset.zero)),
           ],
         );
       },
@@ -2313,10 +2489,15 @@ class TextOnFrame extends StatelessWidget {
     this.accent,
     this.onAccent,
     this.held = const {},
+    this.defocus = 0,
   });
 
   /// The room each part the line holds takes in it, by id.
   final Map<String, Size> held;
+
+  /// How out of focus the lens has them: a blur's sigma in the frame's
+  /// points.
+  final double defocus;
 
   /// The style [state]'s words are set in, in the app's [type].
   static TextStyle styleOf(ReelType? type, TextState state) =>
@@ -2381,7 +2562,24 @@ class TextOnFrame extends StatelessWidget {
           child: FlatTransform(
             alignment: Alignment.center,
             transform: m,
-            child: _ShotStageState._looks(Center(child: text), p),
+            child: _ShotStageState._looks(
+              Center(child: text),
+              defocus <= 0
+                  ? p
+                  : Pose(
+                      x: p.x,
+                      y: p.y,
+                      z: p.z,
+                      rotateX: p.rotateX,
+                      rotateY: p.rotateY,
+                      rotateZ: p.rotateZ,
+                      scale: p.scale,
+                      opacity: p.opacity,
+                      tint: p.tint,
+                      blur: p.blur + defocus / math.max(0.05, p.scale * zoom),
+                      radius: p.radius,
+                    ),
+            ),
           ),
         ),
       ),
@@ -2584,6 +2782,28 @@ class _ShadowPainter extends CustomPainter {
       old.spread != spread;
 }
 
+/// One half of the orbits ringing a part: each given by its age and its
+/// clip's length.
+class _OrbitPainter extends CustomPainter {
+  _OrbitPainter(this.card, this.radius, this.clips, this.glow, this.half);
+
+  final Rect card;
+  final double radius;
+  final List<(double, double)> clips;
+  final Color glow;
+  final OrbitHalf half;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final (age, length) in clips) {
+      paintOrbit(canvas, card, radius, age, length, glow, half);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_OrbitPainter old) => true;
+}
+
 /// The soft shadow a screen with no phone round it stands on: a wide, faint
 /// shade under the whole screen and a closer, darker one at its foot.
 class _BareScreenShadow extends CustomPainter {
@@ -2692,7 +2912,8 @@ class ShotActor {
             ActionKind.mark ||
             ActionKind.scan ||
             ActionKind.check ||
-            ActionKind.pulse:
+            ActionKind.pulse ||
+            ActionKind.orbit:
           break;
         case ActionKind.tap:
           _tap(a);

@@ -1195,7 +1195,22 @@ class _Parser {
       }
     }
     final camera = scene.child('camera');
-    if (camera != null) _keys(camera, length);
+    if (camera != null) {
+      _keys(camera, length);
+      for (final f in camera.childrenOf('focus-on')) {
+        final on = f.values['on'];
+        if (on is String && !ids.containsKey(on)) {
+          diagnostics.add(
+            Diagnostic(
+              f.spans['on'] ?? f.span,
+              'No layer here is called “$on”: focus on the phone, a part or '
+              'words by their id (phone, part-0, text-1).',
+              severity: Severity.warning,
+            ),
+          );
+        }
+      }
+    }
     _notes(scene, length, layers: {...ids.keys, 'camera'});
   }
 
@@ -1222,6 +1237,27 @@ class _Parser {
   /// scene nudged once per shape.
   void _export(ScriptLine? export, Set<String> scenes) {
     if (export == null) return;
+    final blur = export.child('motion-blur');
+    if (blur != null) {
+      final shutter = blur.values['shutter'];
+      if (shutter is double && (shutter <= 0 || shutter > 360)) {
+        diagnostics.add(
+          Diagnostic(
+            blur.spans['shutter'] ?? blur.span,
+            'A shutter is open for more than 0° and at most 360° of a frame.',
+          ),
+        );
+      }
+      final samples = blur.values['samples'];
+      if (samples is int && (samples < 2 || samples > 32)) {
+        diagnostics.add(
+          Diagnostic(
+            blur.spans['samples'] ?? blur.span,
+            'A frame is drawn 2 to 32 times for its motion blur.',
+          ),
+        );
+      }
+    }
     final shapes = <String, ScriptLine>{};
     for (final f in export.childrenOf('format')) {
       final a = f.values['aspect'] as String?;

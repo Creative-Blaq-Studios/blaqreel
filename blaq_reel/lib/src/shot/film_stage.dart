@@ -6,6 +6,7 @@
 // everything comes from evaluateFilm and evaluate, so the editor's preview
 // and the render agree.
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -600,6 +601,25 @@ class _FilmStageState extends State<FilmStage> {
           ),
         ),
     ];
+    // Titles set behind: over the ground, under every scene.
+    final titles = widget.shows(ExportLayer.text)
+        ? _now.titles
+        : const <TextState>[];
+    for (final t in titles) {
+      if (!t.visible || !t.behind) continue;
+      children.add(
+        TextOnFrame(
+          key: ValueKey(t.id),
+          state: t,
+          centre: box.center(Offset.zero),
+          width: frame.width - 48,
+          textKey: _titleKeys.putIfAbsent(t.id, GlobalKey.new),
+          type: widget.kit.type,
+          accent: widget.kit.palette?.accent,
+          onAccent: widget.kit.palette?.onAccent,
+        ),
+      );
+    }
     for (final s in _shows) {
       final m = _mounted[s.index];
       if (m == null) continue;
@@ -632,9 +652,8 @@ class _FilmStageState extends State<FilmStage> {
         ),
       );
     }
-    for (final t
-        in widget.shows(ExportLayer.text) ? _now.titles : const <TextState>[]) {
-      if (!t.visible) continue;
+    for (final t in titles) {
+      if (!t.visible || t.behind) continue;
       children.add(
         TextOnFrame(
           key: ValueKey(t.id),
@@ -763,6 +782,18 @@ class _FilmStageState extends State<FilmStage> {
       // Laid on the move as a finished picture, as every tilted layer is,
       // so the join's pixels are the same on every launch.
       layer = FlatTransform(transform: m, child: layer);
+    }
+    // A blur join softens the scene's whole picture, the camera's zoom
+    // doing the rest.
+    if (s.blur > 0) {
+      layer = ImageFiltered(
+        imageFilter: ui.ImageFilter.blur(
+          sigmaX: s.blur,
+          sigmaY: s.blur,
+          tileMode: TileMode.clamp,
+        ),
+        child: layer,
+      );
     }
     return fadeScene(s.opacity, layer);
   }

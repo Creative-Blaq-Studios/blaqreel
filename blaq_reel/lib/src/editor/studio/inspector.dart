@@ -818,7 +818,8 @@ class _ActionsSection extends StatelessWidget {
     ActionKind.point ||
     ActionKind.scan ||
     ActionKind.check ||
-    ActionKind.pulse =>
+    ActionKind.pulse ||
+    ActionKind.orbit =>
       '${a.kind.label} ${a.target.isEmpty ? 'it' : '“${a.target}”'} · '
           '${secs(a.at)} for ${secs(a.length)}',
     ActionKind.scroll =>

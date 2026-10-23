@@ -59,6 +59,7 @@ const sayItReel = '''scene "say-it-lift" 5s
   phone say-it-live
     part SayItTranscript
       lift at 1.2s
+      ghost 28% blur 1.5 saturation 15%
       at 1.2s move 0 0 0 out 0 -10 120
       at 2.8s move -40 -110 170 bend 70 -60 40
       at 4.4s move 30 -200 230 in -40 30 -20
@@ -81,14 +82,14 @@ String stateAt(SceneDoc scene, double t) {
     '${c.yaw},${c.pitch},${c.distance},${c.fov},${c.targetX},${c.targetY}',
     pose(s.phone),
     '${s.phoneVisible} ${s.focus} ${s.focusAmount} ${s.body} ${s.screenIn} '
-        '${s.screenFit}',
+        '${s.screenFit} ${s.lens.from} ${s.lens.to} ${s.lens.blur}',
     for (final p in s.parts)
       '${p.id} ${p.visible} ${p.lifted} ${pose(p.pose)} ${p.leave} '
           '${p.shadow} ${p.ghost.opacity} ${p.ghost.blur} ${p.alone} '
           '${p.centring}',
     for (final x in s.texts)
       '${x.id} ${x.text} ${x.visible} ${pose(x.pose)} ${x.color.toARGB32()} '
-          '${x.font}',
+          '${x.font} ${x.behind}',
     for (final a in s.actions) '${a.layerId} ${a.progress} ${a.active}',
     jsonEncode(s.cues),
   ].join('\n');
@@ -363,8 +364,16 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
                 : pick(['', 'above', 'below', 'left', 'right']),
           );
         }(),
-        ActionKind.scan || ActionKind.check || ActionKind.pulse => ActionClip(
-          kind: pick([ActionKind.scan, ActionKind.check, ActionKind.pulse]),
+        ActionKind.scan ||
+        ActionKind.check ||
+        ActionKind.pulse ||
+        ActionKind.orbit => ActionClip(
+          kind: pick([
+            ActionKind.scan,
+            ActionKind.check,
+            ActionKind.pulse,
+            ActionKind.orbit,
+          ]),
           at: time(),
           length: 1,
           target: pick(['', 'ScanPhoto']),
@@ -467,6 +476,7 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
                 swapEach: chance() ? 1.2 : 0.6 + r.nextInt(20) / 10,
                 swapAt: chance() ? null : time(),
               ),
+        behind: chance(0.2),
         from: chance() ? 0 : time(),
         to: chance() ? double.infinity : duration,
         visible: chance(0.85),
@@ -537,6 +547,25 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
             fit: i.isEven ? pick(ScreenFit.values) : ScreenFit.fill,
             ease: chance() ? DocEase.cinematic : ease(),
           ),
+      ],
+      focus: [
+        for (var i = 0; i < r.nextInt(3); i++)
+          () {
+            final on = chance(0.75)
+                ? pick(['phone', 'part-0', 'text-0'])
+                : null;
+            return FocusMove(
+              on: on,
+              at: i * 1.5 + r.nextInt(10) / 10,
+              length: chance()
+                  ? FocusMove.defaultLength
+                  : 0.1 + r.nextInt(12) / 10,
+              blur: on == null || chance()
+                  ? FocusMove.defaultBlur
+                  : 2 + r.nextInt(20).toDouble(),
+              ease: chance() ? DocEase.cinematic : ease(),
+            );
+          }(),
       ],
     ),
     phone: PhoneLayer(
@@ -664,6 +693,12 @@ ExportDoc randomExport(math.Random r, List<String> scenes) {
   return ExportDoc(
     quality: pick(ExportQuality.values),
     fps: chance() ? null : pick([24, 30, 60]),
+    motionBlur: chance(0.7)
+        ? null
+        : MotionBlur(
+            shutter: chance() ? 180 : 45 + r.nextInt(300).toDouble(),
+            samples: chance() ? 8 : 2 + r.nextInt(30),
+          ),
     formats: [
       for (final a in shapes.take(r.nextInt(5)))
         ExportFormat(

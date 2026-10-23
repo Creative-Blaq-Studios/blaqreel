@@ -82,6 +82,9 @@ third party's frames and stays out of git).
   front, and leaves its edge lit for a moment.
 - **Silk and mesh**: full resolution on the GPU, dithered (done,
   `fc891ba`).
+- **Ghosts** (23 Oct): so blurred they read as an empty space where the
+  part was, not as the part shown twice: blur 9, 30%, 10% colour by
+  default.
 - **Pointer** (step 2): a rounded arrowhead with no tail, black on a thin
   white rim, as design tools draw it (done, `a8d8f99`).
 
@@ -115,4 +118,5 @@ left out):
 | --- | --- | --- | --- |
 | 1 Words and grounds | built; the person is happy | `f97396c` words, `2d809fc` grounds | v4: 33 techniques as clips rendered on Khumio (`khumio/app_reels/shots/proof/words.reel`, `grounds.reel`) |
 | 2 Point at the action | built; the person is happy | `9f70bb9`, `35cb562`, `a8d8f99` (rounded pointer) | v7: point, count, badge, pill, tip, mark, scan, check, pulse, cursor, drum as clips (`khumio/app_reels/shots/proof/points.reel`) |
-| 3 Components alone, frameless | built; waiting on the person's notes | `33bd096` | frameless, alone, context, turn in, into, fit, sentence, giant word as clips (`khumio/app_reels/shots/proof/alone.reel`) |
+| 3 Components alone, frameless | built; the person said go on | `33bd096` | frameless, alone, context, turn in, into, fit, sentence, giant word as clips (`khumio/app_reels/shots/proof/alone.reel`) |
+| 4 Blur and depth | built; waiting on the person's notes | step 4 commit | rack focus, blur join, fragments in depth, words behind, orbit (part and screen), pan across a tilted screen, motion blur (`khumio/app_reels/shots/proof/depth.reel`, `motion.reel`) |

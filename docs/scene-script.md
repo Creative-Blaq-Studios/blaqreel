@@ -100,6 +100,7 @@ film "khumio-promo"
 | `crossfade for <time> [ease …]` | A join between the scenes either side of it: this one fades out over the next. Both are seen through one camera, eased from this scene's framing to the next's, so the phone stays one phone and only its screen, its parts and the ground dissolve. |
 | `push left\|right\|up\|down for <time> [ease …]` | Both scenes travel that way: the next pushes this one off. |
 | `zoom-through for <time> [ease …]` | The frame flies on into this scene as it fades; the next comes up from further back. The enlarging is the camera's (its field of view narrows), so the screens stay sharp. |
+| `blur for <time> [ease …]` | This scene goes out of focus (to a blur of 22 points) and a touch closer as it fades; the next comes sharp out of a blur, settling from a touch further back. The two are softest as they cross, so neither reads as doubled. |
 | `cut` | The next scene simply starts. It is also what no join line means, so the editor leaves it out. |
 
 A join's length is how long its two scenes overlap: scene B starts that long before scene A ends, and both play, each on its own clock. Scene i+1 starts on film frame `start(i) + frames(i) − joinFrames(i)`.
@@ -182,6 +183,7 @@ Under `film` (or the `scene` of a lone scene's file; a scene inside a film is to
 | `fps <n>` | The export's rate (the film's). |
 | `format <shape> [size <w>×<h>]` | A shape to make the film in: `9:16` (1080×1920), `16:9` (1920×1080), `1:1` (1080×1080), `4:5` (1080×1350), or the size given. Each shape once. With no `format`, the film's own frame. |
 | `scene <name> [x <n>] [y <n>] [scale <percent>]` (under `format`) | A nudge to that scene's framing in that shape: moved right and down in that frame's points (half its pixels), and sized (100%). A scene once per shape; a name that is no scene's is a warning. |
+| `motion blur [shutter <angle>] [samples <n>]` | Real motion blur in the final render: each frame is drawn `samples` times (8, from 2 to 32) evenly across the time its shutter is open, `shutter` degrees of a frame (180°: half its time, as film cameras shoot; above 0° and at most 360°), centred on the frame's moment, and the drawings are averaged (colour weighted by alpha in a see-through render). Everything that moves smears by exactly as far as it moved: the camera, the 3D phone, parts and the app's own animation. Each frame costs that many drawings; a `quality draft` export and the editor's preview have none. |
 | `output film` | The whole film, as an MP4. |
 | `output clips [handles <time>]` | A clip per scene, keeping that much film either side (1s). |
 | `output alpha prores\|webm` | The film see-through: ProRes 4444 in a `.mov`, or VP9 with alpha in a `.webm`. |
@@ -237,7 +239,7 @@ Notes are a conversation about the film, not a part of it: adding, replying, res
 - **Remarks:** a line starting with `//` is a remark (the code calls these notes). Nothing reads it. When the canvas rewrites the script, each remark stays above the line it sat above (if that line goes, above the next one that stays). A `note` line is something else: a note pin, read into the film (see Notes, below).
 - **Words in quotes:** `"…"`, with `\"`, `\\`, `\n` and `\t`.
 - **Names** (a screen, a widget's type, an id, a seam, a voice) are written bare when they start with a letter or `_` and hold only letters, digits, `_`, `.`, `-` and `:` (`kokoro:af_heart`), else in quotes.
-- **Defaults are left out.** A setting is written only when it is not its default: `shadow` (18%), `ghost` (28%, blur 1.5, saturation 15%), `lift at` (0s), `size` and `weight` of words (44, 800), `colour` (#111114), `shows` (all along), `focus` (unchanged), `ground` (#EDEFF3 #D5D9E1), a key's `ease` (smooth).
+- **Defaults are left out.** A setting is written only when it is not its default: `shadow` (18%), `ghost` (30%, blur 9, saturation 10%), `lift at` (0s), `size` and `weight` of words (44, 800), `colour` (#111114), `shows` (all along), `focus` (unchanged), `ground` (#EDEFF3 #D5D9E1), a key's `ease` (smooth).
 
 ### Values
 
@@ -373,6 +375,11 @@ Its key lines (above), and:
 
 The moves are kept in time order; a phone turned about z keeps that turn on screen (an orbiting camera cannot roll).
 
+| Line | Means |
+| --- | --- |
+| `focus on <layer> at <time> [for <time>] [blur <n>] [ease …]` | The lens focuses on a layer (`phone`, `part-0`, `text-1`): from then on what is nearer or further than it goes soft by how far it is, a blur of `blur` points (10) at half a phone's height (4 world units) off the focal plane, twice that at most. A later `focus on` racks the focal plane from one layer to the other over `for` (0.6s, `cinematic` when no ease is given); the first one brings the blur in over its `for`. Words over the frame stand on the plane the camera looks at, moved toward it by their `z`. The phone's body is softened with its screen; the ground never is. The focus works within one phone and the words: in a scene of several phones, only the phone holding the layer goes soft. |
+| `focus off at <time> [for <time>] [ease …]` | The lens lets go: everything comes sharp over `for`. |
+
 ### Under `text`
 
 | Line | Means |
@@ -385,6 +392,7 @@ The moves are kept in time order; a phone turned about z keeps that turn on scre
 | `accent <colour> [to <colour>]` | The colour of the words in `{braces}`: `text "See {who paid} what"`. Left out, the kit's accent. With `to`, a gradient across the accent words. |
 | `emphasis box\|underline\|glow\|sheen [at <time>]` | What marks the accent words: a box wiping in behind them (the words turn white on a deep box, dark on a light one), a pen stroke drawing itself under them, a soft glow that swells once, or a band of light passing across. `at` is when it plays (once the accent words are in, left out). |
 | `swap each <time> [at <time>]` | Words in a slot `{Collect\|Organize\|Prioritize}` swap in place: the old word goes up into a blur, the new one comes up out of it, and the words round it glide to their new places over half a second. `each` is how long each word stays (1.2 s); `at` when the first swap happens (one `each` after the words are in, left out). |
+| `behind` | The words are drawn behind the phone and its parts, over the ground: a huge word the app stands in front of. With a `focus on` a part and a negative `z`, it goes soft like a watermark. On a film's `title`, behind every scene. |
 | `hidden`, `at …`, presets, actions | As for the phone. |
 
 **A part in a sentence.** `[<part id>]` in the words holds that part in the line: `text "Share [part-0] one code"`. The words make room for it, the part's shape, 1.9 times the words' size tall, centred on the line, and the part is drawn there, flat in the frame whatever the camera does, moving with the words' place and size. It is a unit of the reveal (it comes in with its turn, rising out of a blur), and it does not take the words' opacity: when the words fade, it stays. Once the words' `to` has passed it glides on to its own place (its slot, its keys) over 0.7 s, so a beat can go from a sentence to the part alone (with the phone `hidden`) or back into its screen. It is off the glass from when the words come on. The part must be on the phone drawn last (the one that draws the words); a line holds each part once. `\[` is a bracket. Swaps glide it with the words; a rolling list holds no parts.
@@ -427,6 +435,7 @@ Drawn on the phone's screen, under the camera, each in the kit's accent (deepene
 | `scan ["<widget>"] at <time> for <time>` | A line of light sweeps down the widget as the app reads it, washing what it has read. |
 | `check ["<widget>"] at <time> for <time>` | A ring draws itself, fills, and a tick draws in it: over a small widget, at a wide one's right end. |
 | `pulse ["<widget>"] at <time> for <time>` | Rings spread from the widget's own outline: live, syncing, listening. |
+| `orbit ["<widget>"] at <time> for <time>` | A streak of light rings the widget once, like a ring round a planet on a tilted ellipse: behind it, then in front, a faint trace of the ring while it runs, and as it ends the widget's edge lit, fading over a second. On a part, it rings the part itself wherever it has gone, its far half just behind the part and its near half just in front, both moving with it. The light is the kit's accent, deepened until it reads on what is behind. |
 
 `touches cursor` on a phone draws a pointer instead of a touch mark: it enters from the lower right, glides into each tap, touch, drag and `type … on "<widget>"` in time (0.6 s at most), and takes its true shape from what it is over: the arrow, a pointing finger on what can be pressed, an open hand on what can be dragged (closed while it drags), a text cursor in a field.
 

@@ -16,6 +16,7 @@ import 'dart:ui' show Color;
 
 import 'action.dart';
 import 'alone.dart';
+import 'focus.dart';
 import 'backdrop.dart';
 import 'color.dart';
 import 'ease.dart';
@@ -262,6 +263,10 @@ class SceneDoc {
           for (final m in j['cameraScreen'] as List? ?? const [])
             ScreenMove.fromJson(_map(m)!),
         ],
+        focus: [
+          for (final m in j['cameraFocus'] as List? ?? const [])
+            FocusMove.fromJson(_map(m)!),
+        ],
       ),
       phone: _readPhone(j['screen']! as String, phoneJson, 'phone'),
       morePhones: [
@@ -314,6 +319,8 @@ class SceneDoc {
       'camera': writeKeys(camera.tracks),
       if (camera.screen.isNotEmpty)
         'cameraScreen': [for (final m in camera.screen) _numbers(m.toJson())],
+      if (camera.focus.isNotEmpty)
+        'cameraFocus': [for (final m in camera.focus) _numbers(m.toJson())],
       if (phoneJson.isNotEmpty) 'phone': phoneJson,
       if (phones.length > 1)
         'phones': [
@@ -367,6 +374,9 @@ class SceneDoc {
     camera.screen
       ..clear()
       ..addAll(other.camera.screen);
+    camera.focus
+      ..clear()
+      ..addAll(other.camera.focus);
     // The first phone stays this object (its id may change); the others
     // become the other scene's.
     final first = other.phone;
@@ -421,9 +431,9 @@ PartLayer _readPart(Map<String, Object?> j, int i) {
     ghost: g == null
         ? null
         : GhostLook(
-            opacity: _d(g['opacity'], 0.28),
-            blur: _d(g['blur'], 1.5),
-            saturation: _d(g['saturation'], 0.15),
+            opacity: _d(g['opacity'], GhostLook.defaultOpacity),
+            blur: _d(g['blur'], GhostLook.defaultBlur),
+            saturation: _d(g['saturation'], GhostLook.defaultSaturation),
             patch: g['patch'] == null
                 ? null
                 : parseColorHex(g['patch']! as String),
@@ -531,6 +541,7 @@ TextLayer _readText(Map<String, Object?> j, int i, {String prefix = 'text'}) =>
       from: _d(j['from']),
       to: j['to'] == null ? double.infinity : _d(j['to']),
       words: WordsLook.fromJson((j['words'] as Map?)?.cast<String, Object?>()),
+      behind: j['behind'] == true,
       visible: j['visible'] as bool? ?? true,
       tracks: readKeys(j['keys'] as List?, Prop.layer),
       presets: _readPresets(j['presets'] as List?),
@@ -548,6 +559,7 @@ Map<String, Object?> _writeText(TextLayer t) => {
   'from': jsonNum(t.from),
   if (t.to.isFinite) 'to': jsonNum(t.to),
   if (!t.words.isPlain) 'words': t.words.toJson(),
+  if (t.behind) 'behind': true,
   if (!t.visible) 'visible': false,
   if (t.tracks.values.any((tr) => !tr.isEmpty)) 'keys': writeKeys(t.tracks),
   if (t.presets.isNotEmpty) 'presets': _writePresets(t.presets),

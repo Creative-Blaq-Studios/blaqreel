@@ -7,6 +7,7 @@ import 'package:vector_math/vector_math.dart' as vm;
 
 import 'action.dart';
 import 'alone.dart';
+import 'focus.dart';
 import 'color.dart';
 import 'ease.dart';
 import 'ghost.dart';
@@ -242,6 +243,9 @@ class TextState {
   /// When the words come on, in seconds on that clock.
   final double from;
 
+  /// Whether they are drawn behind the phone, over the ground.
+  final bool behind;
+
   /// A text's state.
   const TextState({
     required this.id,
@@ -255,6 +259,7 @@ class TextState {
     this.words = const WordsLook(),
     this.t = 0,
     this.from = 0,
+    this.behind = false,
   });
 }
 
@@ -306,6 +311,10 @@ class StageState {
   /// How the screen takes the frame once the camera is in.
   final ScreenFit screenFit;
 
+  /// Where the camera's lens focuses, and how soft what is out of focus
+  /// is.
+  final FocusState lens;
+
   /// Every phone, back to front (the first is [phone]).
   final List<PhoneState> phones;
 
@@ -339,6 +348,7 @@ class StageState {
     this.body = 1,
     this.screenIn = 0,
     this.screenFit = ScreenFit.fill,
+    this.lens = FocusState.none,
     this.phones = const [],
     required this.focus,
     required this.focusAmount,
@@ -405,6 +415,29 @@ double aloneAt(AloneClip? clip, double t) {
     last.length <= 0 ? 1.0 : ((t - last.at) / last.length).clamp(0.0, 1.0),
   );
   return (amount: last.kind == ScreenMoveKind.into ? p : 1 - p, fit: fit);
+}
+
+/// The camera's focus at [t] by [moves] (in time order).
+FocusState focusAt(List<FocusMove> moves, double t) {
+  FocusMove? before, last;
+  for (final m in moves) {
+    if (m.at > t) break;
+    before = last;
+    last = m;
+  }
+  if (last == null) return FocusState.none;
+  final p = last.length <= 0
+      ? 1.0
+      : last.ease.curve.transform(
+          ((t - last.at) / last.length).clamp(0.0, 1.0),
+        );
+  return FocusState(
+    from: before?.on,
+    to: last.on,
+    blurFrom: before?.on == null ? 0 : before!.blur,
+    blurTo: last.on == null ? 0 : last.blur,
+    progress: p,
+  );
 }
 
 /// [layer]'s value of [prop] at [t]: its own keys (or [base], when the
@@ -611,6 +644,7 @@ StageState evaluate(
     body: body(scene.phone),
     screenIn: into.amount,
     screenFit: into.fit,
+    lens: focusAt(scene.camera.focus, t),
     phones: [
       for (final p in scene.phones)
         PhoneState(
@@ -637,6 +671,7 @@ StageState evaluate(
           words: x.words,
           t: t,
           from: x.from,
+          behind: x.behind,
         ),
     ],
     actions: [

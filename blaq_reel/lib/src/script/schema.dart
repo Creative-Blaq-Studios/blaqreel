@@ -349,6 +349,13 @@ abstract final class ReelSchema {
     required: true,
   );
 
+  static Clause _forOptional(String about) => Clause(
+    'for',
+    const ['for'],
+    Slot('for', SlotKind.time, about: about),
+    about: about,
+  );
+
   /// A preset's line, `rise in at 0.3s for 0.6s`, from its saved preset.
   static LineForm presetLine(PresetDef def) => LineForm(
     'preset:${def.name.toLowerCase()}',
@@ -604,7 +611,12 @@ abstract final class ReelSchema {
       ],
       about: 'Mark: ${ActionKind.mark.about}, left to right over the clip.',
     ),
-    for (final k in [ActionKind.scan, ActionKind.check, ActionKind.pulse])
+    for (final k in [
+      ActionKind.scan,
+      ActionKind.check,
+      ActionKind.pulse,
+      ActionKind.orbit,
+    ])
       LineForm(
         k.key,
         [k.key],
@@ -1218,6 +1230,45 @@ abstract final class ReelSchema {
             'The camera comes back out of the screen to its own keys, the '
             'phone\'s body coming back round the screen.',
       ),
+      LineForm(
+        'focus-on',
+        const ['focus', 'on'],
+        args: const [
+          Slot(
+            'on',
+            SlotKind.name,
+            about: 'The layer to focus on: phone, part-0, text-1.',
+          ),
+        ],
+        clauses: [
+          _at,
+          _forOptional('How long the focus takes to get there (0.6s).'),
+          const Clause(
+            'blur',
+            ['blur'],
+            Slot('blur', SlotKind.number, about: 'How soft.'),
+            about:
+                'How soft what is out of focus gets: the blur, in the '
+                'frame\'s points, of something half a phone from the focal '
+                'plane (10); twice that at most.',
+          ),
+          _ease,
+        ],
+        about:
+            'The lens focuses on a layer: what is nearer or further goes '
+            'soft by how far it is from it. A later focus line racks to '
+            'another layer.',
+      ),
+      LineForm(
+        'focus-off',
+        const ['focus', 'off'],
+        clauses: [
+          _at,
+          _forOptional('How long everything takes to come sharp (0.6s).'),
+          _ease,
+        ],
+        about: 'The lens lets go: everything comes sharp.',
+      ),
     ]),
     BlockSchema('phone', 'the phone', [
       const LineForm(
@@ -1451,8 +1502,8 @@ abstract final class ReelSchema {
           ),
         ],
         about:
-            'How a ghost looks: how much shows (28%), how soft (1.5), how '
-            'much colour it keeps (15%).',
+            'How a ghost looks: how much shows (30%), how soft (9: nothing '
+            'in it can be read), how much colour it keeps (10%).',
         once: true,
       ),
       _keyLine(
@@ -1480,6 +1531,14 @@ abstract final class ReelSchema {
     BlockSchema('text', 'words over the frame', [
       _id,
       _name,
+      const LineForm(
+        'behind',
+        ['behind'],
+        about:
+            'Drawn behind the phone and its parts, over the ground: a huge, '
+            'soft word the app stands in front of.',
+        once: true,
+      ),
       const LineForm(
         'size',
         ['size'],
@@ -1790,6 +1849,34 @@ abstract final class ReelSchema {
         ['fps'],
         args: [Slot('fps', SlotKind.integer, about: 'Frames per second.')],
         about: 'Frames per second of the export (the film\'s when left out).',
+        once: true,
+      ),
+      const LineForm(
+        'motion-blur',
+        ['motion', 'blur'],
+        clauses: [
+          Clause(
+            'shutter',
+            ['shutter'],
+            Slot('shutter', SlotKind.angle, about: 'Degrees of a frame.'),
+            about:
+                'How long the shutter is open, in degrees of a frame (180°: '
+                'half the frame, as film cameras shoot).',
+          ),
+          Clause(
+            'samples',
+            ['samples'],
+            Slot('samples', SlotKind.integer, about: 'Drawings a frame.'),
+            about:
+                'How many drawings a frame is averaged from (8); more is '
+                'smoother and slower.',
+          ),
+        ],
+        about:
+            'Real motion blur in the final render: each frame is drawn '
+            'several times across the open shutter and averaged, so what '
+            'moves smears by as far as it moved. Each frame costs as many '
+            'drawings; a draft has none.',
         once: true,
       ),
       LineForm(

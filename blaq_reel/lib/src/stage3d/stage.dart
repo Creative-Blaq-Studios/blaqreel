@@ -172,7 +172,12 @@ class Stage3D extends StatefulWidget {
     this.hideScene = false,
     this.hideLive = false,
     this.sceneOpacity = 1,
+    this.sceneBlur = 0,
   });
+
+  /// How out of focus the 3D scene is: a blur's sigma in the view's points
+  /// (the lens focused nearer or further than the phone).
+  final double sceneBlur;
 
   /// How much of the 3D scene shows, 0 to 1: the phone's body fading as a
   /// whole picture, so nothing inside it shows through (a frameless
@@ -362,12 +367,20 @@ class _Stage3DState extends State<Stage3D> {
               // Opacity paints its child as it is.
               Opacity(
                 opacity: widget.sceneOpacity.clamp(0.0, 1.0),
-                child: SceneView(
-                  widget.stage.scene,
-                  cameraBuilder: (_) => widget.camera.value.sceneCamera,
-                  pixelRatio: widget.pixelRatio,
-                  clock: widget.clock,
-                  onTick: widget.onTick,
+                child: ImageFiltered(
+                  enabled: widget.sceneBlur > 0,
+                  imageFilter: ui.ImageFilter.blur(
+                    sigmaX: widget.sceneBlur,
+                    sigmaY: widget.sceneBlur,
+                    tileMode: TileMode.decal,
+                  ),
+                  child: SceneView(
+                    widget.stage.scene,
+                    cameraBuilder: (_) => widget.camera.value.sceneCamera,
+                    pixelRatio: widget.pixelRatio,
+                    clock: widget.clock,
+                    onTick: widget.onTick,
+                  ),
                 ),
               ),
             ),

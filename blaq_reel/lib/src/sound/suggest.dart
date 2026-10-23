@@ -132,7 +132,8 @@ List<SuggestedCue> sceneSuggestions(FilmDoc film, int i) {
             ActionKind.tip ||
             ActionKind.mark ||
             ActionKind.scan ||
-            ActionKind.pulse:
+            ActionKind.pulse ||
+            ActionKind.orbit:
           break;
       }
     }

@@ -787,7 +787,10 @@ class _ShotRender {
   /// Draws frame [n]: what its scenes' action clips have done by then
   /// reaches their apps, the stage moves to it, and it settles. A scene
   /// first shown on it is found and read first, then acted on again.
-  Future<int> _frame(int n) async {
+  ///
+  /// [sub] draws it that many frames from its own moment (one of a motion
+  /// blur's drawings).
+  Future<int> _frame(int n, [double sub = 0]) async {
     if (app._jobGone) {
       throw StateError('the command that asked for these stills went away');
     }
@@ -795,7 +798,12 @@ class _ShotRender {
       _drawn = true;
       _note('first frame drawn');
     }
-    final t = film.frameAt(n);
+    // (Never before the film starts: the clock only runs forward, and the
+    // first frame's earliest drawings would fall before 0 s.)
+    var t =
+        film.frameAt(n) +
+        Duration(microseconds: (sub * 1e6 / film.fps).round());
+    if (t < Duration.zero) t = Duration.zero;
     clock.inApp(() {
       app._handle.act(secondsOf(t));
       app._time.value = t;
@@ -947,19 +955,37 @@ class _ShotRender {
       }
     }
 
+    // Real motion blur: each frame drawn across its open shutter, in time
+    // order, and averaged. A draft has none.
+    final blur = film.export.motionBlur;
+    final offsets = blur == null || j?.quality == ExportQuality.draft
+        ? const [0.0]
+        : blur.offsets;
+    if (offsets.length > 1) {
+      _note(
+        'motion blur: ${offsets.length} drawings a frame, '
+        'shutter ${blur!.shutter}°',
+      );
+    }
     final clockWatch = Stopwatch()..start();
     clock.hold();
     app._mount(true);
     for (var n = from; n < to; n++) {
       final t = film.frameAt(n);
       final one = Stopwatch()..start();
-      redraws += await _frame(n);
+      final drawings = <CapturedFrame>[];
+      for (final o in offsets) {
+        redraws += await _frame(n, o);
+        drawings.add(
+          await captureFrame(
+            app._stageKey,
+            pixelRatio: app._ratio,
+            straight: straight,
+          ),
+        );
+      }
       final drawn = one.elapsedMicroseconds;
-      final frame = await captureFrame(
-        app._stageKey,
-        pixelRatio: app._ratio,
-        straight: straight,
-      );
+      final frame = averageFrames(drawings);
       if (frame.width != width || frame.height != height) {
         throw StateError(
           'captured ${frame.width}x${frame.height}, not ${width}x$height',
