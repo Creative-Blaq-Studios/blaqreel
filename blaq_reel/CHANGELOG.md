@@ -16,7 +16,9 @@
   `down`).
 - **`touches cursor`**: a pointer that glides from action to action and
   takes its true shape from what it is over: arrow, pointing finger, open
-  hand (closed while it drags), text cursor.
+  hand (closed while it drags), text cursor. The arrow is a rounded
+  arrowhead with no tail, black with a thin white rim, as design tools
+  draw it.
 - **`reveal roll`**: a rolling list of words on a drum, the middle line
   sharp and in the accent.
 

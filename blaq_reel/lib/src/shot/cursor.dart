@@ -223,9 +223,15 @@ class _Glyph {
 }
 
 final _glyphs = <CursorShape, _Glyph>{
+  // A rounded arrowhead with no tail, its lower edge drawn in, as design
+  // tools draw their pointer.
   CursorShape.arrow: _Glyph(
-    _svgPath('M2 1 L2 19 L6.5 14.8 L9.6 22 L12.6 20.7 L9.6 13.7 L15.6 13.7 Z'),
-    const Offset(2, 1),
+    _svgPath(
+      'M3.72 2.76 C3.72 1.92 4.56 1.44 5.28 1.8 L19.92 10.08 '
+      'C20.88 10.56 20.64 11.88 19.68 12 C15.72 12.48 12.72 13.92 10.32 17.16 '
+      'L7.44 21.12 C6.72 22.08 5.16 21.6 5.04 20.4 Z',
+    ),
+    const Offset(4, 2.2),
     dark: true,
   ),
   CursorShape.hand: _Glyph(
