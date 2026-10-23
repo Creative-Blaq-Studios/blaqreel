@@ -65,6 +65,16 @@ third party's frames and stays out of git).
 - Branch `techniques` off `fix-close-cull`, local commits, ask before any
   push.
 
+## Notes on techniques (the person)
+
+- **Rolling list** (step 2): a drum, not steps. Each line holds (0.9 s),
+  then glides to the next (0.6 s, no jolt at either end); the centre line
+  sharp, full and about 8% larger; the others curve away on the drum,
+  shrinking, blurring and fading with distance; the accent colour fades
+  across as focus moves.
+- **Silk and mesh**: full resolution on the GPU, dithered (done,
+  `fc891ba`).
+
 ## The library
 
 The technique library (the gallery) lives at
