@@ -72,6 +72,14 @@ third party's frames and stays out of git).
   sharp, full and about 8% larger; the others curve away on the drum,
   shrinking, blurring and fading with distance; the accent colour fades
   across as focus moves.
+- **Cursor** (step 2): the system's own shapes, chosen by what the pointer
+  is over: arrow on the page, a pointing finger on what can be pressed, an
+  open hand on what can be dragged closing to a grab while dragging (a
+  `drag` action moves the part), a text I-beam in fields. Interface
+  glyphs, not human figures.
+- **A light rings it** (was "A light orbits it", step 4): a streak of
+  light circles a card once like a ring round a planet, behind it then in
+  front, and leaves its edge lit for a moment.
 - **Silk and mesh**: full resolution on the GPU, dithered (done,
   `fc891ba`).
 
