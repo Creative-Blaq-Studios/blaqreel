@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/scheduler.dart';
@@ -824,6 +825,64 @@ class _ShotRender {
     return redraws;
   }
 
+  /// Frame [n]'s drawings across [blur]'s open shutter, in time order, and
+  /// the time each stands for. At least the shutter's own number of
+  /// drawings, evenly; where things move fast, closer together, so nothing
+  /// moves more than a few pixels from one drawing to the next (64 at
+  /// most): a fast fall smears, and does not step.
+  Future<({List<CapturedFrame> drawings, List<double> weights, int redraws})>
+  _shutter(
+    int n,
+    MotionBlur blur,
+    Future<CapturedFrame> Function() capture,
+  ) async {
+    const most = 64, apart = 3.0;
+    final open = blur.shutter.clamp(0.0, 360.0) / 360;
+    final a = -open / 2, b = open / 2;
+    final widest = (b - a) / math.max(1, blur.samples - 1);
+    final narrowest = (b - a) / (most - 1);
+    final times = <double>[];
+    final drawings = <CapturedFrame>[];
+    var redraws = 0;
+    var o = a;
+    redraws += await _frame(n, o);
+    drawings.add(await capture());
+    times.add(o);
+    var before = app._handle.motionMarks();
+    var step = widest;
+    while (o < b - 1e-9 && drawings.length < most) {
+      o = math.min(b, o + step);
+      redraws += await _frame(n, o);
+      drawings.add(await capture());
+      final marks = app._handle.motionMarks();
+      // How far, in pixels, anything moved since the last drawing.
+      var moved = 0.0;
+      for (final e in marks.entries) {
+        final was = before[e.key];
+        if (was == null || was.length != e.value.length) continue;
+        for (var k = 0; k < was.length; k++) {
+          moved = math.max(moved, (e.value[k] - was[k]).distance);
+        }
+      }
+      moved *= app._ratio;
+      final taken = o - times.last;
+      times.add(o);
+      before = marks;
+      step = moved <= 0 || taken <= 0
+          ? widest
+          : (apart * taken / moved).clamp(narrowest, widest);
+    }
+    // Each drawing stands for half the time to its neighbours.
+    final weights = [
+      for (var k = 0; k < times.length; k++)
+        ((k + 1 < times.length ? times[k + 1] : times[k]) -
+                (k > 0 ? times[k - 1] : times[k])) /
+            2,
+    ];
+    if (weights.every((w) => w <= 0)) weights.fillRange(0, weights.length, 1);
+    return (drawings: drawings, weights: weights, redraws: redraws);
+  }
+
   /// Draws the frame again until every scene showing has found its parts
   /// and read their grounds, then twice more so their copies are laid out.
   Future<int> _ready() async {
@@ -957,35 +1016,38 @@ class _ShotRender {
 
     // Real motion blur: each frame drawn across its open shutter, in time
     // order, and averaged. A draft has none.
-    final blur = film.export.motionBlur;
-    final offsets = blur == null || j?.quality == ExportQuality.draft
-        ? const [0.0]
-        : blur.offsets;
-    if (offsets.length > 1) {
+    final blur = j?.quality == ExportQuality.draft
+        ? null
+        : film.export.motionBlur;
+    if (blur != null) {
       _note(
-        'motion blur: ${offsets.length} drawings a frame, '
-        'shutter ${blur!.shutter}°',
+        'motion blur: at least ${blur.samples} drawings a frame, more where '
+        'things move fast, shutter ${blur.shutter}°',
       );
     }
+    var mostDrawings = 1;
     final clockWatch = Stopwatch()..start();
     clock.hold();
     app._mount(true);
     for (var n = from; n < to; n++) {
       final t = film.frameAt(n);
       final one = Stopwatch()..start();
-      final drawings = <CapturedFrame>[];
-      for (final o in offsets) {
-        redraws += await _frame(n, o);
-        drawings.add(
-          await captureFrame(
-            app._stageKey,
-            pixelRatio: app._ratio,
-            straight: straight,
-          ),
-        );
+      Future<CapturedFrame> capture() => captureFrame(
+        app._stageKey,
+        pixelRatio: app._ratio,
+        straight: straight,
+      );
+      final CapturedFrame frame;
+      if (blur == null) {
+        redraws += await _frame(n);
+        frame = await capture();
+      } else {
+        final shot = await _shutter(n, blur, capture);
+        redraws += shot.redraws;
+        mostDrawings = math.max(mostDrawings, shot.drawings.length);
+        frame = averageFrames(shot.drawings, shot.weights);
       }
       final drawn = one.elapsedMicroseconds;
-      final frame = averageFrames(drawings);
       if (frame.width != width || frame.height != height) {
         throw StateError(
           'captured ${frame.width}x${frame.height}, not ${width}x$height',
@@ -1028,6 +1090,9 @@ class _ShotRender {
       );
     }
     clock.release();
+    if (blur != null) {
+      _note('motion blur: at most $mostDrawings drawings in a frame');
+    }
     launchStamps.add('frames', clockWatch.elapsed);
     _note('closing the clip');
     await launchStamps.time('encoderClose', () async {

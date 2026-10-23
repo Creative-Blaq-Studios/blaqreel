@@ -17,6 +17,10 @@
   camera's aim stays on a moving part.
 - **`drop in`**, a preset: the phone falls into place and settles on its
   shadow.
+- **Motion blur spaces its drawings by how far things move**: at least
+  `samples` a frame, more where a phone or a part moves fast (64 at most),
+  each counted by the time it stands for, so a fast fall smears rather
+  than steps; calm frames cost no more than before.
 
 ### One continuous take
 

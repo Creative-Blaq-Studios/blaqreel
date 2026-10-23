@@ -31,20 +31,34 @@ class CapturedFrame {
 }
 
 /// [frames] (the same size, all premultiplied or all not) averaged: the
-/// drawings of one frame across an open shutter. Colour not multiplied by
-/// alpha is weighted by it, so a see-through edge does not darken.
-CapturedFrame averageFrames(List<CapturedFrame> frames) {
+/// drawings of one frame across an open shutter, each counted by its
+/// [weights] (the time it stands for; even when left out). Colour not
+/// multiplied by alpha is weighted by it, so a see-through edge does not
+/// darken.
+CapturedFrame averageFrames(
+  List<CapturedFrame> frames, [
+  List<double>? weights,
+]) {
   final first = frames.first;
   if (frames.length == 1) return first;
-  final n = frames.length;
+  // Whole-number weights summing to about 4096, so the sums stay exact in
+  // 32 bits and even weights give exactly the plain mean.
+  final total = weights?.fold(0.0, (a, b) => a + b) ?? frames.length.toDouble();
+  final w = [
+    for (var k = 0; k < frames.length; k++)
+      weights == null
+          ? 1
+          : (weights[k] / total * 4096).round().clamp(1, 1 << 20),
+  ];
+  final n = w.fold(0, (a, b) => a + b);
   final length = first.rgba.length;
   final out = Uint8List(length);
   if (first.premultiplied) {
     final sum = Uint32List(length);
-    for (final f in frames) {
-      final p = f.rgba;
+    for (var k = 0; k < frames.length; k++) {
+      final p = frames[k].rgba, wk = w[k];
       for (var i = 0; i < length; i++) {
-        sum[i] += p[i];
+        sum[i] += p[i] * wk;
       }
     }
     for (var i = 0; i < length; i++) {
@@ -52,10 +66,10 @@ CapturedFrame averageFrames(List<CapturedFrame> frames) {
     }
   } else {
     final sum = Uint32List(length);
-    for (final f in frames) {
-      final p = f.rgba;
+    for (var k = 0; k < frames.length; k++) {
+      final p = frames[k].rgba, wk = w[k];
       for (var i = 0; i < length; i += 4) {
-        final a = p[i + 3];
+        final a = p[i + 3] * wk;
         sum[i] += p[i] * a;
         sum[i + 1] += p[i + 1] * a;
         sum[i + 2] += p[i + 2] * a;

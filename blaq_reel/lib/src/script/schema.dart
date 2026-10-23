@@ -2062,15 +2062,16 @@ abstract final class ReelSchema {
             ['samples'],
             Slot('samples', SlotKind.integer, about: 'Drawings a frame.'),
             about:
-                'How many drawings a frame is averaged from (8); more is '
-                'smoother and slower.',
+                'The fewest drawings a frame is averaged from (8); fast '
+                'moves get more by themselves.',
           ),
         ],
         about:
             'Real motion blur in the final render: each frame is drawn '
-            'several times across the open shutter and averaged, so what '
-            'moves smears by as far as it moved. Each frame costs as many '
-            'drawings; a draft has none.',
+            'across the open shutter and averaged, so what moves smears by '
+            'as far as it moved: at least samples times, and where things '
+            'move fast as often as keeps them a few pixels apart (64 at '
+            'most). A draft has none.',
         once: true,
       ),
       LineForm(

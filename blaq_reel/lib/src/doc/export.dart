@@ -370,12 +370,14 @@ class ExportDoc {
         );
 }
 
-/// Real motion blur: each frame of a final render is drawn [samples]
-/// times across the moment a camera's shutter is open, [shutter] degrees
-/// of the frame (180°, half the frame's time, as film cameras shoot), and
-/// the drawings are averaged. Everything that moves smears by exactly as
-/// far as it moved, the 3D phone and the app's own motion too. It costs as
-/// many drawings a frame; a draft has none.
+/// Real motion blur: each frame of a final render is drawn across the
+/// moment a camera's shutter is open, [shutter] degrees of the frame (180°,
+/// half the frame's time, as film cameras shoot), at least [samples] times
+/// and, where things move fast, as often as keeps them within a few pixels
+/// of one drawing to the next (64 at most), and the drawings are averaged
+/// by the time each stands for. Everything that moves smears by exactly as
+/// far as it moved, the 3D phone and the app's own motion too; a fast fall
+/// smears and does not step. A draft has none.
 class MotionBlur {
   /// Motion blur.
   const MotionBlur({this.shutter = 180, this.samples = 8});

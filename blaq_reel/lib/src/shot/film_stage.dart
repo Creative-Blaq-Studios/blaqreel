@@ -278,6 +278,12 @@ class FilmStageHandle {
 
   /// Draws again (after a scene became ready, say).
   void refresh() => _state?._refreshNow();
+
+  /// Where what moves is drawn now, by name: the corners of every showing
+  /// phone's screen and of every part, in the stage's points. Two moments'
+  /// marks say how far things moved between them (a motion blur spaces its
+  /// drawings by it).
+  Map<String, List<Offset>> motionMarks() => _state?._motionMarks() ?? const {};
 }
 
 /// The film [film] at [time] (film seconds), drawn as the render draws
@@ -421,6 +427,25 @@ class _FilmStageState extends State<FilmStage> {
   };
 
   List<int> get _shownNow => [for (final s in _shows) s.index];
+
+  Map<String, List<Offset>> _motionMarks() {
+    final out = <String, List<Offset>>{};
+    for (final i in _shownNow) {
+      final h = _handles[i];
+      if (h == null) continue;
+      final scene = widget.film.scenes[i];
+      for (final p in scene.phones) {
+        final stage = h.phone(p.id);
+        final screen = stage.screenOnFrame();
+        if (screen != null) out['$i/${p.id}'] = screen;
+        for (final part in scene.partsOf(p.id)) {
+          final q = stage.outline(part.id);
+          if (q != null) out['$i/${part.id}'] = q;
+        }
+      }
+    }
+    return out;
+  }
 
   List<SceneShow> get _shows => [
     for (final s in _now.scenes)
