@@ -189,6 +189,7 @@ const briefKeys = <String, List<String>?>{
   'music': null,
   'voice': null,
   'title': null,
+  'reference': null,
 };
 
 /// The keys round 1 answers, which every brief has.
@@ -383,6 +384,14 @@ class Brief {
       out.add(
         'pace ${p.name}: ${p.words}'
         '${s == null ? '' : '; about ${p.scenesIn(s)} scenes in ${_n(s)} s'}',
+      );
+    }
+    final reference = this['reference'];
+    if (reference != null && reference != 'none') {
+      out.add(
+        'a reference film: $reference; watch it for how it moves (its '
+        'camera, its joins, how long things hold) and match that, not its '
+        'content',
       );
     }
     switch (this['asks']) {

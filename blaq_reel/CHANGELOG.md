@@ -2,6 +2,27 @@
 
 ## Unreleased (render-3d)
 
+### The skill
+
+- **Every scene shows its feature happening.** `SKILL.md` and `MOTION.md`
+  now say a scene makes the app act through its seams (speech heard and
+  rows building, an amount keyed in, a record arriving, meters filling, a
+  request approved with a visible tap), and that a card lifting under the
+  same orbit, scene after scene, is not a scene.
+- **Timing comes from the action.** `MOTION.md` has a table of paces
+  (speech, typing, a tap, a record arriving, meters filling, words to
+  read, the result's hold), and says scene lengths, staggers and holds
+  should differ; the camera moves with the action and changes scene to
+  scene, and joins vary within the film's two or three kinds.
+- **A reference film.** Round 2 of the brief can ask for one: `reference:
+  <file or link>` in `app_reels/brief.md`; the agent looks at its frames,
+  notes how it moves, and matches that over the defaults. `brief` prints
+  what it means.
+- **The stills review looks at each action's moment** (`--at` the scene's
+  start plus the action's time) and, at full size for close-ups and
+  lifts, for UI that disappears, letters that clip, parts that double and
+  words over the phone.
+
 ### Seams
 
 - **`ReelSeams`**, a kit for a host's seams so the app acts on screen:

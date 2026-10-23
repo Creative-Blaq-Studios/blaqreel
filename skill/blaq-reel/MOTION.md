@@ -30,8 +30,16 @@ app does: a part rises because it matters, the camera closes in because the
 voice is talking about that part, a screen arrives because a press led to
 it. If a move explains nothing, cut it. Pure product: only the app's
 screens, its device, type, shapes and light move. No people, hands,
-presenters or characters; a fingertip ripple or a cursor is the most a tap
-gets.
+presenters or characters; a touch mark (a `.reel`'s `touches`) or a cursor
+is the most a tap gets.
+
+**Every scene shows its feature happening on the real screen.** Speech is
+heard and the rows build, an amount is keyed in, a record arrives, meters
+fill, a request is read and approved with a visible tap. The film makes
+the app act through its seams (`reference.md` → Seams); the app's own code
+draws the change. A card lifting under the same camera orbit, scene after
+scene, was rejected outright as "lifting random stuff": lift a part only
+to point at what just changed, or to carry it into the next scene.
 
 ## 2. Three laws
 
@@ -43,8 +51,11 @@ gets.
    check flags a line that names a part and looks at nothing (`unseen`).
 3. **The app does what the line says.** A screen starts as the app does.
    Spoken input is a `hear`, typed input a `type`, a press a `tap` with
-   `"press": true` where the button really works. Never stage a screen in
-   the state a line is about to describe: the viewer must see it happen.
+   `"press": true` where the button really works. In a `.reel`: `type
+   "<words>" into <seam>` for what the app hears or is given, `tap` for a
+   press (its touch mark is drawn), `touch` for a press the app must not
+   act on. Never stage a screen in the state a line is about to describe:
+   the viewer must see it happen.
 
 ## 3. Eases
 
@@ -89,6 +100,21 @@ Longer travel takes longer, but less than in proportion.
 - **Chain, don't stall.** The next move starts about 0.3 s before the last
   one rests. Easing to a stop and starting again reads as a hiccup.
 
+**Timing comes from the action**, not from a grid. Each scene lasts as
+long as its action and the hold after it, so scene lengths, staggers and
+holds differ through the film:
+
+| Action | Its pace |
+| --- | --- |
+| Speech heard | a speaking pace: about 2.5 words a second (a 15-word sentence over 5 to 6 s) |
+| Typing or keying | keys 60 to 120 ms apart, uneven, a pause at a space; six keys of an amount in about 1 s |
+| A tap | held 0.1 to 0.15 s; what it causes starts as it lets go |
+| A record arriving | in at once, then 0.8 to 1.2 s held so it is read |
+| Meters, rings, bars filling | 1 to 1.5 s, the biggest last |
+| An answer in stages | a stage every 0.5 to 0.8 s |
+| Words to read on screen | 0.3 s a word, plus 0.5 s |
+| The result | held 1 to 1.8 s before the scene changes |
+
 ## 6. Choreography
 
 - **Lead with the hero.** It moves first; supporting parts follow.
@@ -119,6 +145,10 @@ Longer travel takes longer, but less than in proportion.
   map cannot name.
 - **One named move a shot:** a push in, a pull back, a pan along a list, a
   tilt or turn of the phone (under 15°), a rack of focus. Not two at once.
+- **The move follows the action, and changes scene to scene.** Push in to
+  where the change will happen before it happens; pull back to show the
+  result; drift while words are read. The same orbit in every scene reads
+  as a template, however good each one is.
 - **Holds stay alive.** On a long hold, a slow push of 2 to 3% a second on
   `drift`; never a wobble.
 - Zoom changes read evenly when they are spread in scale, not in steps:
@@ -134,6 +164,14 @@ Longer travel takes longer, but less than in proportion.
   screen reads as a demo of transitions.
 - **One direction for the reel.** If screens push left, they keep pushing
   left; a change of direction means something (going back, a result).
+- **Vary them within that.** Not every join the same: let the kind follow
+  the story (a morph where a part carries over, a zoom-through into a
+  detail, a push to the next feature, a cut on a beat), and let lengths
+  differ (0.3 s for a quick change, 0.6 s for a calm one). A film of one
+  push after another reads as repetitive, however good each push is.
+- **A reference film wins.** When the brief names a `reference`, its
+  camera, joins and holds set the film's movement over these defaults
+  (match how it moves, not what it shows).
 - **Match across the cut:** the screen leaving and the one arriving share
   the axis, the direction and the speed.
 - A tap that leads to a screen lands first; the screen follows 0.34 s
@@ -181,6 +219,8 @@ Longer travel takes longer, but less than in proportion.
 - A screen staged in its end state while the voice describes it being made.
 - Uniform speed for everything; a crossfade picked when nobody asked for
   one (section 8).
+- The same camera orbit and part lift, scene after scene; a lift of a part
+  that is not what changed.
 - A dark wash (`focus dim`) over a light app's screen for a whole scene.
 - People, faces, hands, presenters or characters, anywhere.
 
@@ -194,8 +234,14 @@ Longer travel takes longer, but less than in proportion.
   (`--every 0.5s` through a busy one) and read `contact.png`: is the ring
   round the part and only the part, is the typed or heard text where the
   app shows it, has the app made what the line says by the time it says
-  it? (A JSON reel takes its name and seconds: `stills <reel> -f wide --at
-  1,3.5`.)
+  it? Is the touch mark on what was pressed? (A JSON reel takes its name
+  and seconds: `stills <reel> -f wide --at 1,3.5`.)
+- **Nothing disappears, clips or doubles.** In those stills, and at full
+  size for close-ups and lifts: every value, row and tab bar of the screen
+  is there under a close camera; no letter or avatar is cut at a lifted
+  part's edge; nothing shows twice (a lifted part over its own original);
+  no words over the phone's screen (`stills` warns). Each of these was
+  missed on a contact sheet and caught by eye in an MP4.
 - **Bounds.** With the studio's Sketch preview, select each action and look
   at its outline over the phone: a box over a listed part should have
   become the part.

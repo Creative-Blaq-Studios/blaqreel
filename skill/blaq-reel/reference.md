@@ -173,6 +173,7 @@ one or over it.
 | `titles` | 2 (`all`) | `one title`, `words each scene`, `none` | A film `title` over the opening; that and a `text` a scene (its `line`); or no words but the captions. |
 | `end card` | 2 (`all`) | `name and address`, `home screen`, `none` | A short last scene: the name and the kit's `url` as words, or the home screen with the name, or none. |
 | `extras` | 2 (`all`) | `none`, or `clips`, `alpha`, `layers` with commas | `output clips handles 1s`, `output alpha prores`, `output layers ground phone app text`. |
+| `reference` | 2 | a file (kept in `app_reels/reference/`) or a link, or `none` | A film whose movement this one matches: its camera moves, scene changes and holds, noted under `## Notes`, win over `MOTION.md`'s defaults. `brief` says so. |
 | `voice` | any | a voice, `kokoro:af_heart` | `by <voice>` on the voice lines; Kokoro's default when left out. |
 | `title` | 3 | the words, in quotes | The film's `title`, word for word. |
 | `line <scene>` | 3 | the words, in quotes | That scene's `voice` line, or its `text` with no voice. |

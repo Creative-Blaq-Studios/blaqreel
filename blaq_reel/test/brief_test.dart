@@ -113,6 +113,22 @@ void main() {
       ]);
     });
 
+    test('Given a reference film in round 2, when what it means is asked, '
+        'then it says to match how the film moves', () {
+      final b = Brief.parse(
+        '$_full\n- reference: app_reels/reference/launch.mp4 (person)\n',
+      );
+
+      expect(b.problems, isEmpty);
+      expect(b['reference'], 'app_reels/reference/launch.mp4');
+      expect(
+        b.meaning,
+        contains(
+          startsWith('a reference film: app_reels/reference/launch.mp4'),
+        ),
+      );
+    });
+
     test('Given words for the shapes and the sound, when read, then they '
         'read as their names', () {
       final b = Brief.parse('''

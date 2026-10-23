@@ -298,7 +298,19 @@ Skip it under `asks: none`: choose the answers yourself and write them
      b  Paper                  Warm off-white: quiet, the screens lead.
      c  Night                  Near-black: the phone glows. Best for a dark app.
      d  You decide             The app's colours.
+   header "Reference" Is there a film whose movement you want this one to have?
+     a  No (Recommended)       The camera, the scene changes and the timing are mine to choose.
+     b  Yes                    Give its file or link in Other: it sets how the film moves.
+     c  You decide             No reference.
    ```
+
+   A reference goes in the brief as `reference: <file or link>`. Keep a
+   file in `app_reels/reference/`. Look at it before writing the film:
+   frames every half second (`ffmpeg -i <film> -vf fps=2,scale=270:-1,tile=8x8
+   app_reels/out/reference.png`), or the person's words for it if it is a
+   link you cannot open. Write down how it moves (camera moves, kinds and
+   lengths of scene changes, how long things hold, how fast) under `##
+   Notes` in the brief, and match that, not what it shows.
 
    Under `asks: all`, add to that call:
 
@@ -456,7 +468,7 @@ rounds, and write the answer to the brief.
 | --- | --- |
 | `shape` | The first shape is the film's `size` (9:16 `1080×1920`, 16:9 `1920×1080`, 1:1 `1080×1080`, 4:5 `1080×1350`); each other one a `format` line under `export`, with `output film`. |
 | `length` and `pace` | About length ÷ the pace's scene length scenes, each held, lifted and joined at the pace's numbers (`reference.md` → The brief). A 30 s steady film: about 4 scenes of 6 to 8 s. |
-| `features` | A scene each, in the brief's order, on the screen staged for it, lifting the part that shows the feature. |
+| `features` | A scene each, in the brief's order, on the screen staged for it, showing the feature happening through the app's seams (below). |
 | `look` | `ground`: the app's page colour into a slightly deeper tone of it for `app colours`, else the named ground's two colours (`reference.md` → The brief), or `ground image "<path>"`. |
 | `joins` | That join between every scene, one direction all film (`push left`, `crossfade`, `zoom-through`); `morph` is a `morph <name>` on the part that carries over, across a short crossfade. |
 | `sound` | `voice and music`: `music` and a `voice` line a scene. `music only`: `music` and cues. `voice only`: the voice and cues. `none`: cues only. |
@@ -466,6 +478,7 @@ rounds, and write the answer to the brief.
 | `captions` | `off`: `captions off` under each `voice`. |
 | `end card` | `name and address`: a last scene of 2 s with the app's name and the kit's `url` as `text`, the phone hidden. `home screen`: a last scene pulling back from the home screen with the name. `none`: end on the last feature. |
 | `extras` | `clips`: `output clips handles 1s`. `alpha`: `output alpha prores`. `layers`: `output layers ground phone app text`. |
+| `reference` | How the film moves: its camera, its scene changes and its holds follow the notes you took from it, over `MOTION.md`'s defaults. |
 
 Write `app_reels/shots/<film>.reel`. A sketch (the full grammar is
 `docs/scene-script.md`; `reference.md` has the lines in brief):
@@ -510,13 +523,28 @@ film "launch"
 
 What to put in:
 
+- **The feature happening.** Every scene shows its feature at work on the
+  real screen: speech heard and rows building, an amount keyed in, a
+  record arriving, meters filling, a request read and approved with a
+  visible tap. Find or write the seam that makes it happen first
+  (`reference.md` → Seams: `ReelSeams.follow` for data that arrives or
+  grows, `type … into <seam>` for words, `tap` for a press), then write
+  the scene around that moment. A screen already in its end state, or a
+  card lifting under the same orbit in every scene, is not a scene.
+- **Timing from the action.** Each scene is as long as its action and the
+  hold after it: speech at a speaking pace, typing at a typing pace, a
+  short beat short (`MOTION.md` → Durations, the action table). Scene
+  lengths, staggers and holds should differ through the film.
 - **Scenes**, one a feature, each on its own clock from 0 s, joined by
   `cut` (no line), `crossfade`, `push left|right|up|down` or
-  `zoom-through`. Two or three kinds of join a film, one direction. When
-  the person has no preference, join with `push` (one way for the whole
-  film), or with a `morph` flying a part across a short crossfade. A plain
-  crossfade carries the camera from one scene's framing to the next and
-  dissolves the screen; use it when asked for, not as the default.
+  `zoom-through`. Two or three kinds of join a film, one direction, but
+  not the same join every time: let the kind and length follow the story
+  (a morph where a part carries over, a zoom-through into a detail, a cut
+  on a beat). When the person has no preference, join with `push` (one
+  way for the whole film), or with a `morph` flying a part across a short
+  crossfade. A plain crossfade carries the camera from one scene's
+  framing to the next and dissolves the screen; use it when asked for, not
+  as the default. A `reference` in the brief sets all of this.
 - **The phone**: `phone <kit screen id>`. A **part** (`part <WidgetType>
   [#n]`) is a widget of that screen lifted off the glass: the widget's
   class name as the app's source writes it, `#2` for the second of that
@@ -526,7 +554,9 @@ What to put in:
   card's corners. Leave `focus` out: the rest of the screen stays as it
   is. `focus blur` is a focus pull; `focus dim` turns a light screen grey,
   so keep it for a dark app or a beat that must isolate one part.
-- **The camera**: two to four keys a scene, `ease cinematic`. Larger
+- **The camera**: two to four keys a scene, `ease cinematic`, moving with
+  the action (in to where the change will happen, back to show the
+  result) and differently from the scene before. Larger
   `distance` makes the phone smaller; a larger `aim y` moves it **down**
   in the frame, a negative one lifts it. With a voice-over, keep the
   phone's foot in the top 79% of the frame (captions sit 150 points above
@@ -605,6 +635,19 @@ scene's length or the build redraws everything, by itself.
    edge, the camera inside the phone or too far, a title over the part
    being shown, a join that hides the morph. Run `stills` again. At most
    three rounds before you show it.
+   **Then look at each action's moment.** The four default stills a scene
+   miss most presses and arrivals. Work out each action's time on the
+   film's clock (the scene's start plus its `at`) and draw them:
+   `stills <film> --at 4.3s,17.4s,38.7s` (0.1 s after a tap, while its mark
+   shows; the end of a `type`; just after a record arrives). In those, and
+   at full size (open the PNG) for every close-up and lift, check:
+   - the touch mark is on what was pressed, and what it caused happened;
+   - **nothing disappears**: every value, row and tab bar of the screen is
+     there under a close camera;
+   - **nothing clips**: no letter or avatar cut at a lifted part's edge;
+   - **nothing doubles**: a lifted part does not also show in its slot;
+   - no words over the phone's screen: `stills` prints a `warning:` under
+     a still where a `text` or `title` runs onto it.
 2. **Show the person the contact sheet** (give its path, or add `--open`),
    and say what the film is, scene by scene.
 3. **Take their notes in plain words** ("the card lands too hard", "hold
