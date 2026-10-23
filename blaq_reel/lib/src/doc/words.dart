@@ -130,7 +130,17 @@ enum WordEmphasis {
 /// a slot of words that swap in place (`{A|B|C}`, which are accent words).
 class WordPiece {
   /// A piece.
-  const WordPiece(this.choices, {this.accent = false});
+  const WordPiece(this.choices, {this.accent = false, this.part});
+
+  /// A part of the app held in the line (`[part-0]`): a gap the words make
+  /// room for, where the part is drawn.
+  const WordPiece.holding(String this.part)
+    : choices = const [partMark],
+      accent = false;
+
+  /// What a held part's gap is in the set text: the object replacement
+  /// character, as a placeholder is in a paragraph.
+  static const partMark = '\uFFFC';
 
   /// The words; more than one for a swap slot.
   final List<String> choices;
@@ -138,20 +148,24 @@ class WordPiece {
   /// Whether it carries the accent.
   final bool accent;
 
+  /// The id of the part it holds, or null for words.
+  final String? part;
+
   /// Whether its words swap in place.
   bool get swaps => choices.length > 1;
 }
 
 /// [raw] read into its pieces: `See {who paid} what` is plain, accent,
-/// plain; `{Collect|Organize} feedback` starts with a swap slot. A brace
-/// left open runs to the end; `\{` is a brace.
+/// plain; `{Collect|Organize} feedback` starts with a swap slot; `Any
+/// language [part-0] instantly` holds a part between words. A brace left
+/// open runs to the end; `\{` is a brace and `\[` a bracket.
 List<WordPiece> wordPieces(String raw) {
   final out = <WordPiece>[];
   final b = StringBuffer();
   var inside = false;
   for (var i = 0; i < raw.length; i++) {
     final c = raw[i];
-    if (c == r'\' && i + 1 < raw.length && '{}'.contains(raw[i + 1])) {
+    if (c == r'\' && i + 1 < raw.length && '{}[]'.contains(raw[i + 1])) {
       b.write(raw[++i]);
     } else if (c == '{' && !inside) {
       if (b.isNotEmpty) out.add(WordPiece([b.toString()]));
@@ -161,6 +175,12 @@ List<WordPiece> wordPieces(String raw) {
       out.add(WordPiece(b.toString().split('|'), accent: true));
       b.clear();
       inside = false;
+    } else if (c == '[' && !inside && raw.indexOf(']', i) > i + 1) {
+      final end = raw.indexOf(']', i);
+      if (b.isNotEmpty) out.add(WordPiece([b.toString()]));
+      b.clear();
+      out.add(WordPiece.holding(raw.substring(i + 1, end).trim()));
+      i = end;
     } else {
       b.write(c);
     }
@@ -175,10 +195,19 @@ List<WordPiece> wordPieces(String raw) {
   return out;
 }
 
+/// The ids of the parts [raw] holds in its line, in order.
+List<String> heldParts(String raw) => [
+  for (final p in wordPieces(raw))
+    if (p.part != null) p.part!,
+];
+
 /// The words [raw] shows with every swap slot on its [n]th choice (wrapped
-/// round), braces gone: what is set, measured and read aloud.
-String plainWords(String raw, [int n = 0]) =>
-    [for (final p in wordPieces(raw)) p.choices[n % p.choices.length]].join();
+/// round), braces gone and held parts left out: what is measured and read
+/// aloud.
+String plainWords(String raw, [int n = 0]) => [
+  for (final p in wordPieces(raw))
+    if (p.part == null) p.choices[n % p.choices.length],
+].join();
 
 /// How a line moves: its reveal, its accent and emphasis, and its swaps.
 /// Times are seconds on the layer's clock.

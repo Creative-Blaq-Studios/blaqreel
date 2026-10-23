@@ -1101,6 +1101,14 @@ class EditorController extends ChangeNotifier {
     _changed();
   }
 
+  /// Draws the selected phone's body round its screen, or not.
+  void setFramed(bool framed) {
+    _record('Frame');
+    final l = layer;
+    (l is PhoneLayer ? l : _scene.phone).framed = framed;
+    _changed();
+  }
+
   /// Shows or hides layer [id].
   void toggleVisible(String id) {
     final l = _find(id);

@@ -575,6 +575,20 @@ What to put in:
   words), `scan`, `check`, `pulse`; `reveal roll` turns a list of words on
   a drum. Use one where it says what the app just did; they replace the
   lifts that only pointed. Never two at once on one widget.
+- **Leaving the device behind**: a film need not be the phone all the
+  way. `frame none` on a phone shows its screen alone on a soft shadow (a
+  cleaner shot, or a web or tablet look). `alone at <t> [until <t>] [place
+  centre]` on a part fades everything else of its phone (body, screen,
+  other parts) and keeps the part, on a soft shadow of its own; `until`
+  brings the phone back round it, so a scene can start on one card and
+  pull back to where it lives. `turn in` (a preset) brings a part in from
+  the side, edge first. On the camera, `into screen at <t> for <t> [to
+  fit]` moves in until the screen is the frame and the body is gone: the
+  film goes on in the app itself (`out of screen` comes back). A line can
+  hold a part between its words, `text "Share [part-0] one code"`: the
+  part comes in with the reveal and carries on alone when the words go.
+  Use these where a beat is about one piece of the app; a film can be
+  mostly device, mostly words, or mostly components.
 - **Morphs**: the same `morph <name>` on a part in two neighbouring scenes
   flies it across the join.
 - **Titles** (`title`, on the film's clock, over every scene) and **words**

@@ -98,6 +98,7 @@ class Inspector extends StatelessWidget {
             if (l.takesPresets) _PresetsSection(ctrl: ctrl),
             if (l is PartLayer) _LeaveSection(ctrl: ctrl, part: l),
             if (l is PhoneLayer) _FocusSection(ctrl: ctrl),
+            if (l is PhoneLayer) _FrameSection(ctrl: ctrl, phone: l),
             if (l is PhoneLayer) _TouchesSection(ctrl: ctrl, phone: l),
             if (l is! CameraLayer) _ActionsSection(ctrl: ctrl),
           ],
@@ -657,6 +658,43 @@ class _FocusSection extends StatelessWidget {
               onTap: () => ctrl.setFocus(f),
             ),
         ],
+      ),
+    ],
+  );
+}
+
+class _FrameSection extends StatelessWidget {
+  const _FrameSection({required this.ctrl, required this.phone});
+  final EditorController ctrl;
+  final PhoneLayer phone;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Head('Frame'),
+      Wrap(
+        spacing: 5,
+        children: [
+          Chip(
+            'Phone',
+            key: const ValueKey('frame-phone'),
+            on: phone.framed,
+            onTap: () => ctrl.setFramed(true),
+          ),
+          Chip(
+            'None',
+            key: const ValueKey('frame-none'),
+            on: !phone.framed,
+            onTap: () => ctrl.setFramed(false),
+          ),
+        ],
+      ),
+      const SizedBox(height: 5),
+      Text(
+        'None shows the screen alone, on a soft shadow: a cleaner shot, or a '
+        'web or tablet look.',
+        style: const TextStyle(color: St.fg3, fontSize: 11),
       ),
     ],
   );

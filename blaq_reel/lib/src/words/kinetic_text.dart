@@ -33,7 +33,12 @@ class KineticText extends LeafRenderObjectWidget {
     this.t = 0,
     this.from = 0,
     this.textAlign = TextAlign.center,
+    this.held = const {},
   });
+
+  /// The size each part the line holds (`[part-0]`) takes in it, by id: the
+  /// words make that much room, and the part is drawn there by the stage.
+  final Map<String, Size> held;
 
   /// The words as written.
   final String raw;
@@ -71,6 +76,7 @@ class KineticText extends LeafRenderObjectWidget {
         t: t,
         from: from,
         textAlign: textAlign,
+        held: held,
       );
 
   @override
@@ -86,13 +92,14 @@ class KineticText extends LeafRenderObjectWidget {
     t: t,
     from: from,
     textAlign: textAlign,
+    held: held,
   );
 }
 
 /// One unit that moves: a word, a letter, or a swap slot's word, as a range
 /// of the laid-out text.
 class _Unit {
-  _Unit(this.text, this.start, this.end, this.piece, this.accent);
+  _Unit(this.text, this.start, this.end, this.piece, this.accent, {this.part});
 
   final String text;
   final int start, end;
@@ -100,6 +107,9 @@ class _Unit {
   /// Which piece of the line it belongs to.
   final int piece;
   final bool accent;
+
+  /// The part whose gap it is, or null for words: a gap draws nothing.
+  final String? part;
 
   /// Where it sits in the layout: its box and its line's baseline.
   Rect box = Rect.zero;
@@ -135,6 +145,7 @@ class RenderKineticText extends RenderBox {
   Color _onAccent = const Color(0xFFFFFFFF);
   double _t = 0, _from = 0;
   TextAlign _align = TextAlign.center;
+  Map<String, Size> _held = const {};
 
   /// Sets everything at once, laying out again only when the words change.
   void configure({
@@ -146,11 +157,13 @@ class RenderKineticText extends RenderBox {
     required double t,
     required double from,
     required TextAlign textAlign,
+    Map<String, Size> held = const {},
   }) {
     final words =
         raw != _raw ||
         style != _style ||
         textAlign != _align ||
+        !_sameHeld(held, _held) ||
         !_same(accent, _accent) ||
         !_sameLook(look, _look);
     _raw = raw;
@@ -160,6 +173,7 @@ class RenderKineticText extends RenderBox {
     _onAccent = onAccent;
     _from = from;
     _align = textAlign;
+    _held = held;
     if (words) _forget();
     final moved = t != _t;
     _t = t;
@@ -177,6 +191,9 @@ class RenderKineticText extends RenderBox {
     }
     return true;
   }
+
+  static bool _sameHeld(Map<String, Size> a, Map<String, Size> b) =>
+      a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
 
   static bool _sameLook(WordsLook a, WordsLook b) =>
       a.reveal == b.reveal &&
@@ -222,15 +239,16 @@ class RenderKineticText extends RenderBox {
       ranges.add((b.length, b.length + s.length));
       b.write(s);
       spans.add(
-        TextSpan(text: s, style: p.accent ? _accentStyle(accentColour) : null),
+        p.part != null
+            ? _gap
+            : TextSpan(
+                text: s,
+                style: p.accent ? _accentStyle(accentColour) : null,
+              ),
       );
     }
     final text = b.toString();
-    final painter = TextPainter(
-      text: TextSpan(style: _style, children: spans),
-      textAlign: _align,
-      textDirection: TextDirection.ltr,
-    )..layoutLikeText(width);
+    final painter = _painter(TextSpan(style: _style, children: spans), width);
     final units = _splitUnits(pieces, ranges, text);
     final lines = painter.computeLineMetrics();
     for (final u in units) {
@@ -262,20 +280,21 @@ class RenderKineticText extends RenderBox {
         l.accentLines.isNotEmpty) {
       final bounds = l.accentLines.reduce((a, b) => a.expandToInclude(b));
       _gradientBounds = bounds;
-      final again = TextPainter(
-        text: TextSpan(
+      final again = _painter(
+        TextSpan(
           style: _style,
           children: [
             for (var i = 0; i < pieces.length; i++)
-              TextSpan(
-                text: text.substring(ranges[i].$1, ranges[i].$2),
-                style: pieces[i].accent ? _accentStyle(null) : null,
-              ),
+              pieces[i].part != null
+                  ? _gap
+                  : TextSpan(
+                      text: text.substring(ranges[i].$1, ranges[i].$2),
+                      style: pieces[i].accent ? _accentStyle(null) : null,
+                    ),
           ],
         ),
-        textAlign: _align,
-        textDirection: TextDirection.ltr,
-      )..layoutLikeText(width);
+        width,
+      );
       final withGradient = _Layout(again, units, text, ranges)
         ..accentLines = l.accentLines;
       return _layouts[key] = withGradient;
@@ -286,6 +305,32 @@ class RenderKineticText extends RenderBox {
   /// The accent words' bounds, for a gradient across them; in the line's
   /// own points.
   Rect? _gradientBounds;
+
+  /// A held part's gap in the line: room the paragraph keeps, drawn by no
+  /// one here.
+  static const _gap = WidgetSpan(
+    child: SizedBox.shrink(),
+    alignment: PlaceholderAlignment.middle,
+  );
+
+  /// [span] laid out as the line is, each held part's gap its size.
+  TextPainter _painter(TextSpan span, double width) {
+    final painter = TextPainter(
+      text: span,
+      textAlign: _align,
+      textDirection: TextDirection.ltr,
+    );
+    final gaps = [
+      for (final p in _pieces)
+        if (p.part != null)
+          PlaceholderDimensions(
+            size: _held[p.part] ?? Size.square(_size),
+            alignment: PlaceholderAlignment.middle,
+          ),
+    ];
+    if (gaps.isNotEmpty) painter.setPlaceholderDimensions(gaps);
+    return painter..layoutLikeText(width);
+  }
 
   TextStyle _accentStyle(Color? solid, {Offset origin = Offset.zero}) {
     if (solid != null) return TextStyle(color: solid);
@@ -316,6 +361,10 @@ class RenderKineticText extends RenderBox {
     for (var i = 0; i < pieces.length; i++) {
       final (a, b) = ranges[i];
       final s = text.substring(a, b);
+      if (pieces[i].part != null) {
+        out.add(_Unit(s, a, b, i, false, part: pieces[i].part));
+        continue;
+      }
       if (pieces[i].swaps) {
         out.add(_Unit(s, a, b, i, true));
         continue;
@@ -445,6 +494,39 @@ class RenderKineticText extends RenderBox {
     (size.height - l.painter.height) / 2,
   );
 
+  /// Where the part [id] sits in the line laid out [width] wide, from the
+  /// line's centre, and how far its turn in the reveal has come, 0 to 1
+  /// (gliding with the words while a swap changes the line); null when
+  /// the line holds no such part.
+  ({Rect rect, double progress})? heldSlot(String id, double width) {
+    if (_look.reveal == WordReveal.roll) return null;
+    _width = width;
+    Rect? at(_Layout l) {
+      for (final u in l.units) {
+        if (u.part == id) {
+          return u.box.shift(-l.painter.size.center(Offset.zero));
+        }
+      }
+      return null;
+    }
+
+    final s = _swap;
+    final a = _layout(s.from, width);
+    final ra = at(a);
+    if (ra == null) return null;
+    var rect = ra;
+    if (s.change > 0) {
+      final rb = at(_layout(s.to, width));
+      if (rb != null) rect = Rect.lerp(ra, rb, smoothStep(s.change))!;
+    }
+    final i = a.units.indexWhere((u) => u.part == id);
+    final starts = _starts(a);
+    return (
+      rect: rect,
+      progress: unitProgress(_look.reveal, starts, i, _t - _revealStart),
+    );
+  }
+
   // ── Paint ─────────────────────────────────────────────────────────────
 
   @override
@@ -527,6 +609,7 @@ class RenderKineticText extends RenderBox {
     double p,
     bool begun,
   ) {
+    if (u.part != null) return;
     if (reveal == WordReveal.type) {
       if (!begun) return;
       final painter = _unitPainter(u, origin: _gradientOrigin(u));
@@ -717,6 +800,7 @@ class RenderKineticText extends RenderBox {
     final em = _size;
     for (var i = 0; i < a.units.length && i < b.units.length; i++) {
       final ua = a.units[i], ub = b.units[i];
+      if (ua.part != null) continue;
       final pa = _unitPainter(ua, origin: _gradientOrigin(ua));
       final pb = _unitPainter(ub, origin: _gradientOrigin(ub));
       final from = sa + _unitOrigin(ua, pa), to = sb + _unitOrigin(ub, pb);

@@ -5,6 +5,7 @@
 // the script can guess what was meant, a quick fix.
 import '../doc/action.dart';
 import '../doc/leave.dart';
+import '../doc/words.dart' show heldParts;
 import 'lexer.dart';
 import 'numbers.dart';
 import 'schema.dart';
@@ -1155,6 +1156,8 @@ class _Parser {
       _layer(t, length, keysWithCorners: false);
     }
     var parts = 0;
+    // The parts of the phone drawn last: the ones its words can hold.
+    var top = <String>{};
     for (var k = 0; k < phones.length; k++) {
       final phone = phones[k];
       id(
@@ -1162,12 +1165,33 @@ class _Parser {
         phone.child('id')?.str('id') ?? (k == 0 ? 'phone' : 'phone-$k'),
       );
       _layer(phone, length, keysWithCorners: false);
+      top = {};
       for (final p in phone.childrenOf('part')) {
-        id(p, p.child('id')?.str('id') ?? 'part-$parts');
+        final pid = p.child('id')?.str('id') ?? 'part-$parts';
+        id(p, pid);
+        top.add(pid);
         parts++;
         _layer(p, length);
         _path(p);
         _leaveOriginal(p);
+      }
+    }
+    for (final t in scene.childrenOf('text')) {
+      final words = t.values['text'];
+      if (words is! String) continue;
+      for (final held in heldParts(words)) {
+        if (top.contains(held)) continue;
+        diagnostics.add(
+          Diagnostic(
+            t.spans['text'] ?? t.span,
+            ids[held]?.form.id == 'part'
+                ? 'The words hold “$held”, a part of a phone drawn behind '
+                      'another: a line holds parts of the phone drawn last.'
+                : 'The words hold “$held”, but no part here has that id: '
+                      'name a part of the phone by its id, [part-0].',
+            severity: Severity.warning,
+          ),
+        );
       }
     }
     final camera = scene.child('camera');

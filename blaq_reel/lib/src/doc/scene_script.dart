@@ -15,6 +15,7 @@ import '../script/schema.dart';
 import '../script/tree.dart';
 import '../script/writer.dart';
 import 'action.dart';
+import 'alone.dart';
 import '../ground_pattern.dart';
 import 'backdrop.dart';
 import 'ease.dart';
@@ -79,9 +80,21 @@ ScriptLine sceneToLines(SceneDoc s, {bool inFilm = false, ExportDoc? export}) {
   final g = s.ground;
   if (g != null) scene.children.add(groundLine(sb, g));
   final camera = ScriptLine(sb.form('camera'));
-  camera.children.addAll(
-    _keyLines(ReelSchema.block('camera'), s.camera.tracks, Prop.camera),
-  );
+  final cb = ReelSchema.block('camera');
+  camera.children
+    ..addAll(_keyLines(cb, s.camera.tracks, Prop.camera))
+    ..addAll([
+      for (final m in s.camera.screen)
+        ScriptLine(
+          cb.form(m.kind.key),
+          values: {
+            'at': m.at,
+            'for': m.length,
+            if (m.fit != ScreenFit.fill) 'to': m.fit.key,
+            if (m.ease != DocEase.cinematic) 'ease': m.ease.key,
+          },
+        ),
+    ]);
   scene.children.add(camera);
   for (var i = 0; i < s.texts.length; i++) {
     scene.children.add(textToLine(s.texts[i], i));
@@ -571,6 +584,7 @@ ScriptLine _phone(PhoneLayer p, int k, List<PartLayer> parts, int first) {
   if (p.focus != ScreenFocus.unchanged) {
     c.add(ScriptLine(b.form('focus'), values: {'focus': p.focus.key}));
   }
+  if (!p.framed) c.add(ScriptLine(b.form('frame'), values: {'frame': 'none'}));
   if (p.touches != TouchStyle.press || p.touchColour != null) {
     c.add(
       ScriptLine(
@@ -612,6 +626,21 @@ ScriptLine _part(PartLayer p, int i) {
   if (!p.visible) c.add(ScriptLine(b.form('hidden')));
   if (!_same(p.lift, 0)) {
     c.add(ScriptLine(b.form('lift'), values: {'lift': p.lift}));
+  }
+  final alone = p.alone;
+  if (alone != null) {
+    c.add(
+      ScriptLine(
+        b.form('alone'),
+        values: {
+          'at': alone.at,
+          if (!_same(alone.length, AloneClip.defaultLength))
+            'for': alone.length,
+          'until': ?alone.until,
+          if (alone.centre) 'place': 'centre',
+        },
+      ),
+    );
   }
   if (p.leave != null) {
     c.add(ScriptLine(b.form('leave'), values: {'leave': p.leave!.word}));
@@ -836,6 +865,7 @@ SceneDoc sceneFromLines(ScriptLine scene, {(int, int)? size, int? fps}) {
       touchColour: l.child('touches')?.values['colour'] == null
           ? null
           : Color(l.child('touches')!.values['colour']! as int),
+      framed: l.child('frame')?.str('frame') != 'none',
       visible: l.child('hidden') == null,
       tracks: _readKeys(l, Prop.layer),
       presets: _readPresets(l),
@@ -855,6 +885,20 @@ SceneDoc sceneFromLines(ScriptLine scene, {(int, int)? size, int? fps}) {
     ground: groundLine == null ? null : groundOf(groundLine),
     camera: CameraLayer(
       tracks: camera == null ? null : _readKeys(camera, Prop.camera),
+      screen: [
+        for (final m in camera?.children ?? const <ScriptLine>[])
+          if (m.form.id == 'into' || m.form.id == 'out')
+            ScreenMove(
+              kind: ScreenMoveKind.parse(m.form.id),
+              at: m.dbl('at'),
+              length: m.dbl('for'),
+              fit: ScreenFit.parse(m.values['to'] as String?),
+              ease: DocEase.parse(
+                m.values['ease'] as String?,
+                DocEase.cinematic,
+              ),
+            ),
+      ]..sort((a, b) => a.at.compareTo(b.at)),
     ),
     phone: phones.first,
     morePhones: phones.skip(1).toList(),
@@ -942,6 +986,15 @@ PartLayer _readPart(ScriptLine l, int i, String phone) {
     name: l.child('name')?.str('name'),
     phone: phone,
     morph: l.child('morph')?.str('morph'),
+    alone: switch (l.child('alone')) {
+      null => null,
+      final a => AloneClip(
+        at: a.dbl('at'),
+        length: (a.values['for'] as double?) ?? AloneClip.defaultLength,
+        until: a.values['until'] as double?,
+        centre: a.values['place'] == 'centre',
+      ),
+    },
     index: ((l.values['match'] as int?) ?? 1) - 1,
     partKind: PartKind.tryParse(l.child('kind')?.str('kind')),
     lift: l.child('lift')?.dbl('lift') ?? 0,

@@ -72,7 +72,7 @@ class ViewportScope {
     if (EditorController.isSetting(ctrl.selected)) return null;
     final l = ctrl.layer;
     if (!l.visible) return null;
-    if (l is PartLayer) return ctrl.t >= l.lift ? l : null;
+    if (l is PartLayer) return ctrl.t >= l.liftsAt ? l : null;
     return l is PhoneLayer ? l : null;
   }
 
@@ -649,7 +649,7 @@ class _PathPainter extends CustomPainter {
       );
     }
     final now = scope.partAt(i, scope.ctrl.t);
-    if (now != null && scope.ctrl.t >= part.lift) {
+    if (now != null && scope.ctrl.t >= part.liftsAt) {
       canvas.drawCircle(now, 5, Paint()..color = const Color(0xFFFFFFFF));
       canvas.drawCircle(now, 3, Paint()..color = St.accent);
     }
@@ -794,7 +794,7 @@ class _HandlesState extends State<_Handles> {
     ];
     for (final layer in order) {
       if (!layer.visible) continue;
-      if (layer is PartLayer && ctrl.t < layer.lift) continue;
+      if (layer is PartLayer && ctrl.t < layer.liftsAt) continue;
       final o = scope.handle.outline(layer.id);
       if (o != null && _inside(o, p)) {
         if (layer.id == ctrl.selected && layer is PartLayer && g != null) {

@@ -28,6 +28,7 @@ import 'package:vector_math/vector_math.dart' as vm;
 
 import '../clock/frame_clock.dart';
 import '../doc/action.dart';
+import '../doc/alone.dart' show ScreenFit;
 import '../doc/backdrop.dart';
 import '../doc/evaluate.dart';
 import '../doc/export.dart' show ExportLayer;
@@ -36,6 +37,7 @@ import '../doc/leave.dart';
 import '../doc/path.dart' show radians;
 import '../doc/scene.dart';
 import '../doc/touch.dart';
+import '../doc/words.dart' show heldParts;
 import '../editor/screen_mount.dart';
 import '../reel_type.dart';
 import '../status_bar.dart';
@@ -44,7 +46,8 @@ import '../part_shape.dart';
 import '../reel.dart';
 import '../spec.dart';
 import '../stage3d/flat_transform.dart';
-import '../stage3d/geometry.dart' show mul, stageUnitsPerPoint;
+import '../stage3d/paint_hidden.dart';
+import '../stage3d/geometry.dart' show mul, squirclePath, stageUnitsPerPoint;
 import '../stage3d/phone_model.dart';
 import '../stage3d/stage.dart';
 import '../stage3d/stage_camera.dart';
@@ -424,6 +427,9 @@ class _ShotStageState extends State<ShotStage> {
 
   final _found = <int, _Found>{};
   final _placements = <String, vm.Matrix4 Function()>{};
+
+  /// The stage's box, as last laid out: where a held part's line is.
+  Size _viewport = Size.zero;
 
   /// Touches the app's seams made on this screen: where, in screen points,
   /// and when on the scene's clock (set on the frame that follows).
@@ -885,7 +891,7 @@ class _ShotStageState extends State<ShotStage> {
   }
 
   /// Whether part [p] must be found by now: from its lift on.
-  bool _due(PartLayer p) => p.lift <= _now.t + 1e-6;
+  bool _due(PartLayer p) => p.liftsAt <= _now.t + 1e-6;
 
   /// See [ShotStageHandle.waitingFor].
   List<String> _waitingFor() {
@@ -929,7 +935,7 @@ class _ShotStageState extends State<ShotStage> {
     }
 
     String lift(PartLayer p) =>
-        p.lift > 0 ? ' at its lift (${_seconds(p.lift)})' : '';
+        p.liftsAt > 0 ? ' at its lift (${_seconds(p.liftsAt)})' : '';
     return [
       for (var i = 0; i < parts.length; i++)
         if (_found[i] == null && _due(parts[i]))
@@ -1395,7 +1401,7 @@ class _ShotStageState extends State<ShotStage> {
         i >= _now.parts.length) {
       return null;
     }
-    final m = _placeAt(f, _now.parts[i].pose)();
+    final m = _placeAt(f, _poseOf(f, _now.parts[i]))();
     final camera = _camera.value;
     final r = Offset.zero & f.slot.size;
     final out = <Offset>[];
@@ -1431,6 +1437,136 @@ class _ShotStageState extends State<ShotStage> {
 
   /// Where a part's box goes for [pose]: its slot moved by the pose's x and
   /// y, lifted by its z, turned and sized about its own centre.
+  /// How much room a part takes in a line of [size]-point words: its slot's
+  /// shape, [heldHeight] times the words' size tall.
+  static Size _heldSize(_Found f, double size) {
+    final h = size * heldHeight;
+    return Size(h * f.slot.width / math.max(1, f.slot.height), h);
+  }
+
+  /// A held part's height, in the line's type sizes.
+  static const heldHeight = 1.9;
+
+  /// The room each part held in [t]'s line takes, by id.
+  Map<String, Size> _heldIn(TextState t) {
+    final out = <String, Size>{};
+    final ids = heldParts(t.text);
+    if (ids.isEmpty) return out;
+    final parts = widget.scene.parts;
+    for (var i = 0; i < parts.length; i++) {
+      final f = _found[i];
+      if (f != null && ids.contains(parts[i].id)) {
+        out[parts[i].id] = _heldSize(f, t.size);
+      }
+    }
+    return out;
+  }
+
+  /// Where part [id] sits in [t]'s line now, in the stage's box, and how
+  /// far its turn in the line's reveal has come; laid out exactly as
+  /// [TextOnFrame] lays the line out.
+  ({Rect rect, double progress})? _heldSlot(TextState t, String id) {
+    final r = RenderKineticText()
+      ..configure(
+        raw: t.text,
+        style: TextOnFrame.styleOf(widget.kit.type, t),
+        look: t.words,
+        accent: const [],
+        onAccent: const Color(0xFFFFFFFF),
+        t: t.t,
+        from: t.from,
+        textAlign: TextAlign.center,
+        held: _heldIn(t),
+      );
+    final slot = r.heldSlot(id, widget.frame.width - 48);
+    r.dispose();
+    if (slot == null) return null;
+    final zoom = widget.zoom, p = t.pose;
+    final centre =
+        _viewport.center(Offset.zero) + Offset(p.x * zoom, p.y * zoom);
+    final k = p.scale * zoom;
+    return (
+      rect: Rect.fromLTWH(
+        centre.dx + slot.rect.left * k,
+        centre.dy + slot.rect.top * k,
+        slot.rect.width * k,
+        slot.rect.height * k,
+      ),
+      progress: slot.progress,
+    );
+  }
+
+  /// The placement that lays part [f] flat in the frame over [rect] (the
+  /// stage's points), on the plane facing the camera through where [own]
+  /// has it: drawn there, it is the same size and shape as the line's room
+  /// for it, whatever the camera does.
+  vm.Matrix4 _onFrame(_Found f, Rect rect, vm.Matrix4 own) {
+    final view = ViewSpace(_camera.value, _viewport);
+    final through = own.transformed3(
+      vm.Vector3(f.slot.width / 2, f.slot.height / 2, 0),
+    );
+    vm.Vector3 at(Offset q) =>
+        view.facing(q, through) ?? view.ray(q).at(_camera.value.distance);
+    final k = rect.width / f.slot.width;
+    final o = at(rect.topLeft);
+    final x = at(rect.topLeft + Offset(k, 0)) - o;
+    final y = at(rect.topLeft + Offset(0, k)) - o;
+    final z = view.forward * x.length;
+    return vm.Matrix4.columns(
+      vm.Vector4(x.x, x.y, x.z, 0),
+      vm.Vector4(y.x, y.y, y.z, 0),
+      vm.Vector4(z.x, z.y, z.z, 0),
+      vm.Vector4(o.x, o.y, o.z, 1),
+    );
+  }
+
+  /// [a] to [b] by [k], entry by entry.
+  static vm.Matrix4 _between(vm.Matrix4 a, vm.Matrix4 b, double k) {
+    if (k <= 0) return a;
+    if (k >= 1) return b;
+    final out = vm.Matrix4.zero();
+    for (var i = 0; i < 16; i++) {
+      out.storage[i] = a.storage[i] + (b.storage[i] - a.storage[i]) * k;
+    }
+    return out;
+  }
+
+  /// [ps]'s pose with the glide toward the middle of its screen that
+  /// going on alone gives it (`alone … place centre`).
+  Pose _poseOf(_Found f, PartState ps) {
+    final p = ps.pose;
+    if (ps.centring == 0) return p;
+    final d = (_device.size.center(Offset.zero) - f.slot.center) * ps.centring;
+    return Pose(
+      x: p.x + d.dx,
+      y: p.y + d.dy,
+      z: p.z,
+      rotateX: p.rotateX,
+      rotateY: p.rotateY,
+      rotateZ: p.rotateZ,
+      scale: p.scale,
+      opacity: p.opacity,
+      tint: p.tint,
+      blur: p.blur,
+      radius: p.radius,
+    );
+  }
+
+  /// The screen's outline now: the phone's rounded glass, its corners
+  /// squaring off as the camera goes into a screen that will fill the
+  /// frame, so no ground shows at the frame's corners once in.
+  ui.Path _screenClip(StageState s) {
+    if (s.screenIn <= 0 || s.screenFit != ScreenFit.fill) return _clip;
+    final k = 1 - s.screenIn;
+    if (k <= 0) return Path()..addRect(Offset.zero & _device.size);
+    return squirclePath(
+      _spec.screen.width,
+      _spec.screen.height,
+      _spec.cornerExtent * k,
+      _spec.cornerExponent,
+    );
+  }
+
   vm.Matrix4 Function() _placeAt(_Found f, Pose pose) {
     final phone = widget.stage.phone;
     final box = _box(f.slot);
@@ -1739,9 +1875,35 @@ class _ShotStageState extends State<ShotStage> {
       if (f == null || i >= s.parts.length) continue;
       final ps = s.parts[i];
       final up = ps.up;
-      final pose = ps.pose;
+      final pose = _poseOf(f, ps);
       final box = _box(f.slot);
       screenChildren.add(_leaveFor(f, ps, i));
+      // Alone, its shadow is its own, not the screen's: it stays as the
+      // screen goes, a wide soft shade close under it, as if the part stood
+      // a little over the glass however high it is.
+      if (up && ps.alone > 0 && ps.shadow > 0) {
+        const room = 160.0;
+        layers.add(
+          StageLayer(
+            id: 'part-$i-shadow',
+            size: _device.size + const Offset(2 * room, 2 * room),
+            placement: () => mul([
+              phone.screenToWorld(),
+              vm.Matrix4.translationValues(-room, -room, 0),
+            ]),
+            child: CustomPaint(
+              painter: _ShadowPainter(
+                slot: f.slot.shift(const Offset(room, room)),
+                at: vm.Vector3(pose.x, pose.y, pose.z.clamp(30.0, 64.0)),
+                light: widget.stage.keyLight,
+                darkness: ps.shadow * 1.2 * ps.alone * pose.opacity,
+                shape: _liftShape(f),
+                spread: 2.4,
+              ),
+            ),
+          ),
+        );
+      }
       if (up && ps.shadow > 0) {
         screenChildren.add(
           Positioned.fill(
@@ -1761,7 +1923,39 @@ class _ShotStageState extends State<ShotStage> {
       // right, y down, z into the screen).
       vm.Matrix4 placeAt(Pose pose) => _placeAt(f, pose)();
 
-      vm.Matrix4 place() => placeAt(pose);
+      // Held in a line, it lies in the words' room for it, coming in with
+      // the line's reveal, and glides on to its own place once they go.
+      final holder = ps.heldBy == null || ps.held <= 0
+          ? null
+          : s.texts.where((x) => x.id == ps.heldBy).firstOrNull;
+      final slot = holder == null ? null : _heldSlot(holder, parts[i].id);
+      var look = pose;
+      vm.Matrix4 place() {
+        final own = placeAt(pose);
+        if (slot == null) return own;
+        final rise = (1 - slot.progress) * 0.35 * slot.rect.height;
+        return _between(
+          own,
+          _onFrame(f, slot.rect.shift(Offset(0, rise)), own),
+          ps.held,
+        );
+      }
+
+      if (slot != null && slot.progress < 1) {
+        look = Pose(
+          x: pose.x,
+          y: pose.y,
+          z: pose.z,
+          rotateX: pose.rotateX,
+          rotateY: pose.rotateY,
+          rotateZ: pose.rotateZ,
+          scale: pose.scale,
+          opacity: pose.opacity * slot.progress,
+          tint: pose.tint,
+          blur: pose.blur + (1 - slot.progress) * 6,
+          radius: pose.radius,
+        );
+      }
       if (up && widget.onion == parts[i].id) {
         layers.addAll(_onionLayers(f, i, parts[i], box, placeAt));
       }
@@ -1778,7 +1972,7 @@ class _ShotStageState extends State<ShotStage> {
             visible: up,
             maintainState: true,
             maintainAnimation: true,
-            child: _looks(card, pose, clipTo: f.slot.size),
+            child: _looks(card, look, clipTo: f.slot.size),
           ),
         ),
       );
@@ -1865,6 +2059,7 @@ class _ShotStageState extends State<ShotStage> {
         ScreenFocus.unchanged => surface,
       };
     }
+    final clip = _screenClip(s);
     if (s.phoneVisible) {
       layers.insert(
         0,
@@ -1872,10 +2067,14 @@ class _ShotStageState extends State<ShotStage> {
           id: 'screen',
           size: _device.size,
           placement: phone.screenToWorld,
-          clip: _clip,
+          clip: clip,
+          // Faded right out (a part alone), it still paints where nothing
+          // shows, so the colour under a part can be read off it.
           child: KeyedSubtree(
             key: _screenLayerKey,
-            child: _looks(surface, s.phone),
+            child: s.phone.opacity > 0
+                ? _looks(surface, s.phone)
+                : PaintHidden(child: surface),
           ),
         ),
       );
@@ -1892,6 +2091,32 @@ class _ShotStageState extends State<ShotStage> {
         ),
       );
     }
+    // With no body round it, the screen stands on a soft shadow of its own.
+    // (Gone once the screen fills the frame.)
+    final bare =
+        (1 - s.body) *
+        s.phone.opacity *
+        (s.screenFit == ScreenFit.fill ? 1 - s.screenIn : 1);
+    if (s.phoneVisible && bare > 0) {
+      const room = 120.0;
+      layers.insert(
+        0,
+        StageLayer(
+          id: 'screen-shadow',
+          size: _device.size + const Offset(2 * room, 2 * room),
+          placement: () => mul([
+            phone.screenToWorld(lift: 0),
+            vm.Matrix4.translationValues(-room, -room, 0),
+          ]),
+          child: CustomPaint(
+            painter: _BareScreenShadow(
+              clip.shift(const Offset(room, room)),
+              bare,
+            ),
+          ),
+        ),
+      );
+    }
 
     final stage = Stage3D(
       stage: widget.stage,
@@ -1901,6 +2126,7 @@ class _ShotStageState extends State<ShotStage> {
       clock: widget.onClock ? _clockClock : null,
       onTick: widget.onClock ? (_, dt) => widget.stage.scene.update(dt) : null,
       hideScene: !widget.shows(ExportLayer.phone),
+      sceneOpacity: s.phoneVisible ? s.body : 1,
       hideLive: !widget.shows(ExportLayer.app),
       background:
           widget.transparent ||
@@ -1911,10 +2137,12 @@ class _ShotStageState extends State<ShotStage> {
           ? null
           : BackdropView(ground, seconds: s.t),
     );
-    if (s.texts.isEmpty || !widget.shows(ExportLayer.text)) return stage;
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
+        // Read by a held part's placement, as the stage lays out below.
+        _viewport = size;
+        if (s.texts.isEmpty || !widget.shows(ExportLayer.text)) return stage;
         final frame = widget.frame;
         return Stack(
           fit: StackFit.expand,
@@ -1933,6 +2161,7 @@ class _ShotStageState extends State<ShotStage> {
                   zoom: widget.zoom,
                   accent: widget.kit.palette?.accent,
                   onAccent: widget.kit.palette?.onAccent,
+                  held: _heldIn(t),
                 ),
           ],
         );
@@ -2083,7 +2312,17 @@ class TextOnFrame extends StatelessWidget {
     this.zoom = 1,
     this.accent,
     this.onAccent,
+    this.held = const {},
   });
+
+  /// The room each part the line holds takes in it, by id.
+  final Map<String, Size> held;
+
+  /// The style [state]'s words are set in, in the app's [type].
+  static TextStyle styleOf(ReelType? type, TextState state) =>
+      (type ?? ReelType.bundled)
+          .face(state.font)
+          .style(size: state.size, weight: state.weight, color: state.color);
 
   /// The kit's accent, for words in {braces} that set none of their own.
   final Color? accent;
@@ -2129,9 +2368,8 @@ class TextOnFrame extends StatelessWidget {
       from: state.from,
       accent: [accent ?? const Color(0xFFFF6B00)],
       onAccent: onAccent ?? const Color(0xFFFFFFFF),
-      style: (type ?? ReelType.bundled)
-          .face(state.font)
-          .style(size: state.size, weight: state.weight, color: state.color),
+      style: styleOf(type, state),
+      held: held,
     );
     return Positioned(
       left: centre.dx + p.x * zoom - width / 2,
@@ -2304,9 +2542,14 @@ class _ShadowPainter extends CustomPainter {
     required this.light,
     required this.darkness,
     required this.shape,
+    this.spread = 1,
   });
 
   final Rect slot;
+
+  /// How much softer than a part over the glass: a part alone stands on a
+  /// wide, soft shade.
+  final double spread;
   final vm.Vector3 at;
   final vm.Vector3 light;
   final double darkness;
@@ -2323,7 +2566,7 @@ class _ShadowPainter extends CustomPainter {
     final rect = slot.shift(Offset(dx, dy)).inflate(grow);
     final rise = (h / 40).clamp(0.0, 1.0);
     final alpha = darkness * rise * (1 - 0.45 * (h / 320).clamp(0.0, 1.0));
-    final sigma = 4 + h * 0.07;
+    final sigma = (4 + h * 0.07) * spread;
     canvas.drawPath(
       shape.grown(grow).pathIn(rect),
       Paint()
@@ -2337,7 +2580,33 @@ class _ShadowPainter extends CustomPainter {
       old.slot != slot ||
       old.at != at ||
       old.darkness != darkness ||
-      old.shape != shape;
+      old.shape != shape ||
+      old.spread != spread;
+}
+
+/// The soft shadow a screen with no phone round it stands on: a wide, faint
+/// shade under the whole screen and a closer, darker one at its foot.
+class _BareScreenShadow extends CustomPainter {
+  _BareScreenShadow(this.outline, this.amount);
+
+  final Path outline;
+  final double amount;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    void shade(Offset by, double sigma, double alpha) => canvas.drawPath(
+      outline.shift(by),
+      Paint()
+        ..color = Color.fromRGBO(16, 20, 32, alpha * amount)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma),
+    );
+    shade(const Offset(0, 36), 44, 0.22);
+    shade(const Offset(0, 10), 12, 0.16);
+  }
+
+  @override
+  bool shouldRepaint(_BareScreenShadow old) =>
+      old.outline != outline || old.amount != amount;
 }
 
 /// Clips to a path given in the clipped box's own points.

@@ -6,6 +6,7 @@ import 'dart:ui' show Color;
 import 'package:vector_math/vector_math.dart' as vm;
 
 import 'action.dart';
+import 'alone.dart';
 import 'color.dart';
 import 'ease.dart';
 import 'ghost.dart';
@@ -93,6 +94,23 @@ class Pose {
 
   /// Whether it is turned at all.
   bool get turned => rotateX != 0 || rotateY != 0 || rotateZ != 0;
+
+  /// This pose with its opacity times [k].
+  Pose fade(double k) => k == 1
+      ? this
+      : Pose(
+          x: x,
+          y: y,
+          z: z,
+          rotateX: rotateX,
+          rotateY: rotateY,
+          rotateZ: rotateZ,
+          scale: scale,
+          opacity: (opacity * k).clamp(0.0, 1.0),
+          tint: tint,
+          blur: blur,
+          radius: radius,
+        );
 }
 
 /// A detached part at a moment.
@@ -129,6 +147,22 @@ class PartState {
   /// so the scene draws only what it leaves in its slot.
   final bool carried;
 
+  /// How far it has gone on alone, 0 to 1 (see [AloneClip]): the rest of
+  /// its phone has faded by as much.
+  final double alone;
+
+  /// How far it has glided from its slot to the middle of its screen, 0 to
+  /// 1 (an `alone … place centre`).
+  final double centring;
+
+  /// The text whose line holds it (`text "Any language [part-0] instantly"`),
+  /// or null.
+  final String? heldBy;
+
+  /// How far it is in that line, 0 to 1: 1 while the words show, easing to
+  /// 0 as it glides on to its own place once they have gone.
+  final double held;
+
   /// A part's state.
   const PartState({
     required this.id,
@@ -141,6 +175,10 @@ class PartState {
     required this.shadow,
     this.phone = 'phone',
     this.carried = false,
+    this.alone = 0,
+    this.centring = 0,
+    this.heldBy,
+    this.held = 0,
   });
 
   /// Whether its own copy is drawn off the glass now.
@@ -161,8 +199,12 @@ class PhoneState {
   /// Whether it is shown.
   final bool visible;
 
+  /// How much of its body shows, 0 to 1: none with `frame none`, fading as
+  /// a part goes on alone or the camera goes into its screen.
+  final double body;
+
   /// A phone's state.
-  const PhoneState(this.id, this.pose, this.visible);
+  const PhoneState(this.id, this.pose, this.visible, {this.body = 1});
 }
 
 /// Words over the frame at a moment.
@@ -254,6 +296,16 @@ class StageState {
   /// Whether the first phone is shown.
   final bool phoneVisible;
 
+  /// How much of the first phone's body shows, 0 to 1.
+  final double body;
+
+  /// How far the camera is into the first phone's screen, 0 to 1 (see
+  /// [ScreenMove]), and how the screen takes the frame once in.
+  final double screenIn;
+
+  /// How the screen takes the frame once the camera is in.
+  final ScreenFit screenFit;
+
   /// Every phone, back to front (the first is [phone]).
   final List<PhoneState> phones;
 
@@ -284,6 +336,9 @@ class StageState {
     required this.camera,
     required this.phone,
     required this.phoneVisible,
+    this.body = 1,
+    this.screenIn = 0,
+    this.screenFit = ScreenFit.fill,
     this.phones = const [],
     required this.focus,
     required this.focusAmount,
@@ -305,6 +360,52 @@ class StageState {
 /// How long the rest of the screen takes to dim or blur after the first
 /// lift, in seconds.
 const double focusIn = 0.4;
+
+/// How long a part held in a line takes to glide on to its own place once
+/// the line's words have gone, in seconds.
+const heldOut = 0.7;
+
+/// How far a part held in [text]'s line is in it at [t]: 1 while the words
+/// show, easing to 0 over [heldOut] after.
+double heldAt(TextLayer text, double t) {
+  if (!text.visible || t < text.from) return 0;
+  if (t < text.to) return 1;
+  return 1 -
+      DocEase.smooth.curve.transform(((t - text.to) / heldOut).clamp(0.0, 1.0));
+}
+
+/// How far alone a part with [clip] is at [t]: 0 with its phone round it,
+/// 1 alone (the rest eased out over the clip's length, and back from its
+/// `until`).
+double aloneAt(AloneClip? clip, double t) {
+  if (clip == null) return 0;
+  double k(double from) => clip.length <= 0
+      ? (t >= from ? 1.0 : 0.0)
+      : ((t - from) / clip.length).clamp(0.0, 1.0);
+  double ease(double x) => DocEase.smooth.curve.transform(x);
+  final go = ease(k(clip.at));
+  final until = clip.until;
+  return until == null || t < until ? go : go * (1 - ease(k(until)));
+}
+
+/// How far into the first phone's screen the camera is at [t] by [moves]
+/// (in time order): 0 at its own framing, 1 in; and the fit of the way in
+/// that has it.
+({double amount, ScreenFit fit}) screenInAt(List<ScreenMove> moves, double t) {
+  ScreenMove? last;
+  // Coming out, the screen leaves the frame as the way in left it.
+  var fit = ScreenFit.fill;
+  for (final m in moves) {
+    if (m.at > t) break;
+    last = m;
+    if (m.kind == ScreenMoveKind.into) fit = m.fit;
+  }
+  if (last == null) return (amount: 0, fit: ScreenFit.fill);
+  final p = last.ease.curve.transform(
+    last.length <= 0 ? 1.0 : ((t - last.at) / last.length).clamp(0.0, 1.0),
+  );
+  return (amount: last.kind == ScreenMoveKind.into ? p : 1 - p, fit: fit);
+}
 
 /// [layer]'s value of [prop] at [t]: its own keys (or [base], when the
 /// caller has it already), then every preset on it combined in (see
@@ -358,10 +459,11 @@ CameraPose lerpCamera(CameraPose a, CameraPose b, double t) {
   );
 }
 
-/// The camera at [t].
+/// The camera at [t]: its keys, and, while it goes into the first phone's
+/// screen or is in it (`into screen`), the way there.
 CameraPose cameraAt(SceneDoc scene, double t) {
   double v(Prop p) => scene.camera.baseAt(p, t);
-  return CameraPose(
+  final keyed = CameraPose(
     yaw: v(Prop.yaw),
     pitch: v(Prop.pitch),
     distance: v(Prop.distance),
@@ -369,6 +471,37 @@ CameraPose cameraAt(SceneDoc scene, double t) {
     targetX: v(Prop.targetX),
     targetY: v(Prop.targetY),
   );
+  final into = screenInAt(scene.camera.screen, t);
+  if (into.amount == 0) return keyed;
+  final phone = poseAt(scene.phone, t);
+  final f = screenFacing(
+    x: phone.x,
+    y: phone.y,
+    z: phone.z,
+    rotateX: phone.rotateX,
+    rotateY: phone.rotateY,
+    scale: phone.scale,
+    fov: keyed.fov,
+    aspect: scene.width / scene.height,
+    fit: into.fit,
+  );
+  // The turn takes the short way round.
+  var yaw = f.yaw;
+  while (yaw - keyed.yaw > 180) {
+    yaw -= 360;
+  }
+  while (yaw - keyed.yaw < -180) {
+    yaw += 360;
+  }
+  final facing = CameraPose(
+    yaw: yaw,
+    pitch: f.pitch,
+    distance: f.distance,
+    fov: keyed.fov,
+    targetX: f.targetX,
+    targetY: f.targetY,
+  );
+  return into.amount == 1 ? facing : lerpCamera(keyed, facing, into.amount);
 }
 
 /// [scene] at [t] seconds: the camera's pose, every layer's look, what each
@@ -382,24 +515,68 @@ StageState evaluate(
   double t, {
   Set<String> carried = const {},
 }) {
+  // How far alone each phone's parts are: everything else of the phone
+  // fades by the most of them.
+  final alone = <String, double>{};
+  for (final p in scene.parts) {
+    final a = p.visible ? aloneAt(p.alone, t) : 0.0;
+    if (a > (alone[p.phone] ?? 0)) alone[p.phone] = a;
+  }
+  double rest(String phone) => 1 - (alone[phone] ?? 0);
+
+  // The lines that hold parts: the first text naming each.
+  final holders = <String, TextLayer>{};
+  for (final x in scene.texts) {
+    for (final id in heldParts(x.text)) {
+      holders.putIfAbsent(id, () => x);
+    }
+  }
+
   final parts = <PartState>[];
   for (var i = 0; i < scene.parts.length; i++) {
     final p = scene.parts[i];
+    final a = p.visible ? aloneAt(p.alone, t) : 0.0;
+    final holder = holders[p.id];
+    // Held in a line, it is off the glass from when the words come on.
+    final lifts = holder == null || holder.from >= p.liftsAt
+        ? p.liftsAt
+        : holder.from;
     parts.add(
       PartState(
         id: p.id,
         index: i,
         visible: p.visible,
-        lifted: t >= p.lift,
-        pose: poseAt(p, t),
+        lifted: t >= lifts,
+        // A part alone keeps all of itself; the others go with the rest.
+        pose: poseAt(p, t).fade((rest(p.phone) + a).clamp(0.0, 1.0)),
         leave: p.leaves,
         ghost: p.ghost,
         shadow: p.shadow,
         phone: p.phone,
         carried: carried.contains(p.id),
+        alone: a,
+        centring: p.alone?.centre == true ? a : 0,
+        heldBy: holder?.id,
+        held: holder == null ? 0 : heldAt(holder, t),
       ),
     );
   }
+
+  // The camera into the first phone's screen: its body goes over the
+  // second half of the way in (it has left the frame by then, or, fitted,
+  // the screen stands on its own).
+  final into = screenInAt(scene.camera.screen, t);
+  final inBody =
+      1 -
+      DocEase.smooth.curve.transform(
+        ((into.amount - 0.5) / 0.5).clamp(0.0, 1.0),
+      );
+  // A part going alone: the body leaves in the first 45% of the way, so
+  // the screen fades over the ground, not over the black glass.
+  double body(PhoneLayer p) =>
+      (p.framed ? 1.0 : 0.0) *
+      (1 - ((alone[p.id] ?? 0) / 0.45).clamp(0.0, 1.0)) *
+      (p.id == scene.phone.id ? inBody : 1);
 
   // The rest of the first phone's screen dims or blurs as its own parts
   // lift.
@@ -407,9 +584,9 @@ StageState evaluate(
   if (scene.phone.focus != ScreenFocus.unchanged) {
     for (final p in scene.parts) {
       if (p.phone != scene.phone.id) continue;
-      if (!p.visible || t < p.lift) continue;
+      if (!p.visible || t < p.liftsAt) continue;
       final f = DocEase.smooth.curve.transform(
-        ((t - p.lift) / focusIn).clamp(0.0, 1.0),
+        ((t - p.liftsAt) / focusIn).clamp(0.0, 1.0),
       );
       if (f > focus) focus = f;
     }
@@ -429,10 +606,19 @@ StageState evaluate(
   return StageState(
     t: t,
     camera: cameraAt(scene, t),
-    phone: poseAt(scene.phone, t),
+    phone: poseAt(scene.phone, t).fade(rest(scene.phone.id)),
     phoneVisible: scene.phone.visible,
+    body: body(scene.phone),
+    screenIn: into.amount,
+    screenFit: into.fit,
     phones: [
-      for (final p in scene.phones) PhoneState(p.id, poseAt(p, t), p.visible),
+      for (final p in scene.phones)
+        PhoneState(
+          p.id,
+          poseAt(p, t).fade(rest(p.id)),
+          p.visible,
+          body: body(p),
+        ),
     ],
     focus: scene.phone.focus,
     focusAmount: focus,

@@ -80,10 +80,12 @@ String stateAt(SceneDoc scene, double t) {
   return [
     '${c.yaw},${c.pitch},${c.distance},${c.fov},${c.targetX},${c.targetY}',
     pose(s.phone),
-    '${s.phoneVisible} ${s.focus} ${s.focusAmount}',
+    '${s.phoneVisible} ${s.focus} ${s.focusAmount} ${s.body} ${s.screenIn} '
+        '${s.screenFit}',
     for (final p in s.parts)
       '${p.id} ${p.visible} ${p.lifted} ${pose(p.pose)} ${p.leave} '
-          '${p.shadow} ${p.ghost.opacity} ${p.ghost.blur}',
+          '${p.shadow} ${p.ghost.opacity} ${p.ghost.blur} ${p.alone} '
+          '${p.centring}',
     for (final x in s.texts)
       '${x.id} ${x.text} ${x.visible} ${pose(x.pose)} ${x.color.toARGB32()} '
           '${x.font}',
@@ -404,6 +406,16 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
               ? pick(['phone', 'phone-1', 'hero'])
               : 'phone',
           morph: film && chance() ? pick(['card', 'invite-card', 'row']) : null,
+          alone: chance(0.3)
+              ? AloneClip(
+                  at: time(),
+                  length: chance()
+                      ? AloneClip.defaultLength
+                      : 0.2 + r.nextInt(10) / 10,
+                  until: chance() ? null : time() + 1,
+                  centre: chance(),
+                )
+              : null,
           type: pick(['SayItTranscript', 'AppCard', 'TransactionRow']),
           name: chance(0.2) ? 'A part called “$i”' : null,
           index: chance(0.7) ? 0 : r.nextInt(3),
@@ -514,13 +526,26 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
             );
           }()
         : Backdrop([for (var i = 0; i < r.nextInt(3); i++) Color(colour())]),
-    camera: CameraLayer(tracks: tracks(Prop.camera)),
+    camera: CameraLayer(
+      tracks: tracks(Prop.camera),
+      screen: [
+        for (var i = 0; i < r.nextInt(3); i++)
+          ScreenMove(
+            kind: i.isEven ? ScreenMoveKind.into : ScreenMoveKind.out,
+            at: i * 2 + r.nextInt(10) / 10,
+            length: 0.4 + r.nextInt(10) / 10,
+            fit: i.isEven ? pick(ScreenFit.values) : ScreenFit.fill,
+            ease: chance() ? DocEase.cinematic : ease(),
+          ),
+      ],
+    ),
     phone: PhoneLayer(
       screen: pick(['say-it-live', 'home', 'odd screen']),
       name: chance(0.3) ? 'The phone' : null,
       focus: pick(ScreenFocus.values),
       touches: pick(TouchStyle.values),
       touchColour: chance() ? Color(colour()) : null,
+      framed: chance(0.8),
       visible: chance(0.9),
       tracks: tracks(Prop.layer),
       presets: presets(),

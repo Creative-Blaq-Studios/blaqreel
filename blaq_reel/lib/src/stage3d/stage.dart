@@ -171,7 +171,13 @@ class Stage3D extends StatefulWidget {
     this.onTick,
     this.hideScene = false,
     this.hideLive = false,
+    this.sceneOpacity = 1,
   });
+
+  /// How much of the 3D scene shows, 0 to 1: the phone's body fading as a
+  /// whole picture, so nothing inside it shows through (a frameless
+  /// screen, a part going on alone, the camera going into the screen).
+  final double sceneOpacity;
 
   /// The 3D scene's pixels left out (it still renders): an export's layer
   /// without the phone.
@@ -352,12 +358,17 @@ class _Stage3DState extends State<Stage3D> {
             if (widget.background != null) widget.background!,
             _hidden(
               widget.hideScene,
-              SceneView(
-                widget.stage.scene,
-                cameraBuilder: (_) => widget.camera.value.sceneCamera,
-                pixelRatio: widget.pixelRatio,
-                clock: widget.clock,
-                onTick: widget.onTick,
+              // Always wrapped, so the view is never mounted afresh; at 1 an
+              // Opacity paints its child as it is.
+              Opacity(
+                opacity: widget.sceneOpacity.clamp(0.0, 1.0),
+                child: SceneView(
+                  widget.stage.scene,
+                  cameraBuilder: (_) => widget.camera.value.sceneCamera,
+                  pixelRatio: widget.pixelRatio,
+                  clock: widget.clock,
+                  onTick: widget.onTick,
+                ),
               ),
             ),
             _hidden(

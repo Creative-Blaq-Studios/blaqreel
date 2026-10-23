@@ -7,6 +7,7 @@ import 'dart:ui' show Color;
 import 'package:vector_math/vector_math.dart' as vm;
 
 import 'action.dart';
+import 'alone.dart';
 import 'color.dart';
 import 'ease.dart';
 import 'ghost.dart';
@@ -100,7 +101,13 @@ abstract class DocLayer {
 /// The camera: an orbit about the phone.
 class CameraLayer extends DocLayer {
   /// The camera.
-  CameraLayer({super.tracks}) : super(id: 'camera', name: 'Camera');
+  CameraLayer({super.tracks, List<ScreenMove>? screen})
+    : screen = screen ?? [],
+      super(id: 'camera', name: 'Camera');
+
+  /// Its moves into the first phone's screen and back out, in time order:
+  /// while in, the screen is the frame and the keys wait.
+  final List<ScreenMove> screen;
 
   @override
   LayerKind get kind => LayerKind.camera;
@@ -127,6 +134,10 @@ class PhoneLayer extends DocLayer {
   /// The mark's colour; null is ink.
   Color? touchColour;
 
+  /// Whether its body is drawn: false shows the screen alone, with no
+  /// phone round it (`frame none`).
+  bool framed;
+
   /// A phone, called [id]: a scene's first phone is `phone`, the ones after
   /// it `phone-1`, `phone-2` and so on, unless named otherwise.
   PhoneLayer({
@@ -136,6 +147,7 @@ class PhoneLayer extends DocLayer {
     this.focus = ScreenFocus.unchanged,
     this.touches = TouchStyle.press,
     this.touchColour,
+    this.framed = true,
     super.visible,
     super.tracks,
     super.presets,
@@ -199,6 +211,10 @@ class PartLayer extends DocLayer {
   /// none.
   String? morph;
 
+  /// When it goes on alone: everything else of its phone fades, and maybe
+  /// comes back. Null for never.
+  AloneClip? alone;
+
   /// A part.
   PartLayer({
     required super.id,
@@ -206,6 +222,7 @@ class PartLayer extends DocLayer {
     String? name,
     this.phone = 'phone',
     this.morph,
+    this.alone,
     this.index = 0,
     this.partKind,
     this.lift = 0,
@@ -237,8 +254,13 @@ class PartLayer extends DocLayer {
   /// Whether its path takes it off its slot: a key with x, y or z not 0.
   bool get moves => path.any((k) => k.at.x != 0 || k.at.y != 0 || k.at.z != 0);
 
+  /// When it leaves the glass: its [lift], or sooner if it goes on
+  /// [alone] before then (alone, it has to be off the glass).
+  double get liftsAt =>
+      alone == null ? lift : (alone!.at < lift ? alone!.at : lift);
+
   @override
-  (double, double) span(double duration) => (lift, duration);
+  (double, double) span(double duration) => (liftsAt, duration);
 
   @override
   bool animates(Prop prop) =>

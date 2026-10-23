@@ -100,6 +100,14 @@ abstract final class Presets {
     Prop.scale: [DocKey(0, 1), DocKey(1, 0.94)],
   }, about: 'goes soft and fades away');
 
+  /// Turns in from the side, edge first, and settles flat facing the
+  /// camera: a card or a panel arriving on its own.
+  static final turnIn = PresetDef('Turn in', 0.8, {
+    Prop.rotateY: [DocKey(0, 70), DocKey(1, 0, ease: DocEase.cinematic)],
+    Prop.x: [DocKey(0, 90), DocKey(1, 0, ease: DocEase.cinematic)],
+    Prop.opacity: [DocKey(0, 0), DocKey(0.35, 1)],
+  }, about: 'turns in from the side and settles flat');
+
   /// Every preset, in the order the editor lists them.
   static final all = [
     riseIn,
@@ -110,6 +118,7 @@ abstract final class Presets {
     liftOff,
     blurIn,
     blurOut,
+    turnIn,
   ];
 
   /// The preset called [name], or null.

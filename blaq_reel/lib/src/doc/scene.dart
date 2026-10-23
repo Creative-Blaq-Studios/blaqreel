@@ -15,6 +15,7 @@ import 'dart:io';
 import 'dart:ui' show Color;
 
 import 'action.dart';
+import 'alone.dart';
 import 'backdrop.dart';
 import 'color.dart';
 import 'ease.dart';
@@ -257,6 +258,10 @@ class SceneDoc {
           fill: legacy,
           ease: legacy ? DocEase.cinematic : DocEase.smooth,
         ),
+        screen: [
+          for (final m in j['cameraScreen'] as List? ?? const [])
+            ScreenMove.fromJson(_map(m)!),
+        ],
       ),
       phone: _readPhone(j['screen']! as String, phoneJson, 'phone'),
       morePhones: [
@@ -307,6 +312,8 @@ class SceneDoc {
         'background': [for (final c in g.colours) colorHex(c)],
       if (g != null && g.image != null) 'ground': g.toJson(),
       'camera': writeKeys(camera.tracks),
+      if (camera.screen.isNotEmpty)
+        'cameraScreen': [for (final m in camera.screen) _numbers(m.toJson())],
       if (phoneJson.isNotEmpty) 'phone': phoneJson,
       if (phones.length > 1)
         'phones': [
@@ -357,6 +364,9 @@ class SceneDoc {
     }
 
     layer(camera, other.camera);
+    camera.screen
+      ..clear()
+      ..addAll(other.camera.screen);
     // The first phone stays this object (its id may change); the others
     // become the other scene's.
     final first = other.phone;
@@ -366,7 +376,8 @@ class SceneDoc {
         ..screen = first.screen
         ..focus = first.focus
         ..touches = first.touches
-        ..touchColour = first.touchColour;
+        ..touchColour = first.touchColour
+        ..framed = first.framed;
       phones
         ..removeRange(1, phones.length)
         ..addAll(other.phones.skip(1));
@@ -402,6 +413,7 @@ PartLayer _readPart(Map<String, Object?> j, int i) {
     name: j['name'] as String?,
     phone: j['phone'] as String? ?? 'phone',
     morph: j['morph'] as String?,
+    alone: AloneClip.fromJson(j['alone']),
     index: (j['index'] as num? ?? 0).toInt(),
     partKind: PartKind.tryParse(j['kind'] as String?),
     lift: _d(j['lift']),
@@ -445,6 +457,7 @@ Map<String, Object?> _writePart(PartLayer p) {
     if (p.name != p.type) 'name': p.name,
     if (p.phone != 'phone') 'phone': p.phone,
     if (p.morph != null) 'morph': p.morph,
+    if (p.alone != null) 'alone': _numbers(p.alone!.toJson()),
     if (p.index != 0) 'index': p.index,
     if (p.partKind != null) 'kind': p.partKind!.key,
     if (!p.visible) 'visible': false,
@@ -475,6 +488,7 @@ PhoneLayer _readPhone(String screen, Map<String, Object?>? j, String id) =>
       touchColour: j?['touchColour'] == null
           ? null
           : parseColorHex(j!['touchColour']! as String),
+      framed: j?['frame'] != 'none',
       visible: j?['visible'] as bool? ?? true,
       tracks: readKeys(j?['keys'] as List?, Prop.layer),
       presets: _readPresets(j?['presets'] as List?),
@@ -487,6 +501,7 @@ Map<String, Object?> _writePhone(PhoneLayer p) => {
   if (p.focus != ScreenFocus.unchanged) 'focus': p.focus.key,
   if (p.touches != TouchStyle.press) 'touches': p.touches.key,
   if (p.touchColour != null) 'touchColour': colorHex(p.touchColour!),
+  if (!p.framed) 'frame': 'none',
   if (p.tracks.values.any((t) => !t.isEmpty)) 'keys': writeKeys(p.tracks),
   if (p.presets.isNotEmpty) 'presets': _writePresets(p.presets),
   if (p.actions.isNotEmpty) 'actions': [for (final a in p.actions) a.toJson()],
@@ -585,3 +600,12 @@ Map<String, Object?>? _map(Object? v) =>
 
 double _d(Object? v, [double fallback = 0]) =>
     v == null ? fallback : (v as num).toDouble();
+
+/// [j] with its numbers as a scene file writes them (to a millionth).
+Map<String, Object?> _numbers(Map<String, Object?> j) => {
+  for (final e in j.entries)
+    e.key: switch (e.value) {
+      final double v => jsonNum(v),
+      final v => v,
+    },
+};

@@ -2,6 +2,26 @@
 
 ## Unreleased (render-3d)
 
+### Leaving the device behind
+
+- **`frame none`** on a phone: its screen alone, in its own corners, on a
+  soft shadow; the editor's phone inspector has a Frame choice.
+- **`alone at <t> [for <t>] [until <t>] [place centre]`** on a part:
+  everything else of its phone fades (the body first, so the screen fades
+  over the ground), the part stays on a wide soft shadow of its own, and
+  `until` brings the phone back round it. `place centre` glides it to the
+  middle of the screen.
+- **`into screen at <t> for <t> [to fit]`** and **`out of screen`** on the
+  camera: in until the screen fills the frame (its corners squaring off)
+  or fits it whole, the body gone, so the film goes on in the app itself.
+- **A part in a sentence**: `text "Share [part-0] one code"` makes room
+  for the part between the words and draws it there, flat in the frame;
+  it comes in with the reveal and glides on to its own place once the
+  words go. The script warns about words holding a part the scene lacks.
+- **`turn in`**, a preset: in from the side, edge first, settling flat.
+- The 3D phone now fades as one picture, so nothing inside it shows
+  through.
+
 ### Pointing at the action
 
 - **Nine pointing actions** in a `.reel`, drawn on the phone's screen under

@@ -6,6 +6,7 @@
 // The parser, the writer, autocomplete, hover help and the diagnostics all
 // read this; nothing else lists a word.
 import '../doc/action.dart';
+import '../doc/alone.dart';
 import '../doc/ease.dart';
 import '../doc/export.dart';
 import '../doc/join.dart';
@@ -1181,6 +1182,42 @@ abstract final class ReelSchema {
         Prop.camera,
         about: 'A camera key: where the camera is at this time.',
       ),
+      LineForm(
+        'into',
+        const ['into', 'screen'],
+        clauses: [
+          _at,
+          _for,
+          Clause(
+            'to',
+            const ['to'],
+            Slot(
+              'to',
+              SlotKind.choice,
+              about: 'How the screen takes the frame once in.',
+              choices: [
+                for (final f in ScreenFit.values) Choice(f.key, f.about),
+              ],
+            ),
+            about:
+                'How the screen takes the frame once in: fill (left out) or '
+                'fit.',
+          ),
+          _ease,
+        ],
+        about:
+            'The camera goes into the first phone\'s screen until the screen '
+            'is the frame, and the phone\'s body is gone: the film goes on in '
+            'the app itself. Its keys wait while it is in.',
+      ),
+      LineForm(
+        'out',
+        const ['out', 'of', 'screen'],
+        clauses: [_at, _for, _ease],
+        about:
+            'The camera comes back out of the screen to its own keys, the '
+            'phone\'s body coming back round the screen.',
+      ),
     ]),
     BlockSchema('phone', 'the phone', [
       const LineForm(
@@ -1208,6 +1245,25 @@ abstract final class ReelSchema {
           ),
         ],
         about: 'What the rest of the screen does while parts are lifted.',
+        once: true,
+      ),
+      LineForm(
+        'frame',
+        const ['frame'],
+        args: [
+          Slot(
+            'frame',
+            SlotKind.choice,
+            about: 'Whether the phone\'s body is drawn round its screen.',
+            choices: const [
+              Choice('phone', 'the phone\'s body round the screen'),
+              Choice('none', 'the screen alone, with no phone round it'),
+            ],
+          ),
+        ],
+        about:
+            'The phone\'s body: phone (left out), or none for its screen '
+            'alone, with a soft shadow under it.',
         once: true,
       ),
       LineForm(
@@ -1298,6 +1354,46 @@ abstract final class ReelSchema {
         ['lift', 'at'],
         args: [Slot('lift', SlotKind.time, about: 'When it leaves the glass.')],
         about: 'When it leaves the glass.',
+        once: true,
+      ),
+      LineForm(
+        'alone',
+        const ['alone'],
+        clauses: [
+          _at,
+          const Clause(
+            'for',
+            ['for'],
+            Slot('for', SlotKind.time, about: 'How long the rest takes to go.'),
+            about: 'How long the rest of the phone takes to go (0.6s).',
+          ),
+          const Clause(
+            'until',
+            ['until'],
+            Slot('until', SlotKind.time, about: 'When the rest comes back.'),
+            about:
+                'When the rest of the phone starts to come back round it; left '
+                'out, never.',
+          ),
+          const Clause(
+            'place',
+            ['place'],
+            Slot(
+              'place',
+              SlotKind.choice,
+              about: 'Where the part goes as the rest leaves.',
+              choices: [
+                Choice('slot', 'it stays where it is'),
+                Choice('centre', 'it glides to the middle of the screen'),
+              ],
+            ),
+            about:
+                'Where it goes as the rest leaves: slot (left out) or centre.',
+          ),
+        ],
+        about:
+            'The part goes on alone: everything else of its phone (the body, '
+            'the screen, its other parts) fades, and the part stays.',
         once: true,
       ),
       LineForm(

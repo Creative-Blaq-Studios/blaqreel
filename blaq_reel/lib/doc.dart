@@ -20,6 +20,7 @@
 library;
 
 export 'src/doc/action.dart';
+export 'src/doc/alone.dart';
 export 'src/doc/backdrop.dart';
 export 'src/doc/color.dart';
 export 'src/doc/ease.dart';

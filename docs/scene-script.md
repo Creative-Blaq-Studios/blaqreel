@@ -337,6 +337,7 @@ A key line keys every property it names at that time, arriving along its `ease` 
 | `name "<name>"` | What the editor calls it (the screen's name when left out). |
 | `hidden` | Not drawn, in the preview or the render. |
 | `touches press\|fingertip\|ripple\|cursor\|none [colour <colour>]` | The mark drawn on this screen wherever a `tap` presses, a `touch` points or a seam presses through `ReelSeams`, under the camera so it moves with the phone. `press` (left out): a soft disc that presses in over the first fifth, then a ring that spreads as the finger lets go, 0.52 s. `fingertip`: a grey fingertip with a white rim, held for the press, gone 0.15 s after. `ripple`: a thin ring that opens and fades, 0.5 s. `none`: no mark. `colour` is the mark's (ink, #17181A, when left out); white reads on a dark screen. |
+| `frame phone\|none` | The phone's body round its screen. `none` shows the screen alone, its own corners, standing on a soft shadow (a wide faint shade and a closer one at its foot): a cleaner shot, or a web or tablet look. Left out, `phone`. |
 | `focus dim` / `focus blur` | What the rest of the screen does while parts are lifted. Left out, it stays as it is (the default, and usually best). `dim` lays a 38% dark wash over it, which turns a light screen grey; `blur` softens it. Either covers what the parts leave in their slots too. |
 | `at …` | A key (above). |
 | presets, actions | (below) |
@@ -352,6 +353,7 @@ A key line keys every property it names at that time, arriving along its `ease` 
 | `hidden` | Not drawn. |
 | `lift at <time>` | When it leaves the glass. The part has to be on the screen only from then: one the app builds later (a row as speech is heard, a chart once an answer comes) is looked for every frame until its lift, and a render fails naming it only when it is still missing at its lift. |
 | `leave original\|ghost\|gap\|well\|skeleton` | What it leaves in its slot. Left out: its kind's default (rows and cards a ghost; buttons, text and fields the original; photos a gap), except that a part that moves off its slot (any `move` key with x, y or z not 0) never leaves its original, which would show it twice: it leaves a ghost (a photo a gap). `lsp --check` warns when `leave original` is written on a part that moves. What it leaves keeps the part's shape: a card's own corners, or for a part that draws no background of its own (a row of a list) its slot inside the corners of the card that holds it. Such a part lifts on a background of the colour it sat on, in that card's corners (else the kit's `liftRadius`). |
+| `alone at <time> [for <time>] [until <time>] [place slot\|centre]` | The part goes on alone: from `at`, over `for` (0.6s), everything else of its phone fades: the body first (in the first 45% of the way, so the screen fades over the ground, not over the black glass), the screen with what parts leave and their marks, and its other parts. The part stays, on a wide soft shadow of its own close under it. From `until` the rest comes back over the same length (the screen first, then the body). `place centre` glides it to the middle of the screen as the rest goes (and back to its slot as it returns). A part that goes alone before its `lift at` leaves the glass then. |
 | `shadow <percent>` | How dark its shadow gets (18%). |
 | `ghost <percent> [blur <n>] [saturation <percent>] [patch <colour>]` | How a ghost looks. |
 | `at <time> move <x y z> [bend <x y z>] [in <x y z>] [out <x y z>] [ease …]` | A key of its path: x and y from its slot, z above the glass. `bend` is a smooth handle (it leaves along it and arrives along its opposite); `in` and `out` set the two sides apart. Without `ease`, the path keeps its own even timing. Path keys go in time order. |
@@ -359,6 +361,17 @@ A key line keys every property it names at that time, arriving along its `ease` 
 | presets, actions | (below) |
 
 The editor writes a part's `at` lines in time order, a path key first when both fall at once.
+
+### Under `camera`
+
+Its key lines (above), and:
+
+| Line | Means |
+| --- | --- |
+| `into screen at <time> for <time> [to fill\|fit] [ease …]` | The camera goes into the first phone's screen: from its keyed pose to one looking straight at the glass (following the phone's turns about x and y, its place and size), as close as makes the screen fill the frame (`fill`, left out: it covers the frame, cut at top and bottom in a tall one) or show whole (`fit`). The phone's body goes over the second half of the way; with `fill` the screen's corners square off as it arrives, so once in the frame is the app itself. While in, the camera's keys wait. `ease` is `cinematic` when left out. |
+| `out of screen at <time> for <time> [ease …]` | Back out to the keys, the body coming back over the first half of the way, the screen leaving the frame as the way in left it. |
+
+The moves are kept in time order; a phone turned about z keeps that turn on screen (an orbiting camera cannot roll).
 
 ### Under `text`
 
@@ -374,13 +387,15 @@ The editor writes a part's `at` lines in time order, a path key first when both 
 | `swap each <time> [at <time>]` | Words in a slot `{Collect\|Organize\|Prioritize}` swap in place: the old word goes up into a blur, the new one comes up out of it, and the words round it glide to their new places over half a second. `each` is how long each word stays (1.2 s); `at` when the first swap happens (one `each` after the words are in, left out). |
 | `hidden`, `at …`, presets, actions | As for the phone. |
 
+**A part in a sentence.** `[<part id>]` in the words holds that part in the line: `text "Share [part-0] one code"`. The words make room for it, the part's shape, 1.9 times the words' size tall, centred on the line, and the part is drawn there, flat in the frame whatever the camera does, moving with the words' place and size. It is a unit of the reveal (it comes in with its turn, rising out of a blur), and it does not take the words' opacity: when the words fade, it stays. Once the words' `to` has passed it glides on to its own place (its slot, its keys) over 0.7 s, so a beat can go from a sentence to the part alone (with the phone `hidden`) or back into its screen. It is off the glass from when the words come on. The part must be on the phone drawn last (the one that draws the words); a line holds each part once. `\[` is a bracket. Swaps glide it with the words; a rolling list holds no parts.
+
 The words are laid out once, as the font sets them (kerning, ligatures, wrapping and alignment are the font's), and every unit moves from that layout: at rest a line is exactly plain text, to the pixel, and a unit lands exactly where the whole line puts it (`test/kinetic_text_test.dart` checks both). `\{` is a brace.
 
 ### Presets
 
 | Line | Means |
 | --- | --- |
-| `rise in`, `fade out`, `pop`, `slide`, `fly in`, `lift off`, `blur in`, `blur out` + `at <time> for <time>` | A saved preset dropped on the layer. `blur in` arrives large and out of focus and sharpens into place; `blur out` goes soft and fades. |
+| `rise in`, `fade out`, `pop`, `slide`, `fly in`, `lift off`, `blur in`, `blur out`, `turn in` + `at <time> for <time>` | A saved preset dropped on the layer. `blur in` arrives large and out of focus and sharpens into place; `blur out` goes soft and fades; `turn in` turns in from the side (70° about y, 90 points right), edge first, and settles flat facing the camera. |
 | `preset "<name>" at <time> for <time>` | A preset of your own, by name. |
 | indented `at <percent> …` | The preset's own keys on its own clock (0% is its start, 100% its end). They replace the saved ones. Moves, turns, blur and corners add to the layer's; scale and opacity multiply; a tint washes over. |
 | indented `no keys` | All its keys were taken away. |
