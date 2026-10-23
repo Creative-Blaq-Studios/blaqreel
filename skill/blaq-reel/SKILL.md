@@ -565,8 +565,16 @@ What to put in:
 - **The app acting**: `type "<words>" at … for …` into a host seam (the
   speech seam by default), `tap ["<widget>"]` (a real press, with a touch
   mark drawn on it), `touch ["<widget>"]` (the mark alone, nothing
-  pressed), `scroll by <points>`. Taps are seen: every press shows its
-  mark (`touches` on the phone changes the style or turns it off).
+  pressed), `scroll by <points>`, `drag "<widget>" down <points>` (a real
+  drag). Taps are seen: every press shows its mark (`touches` on the phone
+  changes the style or turns it off; `touches cursor` is a pointer, for a
+  wide film or a web app).
+- **Pointing at what happened**: `point` (a ring, brackets or a
+  spotlight), `count` (a figure counting in the app's own type), `badge`,
+  `pill` ("Saved"), `tip` (naming a control), `mark` (a highlighter across
+  words), `scan`, `check`, `pulse`; `reveal roll` turns a list of words on
+  a drum. Use one where it says what the app just did; they replace the
+  lifts that only pointed. Never two at once on one widget.
 - **Morphs**: the same `morph <name>` on a part in two neighbouring scenes
   flies it across the join.
 - **Titles** (`title`, on the film's clock, over every scene) and **words**

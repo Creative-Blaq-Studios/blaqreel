@@ -771,6 +771,18 @@ class _ActionsSection extends StatelessWidget {
       'Tap ${a.target.isEmpty ? 'it' : '“${a.target}”'} · ${secs(a.at)}',
     ActionKind.touch =>
       'Touch ${a.target.isEmpty ? 'it' : '“${a.target}”'} · ${secs(a.at)}',
+    ActionKind.pill || ActionKind.tip || ActionKind.mark =>
+      '${a.kind.label} “${a.text}” · ${secs(a.at)} for ${secs(a.length)}',
+    ActionKind.count || ActionKind.badge =>
+      '${a.kind.label} ${a.target.isEmpty ? 'it' : '“${a.target}”'} to '
+          '${a.to ?? 0} · ${secs(a.at)} for ${secs(a.length)}',
+    ActionKind.drag ||
+    ActionKind.point ||
+    ActionKind.scan ||
+    ActionKind.check ||
+    ActionKind.pulse =>
+      '${a.kind.label} ${a.target.isEmpty ? 'it' : '“${a.target}”'} · '
+          '${secs(a.at)} for ${secs(a.length)}',
     ActionKind.scroll =>
       'Scroll ${a.by.round()} pt · ${secs(a.at)} for ${secs(a.length)}',
   };

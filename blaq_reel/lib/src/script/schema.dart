@@ -456,7 +456,187 @@ abstract final class ReelSchema {
       ],
       about: 'Scroll: ${ActionKind.scroll.about}.',
     ),
+    LineForm(
+      'drag',
+      const ['drag'],
+      args: const [_widget],
+      clauses: [
+        const Clause(
+          'right',
+          ['right'],
+          Slot('right', SlotKind.number, about: 'Points right (left is -).'),
+          about: 'How far right it is dragged, in points (left is negative).',
+        ),
+        const Clause(
+          'down',
+          ['down'],
+          Slot('down', SlotKind.number, about: 'Points down (up is -).'),
+          about: 'How far down it is dragged, in points (up is negative).',
+        ),
+        _at,
+        _for,
+      ],
+      about:
+          'Drag: ${ActionKind.drag.about}: pressed, moved and let go over '
+          'the clip.',
+    ),
+    LineForm(
+      'point',
+      const ['point'],
+      args: const [_widget],
+      clauses: [
+        Clause(
+          'as',
+          const ['as'],
+          const Slot(
+            'as',
+            SlotKind.choice,
+            about: 'How it marks the widget.',
+            choices: [
+              Choice('ring', 'a ring round it, the rest dimmed (left out)'),
+              Choice('brackets', 'corner brackets closing on it'),
+              Choice('spot', 'only it lit, the rest dimmed hard'),
+            ],
+          ),
+          about: 'How: ring (left out), brackets or spot.',
+        ),
+        _at,
+        _for,
+      ],
+      about: 'Focus: ${ActionKind.point.about}.',
+    ),
+    LineForm(
+      'count',
+      const ['count'],
+      args: const [_widget],
+      clauses: [
+        const Clause(
+          'to',
+          ['to'],
+          Slot('to', SlotKind.number, about: 'The number it ends on.'),
+          about: 'The number it ends on.',
+          required: true,
+        ),
+        const Clause(
+          'from',
+          ['from'],
+          Slot('from', SlotKind.number, about: 'Where it starts.'),
+          about: 'Where it starts (0 when left out).',
+        ),
+        const Clause(
+          'as',
+          ['as'],
+          Slot('as', SlotKind.text, about: 'How it is written: "R#,##0.00".'),
+          about:
+              'How the number is written: its prefix, grouping, decimals and '
+              'suffix, as "R#,##0.00" or "#%"; left out, the widget\'s own.',
+        ),
+        const Clause(
+          'on',
+          ['on'],
+          Slot('on', SlotKind.colour, about: 'The plate\'s colour.'),
+          about:
+              'The colour the figure sits on, covering the app\'s; left out, '
+              'the colour behind the widget.',
+        ),
+        _at,
+        _for,
+      ],
+      about: 'Count: ${ActionKind.count.about}, in the widget\'s own type.',
+    ),
+    LineForm(
+      'badge',
+      const ['badge'],
+      args: const [_widget],
+      clauses: [
+        const Clause(
+          'to',
+          ['to'],
+          Slot('to', SlotKind.number, about: 'The number it ends on.'),
+          about: 'The number it climbs to.',
+          required: true,
+        ),
+        const Clause(
+          'from',
+          ['from'],
+          Slot('from', SlotKind.number, about: 'Where it starts.'),
+          about: 'Where it starts (1 when left out).',
+        ),
+        _at,
+        _for,
+      ],
+      about: 'Badge: ${ActionKind.badge.about}.',
+    ),
+    for (final k in [ActionKind.pill, ActionKind.tip])
+      LineForm(
+        k.key,
+        [k.key],
+        args: const [Slot('text', SlotKind.text, about: 'The words in it.')],
+        clauses: [
+          const Clause(
+            'on',
+            ['on'],
+            Slot('on', SlotKind.text, about: 'The widget, by words or type.'),
+            about: 'The widget it is beside, by its words or its type.',
+          ),
+          _place,
+          _at,
+          _for,
+        ],
+        about: '${k.label}: ${k.about}.',
+      ),
+    LineForm(
+      'mark',
+      const ['mark'],
+      args: const [
+        Slot('text', SlotKind.text, about: 'The words on the screen.'),
+      ],
+      clauses: [
+        const Clause(
+          'on',
+          ['on'],
+          Slot('on', SlotKind.text, about: 'The widget the words are in.'),
+          about: 'The widget the words are in, when they are on it twice.',
+        ),
+        _at,
+        _for,
+      ],
+      about: 'Mark: ${ActionKind.mark.about}, left to right over the clip.',
+    ),
+    for (final k in [ActionKind.scan, ActionKind.check, ActionKind.pulse])
+      LineForm(
+        k.key,
+        [k.key],
+        args: const [_widget],
+        clauses: [_at, _for],
+        about: '${k.label}: ${k.about}.',
+      ),
   ];
+
+  /// The widget an action acts on, by its words or its type's name.
+  static const _widget = Slot(
+    'target',
+    SlotKind.text,
+    optional: true,
+    about: 'The widget, by its words or type; left out, this layer\'s.',
+  );
+
+  static const _place = Clause(
+    'place',
+    ['place'],
+    Slot(
+      'place',
+      SlotKind.choice,
+      about: 'Where it sits.',
+      choices: [
+        Choice('above', 'above the widget (left out)'),
+        Choice('below', 'below it'),
+        Choice('left', 'to its left'),
+        Choice('right', 'to its right'),
+      ],
+    ),
+    about: 'Where it sits: above (left out), below, left or right.',
+  );
 
   static const _hidden = LineForm(
     'hidden',

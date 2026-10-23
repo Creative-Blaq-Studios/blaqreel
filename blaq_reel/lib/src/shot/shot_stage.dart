@@ -11,6 +11,18 @@ import 'package:clock/clock.dart' show Clock;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/material.dart'
+    show
+        ButtonStyleButton,
+        Card,
+        IconButton,
+        Ink,
+        InkResponse,
+        InkWell,
+        Material,
+        MaterialType,
+        Scaffold,
+        Theme;
 import 'package:flutter/widgets.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
@@ -42,6 +54,8 @@ import '../time.dart';
 import '../words/kinetic_text.dart';
 import 'backing.dart';
 import 'press.dart';
+import 'action_marks.dart';
+import 'cursor.dart';
 import 'touch_mark.dart';
 
 /// A shot is laid out at half its frame's pixels and captured at 2×.
@@ -536,7 +550,11 @@ class _ShotStageState extends State<ShotStage> {
     final out = <(Offset, TouchMarkFrame)>[];
     for (final a in s.actions) {
       final kind = a.clip.kind;
-      if (kind != ActionKind.tap && kind != ActionKind.touch) continue;
+      if (kind != ActionKind.tap &&
+          kind != ActionKind.touch &&
+          kind != ActionKind.drag) {
+        continue;
+      }
       final f = touchMarkAt(style, s.t - a.clip.at, a.clip.length);
       if (f == null) continue;
       final box = _targetElement(a.layerId, a.clip.target)?.findRenderObject();
@@ -549,6 +567,214 @@ class _ShotStageState extends State<ShotStage> {
       final f = touchMarkAt(style, s.t - start, _seamHeld);
       if (f != null) out.add((m.at, f));
     }
+    return out;
+  }
+
+  /// What the pointing actions under way draw now (a focus, a count, a
+  /// pill …), each with its widget's box in the screen's points.
+  List<MarkTarget> _pointMarks() {
+    final s = _now;
+    final screen = _screenBox;
+    if (screen == null) return const [];
+    final out = <MarkTarget>[];
+    for (final a in s.actions) {
+      final c = a.clip;
+      if (!_pointing.contains(c.kind)) continue;
+      final age = s.t - c.at;
+      // A mark is drawn through its clip and a short fall after it.
+      if (age < 0 || age > c.length + 1.5) continue;
+      final e = _targetElement(
+        a.layerId,
+        c.kind == ActionKind.mark ? '' : c.target,
+      );
+      Element? words;
+      if (c.kind == ActionKind.mark) {
+        final root = _screenKey.currentContext;
+        final within =
+            (c.target.isEmpty ? null : _targetElement(a.layerId, c.target)) ??
+            (root is Element ? root : null);
+        words = within == null
+            ? null
+            : _ShotStageState._find(within, Pick.text(c.text, contains: true));
+      }
+      // A check, a pulse or a pill named by a button's words is about the
+      // button: the words climb to what can be pressed round them.
+      final element =
+          words ??
+          (c.kind == ActionKind.check ||
+                  c.kind == ActionKind.pulse ||
+                  c.kind == ActionKind.pill
+              ? _pressableAround(e)
+              : e);
+      final box = element?.findRenderObject();
+      if (element == null ||
+          box is! RenderBox ||
+          !box.attached ||
+          !box.hasSize) {
+        continue;
+      }
+      final rect = MatrixUtils.transformRect(
+        box.getTransformTo(screen),
+        Offset.zero & box.size,
+      );
+      RenderParagraph? paragraph;
+      if (c.kind == ActionKind.count || c.kind == ActionKind.mark) {
+        paragraph = _paragraphIn(box, digits: c.kind == ActionKind.count);
+      }
+      final shape = PartShape.of(element);
+      out.add(
+        MarkTarget(
+          clip: c,
+          age: age,
+          rect: rect,
+          radius: math.min(shape?.radius ?? 12, rect.shortestSide / 2),
+          paragraph: paragraph,
+          toScreen: paragraph?.getTransformTo(screen),
+          // What the mark is drawn on: behind a count's figure; the widget's
+          // own colour under a check (a check on a button sits on it).
+          plate: switch (c.kind) {
+            ActionKind.count =>
+              c.colour != null ? Color(c.colour!) : _colourBehind(element),
+            ActionKind.check => _colourOf(element) ?? _colourBehind(element),
+            _ => _colourBehind(element),
+          },
+        ),
+      );
+    }
+    return out;
+  }
+
+  static const _pointing = {
+    ActionKind.point,
+    ActionKind.count,
+    ActionKind.badge,
+    ActionKind.pill,
+    ActionKind.tip,
+    ActionKind.mark,
+    ActionKind.scan,
+    ActionKind.check,
+    ActionKind.pulse,
+  };
+
+  /// The first paragraph in [box] (with digits in it, for a count).
+  static RenderParagraph? _paragraphIn(RenderBox box, {bool digits = false}) {
+    RenderParagraph? found;
+    void visit(RenderObject r) {
+      if (found != null) return;
+      if (r is RenderParagraph &&
+          (!digits || r.text.toPlainText().contains(RegExp('[0-9]')))) {
+        found = r;
+        return;
+      }
+      r.visitChildren(visit);
+    }
+
+    visit(box);
+    return found;
+  }
+
+  /// What can be pressed round [e] (a button, a chip, a tile), when [e] is
+  /// only its words; else [e].
+  static Element? _pressableAround(Element? e) {
+    if (e == null) return null;
+    final w = e.widget;
+    if (w is! Text && w is! RichText) return e;
+    Element? found;
+    var depth = 0;
+    e.visitAncestorElements((a) {
+      final hit = switch (a.widget) {
+        InkWell(:final onTap) || InkResponse(:final onTap) => onTap != null,
+        GestureDetector(:final onTap) => onTap != null,
+        ButtonStyleButton() || IconButton() => true,
+        _ => false,
+      };
+      if (hit) {
+        found = a;
+        return false;
+      }
+      return ++depth < 10;
+    });
+    return found ?? e;
+  }
+
+  /// The colour [e] paints itself in, when it fills a box of its own (a
+  /// button, a chip): the first coloured box in it.
+  static Color? _colourOf(Element e) {
+    Color? found;
+    void visit(Element x) {
+      if (found != null) return;
+      final c = switch (x.widget) {
+        ColoredBox(:final color) => color,
+        Container(:final color?) => color,
+        Container(decoration: BoxDecoration(:final color?)) => color,
+        DecoratedBox(decoration: BoxDecoration(:final color?)) => color,
+        Material(:final color?, :final type)
+            when type != MaterialType.transparency =>
+          color,
+        Ink(decoration: BoxDecoration(:final color?)) => color,
+        _ => null,
+      };
+      if (c != null && c.a > 0.95) {
+        found = c;
+        return;
+      }
+      x.visitChildElements(visit);
+    }
+
+    visit(e);
+    return found;
+  }
+
+  /// The colour the app draws behind [e]: the nearest coloured box, card,
+  /// surface or page above it.
+  static Color _colourBehind(Element e) {
+    Color? found;
+    e.visitAncestorElements((a) {
+      final w = a.widget;
+      final c = switch (w) {
+        ColoredBox(:final color) => color,
+        Container(:final color?) => color,
+        Container(decoration: BoxDecoration(:final color?)) => color,
+        DecoratedBox(decoration: BoxDecoration(:final color?)) => color,
+        Material(:final color?, :final type)
+            when type != MaterialType.transparency =>
+          color,
+        Card(:final color?) => color,
+        Scaffold(:final backgroundColor?) => backgroundColor,
+        _ => null,
+      };
+      if (c != null && c.a > 0.95) {
+        found = c;
+        return false;
+      }
+      return true;
+    });
+    return found ?? Theme.of(e).scaffoldBackgroundColor;
+  }
+
+  /// The pointer's stops: the scene's taps, touches, drags and typing that
+  /// name a widget, in time order, where each widget is now.
+  List<CursorStop> _cursorStops() {
+    final screen = _screenBox;
+    if (screen == null) return const [];
+    final out = <CursorStop>[];
+    for (final a in _now.actions) {
+      final c = a.clip;
+      final kind = c.kind;
+      final points =
+          kind == ActionKind.tap ||
+          kind == ActionKind.touch ||
+          kind == ActionKind.drag ||
+          (kind == ActionKind.type && c.target.isNotEmpty);
+      if (!points) continue;
+      final e = _targetElement(a.layerId, c.target);
+      final box = e?.findRenderObject();
+      if (box is! RenderBox) continue;
+      final at = ScreenPresses.centreIn(screen, box);
+      if (at == null) continue;
+      out.add(CursorStop(c, at, cursorShapeOver(e)));
+    }
+    out.sort((x, y) => x.clip.at.compareTo(y.clip.at));
     return out;
   }
 
@@ -1574,6 +1800,44 @@ class _ShotStageState extends State<ShotStage> {
         ),
       );
     }
+    // What the pointing actions draw, and the pointer.
+    final points = _pointMarks();
+    final palette = widget.kit.palette;
+    if (points.isNotEmpty) {
+      screenChildren.add(
+        Positioned.fill(
+          key: const ValueKey('point-marks'),
+          child: IgnorePointer(
+            child: CustomPaint(
+              painter: ActionMarksPainter(
+                points,
+                MarkColours(
+                  accent: palette?.accent ?? const Color(0xFFFF6B00),
+                  onAccent: palette?.onAccent ?? const Color(0xFFFFFFFF),
+                  ink: palette?.ink ?? const Color(0xFF17181A),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    if (widget.scene.phone.touches == TouchStyle.cursor) {
+      final screenSize = _screenBox?.size;
+      final pointer = screenSize == null
+          ? null
+          : cursorAt(_cursorStops(), s.t, screenSize, dragOffset);
+      if (pointer != null) {
+        screenChildren.add(
+          Positioned.fill(
+            key: const ValueKey('cursor'),
+            child: IgnorePointer(
+              child: CustomPaint(painter: _CursorPainter(pointer)),
+            ),
+          ),
+        );
+      }
+    }
     // What the rest of the screen does while parts are lifted covers what
     // they leave too: a patch read off the screen as it was must dim (or
     // blur) with the screen round it, or it shows as a bright box.
@@ -2147,7 +2411,19 @@ class ShotActor {
     }
     for (final a in state.actions) {
       switch (a.clip.kind) {
-        case ActionKind.type || ActionKind.touch:
+        case ActionKind.drag:
+          _drag(a);
+        case ActionKind.type ||
+            ActionKind.touch ||
+            ActionKind.point ||
+            ActionKind.count ||
+            ActionKind.badge ||
+            ActionKind.pill ||
+            ActionKind.tip ||
+            ActionKind.mark ||
+            ActionKind.scan ||
+            ActionKind.check ||
+            ActionKind.pulse:
           break;
         case ActionKind.tap:
           _tap(a);
@@ -2182,6 +2458,28 @@ class ShotActor {
       if (_presses.down(a.clip, screen, box) == null) return;
       _pressed[a.clip] = true;
     } else if (a.progress >= 1 && down == true) {
+      _pressed[a.clip] = false;
+      _presses.up(a.clip);
+    }
+  }
+
+  /// A drag goes down on its widget as its clip starts, holds a moment (a
+  /// drag that waits for a long press needs it), moves over the middle of
+  /// the clip on an ease, and lets go as it ends.
+  void _drag(ActionState a) {
+    final down = _pressed[a.clip];
+    if (a.progress > 0 && a.progress < 1 && down == null) {
+      final state = handle._state;
+      final screen = state?._screenBox;
+      final target = state?._targetElement(a.layerId, a.clip.target);
+      final box = target?.findRenderObject();
+      if (screen == null || box is! RenderBox) return;
+      if (_presses.down(a.clip, screen, box) == null) return;
+      _pressed[a.clip] = true;
+    }
+    if (_pressed[a.clip] != true) return;
+    _presses.moveTo(a.clip, dragOffset(a.clip, a.progress));
+    if (a.progress >= 1) {
       _pressed[a.clip] = false;
       _presses.up(a.clip);
     }
@@ -2277,4 +2575,31 @@ class _MissingScreen extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Where a drag clip has its widget at [progress] (0 to 1), from where it
+/// was pressed: still for the first fifth (the press), moving on a smooth
+/// ease to the middle of the last tenth, then still until it is let go.
+Offset dragOffset(ActionClip clip, double progress) {
+  final k = ((progress - 0.2) / 0.7).clamp(0.0, 1.0);
+  final e = k * k * k * (k * (k * 6 - 15) + 10);
+  return Offset(clip.right * e, clip.by * e);
+}
+
+class _CursorPainter extends CustomPainter {
+  _CursorPainter(this.pointer);
+
+  final ({Offset at, CursorShape shape, double press, double opacity}) pointer;
+
+  @override
+  void paint(Canvas canvas, Size size) => paintCursor(
+    canvas,
+    pointer.at,
+    pointer.shape,
+    pointer.press,
+    pointer.opacity,
+  );
+
+  @override
+  bool shouldRepaint(_CursorPainter old) => old.pointer != pointer;
 }

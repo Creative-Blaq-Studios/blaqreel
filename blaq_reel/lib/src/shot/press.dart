@@ -41,7 +41,22 @@ class ScreenPresses {
     return at;
   }
 
-  /// Lifts the finger under [key], where it went down.
+  /// Moves the finger under [key] to [offset] from where it went down (a
+  /// drag), in the screen's points.
+  void moveTo(Object key, Offset offset) {
+    final f = _held[key];
+    if (f == null) return;
+    final to = f.down + offset;
+    final delta = to - f.at;
+    if (delta == Offset.zero) return;
+    f.at = to;
+    _send(
+      PointerMoveEvent(pointer: f.pointer, position: to, delta: delta),
+      f.result,
+    );
+  }
+
+  /// Lifts the finger under [key], where it is now.
   void up(Object key) {
     final f = _held.remove(key);
     if (f == null) return;
@@ -84,9 +99,12 @@ class ScreenPresses {
 }
 
 class _Finger {
-  _Finger(this.pointer, this.at, this.result);
+  _Finger(this.pointer, this.down, this.result) : at = down;
 
   final int pointer;
-  final Offset at;
+
+  /// Where it went down, and where it is now.
+  final Offset down;
+  Offset at;
   final HitTestResult result;
 }

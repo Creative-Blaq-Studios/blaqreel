@@ -20,6 +20,10 @@ enum TouchStyle {
   /// A thin ring that opens from the touch and fades: 0.5 s.
   ripple('ripple', 'Ripple', 'a thin ring that opens and fades'),
 
+  /// A pointer that glides from one action to the next and clicks, its
+  /// shape from what it is over: for wide films, the web and desktop apps.
+  cursor('cursor', 'Cursor', 'a pointer that glides and clicks'),
+
   /// No mark.
   none('none', 'None', 'no mark');
 
@@ -77,6 +81,7 @@ double touchMarkLength(TouchStyle style, double held) => switch (style) {
   TouchStyle.press => 0.52,
   TouchStyle.fingertip => math.max(held, 0.3) + 0.15,
   TouchStyle.ripple => 0.5,
+  TouchStyle.cursor => 0.35,
   TouchStyle.none => 0,
 };
 
@@ -119,6 +124,14 @@ TouchMarkFrame? touchMarkAt(TouchStyle style, double age, double held) {
         ring: 14 + 34 * e,
         ringOpacity: 0.6 * (1 - e),
         ringWidth: 2.5,
+      );
+    case TouchStyle.cursor:
+      // A small click ring at the pointer's tip.
+      final e = easeOut(age / 0.35);
+      return TouchMarkFrame(
+        ring: 5 + 13 * e,
+        ringOpacity: 0.5 * (1 - e),
+        ringWidth: 2,
       );
     case TouchStyle.none:
       return null;

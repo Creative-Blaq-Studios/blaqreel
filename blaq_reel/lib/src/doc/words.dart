@@ -34,7 +34,12 @@ enum WordReveal {
   drop('drop', 'Drop', 'each letter falling into place'),
 
   /// Each word turning up into place in 3D, on its own baseline.
-  turn('turn', 'Turn', 'each word turning up into place in 3D');
+  turn('turn', 'Turn', 'each word turning up into place in 3D'),
+
+  /// Each line an item on a drum turning past: the middle line sharp and a
+  /// little larger, the others curving away, softer and fainter. Each line
+  /// holds, then the drum glides on to the next.
+  roll('roll', 'Roll', 'lines turning past on a drum, the middle one sharp');
 
   const WordReveal(this.key, this.label, this.about);
 
@@ -62,6 +67,7 @@ enum WordReveal {
     type => 0.075,
     spoken => 0.32,
     drop => 0.06,
+    roll => 1.5,
   };
 
   /// How long one unit takes to arrive.
@@ -74,6 +80,7 @@ enum WordReveal {
     spoken => 0.18,
     drop => 0.5,
     turn => 0.65,
+    roll => 0,
   };
 }
 
@@ -371,6 +378,19 @@ bool caretShows(double age, double done, {double hold = 1.6}) {
 num _num(double v) {
   final r = (v * 1e6).round() / 1e6;
   return r == r.roundToDouble() ? r.round() : r;
+}
+
+/// Where a rolling list is at [age] seconds into it, in lines (a whole
+/// number while a line holds), for lines [each] seconds apart: each holds
+/// for 60% of that (the glide at most 0.6 s), then glides to the next on
+/// an ease with no jolt at either end.
+double rollPosition(double age, double each) {
+  if (age <= 0 || each <= 0) return 0;
+  final glide = math.min(0.6, each * 0.4);
+  final hold = each - glide;
+  final k = (age / each).floor();
+  final into = age - k * each;
+  return k + (into < hold ? 0 : smoothStep((into - hold) / glide));
 }
 
 /// A number from 0 to 1 spread evenly by [x]'s bits.

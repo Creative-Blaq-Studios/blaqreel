@@ -336,7 +336,7 @@ A key line keys every property it names at that time, arriving along its `ease` 
 | --- | --- |
 | `name "<name>"` | What the editor calls it (the screen's name when left out). |
 | `hidden` | Not drawn, in the preview or the render. |
-| `touches press\|fingertip\|ripple\|none [colour <colour>]` | The mark drawn on this screen wherever a `tap` presses, a `touch` points or a seam presses through `ReelSeams`, under the camera so it moves with the phone. `press` (left out): a soft disc that presses in over the first fifth, then a ring that spreads as the finger lets go, 0.52 s. `fingertip`: a grey fingertip with a white rim, held for the press, gone 0.15 s after. `ripple`: a thin ring that opens and fades, 0.5 s. `none`: no mark. `colour` is the mark's (ink, #17181A, when left out); white reads on a dark screen. |
+| `touches press\|fingertip\|ripple\|cursor\|none [colour <colour>]` | The mark drawn on this screen wherever a `tap` presses, a `touch` points or a seam presses through `ReelSeams`, under the camera so it moves with the phone. `press` (left out): a soft disc that presses in over the first fifth, then a ring that spreads as the finger lets go, 0.52 s. `fingertip`: a grey fingertip with a white rim, held for the press, gone 0.15 s after. `ripple`: a thin ring that opens and fades, 0.5 s. `none`: no mark. `colour` is the mark's (ink, #17181A, when left out); white reads on a dark screen. |
 | `focus dim` / `focus blur` | What the rest of the screen does while parts are lifted. Left out, it stays as it is (the default, and usually best). `dim` lays a 38% dark wash over it, which turns a light screen grey; `blur` softens it. Either covers what the parts leave in their slots too. |
 | `at …` | A key (above). |
 | presets, actions | (below) |
@@ -368,7 +368,7 @@ The editor writes a part's `at` lines in time order, a path key first when both 
 | `size <n>`, `weight <n>`, `colour <colour>` | The type: size in the frame's points (the frame is 540 wide), weight 100 to 900, colour. |
 | `font headline\|body\|"<family>"` | The face. `headline` (left out) and `body` are the app's own faces, from its kit (`ReelKit.type`: Khumio's are Gabarito and Plus Jakarta Sans); anything else is a font family by name, in quotes. A kit with no type sets words in BlaqReel's bundled Anton. |
 | `shows from <time> [to <time>]` | When the words are on screen. |
-| `reveal word\|letter\|type\|mask\|spoken\|drop\|turn\|none [at <time>] [each <time>]` | How the words arrive. `word`: a word at a time, each rising a little out of a blur. `letter`: the same, a letter at a time. `type`: typed behind a caret at a person's pace (keys `each` apart on average, uneven but the same every render, a longer pause after a space, a comma, a full stop; the caret solid while typing, then blinking, then gone). `mask`: each word rising from behind its line. `spoken`: all faint, each word lighting in turn. `drop`: each letter falling into place with a small landing. `turn`: each word turning up into place in 3D on its own baseline. `at` is when it starts (when the words come on, left out); `each` the time between units (the reveal's own, left out: 0.12 s a word, 0.035 s a letter, 0.075 s a key). |
+| `reveal word\|letter\|type\|mask\|spoken\|drop\|turn\|roll\|none [at <time>] [each <time>]` | How the words arrive. `word`: a word at a time, each rising a little out of a blur. `letter`: the same, a letter at a time. `type`: typed behind a caret at a person's pace (keys `each` apart on average, uneven but the same every render, a longer pause after a space, a comma, a full stop; the caret solid while typing, then blinking, then gone). `mask`: each word rising from behind its line. `spoken`: all faint, each word lighting in turn. `drop`: each letter falling into place with a small landing. `turn`: each word turning up into place in 3D on its own baseline. `at` is when it starts (when the words come on, left out); `each` the time between units (the reveal's own, left out: 0.12 s a word, 0.035 s a letter, 0.075 s a key). |
 | `accent <colour> [to <colour>]` | The colour of the words in `{braces}`: `text "See {who paid} what"`. Left out, the kit's accent. With `to`, a gradient across the accent words. |
 | `emphasis box\|underline\|glow\|sheen [at <time>]` | What marks the accent words: a box wiping in behind them (the words turn white on a deep box, dark on a light one), a pen stroke drawing itself under them, a soft glow that swells once, or a band of light passing across. `at` is when it plays (once the accent words are in, left out). |
 | `swap each <time> [at <time>]` | Words in a slot `{Collect\|Organize\|Prioritize}` swap in place: the old word goes up into a blur, the new one comes up out of it, and the words round it glide to their new places over half a second. `each` is how long each word stays (1.2 s); `at` when the first swap happens (one `each` after the words are in, left out). |
@@ -395,6 +395,27 @@ A preset that still has the saved keys is written by name alone.
 | `tap ["<widget>"] at <time> for <time>` | A press on a widget (by its exact words, then words that contain them, then its type; left out, the layer's own), down as the clip starts and up as it ends. It is hit-tested in the screen's own points, against the app's screen alone, so nothing drawn over the stage takes it and the app's own gesture code decides what it does. Its touch mark is drawn (see `touches`). |
 | `touch ["<widget>"] at <time> for <time>` | A touch mark on a widget, found as a tap's is, without pressing it: the film shows a press the app is not asked to act on (a button whose press would leave the screen). |
 | `scroll ["<list>"] by <points> at <time> for <time>` | A list moved by that many points (down is positive). |
+| `drag ["<widget>"] [right <points>] [down <points>] at <time> for <time>` | A press on a widget, moved and let go through the app's own gestures: still for the first fifth (a long press has its moment), moving on a smooth ease, let go at the end. |
+
+#### Pointing at the action
+
+Drawn on the phone's screen, under the camera, each in the kit's accent (deepened, or lifted, until it reads on what is behind it: a pale yellow marks a white screen in amber). A widget is named as for a tap: by its words, then words that contain them, then its type. Named by its words, a check, a pulse or a pill is about the button that holds them.
+
+| Line | Means |
+| --- | --- |
+| `point ["<widget>"] [as ring\|brackets\|spot] at <time> for <time>` | A ring closing on the widget (left out), corner brackets sliding in, or a spotlight; the rest of the screen dims (hard for a spot). |
+| `count ["<widget>"] to <n> [from <n>] [as "<format>"] [on <colour>] at <time> for <time>` | The figure in the widget counts from `from` (0) to `to` over the clip, in the widget's own type, on a plate of the colour behind it (or `on`). `as` is how it is written (`"R#,##0.00"`, `"#%"`); left out, the widget's own way (`R1,028.50` gives a prefix, grouping and two decimals). |
+| `badge ["<widget>"] to <n> [from <n>] at <time> for <time>` | A round badge pops onto the widget's top right and climbs from `from` (1) to `to` (99+ past 99). |
+| `pill "<words>" [on "<widget>"] [place above\|below\|left\|right] at <time> for <time>` | A pill pops beside the widget to say what happened. |
+| `tip "<words>" [on "<widget>"] [place …] at <time> for <time>` | A tooltip names the widget, its arrow pointing at it. |
+| `mark "<words on the screen>" [on "<widget>"] at <time> for <time>` | A highlighter stroke runs across those words, left to right, line by line. |
+| `scan ["<widget>"] at <time> for <time>` | A line of light sweeps down the widget as the app reads it, washing what it has read. |
+| `check ["<widget>"] at <time> for <time>` | A ring draws itself, fills, and a tick draws in it: over a small widget, at a wide one's right end. |
+| `pulse ["<widget>"] at <time> for <time>` | Rings spread from the widget's own outline: live, syncing, listening. |
+
+`touches cursor` on a phone draws a pointer instead of a touch mark: it enters from the lower right, glides into each tap, touch, drag and `type … on "<widget>"` in time (0.6 s at most), and takes its true shape from what it is over: the arrow, a pointing finger on what can be pressed, an open hand on what can be dragged (closed while it drags), a text cursor in a field.
+
+A `text` with `reveal roll` is a rolling list: each line an item on a drum turning past, the middle line sharp, a little larger and in the accent, the others curving away, softer and fainter. Each line holds, then the drum glides on (`each`, 1.5 s a line).
 
 ## Problems
 

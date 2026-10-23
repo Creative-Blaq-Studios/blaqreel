@@ -36,6 +36,12 @@ abstract final class CueSounds {
   /// A part leaving the glass.
   static const lift = 'rise';
 
+  /// A pill or a badge popping on.
+  static const pop = 'pop';
+
+  /// A check drawing itself: done.
+  static const done = 'chime';
+
   /// One scene giving way to the next.
   static const join = 'whoosh';
 
@@ -112,7 +118,21 @@ List<SuggestedCue> sceneSuggestions(FilmDoc film, int i) {
           if (a.text.isNotEmpty) {
             out.add(SuggestedCue(i, a.at, CueSounds.key, origin));
           }
-        case ActionKind.scroll:
+        case ActionKind.pill:
+          out.add(SuggestedCue(i, a.at, CueSounds.pop, origin));
+        case ActionKind.check:
+          out.add(
+            SuggestedCue(i, a.at + a.length * 0.5, CueSounds.done, origin),
+          );
+        case ActionKind.scroll ||
+            ActionKind.drag ||
+            ActionKind.point ||
+            ActionKind.count ||
+            ActionKind.badge ||
+            ActionKind.tip ||
+            ActionKind.mark ||
+            ActionKind.scan ||
+            ActionKind.pulse:
           break;
       }
     }

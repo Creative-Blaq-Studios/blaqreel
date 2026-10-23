@@ -743,8 +743,47 @@ List<ScriptLine> _actions(BlockSchema b, List<ActionClip> actions) => [
           'at': a.at,
           'for': a.length,
         },
-        ActionKind.tap || ActionKind.touch => {
+        ActionKind.tap ||
+        ActionKind.touch ||
+        ActionKind.scan ||
+        ActionKind.check ||
+        ActionKind.pulse => {
           if (a.target.isNotEmpty) 'target': a.target,
+          'at': a.at,
+          'for': a.length,
+        },
+        ActionKind.drag => {
+          if (a.target.isNotEmpty) 'target': a.target,
+          if (a.right != 0) 'right': a.right,
+          if (a.by != 0) 'down': a.by,
+          'at': a.at,
+          'for': a.length,
+        },
+        ActionKind.point => {
+          if (a.target.isNotEmpty) 'target': a.target,
+          if (a.style.isNotEmpty) 'as': a.style,
+          'at': a.at,
+          'for': a.length,
+        },
+        ActionKind.count || ActionKind.badge => {
+          if (a.target.isNotEmpty) 'target': a.target,
+          'to': a.to ?? 0,
+          'from': ?a.from,
+          if (a.format.isNotEmpty) 'as': a.format,
+          'on': ?a.colour,
+          'at': a.at,
+          'for': a.length,
+        },
+        ActionKind.pill || ActionKind.tip => {
+          'text': a.text,
+          if (a.target.isNotEmpty) 'on': a.target,
+          if (a.style.isNotEmpty) 'place': a.style,
+          'at': a.at,
+          'for': a.length,
+        },
+        ActionKind.mark => {
+          'text': a.text,
+          if (a.target.isNotEmpty) 'on': a.target,
           'at': a.at,
           'for': a.length,
         },
@@ -876,8 +915,21 @@ List<ActionClip> _readActions(ScriptLine owner) => [
         length: l.dbl('for'),
         cue: l.values['into'] as String? ?? 'speech',
         text: l.values['text'] as String? ?? '',
-        target: (l.values['on'] ?? l.values['target']) as String? ?? '',
-        by: (l.values['by'] as double?) ?? 0,
+        target:
+            (l.values['on'] is String ? l.values['on'] : l.values['target'])
+                as String? ??
+            '',
+        by: (l.values['by'] as double?) ?? (l.values['down'] as double?) ?? 0,
+        right: (l.values['right'] as double?) ?? 0,
+        style: switch (l.form.id) {
+          'point' => l.values['as'] as String? ?? '',
+          'pill' || 'tip' => l.values['place'] as String? ?? '',
+          _ => '',
+        },
+        to: l.values['to'] as double?,
+        from: l.values['from'] as double?,
+        format: l.form.id == 'count' ? l.values['as'] as String? ?? '' : '',
+        colour: l.values['on'] is int ? l.values['on'] as int : null,
       ),
 ];
 

@@ -2,6 +2,24 @@
 
 ## Unreleased (render-3d)
 
+### Pointing at the action
+
+- **Nine pointing actions** in a `.reel`, drawn on the phone's screen under
+  the camera: `point` (a ring, brackets or a spotlight, the rest dimmed),
+  `count` (a figure counting to its value in the widget's own type, on the
+  colour behind it, written the app's way or `as "R#,##0.00"`), `badge`,
+  `pill`, `tip`, `mark` (a highlighter across words on the screen), `scan`,
+  `check` and `pulse`. Each takes the kit's accent, deepened or lifted until
+  it reads on what is behind it; a check, a pulse or a pill named by a
+  button's words is about the button.
+- **`drag`**: a real drag through the app's own gestures (`right`,
+  `down`).
+- **`touches cursor`**: a pointer that glides from action to action and
+  takes its true shape from what it is over: arrow, pointing finger, open
+  hand (closed while it drags), text cursor.
+- **`reveal roll`**: a rolling list of words on a drum, the middle line
+  sharp and in the accent.
+
 ### Moving grounds
 
 - **`ground <pattern> …` in a `.reel`.** A scene's or the film's ground can

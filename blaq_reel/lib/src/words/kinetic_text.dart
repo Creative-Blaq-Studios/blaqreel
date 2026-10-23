@@ -160,11 +160,7 @@ class RenderKineticText extends RenderBox {
     _onAccent = onAccent;
     _from = from;
     _align = textAlign;
-    if (words) {
-      _layouts.clear();
-      _units.clear();
-      _pictures.clear();
-    }
+    if (words) _forget();
     final moved = t != _t;
     _t = t;
     if (words || (moved && _swaps)) {
@@ -381,6 +377,13 @@ class RenderKineticText extends RenderBox {
   @override
   void performLayout() {
     _width = constraints.maxWidth;
+    if (_look.reveal == WordReveal.roll) {
+      final lines = _rollLines(plain: true);
+      final w = lines.fold(0.0, (a, p) => math.max(a, p.width));
+      final h = lines.isEmpty ? 0.0 : lines.first.height;
+      size = constraints.constrain(Size(w, h * _rollSpan));
+      return;
+    }
     final s = _swap;
     final a = _layout(s.from, _width);
     if (s.change <= 0) {
@@ -421,6 +424,7 @@ class RenderKineticText extends RenderBox {
   /// One rect a line of the words as they are set now, in this box's
   /// points: what a check of words over the screen reads.
   List<Rect> lineBoxes() {
+    if (_look.reveal == WordReveal.roll) return [Offset.zero & size];
     final l = _layout(_swap.from, _width);
     final shift = _shiftOf(l);
     return [
@@ -446,6 +450,10 @@ class RenderKineticText extends RenderBox {
   @override
   void paint(PaintingContext context, Offset offset) {
     final canvas = context.canvas;
+    if (_look.reveal == WordReveal.roll) {
+      _paintRoll(canvas, offset);
+      return;
+    }
     final s = _swap;
     final a = _layout(s.from, _width);
     final shiftA = offset + _shiftOf(a);
@@ -578,7 +586,10 @@ class RenderKineticText extends RenderBox {
         );
       case WordReveal.turn:
         _paintTurned(canvas, u, painter, at, e);
-      case WordReveal.none || WordReveal.type || WordReveal.spoken:
+      case WordReveal.none ||
+          WordReveal.roll ||
+          WordReveal.type ||
+          WordReveal.spoken:
         painter.paint(canvas, at);
     }
   }
@@ -722,6 +733,106 @@ class RenderKineticText extends RenderBox {
         // Every other word glides to where the new line sets it.
         pa.paint(canvas, Offset.lerp(from, to, g)!);
       }
+    }
+  }
+
+  // ── Roll ──────────────────────────────────────────────────────────────
+
+  /// How many lines' height the drum's window is.
+  static const _rollSpan = 4.8;
+
+  final _rollPainters = <bool, List<TextPainter>>{};
+
+  /// Each line of the words, set once in the words' colour ([plain]) or
+  /// all in the accent.
+  List<TextPainter> _rollLines({required bool plain}) =>
+      _rollPainters.putIfAbsent(plain, () {
+        final style = plain
+            ? _style
+            : _style.copyWith(color: _accents.first, foreground: null);
+        return [
+          for (final line in plainWords(_raw).split('\n'))
+            TextPainter(
+              text: TextSpan(text: line, style: style),
+              textDirection: TextDirection.ltr,
+            )..layout(),
+        ];
+      });
+
+  /// The drum at the layer's time: each line turned on it by how far it
+  /// is from the middle, drawn flat into a picture first and the picture
+  /// turned (as a turned word is), softer and fainter the further round.
+  void _paintRoll(Canvas canvas, Offset offset) {
+    final plain = _rollLines(plain: true);
+    final lit = _rollLines(plain: false);
+    final n = plain.length;
+    if (n == 0) return;
+    final lineH = plain.first.height;
+    // A line and a bit apart at the middle, closing up toward the edges.
+    final radius = lineH * 2.75;
+    const step = 0.42;
+    final pos = rollPosition(_t - _revealStart, _look.step);
+    final centre = offset + Offset(size.width / 2, size.height / 2);
+    for (var i = 0; i < n; i++) {
+      var d = (i - pos) % n;
+      if (d > n / 2) d -= n;
+      final a = d * step;
+      if (a.abs() >= math.pi / 2) continue;
+      final far = math.min(1.0, d.abs() / 2.2);
+      final focus = math.max(0.0, 1 - d.abs());
+      final scale = 1 + 0.08 * focus;
+      final y = radius * math.sin(a);
+      final z = radius * (math.cos(a) - 1);
+      void line(TextPainter p, String key, double opacity) {
+        if (opacity <= 0.003) return;
+        final (image, sz) = _pictures.putIfAbsent('roll|$key|$i', () {
+          const k = 3.0;
+          final rec = ui.PictureRecorder();
+          p.paint(Canvas(rec)..scale(k), Offset.zero);
+          final pic = rec.endRecording();
+          final img = pic.toImageSync(
+            math.max(1, (p.width * k).ceil()),
+            math.max(1, (p.height * k).ceil()),
+          );
+          pic.dispose();
+          return (img, p.size);
+        });
+        final m = Matrix4.translationValues(centre.dx, centre.dy + y, 0)
+          ..multiply(Matrix4.identity()..setEntry(3, 2, -0.0035 * 44 / _size))
+          ..multiply(Matrix4.translationValues(0, 0, z))
+          ..multiply(Matrix4.rotationX(-a))
+          ..multiply(Matrix4.diagonal3Values(scale, scale, 1))
+          ..multiply(
+            Matrix4.translationValues(-sz.width / 2, -sz.height / 2, 0),
+          );
+        final blur = 3.2 * far * _size / 22;
+        final paint = Paint()
+          ..filterQuality = FilterQuality.medium
+          ..color = Color.fromRGBO(0, 0, 0, opacity);
+        if (blur > 0.05) {
+          paint.imageFilter = ui.ImageFilter.blur(
+            sigmaX: blur,
+            sigmaY: blur,
+            tileMode: TileMode.decal,
+          );
+        }
+        canvas
+          ..save()
+          ..transform(m.storage)
+          ..drawImageRect(
+            image,
+            Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+            Offset.zero & sz,
+            paint,
+          )
+          ..restore();
+      }
+
+      final opacity = 1 - 0.82 * far;
+      // The focused line crossfades into the accent as it reaches the
+      // middle.
+      line(plain[i], 'plain', opacity * (1 - focus));
+      line(lit[i], 'lit', opacity * focus);
     }
   }
 
@@ -875,8 +986,8 @@ class RenderKineticText extends RenderBox {
     }
   }
 
-  @override
-  void dispose() {
+  /// Lets go of every layout, painter and picture made for the words.
+  void _forget() {
     for (final (img, _) in _pictures.values) {
       img.dispose();
     }
@@ -889,6 +1000,17 @@ class RenderKineticText extends RenderBox {
       l.painter.dispose();
     }
     _layouts.clear();
+    for (final list in _rollPainters.values) {
+      for (final p in list) {
+        p.dispose();
+      }
+    }
+    _rollPainters.clear();
+  }
+
+  @override
+  void dispose() {
+    _forget();
     super.dispose();
   }
 }

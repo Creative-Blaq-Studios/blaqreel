@@ -65,11 +65,11 @@
     },
     "keyword": {
       "name": "keyword.control.blaqreel",
-      "match": "\\b(?:zoom-through|saturation|crossfade|emphasis|distance|captions|breathe|ribbons|horizon|corners|handles|touches|quality|opacity|colour|format|preset|weight|shadow|studio|ground|change|status|output|aurora|accent|reveal|export|camera|scroll|layers|hidden|music|sweep|shows|sound|title|tiles|morph|alpha|scene|orbit|image|focus|leave|drift|reply|slide|phone|ghost|scale|speed|clips|patch|split|grain|bokeh|voice|touch|trim|beat|seed|take|tilt|turn|tint|blur|font|duck|fade|mesh|swap|text|push|lift|each|ease|type|keys|note|auto|rise|name|part|kind|from|edge|rays|silk|film|size|move|bend|grid|gain|into|off|fly|cut|pop|out|aim|fov|for|box|cue|fps|tap|on|in|id|by|at|as|to|no|z|y|x)\\b(?![-.])"
+      "match": "\\b(?:zoom-through|saturation|crossfade|captions|emphasis|distance|breathe|ribbons|opacity|horizon|corners|touches|quality|handles|shadow|weight|scroll|reveal|aurora|preset|accent|studio|change|colour|hidden|status|layers|format|export|output|ground|camera|music|scene|phone|clips|alpha|voice|sound|patch|focus|title|split|tiles|scale|shows|bokeh|slide|reply|orbit|grain|touch|speed|right|point|count|badge|place|drift|check|pulse|morph|leave|image|ghost|sweep|ease|rise|trim|fade|swap|gain|text|auto|lift|each|turn|type|into|tilt|font|beat|edge|drag|seed|down|note|keys|name|grid|pill|mesh|silk|mark|scan|from|film|part|kind|take|duck|push|size|tint|blur|move|bend|rays|tap|off|fly|pop|out|aim|fov|for|cut|box|cue|fps|tip|as|on|in|id|by|at|to|no|z|y|x)\\b(?![-.])"
     },
     "value": {
       "name": "support.constant.blaqreel",
-      "match": "\\b(?:kokoro:am_michael|kokoro:af_nicole|kokoro:bm_george|kokoro:af_bella|kokoro:af_heart|kokoro:bf_emma|cinematic|underline|unchanged|fingertip|resolved|original|headline|skeleton|whoosh|spring|letter|linear|ripple|smooth|button|spoken|ground|prores|photo|field|press|right|draft|final|sheen|chime|phone|ghost|none|open|tick|body|word|card|type|mask|16:9|drop|turn|text|blur|glow|rise|down|webm|9:16|well|left|gap|row|box|tap|dim|1:1|4:5|pop|app|key|off|on|up|z|y|x)\\b(?![-.])"
+      "match": "\\b(?:kokoro:am_michael|kokoro:bm_george|kokoro:af_nicole|kokoro:af_bella|kokoro:af_heart|kokoro:bf_emma|cinematic|unchanged|fingertip|underline|brackets|original|skeleton|headline|resolved|whoosh|smooth|spring|linear|ground|prores|ripple|cursor|button|letter|spoken|ghost|right|above|below|chime|field|photo|draft|phone|press|sheen|final|spot|turn|card|text|down|webm|well|open|body|word|16:9|type|mask|blur|drop|roll|rise|tick|glow|left|none|9:16|ring|box|gap|row|tap|dim|1:1|4:5|pop|app|key|off|on|up|z|y|x)\\b(?![-.])"
     }
   }
 }

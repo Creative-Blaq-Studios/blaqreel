@@ -320,6 +320,53 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
           length: 0.15,
           target: pick(['', 'Save', 'AppBtn']),
         ),
+        ActionKind.drag => ActionClip(
+          kind: ActionKind.drag,
+          at: time(),
+          length: 0.8,
+          target: pick(['', 'PlanCard']),
+          right: chance() ? 0 : value(),
+          by: chance() ? 0 : value(),
+        ),
+        ActionKind.point => ActionClip(
+          kind: ActionKind.point,
+          at: time(),
+          length: 1.4,
+          target: pick(['', 'BudgetRow']),
+          style: pick(['', 'ring', 'brackets', 'spot']),
+        ),
+        ActionKind.count || ActionKind.badge => () {
+          final k = pick([ActionKind.count, ActionKind.badge]);
+          return ActionClip(
+            kind: k,
+            at: time(),
+            length: 1,
+            target: pick(['', 'AppAmount']),
+            to: value(),
+            from: chance() ? null : value(),
+            format: k == ActionKind.count && chance() ? 'R#,##0.00' : '',
+            colour: k == ActionKind.count && chance() ? colour() : null,
+          );
+        }(),
+        ActionKind.pill || ActionKind.tip || ActionKind.mark => () {
+          final k = pick([ActionKind.pill, ActionKind.tip, ActionKind.mark]);
+          return ActionClip(
+            kind: k,
+            at: time(),
+            length: 1.2,
+            text: words(),
+            target: pick(['', 'Save expense']),
+            style: k == ActionKind.mark
+                ? ''
+                : pick(['', 'above', 'below', 'left', 'right']),
+          );
+        }(),
+        ActionKind.scan || ActionKind.check || ActionKind.pulse => ActionClip(
+          kind: pick([ActionKind.scan, ActionKind.check, ActionKind.pulse]),
+          at: time(),
+          length: 1,
+          target: pick(['', 'ScanPhoto']),
+        ),
         ActionKind.scroll => ActionClip(
           kind: ActionKind.scroll,
           at: time(),
