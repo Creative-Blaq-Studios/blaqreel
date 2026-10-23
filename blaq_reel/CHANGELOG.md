@@ -2,6 +2,18 @@
 
 ## Unreleased (render-3d)
 
+### Moving grounds
+
+- **`ground <pattern> …` in a `.reel`.** A scene's or the film's ground can
+  move: the eleven patterns the JSON reels already drew (`drift`,
+  `aurora`, `breathe`, `orbit`, `sweep`, `bokeh`, `grid`, `mesh`, `silk`,
+  `ribbons`, `rays`, with `mesh` and `silk` on the GPU) and six new ones:
+  `studio` (a seamless sweep with a drifting key light), `horizon` (a
+  planet's lit edge), `edge` (a dot grid lit from one edge), `corners`,
+  `tiles` and `split`. The gradient, up to three moving colours, `speed`,
+  `grain`, `beat` and `seed`; drawn from the scene's or the film's clock,
+  so every render of a moment is the same.
+
 ### Words that lead
 
 - **Words move as a line.** A `text` or `title` can `reveal word`,

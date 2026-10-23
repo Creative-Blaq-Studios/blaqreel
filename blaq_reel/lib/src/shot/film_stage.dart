@@ -593,7 +593,12 @@ class _FilmStageState extends State<FilmStage> {
       if (!widget.transparent &&
           widget.shows(ExportLayer.ground) &&
           !_now.ground.isNone)
-        Positioned.fill(child: BackdropView(_now.ground)),
+        Positioned.fill(
+          child: BackdropView(
+            _now.ground,
+            seconds: secondsOf(widget.time.value),
+          ),
+        ),
     ];
     for (final s in _shows) {
       final m = _mounted[s.index];
@@ -736,7 +741,9 @@ class _FilmStageState extends State<FilmStage> {
               widget.shows(ExportLayer.ground) &&
               ground != null &&
               !ground.isNone)
-            Positioned.fill(child: BackdropView(ground)),
+            Positioned.fill(
+              child: BackdropView(ground, seconds: secondsOf(s.local.s)),
+            ),
           Positioned.fill(child: layer),
         ],
       );

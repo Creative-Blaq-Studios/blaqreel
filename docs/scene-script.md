@@ -90,6 +90,7 @@ film "khumio-promo"
 | `size <w>×<h>`, `fps <n>` | Every scene's frame and rate (a scene in a film writes neither). |
 | `ground <colours> [from <time>] [to <time>]` | The film's ground, behind every scene with none of its own, on the film's clock. |
 | `ground image "<path>" [from …] [to …]` | A picture (from the app's folder) for the film's ground. |
+| `ground <pattern> <colours> [speed …] [grain …] [beat …] [seed …] [from …] [to …]` | A moving ground for the film (below). |
 | `title "<words>"` | Words over every scene, on the film's clock: a title that stays up across a join. Its lines are a `text`'s; its `shows`, keys and presets are in film seconds. Ids are `title-<n>`. |
 | `music "<file>" [from …] [to …]` | Music under the film, its settings indented under it (see Sound, below). |
 | `cue …`, `voice "<words>" at <time>` | Sounds at moments and voice-over, on the film's clock (see Sound). |
@@ -272,6 +273,39 @@ Every number is kept to a millionth, as the JSON form keeps it, and written with
 | `size <w>×<h>` | The frame in pixels (1080×1920 when left out, but the editor always writes it). |
 | `fps <n>` | Frames per second (30 when left out; always written). |
 | `ground <colour> …` or `ground none` | The ground behind the phone, top to bottom; `none` for a see-through render. |
+| `ground <pattern> <colours> [speed <n>] [grain <%>] [beat <n>] [seed <n>]` | A moving ground (below). |
+
+### Moving grounds
+
+`ground <pattern> <top> [<bottom>] [<moving colours…>]`: the gradient (one or two colours), then up to three colours that move (left out, tones of the gradient). It is drawn from the clock, a scene's ground on the scene's and the film's on the film's, so every render of a moment is the same.
+
+| Pattern | Looks like |
+| --- | --- |
+| `drift` | soft fields of colour wandering slowly |
+| `aurora` | wide bands of light sweeping across |
+| `breathe` | glows that swell and settle |
+| `orbit` | three glows circling the middle, each at its own pace |
+| `sweep` | a band of light crossing every few seconds |
+| `bokeh` | soft discs of light rising in depth |
+| `grid` | a floor of lines in perspective, flowing toward the eye |
+| `mesh` | four colours melting into each other (a GPU shader) |
+| `silk` | slow folds of colour, like light through silk (a GPU shader) |
+| `ribbons` | silk ribbons waving through the frame |
+| `rays` | beams fanning down from above, turning slowly |
+| `studio` | a seamless studio sweep: the wall (top) curving into the floor (bottom), a white key light drifting across; the room's colours, not the brand's |
+| `horizon` | the lit edge of a planet curving across the frame |
+| `edge` | a fine dot grid, one edge glowing as if lit from off frame |
+| `corners` | two corners glowing softly, the middle clean |
+| `tiles` | faint glass tiles, a few lighting in a slow wave |
+| `split` | a block of colour down one side, the rest the gradient |
+
+`speed` (1, the pattern's own pace; grounds move slower than the app), `grain` (film grain, 0% to 100%), `beat` (a soft pulse of the first moving colour on every beat, at that tempo), `seed` (another variation of the discs, folds or tiles). A plain `ground #F4F4F6` is still right whenever the app or the words carry the beat.
+
+```
+ground silk #0B1020 #1E1B4B #4338CA #DB2777 #22D3EE speed 0.6 grain 30%
+ground studio #F4F4F6 #E3E3E8
+ground corners #FFFFFF #F7F7FA #EC4899 #F59E0B
+```
 | `camera` | The camera. Its lines are its keys. |
 | `text "<words>"` | Words over the frame, placed from its centre. Any number of them, back to front. |
 | `phone <screen>` | A phone, showing the kit's screen. At least one; several stand back to front. Its parts are indented under it. |

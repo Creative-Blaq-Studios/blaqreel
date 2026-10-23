@@ -37,6 +37,7 @@ import '../stage3d/phone_model.dart';
 import '../stage3d/stage.dart';
 import '../stage3d/stage_camera.dart';
 import '../stage3d/view_space.dart';
+import '../ground.dart';
 import '../time.dart';
 import '../words/kinetic_text.dart';
 import 'backing.dart';
@@ -1644,7 +1645,7 @@ class _ShotStageState extends State<ShotStage> {
               ground == null ||
               ground.isNone
           ? null
-          : BackdropView(ground),
+          : BackdropView(ground, seconds: s.t),
     );
     if (s.texts.isEmpty || !widget.shows(ExportLayer.text)) return stage;
     return LayoutBuilder(
@@ -1679,16 +1680,28 @@ class _ShotStageState extends State<ShotStage> {
 /// What a scene or a film stands on: a flat colour, a gradient top to
 /// bottom, or a picture (a path from the app's folder) filling the frame.
 class BackdropView extends StatelessWidget {
-  /// [ground], drawn to fill its box.
-  const BackdropView(this.ground, {super.key});
+  /// [ground], drawn to fill its box, at [seconds] on its clock (a moving
+  /// ground's time).
+  const BackdropView(this.ground, {super.key, this.seconds = 0});
 
   /// The ground.
   final Backdrop ground;
+
+  /// Its clock, in seconds: the film's for a film's ground, the scene's for
+  /// a scene's.
+  final double seconds;
 
   @override
   Widget build(BuildContext context) {
     final c = ground.colours;
     final image = ground.image;
+    final move = ground.move;
+    if (move != null && c.isNotEmpty && image == null) {
+      return CustomPaint(
+        painter: MovingGroundPainter(ground, move, seconds),
+        child: const SizedBox.expand(),
+      );
+    }
     Widget? colour;
     if (c.isNotEmpty) {
       colour = DecoratedBox(
@@ -1715,6 +1728,80 @@ class BackdropView extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Paints a moving ground at a moment: its gradient, then its pattern
+/// (ground.dart's painter, the one the JSON reels' grounds use), a pulse on
+/// the beat, and grain. Everything is a function of [seconds].
+class MovingGroundPainter extends CustomPainter {
+  /// [ground] moving by [move] at [seconds].
+  MovingGroundPainter(this.ground, this.move, this.seconds);
+
+  /// The ground: its gradient.
+  final Backdrop ground;
+
+  /// How it moves.
+  final GroundMove move;
+
+  /// The moment.
+  final double seconds;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = ground.colours;
+    final top = c.first, bottom = c.length > 1 ? c[1] : c.first;
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = ui.Gradient.linear(rect.topCenter, rect.bottomCenter, [
+          top,
+          bottom,
+        ]),
+    );
+    final mid = Color.lerp(top, bottom, 0.5)!;
+    final light = mid.computeLuminance() > 0.35;
+    // What moves: the colours given, else ones drawn from the gradient (a
+    // lighter and a deeper shade of it, and its middle), so a ground of two
+    // colours still moves in its own tones.
+    final moving = move.colours.isNotEmpty
+        ? move.colours
+        : [
+            Color.lerp(top, const Color(0xFFFFFFFF), light ? 0.6 : 0.25)!,
+            Color.lerp(bottom, light ? const Color(0xFF000000) : top, 0.25)!,
+            mid,
+          ];
+    final motion = GroundMotion(
+      pattern: move.pattern,
+      colours: moving,
+      speed: move.speed,
+      seed: move.seed,
+      bpm: move.beat,
+      light: light,
+      grain: move.grain,
+    );
+    paintGround(canvas, size, seconds * move.speed, motion, top, bottom);
+    final bpm = move.beat;
+    if (bpm != null && bpm > 0) {
+      final pulse = math.pow(
+        math.max(0, math.cos(2 * math.pi * seconds * bpm / 60)),
+        8,
+      );
+      canvas.drawRect(
+        rect,
+        Paint()..color = moving.first.withValues(alpha: 0.12 * pulse),
+      );
+    }
+    // A still dither always, against banding; film grain when asked for.
+    paintGrain(canvas, size, 0, 0.012);
+    if (move.grain > 0) {
+      paintGrain(canvas, size, seconds + 1, move.grain * 0.06);
+    }
+  }
+
+  @override
+  bool shouldRepaint(MovingGroundPainter old) =>
+      old.seconds != seconds || old.ground != ground || old.move != move;
 }
 
 /// Words over the frame, placed from its centre, turned and sized about

@@ -38,4 +38,5 @@ export 'src/doc/scene.dart';
 export 'src/doc/scene_script.dart';
 export 'src/doc/touch.dart';
 export 'src/doc/words.dart';
+export 'src/ground_pattern.dart';
 export 'src/doc/track.dart';

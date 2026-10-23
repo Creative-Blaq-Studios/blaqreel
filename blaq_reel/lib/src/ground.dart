@@ -3,49 +3,11 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+export 'ground_pattern.dart';
+
+import 'ground_pattern.dart';
 import 'palette.dart';
 import 'palette/derive.dart' show fromOklab, oklabOf;
-
-/// How a ground moves: one of eleven patterns, drawn over the backdrop's
-/// gradient in place of its glows. Each is a pure function of the reel's
-/// time and the seed, and moves slower than the screens do (cycles of 12 to
-/// 30 seconds at speed 1). `silk` and `mesh` are shaders here.
-enum GroundPattern {
-  /// Soft fields of colour wandering slowly.
-  drift,
-
-  /// Wide bands of light sweeping across.
-  aurora,
-
-  /// The glows swell and settle.
-  breathe,
-
-  /// Three glows circling the middle, each at its own pace.
-  orbit,
-
-  /// A band of light crossing every few seconds.
-  sweep,
-
-  /// Soft discs rising in depth.
-  bokeh,
-
-  /// A floor of lines in perspective, flowing toward the eye.
-  grid,
-
-  /// Four colours melting into each other, their centres moving: a mesh
-  /// gradient (a shader; a coarser CPU grid when shaders cannot load).
-  mesh,
-
-  /// Slow silk: domain-warped noise folding the colours over the gradient
-  /// (a shader; a coarse CPU field when shaders cannot load).
-  silk,
-
-  /// Silk ribbons waving through the frame.
-  ribbons,
-
-  /// Beams fanning down from above, turning slowly.
-  rays,
-}
 
 /// A ground's motion: its [pattern], the three [colours] that move, how
 /// fast, and a pulse on the beat.
@@ -635,6 +597,202 @@ void paintGround(
         }
         canvas.restore();
       });
+    case GroundPattern.studio:
+      // A seamless sweep: the wall (the gradient's top) curves into the
+      // floor (its bottom) at the horizon, shaded a little darker as it
+      // comes forward; a soft white key light drifts slowly across the
+      // wall, a bounce lifts the floor, and the corners fall off as a lens
+      // shows them. Its colours are the room's, not the brand's.
+      final hz = h * 0.64;
+      final floor = Color.lerp(
+        bottom,
+        const Color(0xFF000000),
+        light ? 0.07 : 0.2,
+      )!;
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            Offset(0, hz - h * 0.14),
+            Offset(0, h),
+            [fade(bottom, 0), bottom, floor],
+            const [0, 0.32, 1],
+          ),
+      );
+      final key = Color.lerp(top, const Color(0xFFFFFFFF), light ? 0.9 : 0.35)!;
+      glow(
+        w * (0.3 + 0.1 * math.sin(t * 0.11)),
+        h * (0.26 + 0.03 * math.cos(t * 0.08)),
+        big * 0.7,
+        key,
+        light ? 0.85 : 0.22,
+      );
+      glow(w * 0.5, hz + h * 0.08, big * 0.45, key, light ? 0.35 : 0.1);
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            Offset(w * 0.5, h * 0.45),
+            big * 0.85,
+            [
+              const Color(0x00000000),
+              const Color(0x00000000),
+              Color.fromRGBO(0, 0, 0, light ? 0.12 : 0.4),
+            ],
+            const [0, 0.5, 1],
+          ),
+      );
+    case GroundPattern.horizon:
+      // A planet far larger than the frame rises a little and settles; its
+      // lit edge (the first colour) glows, its body a shade of the ground.
+      final rise = 0.015 * math.sin(t * 0.25);
+      final r = big * 1.35;
+      final centre = Offset(w * 0.5, h * (0.66 - rise) + r);
+      glow(centre.dx, centre.dy - r, big * 0.55, c[0], light ? 0.4 : 0.55);
+      canvas
+        ..drawCircle(
+          centre,
+          r,
+          Paint()
+            ..shader =
+                ui.Gradient.radial(centre - Offset(0, r * 0.6), r * 1.2, [
+                  light
+                      ? Color.lerp(top, const Color(0xFF000000), 0.04)!
+                      : fade(c[1], 0.35),
+                  light
+                      ? Color.lerp(bottom, const Color(0xFF000000), 0.06)!
+                      : fade(bottom, 1),
+                ]),
+        )
+        ..drawCircle(
+          centre,
+          r,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = math.max(1.5, w / 260)
+            ..color = fade(c[0], light ? 0.7 : 0.9)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma(1.2)),
+        )
+        ..drawCircle(
+          centre,
+          r,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = w / 40
+            ..color = fade(
+              c[0],
+              (light ? 0.18 : 0.3) + 0.08 * math.sin(t * 0.7),
+            )
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma(10)),
+        );
+    case GroundPattern.edge:
+      // A fine grid of dots in the ink, and the frame's bottom edge lit in
+      // the first colour, breathing; a fainter second colour at the top.
+      final dot = Paint()..color = ink.withValues(alpha: light ? 0.1 : 0.14);
+      final step = w / 54, rr = math.max(0.7, w / 900);
+      for (var y = step / 2; y < h; y += step) {
+        for (var x = step / 2; x < w; x += step) {
+          canvas.drawCircle(Offset(x, y), rr, dot);
+        }
+      }
+      final k = 0.75 + 0.25 * math.sin(t * 0.6);
+      // The glow over the whole frame, fading out before any edge of it,
+      // so nothing cuts it.
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            Offset(w * 0.5, h * 1.1),
+            math.max(w, h * 0.45),
+            [fade(c[0], (light ? 0.45 : 0.75) * k), fade(c[0], 0)],
+          ),
+      );
+      glow(w * 0.8, -h * 0.05, big * 0.4, c[1], light ? 0.25 : 0.2);
+    case GroundPattern.corners:
+      final k = 0.5 + 0.5 * math.sin(t * 0.45);
+      glow(
+        w * (0.02 + 0.03 * math.sin(t * 0.2)),
+        h * 0.02,
+        big * (0.62 + 0.06 * k),
+        c[0],
+        light ? 0.55 + 0.12 * k : 0.4 + 0.1 * k,
+      );
+      glow(
+        w * (0.98 - 0.03 * math.cos(t * 0.17)),
+        h * 0.98,
+        big * (0.6 + 0.06 * (1 - k)),
+        c[1],
+        light ? 0.55 + 0.12 * (1 - k) : 0.4 + 0.1 * (1 - k),
+      );
+    case GroundPattern.tiles:
+      // Square glass tiles across the frame; a slow wave runs through them
+      // and the tiles it passes fill with the colours.
+      final n = 7, side = w / n;
+      final edge = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1, w / 500)
+        ..color = ink.withValues(alpha: light ? 0.07 : 0.1);
+      final fill = Paint()..color = ink.withValues(alpha: light ? 0.025 : 0.04);
+      final rows = (h / side).ceil();
+      final r = _Lcg(m.seed);
+      for (var y = 0; y < rows; y++) {
+        for (var x = 0; x < n; x++) {
+          final cell = RRect.fromRectAndRadius(
+            Rect.fromLTWH(x * side, y * side, side, side).deflate(side * 0.06),
+            Radius.circular(side * 0.14),
+          );
+          canvas
+            ..drawRRect(cell, fill)
+            ..drawRRect(cell, edge);
+          final chosen = r.next() < 0.18;
+          if (!chosen) continue;
+          final wave = math.sin(t * 0.5 - (x + y) * 0.55 + r.next() * 6);
+          final a = math.max(0.0, wave);
+          if (a <= 0) continue;
+          canvas.drawRRect(
+            cell,
+            Paint()..color = fade(c[(x + y) % 3], (light ? 0.5 : 0.6) * a * a),
+          );
+        }
+      }
+    case GroundPattern.split:
+      // A block of the first colour down the left third; a soft light
+      // slides down it, and its edge casts a faint shade on the rest.
+      final edgeX = w * 0.34;
+      final block = Rect.fromLTRB(0, 0, edgeX, h);
+      canvas
+        ..drawRect(
+          Rect.fromLTRB(edgeX, 0, edgeX + w * 0.05, h),
+          Paint()
+            ..shader = ui.Gradient.linear(
+              Offset(edgeX, 0),
+              Offset(edgeX + w * 0.05, 0),
+              [
+                Color.fromRGBO(0, 0, 0, light ? 0.06 : 0.2),
+                const Color(0x00000000),
+              ],
+            ),
+        )
+        ..drawRect(block, Paint()..color = fade(c[0], 1))
+        ..save()
+        ..clipRect(block);
+      final y = h * (((t * 0.07) % 1.4) - 0.2);
+      canvas
+        ..drawRect(
+          block,
+          Paint()
+            ..shader = ui.Gradient.linear(
+              Offset(0, y - h * 0.25),
+              Offset(0, y + h * 0.25),
+              [
+                const Color(0x00FFFFFF),
+                const Color(0x26FFFFFF),
+                const Color(0x00FFFFFF),
+              ],
+              const [0, 0.5, 1],
+            ),
+        )
+        ..restore();
   }
 }
 

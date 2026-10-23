@@ -15,6 +15,7 @@ import '../script/schema.dart';
 import '../script/tree.dart';
 import '../script/writer.dart';
 import 'action.dart';
+import '../ground_pattern.dart';
 import 'backdrop.dart';
 import 'ease.dart';
 import 'export.dart';
@@ -401,24 +402,76 @@ List<NotePin> readNotes(ScriptLine owner) {
 }
 
 /// [g] as a `ground` line of [b] (a scene's or the film's).
-ScriptLine groundLine(
-  BlockSchema b,
-  Backdrop g, {
-  Map<String, Object?>? more,
-}) => g.image != null
-    ? ScriptLine(b.form('ground-image'), values: {'image': g.image, ...?more})
-    : ScriptLine(
-        b.form('ground'),
-        values: {
-          'colours': [for (final c in g.colours) _argb(c)],
-          ...?more,
-        },
-      );
+ScriptLine groundLine(BlockSchema b, Backdrop g, {Map<String, Object?>? more}) {
+  if (g.image != null) {
+    return ScriptLine(
+      b.form('ground-image'),
+      values: {'image': g.image, ...?more},
+    );
+  }
+  final m = g.move;
+  if (m == null) {
+    return ScriptLine(
+      b.form('ground'),
+      values: {
+        'colours': [for (final c in g.colours) _argb(c)],
+        ...?more,
+      },
+    );
+  }
+  // A moving ground's gradient is one or two colours; with colours that
+  // move after it, two (a single colour is written twice), so the line
+  // reads back as it was.
+  final gradient = g.colours.length > 2
+      ? g.colours.sublist(0, 2)
+      : g.colours.length == 1 && m.colours.isNotEmpty
+      ? [g.colours.first, g.colours.first]
+      : g.colours;
+  return ScriptLine(
+    b.form('ground-${m.pattern.key}'),
+    values: {
+      'colours': [
+        for (final c in gradient) _argb(c),
+        for (final c in m.colours) _argb(c),
+      ],
+      if (m.speed != 1) 'speed': m.speed,
+      if (m.grain != 0) 'grain': m.grain,
+      'beat': ?m.beat,
+      if (m.seed != 7) 'seed': m.seed,
+      ...?more,
+    },
+  );
+}
 
-/// The ground a `ground` or `ground image` line holds.
-Backdrop groundOf(ScriptLine l) => l.form.id == 'ground-image'
-    ? Backdrop(const [], image: l.str('image'))
-    : Backdrop([for (final c in l.values['colours']! as List<int>) Color(c)]);
+/// Whether [l] is a ground line: `ground`, `ground image` or a moving
+/// `ground <pattern>`.
+bool isGroundLine(ScriptLine l) =>
+    l.form.id == 'ground' || l.form.id.startsWith('ground-');
+
+/// The ground a `ground`, `ground image` or `ground <pattern>` line holds.
+Backdrop groundOf(ScriptLine l) {
+  if (l.form.id == 'ground-image') {
+    return Backdrop(const [], image: l.str('image'));
+  }
+  final all = [for (final c in l.values['colours']! as List<int>) Color(c)];
+  final pattern = l.form.id.startsWith('ground-')
+      ? GroundPattern.tryParse(l.form.id.substring('ground-'.length))
+      : null;
+  if (pattern == null) return Backdrop(all);
+  // One or two colours are the gradient; past two, the rest move.
+  final gradient = all.length > 2 ? all.sublist(0, 2) : all;
+  return Backdrop(
+    gradient,
+    move: GroundMove(
+      pattern,
+      colours: all.length > 2 ? all.sublist(2) : const [],
+      speed: l.has('speed') ? l.dbl('speed') : 1,
+      grain: l.has('grain') ? l.dbl('grain') : 0,
+      beat: l.has('beat') ? l.dbl('beat') : null,
+      seed: l.values['seed'] as int? ?? 7,
+    ),
+  );
+}
 
 /// Words over the frame as a `text` line (with [title], a film's `title`
 /// line, whose ids are `title-<n>`).
@@ -725,7 +778,7 @@ SceneDoc sceneFromScript(String source, {String? file}) {
 /// film, [size] and [fps] are the film's.
 SceneDoc sceneFromLines(ScriptLine scene, {(int, int)? size, int? fps}) {
   final sized = size ?? scene.child('size')?.values['size'] as (int, int)?;
-  final groundLine = scene.child('ground') ?? scene.child('ground-image');
+  final groundLine = scene.children.where(isGroundLine).firstOrNull;
   final camera = scene.child('camera');
   final phoneLines = scene.childrenOf('phone').toList();
   final texts = scene.childrenOf('text').toList();

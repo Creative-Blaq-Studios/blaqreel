@@ -14,6 +14,7 @@ import '../clock/frame_clock.dart';
 import '../clock/frame_encoder.dart';
 import '../clock/frame_hash.dart';
 import '../editor/editor_app.dart' show reelAppFolder;
+import '../ground.dart';
 import '../ffmpeg_path.dart';
 import '../fonts.dart';
 import '../reel.dart';
@@ -401,6 +402,8 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
       launchStamps.mark('firstFrame');
       if (_rendering) _say('started: the first frame is up');
       await launchStamps.time('fonts', loadBundledFonts);
+      // The moving grounds' shaders (silk, mesh) and the grain.
+      await launchStamps.time('groundShaders', GroundShaders.load);
       await launchStamps.time(
         'hostPrepare',
         () async => widget.host.prepare?.call(),

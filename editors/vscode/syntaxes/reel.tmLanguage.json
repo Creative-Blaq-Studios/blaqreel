@@ -65,7 +65,7 @@
     },
     "keyword": {
       "name": "keyword.control.blaqreel",
-      "match": "\\b(?:zoom-through|saturation|crossfade|distance|captions|emphasis|handles|touches|quality|opacity|corners|weight|ground|change|status|layers|export|camera|output|format|hidden|colour|accent|preset|reveal|scroll|shadow|morph|music|reply|scene|image|focus|sound|voice|scale|alpha|phone|leave|title|touch|shows|patch|ghost|clips|slide|size|rise|trim|fade|swap|tint|blur|turn|lift|each|ease|type|font|push|take|note|from|part|kind|keys|name|into|gain|text|film|move|bend|tilt|auto|duck|off|fly|pop|out|aim|fov|for|cut|box|cue|fps|tap|on|in|id|by|at|as|to|no|z|y|x)\\b(?![-.])"
+      "match": "\\b(?:zoom-through|saturation|crossfade|emphasis|distance|captions|breathe|ribbons|horizon|corners|handles|touches|quality|opacity|colour|format|preset|weight|shadow|studio|ground|change|status|output|aurora|accent|reveal|export|camera|scroll|layers|hidden|music|sweep|shows|sound|title|tiles|morph|alpha|scene|orbit|image|focus|leave|drift|reply|slide|phone|ghost|scale|speed|clips|patch|split|grain|bokeh|voice|touch|trim|beat|seed|take|tilt|turn|tint|blur|font|duck|fade|mesh|swap|text|push|lift|each|ease|type|keys|note|auto|rise|name|part|kind|from|edge|rays|silk|film|size|move|bend|grid|gain|into|off|fly|cut|pop|out|aim|fov|for|box|cue|fps|tap|on|in|id|by|at|as|to|no|z|y|x)\\b(?![-.])"
     },
     "value": {
       "name": "support.constant.blaqreel",

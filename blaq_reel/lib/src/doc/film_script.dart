@@ -120,7 +120,7 @@ FilmDoc filmFromLines(ScriptLine root) {
     ],
     grounds: [
       for (final g in root.children)
-        if (g.form.id == 'ground' || g.form.id == 'ground-image')
+        if (isGroundLine(g))
           FilmGround(
             groundOf(g),
             from: g.has('from') ? g.dbl('from') : 0,

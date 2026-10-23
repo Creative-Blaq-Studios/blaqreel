@@ -579,8 +579,16 @@ What to put in:
   `type` for something typed or asked, `spoken` under a voice, `mask` or
   `word` for a calm title, `drop` or `turn` for one word that must land.
   Vary it through the film.
-- **Ground**: colours top to bottom, or `ground image "<path>"`, for the
-  film or per scene. Take the colours from the app's palette.
+- **Ground**: colours top to bottom, `ground image "<path>"`, or a moving
+  ground (`ground silk|mesh|aurora|drift|studio|horizon|edge|corners|…
+  <top> <bottom> <moving colours>`, `docs/scene-script.md` → Moving
+  grounds), for the film or per scene. Grounds carry as much of a film's
+  feel as the camera: choose them with the beat. `studio` when the phone is
+  the hero, a calm `drift`, `mesh` or `corners` under a light product act,
+  `silk`, `edge` or `horizon` for a dark, cinematic one, plain colour when
+  a busy screen or the words carry the beat. Take the colours from the
+  app's palette, keep grounds slower than the app, and change them with
+  the acts of the film rather than every scene.
 - **Sound**: `music "<file>"` (it ducks under the voice by itself), `cue
   sound tap|tick|key|pop|rise|whoosh|chime at <time>`, `voice "<words>" at
   <time>`. Write the cues yourself: a `tick` on a tap, `key` at the start

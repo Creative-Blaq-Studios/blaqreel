@@ -402,10 +402,7 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
                 reveal: pick(WordReveal.values),
                 revealAt: chance() ? null : time(),
                 each: chance() ? null : 0.05 + r.nextInt(20) / 100,
-                accent: [
-                  if (chance()) colour(),
-                  if (chance(0.3)) colour(),
-                ],
+                accent: [if (chance()) colour(), if (chance(0.3)) colour()],
                 emphasis: pick(WordEmphasis.values),
                 emphasisAt: chance() ? null : time(),
                 swapEach: chance() ? 1.2 : 0.6 + r.nextInt(20) / 10,
@@ -447,6 +444,28 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
         ? Backdrop(const [], image: pick(['media/wash.png', 'a "b".png']))
         : chance()
         ? null
+        : chance(0.3)
+        ? () {
+            // A moving ground: a gradient of one or two colours (two when
+            // colours move), the pattern and its settings.
+            final moving = [
+              for (var i = 0; i < r.nextInt(4); i++) Color(colour()),
+            ];
+            return Backdrop(
+              [
+                Color(colour()),
+                if (moving.isNotEmpty || chance()) Color(colour()),
+              ],
+              move: GroundMove(
+                pick(GroundPattern.values),
+                colours: moving,
+                speed: chance() ? 1 : 0.2 + r.nextInt(30) / 10,
+                grain: chance() ? 0 : r.nextInt(100) / 100,
+                beat: chance() ? null : 60.0 + r.nextInt(100),
+                seed: chance() ? 7 : r.nextInt(50),
+              ),
+            );
+          }()
         : Backdrop([for (var i = 0; i < r.nextInt(3); i++) Color(colour())]),
     camera: CameraLayer(tracks: tracks(Prop.camera)),
     phone: PhoneLayer(

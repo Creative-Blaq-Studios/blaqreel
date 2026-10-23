@@ -16,6 +16,7 @@ import '../doc/prop.dart';
 import '../doc/sound.dart';
 import '../doc/touch.dart';
 import '../doc/words.dart';
+import '../ground_pattern.dart';
 import '../sfx.dart';
 import 'numbers.dart';
 
@@ -540,6 +541,56 @@ abstract final class ReelSchema {
     blankBefore: true,
   );
 
+  /// `ground <pattern> <colours…>` for each moving pattern: the gradient
+  /// top to bottom, then up to three colours that move, and the pattern's
+  /// settings; on the film level also `from` and `to`.
+  static List<LineForm> _groundMoves({bool film = false}) => [
+    for (final p in GroundPattern.values)
+      LineForm(
+        'ground-${p.key}',
+        ['ground', p.key],
+        args: const [
+          Slot(
+            'colours',
+            SlotKind.colours,
+            about:
+                'The gradient top to bottom (one or two colours), then up to '
+                'three that move.',
+          ),
+        ],
+        clauses: [
+          const Clause(
+            'speed',
+            ['speed'],
+            Slot('speed', SlotKind.number, about: 'How fast; 1 is its own.'),
+            about: 'How fast it moves: 1 (left out) is its own pace.',
+          ),
+          const Clause(
+            'grain',
+            ['grain'],
+            Slot('grain', SlotKind.percent, about: 'How much film grain.'),
+            about: 'Film grain over it, 0% to 100%.',
+          ),
+          const Clause(
+            'beat',
+            ['beat'],
+            Slot('beat', SlotKind.number, about: 'Beats a minute.'),
+            about: 'A soft pulse of the first moving colour on every beat.',
+          ),
+          const Clause(
+            'seed',
+            ['seed'],
+            Slot('seed', SlotKind.integer, about: 'Which variation.'),
+            about: 'Picks its variation (the discs, the folds, the tiles).',
+          ),
+          if (film) _from,
+          if (film) _to,
+        ],
+        about: 'A moving ground: ${p.about}.',
+        once: !film,
+      ),
+  ];
+
   static const _groundImage = LineForm(
     'ground-image',
     ['ground', 'image'],
@@ -850,6 +901,7 @@ abstract final class ReelSchema {
             'A picture for the film\'s ground, filling the frame, behind '
             'every scene that has none of its own.',
       ),
+      ..._groundMoves(film: true),
       const LineForm(
         'title',
         ['title'],
@@ -911,6 +963,7 @@ abstract final class ReelSchema {
         once: true,
       ),
       _groundImage,
+      ..._groundMoves(),
       const LineForm(
         'camera',
         ['camera'],
