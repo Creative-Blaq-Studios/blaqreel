@@ -5,7 +5,8 @@ import 'package:blaq_reel/doc.dart';
 import 'package:blaq_reel/src/shot/action_marks.dart';
 import 'package:blaq_reel/src/shot/cursor.dart';
 import 'package:blaq_reel/src/shot/press.dart';
-import 'package:blaq_reel/src/shot/shot_stage.dart' show dragOffset;
+import 'package:blaq_reel/src/shot/shot_stage.dart'
+    show dragOffset, outlineAround;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -151,6 +152,28 @@ void main() {
     // Then the app saw the whole move (less the slop it takes to start)
     expect(moved.dy, lessThan(-80));
     expect(moved.dx, greaterThan(20));
+  });
+
+  testWidgets('Given a pill button whose tap area draws no shape, when its '
+      'outline is read, then it is the pill round it', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 300,
+            height: 56,
+            child: Material(
+              color: const Color(0xFFFFD97A),
+              borderRadius: BorderRadius.circular(999),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(onTap: () {}, child: const Text('Approve')),
+            ),
+          ),
+        ),
+      ),
+    );
+    final shape = outlineAround(tester.element(find.byType(InkWell)));
+    expect(shape?.radius, 28);
   });
 
   group('the pointer', () {

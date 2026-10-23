@@ -621,7 +621,7 @@ class _ShotStageState extends State<ShotStage> {
       if (c.kind == ActionKind.count || c.kind == ActionKind.mark) {
         paragraph = _paragraphIn(box, digits: c.kind == ActionKind.count);
       }
-      final shape = PartShape.of(element);
+      final shape = outlineAround(element);
       out.add(
         MarkTarget(
           clip: c,
@@ -2602,4 +2602,28 @@ class _CursorPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CursorPainter old) => old.pointer != pointer;
+}
+
+/// The outline [e] draws, or the one of the widget just round it that
+/// is its size (a button's tap area draws none; the Material holding it
+/// draws its pill).
+PartShape? outlineAround(Element e) {
+  final own = PartShape.of(e);
+  if (own != null) return own;
+  final box = e.findRenderObject();
+  if (box is! RenderBox || !box.hasSize) return null;
+  PartShape? found;
+  var depth = 0;
+  e.visitAncestorElements((a) {
+    final ro = a.findRenderObject();
+    if (ro is! RenderBox || !ro.hasSize) return ++depth < 16;
+    // Larger than the widget by more than a little: not its outline.
+    if (ro.size.width > box.size.width + 6 ||
+        ro.size.height > box.size.height + 6) {
+      return false;
+    }
+    found = PartShape.of(a);
+    return found == null && ++depth < 16;
+  });
+  return found;
 }
