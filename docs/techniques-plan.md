@@ -93,4 +93,4 @@ left out):
 
 | Step | State | Commits | Gallery |
 | --- | --- | --- | --- |
-| 1 Words and grounds | in progress | | |
+| 1 Words and grounds | built; waiting on the person's notes | `f97396c` words, `2d809fc` grounds | v4: 33 techniques as clips rendered on Khumio (`khumio/app_reels/shots/proof/words.reel`, `grounds.reel`) |
