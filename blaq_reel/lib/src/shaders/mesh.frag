@@ -65,5 +65,8 @@ void main() {
   float k0 = 1.0 / (d0 * d0 * d0), k1 = 1.0 / (d1 * d1 * d1);
   float k2 = 1.0 / (d2 * d2 * d2), k3 = 1.0 / (d3 * d3 * d3);
   vec3 col = (uA * k0 + uB * k1 + uC * k2 + c4 * k3) / (k0 + k1 + k2 + k3);
-  fragColor = vec4(rgbOf(col), 1.0);
+  vec3 rgb = rgbOf(col);
+  // Half a level of dither (the same every render) against banding.
+  rgb += (hash(FlutterFragCoord().xy + uSeed) - 0.5) / 255.0;
+  fragColor = vec4(rgb, 1.0);
 }

@@ -13,6 +13,12 @@
   `tiles` and `split`. The gradient, up to three moving colours, `speed`,
   `grain`, `beat` and `seed`; drawn from the scene's or the film's clock,
   so every render of a moment is the same.
+- **Silk and mesh at full resolution.** Their shaders were worked out at an
+  eighth of the frame each way and drawn up, a shortcut for `flutter
+  test`'s CPU, in the render too: the folds went soft and the cells showed
+  as a faint grid. On the GPU they now run at every pixel, silk catches
+  light along its folds, and both dither by half a level so slow gradients
+  do not band.
 
 ### Words that lead
 

@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -92,6 +93,12 @@ class GroundShaders {
 
   /// Slow silk, a mesh gradient, and grain.
   static ui.FragmentProgram? silk, mesh, grain;
+
+  /// How many pixels each way one shader pixel covers: 1 (every pixel) on
+  /// the GPU, 8 under `flutter test`, where shaders run on the CPU.
+  static int downsample = Platform.environment.containsKey('FLUTTER_TEST')
+      ? 8
+      : 1;
 
   static Future<void>? _loading;
 
@@ -188,9 +195,11 @@ void _paintShader(
   Color bottom,
   List<Color> c,
 ) {
-  // A smooth field: worked out at an eighth of the frame each way and drawn
-  // up, since a shader runs on the CPU under `flutter test`.
-  const by = 8;
+  // On the GPU (an app, a render) the field is worked out at every pixel;
+  // under `flutter test` a shader runs on the CPU, so there it is worked
+  // out at an eighth of the frame each way and drawn up. Drawn up on the
+  // GPU too, the folds went soft and the cells showed as a faint grid.
+  final by = GroundShaders.downsample;
   final w = (size.width / by).ceil(), h = (size.height / by).ceil();
   final small = Size(w.toDouble(), h.toDouble());
   final recorder = ui.PictureRecorder();

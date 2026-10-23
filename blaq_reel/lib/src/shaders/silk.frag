@@ -71,5 +71,13 @@ void main() {
   col = mix(col, uB, smoothstep(0.35, 0.8, q.x) * 0.55);
   col = mix(col, uA, smoothstep(0.35, 0.85, f) * (uLight > 0.5 ? 0.85 : 0.75));
   col = mix(col, uC, smoothstep(0.4, 0.9, r.y) * 0.4);
-  fragColor = vec4(rgbOf(col), 1.0);
+  // Light catching the folds: a soft bright band along each crest of the
+  // field, as silk shows its sheen, stronger on a dark ground.
+  float crest = smoothstep(0.42, 0.5, f) * (1.0 - smoothstep(0.5, 0.62, f));
+  col.x += crest * (uLight > 0.5 ? 0.035 : 0.06);
+  vec3 rgb = rgbOf(col);
+  // Half a level of dither, from the pixel's place and the seed (the same
+  // every render), so a slow gradient has no bands at eight bits.
+  rgb += (hash(FlutterFragCoord().xy + uSeed) - 0.5) / 255.0;
+  fragColor = vec4(rgb, 1.0);
 }
