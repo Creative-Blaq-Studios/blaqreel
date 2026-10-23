@@ -138,3 +138,67 @@ All in Khumio's `app_reels/seams.dart`, `host.dart`, `kit.dart`.
   `app_reels/editor/pubspec_overrides.yaml` points `blaq_reel` at this
   checkout. Local only, git-ignored; delete it once these fixes are on
   `main`. The film is `khumio/app_reels/shots/khumio.reel`.
+
+## 6. Turned into BlaqReel · 23 Oct 2026, second session
+
+Each item a local commit on `fix-close-cull`, with a CHANGELOG entry
+(except `e869936`, a test's timeout), the full suite before it (1,457
+pass, 6 skipped at the end), and checked against Khumio's real film or a
+proof film beside it (`khumio/app_reels/shots/proof/`). Decisions taken
+with the person: taps hit-test the screen; a part is due at its lift;
+`tap` marks automatically and `touch` marks without pressing; a moving
+part defaults to a ghost (a photo a gap) plus a warning; `follow` is a
+stream, no Riverpod.
+
+| Item | Commit | What changed | Proof |
+| --- | --- | --- | --- |
+| f662c64's test | `526830a` | The backing is `LiftBacking` (`shot/backing.dart`); a widget test checks a lifted row's corner pixels, and fails with the old clip. | `test/lift_backing_test.dart` |
+| 2.1 `tap` | `66d9a14` | **Cause:** in a render, the opaque "Rendering on the frame clock" panel over the stage (`shot_app.dart`) took every press sent to the window, and a stage bigger than the window lost the rest. `ScreenPresses` (`shot/press.dart`) hit-tests the app's screen box in its own points and dispatches through the gesture binding, so no overlay, camera or window size matters; a tap's words match exactly before they match as a part. | `test/screen_press_test.dart` (its first test reproduces the cause); `proof/taps.reel` keys R0.00 → R412.00 → R412.30 from six `tap` lines |
+| 2.2 late parts | `442a1bf` | A part only has to exist from its `lift at`; it is looked for every frame until then, the render waits on the frame it falls due, and a missing part fails by name and lift. | `proof/late.reel`: Say it's third row, built only once heard, lifts at 4.8 s |
+| 2.3 doubles | `db646bb` | A part whose path moves it leaves a ghost by default (a photo a gap); the inspector says so; the parser warns on `leave original` there. | tests; `proof/field.reel`: Ask's input bar lifts over a ghost, not a second bar |
+| 2.4 touch marks | `fe11df2` | Every `tap` draws a mark on the phone's screen, under the camera, on the frame clock: Khumio's press by default. `touches press\|fingertip\|ripple\|none [colour …]` under `phone`, an inspector section, a `touch` action (the mark, no press), `ReelTouches.touch(elements)` for seams. Mock-ups: `docs/artifacts/touch-marks/`. | `test/touch_mark_test.dart`; stills of `proof/taps.reel` |
+| 2.5 backing | `44a6bf2` | The backing spans every box the row's subtree lays out, at most 48 points past its own a side. | test; `proof/row.reel` (home activity row) |
+| 2.6 words | `0b918f5` | `stills` checks each drawn line of words against the phone's screen as the camera draws it, warns under the still, and lists `wordsOverScreen` in `stills.json`. | test; on Khumio it caught the scan title running into the phone (28.47 s, 28.97 s) |
+| 3 seams | `e22acfc` | `ReelSeams` (`follow`, `press`, `touch`, `typeInto`, `find`, `speech`) in `package:blaq_reel/blaq_reel.dart`; `reference.md` → Seams on idempotent seams, nested `ProviderScope` overrides and widget copies. | `test/seams_test.dart`; Khumio's seams ported onto it (below) draw the same film with BlaqReel's marks |
+| 4 skill | `d8e5d7a` | `SKILL.md`, `MOTION.md`, `reference.md`: scenes show the app acting, timing from the action (a table of paces), varied camera and joins, a `reference` film in round 2 (a brief key), the stills review at each action's moment and at full size for clipping, doubles and missing UI. | `test/brief_test.dart` |
+
+At the end, on the ported Khumio film: `render` made 1,750 frames (58.33 s)
+in 4 min, the touch marks on every press in the MP4; `repeat --runs 2
+--lock machine` matched on every frame and on the sound, byte for byte.
+
+### Khumio, changed to use it (uncommitted, in `khumio-fresh`)
+
+- `app_reels/seams.dart`, `kit.dart`, `host.dart` now use `ReelSeams`
+  (`follow`, `press`, `touch`, `typeInto`, `find`, `speech`) and
+  `ReelTouches`; Khumio's own `TouchMarks`, `follow` and finders are gone.
+- `shots/khumio.reel`: the two `type "…" into touch` lines are `touch
+  "…"` actions. The keypad still keys through its seam; six `tap` lines
+  would now do it (as `proof/taps.reel` does), with the key cues to redo.
+- The files as they were: `app_reels/out/before-reelseams/`.
+- Proof films: `app_reels/shots/proof/{taps,late,field,row}.reel`.
+- From `khumio/`, `dart run blaq_reel` resolves BlaqReel from git `main`
+  (only `app_reels/editor` is overridden to this checkout), so its `lsp`
+  and `stills` commands do not know this branch's grammar. Run
+  `dart run /Volumes/BlaqSSD/work/code/BlaqReel/blaq_reel/bin/blaq_reel.dart
+  <command>` from `khumio/` until this is on `main`.
+
+### Still open
+
+- **Close-up sharpness (section 1, ec68a66's cap).** Not done. The cap
+  keeps a close screen at 1× so the engine's cull keeps all of it; text is
+  a little soft. Ways out, each needing Mac builds to try: (a) find why
+  the cull ignores the matrix filter (perspective may stop the engine
+  mapping the clip back through it) and give it a cull it keeps; (b) snap
+  the screen at k× into an image (`OffsetLayer.toImageSync`) and draw that
+  through the camera, which has no glyphs under the perspective, but the
+  snapshot goes stale when only a repaint boundary inside the screen
+  repaints, and repainting every frame would stop the frame clock
+  settling; (c) tiles, which fail because a repaint boundary can be in one
+  layer tree only.
+- Khumio's scan title runs into the top of the phone at 28.47 s and
+  28.97 s (the new warning): a film note, not a BlaqReel bug.
+- `touches` is per phone; a film-wide default would save a line a scene.
+- A seam's touch mark is timed from the next frame after the press (one
+  frame late at most).
+- The Khumio changes above are uncommitted; `pubspec_overrides.yaml` in
+  `app_reels/editor/` still points at this checkout.
