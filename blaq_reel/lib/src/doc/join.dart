@@ -42,6 +42,13 @@ enum JoinKind {
     'wipe',
     'Wipe',
     'a shape grows past the frame\'s edges and the next scene is inside it',
+  ),
+
+  /// The camera whips sideways, smeared, and stops on the next scene.
+  whip(
+    'whip',
+    'Whip',
+    'the camera whips sideways, smeared, and stops on the next scene',
   );
 
   const JoinKind(this.word, this.label, this.about);
@@ -167,7 +174,7 @@ class SceneJoin {
   Map<String, Object?> toJson() => {
     'kind': kind.word,
     if (kind != JoinKind.cut) 'length': _num(length),
-    if (kind == JoinKind.push) 'way': way.word,
+    if (kind == JoinKind.push || kind == JoinKind.whip) 'way': way.word,
     if (kind == JoinKind.wipe) 'shape': shape.word,
     if (kind == JoinKind.iris || kind == JoinKind.wipe) 'part': ?part,
     if (ease != DocEase.smooth) 'ease': ease.key,

@@ -385,6 +385,54 @@ abstract final class ReelSchema {
 
   static final _actions = [
     LineForm(
+      'clip',
+      const ['clip'],
+      args: const [
+        Slot(
+          'text',
+          SlotKind.name,
+          about:
+              'The device clip, by name: one `clip record` or `clip import` '
+              'kept in app_reels/out/clips/.',
+        ),
+      ],
+      clauses: [
+        _at,
+        _for,
+        const Clause(
+          'from',
+          ['from'],
+          Slot('from', SlotKind.time, about: 'How far into the recording.'),
+          about: 'How far into the recording it starts (0s).',
+        ),
+        const Clause(
+          'speed',
+          ['speed'],
+          Slot('speed', SlotKind.number, about: 'How fast it plays.'),
+          about: 'How fast it plays: 1 as recorded (left out).',
+        ),
+        const Clause(
+          'as',
+          ['as'],
+          Slot(
+            'as',
+            SlotKind.choice,
+            about: 'How it fills the screen.',
+            choices: [
+              Choice('fill', 'edge to edge, cropping another shape'),
+              Choice('frame', 'the whole recording, on black round it'),
+            ],
+          ),
+          about: 'How it fills the screen: fill (left out) or frame.',
+        ),
+      ],
+      about:
+          'A device clip: a recording of the real app plays in the phone\'s '
+          'screen over the clip (masked to its corners, under the marks), '
+          'for what no seam can drive. Record or import it first with '
+          '`dart run blaq_reel clip`.',
+    ),
+    LineForm(
       'type',
       const ['type'],
       args: const [
@@ -622,6 +670,7 @@ abstract final class ReelSchema {
       ActionKind.check,
       ActionKind.pulse,
       ActionKind.orbit,
+      ActionKind.burst,
     ])
       LineForm(
         k.key,
@@ -722,7 +771,7 @@ abstract final class ReelSchema {
     'join:${k.word}',
     [k.word, if (k == JoinKind.iris) 'through'],
     args: [
-      if (k == JoinKind.push)
+      if (k == JoinKind.push || k == JoinKind.whip)
         Slot(
           'way',
           SlotKind.choice,
@@ -1202,6 +1251,22 @@ abstract final class ReelSchema {
         blankBefore: true,
       ),
       const LineForm(
+        'logo',
+        ['logo'],
+        args: [
+          Slot(
+            'logo',
+            SlotKind.name,
+            about: 'One of the kit\'s logos, by name: mark, wordmark.',
+          ),
+        ],
+        about:
+            'The app\'s logo over the frame, as words are (size is its '
+            'height, colour its colour): one of the kit\'s logos.',
+        opens: 'text',
+        blankBefore: true,
+      ),
+      const LineForm(
         'phone',
         ['phone'],
         args: [
@@ -1432,6 +1497,50 @@ abstract final class ReelSchema {
             'An exploded view: its parts separate into depth, each a layer '
             'above the last, then come back together. Turn the phone to '
             'show it.',
+      ),
+      LineForm(
+        'wipe-in',
+        const ['wipe', 'in'],
+        clauses: [
+          const Clause(
+            'from',
+            ['from'],
+            Slot(
+              'from',
+              SlotKind.choice,
+              about: 'The side the edge starts from.',
+              choices: [
+                Choice('left', 'the edge moves from the left'),
+                Choice('right', 'the edge moves from the right'),
+              ],
+            ),
+            about: 'The side the edge starts from: left (left out) or right.',
+          ),
+          _at,
+          _forOptional('How long the edge takes to cross (1.2s).'),
+        ],
+        about:
+            'Its screen is wiped in across from one side, behind a lit edge: '
+            'over a phone showing the screen before, before and after.',
+        once: true,
+      ),
+      LineForm(
+        'carousel',
+        const ['carousel'],
+        clauses: [
+          _at,
+          _forOptional('How long one turn takes (4s).'),
+          const Clause(
+            'radius',
+            ['radius'],
+            Slot('radius', SlotKind.number, about: 'The ring\'s radius.'),
+            about: 'How far round the phone the ring runs, in points (300).',
+          ),
+        ],
+        about:
+            'Its parts leave their slots and circle round the phone on a '
+            'tilted ring once, passing behind it, then settle back: the '
+            'things it brings together.',
       ),
       LineForm(
         'touches',
@@ -1725,6 +1834,46 @@ abstract final class ReelSchema {
     BlockSchema('text', 'words over the frame', [
       _id,
       _name,
+      LineForm(
+        'appear',
+        const ['appear'],
+        args: [
+          Slot(
+            'appear',
+            SlotKind.choice,
+            about: 'How a logo arrives.',
+            choices: [
+              for (final a in LogoAppear.values) Choice(a.key, a.about),
+            ],
+          ),
+        ],
+        clauses: [
+          const Clause(
+            'at',
+            ['at'],
+            Slot('at', SlotKind.time, about: 'When it arrives.'),
+            about: 'When it arrives; left out, when it comes on.',
+          ),
+        ],
+        about:
+            'How a logo arrives: bloom (a soft light opens behind it), echo '
+            '(copies of it spread outward), pieces (its quarters fly in from '
+            'the edges and close).',
+        once: true,
+      ),
+      const LineForm(
+        'push',
+        ['push'],
+        args: [
+          Slot('push', SlotKind.number, about: 'Points the phones move down.'),
+        ],
+        about:
+            'While the words show, the scene\'s phones move down this many '
+            'points (up, negative) to make room, easing there as the words '
+            'come on and back as they go: words and product as one '
+            'composition.',
+        once: true,
+      ),
       const LineForm(
         'behind',
         ['behind'],

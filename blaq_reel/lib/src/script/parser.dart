@@ -956,6 +956,7 @@ class _Parser {
       _film(root);
     } else {
       _scene(root);
+      _oneBurst(root);
     }
   }
 
@@ -1098,6 +1099,7 @@ class _Parser {
         );
       }
     }
+    _oneBurst(film);
     // A morph name wants a partner in a scene next to it.
     for (var i = 0; i < scenes.length; i++) {
       for (final ph in scenes[i].childrenOf('phone')) {
@@ -1125,6 +1127,31 @@ class _Parser {
         }
       }
     }
+  }
+
+  /// One celebration a film: every `burst` after the first is a warning.
+  void _oneBurst(ScriptLine root) {
+    var seen = false;
+    void walk(ScriptLine l) {
+      if (l.form.id == 'burst') {
+        if (seen) {
+          diagnostics.add(
+            Diagnostic(
+              l.span,
+              'A film celebrates once: keep one burst, on its one true '
+              'completion.',
+              severity: Severity.warning,
+            ),
+          );
+        }
+        seen = true;
+      }
+      for (final c in l.children) {
+        walk(c);
+      }
+    }
+
+    walk(root);
   }
 
   /// A scene: its phones, its layers' ids (once each in the scene), each
@@ -1180,7 +1207,9 @@ class _Parser {
     }
 
     var texts = 0;
-    for (final t in scene.childrenOf('text')) {
+    for (final t in scene.children.where(
+      (c) => c.form.id == 'text' || c.form.id == 'logo',
+    )) {
       id(t, t.child('id')?.str('id') ?? 'text-$texts');
       texts++;
       _layer(t, length, keysWithCorners: false);
@@ -1228,7 +1257,9 @@ class _Parser {
         );
       }
     }
-    for (final t in scene.childrenOf('text')) {
+    for (final t in scene.children.where(
+      (c) => c.form.id == 'text' || c.form.id == 'logo',
+    )) {
       final words = t.values['text'];
       if (words is! String) continue;
       for (final held in heldParts(words)) {
@@ -1737,7 +1768,9 @@ class _Parser {
     final camera = scene.child('camera');
     if (camera != null) _layerTargets(camera, 'camera', index);
     var texts = 0;
-    for (final t in scene.childrenOf('text')) {
+    for (final t in scene.children.where(
+      (c) => c.form.id == 'text' || c.form.id == 'logo',
+    )) {
       _layerTargets(t, t.child('id')?.str('id') ?? 'text-$texts', index);
       texts++;
     }

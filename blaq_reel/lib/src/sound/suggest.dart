@@ -133,8 +133,11 @@ List<SuggestedCue> sceneSuggestions(FilmDoc film, int i) {
             ActionKind.mark ||
             ActionKind.scan ||
             ActionKind.pulse ||
-            ActionKind.orbit:
+            ActionKind.orbit ||
+            ActionKind.clip:
           break;
+        case ActionKind.burst:
+          out.add(SuggestedCue(i, a.at, CueSounds.done, origin));
       }
     }
     if (layer is PartLayer && !arrives.contains(layer.id) && _rises(layer)) {

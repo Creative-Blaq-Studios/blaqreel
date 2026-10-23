@@ -11,6 +11,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../clock/frame_capture.dart';
+import '../media.dart' show ReelImage;
 import '../clock/frame_clock.dart';
 import '../clock/frame_encoder.dart';
 import '../clock/frame_hash.dart';
@@ -811,6 +812,13 @@ class _ShotRender {
     });
     await clock.step(t);
     var redraws = await clock.settle();
+    // Pictures first shown on this frame (a device clip's frames) are
+    // decoded before it is captured, so none is caught still blank.
+    while (ReelImage.hasPending) {
+      await ReelImage.decodePending();
+      await clock.redraw();
+      redraws += 1 + await clock.settle();
+    }
     // A scene just mounted, or a part due at its lift on this frame that is
     // not found and read yet: found first, then acted on again.
     if (app._handle.takeMounted() || !app._handle.ready) {

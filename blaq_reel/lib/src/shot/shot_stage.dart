@@ -26,6 +26,8 @@ import 'package:flutter/material.dart'
 import 'package:flutter/widgets.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
+import '../clips/clip.dart' show ClipManifest, clipDir, clipFramesName;
+import '../clips/screen_clip.dart';
 import '../clock/frame_clock.dart';
 import '../doc/action.dart';
 import '../doc/alone.dart' show ScreenFit;
@@ -38,7 +40,8 @@ import '../doc/leave.dart';
 import '../doc/path.dart' show radians;
 import '../doc/scene.dart';
 import '../doc/touch.dart';
-import '../doc/words.dart' show heldParts;
+import '../doc/words.dart'
+    show LogoAppear, easeOutBack, easeOutCubic, heldParts;
 import '../editor/screen_mount.dart';
 import '../reel_type.dart';
 import '../status_bar.dart';
@@ -479,6 +482,27 @@ class _ShotStageState extends State<ShotStage> {
   /// The stage's box, as last laid out: where a held part's line is.
   Size _viewport = Size.zero;
 
+  /// Each device clip's frames and their rate, by name, once read (null:
+  /// not recorded, said once).
+  final _deviceClips = <String, ({String dir, int fps})?>{};
+
+  /// Device clip [name]'s frames, kept by `clip record` or `clip import` in
+  /// `app_reels/out/clips/<name>/`; null, said once, when it has none.
+  ({String dir, int fps})? _deviceClip(String name) =>
+      _deviceClips.putIfAbsent(name, () {
+        final dir = clipDir('app_reels/out', name);
+        final m = ClipManifest.read(dir);
+        if (m == null || m.frames == 0) {
+          debugPrintSynchronously(
+            'blaq_reel: the device clip "$name" has not been recorded: '
+            'record it (`dart run blaq_reel clip record $name`) or import '
+            'it (`dart run blaq_reel clip import <video>`) first.',
+          );
+          return null;
+        }
+        return (dir: '$dir/${clipFramesName(m.key)}', fps: m.fps);
+      });
+
   /// Touches the app's seams made on this screen: where, in screen points,
   /// and when on the scene's clock (set on the frame that follows).
   final _seamMarks = <({Offset at, double? start})>[];
@@ -715,6 +739,7 @@ class _ShotStageState extends State<ShotStage> {
     ActionKind.check,
     ActionKind.pulse,
     ActionKind.orbit,
+    ActionKind.burst,
   };
 
   /// The first paragraph in [box] (with digits in it, for a count).
@@ -1571,6 +1596,38 @@ class _ShotStageState extends State<ShotStage> {
     child: child,
   );
 
+  /// A layer [size] points across placed by [placement], wider than the
+  /// stage itself (a shadow with room round it, a burst): drawn flat at a
+  /// third of its size and laid on the camera three times larger, so the
+  /// flat picture fits the stage (the engine culls what falls past it) and
+  /// is still drawn at full detail (FlatTransform draws it up to three
+  /// times its points).
+  static StageLayer _wideLayer({
+    required String id,
+    required Size size,
+    required vm.Matrix4 Function() placement,
+    required Widget child,
+  }) {
+    const k = 3.0;
+    return StageLayer(
+      id: id,
+      size: size / k,
+      placement: () => mul([placement(), vm.Matrix4.diagonal3Values(k, k, 1)]),
+      child: OverflowBox(
+        alignment: Alignment.topLeft,
+        minWidth: size.width,
+        maxWidth: size.width,
+        minHeight: size.height,
+        maxHeight: size.height,
+        child: Transform.scale(
+          scale: 1 / k,
+          alignment: Alignment.topLeft,
+          child: SizedBox.fromSize(size: size, child: child),
+        ),
+      ),
+    );
+  }
+
   /// How much room a part takes in a line of [size]-point words: its slot's
   /// shape, [heldHeight] times the words' size tall.
   static Size _heldSize(_Found f, double size) {
@@ -1802,12 +1859,20 @@ class _ShotStageState extends State<ShotStage> {
   /// going on alone gives it (`alone … place centre`).
   Pose _poseOf(_Found f, PartState ps) {
     final p = ps.pose;
-    if (ps.centring == 0) return p;
-    final d = (_device.size.center(Offset.zero) - f.slot.center) * ps.centring;
+    final ring = ps.ring;
+    if (ps.centring == 0 && ring == null) return p;
+    final toMiddle = _device.size.center(Offset.zero) - f.slot.center;
+    var d = toMiddle * ps.centring;
+    var dz = 0.0;
+    // On a carousel's ring: round the middle of the screen.
+    if (ring != null) {
+      d += (toMiddle + Offset(ring.x, ring.y)) * ring.weight;
+      dz = ring.z * ring.weight;
+    }
     return Pose(
       x: p.x + d.dx,
       y: p.y + d.dy,
-      z: p.z,
+      z: p.z + dz,
       rotateX: p.rotateX,
       rotateY: p.rotateY,
       rotateZ: p.rotateZ,
@@ -1823,6 +1888,22 @@ class _ShotStageState extends State<ShotStage> {
   /// squaring off as the camera goes into a screen that will fill the
   /// frame, so no ground shows at the frame's corners once in.
   ui.Path _screenClip(StageState s) {
+    final w = s.wiped;
+    if (w.amount >= 1) return _cornersNow(s);
+    // Wiping in: only the side the edge has crossed.
+    final size = _device.size;
+    final shown = w.fromRight
+        ? Rect.fromLTRB(size.width * (1 - w.amount), 0, size.width, size.height)
+        : Rect.fromLTRB(0, 0, size.width * w.amount, size.height);
+    return Path.combine(
+      PathOperation.intersect,
+      _cornersNow(s),
+      Path()..addRect(shown),
+    );
+  }
+
+  /// The screen's rounded outline now (see [_screenClip]).
+  ui.Path _cornersNow(StageState s) {
     if (s.screenIn <= 0 || s.screenFit != ScreenFit.fill) return _clip;
     final k = 1 - s.screenIn;
     if (k <= 0) return Path()..addRect(Offset.zero & _device.size);
@@ -2140,7 +2221,28 @@ class _ShotStageState extends State<ShotStage> {
     Widget screen = _mount;
     if (widget.frozen) screen = TickerMode(enabled: false, child: screen);
     final screenChildren = <Widget>[screen];
+    // Device clips: recordings of the real app over its screen, under the
+    // marks, masked to the screen's corners with it.
+    final now = Duration(microseconds: (s.t * 1e6).round());
+    for (final a in widget.scene.phone.actions) {
+      if (a.kind != ActionKind.clip) continue;
+      if (s.t < a.at || s.t > a.at + a.length) continue;
+      final frames = _deviceClip(a.text);
+      if (frames == null) continue;
+      final drawn = ScreenClip(
+        frames: frames.dir,
+        fps: frames.fps.toDouble(),
+        at: Duration(microseconds: (a.at * 1e6).round()),
+        until: Duration(microseconds: ((a.at + a.length) * 1e6).round()),
+        from: a.from ?? 0,
+        speed: a.by > 0 ? a.by : 1,
+        fit: a.style == 'frame' ? BoxFit.contain : BoxFit.cover,
+      ).drawn(now);
+      if (drawn != null) screenChildren.add(drawn);
+    }
     final layers = <StageLayer>[];
+    // Parts behind the phone's screen (the far side of a carousel).
+    final behind = <StageLayer>[];
     _placements.clear();
     for (var i = 0; i < parts.length; i++) {
       final f = _found[i];
@@ -2156,7 +2258,7 @@ class _ShotStageState extends State<ShotStage> {
       if (up && ps.alone > 0 && ps.shadow > 0) {
         const room = 160.0;
         layers.add(
-          StageLayer(
+          _wideLayer(
             id: 'part-$i-shadow',
             size: _device.size + const Offset(2 * room, 2 * room),
             placement: () => mul([
@@ -2371,33 +2473,35 @@ class _ShotStageState extends State<ShotStage> {
       Widget card = KeyedSubtree(key: f.cardKey, child: f.card);
       if (widget.frozen) card = TickerMode(enabled: false, child: card);
       _placements[parts[i].id] = place;
-      layers.add(
-        StageLayer(
-          id: 'part-$i',
-          size: box,
-          placement: place,
-          child: Visibility(
-            visible: up,
-            maintainState: true,
-            maintainAnimation: true,
-            child: _soft(
-              lens == null
-                  ? 0
-                  : _inLayer(
-                      _defocus(lens, _along(_partMiddle(i, f, s))),
-                      _partMiddle(i, f, s),
-                      look.scale,
-                    ),
-              morphClip == null
-                  ? _looks(card, look, clipTo: f.slot.size)
-                  : ClipRRect(
-                      clipper: _RRectClipper(morphClip),
-                      child: _looks(card, look, clipTo: f.slot.size),
-                    ),
+      // A part on the far side of a carousel's ring passes under the screen.
+      (ps.ring != null && ps.ring!.z * ps.ring!.weight < -1 ? behind : layers)
+          .add(
+            StageLayer(
+              id: 'part-$i',
+              size: box,
+              placement: place,
+              child: Visibility(
+                visible: up,
+                maintainState: true,
+                maintainAnimation: true,
+                child: _soft(
+                  lens == null
+                      ? 0
+                      : _inLayer(
+                          _defocus(lens, _along(_partMiddle(i, f, s))),
+                          _partMiddle(i, f, s),
+                          look.scale,
+                        ),
+                  morphClip == null
+                      ? _looks(card, look, clipTo: f.slot.size)
+                      : ClipRRect(
+                          clipper: _RRectClipper(morphClip),
+                          child: _looks(card, look, clipTo: f.slot.size),
+                        ),
+                ),
+              ),
             ),
-          ),
-        ),
-      );
+          );
       final front = orbitLayer(OrbitHalf.front);
       if (front != null) layers.add(front);
     }
@@ -2435,6 +2539,45 @@ class _ShotStageState extends State<ShotStage> {
                   ink: palette?.ink ?? const Color(0xFF17181A),
                 ),
               ),
+            ),
+          ),
+        ),
+      );
+    }
+    // A celebration: on a layer of its own over the screen's plane, so it
+    // spills past the phone.
+    for (final b in points) {
+      if (b.clip.kind != ActionKind.burst) continue;
+      const room = 520.0;
+      final colours = [
+        palette?.accent ?? const Color(0xFFFF6B00),
+        palette?.ink ?? const Color(0xFF17181A),
+        const Color(0xFFFFFFFF),
+        HSLColor.fromColor(palette?.accent ?? const Color(0xFFFF6B00))
+            .withHue(
+              (HSLColor.fromColor(
+                        palette?.accent ?? const Color(0xFFFF6B00),
+                      ).hue +
+                      150) %
+                  360,
+            )
+            .toColor(),
+      ];
+      layers.add(
+        _wideLayer(
+          id: 'burst-${b.clip.at}',
+          size: _device.size + const Offset(2 * room, 2 * room),
+          placement: () => mul([
+            phone.screenToWorld(lift: 3),
+            vm.Matrix4.translationValues(-room, -room, 0),
+          ]),
+          child: CustomPaint(
+            painter: BurstPainter(
+              b.rect.center + const Offset(room, room),
+              b.age,
+              b.clip.length,
+              colours,
+              seed: (b.clip.at * 1000).round(),
             ),
           ),
         ),
@@ -2518,6 +2661,21 @@ class _ShotStageState extends State<ShotStage> {
         ),
       );
     }
+    layers.insertAll(0, behind);
+    // A wipe's lit edge, over the line between the two screens.
+    final wipe = s.wiped;
+    if (s.phoneVisible && wipe.amount > 0 && wipe.amount < 1) {
+      final x =
+          _device.size.width * (wipe.fromRight ? 1 - wipe.amount : wipe.amount);
+      layers.add(
+        StageLayer(
+          id: 'wipe-edge',
+          size: _device.size,
+          placement: () => phone.screenToWorld(lift: 1),
+          child: CustomPaint(painter: _WipeEdge(x)),
+        ),
+      );
+    }
     // With no body round it, the screen stands on a soft shadow of its own.
     // (Gone once the screen fills the frame.)
     final bare =
@@ -2528,7 +2686,7 @@ class _ShotStageState extends State<ShotStage> {
       const room = 120.0;
       layers.insert(
         0,
-        StageLayer(
+        _wideLayer(
           id: 'screen-shadow',
           size: _device.size + const Offset(2 * room, 2 * room),
           placement: () => mul([
@@ -2556,6 +2714,8 @@ class _ShotStageState extends State<ShotStage> {
       zoom: widget.zoom,
       accent: widget.kit.palette?.accent,
       onAccent: widget.kit.palette?.onAccent,
+      logos: widget.kit.logos,
+      logoSizes: widget.kit.logoSizes,
       held: _heldIn(t),
       defocus: _defocus(lens, _wordsDepth(t)),
     );
@@ -2761,7 +2921,15 @@ class TextOnFrame extends StatelessWidget {
     this.onAccent,
     this.held = const {},
     this.defocus = 0,
+    this.logos = const {},
+    this.logoSizes = const {},
   });
+
+  /// The kit's logos, by name, and their boxes: what a `logo` draws.
+  final Map<String, Widget Function(Duration t, Color color)> logos;
+
+  /// The logos' boxes, by name.
+  final Map<String, Size> logoSizes;
 
   /// The room each part the line holds takes in it, by id.
   final Map<String, Size> held;
@@ -2802,6 +2970,123 @@ class TextOnFrame extends StatelessWidget {
   /// Keys the drawn words.
   final GlobalKey textKey;
 
+  /// The kit's logo [name], [TextState.size] points tall in the words'
+  /// colour, arriving as [TextState.appear] says.
+  Widget _logo(String name) {
+    final make = logos[name];
+    final box = logoSizes[name] ?? const Size(1, 1);
+    if (make == null) return const SizedBox.shrink();
+    final h = state.size;
+    final w = h * box.width / math.max(1e-6, box.height);
+    final t = Duration(microseconds: (state.t * 1e6).round());
+    Widget mark(Color c) => SizedBox(
+      width: w,
+      height: h,
+      child: FittedBox(
+        child: SizedBox.fromSize(size: box, child: make(t, c)),
+      ),
+    );
+    final appear = state.appear;
+    final length = appear.length;
+    final p = length <= 0
+        ? 1.0
+        : ((state.t - state.appearAt) / length).clamp(0.0, 1.0);
+    final glow = accent ?? const Color(0xFFFF6B00);
+    switch (appear) {
+      case LogoAppear.none:
+        return mark(state.color);
+      case LogoAppear.bloom:
+        // A soft light opens behind it, flares and settles; the mark comes
+        // in as it does.
+        final open = easeOutCubic(p);
+        final flare = math.sin(math.pi * math.min(1.0, p * 1.4));
+        return Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            Positioned(
+              left: w / 2 - h * 2,
+              top: h / 2 - h * 2,
+              width: h * 4,
+              height: h * 4,
+              child: CustomPaint(
+                painter: _Bloom(glow, open, 0.25 + 0.6 * flare),
+              ),
+            ),
+            Opacity(
+              opacity: (p / 0.45).clamp(0.0, 1.0),
+              child: Transform.scale(
+                scale: 0.9 + 0.1 * open,
+                child: mark(state.color),
+              ),
+            ),
+          ],
+        );
+      case LogoAppear.echo:
+        // Copies of it spread outward behind it and fade, like ripples.
+        return Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            for (var k = 3; k >= 1; k--)
+              () {
+                final q = (p * 1.3 - k * 0.1).clamp(0.0, 1.0);
+                return Opacity(
+                  opacity: 0.4 * (1 - q) * (q > 0 ? 1 : 0),
+                  child: Transform.scale(
+                    scale: 1 + 0.9 * easeOutCubic(q) * k / 3,
+                    child: mark(glow),
+                  ),
+                );
+              }(),
+            Transform.scale(
+              scale: 0.85 + 0.15 * easeOutBack(math.min(1.0, p * 1.6), 1.2),
+              child: Opacity(
+                opacity: (p / 0.25).clamp(0.0, 1.0),
+                child: mark(state.color),
+              ),
+            ),
+          ],
+        );
+      case LogoAppear.pieces:
+        // Its quarters fly in from the frame's edges, far too big, and
+        // close together into the mark.
+        final e = easeOutCubic(p);
+        return SizedBox(
+          width: w,
+          height: h,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              for (final (dx, dy) in const [(-1, -1), (1, -1), (-1, 1), (1, 1)])
+                Positioned.fill(
+                  child: Transform(
+                    alignment: Alignment(dx * 0.5, dy * 0.5),
+                    transform: Matrix4.identity()
+                      ..translateByDouble(
+                        dx * (1 - e) * 520,
+                        dy * (1 - e) * 820,
+                        0,
+                        1,
+                      )
+                      ..scaleByDouble(
+                        1 + 2.4 * (1 - e),
+                        1 + 2.4 * (1 - e),
+                        1,
+                        1,
+                      ),
+                    child: ClipRect(
+                      clipper: _Quarter(dx, dy),
+                      child: mark(state.color),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = state.pose;
@@ -2812,17 +3097,20 @@ class TextOnFrame extends StatelessWidget {
       ..rotateY(radians(p.rotateY))
       ..rotateX(radians(p.rotateX))
       ..scaleByDouble(p.scale * zoom, p.scale * zoom, p.scale, 1);
-    final text = KineticText(
-      key: textKey,
-      raw: state.text,
-      look: state.words,
-      t: state.t,
-      from: state.from,
-      accent: [accent ?? const Color(0xFFFF6B00)],
-      onAccent: onAccent ?? const Color(0xFFFFFFFF),
-      style: styleOf(type, state),
-      held: held,
-    );
+    final logo = state.logo;
+    final Widget text = logo != null
+        ? KeyedSubtree(key: textKey, child: _logo(logo))
+        : KineticText(
+            key: textKey,
+            raw: state.text,
+            look: state.words,
+            t: state.t,
+            from: state.from,
+            accent: [accent ?? const Color(0xFFFF6B00)],
+            onAccent: onAccent ?? const Color(0xFFFFFFFF),
+            style: styleOf(type, state),
+            held: held,
+          );
     return Positioned(
       left: centre.dx + p.x * zoom - width / 2,
       top: centre.dy + p.y * zoom,
@@ -3075,6 +3363,86 @@ class _OrbitPainter extends CustomPainter {
   bool shouldRepaint(_OrbitPainter old) => true;
 }
 
+/// The lit edge of a screen wiping in, at [x] across it.
+class _WipeEdge extends CustomPainter {
+  _WipeEdge(this.x);
+
+  final double x;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Rect.fromLTWH(x - 1.5, 0, 3, size.height);
+    // A soft shade either side so the white edge reads on a light screen.
+    canvas
+      ..drawRect(
+        line.inflate(4),
+        Paint()
+          ..color = const Color(0x38000000)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
+      )
+      ..drawRect(line, Paint()..color = const Color(0xF2FFFFFF));
+  }
+
+  @override
+  bool shouldRepaint(_WipeEdge old) => old.x != x;
+}
+
+/// A soft bloom of light [open] of the way open, at [strength].
+class _Bloom extends CustomPainter {
+  _Bloom(this.colour, this.open, this.strength);
+
+  final Color colour;
+  final double open, strength;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2 * (0.2 + 0.8 * open);
+    if (r <= 0) return;
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          c,
+          r,
+          [
+            Color.lerp(
+              colour,
+              const Color(0xFFFFFFFF),
+              0.5,
+            )!.withValues(alpha: strength),
+            colour.withValues(alpha: strength * 0.35),
+            colour.withValues(alpha: 0),
+          ],
+          [0, 0.45, 1],
+        ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Bloom old) =>
+      old.open != open || old.strength != strength || old.colour != colour;
+}
+
+/// One quarter of a box: left or right ([dx] -1 or 1), top or bottom.
+class _Quarter extends CustomClipper<Rect> {
+  _Quarter(this.dx, this.dy);
+
+  final int dx, dy;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTWH(
+    dx < 0 ? 0 : size.width / 2,
+    dy < 0 ? 0 : size.height / 2,
+    size.width / 2,
+    size.height / 2,
+  );
+
+  @override
+  bool shouldReclip(_Quarter old) => old.dx != dx || old.dy != dy;
+}
+
 /// The soft shadow a screen with no phone round it stands on: a wide, faint
 /// shade under the whole screen and a closer, darker one at its foot.
 class _BareScreenShadow extends CustomPainter {
@@ -3197,7 +3565,9 @@ class ShotActor {
             ActionKind.scan ||
             ActionKind.check ||
             ActionKind.pulse ||
-            ActionKind.orbit:
+            ActionKind.orbit ||
+            ActionKind.burst ||
+            ActionKind.clip:
           break;
         case ActionKind.tap:
           _tap(a);

@@ -15,7 +15,10 @@ enum GroupKind {
   deal('deal', 'they land in their slots one after another, from above'),
 
   /// They separate into depth, one above the other, then come back together.
-  explode('explode', 'they separate into depth, then come back together');
+  explode('explode', 'they separate into depth, then come back together'),
+
+  /// They circle round the phone on a ring, once, then settle back.
+  carousel('carousel', 'they circle round the phone on a ring, then settle');
 
   const GroupKind(this.key, this.about);
 
@@ -28,6 +31,7 @@ enum GroupKind {
     fan => 'spread',
     deal => 'each',
     explode => 'depth',
+    carousel => 'radius',
   };
 
   /// What it does.
@@ -67,11 +71,15 @@ class GroupMove {
           GroupKind.fan => 24,
           GroupKind.deal => 0.18,
           GroupKind.explode => 90,
+          GroupKind.carousel => 300,
         };
 
   /// How long it lasts when a scene does not say, for [kind].
-  static double defaultLength(GroupKind kind) =>
-      kind == GroupKind.deal ? 0.6 : 1.6;
+  static double defaultLength(GroupKind kind) => switch (kind) {
+    GroupKind.deal => 0.6,
+    GroupKind.carousel => 4,
+    _ => 1.6,
+  };
 
   /// As a scene file holds it.
   Map<String, Object?> toJson() => {
@@ -105,6 +113,10 @@ class GroupMove {
   ) {
     const none = (x: 0.0, y: 0.0, z: 0.0, turn: 0.0, opacity: 1.0);
     switch (kind) {
+      // Round the phone's middle: where, the stage works out (it knows the
+      // slots); see [carouselAt].
+      case GroupKind.carousel:
+        return none;
       case GroupKind.deal:
         // Each lands in turn, from high above its slot, with a small bounce.
         final start = at + i * size;
@@ -143,6 +155,32 @@ class GroupMove {
         );
     }
   }
+}
+
+/// Where part [i] of [n] is on [move]'s ring at [t] (a carousel): its
+/// place from the middle of the phone's screen (points: right, down,
+/// toward the viewer) and how far it has gone onto the ring (0 in its slot,
+/// 1 on the ring); null when it is not on it. [ease] is the smooth curve.
+({double x, double y, double z, double weight})? carouselAt(
+  GroupMove move,
+  int i,
+  int n,
+  double t,
+  double Function(double) ease,
+) {
+  if (move.kind != GroupKind.carousel || move.length <= 0) return null;
+  final p = (t - move.at) / move.length;
+  if (p <= 0 || p >= 1) return null;
+  final weight = math.min(ease(p / 0.15), ease((1 - p) / 0.15));
+  final a = 2 * math.pi * (i / math.max(1, n) + p);
+  final r = move.size;
+  return (
+    x: r * math.sin(a),
+    // A little rise and fall round the ring, so it reads tilted.
+    y: -0.18 * r * math.cos(a),
+    z: r * math.cos(a),
+    weight: weight,
+  );
 }
 
 /// A part copying itself [count] times from [at] over [length], the copies
@@ -227,5 +265,34 @@ class CopiesClip {
           at: (j['at'] as num?)?.toDouble() ?? 0,
           length: (j['for'] as num?)?.toDouble() ?? defaultLength,
           seed: (j['seed'] as num?)?.toInt() ?? 7,
+        );
+}
+
+/// A phone's screen wiped in from one side (`wipe in`): over a phone
+/// showing the screen before, it is before and after.
+class WipeIn {
+  /// A wipe in.
+  const WipeIn({required this.at, this.length = 1.2, this.fromRight = false});
+
+  /// When it starts, and how long it takes, in seconds.
+  final double at, length;
+
+  /// Whether the edge moves from the right (the left when false).
+  final bool fromRight;
+
+  /// As a scene file holds it.
+  Map<String, Object?> toJson() => {
+    'at': at,
+    if (length != 1.2) 'for': length,
+    if (fromRight) 'from': 'right',
+  };
+
+  /// Reads [toJson]'s form; null for null.
+  static WipeIn? fromJson(Object? j) => j is! Map
+      ? null
+      : WipeIn(
+          at: (j['at'] as num?)?.toDouble() ?? 0,
+          length: (j['for'] as num?)?.toDouble() ?? 1.2,
+          fromRight: j['from'] == 'right',
         );
 }

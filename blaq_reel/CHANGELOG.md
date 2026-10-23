@@ -2,6 +2,30 @@
 
 ## Unreleased (render-3d)
 
+### Rhythm and the end
+
+- **`whip left|right|up|down`**, a join: a smeared whip pan.
+- **`into <phone>`** on the camera, and moves that chain: each starts from
+  where the moves before it left the camera, so a run of them flies from
+  phone to phone in one take. Every phone's stage now works the camera out
+  from the scene's first phone, so they agree.
+- **`push <n>`** on words: the phones move down to make room while they
+  show.
+- **`carousel`** on a phone: its parts circle round it on a tilted ring,
+  passing behind its screen.
+- **`wipe in`** on a phone: its screen wiped in behind a lit edge, before
+  and after over another phone.
+- **`clip <name>`**, an action: a device clip (`clip record` or `clip
+  import`) plays over the screen; a render decodes pictures before it
+  captures a frame.
+- **`logo <name>`**: one of the kit's logos placed as words are, arriving
+  by `appear bloom|echo|pieces`.
+- **`burst`**, an action: the film's one celebration, spilling past the
+  phone; the script warns at a second.
+- Layers wider than the stage (a burst, the shadow under a frameless
+  screen or a part alone) are drawn small and laid on larger, so none of
+  them is cut where it runs past the stage.
+
 ### What only 3D can do
 
 - **`fan`**, **`deal in`** and **`explode`** on a phone: its parts fan out

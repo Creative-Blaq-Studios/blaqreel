@@ -642,6 +642,8 @@ class _FilmStageState extends State<FilmStage> {
           type: widget.kit.type,
           accent: widget.kit.palette?.accent,
           onAccent: widget.kit.palette?.onAccent,
+          logos: widget.kit.logos,
+          logoSizes: widget.kit.logoSizes,
         ),
       );
     }
@@ -704,6 +706,8 @@ class _FilmStageState extends State<FilmStage> {
           type: widget.kit.type,
           accent: widget.kit.palette?.accent,
           onAccent: widget.kit.palette?.onAccent,
+          logos: widget.kit.logos,
+          logoSizes: widget.kit.logoSizes,
         ),
       );
     }
@@ -823,6 +827,17 @@ class _FilmStageState extends State<FilmStage> {
       // Laid on the move as a finished picture, as every tilted layer is,
       // so the join's pixels are the same on every launch.
       layer = FlatTransform(transform: m, child: layer);
+    }
+    // A whip smears it along the way it moves.
+    if (s.smear != Offset.zero) {
+      layer = ImageFiltered(
+        imageFilter: ui.ImageFilter.blur(
+          sigmaX: s.smear.dx,
+          sigmaY: s.smear.dy,
+          tileMode: TileMode.clamp,
+        ),
+        child: layer,
+      );
     }
     // A blur join softens the scene's whole picture, the camera's zoom
     // doing the rest.

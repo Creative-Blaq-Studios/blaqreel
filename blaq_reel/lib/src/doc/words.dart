@@ -10,6 +10,41 @@
 // sets it, and moves each unit from that layout (lib/src/words/).
 import 'dart:math' as math;
 
+/// How a logo arrives (`appear` on a `logo`).
+enum LogoAppear {
+  /// It is simply there.
+  none('none', 'it is simply there'),
+
+  /// A soft bloom of light opens behind it as it settles in.
+  bloom('bloom', 'a soft bloom of light opens behind it as it settles in'),
+
+  /// Copies of it spread outward behind it, like ripples of the shape.
+  echo('echo', 'copies of it spread outward behind it, like ripples'),
+
+  /// Its quarters fly in from the frame's edges, far too big, and close.
+  pieces('pieces', 'its quarters fly in from the edges, too big, and close');
+
+  const LogoAppear(this.key, this.about);
+
+  /// How a scene file writes it.
+  final String key;
+
+  /// What it does.
+  final String about;
+
+  /// The appearance called [key]; [none] for anything else.
+  static LogoAppear parse(String? key) =>
+      values.firstWhere((a) => a.key == key, orElse: () => none);
+
+  /// How long it takes, in seconds.
+  double get length => switch (this) {
+    none => 0,
+    bloom => 1.2,
+    echo => 1.4,
+    pieces => 1.0,
+  };
+}
+
 /// How a line's words arrive.
 enum WordReveal {
   /// All at once (its presets and keys still move it as a whole).

@@ -58,7 +58,14 @@ enum ActionKind {
     'orbit',
     'Orbit',
     'a streak of light rings it once and leaves its edge lit',
-  );
+  ),
+
+  /// A burst of colour from a widget: the film's one true completion.
+  burst('burst', 'Burst', 'a burst of colour on the film\'s one completion'),
+
+  /// A recording of the real app playing in the phone's screen: what no
+  /// seam can drive (a camera, a map, a system sheet).
+  clip('clip', 'Clip', 'a recording of the real app plays in the screen');
 
   const ActionKind(this.key, this.label, this.about);
 

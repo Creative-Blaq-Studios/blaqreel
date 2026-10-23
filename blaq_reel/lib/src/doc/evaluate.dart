@@ -200,6 +200,10 @@ class PartState {
   /// Whether it becomes another (or another becomes it) by turning over.
   final bool flip;
 
+  /// Its place on its phone's carousel ring, from the middle of the screen
+  /// (points), and how far onto the ring it has gone; null when on none.
+  final ({double x, double y, double z, double weight})? ring;
+
   /// Its copies now (`copies`), far ones first: each one's move from the
   /// part (points), turn about z (degrees), size and how much shows.
   final List<
@@ -228,6 +232,7 @@ class PartState {
     this.arrivingFrom,
     this.arriving = 0,
     this.flip = false,
+    this.ring,
     this.copies = const [],
   });
 
@@ -295,6 +300,15 @@ class TextState {
   /// Whether they are drawn behind the phone, over the ground.
   final bool behind;
 
+  /// The kit's logo drawn instead of words, or null.
+  final String? logo;
+
+  /// How the logo arrives, and when.
+  final LogoAppear appear;
+
+  /// When the logo arrives, on the layer's clock.
+  final double appearAt;
+
   /// A text's state.
   const TextState({
     required this.id,
@@ -309,6 +323,9 @@ class TextState {
     this.t = 0,
     this.from = 0,
     this.behind = false,
+    this.logo,
+    this.appear = LogoAppear.none,
+    this.appearAt = 0,
   });
 }
 
@@ -352,6 +369,10 @@ class StageState {
 
   /// How much of the first phone's body shows, 0 to 1.
   final double body;
+
+  /// How much of the first phone's screen is wiped in (`wipe in`), 0 to 1,
+  /// and from which side; 1 when it has no wipe.
+  final ({double amount, bool fromRight}) wiped;
 
   /// How far the camera is into the first phone's screen, 0 to 1 (see
   /// [ScreenMove]), and how the screen takes the frame once in.
@@ -403,6 +424,7 @@ class StageState {
     required this.phone,
     required this.phoneVisible,
     this.body = 1,
+    this.wiped = (amount: 1.0, fromRight: false),
     this.screenIn = 0,
     this.screenFit = ScreenFit.fill,
     this.lens = FocusState.none,
@@ -464,11 +486,12 @@ double aloneAt(AloneClip? clip, double t) {
   List<ScreenMove> moves,
   double t,
 ) {
-  ScreenMove? last;
+  ScreenMove? last, before;
   // Coming out, the screen leaves the frame as the way in left it.
   var fit = ScreenFit.fill;
   for (final m in moves) {
     if (m.at > t) break;
+    before = last;
     last = m;
     if (m.kind == ScreenMoveKind.into) fit = m.fit;
   }
@@ -478,6 +501,17 @@ double aloneAt(AloneClip? clip, double t) {
   final p = last.ease.curve.transform(
     last.length <= 0 ? 1.0 : ((t - last.at) / last.length).clamp(0.0, 1.0),
   );
+  // Going into something else from in the screen leaves the screen as a
+  // way out does.
+  final fromScreen =
+      before != null &&
+      before.kind == ScreenMoveKind.into &&
+      before.target == ScreenMove.screen;
+  if (last.kind == ScreenMoveKind.into &&
+      last.target != ScreenMove.screen &&
+      fromScreen) {
+    return (amount: 1 - p, fit: fit, target: ScreenMove.screen);
+  }
   return (
     amount: last.kind == ScreenMoveKind.into ? p : 1 - p,
     fit: fit,
@@ -593,7 +627,11 @@ CameraPose keyedCameraAt(SceneDoc scene, double t) {
 /// The camera at [t]: its keys, a dolly zoom's lens and distance, and,
 /// while it goes into the first phone's screen or is in it (`into
 /// screen`), the way there.
-CameraPose cameraAt(SceneDoc scene, double t) {
+CameraPose cameraAt(SceneDoc scene, double t) =>
+    _cameraWith(scene, t, scene.camera.screen.where((m) => m.at <= t).length);
+
+/// The camera's keys and dolly zoom at [t].
+CameraPose _keyedAndDolly(SceneDoc scene, double t) {
   var keyed = keyedCameraAt(scene, t);
   // A dolly zoom: from where the keys had the camera as it started, the
   // lens changes and the distance with it, so the frame keeps its size at
@@ -618,39 +656,64 @@ CameraPose cameraAt(SceneDoc scene, double t) {
       targetY: keyed.targetY,
     );
   }
-  final into = screenInAt(scene.camera.screen, t);
-  // Into a part, the stage turns the camera: only it knows where the part
-  // is.
-  if (into.amount == 0 || into.target != ScreenMove.screen) return keyed;
-  final phone = poseAt(scene.phone, t);
-  final f = screenFacing(
-    x: phone.x,
-    y: phone.y,
-    z: phone.z,
-    rotateX: phone.rotateX,
-    rotateY: phone.rotateY,
-    scale: phone.scale,
-    fov: keyed.fov,
-    aspect: scene.width / scene.height,
-    fit: into.fit,
+  return keyed;
+}
+
+/// The camera at [t] with the first [count] of its moves into and out of
+/// screens and phones: each starts from wherever the ones before it left
+/// the camera, so a run of them is one flight. Into a part, the stage
+/// turns the camera (only it knows where the part is).
+CameraPose _cameraWith(SceneDoc scene, double t, int count) {
+  final keyed = _keyedAndDolly(scene, t);
+  if (count == 0) return keyed;
+  final m = scene.camera.screen[count - 1];
+  final e = m.ease.curve.transform(
+    m.length <= 0 ? 1.0 : ((t - m.at) / m.length).clamp(0.0, 1.0),
   );
-  // The turn takes the short way round.
+  final from = _cameraWith(scene, m.at, count - 1);
+  if (m.kind == ScreenMoveKind.out) {
+    return e >= 1 ? keyed : lerpCamera(from, keyed, e);
+  }
+  final facing = _facing(scene, m, t, from);
+  if (facing == null) return e >= 1 ? keyed : lerpCamera(from, keyed, e);
+  return e >= 1 ? facing : lerpCamera(from, facing, e);
+}
+
+/// The camera looking straight at what [m] goes into at [t] (the lead
+/// phone's screen, or a phone whole), turning the short way from [from];
+/// null for a part, or a phone the scene does not have.
+CameraPose? _facing(SceneDoc scene, ScreenMove m, double t, CameraPose from) {
+  final whole = m.target != ScreenMove.screen;
+  final phone = whole ? scene.phoneAnywhere(m.target) : scene.leadPhone;
+  if (phone == null) return null;
+  final pose = poseAt(phone, t);
+  final f = screenFacing(
+    x: pose.x,
+    y: pose.y,
+    z: pose.z,
+    rotateX: pose.rotateX,
+    rotateY: pose.rotateY,
+    // A phone whole: its body, with room round it.
+    scale: pose.scale * (whole ? 1.16 : 1),
+    fov: from.fov,
+    aspect: scene.width / scene.height,
+    fit: whole ? ScreenFit.fit : m.fit,
+  );
   var yaw = f.yaw;
-  while (yaw - keyed.yaw > 180) {
+  while (yaw - from.yaw > 180) {
     yaw -= 360;
   }
-  while (yaw - keyed.yaw < -180) {
+  while (yaw - from.yaw < -180) {
     yaw += 360;
   }
-  final facing = CameraPose(
+  return CameraPose(
     yaw: yaw,
     pitch: f.pitch,
     distance: f.distance,
-    fov: keyed.fov,
+    fov: from.fov,
     targetX: f.targetX,
     targetY: f.targetY,
   );
-  return into.amount == 1 ? facing : lerpCamera(keyed, facing, into.amount);
 }
 
 /// [scene] at [t] seconds: the camera's pose, every layer's look, what each
@@ -777,6 +840,14 @@ StageState evaluate(
         arrivingFrom: from.length == 1 ? from.single.id : null,
         arriving: arriving,
         flip: flipping,
+        ring: () {
+          final mates = ofPhone[p.phone] ?? const <String>[];
+          for (final g in groups) {
+            final r = carouselAt(g, mates.indexOf(p.id), mates.length, t, ease);
+            if (r != null) return r;
+          }
+          return null;
+        }(),
         copies: p.copies == null || !p.visible || t < p.copies!.at
             ? const []
             : p.copies!.copiesAt(t, spring),
@@ -797,10 +868,29 @@ StageState evaluate(
       );
   // A part going alone: the body leaves in the first 45% of the way, so
   // the screen fades over the ground, not over the black glass.
+  // Words that push the phones down to make room while they show.
+  var pushed = 0.0;
+  for (final x in scene.texts) {
+    if (x.push == 0 || !x.visible || t < x.from) continue;
+    var k = DocEase.smooth.curve.transform(
+      ((t - x.from) / 0.5).clamp(0.0, 1.0),
+    );
+    if (x.to.isFinite && t > x.to) {
+      k *=
+          1 -
+          DocEase.smooth.curve.transform(((t - x.to) / 0.5).clamp(0.0, 1.0));
+    }
+    pushed += x.push * k;
+  }
+  Pose phonePose(PhoneLayer p) {
+    final pose = poseAt(p, t).fade(rest(p.id));
+    return pushed == 0 ? pose : pose.moved(0, pushed, 0, 0);
+  }
+
   double body(PhoneLayer p) =>
       (p.framed ? 1.0 : 0.0) *
       (1 - ((alone[p.id] ?? 0) / 0.45).clamp(0.0, 1.0)) *
-      (p.id == scene.phone.id ? inBody : 1);
+      (p.id == scene.leadPhone.id ? inBody : 1);
 
   // The rest of the first phone's screen dims or blurs as its own parts
   // lift.
@@ -830,10 +920,22 @@ StageState evaluate(
   return StageState(
     t: t,
     camera: cameraAt(scene, t),
-    phone: poseAt(scene.phone, t).fade(rest(scene.phone.id)),
+    phone: phonePose(scene.phone),
     phoneVisible: scene.phone.visible,
     body: body(scene.phone),
-    screenIn: into.amount,
+    wiped: switch (scene.phone.wipeIn) {
+      null => (amount: 1.0, fromRight: false),
+      final w => (
+        amount: DocEase.smooth.curve.transform(
+          w.length <= 0
+              ? (t >= w.at ? 1.0 : 0.0)
+              : ((t - w.at) / w.length).clamp(0.0, 1.0),
+        ),
+        fromRight: w.fromRight,
+      ),
+    },
+    // Only the lead phone's screen is the one the camera goes into.
+    screenIn: scene.phone.id == scene.leadPhone.id ? into.amount : 0,
     screenFit: into.fit,
     lens: focusAt(scene.camera.focus, t),
     follow: followAt(scene.camera.follow, t),
@@ -842,12 +944,7 @@ StageState evaluate(
         : (part: camIn.target, amount: camIn.amount, fit: camIn.fit),
     phones: [
       for (final p in scene.phones)
-        PhoneState(
-          p.id,
-          poseAt(p, t).fade(rest(p.id)),
-          p.visible,
-          body: body(p),
-        ),
+        PhoneState(p.id, phonePose(p), p.visible, body: body(p)),
     ],
     focus: scene.phone.focus,
     focusAmount: focus,
@@ -867,6 +964,9 @@ StageState evaluate(
           t: t,
           from: x.from,
           behind: x.behind,
+          logo: x.logo,
+          appear: x.appear,
+          appearAt: x.appearAt ?? x.from,
         ),
     ],
     actions: [

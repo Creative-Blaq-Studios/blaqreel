@@ -618,6 +618,17 @@ What to put in:
   back (one from turn y 0° to 180°, the other from -180° to 0°) turn over
   to the next screen. On the camera, `follow <part>` keeps a moving part in
   frame and `dolly to <°>` is a dolly zoom (once a film).
+- **Rhythm and the end**: `whip left for 0.4s` between two calm scenes;
+  several phones along a path and `into phone`, `into phone-1`, … on the
+  camera fly from one to the next in one take; `push 160` on words moves
+  the phone down to make room for them; `carousel` circles a phone's parts
+  round it; `wipe in` over a phone showing the screen before is before and
+  after; `clip <name>` plays a recording of the real app (record or import
+  it first) for what no seam can drive. End on the app's own mark: `logo
+  mark` with `appear bloom|echo|pieces`, the name under it. `burst` is the
+  one celebration a film may have, on its one true completion, and never in
+  a calm film. A brisk film is short scenes (1.6s to 2.4s) and short joins
+  (0.3s to 0.5s), not faster moves.
 - **Morphs**: the same `morph <name>` on a part in two neighbouring scenes
   flies it across the join.
 - **Titles** (`title`, on the film's clock, over every scene) and **words**

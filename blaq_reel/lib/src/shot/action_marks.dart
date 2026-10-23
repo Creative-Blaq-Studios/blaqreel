@@ -175,6 +175,10 @@ class ActionMarksPainter extends CustomPainter {
             _accentOn(t),
             OrbitHalf.front,
           );
+        // Drawn by the stage on a layer of its own: it spills past the
+        // screen.
+        case ActionKind.burst || ActionKind.clip:
+          break;
         case ActionKind.point ||
             ActionKind.type ||
             ActionKind.tap ||
@@ -907,4 +911,90 @@ class NumberLook {
     final frac = decimals > 0 ? '$decimal${parts[1]}' : '';
     return '${neg ? '-' : ''}$prefix$whole$frac$suffix';
   }
+}
+
+/// A celebration at [origin] [age] seconds into a clip of [length]: pieces
+/// of colour (from [colours]) thrown up and out, falling under gravity,
+/// turning as they go, and fading over the last part of the clip. The
+/// pieces are the same for the same [seed].
+class BurstPainter extends CustomPainter {
+  /// A burst.
+  BurstPainter(
+    this.origin,
+    this.age,
+    this.length,
+    this.colours, {
+    this.seed = 1,
+  });
+
+  /// Where it bursts from.
+  final Offset origin;
+
+  /// Seconds since it began, and how long it lasts.
+  final double age, length;
+
+  /// Its colours.
+  final List<Color> colours;
+
+  /// Which pieces.
+  final int seed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (age < 0 || age > length || colours.isEmpty) return;
+    var state = (seed * 2654435761 + 1) % 2147483648;
+    double next() {
+      state = (state * 1103515245 + 12345) % 2147483648;
+      return state / 2147483648;
+    }
+
+    const gravity = 1500.0, drag = 1.6;
+    final fade = 1 - ((age - length * 0.65) / (length * 0.35)).clamp(0.0, 1.0);
+    // Away from the start, as drag slows it: (1 - e^{-k t}) / k.
+    final carried = (1 - math.exp(-drag * age)) / drag;
+    for (var i = 0; i < 72; i++) {
+      final angle = -math.pi / 2 + (next() - 0.5) * math.pi * 0.95;
+      final speed = 520 + next() * 900;
+      final w = 9 + next() * 12, h = w * (0.4 + next() * 0.5);
+      final spin = (next() - 0.5) * 18;
+      final colour =
+          colours[(next() * colours.length).floor() % colours.length];
+      final round = next() < 0.3;
+      final delay = next() * 0.08;
+      final t = age - delay;
+      if (t <= 0) continue;
+      final pos =
+          origin +
+          Offset(
+            math.cos(angle) * speed * carried,
+            math.sin(angle) * speed * carried + 0.5 * gravity * t * t * 0.55,
+          );
+      canvas
+        ..save()
+        ..translate(pos.dx, pos.dy)
+        ..rotate(spin * t);
+      final paint = Paint()..color = colour.withValues(alpha: fade);
+      if (round) {
+        canvas.drawCircle(Offset.zero, w * 0.45, paint);
+      } else {
+        // A strip turning over: narrow as it shows its edge.
+        final face = math.cos(spin * t * 1.3).abs();
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: Offset.zero,
+              width: w,
+              height: h * face + 0.6,
+            ),
+            const Radius.circular(1.2),
+          ),
+          paint,
+        );
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(BurstPainter old) => true;
 }

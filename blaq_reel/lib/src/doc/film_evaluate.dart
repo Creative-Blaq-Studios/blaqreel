@@ -4,6 +4,7 @@
 // the editor's preview and the render agree; the stage draws each scene
 // from evaluate(scene, local) as before.
 import 'dart:math' as math;
+import 'dart:ui' show Offset;
 
 import 'backdrop.dart';
 import 'ease_curve.dart';
@@ -52,10 +53,15 @@ class SceneShow {
     this.dy = 0,
     this.scale = 1,
     this.blur = 0,
+    this.smear = Offset.zero,
     this.carried = const {},
     this.camera,
     this.opening,
   });
+
+  /// A smear along the way it moves (a whip): a blur's sigma across and
+  /// down, in the frame's points.
+  final Offset smear;
 
   /// How it opens out of the scene before (an iris or a wipe), or null.
   final SceneOpening? opening;
@@ -95,6 +101,7 @@ class SceneShow {
       dy == 0 &&
       scale == 1 &&
       blur == 0 &&
+      smear == Offset.zero &&
       camera == null &&
       opening == null;
 
@@ -173,6 +180,15 @@ class FilmState {
 /// sigma in the frame's points.
 const joinBlur = 22.0;
 
+/// How smeared a whip's scenes are as they pass fastest: a blur's sigma
+/// along the way, in the frame's points.
+const whipSmear = 46.0;
+
+/// A whip's ease: a quintic in and out, so it leaves and arrives slowly
+/// and passes the middle very fast.
+double _whip(double x) =>
+    x < 0.5 ? 16 * x * x * x * x * x : 1 - math.pow(-2 * x + 2, 5) / 2;
+
 double _ramp(double a, double b, double x) =>
     ((x - a) / (b - a)).clamp(0.0, 1.0).toDouble();
 
@@ -227,10 +243,12 @@ FilmState evaluateFilm(FilmDoc film, double t) {
       double dy = 0,
       double scale = 1,
       double blur = 0,
+      Offset smear = Offset.zero,
       CameraPose? camera,
       SceneOpening? opening,
     }) => SceneShow(
       opening: opening,
+      smear: smear,
       index: s.index,
       local: s.local,
       opacity: opacity,
@@ -282,6 +300,33 @@ FilmState evaluateFilm(FilmDoc film, double t) {
             opacity: 1 - _ramp(0.3, 0.8, e),
           ),
         ],
+        // A whip: both scenes travel the way a push does, on a sharp ease
+        // (slow away, fast through the middle, slow onto the next), smeared
+        // along the way by how fast they go.
+        JoinKind.whip => () {
+          final w = _whip(p.clamp(0.0, 1.0).toDouble());
+          final speed = math.pow(math.sin(math.pi * w), 2).toDouble();
+          final smear = Offset(
+            whipSmear * speed * jn.way.dx.abs(),
+            whipSmear * speed * jn.way.dy.abs(),
+          );
+          return [
+            out(
+              a,
+              fromCarried,
+              dx: jn.way.dx * w,
+              dy: jn.way.dy * w,
+              smear: smear,
+            ),
+            out(
+              b,
+              toCarried,
+              dx: jn.way.dx * (w - 1),
+              dy: jn.way.dy * (w - 1),
+              smear: smear,
+            ),
+          ];
+        }(),
         // The next scene on top, seen through a shape that opens out of a
         // part of this one (an iris) or grows from the middle (a wipe),
         // past the frame's edges; this one presses a touch closer as it
@@ -343,6 +388,9 @@ FilmState evaluateFilm(FilmDoc film, double t) {
           t: ft,
           from: x.from,
           behind: x.behind,
+          logo: x.logo,
+          appear: x.appear,
+          appearAt: x.appearAt ?? x.from,
         ),
     ],
     morphs: morphs,

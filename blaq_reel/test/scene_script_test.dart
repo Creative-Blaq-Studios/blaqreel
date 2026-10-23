@@ -366,15 +366,26 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
                 : pick(['', 'above', 'below', 'left', 'right']),
           );
         }(),
+        ActionKind.clip => ActionClip(
+          kind: ActionKind.clip,
+          at: time(),
+          length: 1.5,
+          text: pick(['share', 'camera']),
+          from: chance() ? null : value().abs(),
+          by: chance() ? 0 : 1.5,
+          style: chance() ? '' : 'frame',
+        ),
         ActionKind.scan ||
         ActionKind.check ||
         ActionKind.pulse ||
-        ActionKind.orbit => ActionClip(
+        ActionKind.orbit ||
+        ActionKind.burst => ActionClip(
           kind: pick([
             ActionKind.scan,
             ActionKind.check,
             ActionKind.pulse,
             ActionKind.orbit,
+            ActionKind.burst,
           ]),
           at: time(),
           length: 1,
@@ -470,11 +481,15 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
         );
       }(),
   ];
+  final logos = <String?>[
+    for (var i = 0; i < 3; i++)
+      chance(0.85) ? null : pick(['mark', 'wordmark']),
+  ];
   final texts = <TextLayer>[
     for (var i = 0; i < r.nextInt(3); i++)
       TextLayer(
         id: chance(0.8) ? 'text-$i' : 'title-$i',
-        text: words(),
+        text: logos[i] ?? words(),
         name: chance(0.2) ? 'Title $i' : null,
         size: chance() ? 44 : value(100).abs(),
         weight: chance() ? 800 : pick([100, 400, 600, 900]),
@@ -499,6 +514,10 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
                 swapAt: chance() ? null : time(),
               ),
         behind: chance(0.2),
+        push: chance(0.8) ? 0 : value(),
+        logo: logos[i],
+        appear: pick(LogoAppear.values),
+        appearAt: chance() ? null : time(),
         from: chance() ? 0 : time(),
         to: chance() ? double.infinity : duration,
         visible: chance(0.85),
@@ -615,6 +634,13 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
       touches: pick(TouchStyle.values),
       touchColour: chance() ? Color(colour()) : null,
       framed: chance(0.8),
+      wipeIn: chance(0.8)
+          ? null
+          : WipeIn(
+              at: time(),
+              length: chance() ? 1.2 : 0.3 + r.nextInt(20) / 10,
+              fromRight: chance(),
+            ),
       groups: [
         for (var i = 0; i < r.nextInt(3); i++)
           () {

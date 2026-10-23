@@ -88,6 +88,28 @@ class SceneDoc {
   /// between phones). Empty otherwise; never saved.
   final List<PartLayer> elsewhere;
 
+  /// In a view of one phone, the scene's other phones (not drawn here, but
+  /// the camera may fly to them), and the id of its first phone, the one
+  /// the camera's `into screen` means. Empty and null otherwise.
+  final List<PhoneLayer> phonesElsewhere;
+
+  /// The id of the scene's first phone, in a view of another; null when
+  /// this is the scene itself.
+  final String? leadId;
+
+  /// The scene's first phone: whose screen the camera's `into screen`
+  /// goes into, whichever phone this view draws.
+  PhoneLayer get leadPhone =>
+      leadId == null ? phone : phoneAnywhere(leadId!) ?? phone;
+
+  /// The phone called [id], here or (in a view) elsewhere in the scene.
+  PhoneLayer? phoneAnywhere(String id) {
+    for (final p in [...phones, ...phonesElsewhere]) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
   /// A scene.
   SceneDoc({
     required this.name,
@@ -105,6 +127,8 @@ class SceneDoc {
     DocSound? sound,
     List<NotePin>? notes,
     this.elsewhere = const [],
+    this.phonesElsewhere = const [],
+    this.leadId,
   }) : phones = [phone, ...?morePhones],
        parts = parts ?? [],
        texts = texts ?? [],
@@ -183,6 +207,11 @@ class SceneDoc {
       for (final x in parts)
         if (x.phone != p.id) x,
     ],
+    phonesElsewhere: [
+      for (final x in phones)
+        if (x.id != p.id) x,
+    ],
+    leadId: phone.id,
     texts: words ? texts : [],
     ground: ground,
     sound: sound,
@@ -422,6 +451,7 @@ class SceneDoc {
       phone.groups
         ..clear()
         ..addAll(first.groups);
+      phone.wipeIn = first.wipeIn;
       phones
         ..removeRange(1, phones.length)
         ..addAll(other.phones.skip(1));
@@ -541,6 +571,7 @@ PhoneLayer _readPhone(String screen, Map<String, Object?>? j, String id) =>
         for (final g in j?['groups'] as List? ?? const [])
           GroupMove.fromJson(_map(g)!),
       ],
+      wipeIn: WipeIn.fromJson(j?['wipeIn']),
       visible: j?['visible'] as bool? ?? true,
       tracks: readKeys(j?['keys'] as List?, Prop.layer),
       presets: _readPresets(j?['presets'] as List?),
@@ -556,6 +587,7 @@ Map<String, Object?> _writePhone(PhoneLayer p) => {
   if (!p.framed) 'frame': 'none',
   if (p.groups.isNotEmpty)
     'groups': [for (final g in p.groups) _numbers(g.toJson())],
+  if (p.wipeIn != null) 'wipeIn': _numbers(p.wipeIn!.toJson()),
   if (p.tracks.values.any((t) => !t.isEmpty)) 'keys': writeKeys(p.tracks),
   if (p.presets.isNotEmpty) 'presets': _writePresets(p.presets),
   if (p.actions.isNotEmpty) 'actions': [for (final a in p.actions) a.toJson()],
@@ -586,6 +618,10 @@ TextLayer _readText(Map<String, Object?> j, int i, {String prefix = 'text'}) =>
       to: j['to'] == null ? double.infinity : _d(j['to']),
       words: WordsLook.fromJson((j['words'] as Map?)?.cast<String, Object?>()),
       behind: j['behind'] == true,
+      push: (j['push'] as num?)?.toDouble() ?? 0,
+      logo: j['logo'] as String?,
+      appear: LogoAppear.parse(j['appear'] as String?),
+      appearAt: (j['appearAt'] as num?)?.toDouble(),
       visible: j['visible'] as bool? ?? true,
       tracks: readKeys(j['keys'] as List?, Prop.layer),
       presets: _readPresets(j['presets'] as List?),
@@ -604,6 +640,10 @@ Map<String, Object?> _writeText(TextLayer t) => {
   if (t.to.isFinite) 'to': jsonNum(t.to),
   if (!t.words.isPlain) 'words': t.words.toJson(),
   if (t.behind) 'behind': true,
+  if (t.push != 0) 'push': jsonNum(t.push),
+  'logo': ?t.logo,
+  if (t.appear != LogoAppear.none) 'appear': t.appear.key,
+  if (t.appearAt != null) 'appearAt': jsonNum(t.appearAt!),
   if (!t.visible) 'visible': false,
   if (t.tracks.values.any((tr) => !tr.isEmpty)) 'keys': writeKeys(t.tracks),
   if (t.presets.isNotEmpty) 'presets': _writePresets(t.presets),

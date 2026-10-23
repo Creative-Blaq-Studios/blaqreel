@@ -164,6 +164,9 @@ class PhoneLayer extends DocLayer {
   /// order.
   final List<GroupMove> groups;
 
+  /// Its screen wiped in from one side, or null.
+  WipeIn? wipeIn;
+
   /// A phone, called [id]: a scene's first phone is `phone`, the ones after
   /// it `phone-1`, `phone-2` and so on, unless named otherwise.
   PhoneLayer({
@@ -175,6 +178,7 @@ class PhoneLayer extends DocLayer {
     this.touchColour,
     this.framed = true,
     List<GroupMove>? groups,
+    this.wipeIn,
     super.visible,
     super.tracks,
     super.presets,
@@ -412,6 +416,20 @@ class TextLayer extends DocLayer {
   /// ground (`behind`): a huge soft word the component stands in front of.
   bool behind;
 
+  /// How far the scene's phones move down (up, negative) to make room
+  /// while the words show, in points; 0 for not at all.
+  double push;
+
+  /// The kit's logo it draws instead of words (`logo <name>`: one of
+  /// `ReelKit.logos`), [size] points tall in [color]; null for words.
+  String? logo;
+
+  /// How the logo arrives, and when (null: when it comes on).
+  LogoAppear appear;
+
+  /// When the logo arrives, or null for when it comes on.
+  double? appearAt;
+
   /// A text layer.
   TextLayer({
     required super.id,
@@ -425,6 +443,10 @@ class TextLayer extends DocLayer {
     this.to = double.infinity,
     this.words = const WordsLook(),
     this.behind = false,
+    this.push = 0,
+    this.logo,
+    this.appear = LogoAppear.none,
+    this.appearAt,
     super.visible,
     super.tracks,
     super.presets,

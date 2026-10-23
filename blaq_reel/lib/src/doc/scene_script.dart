@@ -540,8 +540,10 @@ ScriptLine textToLine(TextLayer t, int i, {bool title = false}) {
   final l = ScriptLine(
     title
         ? ReelSchema.block('film').form('title')
+        : t.logo != null
+        ? ReelSchema.block('scene').form('logo')
         : ReelSchema.block('scene').form('text'),
-    values: {'text': t.text},
+    values: t.logo != null && !title ? {'logo': t.logo} : {'text': t.text},
   );
   final c = l.children;
   if (t.id != '${title ? 'title' : 'text'}-$i') {
@@ -604,6 +606,17 @@ ScriptLine textToLine(TextLayer t, int i, {bool title = false}) {
     );
   }
   if (t.behind) c.add(ScriptLine(b.form('behind')));
+  if (t.appear != LogoAppear.none || t.appearAt != null) {
+    c.add(
+      ScriptLine(
+        b.form('appear'),
+        values: {'appear': t.appear.key, 'at': ?t.appearAt},
+      ),
+    );
+  }
+  if (!_same(t.push, 0)) {
+    c.add(ScriptLine(b.form('push'), values: {'push': t.push}));
+  }
   if (!t.visible) c.add(ScriptLine(b.form('hidden')));
   c
     ..addAll(_keyLines(b, t.tracks, Prop.layer))
@@ -633,6 +646,18 @@ ScriptLine _phone(PhoneLayer p, int k, List<PartLayer> parts, int first) {
     c.add(ScriptLine(b.form('focus'), values: {'focus': p.focus.key}));
   }
   if (!p.framed) c.add(ScriptLine(b.form('frame'), values: {'frame': 'none'}));
+  if (p.wipeIn case final w?) {
+    c.add(
+      ScriptLine(
+        b.form('wipe-in'),
+        values: {
+          if (w.fromRight) 'from': 'right',
+          'at': w.at,
+          if (!_same(w.length, 1.2)) 'for': w.length,
+        },
+      ),
+    );
+  }
   for (final g in p.groups) {
     c.add(
       ScriptLine(
@@ -864,12 +889,21 @@ List<ScriptLine> _actions(BlockSchema b, List<ActionClip> actions) => [
           'at': a.at,
           'for': a.length,
         },
+        ActionKind.clip => {
+          'text': a.text,
+          'at': a.at,
+          'for': a.length,
+          'from': ?a.from,
+          if (a.by != 0 && a.by != 1) 'speed': a.by,
+          if (a.style == 'frame') 'as': 'frame',
+        },
         ActionKind.tap ||
         ActionKind.touch ||
         ActionKind.scan ||
         ActionKind.check ||
         ActionKind.pulse ||
-        ActionKind.orbit => {
+        ActionKind.orbit ||
+        ActionKind.burst => {
           if (a.target.isNotEmpty) 'target': a.target,
           'at': a.at,
           'for': a.length,
@@ -942,7 +976,9 @@ SceneDoc sceneFromLines(ScriptLine scene, {(int, int)? size, int? fps}) {
   final groundLine = scene.children.where(isGroundLine).firstOrNull;
   final camera = scene.child('camera');
   final phoneLines = scene.childrenOf('phone').toList();
-  final texts = scene.childrenOf('text').toList();
+  final texts = scene.children
+      .where((c) => c.form.id == 'text' || c.form.id == 'logo')
+      .toList();
   final phones = <PhoneLayer>[];
   final parts = <PartLayer>[];
   for (var k = 0; k < phoneLines.length; k++) {
@@ -959,6 +995,14 @@ SceneDoc sceneFromLines(ScriptLine scene, {(int, int)? size, int? fps}) {
           ? null
           : Color(l.child('touches')!.values['colour']! as int),
       framed: l.child('frame')?.str('frame') != 'none',
+      wipeIn: switch (l.child('wipe-in')) {
+        null => null,
+        final w => WipeIn(
+          at: w.dbl('at'),
+          length: (w.values['for'] as double?) ?? 1.2,
+          fromRight: w.values['from'] == 'right',
+        ),
+      },
       groups: [
         for (final g in l.children)
           if (GroupKind.values.any((k) => k.key == g.form.id))
@@ -1103,11 +1147,16 @@ List<ActionClip> _readActions(ScriptLine owner) => [
             (l.values['on'] is String ? l.values['on'] : l.values['target'])
                 as String? ??
             '',
-        by: (l.values['by'] as double?) ?? (l.values['down'] as double?) ?? 0,
+        by:
+            (l.values['by'] as double?) ??
+            (l.values['down'] as double?) ??
+            (l.values['speed'] as double?) ??
+            0,
         right: (l.values['right'] as double?) ?? 0,
         style: switch (l.form.id) {
           'point' => l.values['as'] as String? ?? '',
           'pill' || 'tip' => l.values['place'] as String? ?? '',
+          'clip' => l.values['as'] == 'frame' ? 'frame' : '',
           _ => '',
         },
         to: l.values['to'] as double?,
@@ -1201,9 +1250,14 @@ vm.Vector3? _v(Object? v) {
 TextLayer readTextLine(ScriptLine l, int i, {bool title = false}) {
   final shows = l.child('shows');
   final colour = l.child('colour')?.values['colour'] as int?;
+  final logo = l.form.id == 'logo' ? l.str('logo') : null;
+  final appear = l.child('appear');
   return TextLayer(
     id: l.child('id')?.str('id') ?? '${title ? 'title' : 'text'}-$i',
-    text: l.str('text'),
+    text: logo ?? l.str('text'),
+    logo: logo,
+    appear: LogoAppear.parse(appear?.values['appear'] as String?),
+    appearAt: appear?.values['at'] as double?,
     name: l.child('name')?.str('name'),
     size: l.child('size')?.dbl('size') ?? 44,
     weight: l.child('weight')?.values['weight'] as int? ?? 800,
@@ -1213,6 +1267,7 @@ TextLayer readTextLine(ScriptLine l, int i, {bool title = false}) {
     to: shows != null && shows.has('to') ? shows.dbl('to') : double.infinity,
     words: _readWords(l),
     behind: l.child('behind') != null,
+    push: l.child('push')?.dbl('push') ?? 0,
     visible: l.child('hidden') == null,
     tracks: _readKeys(l, Prop.layer),
     presets: _readPresets(l),
