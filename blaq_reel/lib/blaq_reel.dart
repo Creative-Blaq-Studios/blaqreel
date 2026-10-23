@@ -77,6 +77,8 @@ export 'src/reel.dart';
 export 'src/reel_locale.dart';
 export 'src/render.dart';
 export 'src/runner.dart';
+export 'src/seams.dart';
+export 'src/shot/touch_mark.dart' show ReelTouches;
 export 'src/scene.dart';
 export 'src/status_bar.dart';
 export 'src/spec.dart';

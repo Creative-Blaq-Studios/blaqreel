@@ -2,6 +2,19 @@
 
 ## Unreleased (render-3d)
 
+### Seams
+
+- **`ReelSeams`**, a kit for a host's seams so the app acts on screen:
+  `follow(listenable, make)` (a stream that gives the value now and on
+  every change, to override a stream provider with; no Riverpod needed),
+  `press<T>(call, where:)` (calls the widget's own callback and draws a
+  touch mark), `touch<T>(where:)`, `typeInto(typed)`, `find<T>(where:)`
+  and `speech` (`ReelSpeech`: `hear` is the seam, `heard` streams the
+  words with the last two still being decided).
+- `reference.md` → Seams says why seams must be idempotent, that a
+  nested `ProviderScope` reaches only the providers a screen reads
+  directly, and that a seam must expect copies of a screen's widgets.
+
 ### Touch marks
 
 - **A `.reel` shows its taps.** Every `tap` now draws a touch mark on the

@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:blaq_reel/doc.dart';
@@ -33,8 +32,7 @@ void main() {
     test('given a fingertip, then it is held for the press and fades over '
         '0.15 s after', () {
       // Given a press held 0.6 s
-      TouchMarkFrame? at(double s) =>
-          touchMarkAt(TouchStyle.fingertip, s, 0.6);
+      TouchMarkFrame? at(double s) => touchMarkAt(TouchStyle.fingertip, s, 0.6);
 
       // Then it is whole while held, with a white rim
       expect(at(0.5)!.discOpacity, closeTo(0.4, 1e-9));

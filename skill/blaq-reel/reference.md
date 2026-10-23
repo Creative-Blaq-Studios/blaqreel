@@ -283,6 +283,76 @@ and wraps the screen in its bridge, as `init` writes it:
   into <seam>` (`speech` when left out) feeds the words to that seam a
   character at a time, so the app's own code makes what follows.
 
+### Seams: the app acting
+
+A film shows each feature happening: speech heard and rows building, an
+amount keyed in, a record arriving, meters filling, a request approved.
+The film types into a seam and the app's own code makes the change; never
+stage a screen already in its end state. `ReelSeams` (in
+`package:blaq_reel/blaq_reel.dart`) has what seams need:
+
+```dart
+final feed = ValueNotifier(false);        // a record that arrives
+final filled = ValueNotifier<double>(0);  // meters that fill, 0 to 1
+
+final host = ReelHost(
+  wrap: (screen) => ProviderScope(
+    overrides: [
+      ...demoOverrides,
+      // Built again each time the seam sets the value: the app's own code
+      // draws the change.
+      latestRecordsProvider.overrideWith(
+        (ref) => ReelSeams.follow(feed, (arrived) => arrived ? withNew : before),
+      ),
+      budgetsProvider.overrideWith(
+        (ref) => ReelSeams.follow(filled, (f) => budgetsFilled(f)),
+      ),
+    ],
+    child: /* the MaterialApp as above */ screen,
+  ),
+  cues: {
+    'speech': ReelSeams.speech.hear,            // adapt ReelSeams.speech.heard to the app's SpeechSource
+    'feed': (typed) => feed.value = typed.isNotEmpty,
+    'budgets': (typed) => filled.value = (typed.length / 10).clamp(0, 1),
+    'note': (typed) => ReelSeams.typeInto(typed),
+    'approve': (typed) {
+      if (typed.isEmpty) return;
+      ReelSeams.press<AppBtn>((b) => b.onTap?.call(),
+          where: (b) => b.title == 'Approve as member');
+    },
+  },
+);
+```
+
+| Helper | What it does |
+| --- | --- |
+| `ReelSeams.follow(listenable, make)` | A `Stream` of `make(value)`: now, and each time the value changes. Override a stream provider with it. No Riverpod in BlaqReel: any state library that takes a stream works. |
+| `ReelSeams.press<T>(call, where:)` | Calls `call` on the first `T` that passes `where` (its own callback decides what happens) and draws a touch mark on it. Use it for a press with no gesture to hit; a `.reel`'s `tap` presses through the app's own gestures. |
+| `ReelSeams.touch<T>(where:)` | The touch mark alone, nothing pressed. |
+| `ReelSeams.typeInto(typed, where:)` | Puts the words in the last `EditableText` that passes `where`, its cursor at the end. |
+| `ReelSeams.speech` | A `ReelSpeech`: `hear(typed)` is the seam; `heard` streams `ReelHeard(text, settled)`, the last two words still being decided. |
+| `ReelSeams.find<T>(where:)` | Every element on stage whose widget is a `T`. |
+| `ReelTouches.touch(elements)` | A touch mark on whichever element is on a phone's own screen. |
+
+Three things bite:
+
+- **Seams are idempotent.** BlaqReel plays a scene more than once (a
+  warm-up pass, stills replayed from the scene's start) and tells each
+  seam `''` before a replay. A seam sets its screen from the words so far
+  and never applies a step on top of what is there: a keypad seam clears
+  the amount and keys in every letter typed so far; a seam that moves a
+  flow on a step a letter keeps a count and steps back when the words get
+  shorter.
+- **A nested `ProviderScope`'s overrides reach only the providers the
+  screen reads directly.** A provider declared at the root that derives
+  from the overridden one still reads the root's. Override the leaf the
+  screen watches, or override in the host's `wrap`.
+- **BlaqReel keeps copies of a screen's widgets** (a lifted part, its
+  ghost, a morph's flight), so "the first `AppBtn` titled Save" can be a
+  copy. Find every match and let the screen pick its own: `ReelSeams.press`
+  presses the first (the copies share its callbacks) and marks the one on
+  the phone's screen.
+
 ```dart
 // app_reels/kit.dart: what a film can use
 final kit = ReelKit(
