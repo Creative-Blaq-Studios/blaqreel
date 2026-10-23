@@ -491,12 +491,23 @@ void main() {
         scenes: scenes,
         joins: [
           for (var i = 0; i < n - 1; i++)
-            SceneJoin(
-              kind: pick(JoinKind.values),
-              length: (1 + r.nextInt(fps)) / fps,
-              way: pick(PushWay.values),
-              ease: pick(DocEase.values),
-            ),
+            () {
+              final kind = pick(JoinKind.values);
+              return SceneJoin(
+                kind: kind,
+                length: (1 + r.nextInt(fps)) / fps,
+                way: pick(PushWay.values),
+                ease: pick(DocEase.values),
+                shape: kind == JoinKind.wipe
+                    ? pick(WipeShape.values)
+                    : WipeShape.circle,
+                part: kind == JoinKind.iris
+                    ? 'part-0'
+                    : kind == JoinKind.wipe && r.nextBool()
+                    ? 'part-0'
+                    : null,
+              );
+            }(),
         ],
         titles: [
           for (var i = 0; i < r.nextInt(3); i++)

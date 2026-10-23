@@ -16,6 +16,7 @@ import '../script/tree.dart';
 import '../script/writer.dart';
 import 'action.dart';
 import 'alone.dart';
+import 'become.dart';
 import 'focus.dart';
 import '../ground_pattern.dart';
 import 'backdrop.dart';
@@ -89,6 +90,7 @@ ScriptLine sceneToLines(SceneDoc s, {bool inFilm = false, ExportDoc? export}) {
         ScriptLine(
           cb.form(m.kind.key),
           values: {
+            'target': m.target,
             'at': m.at,
             'for': m.length,
             if (m.fit != ScreenFit.fill) 'to': m.fit.key,
@@ -656,6 +658,20 @@ ScriptLine _part(PartLayer p, int i) {
   if (!_same(p.lift, 0)) {
     c.add(ScriptLine(b.form('lift'), values: {'lift': p.lift}));
   }
+  final becomes = p.becomes;
+  if (becomes != null) {
+    c.add(
+      ScriptLine(
+        b.form('becomes'),
+        values: {
+          'into': becomes.into,
+          'at': becomes.at,
+          if (!_same(becomes.length, BecomeClip.defaultLength))
+            'for': becomes.length,
+        },
+      ),
+    );
+  }
   final alone = p.alone;
   if (alone != null) {
     c.add(
@@ -921,6 +937,7 @@ SceneDoc sceneFromLines(ScriptLine scene, {(int, int)? size, int? fps}) {
           if (m.form.id == 'into' || m.form.id == 'out')
             ScreenMove(
               kind: ScreenMoveKind.parse(m.form.id),
+              target: m.values['target'] as String? ?? ScreenMove.screen,
               at: m.dbl('at'),
               length: m.dbl('for'),
               fit: ScreenFit.parse(m.values['to'] as String?),
@@ -1031,6 +1048,14 @@ PartLayer _readPart(ScriptLine l, int i, String phone) {
     name: l.child('name')?.str('name'),
     phone: phone,
     morph: l.child('morph')?.str('morph'),
+    becomes: switch (l.child('becomes')) {
+      null => null,
+      final b => BecomeClip(
+        into: b.str('into'),
+        at: b.dbl('at'),
+        length: (b.values['for'] as double?) ?? BecomeClip.defaultLength,
+      ),
+    },
     alone: switch (l.child('alone')) {
       null => null,
       final a => AloneClip(

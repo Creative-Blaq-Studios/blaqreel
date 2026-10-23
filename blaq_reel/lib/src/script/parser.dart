@@ -1068,6 +1068,36 @@ class _Parser {
       }
       _layer(t, null, keysWithCorners: false);
     }
+    // An iris or a wipe opens out of a part of the scene before it.
+    ScriptLine? before;
+    for (final l in film.children) {
+      if (l.form.id == 'scene') {
+        before = l;
+        continue;
+      }
+      if (l.form.id != 'join:iris' && l.form.id != 'join:wipe') continue;
+      final key = l.form.id == 'join:iris' ? 'part' : 'from';
+      final name = l.values[key];
+      if (name is! String) continue;
+      var n = 0;
+      final ids = <String>{};
+      for (final ph in before?.childrenOf('phone') ?? const <ScriptLine>[]) {
+        for (final part in ph.childrenOf('part')) {
+          ids.add(part.child('id')?.str('id') ?? 'part-$n');
+          n++;
+        }
+      }
+      if (!ids.contains(name)) {
+        diagnostics.add(
+          Diagnostic(
+            l.spans[key] ?? l.span,
+            'The scene before has no part called “$name”: an iris or a '
+            'wipe opens out of a part of the scene before it, by its id.',
+            severity: Severity.warning,
+          ),
+        );
+      }
+    }
     // A morph name wants a partner in a scene next to it.
     for (var i = 0; i < scenes.length; i++) {
       for (final ph in scenes[i].childrenOf('phone')) {
@@ -1166,6 +1196,7 @@ class _Parser {
       );
       _layer(phone, length, keysWithCorners: false);
       top = {};
+      final becomes = <ScriptLine>[];
       for (final p in phone.childrenOf('part')) {
         final pid = p.child('id')?.str('id') ?? 'part-$parts';
         id(p, pid);
@@ -1174,6 +1205,22 @@ class _Parser {
         _layer(p, length);
         _path(p);
         _leaveOriginal(p);
+        final b = p.child('becomes');
+        if (b != null) becomes.add(b);
+      }
+      // A part becomes another part of its own phone.
+      for (final b in becomes) {
+        final into = b.values['into'];
+        if (into is String && !top.contains(into)) {
+          diagnostics.add(
+            Diagnostic(
+              b.spans['into'] ?? b.span,
+              'No part of this phone is called “$into”: a part becomes '
+              'another part of its own phone, by its id (part-1).',
+              severity: Severity.warning,
+            ),
+          );
+        }
       }
     }
     for (final t in scene.childrenOf('text')) {

@@ -86,7 +86,8 @@ String stateAt(SceneDoc scene, double t) {
     for (final p in s.parts)
       '${p.id} ${p.visible} ${p.lifted} ${pose(p.pose)} ${p.leave} '
           '${p.shadow} ${p.ghost.opacity} ${p.ghost.blur} ${p.alone} '
-          '${p.centring}',
+          '${p.centring} ${p.becoming} ${p.become} ${p.arrivingFrom} '
+          '${p.arriving}',
     for (final x in s.texts)
       '${x.id} ${x.text} ${x.visible} ${pose(x.pose)} ${x.color.toARGB32()} '
           '${x.font} ${x.behind}',
@@ -415,6 +416,15 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
               ? pick(['phone', 'phone-1', 'hero'])
               : 'phone',
           morph: film && chance() ? pick(['card', 'invite-card', 'row']) : null,
+          becomes: chance(0.25)
+              ? BecomeClip(
+                  into: pick(['part-0', 'part-1']),
+                  at: time(),
+                  length: chance()
+                      ? BecomeClip.defaultLength
+                      : 0.2 + r.nextInt(10) / 10,
+                )
+              : null,
           alone: chance(0.3)
               ? AloneClip(
                   at: time(),
@@ -545,6 +555,7 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
             at: i * 2 + r.nextInt(10) / 10,
             length: 0.4 + r.nextInt(10) / 10,
             fit: i.isEven ? pick(ScreenFit.values) : ScreenFit.fill,
+            target: chance(0.7) ? ScreenMove.screen : 'part-0',
             ease: chance() ? DocEase.cinematic : ease(),
           ),
       ],

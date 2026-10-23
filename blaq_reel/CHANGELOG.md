@@ -2,6 +2,22 @@
 
 ## Unreleased (render-3d)
 
+### One continuous take
+
+- **`becomes <part> at <t>`** on a part: it flies onto another part of its
+  phone and the two change shape into one (one rounded box going from one
+  size to the other, the contents crossfading, nothing stretched); several
+  parts becoming one fold into it like rows into a total.
+- **`into <part>`** and **`out of <part>`** on the camera, as well as `into
+  screen`: the camera faces a part until it fills the frame, for a match
+  cut.
+- **`iris through <part>`**, a join: the next scene opens out of a part of
+  this one, through its own rounded box.
+- **`wipe circle|star|diamond [from <part>]`**, a join: a shape grows past
+  the frame's edges and the next scene is inside it.
+- The script warns when a part becomes one its phone lacks, or an iris or
+  a wipe names a part the scene before lacks.
+
 ### Blur and depth
 
 - **`focus on <layer>`** on the camera: depth of field. What is nearer or

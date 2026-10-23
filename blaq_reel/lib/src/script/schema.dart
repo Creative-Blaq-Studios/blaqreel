@@ -349,6 +349,12 @@ abstract final class ReelSchema {
     required: true,
   );
 
+  static const _screenTarget = Slot(
+    'target',
+    SlotKind.name,
+    about: 'screen (the first phone\'s), or a part by its id: part-0.',
+  );
+
   static Clause _forOptional(String about) => Clause(
     'for',
     const ['for'],
@@ -714,7 +720,7 @@ abstract final class ReelSchema {
   /// A join's line, `crossfade for 0.8s`, between two scenes of a film.
   static LineForm joinLine(JoinKind k) => LineForm(
     'join:${k.word}',
-    [k.word],
+    [k.word, if (k == JoinKind.iris) 'through'],
     args: [
       if (k == JoinKind.push)
         Slot(
@@ -723,8 +729,30 @@ abstract final class ReelSchema {
           about: 'Which way both scenes move.',
           choices: [for (final w in PushWay.values) Choice(w.word, w.about)],
         ),
+      if (k == JoinKind.iris)
+        const Slot(
+          'part',
+          SlotKind.name,
+          about: 'The part of the scene before it opens through, by id.',
+        ),
+      if (k == JoinKind.wipe)
+        Slot(
+          'shape',
+          SlotKind.choice,
+          about: 'The shape that grows.',
+          choices: [for (final w in WipeShape.values) Choice(w.word, w.about)],
+        ),
     ],
     clauses: [
+      if (k == JoinKind.wipe)
+        const Clause(
+          'from',
+          ['from'],
+          Slot('from', SlotKind.name, about: 'A part of the scene before.'),
+          about:
+              'The part of the scene before it grows from, by id; left out, '
+              'the frame\'s middle.',
+        ),
       if (k != JoinKind.cut) _joinFor,
       if (k != JoinKind.cut) _joinEase,
     ],
@@ -1196,7 +1224,8 @@ abstract final class ReelSchema {
       ),
       LineForm(
         'into',
-        const ['into', 'screen'],
+        const ['into'],
+        args: const [_screenTarget],
         clauses: [
           _at,
           _for,
@@ -1220,15 +1249,18 @@ abstract final class ReelSchema {
         about:
             'The camera goes into the first phone\'s screen until the screen '
             'is the frame, and the phone\'s body is gone: the film goes on in '
-            'the app itself. Its keys wait while it is in.',
+            'the app itself. Its keys wait while it is in. Into a part (by '
+            'its id), it faces the part until it fills the frame: cut there, '
+            'and come out of a part in the next scene, for a match cut.',
       ),
       LineForm(
         'out',
-        const ['out', 'of', 'screen'],
+        const ['out', 'of'],
+        args: const [_screenTarget],
         clauses: [_at, _for, _ease],
         about:
-            'The camera comes back out of the screen to its own keys, the '
-            'phone\'s body coming back round the screen.',
+            'The camera comes back out of the screen (or a part) to its own '
+            'keys, the phone\'s body coming back round the screen.',
       ),
       LineForm(
         'focus-on',
@@ -1405,6 +1437,37 @@ abstract final class ReelSchema {
         ['lift', 'at'],
         args: [Slot('lift', SlotKind.time, about: 'When it leaves the glass.')],
         about: 'When it leaves the glass.',
+        once: true,
+      ),
+      const LineForm(
+        'becomes',
+        ['becomes'],
+        args: [
+          Slot(
+            'into',
+            SlotKind.name,
+            about: 'The part it becomes, by its id: part-1.',
+          ),
+        ],
+        clauses: [
+          Clause(
+            'at',
+            ['at'],
+            Slot('at', SlotKind.time, about: 'When it starts, in seconds.'),
+            about: 'When it starts, in seconds.',
+            required: true,
+          ),
+          Clause(
+            'for',
+            ['for'],
+            Slot('for', SlotKind.time, about: 'How long it takes (0.8s).'),
+            about: 'How long it takes (0.8s).',
+          ),
+        ],
+        about:
+            'The part becomes another part of the scene: it flies onto that '
+            'part\'s place and takes its size as the two crossfade. Several '
+            'parts becoming one fold into it, like rows into their total.',
         once: true,
       ),
       LineForm(

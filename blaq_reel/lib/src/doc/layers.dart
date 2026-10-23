@@ -8,6 +8,7 @@ import 'package:vector_math/vector_math.dart' as vm;
 
 import 'action.dart';
 import 'alone.dart';
+import 'become.dart';
 import 'focus.dart';
 import 'color.dart';
 import 'ease.dart';
@@ -221,6 +222,10 @@ class PartLayer extends DocLayer {
   /// comes back. Null for never.
   AloneClip? alone;
 
+  /// When it becomes another part of the scene: it flies onto that part's
+  /// place and takes its size as the two crossfade. Null for never.
+  BecomeClip? becomes;
+
   /// A part.
   PartLayer({
     required super.id,
@@ -229,6 +234,7 @@ class PartLayer extends DocLayer {
     this.phone = 'phone',
     this.morph,
     this.alone,
+    this.becomes,
     this.index = 0,
     this.partKind,
     this.lift = 0,

@@ -16,6 +16,7 @@ import 'dart:ui' show Color;
 
 import 'action.dart';
 import 'alone.dart';
+import 'become.dart';
 import 'focus.dart';
 import 'backdrop.dart';
 import 'color.dart';
@@ -424,6 +425,7 @@ PartLayer _readPart(Map<String, Object?> j, int i) {
     phone: j['phone'] as String? ?? 'phone',
     morph: j['morph'] as String?,
     alone: AloneClip.fromJson(j['alone']),
+    becomes: BecomeClip.fromJson(j['becomes']),
     index: (j['index'] as num? ?? 0).toInt(),
     partKind: PartKind.tryParse(j['kind'] as String?),
     lift: _d(j['lift']),
@@ -468,6 +470,7 @@ Map<String, Object?> _writePart(PartLayer p) {
     if (p.phone != 'phone') 'phone': p.phone,
     if (p.morph != null) 'morph': p.morph,
     if (p.alone != null) 'alone': _numbers(p.alone!.toJson()),
+    if (p.becomes != null) 'becomes': _numbers(p.becomes!.toJson()),
     if (p.index != 0) 'index': p.index,
     if (p.partKind != null) 'kind': p.partKind!.key,
     if (!p.visible) 'visible': false,

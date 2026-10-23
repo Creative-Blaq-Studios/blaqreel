@@ -118,7 +118,15 @@ class ScreenMove {
     required this.length,
     this.fit = ScreenFit.fill,
     this.ease = DocEase.cinematic,
+    this.target = screen,
   });
+
+  /// What it goes into: the first phone's [screen], or a part's id (a
+  /// match cut goes into a part, cuts, and comes out of another).
+  final String target;
+
+  /// The target that is the first phone's screen.
+  static const screen = 'screen';
 
   /// Into or out of the screen.
   final ScreenMoveKind kind;
@@ -140,6 +148,7 @@ class ScreenMove {
     'for': length,
     if (fit != ScreenFit.fill) 'fit': fit.key,
     if (ease != DocEase.cinematic) 'ease': ease.key,
+    if (target != screen) 'target': target,
   };
 
   /// Reads [toJson]'s form.
@@ -149,6 +158,7 @@ class ScreenMove {
     length: (j['for'] as num?)?.toDouble() ?? 0.8,
     fit: ScreenFit.parse(j['fit'] as String?),
     ease: DocEase.parse(j['ease'] as String?, DocEase.cinematic),
+    target: j['target'] as String? ?? screen,
   );
 }
 

@@ -10,6 +10,36 @@ import 'ease_curve.dart';
 import 'evaluate.dart';
 import 'film.dart';
 
+/// A scene opening out of the one before it (an iris or a wipe): through
+/// [shape] (an iris's is the part's own), from [part] of scene [from] (null:
+/// the frame's middle), [progress] of the way (eased: 0 a point, 1 past the
+/// frame's edges).
+class SceneOpening {
+  /// An opening.
+  const SceneOpening({
+    required this.kind,
+    required this.progress,
+    required this.from,
+    this.shape = WipeShape.circle,
+    this.part,
+  });
+
+  /// An iris or a wipe.
+  final JoinKind kind;
+
+  /// How far it has opened.
+  final double progress;
+
+  /// The scene before, whose part it opens from.
+  final int from;
+
+  /// A wipe's shape.
+  final WipeShape shape;
+
+  /// The part it opens from, or null for the frame's middle.
+  final String? part;
+}
+
 /// A scene as the film shows it at a moment: its own time, and how the
 /// join (if one is under way) moves it, in fractions of the frame.
 class SceneShow {
@@ -24,7 +54,11 @@ class SceneShow {
     this.blur = 0,
     this.carried = const {},
     this.camera,
+    this.opening,
   });
+
+  /// How it opens out of the scene before (an iris or a wipe), or null.
+  final SceneOpening? opening;
 
   /// How out of focus it is, a blur's sigma in the frame's points (a blur
   /// join).
@@ -61,7 +95,8 @@ class SceneShow {
       dy == 0 &&
       scale == 1 &&
       blur == 0 &&
-      camera == null;
+      camera == null &&
+      opening == null;
 
   @override
   String toString() =>
@@ -193,7 +228,9 @@ FilmState evaluateFilm(FilmDoc film, double t) {
       double scale = 1,
       double blur = 0,
       CameraPose? camera,
+      SceneOpening? opening,
     }) => SceneShow(
+      opening: opening,
       index: s.index,
       local: s.local,
       opacity: opacity,
@@ -243,6 +280,25 @@ FilmState evaluateFilm(FilmDoc film, double t) {
             fromCarried,
             scale: 1 + 0.9 * e * e,
             opacity: 1 - _ramp(0.3, 0.8, e),
+          ),
+        ],
+        // The next scene on top, seen through a shape that opens out of a
+        // part of this one (an iris) or grows from the middle (a wipe),
+        // past the frame's edges; this one presses a touch closer as it
+        // opens.
+        JoinKind.iris || JoinKind.wipe => [
+          out(a, fromCarried, scale: 1 + 0.12 * e),
+          out(
+            b,
+            toCarried,
+            scale: 1.06 - 0.06 * e,
+            opening: SceneOpening(
+              kind: jn.kind,
+              progress: e,
+              from: a.index,
+              shape: jn.shape,
+              part: jn.part,
+            ),
           ),
         ],
         // This scene goes soft and a touch closer as it fades; the next

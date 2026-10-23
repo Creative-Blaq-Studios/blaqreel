@@ -27,6 +27,21 @@ enum JoinKind {
     'blur',
     'Blur',
     'this scene goes out of focus as the next comes sharp out of a blur',
+  ),
+
+  /// The next scene opens out of a part of this one, as if through it.
+  iris(
+    'iris',
+    'Iris',
+    'the next scene opens out of a part of this one, as if through it',
+  ),
+
+  /// A shape grows from the middle (or from a part) past the frame's edges,
+  /// and the next scene is inside it.
+  wipe(
+    'wipe',
+    'Wipe',
+    'a shape grows past the frame\'s edges and the next scene is inside it',
   );
 
   const JoinKind(this.word, this.label, this.about);
@@ -89,6 +104,30 @@ enum PushWay {
       values.firstWhere((v) => v.word == w, orElse: () => left);
 }
 
+/// The shape a wipe grows.
+enum WipeShape {
+  /// A circle.
+  circle('circle', 'a circle'),
+
+  /// A four-pointed sparkle, like a glyph between words.
+  star('star', 'a four-pointed sparkle'),
+
+  /// A square turned on its point.
+  diamond('diamond', 'a square on its point');
+
+  const WipeShape(this.word, this.about);
+
+  /// How it is written.
+  final String word;
+
+  /// What it is.
+  final String about;
+
+  /// The shape written [w], or a circle.
+  static WipeShape parse(String? w) =>
+      values.firstWhere((v) => v.word == w, orElse: () => circle);
+}
+
 /// The join between a scene and the next: what kind, how long the two
 /// overlap, which way a push goes, and how the hand-over eases.
 class SceneJoin {
@@ -98,7 +137,16 @@ class SceneJoin {
     this.length = 0,
     this.way = PushWay.left,
     this.ease = DocEase.smooth,
+    this.shape = WipeShape.circle,
+    this.part,
   });
+
+  /// For a wipe, its shape.
+  WipeShape shape;
+
+  /// For an iris, the part of the scene before it opens through; for a
+  /// wipe, the part it grows from (null: the frame's middle).
+  String? part;
 
   /// What kind of join.
   JoinKind kind;
@@ -120,6 +168,8 @@ class SceneJoin {
     'kind': kind.word,
     if (kind != JoinKind.cut) 'length': _num(length),
     if (kind == JoinKind.push) 'way': way.word,
+    if (kind == JoinKind.wipe) 'shape': shape.word,
+    if (kind == JoinKind.iris || kind == JoinKind.wipe) 'part': ?part,
     if (ease != DocEase.smooth) 'ease': ease.key,
   };
 
@@ -129,11 +179,19 @@ class SceneJoin {
     length: (j['length'] as num? ?? 0).toDouble(),
     way: PushWay.parse(j['way'] as String?),
     ease: DocEase.parse(j['ease'] as String?),
+    shape: WipeShape.parse(j['shape'] as String?),
+    part: j['part'] as String?,
   );
 
   /// A copy.
-  SceneJoin copy() =>
-      SceneJoin(kind: kind, length: length, way: way, ease: ease);
+  SceneJoin copy() => SceneJoin(
+    kind: kind,
+    length: length,
+    way: way,
+    ease: ease,
+    shape: shape,
+    part: part,
+  );
 }
 
 num _num(double v) {

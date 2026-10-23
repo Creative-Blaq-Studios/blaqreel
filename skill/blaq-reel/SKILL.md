@@ -600,6 +600,15 @@ What to put in:
   camera, a card flying in); it costs eight drawings a frame, so use it
   when a film has fast moves. A ghost is soft by default, a space where the
   part was; keep it that way.
+- **One continuous take**: a scene can hold several beats (a lift, a
+  tap, the camera going into a part) without a join. `becomes <part>`
+  turns one part into another of its phone (a card into a row; rows
+  folding into their total). Between scenes, `into <part>` at the end of
+  one and `out of <part>` at the start of the next, with a cut, is a match
+  cut; `iris through <part>` opens the next scene out of a part of this
+  one; `wipe star|circle|diamond [from <part>]` grows a shape into it. Use
+  one of these where the story carries from one thing to the next, not as
+  every join.
 - **Morphs**: the same `morph <name>` on a part in two neighbouring scenes
   flies it across the join.
 - **Titles** (`title`, on the film's clock, over every scene) and **words**

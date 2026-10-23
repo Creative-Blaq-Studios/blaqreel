@@ -57,6 +57,9 @@ ScriptLine filmToLines(FilmDoc f) {
             fb.form('join:${j.kind.word}'),
             values: {
               if (j.kind == JoinKind.push) 'way': j.way.word,
+              if (j.kind == JoinKind.wipe) 'shape': j.shape.word,
+              if (j.kind == JoinKind.iris) 'part': j.part ?? '',
+              if (j.kind == JoinKind.wipe && j.part != null) 'from': j.part,
               'for': j.length,
               if (j.ease != DocEase.smooth) 'ease': j.ease.key,
             },
@@ -103,6 +106,10 @@ FilmDoc filmFromLines(ScriptLine root) {
         length: kind == JoinKind.cut ? 0 : l.dbl('for'),
         way: PushWay.parse(l.values['way'] as String?),
         ease: DocEase.parse(l.values['ease'] as String?),
+        shape: WipeShape.parse(l.values['shape'] as String?),
+        part: kind == JoinKind.iris
+            ? l.values['part'] as String?
+            : l.values['from'] as String?,
       );
     }
   }

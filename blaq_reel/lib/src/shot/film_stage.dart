@@ -623,10 +623,25 @@ class _FilmStageState extends State<FilmStage> {
     for (final s in _shows) {
       final m = _mounted[s.index];
       if (m == null) continue;
+      final layer = _sceneLayer(film.scenes[s.index], s, m, frame, box);
+      final o = s.opening;
       children.add(
         Positioned.fill(
           key: ValueKey('scene-${m.generation}'),
-          child: _sceneLayer(film.scenes[s.index], s, m, frame, box),
+          // An iris or a wipe: this scene seen through a shape opening out
+          // of the scene before.
+          child: o == null
+              ? layer
+              : _OpeningLayer(
+                  opening: o,
+                  from: _mounted[o.from]?.handle,
+                  fromShow: _now.show(o.from),
+                  fromFraming: widget.framing[o.from],
+                  frame: frame,
+                  box: box,
+                  ratio: widget.pixelRatio ?? shotPixelRatio,
+                  child: layer,
+                ),
         ),
       );
     }
@@ -1046,4 +1061,136 @@ class _MorphLayerState extends State<_MorphLayer> {
       );
     },
   );
+}
+
+/// A scene opening out of the one before ([opening]): drawn through a
+/// shape that grows from a part of that scene (as [from] draws it now) or
+/// from the frame's middle, past the frame's edges.
+class _OpeningLayer extends StatelessWidget {
+  const _OpeningLayer({
+    required this.opening,
+    required this.from,
+    required this.fromShow,
+    required this.fromFraming,
+    required this.frame,
+    required this.box,
+    required this.ratio,
+    required this.child,
+  });
+
+  final SceneOpening opening;
+  final SceneStageHandle? from;
+  final SceneShow? fromShow;
+  final SceneFraming? fromFraming;
+  final Size frame, box;
+  final double ratio;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    // Read during layout, after the scene before has moved to this frame.
+    builder: (context, _) {
+      final id = opening.part;
+      final q = id == null ? null : from?.quad(id);
+      Rect? part;
+      if (q != null) {
+        final pts = [
+          for (final p in q)
+            _shown(p, fromShow, frame, box, fromFraming, ratio),
+        ];
+        part = Rect.fromPoints(pts[0], pts[2]);
+        for (final p in pts) {
+          part = part!.expandToInclude(
+            Rect.fromCenter(center: p, width: 0, height: 0),
+          );
+        }
+      }
+      return ClipPath(
+        clipper: _OpeningClipper(openingPath(opening, part, box)),
+        child: child,
+      );
+    },
+  );
+}
+
+class _OpeningClipper extends CustomClipper<Path> {
+  _OpeningClipper(this.path);
+  final Path path;
+  @override
+  Path getClip(Size size) => path;
+  @override
+  bool shouldReclip(_OpeningClipper old) => old.path != path;
+}
+
+/// The shape a scene opening out of the one before is seen through, in a
+/// [box] of the stage's points: for an iris, the [part]'s own rounded box
+/// growing until it is past the box's edges; for a wipe, its shape growing
+/// from the part's middle (or the box's) until it covers the box.
+Path openingPath(SceneOpening o, Rect? part, Size box) {
+  final e = o.progress.clamp(0.0, 1.0);
+  final whole = Offset.zero & box;
+  final centre = part?.center ?? whole.center;
+  // How far the box's farthest corner is from where it opens.
+  var reach = 0.0;
+  for (final c in [
+    whole.topLeft,
+    whole.topRight,
+    whole.bottomLeft,
+    whole.bottomRight,
+  ]) {
+    reach = math.max(reach, (c - centre).distance);
+  }
+  if (o.kind == JoinKind.iris) {
+    final from = part ?? Rect.fromCenter(center: centre, width: 2, height: 2);
+    final radius = math.min(18.0, from.shortestSide / 2);
+    // Grown about its own middle, keeping its shape, until it (corners and
+    // all) is past the box's edges.
+    var most = 1.0;
+    for (final c in [whole.topLeft, whole.bottomRight]) {
+      final d = c - centre;
+      most = math.max(most, 2 * d.dx.abs() / math.max(1, from.width));
+      most = math.max(most, 2 * d.dy.abs() / math.max(1, from.height));
+    }
+    final k = 1 + (most * 1.2 - 1) * e;
+    final r = Rect.fromCenter(
+      center: centre,
+      width: from.width * k,
+      height: from.height * k,
+    );
+    return Path()
+      ..addRRect(RRect.fromRectAndRadius(r, Radius.circular(radius * k)));
+  }
+  switch (o.shape) {
+    case WipeShape.circle:
+      return Path()
+        ..addOval(Rect.fromCircle(center: centre, radius: reach * e));
+    case WipeShape.diamond:
+      final h = reach * math.sqrt2 * e;
+      return Path()
+        ..moveTo(centre.dx, centre.dy - h)
+        ..lineTo(centre.dx + h, centre.dy)
+        ..lineTo(centre.dx, centre.dy + h)
+        ..lineTo(centre.dx - h, centre.dy)
+        ..close();
+    case WipeShape.star:
+      // A four-pointed sparkle, its sides curving in, turning a quarter as
+      // it grows; its waist must pass the corners too.
+      final h = reach / 0.47 * e;
+      final c = 0.18 * h;
+      final turn = math.pi / 4 * e;
+      Offset at(double x, double y) =>
+          centre +
+          Offset(
+            x * math.cos(turn) - y * math.sin(turn),
+            x * math.sin(turn) + y * math.cos(turn),
+          );
+      final tips = [at(0, -h), at(h, 0), at(0, h), at(-h, 0)];
+      final ins = [at(c, -c), at(c, c), at(-c, c), at(-c, -c)];
+      final path = Path()..moveTo(tips[0].dx, tips[0].dy);
+      for (var k = 0; k < 4; k++) {
+        final next = tips[(k + 1) % 4];
+        path.quadraticBezierTo(ins[k].dx, ins[k].dy, next.dx, next.dy);
+      }
+      return path..close();
+  }
 }

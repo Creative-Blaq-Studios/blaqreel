@@ -366,6 +366,8 @@ String joinGlyph(JoinKind k) => switch (k) {
   JoinKind.push => '→',
   JoinKind.zoomThrough => '◎',
   JoinKind.blur => '◌',
+  JoinKind.iris => '◉',
+  JoinKind.wipe => '✦',
 };
 
 // ── The film's lanes ─────────────────────────────────────────────────────

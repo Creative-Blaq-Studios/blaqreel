@@ -418,9 +418,18 @@ class _ShotStageState extends State<ShotStage> {
   late final ValueNotifier<StageCamera> _camera = ValueNotifier(_cameraNow());
 
   StageCamera _cameraNow() {
-    final c = stageCameraOf(
-      widget.viewCamera?.value ?? widget.camera ?? _now.camera,
-    );
+    var pose = widget.viewCamera?.value ?? widget.camera ?? _now.camera;
+    // Going into a part (a match cut): from the keys to facing it.
+    final into = _now.intoPart;
+    if (into != null && widget.viewCamera == null && widget.camera == null) {
+      final facing = _facingPart(into.part, pose, into.fit);
+      if (facing != null) {
+        pose = into.amount >= 1
+            ? facing
+            : lerpCamera(pose, facing, into.amount);
+      }
+    }
+    final c = stageCameraOf(pose);
     final k = widget.fovScale / widget.zoom;
     if (k == 1) return c;
     return c.copyWith(fovY: 2 * math.atan(math.tan(c.fovY / 2) * k));
@@ -504,8 +513,10 @@ class _ShotStageState extends State<ShotStage> {
       secondsOf(widget.time.value),
       carried: widget.carried,
     );
-    _camera.value = _cameraNow();
+    // The phone first: a camera going into a part looks at where the part
+    // is on it.
     _placePhone();
+    _camera.value = _cameraNow();
     _ageSeamMarks();
     setState(() {});
     _lookSoon();
@@ -1605,6 +1616,102 @@ class _ShotStageState extends State<ShotStage> {
     );
   }
 
+  /// The camera looking straight at part [id] from as close as makes it
+  /// [fit] the frame, with [keyed]'s field of view; null before the part is
+  /// found.
+  CameraPose? _facingPart(String id, CameraPose keyed, ScreenFit fit) {
+    final own = _ownPlace(id, _now);
+    if (own == null) return null;
+    final (m, f) = own;
+    final o = m.transformed3(vm.Vector3.zero());
+    final centre = m.transformed3(
+      vm.Vector3(f.slot.width / 2, f.slot.height / 2, 0),
+    );
+    final w = (m.transformed3(vm.Vector3(f.slot.width, 0, 0)) - o).length;
+    final h = (m.transformed3(vm.Vector3(0, f.slot.height, 0)) - o).length;
+    // A layer's front faces its -z.
+    final n = (m.transformed3(vm.Vector3(0, 0, -1)) - o).normalized();
+    final k = 2 * math.tan(radians(keyed.fov) / 2);
+    final aspect = widget.frame.width / widget.frame.height;
+    final d = fit == ScreenFit.fill
+        ? math.min(w / (k * aspect), h / k)
+        : math.max(w / (k * aspect), h / k);
+    // The camera aims at a point on the glass's plane (z 0): the one on the
+    // line from the part's middle toward the eye, the distance made up.
+    final s = n.z.abs() < 1e-6 ? 0.0 : -centre.z / n.z;
+    final aim = centre + n * s;
+    var yaw = math.atan2(n.x, -n.z) * 180 / math.pi;
+    while (yaw - keyed.yaw > 180) {
+      yaw -= 360;
+    }
+    while (yaw - keyed.yaw < -180) {
+      yaw += 360;
+    }
+    return CameraPose(
+      yaw: yaw,
+      pitch: math.asin(n.y.clamp(-1.0, 1.0)) * 180 / math.pi,
+      distance: d - s,
+      fov: keyed.fov,
+      targetX: aim.x,
+      targetY: aim.y,
+    );
+  }
+
+  /// Part [id]'s own placement now (its path and look, not a morph's or a
+  /// line's), with what was found of it; null before it is found.
+  (vm.Matrix4, _Found)? _ownPlace(String id, StageState s) {
+    final parts = widget.scene.parts;
+    for (var j = 0; j < parts.length; j++) {
+      final f = _found[j];
+      if (parts[j].id != id || f == null || j >= s.parts.length) continue;
+      return (_placeAt(f, _poseOf(f, s.parts[j]))(), f);
+    }
+    return null;
+  }
+
+  /// [place] (the placement of part [to]) laid out for part [from]: its
+  /// middle on [to]'s middle, sized evenly to [to]'s width (never
+  /// stretched: the shape round it changes, see [_morphClip]).
+  static vm.Matrix4 _onto(vm.Matrix4 place, _Found from, _Found to) {
+    final k = to.slot.width / math.max(1, from.slot.width);
+    return mul([
+      place,
+      vm.Matrix4.translationValues(to.slot.width / 2, to.slot.height / 2, 0),
+      vm.Matrix4.diagonal3Values(k, k, 1),
+      vm.Matrix4.translationValues(
+        -from.slot.width / 2,
+        -from.slot.height / 2,
+        0,
+      ),
+    ]);
+  }
+
+  /// The rounded shape part [f] is seen through while it becomes [other]
+  /// ([leaving]) or grows out of it, [k] of the way: one box changing from
+  /// the first part's size and corners to the second's, in [f]'s own
+  /// points, so the two read as one thing changing shape.
+  RRect _morphClip(_Found f, _Found other, double k, {required bool leaving}) {
+    final a = leaving ? f : other, b = leaving ? other : f;
+    // [f]'s points per point of the box: [f] is drawn at the other's width
+    // at the far end of the way.
+    final scale = leaving
+        ? b.slot.width / math.max(1, a.slot.width)
+        : a.slot.width / math.max(1, b.slot.width);
+    final fromSize = leaving ? a.slot.size : a.slot.size / scale;
+    final toSize = leaving ? b.slot.size / scale : b.slot.size;
+    final ra = _liftShape(a).radius, rb = _liftShape(b).radius;
+    final fromR = leaving ? ra : ra / scale, toR = leaving ? rb / scale : rb;
+    final size = Size.lerp(fromSize, toSize, k)!;
+    return RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: f.slot.size.center(Offset.zero),
+        width: size.width,
+        height: size.height,
+      ),
+      Radius.circular(fromR + (toR - fromR) * k),
+    );
+  }
+
   /// [a] to [b] by [k], entry by entry.
   static vm.Matrix4 _between(vm.Matrix4 a, vm.Matrix4 b, double k) {
     if (k <= 0) return a;
@@ -2020,8 +2127,35 @@ class _ShotStageState extends State<ShotStage> {
           : s.texts.where((x) => x.id == ps.heldBy).firstOrNull;
       final slot = holder == null ? null : _heldSlot(holder, parts[i].id);
       var look = pose;
+      // Becoming another, or growing out of one: the shape it is seen
+      // through changes from one part's box to the other's.
+      final leavingFor = ps.becoming == null || ps.become <= 0
+          ? null
+          : _ownPlace(ps.becoming!, s)?.$2;
+      final grownFrom = ps.arrivingFrom == null || ps.arriving >= 1
+          ? null
+          : _ownPlace(ps.arrivingFrom!, s)?.$2;
+      final morphClip = leavingFor != null
+          ? _morphClip(f, leavingFor, ps.become, leaving: true)
+          : grownFrom != null
+          ? _morphClip(f, grownFrom, ps.arriving, leaving: false)
+          : null;
       vm.Matrix4 place() {
-        final own = placeAt(pose);
+        var own = placeAt(pose);
+        // Becoming another part: onto its place, at its size.
+        final into = ps.becoming == null || ps.become <= 0
+            ? null
+            : _ownPlace(ps.becoming!, s);
+        if (into != null) {
+          own = _between(own, _onto(into.$1, f, into.$2), ps.become);
+        }
+        // Become from one part: growing out of that part's place.
+        final out = ps.arrivingFrom == null || ps.arriving >= 1
+            ? null
+            : _ownPlace(ps.arrivingFrom!, s);
+        if (out != null) {
+          own = _between(_onto(out.$1, f, out.$2), own, ps.arriving);
+        }
         if (slot == null) return own;
         final rise = (1 - slot.progress) * 0.35 * slot.rect.height;
         return _between(
@@ -2122,7 +2256,12 @@ class _ShotStageState extends State<ShotStage> {
                       _partMiddle(i, f, s),
                       look.scale,
                     ),
-              _looks(card, look, clipTo: f.slot.size),
+              morphClip == null
+                  ? _looks(card, look, clipTo: f.slot.size)
+                  : ClipRRect(
+                      clipper: _RRectClipper(morphClip),
+                      child: _looks(card, look, clipTo: f.slot.size),
+                    ),
             ),
           ),
         ),
@@ -2827,6 +2966,19 @@ class _BareScreenShadow extends CustomPainter {
   @override
   bool shouldRepaint(_BareScreenShadow old) =>
       old.outline != outline || old.amount != amount;
+}
+
+/// Clips to a rounded box given in the clipped box's own points.
+class _RRectClipper extends CustomClipper<RRect> {
+  _RRectClipper(this.rrect);
+
+  final RRect rrect;
+
+  @override
+  RRect getClip(Size size) => rrect;
+
+  @override
+  bool shouldReclip(_RRectClipper old) => old.rrect != rrect;
 }
 
 /// Clips to a path given in the clipped box's own points.

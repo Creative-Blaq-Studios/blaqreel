@@ -7,6 +7,7 @@ import 'package:vector_math/vector_math.dart' as vm;
 
 import 'action.dart';
 import 'alone.dart';
+import 'become.dart';
 import 'focus.dart';
 import 'color.dart';
 import 'ease.dart';
@@ -164,6 +165,19 @@ class PartState {
   /// 0 as it glides on to its own place once they have gone.
   final double held;
 
+  /// The part it is becoming (`becomes`), or null.
+  final String? becoming;
+
+  /// How far it has gone onto that part's place, 0 to 1, eased.
+  final double become;
+
+  /// The one part becoming this one, if exactly one is (this part grows
+  /// out of it, from its place); null for none or several.
+  final String? arrivingFrom;
+
+  /// How far the parts becoming this one have come, 0 to 1 (the furthest).
+  final double arriving;
+
   /// A part's state.
   const PartState({
     required this.id,
@@ -180,6 +194,10 @@ class PartState {
     this.centring = 0,
     this.heldBy,
     this.held = 0,
+    this.becoming,
+    this.become = 0,
+    this.arrivingFrom,
+    this.arriving = 0,
   });
 
   /// Whether its own copy is drawn off the glass now.
@@ -315,6 +333,10 @@ class StageState {
   /// is.
   final FocusState lens;
 
+  /// The part the camera is going into (a match cut), how far (0 to 1) and
+  /// how it takes the frame; null when it goes into no part.
+  final ({String part, double amount, ScreenFit fit})? intoPart;
+
   /// Every phone, back to front (the first is [phone]).
   final List<PhoneState> phones;
 
@@ -349,6 +371,7 @@ class StageState {
     this.screenIn = 0,
     this.screenFit = ScreenFit.fill,
     this.lens = FocusState.none,
+    this.intoPart,
     this.phones = const [],
     required this.focus,
     required this.focusAmount,
@@ -401,7 +424,10 @@ double aloneAt(AloneClip? clip, double t) {
 /// How far into the first phone's screen the camera is at [t] by [moves]
 /// (in time order): 0 at its own framing, 1 in; and the fit of the way in
 /// that has it.
-({double amount, ScreenFit fit}) screenInAt(List<ScreenMove> moves, double t) {
+({double amount, ScreenFit fit, String target}) screenInAt(
+  List<ScreenMove> moves,
+  double t,
+) {
   ScreenMove? last;
   // Coming out, the screen leaves the frame as the way in left it.
   var fit = ScreenFit.fill;
@@ -410,11 +436,17 @@ double aloneAt(AloneClip? clip, double t) {
     last = m;
     if (m.kind == ScreenMoveKind.into) fit = m.fit;
   }
-  if (last == null) return (amount: 0, fit: ScreenFit.fill);
+  if (last == null) {
+    return (amount: 0, fit: ScreenFit.fill, target: ScreenMove.screen);
+  }
   final p = last.ease.curve.transform(
     last.length <= 0 ? 1.0 : ((t - last.at) / last.length).clamp(0.0, 1.0),
   );
-  return (amount: last.kind == ScreenMoveKind.into ? p : 1 - p, fit: fit);
+  return (
+    amount: last.kind == ScreenMoveKind.into ? p : 1 - p,
+    fit: fit,
+    target: last.target,
+  );
 }
 
 /// The camera's focus at [t] by [moves] (in time order).
@@ -505,7 +537,9 @@ CameraPose cameraAt(SceneDoc scene, double t) {
     targetY: v(Prop.targetY),
   );
   final into = screenInAt(scene.camera.screen, t);
-  if (into.amount == 0) return keyed;
+  // Into a part, the stage turns the camera: only it knows where the part
+  // is.
+  if (into.amount == 0 || into.target != ScreenMove.screen) return keyed;
   final phone = poseAt(scene.phone, t);
   final f = screenFacing(
     x: phone.x,
@@ -565,15 +599,44 @@ StageState evaluate(
     }
   }
 
+  // Parts becoming others: how far each has gone, and who arrives where.
+  double becomeAt(BecomeClip c) => DocEase.cinematic.curve.transform(
+    c.length <= 0
+        ? (t >= c.at ? 1.0 : 0.0)
+        : ((t - c.at) / c.length).clamp(0.0, 1.0),
+  );
+  final sources = <String, List<PartLayer>>{};
+  for (final p in scene.parts) {
+    final b = p.becomes;
+    if (b != null && p.visible) sources.putIfAbsent(b.into, () => []).add(p);
+  }
+
   final parts = <PartState>[];
   for (var i = 0; i < scene.parts.length; i++) {
     final p = scene.parts[i];
     final a = p.visible ? aloneAt(p.alone, t) : 0.0;
     final holder = holders[p.id];
-    // Held in a line, it is off the glass from when the words come on.
-    final lifts = holder == null || holder.from >= p.liftsAt
+    final from = sources[p.id] ?? const <PartLayer>[];
+    final first = from.isEmpty
+        ? null
+        : from.map((s) => s.becomes!.at).reduce((x, y) => x < y ? x : y);
+    // Held in a line, it is off the glass from when the words come on;
+    // becoming another, from when it starts; become, from when the first
+    // part starts to become it.
+    var lifts = holder == null || holder.from >= p.liftsAt
         ? p.liftsAt
         : holder.from;
+    if (p.becomes != null && p.becomes!.at < lifts) lifts = p.becomes!.at;
+    if (first != null && first < lifts) lifts = first;
+    final become = p.becomes == null ? 0.0 : becomeAt(p.becomes!);
+    final arriving = from.isEmpty
+        ? 0.0
+        : from.map((s) => becomeAt(s.becomes!)).reduce((x, y) => x > y ? x : y);
+    // Becoming another, it fades through the middle of the way, as the part
+    // it becomes comes in; that part shows nothing before.
+    var fade = 1.0;
+    if (p.becomes != null) fade *= 1 - ((become - 0.35) / 0.4).clamp(0.0, 1.0);
+    if (from.isNotEmpty) fade *= ((arriving - 0.3) / 0.4).clamp(0.0, 1.0);
     parts.add(
       PartState(
         id: p.id,
@@ -581,7 +644,7 @@ StageState evaluate(
         visible: p.visible,
         lifted: t >= lifts,
         // A part alone keeps all of itself; the others go with the rest.
-        pose: poseAt(p, t).fade((rest(p.phone) + a).clamp(0.0, 1.0)),
+        pose: poseAt(p, t).fade((rest(p.phone) + a).clamp(0.0, 1.0) * fade),
         leave: p.leaves,
         ghost: p.ghost,
         shadow: p.shadow,
@@ -591,6 +654,10 @@ StageState evaluate(
         centring: p.alone?.centre == true ? a : 0,
         heldBy: holder?.id,
         held: holder == null ? 0 : heldAt(holder, t),
+        becoming: p.becomes?.into,
+        become: become,
+        arrivingFrom: from.length == 1 ? from.single.id : null,
+        arriving: arriving,
       ),
     );
   }
@@ -598,7 +665,9 @@ StageState evaluate(
   // The camera into the first phone's screen: its body goes over the
   // second half of the way in (it has left the frame by then, or, fitted,
   // the screen stands on its own).
-  final into = screenInAt(scene.camera.screen, t);
+  final camIn = screenInAt(scene.camera.screen, t);
+  final onScreen = camIn.target == ScreenMove.screen;
+  final into = (amount: onScreen ? camIn.amount : 0.0, fit: camIn.fit);
   final inBody =
       1 -
       DocEase.smooth.curve.transform(
@@ -645,6 +714,9 @@ StageState evaluate(
     screenIn: into.amount,
     screenFit: into.fit,
     lens: focusAt(scene.camera.focus, t),
+    intoPart: onScreen || camIn.amount == 0
+        ? null
+        : (part: camIn.target, amount: camIn.amount, fit: camIn.fit),
     phones: [
       for (final p in scene.phones)
         PhoneState(
