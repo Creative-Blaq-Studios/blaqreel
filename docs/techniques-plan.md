@@ -111,4 +111,5 @@ left out):
 
 | Step | State | Commits | Gallery |
 | --- | --- | --- | --- |
-| 1 Words and grounds | built; waiting on the person's notes | `f97396c` words, `2d809fc` grounds | v4: 33 techniques as clips rendered on Khumio (`khumio/app_reels/shots/proof/words.reel`, `grounds.reel`) |
+| 1 Words and grounds | built; the person is happy | `f97396c` words, `2d809fc` grounds | v4: 33 techniques as clips rendered on Khumio (`khumio/app_reels/shots/proof/words.reel`, `grounds.reel`) |
+| 2 Point at the action | built; waiting on the person's notes | `9f70bb9`, `35cb562` | v7: point, count, badge, pill, tip, mark, scan, check, pulse, cursor, drum as clips (`khumio/app_reels/shots/proof/points.reel`) |
