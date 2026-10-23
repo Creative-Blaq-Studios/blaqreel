@@ -29,6 +29,7 @@ import 'scene_script.dart';
 import 'sound.dart';
 import 'touch.dart';
 import 'track.dart';
+import 'words.dart';
 
 /// A scene: one of the app's screens live on the phone, the camera, the
 /// parts lifted off the screen, words over the frame, on one clock.
@@ -514,6 +515,7 @@ TextLayer _readText(Map<String, Object?> j, int i, {String prefix = 'text'}) =>
           : parseColorHex(j['color']! as String),
       from: _d(j['from']),
       to: j['to'] == null ? double.infinity : _d(j['to']),
+      words: WordsLook.fromJson((j['words'] as Map?)?.cast<String, Object?>()),
       visible: j['visible'] as bool? ?? true,
       tracks: readKeys(j['keys'] as List?, Prop.layer),
       presets: _readPresets(j['presets'] as List?),
@@ -530,6 +532,7 @@ Map<String, Object?> _writeText(TextLayer t) => {
   'color': colorHex(t.color),
   'from': jsonNum(t.from),
   if (t.to.isFinite) 'to': jsonNum(t.to),
+  if (!t.words.isPlain) 'words': t.words.toJson(),
   if (!t.visible) 'visible': false,
   if (t.tracks.values.any((tr) => !tr.isEmpty)) 'keys': writeKeys(t.tracks),
   if (t.presets.isNotEmpty) 'presets': _writePresets(t.presets),

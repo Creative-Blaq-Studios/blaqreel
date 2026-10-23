@@ -396,6 +396,21 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
                 'Serif',
               ]),
         color: chance() ? const Color(0xFF111114) : Color(colour()),
+        words: chance(0.5)
+            ? const WordsLook()
+            : WordsLook(
+                reveal: pick(WordReveal.values),
+                revealAt: chance() ? null : time(),
+                each: chance() ? null : 0.05 + r.nextInt(20) / 100,
+                accent: [
+                  if (chance()) colour(),
+                  if (chance(0.3)) colour(),
+                ],
+                emphasis: pick(WordEmphasis.values),
+                emphasisAt: chance() ? null : time(),
+                swapEach: chance() ? 1.2 : 0.6 + r.nextInt(20) / 10,
+                swapAt: chance() ? null : time(),
+              ),
         from: chance() ? 0 : time(),
         to: chance() ? double.infinity : duration,
         visible: chance(0.85),

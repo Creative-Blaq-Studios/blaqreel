@@ -1,0 +1,96 @@
+# Techniques: the plan · 23 Oct 2026
+
+What BlaqReel's films can do grows from one move (a part lifting) into a
+repertoire of named techniques the skill knows and chooses from. A film is
+never made to a template: a style sets proportions and pace, and each beat
+takes the technique that fits the action it shows.
+
+Sources: the research pages "Beyond the Lift" (28 effects;
+`docs/artifacts/beyond-lift/`) and the breakdown of a reference launch ad
+(`https://claude.ai/artifact/W1nqSvr5B2uvYHrA7H9DT2`; its local copy holds a
+third party's frames and stays out of git).
+
+## The parts
+
+1. **A technique library in the skill.** Each technique: what it is, the
+   story moment it suits, its `.reel` lines, two or three variations, what
+   spoils it, and a rendered clip on a real app.
+2. **Styles are mixes.** Round 2 of the brief offers a style (device-led
+   showcase, words-led launch, component story, walkthrough, or "you
+   decide"). It sets proportions and pace only. Variety rules hold in every
+   style: no technique twice in a row, joins and camera vary, every
+   technique explains something the app did.
+3. **The engine, in eight steps**, each through grammar, schema, inspector,
+   docs and tests, checked on Khumio's film:
+   1. Words and grounds: word and letter builds, an accent inside a line,
+      blur in and out, mask reveal, spoken words, scenes of words alone; and
+      grounds in the `.reel`: the eleven moving grounds the older engine
+      already draws (drift, aurora, breathe, orbit, sweep, bokeh, grid,
+      mesh, silk, ribbons, rays) with grain and a beat pulse, then the new
+      ones the references show (bloom, corners, pour, sky, frost, studio,
+      horizon, edge glow, tiles, split, plain). All from the frame clock.
+   2. Point at the action: focus ring, brackets, spotlight, count, pill,
+      tip, highlighter, scan line, a check that draws itself, a pointer.
+   3. Components alone and frameless screens; a component inside a
+      sentence.
+   4. Blur and depth: a blur join, motion blur, depth of field, rack focus.
+   5. One continuous take: beats inside a scene, morph between unlike parts
+      within a scene, collapse to a total, match cut, iris, a leading shape.
+   6. What only 3D can do: exploded view, hand-off between phones, fan,
+      spread, deal in, flip, scattered copies, camera follow, turn to
+      reveal, drop in, dolly zoom.
+   7. Rhythm and the end: whip pan, fly, words that push, orbit, before and
+      after, device clips, a logo layer, a brisk pace, one celebration
+      burst.
+   8. The skill: the library, styles, variety rules, a worked example.
+4. **Learning from references.** `study <video>` finds cuts, makes contact
+   sheets and a beat timeline; the agent maps beats to techniques and
+   proposes any it cannot match as new ones, for the person to approve.
+
+## Decisions (the person, 23 Oct 2026)
+
+- Grounds are first-class: animated, generated on the fly from the film's
+  clock, or plain or studio-lit when a film calls for it; every technique
+  is designed and checked with its ground.
+
+- Techniques are a repertoire, not a template; some films are mostly
+  device, some mostly words.
+- A scene can hold several beats that hand over without a join.
+- A celebration burst: allowed once a film, on a true completion only, off
+  by default in calm styles (MOTION.md's ban otherwise stands).
+- Review: a technique gallery artifact, a card per technique with a clip,
+  updated each step; a short demo film at the big steps (5 and 6).
+- Pace: one step at a time; the person's notes on the gallery before the
+  next step.
+- Branch `techniques` off `fix-close-cull`, local commits, ask before any
+  push.
+
+## The library
+
+The technique library (the gallery) lives at
+`https://claude.ai/artifact/RuyFN5d6QFjdYYFw77uPxD`, kept as
+`docs/artifacts/technique-library/index.html`: 135 techniques in v3 (24 of them grounds), each
+with a demo sketch, its sources and its build step. Built techniques get a
+rendered clip. Only what BlaqReel can already do goes into the skill.
+
+Sources (studied for ideas; people, faces, hands and characters always
+left out):
+
+| Source | Link |
+| --- | --- |
+| Beyond the Lift (our research) | `docs/artifacts/beyond-lift/` |
+| LangEase (Zelios) | https://youtu.be/SgmuplXU2iY |
+| Guardrail, iDox.ai | https://youtu.be/375-6GVFKJI |
+| Supahub (Zelios) | https://youtu.be/aAvDI1qae-U |
+| Timeliner (Flash Motion) | https://youtu.be/5bP-hRzKoK4 |
+| Benefyr (Srinika) | https://youtu.be/Njm0wFLExNc |
+| Revo.ai (1600.agency) | https://youtu.be/AppJUtYHEow |
+| Powform (Kris Zeljukina) | https://youtu.be/bV0qSFZq7hU |
+| ClickUp trailer (Zahid) | https://youtu.be/wWRVgAvjMfQ |
+| BlueAlpha (Beliv8 Motion) | https://youtu.be/jkDDxDHbItk |
+
+## Progress
+
+| Step | State | Commits | Gallery |
+| --- | --- | --- | --- |
+| 1 Words and grounds | in progress | | |

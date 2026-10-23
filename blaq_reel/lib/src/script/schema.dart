@@ -15,6 +15,7 @@ import '../doc/preset_defs.dart';
 import '../doc/prop.dart';
 import '../doc/sound.dart';
 import '../doc/touch.dart';
+import '../doc/words.dart';
 import '../sfx.dart';
 import 'numbers.dart';
 
@@ -1215,6 +1216,106 @@ abstract final class ReelSchema {
           ),
         ],
         about: 'When the words are on screen (all along when left out).',
+        once: true,
+      ),
+      LineForm(
+        'reveal',
+        const ['reveal'],
+        args: [
+          Slot(
+            'reveal',
+            SlotKind.choice,
+            about: 'How the words arrive.',
+            choices: [
+              for (final r in WordReveal.values) Choice(r.key, r.about),
+            ],
+          ),
+        ],
+        clauses: const [
+          Clause(
+            'at',
+            ['at'],
+            Slot('at', SlotKind.time, about: 'When it starts.'),
+            about: 'When it starts; left out, when the words come on.',
+          ),
+          Clause(
+            'each',
+            ['each'],
+            Slot('each', SlotKind.time, about: 'The time between units.'),
+            about:
+                'The time between one word (or letter, or key) and the next; '
+                'left out, the reveal\'s own.',
+          ),
+        ],
+        about:
+            'How the words arrive: a word or a letter at a time, typed, '
+            'risen from a mask, lit as spoken, dropped, or turned in 3D.',
+        once: true,
+      ),
+      const LineForm(
+        'accent',
+        ['accent'],
+        args: [Slot('accent', SlotKind.colour, about: 'The accent colour.')],
+        clauses: [
+          Clause(
+            'to',
+            ['to'],
+            Slot('to', SlotKind.colour, about: 'The gradient\'s other end.'),
+            about: 'A second colour: a gradient across the accent words.',
+          ),
+        ],
+        about:
+            'The colour of the words in {braces} (the kit\'s accent when left '
+            'out); with to, a gradient across them.',
+        once: true,
+      ),
+      LineForm(
+        'emphasis',
+        const ['emphasis'],
+        args: [
+          Slot(
+            'emphasis',
+            SlotKind.choice,
+            about: 'What marks the accent words.',
+            choices: [
+              for (final e in WordEmphasis.values) Choice(e.key, e.about),
+            ],
+          ),
+        ],
+        clauses: const [
+          Clause(
+            'at',
+            ['at'],
+            Slot('at', SlotKind.time, about: 'When it plays.'),
+            about: 'When it plays; left out, once the accent words are in.',
+          ),
+        ],
+        about:
+            'What marks the words in {braces}: a box behind them, a drawn '
+            'underline, a glow or a sheen.',
+        once: true,
+      ),
+      const LineForm(
+        'swap',
+        ['swap'],
+        clauses: [
+          Clause(
+            'each',
+            ['each'],
+            Slot('each', SlotKind.time, about: 'How long each word stays.'),
+            about: 'How long each word of a {A|B|C} slot stays.',
+            required: true,
+          ),
+          Clause(
+            'at',
+            ['at'],
+            Slot('at', SlotKind.time, about: 'When the first swap happens.'),
+            about:
+                'When the first swap happens; left out, one each after the '
+                'words are in.',
+          ),
+        ],
+        about: 'How the words in a {A|B|C} slot swap in place.',
         once: true,
       ),
       _hidden,

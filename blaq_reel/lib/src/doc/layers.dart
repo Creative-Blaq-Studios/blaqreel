@@ -16,6 +16,7 @@ import 'preset.dart';
 import 'prop.dart';
 import 'touch.dart';
 import 'track.dart';
+import 'words.dart';
 
 /// What a layer is.
 enum LayerKind {
@@ -344,6 +345,10 @@ class TextLayer extends DocLayer {
   /// When it is on screen, in seconds.
   double from, to;
 
+  /// How the words move as a line: how they arrive, their accent, swaps
+  /// and emphasis.
+  WordsLook words;
+
   /// A text layer.
   TextLayer({
     required super.id,
@@ -355,6 +360,7 @@ class TextLayer extends DocLayer {
     this.color = const Color(0xFF111114),
     this.from = 0,
     this.to = double.infinity,
+    this.words = const WordsLook(),
     super.visible,
     super.tracks,
     super.presets,

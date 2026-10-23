@@ -570,7 +570,15 @@ What to put in:
 - **Morphs**: the same `morph <name>` on a part in two neighbouring scenes
   flies it across the join.
 - **Titles** (`title`, on the film's clock, over every scene) and **words**
-  (`text`, in one scene), with `rise in`, `fade out` and other presets.
+  (`text`, in one scene), with `rise in`, `fade out`, `blur in`, `blur out`
+  and other presets. Words can lead a beat on their own (a scene of words
+  with the phone `hidden`): `reveal word|letter|type|mask|spoken|drop|turn`
+  for how they arrive, `{braces}` and `accent` for the word that matters,
+  `emphasis box|underline|glow|sheen` to mark it, and `{A|B|C}` with `swap
+  each` for a word that changes in place. Pick the reveal from the beat:
+  `type` for something typed or asked, `spoken` under a voice, `mask` or
+  `word` for a calm title, `drop` or `turn` for one word that must land.
+  Vary it through the film.
 - **Ground**: colours top to bottom, or `ground image "<path>"`, for the
   film or per scene. Take the colours from the app's palette.
 - **Sound**: `music "<file>"` (it ducks under the voice by itself), `cue

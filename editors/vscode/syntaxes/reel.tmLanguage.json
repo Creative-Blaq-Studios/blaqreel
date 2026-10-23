@@ -65,11 +65,11 @@
     },
     "keyword": {
       "name": "keyword.control.blaqreel",
-      "match": "\\b(?:zoom-through|saturation|crossfade|distance|captions|corners|handles|touches|quality|opacity|ground|change|status|layers|export|camera|output|format|hidden|colour|weight|preset|scroll|shadow|voice|ghost|phone|scene|alpha|sound|focus|reply|scale|image|touch|shows|slide|title|music|clips|patch|morph|leave|gain|tint|blur|name|rise|trim|fade|tilt|font|film|from|size|bend|note|type|into|move|text|keys|ease|part|kind|duck|turn|push|auto|lift|take|off|fly|pop|out|fov|aim|for|cut|box|cue|fps|tap|on|in|id|by|at|as|to|no|z|y|x)\\b(?![-.])"
+      "match": "\\b(?:zoom-through|saturation|crossfade|distance|captions|emphasis|handles|touches|quality|opacity|corners|weight|ground|change|status|layers|export|camera|output|format|hidden|colour|accent|preset|reveal|scroll|shadow|morph|music|reply|scene|image|focus|sound|voice|scale|alpha|phone|leave|title|touch|shows|patch|ghost|clips|slide|size|rise|trim|fade|swap|tint|blur|turn|lift|each|ease|type|font|push|take|note|from|part|kind|keys|name|into|gain|text|film|move|bend|tilt|auto|duck|off|fly|pop|out|aim|fov|for|cut|box|cue|fps|tap|on|in|id|by|at|as|to|no|z|y|x)\\b(?![-.])"
     },
     "value": {
       "name": "support.constant.blaqreel",
-      "match": "\\b(?:kokoro:am_michael|kokoro:af_nicole|kokoro:bm_george|kokoro:af_heart|kokoro:af_bella|kokoro:bf_emma|cinematic|unchanged|fingertip|original|skeleton|headline|resolved|whoosh|smooth|spring|linear|ground|prores|ripple|button|press|draft|right|field|photo|chime|ghost|phone|final|tick|none|left|card|text|down|well|webm|open|body|9:16|blur|rise|16:9|gap|row|tap|dim|1:1|4:5|pop|app|key|off|on|up|z|y|x)\\b(?![-.])"
+      "match": "\\b(?:kokoro:am_michael|kokoro:af_nicole|kokoro:bm_george|kokoro:af_bella|kokoro:af_heart|kokoro:bf_emma|cinematic|underline|unchanged|fingertip|resolved|original|headline|skeleton|whoosh|spring|letter|linear|ripple|smooth|button|spoken|ground|prores|photo|field|press|right|draft|final|sheen|chime|phone|ghost|none|open|tick|body|word|card|type|mask|16:9|drop|turn|text|blur|glow|rise|down|webm|9:16|well|left|gap|row|box|tap|dim|1:1|4:5|pop|app|key|off|on|up|z|y|x)\\b(?![-.])"
     }
   }
 }

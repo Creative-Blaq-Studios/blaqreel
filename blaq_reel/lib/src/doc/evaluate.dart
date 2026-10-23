@@ -15,6 +15,7 @@ import 'leave.dart';
 import 'preset.dart';
 import 'prop.dart';
 import 'scene.dart';
+import 'words.dart';
 
 /// The camera at a moment: an orbit about the phone, in degrees and world
 /// units (1 = 100 pt).
@@ -190,6 +191,15 @@ class TextState {
   /// Its look; its position is from the frame's centre.
   final Pose pose;
 
+  /// How its words move as a line.
+  final WordsLook words;
+
+  /// The layer's clock now, in seconds: what the words' motion is timed by.
+  final double t;
+
+  /// When the words come on, in seconds on that clock.
+  final double from;
+
   /// A text's state.
   const TextState({
     required this.id,
@@ -200,6 +210,9 @@ class TextState {
     required this.color,
     required this.visible,
     required this.pose,
+    this.words = const WordsLook(),
+    this.t = 0,
+    this.from = 0,
   });
 }
 
@@ -435,6 +448,9 @@ StageState evaluate(
           color: x.color,
           visible: x.visible && t >= x.from && t < x.to,
           pose: poseAt(x, t),
+          words: x.words,
+          t: t,
+          from: x.from,
         ),
     ],
     actions: [

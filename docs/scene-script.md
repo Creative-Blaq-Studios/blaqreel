@@ -334,13 +334,19 @@ The editor writes a part's `at` lines in time order, a path key first when both 
 | `size <n>`, `weight <n>`, `colour <colour>` | The type: size in the frame's points (the frame is 540 wide), weight 100 to 900, colour. |
 | `font headline\|body\|"<family>"` | The face. `headline` (left out) and `body` are the app's own faces, from its kit (`ReelKit.type`: Khumio's are Gabarito and Plus Jakarta Sans); anything else is a font family by name, in quotes. A kit with no type sets words in BlaqReel's bundled Anton. |
 | `shows from <time> [to <time>]` | When the words are on screen. |
+| `reveal word\|letter\|type\|mask\|spoken\|drop\|turn\|none [at <time>] [each <time>]` | How the words arrive. `word`: a word at a time, each rising a little out of a blur. `letter`: the same, a letter at a time. `type`: typed behind a caret at a person's pace (keys `each` apart on average, uneven but the same every render, a longer pause after a space, a comma, a full stop; the caret solid while typing, then blinking, then gone). `mask`: each word rising from behind its line. `spoken`: all faint, each word lighting in turn. `drop`: each letter falling into place with a small landing. `turn`: each word turning up into place in 3D on its own baseline. `at` is when it starts (when the words come on, left out); `each` the time between units (the reveal's own, left out: 0.12 s a word, 0.035 s a letter, 0.075 s a key). |
+| `accent <colour> [to <colour>]` | The colour of the words in `{braces}`: `text "See {who paid} what"`. Left out, the kit's accent. With `to`, a gradient across the accent words. |
+| `emphasis box\|underline\|glow\|sheen [at <time>]` | What marks the accent words: a box wiping in behind them (the words turn white on a deep box, dark on a light one), a pen stroke drawing itself under them, a soft glow that swells once, or a band of light passing across. `at` is when it plays (once the accent words are in, left out). |
+| `swap each <time> [at <time>]` | Words in a slot `{Collect\|Organize\|Prioritize}` swap in place: the old word goes up into a blur, the new one comes up out of it, and the words round it glide to their new places over half a second. `each` is how long each word stays (1.2 s); `at` when the first swap happens (one `each` after the words are in, left out). |
 | `hidden`, `at …`, presets, actions | As for the phone. |
+
+The words are laid out once, as the font sets them (kerning, ligatures, wrapping and alignment are the font's), and every unit moves from that layout: at rest a line is exactly plain text, to the pixel, and a unit lands exactly where the whole line puts it (`test/kinetic_text_test.dart` checks both). `\{` is a brace.
 
 ### Presets
 
 | Line | Means |
 | --- | --- |
-| `rise in`, `fade out`, `pop`, `slide`, `fly in`, `lift off` + `at <time> for <time>` | A saved preset dropped on the layer. |
+| `rise in`, `fade out`, `pop`, `slide`, `fly in`, `lift off`, `blur in`, `blur out` + `at <time> for <time>` | A saved preset dropped on the layer. `blur in` arrives large and out of focus and sharpens into place; `blur out` goes soft and fades. |
 | `preset "<name>" at <time> for <time>` | A preset of your own, by name. |
 | indented `at <percent> …` | The preset's own keys on its own clock (0% is its start, 100% its end). They replace the saved ones. Moves, turns, blur and corners add to the layer's; scale and opacity multiply; a tint washes over. |
 | indented `no keys` | All its keys were taken away. |

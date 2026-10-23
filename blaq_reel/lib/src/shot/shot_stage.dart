@@ -38,6 +38,7 @@ import '../stage3d/stage.dart';
 import '../stage3d/stage_camera.dart';
 import '../stage3d/view_space.dart';
 import '../time.dart';
+import '../words/kinetic_text.dart';
 import 'backing.dart';
 import 'press.dart';
 import 'touch_mark.dart';
@@ -1665,6 +1666,8 @@ class _ShotStageState extends State<ShotStage> {
                   textKey: _textKeys.putIfAbsent(t.id, GlobalKey.new),
                   type: widget.kit.type,
                   zoom: widget.zoom,
+                  accent: widget.kit.palette?.accent,
+                  onAccent: widget.kit.palette?.onAccent,
                 ),
           ],
         );
@@ -1727,7 +1730,15 @@ class TextOnFrame extends StatelessWidget {
     required this.textKey,
     this.type,
     this.zoom = 1,
+    this.accent,
+    this.onAccent,
   });
+
+  /// The kit's accent, for words in {braces} that set none of their own.
+  final Color? accent;
+
+  /// The colour accent words take on a box (the page's).
+  final Color? onAccent;
 
   /// How much the whole picture is enlarged about [centre] (a
   /// zoom-through): the words are moved out and sized by as much.
@@ -1759,11 +1770,14 @@ class TextOnFrame extends StatelessWidget {
       ..rotateY(radians(p.rotateY))
       ..rotateX(radians(p.rotateX))
       ..scaleByDouble(p.scale * zoom, p.scale * zoom, p.scale, 1);
-    final text = Text(
-      state.text,
+    final text = KineticText(
       key: textKey,
-      textAlign: TextAlign.center,
-      textDirection: TextDirection.ltr,
+      raw: state.text,
+      look: state.words,
+      t: state.t,
+      from: state.from,
+      accent: [accent ?? const Color(0xFFFF6B00)],
+      onAccent: onAccent ?? const Color(0xFFFFFFFF),
       style: (type ?? ReelType.bundled)
           .face(state.font)
           .style(size: state.size, weight: state.weight, color: state.color),
@@ -1797,25 +1811,34 @@ List<({String id, String text, List<List<Offset>> lines})> wordsOnFrame(
   for (final t in texts) {
     if (!t.visible || t.pose.opacity < 0.05) continue;
     final box = keys[t.id]?.currentContext?.findRenderObject();
-    if (box is! RenderParagraph || !box.attached || !box.hasSize) continue;
+    if (box is! RenderBox || !box.attached || !box.hasSize) continue;
     final m = box.getTransformTo(null);
-    final text = box.text.toPlainText();
-    // The boxes come a run at a time: one box a line, round them all.
-    final rows = <double, Rect>{};
-    for (final b in box.getBoxesForSelection(
-      TextSelection(baseOffset: 0, extentOffset: text.length),
-    )) {
-      if (b.right <= b.left || b.bottom <= b.top) continue;
-      final r = b.toRect();
-      rows.update(b.top.roundToDouble(), r.expandToInclude, ifAbsent: () => r);
-    }
-    final lines = [
-      for (final r in rows.values)
-        [
-          for (final p in [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft])
-            MatrixUtils.transformPoint(m, p),
-        ],
+    List<Offset> quad(Rect r) => [
+      for (final p in [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft])
+        MatrixUtils.transformPoint(m, p),
     ];
+    final List<List<Offset>> lines;
+    if (box is RenderKineticText) {
+      lines = [for (final r in box.lineBoxes()) quad(r)];
+    } else if (box is RenderParagraph) {
+      final text = box.text.toPlainText();
+      // The boxes come a run at a time: one box a line, round them all.
+      final rows = <double, Rect>{};
+      for (final b in box.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: text.length),
+      )) {
+        if (b.right <= b.left || b.bottom <= b.top) continue;
+        final r = b.toRect();
+        rows.update(
+          b.top.roundToDouble(),
+          r.expandToInclude,
+          ifAbsent: () => r,
+        );
+      }
+      lines = [for (final r in rows.values) quad(r)];
+    } else {
+      continue;
+    }
     if (lines.isNotEmpty) out.add((id: t.id, text: t.text, lines: lines));
   }
   return out;

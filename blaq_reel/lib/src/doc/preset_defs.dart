@@ -86,8 +86,31 @@ abstract final class Presets {
     Prop.scale: [DocKey(0, 1), DocKey(1, 1.06)],
   }, about: 'rises off the glass');
 
+  /// Arrives large and out of focus, shrinking into place as it sharpens.
+  static final blurIn = PresetDef('Blur in', 0.6, {
+    Prop.blur: [DocKey(0, 14), DocKey(1, 0)],
+    Prop.opacity: [DocKey(0, 0), DocKey(0.45, 1)],
+    Prop.scale: [DocKey(0, 1.18), DocKey(1, 1)],
+  }, about: 'arrives large and soft, sharpening into place');
+
+  /// Goes soft and a little smaller as it fades: leaves by defocusing.
+  static final blurOut = PresetDef('Blur out', 0.45, {
+    Prop.blur: [DocKey(0, 0), DocKey(1, 14)],
+    Prop.opacity: [DocKey(0, 1), DocKey(1, 0)],
+    Prop.scale: [DocKey(0, 1), DocKey(1, 0.94)],
+  }, about: 'goes soft and fades away');
+
   /// Every preset, in the order the editor lists them.
-  static final all = [riseIn, fadeOut, pop, slide, flyIn, liftOff];
+  static final all = [
+    riseIn,
+    fadeOut,
+    pop,
+    slide,
+    flyIn,
+    liftOff,
+    blurIn,
+    blurOut,
+  ];
 
   /// The preset called [name], or null.
   static PresetDef? named(String name) {

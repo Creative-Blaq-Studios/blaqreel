@@ -1,0 +1,904 @@
+// Words that move as a line: a word or a letter at a time, typed, risen
+// from a mask, lit as spoken, dropped, turned in 3D, swapped in place, and
+// marked with a box, an underline, a glow or a sheen (doc/words.dart says
+// when).
+//
+// The whole line is laid out once, by the font, as plain text is: kerning,
+// ligatures, wrapping and alignment are the font's own. At rest it is that
+// paragraph, drawn once, so a still line is exactly plain text. While units
+// move, each is drawn by itself at the very place the full layout gives it
+// (a word as a word, so its own kerning holds), so nothing jumps when the
+// motion starts or ends. A unit turned in 3D is drawn flat into a picture
+// first and the picture is turned: text drawn under a perspective comes out
+// differently from launch to launch (see FlatTransform), a picture does not.
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+
+import '../doc/words.dart';
+
+/// [raw] (with `{accent}` words and `{A|B}` swaps) set in [style] and moved
+/// by [look] at [t] seconds on the layer's clock; the words come on at
+/// [from].
+class KineticText extends LeafRenderObjectWidget {
+  /// Words over the frame.
+  const KineticText({
+    super.key,
+    required this.raw,
+    required this.style,
+    this.look = const WordsLook(),
+    this.accent = const [Color(0xFFFF6B00)],
+    this.onAccent = const Color(0xFFFFFFFF),
+    this.t = 0,
+    this.from = 0,
+    this.textAlign = TextAlign.center,
+  });
+
+  /// The words as written.
+  final String raw;
+
+  /// Their style; its colour is the plain words'.
+  final TextStyle style;
+
+  /// How they move.
+  final WordsLook look;
+
+  /// The accent: one colour, or a gradient across the accent words. The
+  /// look's own accent wins when it has one.
+  final List<Color> accent;
+
+  /// The colour accent words take on a box (the page's).
+  final Color onAccent;
+
+  /// The layer's clock, in seconds.
+  final double t;
+
+  /// When the words come on, in seconds.
+  final double from;
+
+  /// How lines sit in the box.
+  final TextAlign textAlign;
+
+  @override
+  RenderKineticText createRenderObject(BuildContext context) =>
+      RenderKineticText()..configure(
+        raw: raw,
+        style: style,
+        look: look,
+        accent: accent,
+        onAccent: onAccent,
+        t: t,
+        from: from,
+        textAlign: textAlign,
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    RenderKineticText renderObject,
+  ) => renderObject.configure(
+    raw: raw,
+    style: style,
+    look: look,
+    accent: accent,
+    onAccent: onAccent,
+    t: t,
+    from: from,
+    textAlign: textAlign,
+  );
+}
+
+/// One unit that moves: a word, a letter, or a swap slot's word, as a range
+/// of the laid-out text.
+class _Unit {
+  _Unit(this.text, this.start, this.end, this.piece, this.accent);
+
+  final String text;
+  final int start, end;
+
+  /// Which piece of the line it belongs to.
+  final int piece;
+  final bool accent;
+
+  /// Where it sits in the layout: its box and its line's baseline.
+  Rect box = Rect.zero;
+  double baseline = 0;
+}
+
+/// A laid-out line with its units.
+class _Layout {
+  _Layout(this.painter, this.units, this.text, this.pieceRanges);
+
+  final TextPainter painter;
+  final List<_Unit> units;
+  final String text;
+
+  /// Each piece's range of [text].
+  final List<(int, int)> pieceRanges;
+
+  /// The accent words' boxes, one rect a line.
+  List<Rect> accentLines = const [];
+}
+
+/// The render object of [KineticText].
+class RenderKineticText extends RenderBox {
+  /// Draws every line a unit at a time, even at rest: for a test that the
+  /// units land exactly where the whole paragraph puts its glyphs.
+  @visibleForTesting
+  static bool debugUnitsAlways = false;
+
+  String _raw = '';
+  TextStyle _style = const TextStyle();
+  WordsLook _look = const WordsLook();
+  List<Color> _accent = const [];
+  Color _onAccent = const Color(0xFFFFFFFF);
+  double _t = 0, _from = 0;
+  TextAlign _align = TextAlign.center;
+
+  /// Sets everything at once, laying out again only when the words change.
+  void configure({
+    required String raw,
+    required TextStyle style,
+    required WordsLook look,
+    required List<Color> accent,
+    required Color onAccent,
+    required double t,
+    required double from,
+    required TextAlign textAlign,
+  }) {
+    final words =
+        raw != _raw ||
+        style != _style ||
+        textAlign != _align ||
+        !_same(accent, _accent) ||
+        !_sameLook(look, _look);
+    _raw = raw;
+    _style = style;
+    _look = look;
+    _accent = accent;
+    _onAccent = onAccent;
+    _from = from;
+    _align = textAlign;
+    if (words) {
+      _layouts.clear();
+      _units.clear();
+      _pictures.clear();
+    }
+    final moved = t != _t;
+    _t = t;
+    if (words || (moved && _swaps)) {
+      markNeedsLayout();
+    } else if (moved) {
+      markNeedsPaint();
+    }
+  }
+
+  static bool _same(List<Color> a, List<Color> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  static bool _sameLook(WordsLook a, WordsLook b) =>
+      a.reveal == b.reveal &&
+      a.revealAt == b.revealAt &&
+      a.each == b.each &&
+      a.emphasis == b.emphasis &&
+      a.emphasisAt == b.emphasisAt &&
+      a.swapEach == b.swapEach &&
+      a.swapAt == b.swapAt &&
+      a.accent.length == b.accent.length &&
+      [
+        for (var i = 0; i < a.accent.length; i++) a.accent[i] == b.accent[i],
+      ].every((x) => x);
+
+  List<Color> get _accents => _look.accent.isNotEmpty
+      ? [for (final c in _look.accent) Color(c)]
+      : (_accent.isEmpty ? [const Color(0xFFFF6B00)] : _accent);
+
+  List<WordPiece> get _pieces => wordPieces(_raw);
+
+  bool get _swaps => _pieces.any((p) => p.swaps);
+
+  double get _size => _style.fontSize ?? 14;
+
+  // ── Layout ────────────────────────────────────────────────────────────
+
+  final _layouts = <String, _Layout>{};
+  final _units = <String, TextPainter>{};
+  final _pictures = <String, (ui.Image, Size)>{};
+
+  /// The line with every swap slot on its [n]th choice, laid out at
+  /// [width], with [accentColour] (null: the accent) on the accent words.
+  _Layout _layout(int n, double width, {Color? accentColour}) {
+    final key = '$n|$width|${accentColour?.toARGB32()}';
+    final hit = _layouts[key];
+    if (hit != null) return hit;
+    final pieces = _pieces;
+    final ranges = <(int, int)>[];
+    final spans = <InlineSpan>[];
+    final b = StringBuffer();
+    for (final p in pieces) {
+      final s = p.choices[n % p.choices.length];
+      ranges.add((b.length, b.length + s.length));
+      b.write(s);
+      spans.add(
+        TextSpan(text: s, style: p.accent ? _accentStyle(accentColour) : null),
+      );
+    }
+    final text = b.toString();
+    final painter = TextPainter(
+      text: TextSpan(style: _style, children: spans),
+      textAlign: _align,
+      textDirection: TextDirection.ltr,
+    )..layoutLikeText(width);
+    final units = _splitUnits(pieces, ranges, text);
+    final lines = painter.computeLineMetrics();
+    for (final u in units) {
+      final boxes = painter.getBoxesForSelection(
+        TextSelection(baseOffset: u.start, extentOffset: u.end),
+        boxHeightStyle: ui.BoxHeightStyle.max,
+      );
+      if (boxes.isEmpty) continue;
+      var r = boxes.first.toRect();
+      for (final x in boxes.skip(1)) {
+        if ((x.top - r.top).abs() < 1) r = r.expandToInclude(x.toRect());
+      }
+      u.box = r;
+      final line = lines.firstWhere(
+        (l) => r.center.dy <= l.baseline + l.descent + 0.5,
+        orElse: () => lines.last,
+      );
+      u.baseline = line.baseline;
+    }
+    final l = _Layout(painter, units, text, ranges);
+    l.accentLines = _lineRects([
+      for (final u in units)
+        if (u.accent) u.box,
+    ]);
+    // A gradient accent spans the accent words as they are laid out, so it
+    // is set once the layout is known.
+    if (_accents.length > 1 &&
+        accentColour == null &&
+        l.accentLines.isNotEmpty) {
+      final bounds = l.accentLines.reduce((a, b) => a.expandToInclude(b));
+      _gradientBounds = bounds;
+      final again = TextPainter(
+        text: TextSpan(
+          style: _style,
+          children: [
+            for (var i = 0; i < pieces.length; i++)
+              TextSpan(
+                text: text.substring(ranges[i].$1, ranges[i].$2),
+                style: pieces[i].accent ? _accentStyle(null) : null,
+              ),
+          ],
+        ),
+        textAlign: _align,
+        textDirection: TextDirection.ltr,
+      )..layoutLikeText(width);
+      final withGradient = _Layout(again, units, text, ranges)
+        ..accentLines = l.accentLines;
+      return _layouts[key] = withGradient;
+    }
+    return _layouts[key] = l;
+  }
+
+  /// The accent words' bounds, for a gradient across them; in the line's
+  /// own points.
+  Rect? _gradientBounds;
+
+  TextStyle _accentStyle(Color? solid, {Offset origin = Offset.zero}) {
+    if (solid != null) return TextStyle(color: solid);
+    final cs = _accents;
+    if (cs.length == 1) return TextStyle(color: cs.first);
+    final b = _gradientBounds;
+    if (b == null) return TextStyle(color: cs.first);
+    return TextStyle(
+      foreground: Paint()
+        ..shader = ui.Gradient.linear(
+          b.centerLeft - origin,
+          b.centerRight - origin,
+          cs,
+          [for (var i = 0; i < cs.length; i++) i / (cs.length - 1)],
+        ),
+    );
+  }
+
+  /// The units the reveal moves: words, or letters (spaces carry no ink and
+  /// are left out); a swap slot's word is always one unit.
+  List<_Unit> _splitUnits(
+    List<WordPiece> pieces,
+    List<(int, int)> ranges,
+    String text,
+  ) {
+    final out = <_Unit>[];
+    final byLetter = _look.reveal.byLetter;
+    for (var i = 0; i < pieces.length; i++) {
+      final (a, b) = ranges[i];
+      final s = text.substring(a, b);
+      if (pieces[i].swaps) {
+        out.add(_Unit(s, a, b, i, true));
+        continue;
+      }
+      if (byLetter) {
+        var at = a;
+        for (final g in s.characters) {
+          if (g.trim().isNotEmpty) {
+            out.add(_Unit(g, at, at + g.length, i, pieces[i].accent));
+          }
+          at += g.length;
+        }
+      } else {
+        for (final m in RegExp(r'\S+').allMatches(s)) {
+          out.add(
+            _Unit(m.group(0)!, a + m.start, a + m.end, i, pieces[i].accent),
+          );
+        }
+      }
+    }
+    return out;
+  }
+
+  /// [boxes] joined into one rect a line.
+  static List<Rect> _lineRects(List<Rect> boxes) {
+    final out = <Rect>[];
+    for (final b in boxes) {
+      final i = out.indexWhere((r) => (r.top - b.top).abs() < 1);
+      if (i < 0) {
+        out.add(b);
+      } else {
+        out[i] = out[i].expandToInclude(b);
+      }
+    }
+    return out;
+  }
+
+  // ── Time ──────────────────────────────────────────────────────────────
+
+  double get _revealStart => _look.revealAt ?? _from;
+
+  /// Each unit's start, from the reveal's start (for the layout's units).
+  List<double> _starts(_Layout l) =>
+      unitStarts(_look.reveal, [for (final u in l.units) u.text], _look.step);
+
+  ({int from, int to, double change}) get _swap {
+    final slots = _pieces.where((p) => p.swaps);
+    if (slots.isEmpty) return (from: 0, to: 0, change: 0);
+    final n = slots.map((p) => p.choices.length).reduce(math.max);
+    final l = _layout(0, _width);
+    final at =
+        _look.swapAt ??
+        _revealStart + revealLength(_look.reveal, _starts(l)) + _look.swapEach;
+    return swapAt(_t - at, _look.swapEach, n);
+  }
+
+  double _width = double.infinity;
+
+  @override
+  void performLayout() {
+    _width = constraints.maxWidth;
+    final s = _swap;
+    final a = _layout(s.from, _width);
+    if (s.change <= 0) {
+      size = constraints.constrain(a.painter.size);
+      return;
+    }
+    final b = _layout(s.to, _width);
+    size = constraints.constrain(
+      Size.lerp(a.painter.size, b.painter.size, smoothStep(s.change))!,
+    );
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) =>
+      _layout(0, double.infinity).painter.minIntrinsicWidth;
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      _layout(0, double.infinity).painter.maxIntrinsicWidth;
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      _layout(0, width).painter.height;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      _layout(0, width).painter.height;
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) => _layout(
+    _swap.from,
+    _width,
+  ).painter.computeDistanceToActualBaseline(baseline);
+
+  @override
+  bool hitTestSelf(Offset position) => false;
+
+  /// One rect a line of the words as they are set now, in this box's
+  /// points: what a check of words over the screen reads.
+  List<Rect> lineBoxes() {
+    final l = _layout(_swap.from, _width);
+    final shift = _shiftOf(l);
+    return [
+      for (final m in l.painter.computeLineMetrics())
+        Rect.fromLTWH(
+          m.left,
+          m.baseline - m.ascent,
+          m.width,
+          m.ascent + m.descent,
+        ).shift(shift),
+    ];
+  }
+
+  /// Where a layout sits in this box: centred across while a swap changes
+  /// its width.
+  Offset _shiftOf(_Layout l) => Offset(
+    (size.width - l.painter.width) / 2,
+    (size.height - l.painter.height) / 2,
+  );
+
+  // ── Paint ─────────────────────────────────────────────────────────────
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final canvas = context.canvas;
+    final s = _swap;
+    final a = _layout(s.from, _width);
+    final shiftA = offset + _shiftOf(a);
+    final starts = _starts(a);
+    final age = _t - _revealStart;
+    final reveal = _look.reveal;
+    final done =
+        reveal == WordReveal.none ||
+        age >= revealLength(reveal, starts) &&
+            !(reveal == WordReveal.type &&
+                caretShows(age, revealLength(reveal, starts)));
+    final em = _emphasis(a, starts);
+
+    _paintEmphasisBehind(canvas, a, shiftA, em);
+    if (done && s.change <= 0 && !debugUnitsAlways) {
+      // At rest: the paragraph itself, exactly as plain text draws it.
+      a.painter.paint(canvas, shiftA);
+    } else if (s.change > 0) {
+      _paintSwap(canvas, offset, s);
+    } else {
+      for (var i = 0; i < a.units.length; i++) {
+        final u = a.units[i];
+        final p = unitProgress(reveal, starts, i, age);
+        _paintUnit(canvas, u, shiftA, reveal, p, age >= starts[i]);
+      }
+      if (reveal == WordReveal.type) {
+        _paintCaret(canvas, a, shiftA, starts, age);
+      }
+    }
+    _paintEmphasisOver(canvas, a, shiftA, em);
+  }
+
+  /// The painter for one unit's words, set as the line sets them.
+  TextPainter _unitPainter(_Unit u, {Color? accentColour, Offset? origin}) {
+    final key =
+        '${u.text}|${u.accent}|${accentColour?.toARGB32()}|${origin?.dx},${origin?.dy}';
+    return _units.putIfAbsent(key, () {
+      final style = u.accent
+          ? _style.merge(
+              _accentStyle(accentColour, origin: origin ?? Offset.zero),
+            )
+          : _style;
+      return TextPainter(
+        text: TextSpan(text: u.text, style: style),
+        textDirection: TextDirection.ltr,
+      )..layout();
+    });
+  }
+
+  /// Where a unit's own painter goes so its glyphs land on the line's:
+  /// its own box for the same words on the box the line gives them (not
+  /// its origin on the box's edge: letter spacing is split round each
+  /// glyph, so a box starts a fraction before its first glyph), its
+  /// baseline on the line's.
+  Offset _unitOrigin(_Unit u, TextPainter p) {
+    final own = p.getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: u.text.length),
+    );
+    final left = own.isEmpty ? 0.0 : own.first.left;
+    return Offset(
+      u.box.left - left,
+      u.baseline - p.computeDistanceToActualBaseline(TextBaseline.alphabetic),
+    );
+  }
+
+  void _paintUnit(
+    Canvas canvas,
+    _Unit u,
+    Offset shift,
+    WordReveal reveal,
+    double p,
+    bool begun,
+  ) {
+    if (reveal == WordReveal.type) {
+      if (!begun) return;
+      final painter = _unitPainter(u, origin: _gradientOrigin(u));
+      painter.paint(canvas, shift + _unitOrigin(u, painter));
+      return;
+    }
+    if (reveal == WordReveal.spoken) {
+      final painter = _unitPainter(u, origin: _gradientOrigin(u));
+      final o = 0.28 + 0.72 * p;
+      _withLayer(canvas, u.box.shift(shift), o, 0, () {
+        painter.paint(canvas, shift + _unitOrigin(u, painter));
+      });
+      return;
+    }
+    if (p <= 0) return;
+    final painter = _unitPainter(u, origin: _gradientOrigin(u));
+    final at = shift + _unitOrigin(u, painter);
+    final em = _size;
+    final e = easeOutCubic(p);
+    switch (reveal) {
+      case WordReveal.word || WordReveal.letter:
+        final dy = (1 - e) * 0.28 * em;
+        final blur = (1 - e) * 6 * em / 44;
+        _withLayer(
+          canvas,
+          u.box.shift(shift).inflate(blur * 3 + 2),
+          e,
+          blur,
+          () {
+            painter.paint(canvas, at + Offset(0, dy));
+          },
+        );
+      case WordReveal.mask:
+        final lineH = _style.height == null ? em * 1.2 : em * _style.height!;
+        final line = Rect.fromLTRB(
+          u.box.left - em,
+          u.baseline - lineH * 0.82,
+          u.box.right + em,
+          u.baseline + lineH * 0.26,
+        ).shift(shift);
+        canvas
+          ..save()
+          ..clipRect(line);
+        painter.paint(canvas, at + Offset(0, (1 - e) * lineH * 1.05));
+        canvas.restore();
+      case WordReveal.drop:
+        final land = easeOutBack(p, 1.2);
+        final dy = -(1 - land) * 1.4 * em;
+        _withLayer(
+          canvas,
+          u.box.shift(shift).inflate(em * 1.6),
+          (p * 3).clamp(0, 1),
+          0,
+          () {
+            painter.paint(canvas, at + Offset(0, dy));
+          },
+        );
+      case WordReveal.turn:
+        _paintTurned(canvas, u, painter, at, e);
+      case WordReveal.none || WordReveal.type || WordReveal.spoken:
+        painter.paint(canvas, at);
+    }
+  }
+
+  /// A gradient accent is set across the accent words as the whole line
+  /// lays them out, so a unit's own painter takes it from its place.
+  Offset? _gradientOrigin(_Unit u) =>
+      u.accent && _accents.length > 1 ? Offset(u.box.left, 0) : null;
+
+  /// Draws [draw] at [opacity], blurred by [blur] (a sigma in points),
+  /// within [bounds]; plainly when neither changes anything.
+  void _withLayer(
+    Canvas canvas,
+    Rect bounds,
+    double opacity,
+    double blur,
+    VoidCallback draw,
+  ) {
+    if (opacity <= 0) return;
+    if (opacity >= 1 && blur <= 0.01) {
+      draw();
+      return;
+    }
+    final paint = Paint()..color = Color.fromRGBO(0, 0, 0, opacity);
+    if (blur > 0.01) {
+      paint.imageFilter = ui.ImageFilter.blur(
+        sigmaX: blur,
+        sigmaY: blur,
+        tileMode: TileMode.decal,
+      );
+    }
+    canvas.saveLayer(bounds, paint);
+    draw();
+    canvas.restore();
+  }
+
+  /// A word turned up from lying back to upright on its own baseline, in
+  /// perspective: drawn flat into a picture, the picture turned.
+  void _paintTurned(
+    Canvas canvas,
+    _Unit u,
+    TextPainter painter,
+    Offset at,
+    double e,
+  ) {
+    const k = 3.0;
+    final key = '${u.text}|${u.accent}|${u.box.left}';
+    final (image, size) = _pictures.putIfAbsent(key, () {
+      final rec = ui.PictureRecorder();
+      final c = Canvas(rec)..scale(k);
+      painter.paint(c, Offset.zero);
+      final pic = rec.endRecording();
+      final w = (painter.width * k).ceil(), h = (painter.height * k).ceil();
+      final img = pic.toImageSync(math.max(1, w), math.max(1, h));
+      pic.dispose();
+      return (img, painter.size);
+    });
+    final base = painter.computeDistanceToActualBaseline(
+      TextBaseline.alphabetic,
+    );
+    final angle = (1 - e) * math.pi / 2 * 0.98;
+    // Turned about its baseline, seen through a perspective whose centre is
+    // the word's own: the four matrices multiplied, so the perspective
+    // carries the move to the word's place (setting the perspective entry
+    // on a moved matrix shears the word instead).
+    final pivot = Offset(at.dx + size.width / 2, at.dy + base);
+    final m = Matrix4.translationValues(pivot.dx, pivot.dy, 0)
+      ..multiply(Matrix4.identity()..setEntry(3, 2, -0.0035 * 44 / _size))
+      ..multiply(Matrix4.rotationX(-angle))
+      ..multiply(Matrix4.translationValues(-size.width / 2, -base, 0));
+    canvas
+      ..save()
+      ..transform(m.storage);
+    canvas.drawImageRect(
+      image,
+      Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+      Offset.zero & size,
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..color = Color.fromRGBO(0, 0, 0, (e * 2).clamp(0, 1)),
+    );
+    canvas.restore();
+  }
+
+  void _paintCaret(
+    Canvas canvas,
+    _Layout l,
+    Offset shift,
+    List<double> starts,
+    double age,
+  ) {
+    final done = revealLength(WordReveal.type, starts);
+    if (!caretShows(age, done)) return;
+    var typed = 0;
+    for (var i = 0; i < l.units.length; i++) {
+      if (age >= starts[i]) typed = l.units[i].end;
+    }
+    final at = l.painter.getOffsetForCaret(
+      TextPosition(offset: typed),
+      Rect.zero,
+    );
+    final h = l.painter.preferredLineHeight;
+    final w = math.max(1.5, _size * 0.065);
+    final r = Rect.fromLTWH(
+      at.dx + _size * 0.04,
+      at.dy + h * 0.1,
+      w,
+      h * 0.8,
+    ).shift(shift);
+    canvas.drawRect(
+      r,
+      Paint()..color = _style.color ?? const Color(0xFF111114),
+    );
+  }
+
+  void _paintSwap(
+    Canvas canvas,
+    Offset offset,
+    ({int from, int to, double change}) s,
+  ) {
+    final a = _layout(s.from, _width), b = _layout(s.to, _width);
+    final sa = offset + _shiftOf(a), sb = offset + _shiftOf(b);
+    final g = smoothStep(s.change);
+    final e = easeOutCubic(s.change);
+    final em = _size;
+    for (var i = 0; i < a.units.length && i < b.units.length; i++) {
+      final ua = a.units[i], ub = b.units[i];
+      final pa = _unitPainter(ua, origin: _gradientOrigin(ua));
+      final pb = _unitPainter(ub, origin: _gradientOrigin(ub));
+      final from = sa + _unitOrigin(ua, pa), to = sb + _unitOrigin(ub, pb);
+      if (_pieces[ua.piece].swaps) {
+        // The old word goes up into a blur, the new one comes up out of it.
+        final blurOut = e * 8 * em / 44, blurIn = (1 - e) * 8 * em / 44;
+        _withLayer(canvas, ua.box.shift(sa).inflate(em), 1 - e, blurOut, () {
+          pa.paint(canvas, from + Offset(0, -e * 0.55 * em));
+        });
+        _withLayer(canvas, ub.box.shift(sb).inflate(em), e, blurIn, () {
+          pb.paint(canvas, to + Offset(0, (1 - e) * 0.55 * em));
+        });
+      } else {
+        // Every other word glides to where the new line sets it.
+        pa.paint(canvas, Offset.lerp(from, to, g)!);
+      }
+    }
+  }
+
+  // ── Emphasis ──────────────────────────────────────────────────────────
+
+  /// The colour accent words take on their box, from the box drawn (a
+  /// kit's on-accent is for its own accent, not a line's own box): white on
+  /// a deep or saturated box, as titles set it, the words' own dark ink on
+  /// a light one (yellow, a pastel).
+  Color get _onBox {
+    final cs = _accents;
+    final box =
+        cs.map((c) => c.computeLuminance()).reduce((a, b) => a + b) / cs.length;
+    if (box < 0.4) return const Color(0xFFFFFFFF);
+    for (final c in [_onAccent, _style.color]) {
+      if (c != null && c.computeLuminance() < 0.2) return c;
+    }
+    return const Color(0xFF111114);
+  }
+
+  /// How far the emphasis has played, 0 to 1 (0 before it).
+  double _emphasis(_Layout l, List<double> starts) {
+    final kind = _look.emphasis;
+    if (kind == WordEmphasis.none || l.accentLines.isEmpty) return 0;
+    var arrived = 0.0;
+    for (var i = 0; i < l.units.length; i++) {
+      if (l.units[i].accent) arrived = math.max(arrived, starts[i]);
+    }
+    final at =
+        _look.emphasisAt ??
+        _revealStart +
+            (_look.reveal == WordReveal.none
+                ? 0.3
+                : arrived + _look.reveal.unitLength + 0.1);
+    return ((_t - at) / kind.length).clamp(0.0, 1.0);
+  }
+
+  Rect _boxRect(Rect line) => Rect.fromLTRB(
+    line.left - _size * 0.16,
+    line.top + line.height * 0.08,
+    line.right + _size * 0.16,
+    line.bottom - line.height * 0.04,
+  );
+
+  void _paintEmphasisBehind(Canvas canvas, _Layout l, Offset shift, double p) {
+    if (p <= 0) return;
+    final cs = _accents;
+    switch (_look.emphasis) {
+      case WordEmphasis.box:
+        final e = easeOutCubic(p);
+        for (final line in l.accentLines) {
+          final r = _boxRect(line).shift(shift);
+          final grown = Rect.fromLTWH(r.left, r.top, r.width * e, r.height);
+          final paint = Paint();
+          if (cs.length > 1) {
+            paint.shader = ui.Gradient.linear(r.centerLeft, r.centerRight, cs, [
+              for (var i = 0; i < cs.length; i++) i / (cs.length - 1),
+            ]);
+          } else {
+            paint.color = cs.first;
+          }
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(grown, Radius.circular(_size * 0.12)),
+            paint,
+          );
+        }
+      case WordEmphasis.glow:
+        // Swells over the first third, settles to a soft rest.
+        final a = p < 0.35 ? p / 0.35 : 1 - (p - 0.35) / 0.65 * 0.6;
+        for (final line in l.accentLines) {
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              line.shift(shift).inflate(_size * 0.1),
+              Radius.circular(_size * 0.4),
+            ),
+            Paint()
+              ..color = cs.first.withValues(alpha: 0.32 * a)
+              ..maskFilter = MaskFilter.blur(BlurStyle.normal, _size * 0.45),
+          );
+        }
+      case WordEmphasis.none || WordEmphasis.underline || WordEmphasis.sheen:
+        break;
+    }
+  }
+
+  void _paintEmphasisOver(Canvas canvas, _Layout l, Offset shift, double p) {
+    if (p <= 0) return;
+    switch (_look.emphasis) {
+      case WordEmphasis.box:
+        // Where the box has reached, the accent words are the page's colour.
+        final e = easeOutCubic(p);
+        final white = _layout(_swap.from, _width, accentColour: _onBox);
+        canvas.save();
+        final clip = Path();
+        for (final line in l.accentLines) {
+          final r = _boxRect(line).shift(shift);
+          clip.addRect(Rect.fromLTWH(r.left, r.top, r.width * e, r.height));
+        }
+        canvas.clipPath(clip);
+        white.painter.paint(canvas, shift);
+        canvas.restore();
+      case WordEmphasis.underline:
+        final e = easeOutCubic(p);
+        final paint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = math.max(1.5, _size * 0.075)
+          ..color = _accents.first;
+        for (final line in l.accentLines) {
+          final r = line.shift(shift);
+          final y = r.bottom - r.height * 0.06;
+          final path = Path()
+            ..moveTo(r.left - _size * 0.06, y)
+            ..cubicTo(
+              r.left + r.width * 0.3,
+              y - _size * 0.12,
+              r.left + r.width * 0.62,
+              y + _size * 0.1,
+              r.right + _size * 0.08,
+              y - _size * 0.06,
+            );
+          for (final m in path.computeMetrics()) {
+            canvas.drawPath(m.extractPath(0, m.length * e), paint);
+          }
+        }
+      case WordEmphasis.sheen:
+        if (p >= 1) return;
+        for (final line in l.accentLines) {
+          final r = line.shift(shift);
+          final x = r.left - r.width * 0.3 + (r.width * 1.6) * p;
+          canvas
+            ..save()
+            ..clipRect(r.inflate(_size * 0.1));
+          final band = Paint()
+            ..blendMode = BlendMode.srcATop
+            ..shader = ui.Gradient.linear(
+              Offset(x - _size * 0.8, r.top),
+              Offset(x + _size * 0.8, r.bottom),
+              const [Color(0x00FFFFFF), Color(0xCCFFFFFF), Color(0x00FFFFFF)],
+              const [0, 0.5, 1],
+            );
+          canvas.saveLayer(r.inflate(_size * 0.1), Paint());
+          l.painter.paint(canvas, shift);
+          canvas
+            ..drawRect(r.inflate(_size * 0.1), band)
+            ..restore()
+            ..restore();
+        }
+      case WordEmphasis.none || WordEmphasis.glow:
+        break;
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final (img, _) in _pictures.values) {
+      img.dispose();
+    }
+    _pictures.clear();
+    for (final p in _units.values) {
+      p.dispose();
+    }
+    _units.clear();
+    for (final l in _layouts.values) {
+      l.painter.dispose();
+    }
+    _layouts.clear();
+    super.dispose();
+  }
+}
+
+extension on TextPainter {
+  /// Lays out as plain text does: at its own width when the words fit on
+  /// one line (a paragraph laid out wider and then aligned lands its glyphs
+  /// a fraction of a pixel away), else wrapped at [maxWidth].
+  void layoutLikeText(double maxWidth) {
+    layout();
+    if (width > maxWidth) layout(maxWidth: maxWidth);
+  }
+}

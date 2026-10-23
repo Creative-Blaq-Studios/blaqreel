@@ -2,6 +2,24 @@
 
 ## Unreleased (render-3d)
 
+### Words that lead
+
+- **Words move as a line.** A `text` or `title` can `reveal word`,
+  `letter`, `type`, `mask`, `spoken`, `drop` or `turn` (`at`, `each`);
+  carry an accent on words in `{braces}` (`accent <colour> [to <colour>]`
+  for a gradient); mark them with `emphasis box`, `underline`, `glow` or
+  `sheen`; and swap a word in place (`{Collect|Organize|Prioritize}`, `swap
+  each <t>`), the words round it gliding to their new places.
+- **Laid out once, by the font.** The line is set once as plain text sets
+  it and every word or letter moves from that layout, so at rest it is
+  plain text to the pixel and a unit lands exactly where the line puts it;
+  a turned word is drawn flat and then turned, so it repeats. Typing keeps
+  a person's uneven cadence (the same every render) with longer pauses at
+  spaces and punctuation, and a caret that is solid while typing, then
+  blinks, then goes.
+- **`blur in` and `blur out`**, two presets: arrive large and out of focus,
+  leave by defocusing.
+
 ### The skill
 
 - **Every scene shows its feature happening.** `SKILL.md` and `MOTION.md`

@@ -638,6 +638,8 @@ class _FilmStageState extends State<FilmStage> {
           width: frame.width - 48,
           textKey: _titleKeys.putIfAbsent(t.id, GlobalKey.new),
           type: widget.kit.type,
+          accent: widget.kit.palette?.accent,
+          onAccent: widget.kit.palette?.onAccent,
         ),
       );
     }

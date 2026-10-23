@@ -28,6 +28,7 @@ import 'prop.dart';
 import 'scene.dart';
 import 'sound.dart';
 import 'touch.dart';
+import 'words.dart';
 import 'track.dart';
 
 /// A script that could not be read: its problems, the first one first.
@@ -456,6 +457,39 @@ ScriptLine textToLine(TextLayer t, int i, {bool title = false}) {
       ),
     );
   }
+  final w = t.words;
+  if (w.reveal != WordReveal.none || w.revealAt != null || w.each != null) {
+    c.add(
+      ScriptLine(
+        b.form('reveal'),
+        values: {'reveal': w.reveal.key, 'at': ?w.revealAt, 'each': ?w.each},
+      ),
+    );
+  }
+  if (w.accent.isNotEmpty) {
+    c.add(
+      ScriptLine(
+        b.form('accent'),
+        values: {
+          'accent': w.accent.first,
+          if (w.accent.length > 1) 'to': w.accent[1],
+        },
+      ),
+    );
+  }
+  if (w.emphasis != WordEmphasis.none || w.emphasisAt != null) {
+    c.add(
+      ScriptLine(
+        b.form('emphasis'),
+        values: {'emphasis': w.emphasis.key, 'at': ?w.emphasisAt},
+      ),
+    );
+  }
+  if (!_same(w.swapEach, 1.2) || w.swapAt != null) {
+    c.add(
+      ScriptLine(b.form('swap'), values: {'each': w.swapEach, 'at': ?w.swapAt}),
+    );
+  }
   if (!t.visible) c.add(ScriptLine(b.form('hidden')));
   c
     ..addAll(_keyLines(b, t.tracks, Prop.layer))
@@ -859,10 +893,32 @@ TextLayer readTextLine(ScriptLine l, int i, {bool title = false}) {
     color: Color(colour ?? 0xFF111114),
     from: shows?.dbl('from') ?? 0,
     to: shows != null && shows.has('to') ? shows.dbl('to') : double.infinity,
+    words: _readWords(l),
     visible: l.child('hidden') == null,
     tracks: _readKeys(l, Prop.layer),
     presets: _readPresets(l),
     actions: _readActions(l),
+  );
+}
+
+/// The words' motion a text line's block sets.
+WordsLook _readWords(ScriptLine l) {
+  final r = l.child('reveal'), a = l.child('accent');
+  final e = l.child('emphasis'), s = l.child('swap');
+  double? time(ScriptLine? x, String k) =>
+      x != null && x.has(k) ? x.dbl(k) : null;
+  return WordsLook(
+    reveal: WordReveal.parse(r?.values['reveal'] as String?),
+    revealAt: time(r, 'at'),
+    each: time(r, 'each'),
+    accent: [
+      if (a?.values['accent'] case final int c) c,
+      if (a?.values['to'] case final int c) c,
+    ],
+    emphasis: WordEmphasis.parse(e?.values['emphasis'] as String?),
+    emphasisAt: time(e, 'at'),
+    swapEach: time(s, 'each') ?? 1.2,
+    swapAt: time(s, 'at'),
   );
 }
 
