@@ -115,4 +115,4 @@ left out):
 | --- | --- | --- | --- |
 | 1 Words and grounds | built; the person is happy | `f97396c` words, `2d809fc` grounds | v4: 33 techniques as clips rendered on Khumio (`khumio/app_reels/shots/proof/words.reel`, `grounds.reel`) |
 | 2 Point at the action | built; the person is happy | `9f70bb9`, `35cb562`, `a8d8f99` (rounded pointer) | v7: point, count, badge, pill, tip, mark, scan, check, pulse, cursor, drum as clips (`khumio/app_reels/shots/proof/points.reel`) |
-| 3 Components alone, frameless | built; waiting on the person's notes | step 3 commit | frameless, alone, context, turn in, into, fit, sentence, giant word as clips (`khumio/app_reels/shots/proof/alone.reel`) |
+| 3 Components alone, frameless | built; waiting on the person's notes | `33bd096` | frameless, alone, context, turn in, into, fit, sentence, giant word as clips (`khumio/app_reels/shots/proof/alone.reel`) |
