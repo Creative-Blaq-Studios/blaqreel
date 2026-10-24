@@ -21,13 +21,6 @@ Future<int> storyboardSceneScript(ArgResults r, String usage) async {
   if (!script.existsSync()) {
     throw UsageException('No script at ${script.path}.', usage);
   }
-  final Board board;
-  try {
-    board = boardOf(script.readAsStringSync());
-  } on FormatException catch (e) {
-    stderr.writeln('${script.path}: ${e.message}');
-    return 1;
-  }
   final root = appRootOf(script.path, Directory.current.path);
   final Map<String, Object?>? screens;
   try {
@@ -36,13 +29,19 @@ Future<int> storyboardSceneScript(ArgResults r, String usage) async {
     stderr.writeln('app_reels/screens.json: ${e.message}');
     return 1;
   }
+  final Board board;
+  try {
+    board = boardOf(script.readAsStringSync(), screens: screens);
+  } on FormatException catch (e) {
+    stderr.writeln('${script.path}: ${e.message}');
+    return 1;
+  }
   final out = r['out'] as String?;
   final page = File(out ?? '$root/app_reels/out/board/${board.film}.html')
     ..createSync(recursive: true)
     ..writeAsStringSync(
       boardPage(board, app: _appName(root), screens: screens),
     );
-  final still = board.shots.where((s) => s.actions.isEmpty).length;
   stdout
     ..writeln(
       'Storyboard of ${board.film}: ${board.shots.length} shots in '
@@ -50,26 +49,21 @@ Future<int> storyboardSceneScript(ArgResults r, String usage) async {
       '${board.shapes.length > 1 ? ', ${board.shapes.map((s) => s.name).join(' · ')}' : ''}.',
     )
     ..writeln(page.path);
-  final drawn = (screens?['screens'] as Map?)?.keys.toSet() ?? const {};
-  final sketchless = {
-    for (final s in board.shots)
-      for (final p in s.phones)
-        if (!drawn.contains(p.screen)) p.screen,
-  };
-  if (sketchless.isNotEmpty) {
+  final fix = board.problems.where((p) => p.fix).toList();
+  final look = board.problems.where((p) => !p.fix).toList();
+  if (board.problems.isEmpty) {
+    stdout.writeln('The check found nothing: ready to show.');
+  } else {
     stdout.writeln(
-      '  No sketch in app_reels/screens.json for ${sketchless.join(', ')}: '
-      'drawn as placeholders.',
+      'The check: ${fix.length} to fix, ${look.length} to look at'
+      '${fix.isEmpty ? '' : ' (fix them before showing the board)'}.',
     );
-  }
-  if (still > 0) {
-    stdout.writeln(
-      '  $still shot${still == 1 ? '' : 's'} where nothing happens in the '
-      'app: marked on the board.',
-    );
+    for (final p in [...fix, ...look]) {
+      stdout.writeln('  $p');
+    }
   }
   if (r['open'] as bool) await openFile(page.path);
-  return 0;
+  return fix.isEmpty ? 0 : 1;
 }
 
 /// The sketches of the app's screens the page draws, from

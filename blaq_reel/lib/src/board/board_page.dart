@@ -124,6 +124,15 @@ h1 i{color:var(--accent);font-style:normal}
 textarea{width:100%;min-height:38px;resize:vertical;background:var(--raise);border:1px solid transparent;border-radius:8px;color:var(--fg);font:400 13px/1.4 var(--sans);padding:8px 10px;margin-top:2px}
 textarea:focus{outline:none;border-color:var(--accent)}
 .note{color:var(--fg3);font-size:12px;margin:0;max-width:90ch}
+.check{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:8px}
+.check.ok{border-color:#1d4d2e}
+.check h2{font:700 15px/1.2 var(--sans);margin:0}
+.check ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.pb{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4;color:#d4d4d8}
+.pb b{font:600 10px/1 var(--mono);border-radius:4px;padding:4px 5px;flex:none;margin-top:1px;cursor:default}
+.pb.fix b{background:#3a1212;color:#F87171}
+.pb.look b{background:#2a2108;color:#FBBF24}
+.pb a{color:inherit}
 
 /* a frame: the shape's frame, a layer a scene, the film's frame inside */
 .frame{position:relative;overflow:hidden;background:#000;container-type:inline-size}
@@ -199,6 +208,7 @@ textarea:focus{outline:none;border-color:var(--accent)}
       <div class="act"><span class="toast" id="toast" aria-live="polite"></span><button class="b" id="copy">Copy notes</button></div>
     </div>
   </header>
+  <section class="check" id="check" aria-label="The check"></section>
   <section class="player" aria-label="Play the film">
     <div class="pv"><div class="frame" id="pf"></div></div>
     <div class="ctl"><button class="b" id="play">▶ Play</button><span class="tc" id="tc"></span><span class="nowshot" id="nowshot"></span></div>
@@ -544,7 +554,7 @@ class SceneView {
     const fw = AR >= out ? 1 : AR / out, fh = AR >= out ? out / AR : 1;
     const nudge = shape.nudges[sc.name] || {x: 0, y: 0, scale: 1};
     el.innerHTML = `<div class="gnd" style="background:${groundCSS(sc.ground)}">${groundBlobs(sc.ground)}</div>
-      <div class="box" style="width:${fw * 100}%;height:${fh * 100}%;transform:translate(calc(-50% + ${nudge.x / PW * fw * 50}cqw), calc(-50% + ${nudge.y / PH * fh * 50}cqw)) scale(${nudge.scale})"><div class="stage"></div></div>`;
+      <div class="box" style="width:${fw * 100}%;height:${fh * 100}%;transform:translate(calc(-50% + ${nudge.x / PW * 100}%), calc(-50% + ${nudge.y / PH * 100}%)) scale(${nudge.scale})"><div class="stage"></div></div>`;
     frame.append(el);
     this.gnd = el.querySelector('.gnd');
     this.stage = el.querySelector('.stage');
@@ -576,7 +586,7 @@ class SceneView {
     const acts = [...v.p.actions, ...v.p.parts.flatMap(q => q.actions)];
     // The screen's content, scrolled by every scroll so far (points).
     let scroll = 0;
-    for (const a of acts) if (a.kind === 'scroll') scroll += a.by * EASE.smooth(win(lt, a.at, a.at + a.len));
+    for (const a of acts) if (a.kind === 'scroll') scroll = Math.max(0, scroll + a.by * EASE.smooth(win(lt, a.at, a.at + a.len)));
     v.si.style.transform = `translateY(calc(var(--p) * ${-scroll}))`;
     v.ovl.style.transform = v.si.style.transform;
     v.ovl.innerHTML = '';
@@ -809,6 +819,12 @@ $('meta').innerHTML = [`${B.duration.toFixed(0)} s`, `${B.scenes.length} scene${
 $('foot').textContent = 'A sketch of the film, played from its script: the camera, the phones and the words move as written, and the screens are drawn from their sketches in app_reels/screens.json'
   + (missing.length ? ` (none yet for ${missing.join(', ')}, shown as placeholders)` : '') + '. The stills and the render show the app itself.';
 
+(() => {
+  const ps = B.problems || [], fix = ps.filter(p => p.fix), el = $('check');
+  if (!ps.length) { el.classList.add('ok'); el.innerHTML = '<h2>The check found nothing to fix.</h2>'; return; }
+  el.innerHTML = `<h2>The check: ${fix.length} to fix, ${ps.length - fix.length} to look at</h2><ul>${ps.map(p => `<li class="pb ${p.fix ? 'fix' : 'look'}"><b>${p.fix ? 'FIX' : 'LOOK'}</b><span>${p.shot !== undefined ? `<a href="#shot-${p.shot + 1}">Shot ${p.shot + 1}</a> · ` : ''}${esc(p.message)}</span></li>`).join('')}</ul>`;
+})();
+
 let main, playing = false, T = 0, last = 0;
 function buildMain() {
   main = new Player($('pf'), shape);
@@ -854,9 +870,11 @@ function renderPanels() {
     const first = i === 0 || B.shots[i - 1].scene !== s.scene;
     const card = document.createElement('article');
     card.className = 'card' + (first ? ' first' : '');
+    card.id = `shot-${i + 1}`;
     const actions = s.actions.length
       ? (s.actions.length === 1 ? `<p>${esc(s.actions[0])}</p>` : `<ul>${s.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ul>`)
       : '<p class="none">Nothing happens in the app</p>';
+    const flags = (B.problems || []).filter(p => p.shot === i && !/^Nothing happens/.test(p.message));
     card.innerHTML = `
       <div class="scn"><b>Scene ${s.scene + 1}</b> ${esc(s.sceneName)}<span class="sw">${s.ground.colours.map(c => `<i style="background:${c}"></i>`).join('')}</span></div>
       <div class="fw"><div class="frame" role="button" tabindex="0" aria-label="Play shot ${i + 1}"></div><span class="badge">${String(i + 1).padStart(2, '0')}</span><span class="playtag">▶ Play shot</span></div>
@@ -868,6 +886,7 @@ function renderPanels() {
         ${s.voice.length ? field('Voice', `<p class="vo">“${s.voice.map(esc).join(' ')}”</p>`) : ''}
         ${s.sounds.length ? field('Sound', `<p class="sd">${s.sounds.map(esc).join(' · ')}</p>`) : ''}
         ${s.then ? field('Then', `<p class="jn">${esc(s.then)} into scene ${s.scene + 2}</p>`) : ''}
+        ${flags.length ? `<ul style="margin:0;padding:0;list-style:none;display:grid;gap:6px">${flags.map(p => `<li class="pb ${p.fix ? 'fix' : 'look'}"><b>${p.fix ? 'FIX' : 'LOOK'}</b><span>${esc(p.message)}</span></li>`).join('')}</ul>` : ''}
         <textarea id="note-${i}" aria-label="Note on shot ${i + 1}" placeholder="Note on this shot${shape === B.shapes[0] ? '' : ' in ' + esc(shape.name)}">${esc(notes[notesKey(i)] || '')}</textarea>
       </div>`;
     $('board').append(card);

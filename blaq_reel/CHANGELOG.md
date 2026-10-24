@@ -31,6 +31,14 @@
   widgets' names, the typing seams), draws the screens on the storyboard
   so they look like the app. A screen with no sketch is a placeholder, and
   `storyboard` names it.
+- **The storyboard checks itself** before anyone sees it: an action on a
+  widget the screen's sketch does not have, typing with no field to land
+  in, a lifted part with no block of its name, a scroll up past the top,
+  words over the phone's screen or off the frame, the phone out of the
+  frame, in every shape (to fix: `storyboard` exits 1), and shots where
+  nothing happens, small phones, screens with no sketch (to look at). The
+  findings are printed and shown on the board. The skill never shows a
+  board with something left to fix.
 - The skill writes anything longer than a line in the chat before asking
   about it, so it shows where a question's body does not.
 

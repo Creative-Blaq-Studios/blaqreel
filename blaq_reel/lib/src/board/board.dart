@@ -268,6 +268,7 @@ class Board {
     required this.shots,
     required this.starts,
     required this.script,
+    this.problems = const [],
   });
 
   /// The film's name.
@@ -295,6 +296,9 @@ class Board {
   /// values and its lines, from the film (or the lone scene) down.
   final Map<String, Object?> script;
 
+  /// What the board's check found, in shot order.
+  final List<BoardProblem> problems;
+
   /// It as the page reads it.
   Map<String, Object?> toJson() => {
     'film': film,
@@ -306,7 +310,38 @@ class Board {
     'shots': [for (final s in shots) s.toJson()],
     'starts': [for (final s in starts) _r(s)],
     'script': script,
+    'problems': [for (final p in problems) p.toJson()],
   };
+}
+
+/// Something the board's check found: in a shot (or the film, when
+/// [shot] is null), to [fix] (the film will not work as written) or to
+/// look at.
+class BoardProblem {
+  /// A problem.
+  const BoardProblem(this.message, {this.shot, this.fix = true});
+
+  /// The shot's index on the board, or null for the whole film.
+  final int? shot;
+
+  /// What is wrong, and what to do.
+  final String message;
+
+  /// Whether it must be fixed before the board is shown (else it is a
+  /// thing to look at).
+  final bool fix;
+
+  /// It as the page reads it.
+  Map<String, Object?> toJson() => {
+    'shot': ?shot,
+    'message': message,
+    'fix': fix,
+  };
+
+  @override
+  String toString() =>
+      '${fix ? 'fix' : 'look'}${shot == null ? '' : ' · shot ${shot! + 1}'}: '
+      '$message';
 }
 
 /// [line] and its lines as the page reads them: `f` its form, `v` its
@@ -325,9 +360,10 @@ Object? _plainValue(Object? v) => switch (v) {
   _ => '$v',
 };
 
-/// The board of the film in [source], or a [FormatException] naming the
-/// script's first error.
-Board boardOf(String source) {
+/// The board of the film in [source], checked against the screen
+/// sketches in [screens] (`app_reels/screens.json`) when given, or a
+/// [FormatException] naming the script's first error.
+Board boardOf(String source, {Map<String, Object?>? screens}) {
   final doc = parseScript(source);
   final root = doc.root;
   if (root == null || !doc.ok) {
@@ -505,6 +541,7 @@ Board boardOf(String source) {
     shots: shots,
     starts: starts,
     script: _tree(root),
+    problems: _check(sceneLines, shots, starts, shapes, w, h, screens),
   );
 }
 
@@ -812,3 +849,292 @@ String _n(double v) =>
     v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
 
 double _r(double v) => (v * 1000).roundToDouble() / 1000;
+
+/// The actions that point at a widget.
+const _targeted = {
+  'tap', 'touch', 'drag', 'point', 'count', 'badge', 'pill', 'tip', //
+  'mark', 'scan', 'check', 'pulse', 'orbit', 'burst',
+};
+
+/// One thing a screen's sketch draws: a block or one of its rows or
+/// items, by its id, its words and its seam.
+typedef _Drawn = ({String id, String words, String? seam});
+
+List<_Drawn> _sketchItems(Map<Object?, Object?> sketch) {
+  final out = <_Drawn>[];
+  String low(Object? v) => '${v ?? ''}'.toLowerCase().trim();
+  void add(Map<Object?, Object?> m) {
+    final words = [
+      for (final k in const ['title', 'text', 'value', 'label', 'placeholder'])
+        if (m[k] != null) low(m[k]),
+      for (final k in const ['sub', 'subtitle'])
+        if (m[k] != null) low(m[k]),
+    ].join(' ');
+    out.add((id: low(m['id']), words: words, seam: m['seam'] as String?));
+    for (final k in const ['rows', 'items']) {
+      for (final r in (m[k] as List?) ?? const []) {
+        if (r is Map) {
+          add(r);
+        } else {
+          out.add((id: '', words: low(r), seam: null));
+        }
+      }
+    }
+  }
+
+  for (final b in (sketch['blocks'] as List?) ?? const []) {
+    if (b is Map) add(b);
+  }
+  return out;
+}
+
+/// Whether a widget named [name] is on a sketch: a block or row whose id
+/// is the name, else (unless [byId]) one whose words are it or hold it,
+/// as the render looks a widget up.
+bool _finds(List<_Drawn> drawn, String name, {bool byId = false}) {
+  final n = name.toLowerCase().trim();
+  if (drawn.any((d) => d.id == n)) return true;
+  if (byId) return false;
+  return drawn.any((d) => d.words == n || d.words.contains(n));
+}
+
+/// The board's check: what would not work as written (an action on a
+/// widget the screen does not have, typing with no field to land in, a
+/// scroll up past the top, words over the phone's screen or off the
+/// frame, the phone out of the frame) and what is worth a look (a shot
+/// where nothing acts, a phone left small, a screen with no sketch).
+List<BoardProblem> _check(
+  List<ScriptLine> scenes,
+  List<BoardShot> shots,
+  List<double> starts,
+  List<BoardShape> shapes,
+  int w,
+  int h,
+  Map<String, Object?>? screens,
+) {
+  final out = <BoardProblem>[];
+  final seen = <String>{};
+  void add(String message, {int? shot, bool fix = true}) {
+    if (seen.add('$shot $message')) {
+      out.add(BoardProblem(message, shot: shot, fix: fix));
+    }
+  }
+
+  final sketches = screens?['screens'];
+  final noSketch = <String>{};
+  final ar = w / h;
+  for (var k = 0; k < shots.length; k++) {
+    final shot = shots[k];
+    final scene = scenes[shot.scene];
+    final a = shot.from - starts[shot.scene], b = shot.to - starts[shot.scene];
+    bool inShot(double t) => t >= a - 1e-6 && t < b - 1e-6;
+    if (shot.actions.isEmpty) {
+      add(
+        'Nothing happens in the app: give the shot its action (a seam and '
+        'an action, a lift, pointing at what changed) or cut it.',
+        shot: k,
+        fix: false,
+      );
+    }
+    for (final p in scene.childrenOf('phone')) {
+      if (p.child('hidden') != null) continue;
+      final screen = '${p.values['screen'] ?? ''}';
+      final sketch = sketches is Map ? sketches[screen] : null;
+      final drawn = sketch is Map ? _sketchItems(sketch) : null;
+      if (sketches is Map && drawn == null) noSketch.add(screen);
+      var scroll = 0.0;
+      void walk(ScriptLine layer, String? own) {
+        for (final c in layer.children) {
+          final id = c.form.id;
+          if (id == 'part') {
+            final type = '${c.values['type'] ?? ''}';
+            final lift = _d(c.child('lift')?.values['lift']);
+            if (lift != null &&
+                inShot(lift) &&
+                drawn != null &&
+                !_finds(drawn, type, byId: true)) {
+              add(
+                '$type lifts, but the sketch of $screen has no block with the '
+                'id "$type": check the widget\'s class name, or give the '
+                'sketch\'s block that id.',
+                shot: k,
+              );
+            }
+            walk(c, type);
+            continue;
+          }
+          final at = _d(c.values['at']);
+          if (at == null) continue;
+          if (id == 'scroll') {
+            final by = _d(c.values['by']) ?? 0;
+            if (at < a - 1e-6) {
+              scroll += by;
+            } else if (inShot(at)) {
+              scroll += by;
+              if (scroll < -1) {
+                add(
+                  'scroll ${_n(by)} on $screen goes up past the top of the '
+                  'screen, so nothing would move: scroll down (a positive '
+                  'number) or cut it.',
+                  shot: k,
+                );
+              }
+            }
+            continue;
+          }
+          if (!inShot(at) || drawn == null) continue;
+          if (id == 'type') {
+            final into = '${c.values['into'] ?? 'speech'}';
+            final on = c.values['on'] ?? c.values['target'];
+            if (!drawn.any((d) => d.seam == into) &&
+                (on == null || !_finds(drawn, '$on'))) {
+              add(
+                'Typing into the "$into" seam, but the sketch of $screen has '
+                'no field with that seam, so the words would land nowhere: '
+                'type on a screen that has that field, or fix the seam (and '
+                'the sketch).',
+                shot: k,
+              );
+            }
+            continue;
+          }
+          if (!_targeted.contains(id)) continue;
+          final target = id == 'mark'
+              ? (c.values['on'] ?? c.values['text'])
+              : (c.values['target'] ??
+                    c.values['on'] ??
+                    c.values['widget'] ??
+                    own);
+          if (target == null) continue;
+          if (!_finds(drawn, '$target')) {
+            add(
+              '$id "$target": the sketch of $screen has nothing called that, '
+              'so the mark would land nowhere: check the widget\'s words, or '
+              'the sketch.',
+              shot: k,
+            );
+          }
+        }
+      }
+
+      walk(p, null);
+    }
+
+    // The words and the phones as the camera ends the shot, in each shape.
+    for (final shape in shapes) {
+      final out = shape.width / shape.height;
+      final fw = ar >= out ? 1.0 : ar / out, fh = ar >= out ? out / ar : 1.0;
+      final nudge =
+          shape.nudges[shot.sceneName] ?? (x: 0.0, y: 0.0, scale: 1.0);
+      final s = nudge.scale;
+      final nx = nudge.x / (w / 2) * fw, ny = nudge.y / (h / 2) * fh;
+      // A box in the film's frame (fractions), in the shape's.
+      (double, double, double, double) inShape(
+        double x0,
+        double y0,
+        double x1,
+        double y1,
+      ) => (
+        0.5 + (x0 - 0.5) * s * fw + nx,
+        0.5 + (y0 - 0.5) * s * fh + ny,
+        0.5 + (x1 - 0.5) * s * fw + nx,
+        0.5 + (y1 - 0.5) * s * fh + ny,
+      );
+      final where = shapes.length > 1 ? ' in ${shape.name}' : '';
+      final screensAt = <(double, double, double, double)>[];
+      for (final p in shot.phones) {
+        final ph = p.height, pw = p.height * (417 / 876) / ar;
+        final box = inShape(
+          p.x - pw / 2 * 0.94,
+          p.y - ph / 2 * 0.97,
+          p.x + pw / 2 * 0.94,
+          p.y + ph / 2 * 0.97,
+        );
+        screensAt.add(box);
+        final cx = (box.$1 + box.$3) / 2, cy = (box.$2 + box.$4) / 2;
+        if (cx < 0 || cx > 1 || cy < 0 || cy > 1) {
+          add(
+            'The phone is mostly out of the frame$where: bring the camera\'s '
+            'aim back to it.',
+            shot: k,
+          );
+        } else if ((box.$4 - box.$2) < 0.3 && shot.actions.isNotEmpty) {
+          add(
+            'The phone is small$where (${((box.$4 - box.$2) * 100).round()} '
+            '% of the height): what the app does will be hard to see. Bring '
+            'the camera in${where.isEmpty ? '' : ', nudge the scene'}.',
+            shot: k,
+            fix: false,
+          );
+        }
+      }
+      for (final words in shot.drawn) {
+        final maxW = (w / 2 - 48) / (w / 2);
+        double bw, bh;
+        if (words.logo) {
+          bw = words.size;
+          bh = words.size * ar;
+        } else {
+          final plain = words.text.replaceAll(RegExp('[{}]'), '');
+          var lines = 0;
+          var widest = 0.0;
+          for (final line in plain.split('\n')) {
+            final width = line.length * 0.5 * words.size;
+            lines += (width / maxW).ceil().clamp(1, 99);
+            widest = width > widest ? width : widest;
+          }
+          bw = widest < maxW ? widest : maxW;
+          bh = lines * words.size * 1.08 * ar;
+        }
+        final box = inShape(
+          words.x - bw / 2,
+          words.y - bh / 2,
+          words.x + bw / 2,
+          words.y + bh / 2,
+        );
+        final short = words.logo
+            ? 'The ${words.text} logo'
+            : '"${_short(words.text)}"';
+        if (box.$1 < -0.03 ||
+            box.$3 > 1.03 ||
+            box.$2 < -0.03 ||
+            box.$4 > 1.03) {
+          add(
+            '$short runs off the frame$where: move it in or make it smaller'
+            '${where.isEmpty ? '' : ' (or change the scene\'s nudge)'}.',
+            shot: k,
+          );
+        }
+        final area = (box.$3 - box.$1) * (box.$4 - box.$2);
+        for (final sc in screensAt) {
+          final ix =
+              (box.$3 < sc.$3 ? box.$3 : sc.$3) -
+              (box.$1 > sc.$1 ? box.$1 : sc.$1);
+          final iy =
+              (box.$4 < sc.$4 ? box.$4 : sc.$4) -
+              (box.$2 > sc.$2 ? box.$2 : sc.$2);
+          if (ix > 0 && iy > 0 && ix * iy > area * 0.25) {
+            add(
+              '$short covers the phone\'s screen$where as the shot ends: '
+              'move the words or the camera so both read.',
+              shot: k,
+            );
+          }
+        }
+      }
+    }
+  }
+  if (noSketch.isNotEmpty) {
+    add(
+      'No sketch in app_reels/screens.json for ${noSketch.join(', ')}: they '
+      'show as placeholders. Sketch them from their code.',
+      fix: false,
+    );
+  }
+  return out;
+}
+
+String _short(String s) {
+  final plain = s.replaceAll(RegExp('[{}]'), '').replaceAll('\n', ' ');
+  return plain.length <= 32 ? plain : '${plain.substring(0, 30)}…';
+}

@@ -171,4 +171,89 @@ void main() {
       );
     });
   });
+
+  group('the check', () {
+    // The film with no nudge in 16:9, so its title stays in that frame.
+    final calm = _film.replaceFirst(
+      'scene "say-it" scale 160%',
+      'scene "say-it" scale 100%',
+    );
+    const screens = {
+      'screens': {
+        'say-it': {
+          'blocks': [
+            {'kind': 'top', 'title': 'Say it'},
+            {'kind': 'field', 'seam': 'speech', 'placeholder': 'Listening'},
+            {'kind': 'card', 'id': 'AppCard', 'title': 'Records'},
+          ],
+        },
+        'receipt': {
+          'blocks': [
+            {'kind': 'top', 'title': 'Document read'},
+          ],
+        },
+      },
+    };
+
+    test('given a film whose actions all land, then the check finds '
+        'nothing to fix', () {
+      final board = boardOf(calm, screens: screens);
+      expect(board.problems.where((p) => p.fix), isEmpty);
+      // The opening and the receipt do nothing: things to look at.
+      expect(board.problems.map((p) => p.shot), [0, 2]);
+      expect(
+        board.problems.every(
+          (p) => !p.fix && p.message.startsWith('Nothing happens in the app'),
+        ),
+        isTrue,
+      );
+    });
+
+    test('given typing into a seam the screen has no field for, a tap on '
+        'a widget it does not have, a lift of a part with no block and a '
+        'scroll up from the top, then each is to fix, on its shot', () {
+      final film = calm
+          .replaceFirst(
+            'type "Coffee forty rand" at 4.5s for 2s',
+            'type "Coffee forty rand" into budgets at 4.5s for 2s\n'
+                '      tap "Approve" at 5s for 0.3s\n'
+                '      scroll by -220 at 7s for 1s',
+          )
+          .replaceFirst('part AppCard', 'part _BalanceCard');
+      final fix = boardOf(
+        film,
+        screens: screens,
+      ).problems.where((p) => p.fix).toList();
+      expect(fix.map((p) => p.shot).toSet(), {1});
+      final said = fix.map((p) => p.message).join('\n');
+      expect(said, contains('Typing into the "budgets" seam'));
+      expect(said, contains('tap "Approve"'));
+      expect(said, contains('_BalanceCard lifts'));
+      expect(said, contains('scroll -220'));
+    });
+
+    test('given a title nudged to 160 % in 16:9, then it runs off that '
+        'frame, and only that one', () {
+      final fix = boardOf(
+        _film,
+        screens: screens,
+      ).problems.where((p) => p.fix).toList();
+      expect(fix, isNotEmpty);
+      expect(fix.every((p) => p.message.contains('in 16:9')), isTrue);
+      expect(fix.first.message, contains('runs off the frame'));
+    });
+
+    test('given the camera aimed far from the phone, then the phone is out '
+        'of the frame', () {
+      final film = calm.replaceFirst(
+        'at 4s turn 0° tilt 0° distance 23 fov 35° aim x 0 aim y 0.8',
+        'at 4s turn 0° tilt 0° distance 23 fov 35° aim x 12 aim y 0.8',
+      );
+      final said = boardOf(
+        film,
+        screens: screens,
+      ).problems.map((p) => p.message).join('\n');
+      expect(said, contains('The phone is mostly out of the frame'));
+    });
+  });
 }

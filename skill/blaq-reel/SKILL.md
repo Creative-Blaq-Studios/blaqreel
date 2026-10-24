@@ -446,14 +446,23 @@ words, the voice, the sounds and how the scene ends. A switch shows each
 shape of the film's `export`. A screen with no sketch is a placeholder
 with its name; the command names those.
 
-4. **Read and play it yourself first.** A panel that says *Nothing
-   happens in the app* in red is a shot of a still screen: give it the
-   feature happening (a seam and an action, a lift, pointing at what
-   changed) or cut it. A voice line or title must have its action on
-   screen in the same shot ("snap the slip" needs the scan). Look at each
-   shape: words cut off or a phone left small in another shape need a
-   nudge, or a film made in the narrower shape. Write it again until no
-   panel is red.
+4. **Check it before anyone sees it.** `storyboard` checks the board
+   and prints what it finds; it exits 1 while anything is left to fix:
+   - **fix**: an action on a widget the screen's sketch does not have,
+     typing with no field (seam) to land in, a part that lifts with no
+     block of that id, a scroll up past the top, words over the phone's
+     screen or off the frame, the phone out of the frame, in any shape.
+     Fix the script (or the sketch, when the sketch is what is wrong) and
+     write the storyboard again until none are left.
+   - **look**: a shot where nothing happens in the app (give it the
+     feature happening, or keep it only for a title or the end card), a
+     phone left small, a screen with no sketch.
+
+   Then play it yourself if you can open a web page and look at it (a
+   headless browser's screenshots at a few moments will do): a voice line
+   or title must have its action on screen in the same shot ("snap the
+   slip" needs the scan), and each shape must read. **Never show the
+   person a board that still has something to fix.**
 5. **Show the person the page** (its path, or `--open`) and say in a line
    what the film is. Each panel has a note box; they can write on it and
    copy every note at once, or just tell you.
