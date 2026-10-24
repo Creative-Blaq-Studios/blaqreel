@@ -468,6 +468,69 @@ the phone shows (the strip `device` keeps clear, 59 points on the default
 iPhone), so a screen that leaves it empty shows the time, signal and
 battery. A kit without one leaves the strip as the screen draws it.
 
+## Screen sketches
+
+`app_reels/screens.json` is how the storyboard draws the app's screens
+without building anything: a sketch of each screen, written by the agent
+from the screen's code before the film is set up. A sketch looks like the
+screen (its layout, its words, its demo values, its colours), not exactly
+like it; the stills and the render show the real one.
+
+```json
+{
+  "palette": {"page": "#F2F2F4", "card": "#FFFFFF", "ink": "#17181A",
+              "muted": "#6E6E76", "accent": "#FFD45C", "onAccent": "#17181A",
+              "line": "#E6E6EA", "dark": "#17181A"},
+  "logos": {"mark": "<svg viewBox=\"0 0 64 64\">…</svg>"},
+  "screens": {
+    "budgets": {"blocks": [
+      {"kind": "top", "title": "Budgets"},
+      {"kind": "chips", "items": ["All wallets", "Add a budget"]},
+      {"kind": "card", "id": "_BudgetsCard", "title": "Budget limits", "rows": [
+        {"label": "Groceries", "value": "R4,311 / R6,000", "meter": 0.72},
+        {"label": "Eating out", "value": "R1,985 / R1,500", "meter": 1, "colour": "#E5484D"}]},
+      {"kind": "grow"},
+      {"kind": "field", "seam": "speech", "placeholder": "Listening…", "dark": true}
+    ]}
+  }
+}
+```
+
+- **`palette`**: the app's colours (from its theme; the kit's palette
+  when there is one). Left out, neutral greys.
+- **`logos`** (optional): a kit logo's name to an inline SVG, for `logo`
+  lines. Left out, a plain mark in the words' colour.
+- **`screens`**: a kit screen's id (as `phone <id>` names it) to its
+  blocks, top to bottom, on the page colour (`"background"` or `"dark":
+  true` to change it).
+
+| Block `kind` | Draws | Keys |
+| --- | --- | --- |
+| `top` | the top bar: a back (or `close`) button and the title | `title`, `back` (false for none), `close` |
+| `title` | a large heading | `text`, `sub` |
+| `text` | a line of words | `text`, `size` (`small`, `title`), `muted`, `align` |
+| `card`, `list` | a card: a heading, words, a big value, rows | `title`, `text`, `value`, `rows`, `dark` |
+| `amount` | a card led by a large figure | `label`, `value`, `sub`, `rows` |
+| `button` | a button | `text`, `style` (`filled`, `dark`, `outline`, `text`) |
+| `field` | a text field | `placeholder`, `value`, `seam`, `dark` |
+| `chips`, `tabs` | a row of chips or tabs, the first selected | `items`, `selected` |
+| `image` | a picture's place | `label`, `height` (points), `dark` |
+| `bar` | the bottom navigation bar | `items` |
+| `space`, `grow` | a gap of `height` points; the rest of the height (pushes what follows to the bottom) | `height` |
+
+A row is `{"label", "subtitle", "value", "avatar", "meter" (0 to 1),
+"colour", "id"}`, every key optional. Sizes are the screen's points
+(393 wide).
+
+**How the storyboard finds a widget.** A block's (or a row's) `id` is the
+widget's class name: `part _BalanceCard` lifts the block with that `id`
+(the `#n`th one for `part … #n`). An action's widget (`tap "Approve as
+member"`, `pill … on "Total"`) is found as the render finds it: a block
+whose `id` is that name, then one whose words are exactly it, then one
+whose words contain it. `type … into <seam>` writes into the block with
+that `seam` (`speech` when left out), else into a strip at the top of the
+screen. A widget the sketch does not have simply shows no mark.
+
 ## The scene script in brief
 
 One thing a line, indented two spaces under what it belongs to. `//` starts
@@ -591,7 +654,7 @@ commands have a heading of their own.
 | `doctor [--json]` | What the Mac path needs, each line ✓, ✗ (required, missing) or ○ (optional, or made later by itself, such as the build), with its fix, grouped: this Mac (macOS 12+, a Metal GPU, Xcode, its first launch and licence, the command line tools, CocoaPods optional), this machine (Flutter ≥ 3.47.0, FFmpeg, libx264, the filters `tmix`, `noise`, `loudnorm`, `sidechaincompress`), the app (`app_reels/`), the editor package (its dependencies, its `blaq_reel` taken as the app's is, links, macOS target, Flutter GPU, entitlements, launcher, every `shots/*.reel` read with no errors and each phone's screen staged, packages resolved, built), then the narration tools (as the brief wants them: one ✓ line, not needed, when its sound has no voice; Python and the Kokoro voice required when it has one; all optional with no brief), loop, hero and device-clip tools. Exits 1 when a required line is missing. `--json`: `ok`, `platform`, `app`, and each check's `group`, `id`, `name`, `ok`, `required`, `fix`. |
 | `init [--no-mac] [--no-pub] [--force]` | [Setting up](#setting-up). |
 | `lsp --check <file.reel> …` | Prints each file's problems (or `no problems`), exits 1 on an error: the grammar, and, for a script in an app with a `kit.dart`, a `phone` whose screen the kit does not stage. Pure Dart: it runs anywhere and needs no build. Without `--check`: the language server on stdin and stdout (VS Code: `editors/vscode/` in the BlaqReel repository). |
-| `storyboard <film.reel> [--open] [--out <file>]` | The film's plan as one page, from its script alone: nothing is built or launched, so it takes a moment. A panel a shot (each scene cut at its camera's keys; a stretch under 1.2 s joins the next), each with a sketch of its framing (the ground's colours, the phones sized, placed and turned by the camera, the words) with the camera's move drawn on it as arrows, then what the app does, the camera in words, the words on screen, the voice lines and cues that start in it, and how the scene ends. A shot where nothing acts in the app says so in red, and the command counts them. A switch shows each shape of the film's `export`, made as BlaqReel makes it (the film's frame kept whole, the ground grown round it, each scene's nudge applied). A note box on every panel, kept in the browser, and a button that copies them all, one line a shot. Writes `app_reels/out/board/<film>.html`. The screens are placeholders with their names: the stills and the render show the app. |
+| `storyboard <film.reel> [--open] [--out <file>]` | The film's plan as one page that plays, from its script and the screen sketches in `app_reels/screens.json` ([Screen sketches](#screen-sketches)): nothing is built or launched, so it takes a moment. A player at the top runs the whole film (play, pause, scrub) and a panel a shot (each scene cut at its camera's keys; a stretch under 1.2 s joins the next) plays its shot when clicked: the camera's keys and eases, moves into the screen and dolly zooms, the phones' keys and presets, lifted parts and their paths, the words and their reveals, the app's actions drawn on the sketched screen, the joins, the voice as captions. A sketch of the motion worked out in the browser, not the render. Each panel shows its frame with the camera's move drawn on it as arrows, what the app does, the camera in words, the words on screen, the voice lines and cues that start in it, and how the scene ends. A shot where nothing acts in the app says so in red, and the command counts them; a screen with no sketch is a placeholder, and the command names it. A switch shows each shape of the film's `export`, made as BlaqReel makes it (the film's frame kept whole, the ground grown round it, each scene's nudge applied). A note box on every panel, kept in the browser, and a button that copies them all, one line a shot. Writes `app_reels/out/board/<film>.html`. |
 | `stills <film.reel> [--at 2s,4.5s,45f \| --every 1s] [--changed] [--warm 10\|off]` | PNG stills and a contact sheet. By default four a scene (6 %, 35 %, 65 %, 94 % of the way through) and the middle of each join. Only the frames needed are drawn: each still is replayed from the start of the earliest scene showing on it. Writes `app_reels/out/stills/<film>/`. `--changed` keeps each still of the last sheet whose key is unchanged and draws only the rest (below). Under a still it warns when words over the frame (a `text` or `title`, line by line as drawn) run onto a phone's screen, and `stills.json` lists them as `wordsOverScreen`. The render app stays up out of sight for `--warm` minutes (10) after, so the next call skips its start; `--warm off` launches it for this call alone and tells a warm one to quit. The last line says where the time went. `--format`, `--fps`, `--lang` and `--hooks` are the JSON reels': given for a `.reel`, each is named as doing nothing. |
 | `render <film.reel>` | The film's MP4 with its sound mixed under it, at the film's own size and rate: `app_reels/out/render/<film>/<film>.mp4`. Prints the path, frames, length, size, time taken, the sound (music, cues, voice lines, LUFS) and the report's path. `--no-audio` renders it silent; `--open` and `--reveal` show the MP4. The other JSON-reel options (`--format`, `--4k`, `--quick`, `--draft`, `--fps`, `--loudness`, `--jobs`, …) do nothing for a `.reel`, and the command says so for each one given: a film's size and rate are its own, and other shapes come from `export`. |
 | `export <film.reel> [--list] [--only id,id] [--out <dir>]` | Everything the film's `export` block lists, each file in its own launch, one at a time, each checked with ffprobe (size, frames, length, alpha); writes `export.json`. `--list` prints the files and their ids and makes none. Builds the Mac app first when it is stale, as `render` does. |

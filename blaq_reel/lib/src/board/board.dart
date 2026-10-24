@@ -266,6 +266,8 @@ class Board {
     required this.scenes,
     required this.shapes,
     required this.shots,
+    required this.starts,
+    required this.script,
   });
 
   /// The film's name.
@@ -286,6 +288,13 @@ class Board {
   /// Its shots, in order.
   final List<BoardShot> shots;
 
+  /// Where each scene starts, on the film's clock, in seconds.
+  final List<double> starts;
+
+  /// The script itself, as the page plays it: each line's form, its
+  /// values and its lines, from the film (or the lone scene) down.
+  final Map<String, Object?> script;
+
   /// It as the page reads it.
   Map<String, Object?> toJson() => {
     'film': film,
@@ -295,8 +304,26 @@ class Board {
     'scenes': scenes,
     'shapes': [for (final s in shapes) s.toJson()],
     'shots': [for (final s in shots) s.toJson()],
+    'starts': [for (final s in starts) _r(s)],
+    'script': script,
   };
 }
+
+/// [line] and its lines as the page reads them: `f` its form, `v` its
+/// values (a size as `[w, h]`), `c` its lines.
+Map<String, Object?> _tree(ScriptLine line) => {
+  'f': line.form.id,
+  if (line.values.isNotEmpty)
+    'v': {for (final e in line.values.entries) e.key: _plainValue(e.value)},
+  if (line.children.isNotEmpty) 'c': [for (final c in line.children) _tree(c)],
+};
+
+Object? _plainValue(Object? v) => switch (v) {
+  (final num a, final num b) => [a, b],
+  final List<Object?> l => [for (final x in l) _plainValue(x)],
+  num _ || String _ || bool _ || null => v,
+  _ => '$v',
+};
 
 /// The board of the film in [source], or a [FormatException] naming the
 /// script's first error.
@@ -476,6 +503,8 @@ Board boardOf(String source) {
     ],
     shapes: shapes,
     shots: shots,
+    starts: starts,
+    script: _tree(root),
   );
 }
 

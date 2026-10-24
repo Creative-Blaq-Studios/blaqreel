@@ -125,6 +125,45 @@ void main() {
       expect(page, contains(r'<\/script>Coffee'));
     });
 
+    test('given a board, then the page carries the script whole for the '
+        'player: the film, its scenes with their lines, a size as [w, h], '
+        'and where each scene starts', () {
+      final json = boardOf(_film).toJson();
+      final script = json['script']! as Map<String, Object?>;
+      expect(script['f'], 'film');
+      final lines = (script['c']! as List).cast<Map<String, Object?>>();
+      final size = lines.firstWhere((l) => l['f'] == 'size');
+      expect((size['v']! as Map)['size'], [1080, 1920]);
+      final scenes = lines.where((l) => l['f'] == 'scene').toList();
+      expect(scenes.length, 2);
+      final phone = (scenes.first['c']! as List)
+          .cast<Map<String, Object?>>()
+          .firstWhere((l) => l['f'] == 'phone');
+      final type = (phone['c']! as List).cast<Map<String, Object?>>().first;
+      expect(type['f'], 'type');
+      expect((type['v']! as Map)['text'], 'Coffee forty rand');
+      expect(json['starts'], [0, 9]);
+    });
+
+    test('given screen sketches, then the page draws from them, and words '
+        'in a sketch cannot close the script either', () {
+      final page = boardPage(
+        boardOf(_film),
+        app: 'Khumio',
+        screens: {
+          'screens': {
+            'say-it': {
+              'blocks': [
+                {'kind': 'top', 'title': '</script>Say it'},
+              ],
+            },
+          },
+        },
+      );
+      expect(page, contains(r'<\/script>Say it'));
+      expect(page, isNot(contains('</script>Say it')));
+    });
+
     test('given a script with an error, then reading it names the line', () {
       expect(
         () => boardOf('film "x"\n  scene "a" 2s\n    phone\n'),

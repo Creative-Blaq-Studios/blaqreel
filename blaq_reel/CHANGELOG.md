@@ -16,7 +16,23 @@
 - The skill shows the person the storyboard before anything renders, for
   a new film and for an edit, under every `asks` ("decide everything for
   me" included), and turns their notes into script edits until they
-  approve it. The first build runs in the background while they read it.
+  approve it. It comes straight after the questions, before the screens
+  are set up or anything is built; the first build runs in the background
+  while they read it.
+- **The storyboard plays.** A player at the top runs the whole film
+  (play, pause, scrub, each shape) and each panel plays its shot: the
+  camera's keys and eases, moves into the screen and dolly zooms, the
+  phones' keys and presets, lifted parts and their paths, the words and
+  their reveals, the app's actions drawn on its screen (typing, taps,
+  scrolls, pills, rings, counts, scans and the rest), the joins, and the
+  voice as captions. All from the script, in the browser.
+- **Screen sketches**: `app_reels/screens.json`, written by the agent
+  from each screen's code (its blocks, words, demo values, the lifted
+  widgets' names, the typing seams), draws the screens on the storyboard
+  so they look like the app. A screen with no sketch is a placeholder, and
+  `storyboard` names it.
+- The skill writes anything longer than a line in the chat before asking
+  about it, so it shows where a question's body does not.
 
 ### The skill: techniques, styles, variety
 

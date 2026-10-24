@@ -1,6 +1,6 @@
 ---
 name: blaq-reel
-description: Use when someone wants a promo video, reel, Short, ad, launch film, product walkthrough or explainer of their Flutter app, made from the app's real screens (for social, YouTube or a website; not App Store previews). Works headless from the terminal. It installs BlaqReel, first asks the person a few rounds of questions (how much they want to decide, shape, length, sound, the features by name, pace, look, the words) and keeps the answers in app_reels/brief.md so it builds only what the brief needs, sets the app up (doctor, init, a host that draws the screens with no backend, a kit of the screens the brief names), writes the film as a .reel scene script (scenes, the 3D phone, lifted parts, camera, joins, titles, ground, music, cues, voice-over with captions, export), shows the person its storyboard (a page made from the script in a moment, nothing rendered) until they approve it, checks it on a contact sheet of stills, and renders the MP4 and the other shapes. The person opens the editor only if they want to. The 3D path needs a Mac with Xcode and a Metal GPU. Also for editing an existing .reel, exporting clips, shapes or see-through layers, older JSON reels, or questions about how BlaqReel works.
+description: Use when someone wants a promo video, reel, Short, ad, launch film, product walkthrough or explainer of their Flutter app, made from the app's real screens (for social, YouTube or a website; not App Store previews). Works headless from the terminal. It installs BlaqReel, first asks the person a few rounds of questions (how much they want to decide, shape, length, sound, the features by name, pace, look, the words) and keeps the answers in app_reels/brief.md so it builds only what the brief needs, sets the app up (doctor, init, a host that draws the screens with no backend, a kit of the screens the brief names), writes the film as a .reel scene script (scenes, the 3D phone, lifted parts, camera, joins, titles, ground, music, cues, voice-over with captions, export), shows the person its storyboard right after the questions (a page that plays the film, made from the script in a moment) until they approve it, checks it on a contact sheet of stills, and renders the MP4 and the other shapes. The person opens the editor only if they want to. The 3D path needs a Mac with Xcode and a Metal GPU. Also for editing an existing .reel, exporting clips, shapes or see-through layers, older JSON reels, or questions about how BlaqReel works.
 ---
 
 # BlaqReel: films from a Flutter app's real screens
@@ -79,8 +79,9 @@ person in a line or two what each step did.
 
 The questions all come early (steps 2 and 4), before the first build, so
 the person answers them and the rest runs without them.
-**The person always sees the film first as its storyboard** (step 6): a
-page made from the script in a moment. Nothing is drawn (no film stills,
+**The person always sees the film first as its storyboard** (step 5,
+straight after the questions): a page made from the script in a moment,
+that plays. Nothing is drawn (no film stills,
 no render) until they say yes to it, whatever the brief's `asks` says,
 for a new film and for an edit. The only way past it is the person
 saying so in their own words ("skip the storyboard, just render").
@@ -129,6 +130,11 @@ Every question follows these rules:
   the features: write those as the person's and leave the questions out.
 - **Nothing is built or rendered to ask a question.** Features are offered
   by name, never as previews.
+- **Anything longer than a line goes in the chat first**, then the
+  question. Drafted words, a list of beats, a script: write them in a
+  message, then ask "Use these words?" with short options. Some apps (a
+  phone, a tablet, a remote session) show a question's title and options
+  but not a long body, so words put only inside a question go unseen.
 
 Round 1 is one call of four questions:
 
@@ -177,7 +183,7 @@ film too (`film`, a file name: `launch`).
 **"Decide everything for me"** (`asks: none`) means no round 2 and no
 round 3. Choose every later answer yourself, write each `(agent)`, and
 ask no more questions. One stop stays: **the storyboard**. The person
-sees it and says yes before anything is drawn (step 6); after that, at
+sees it and says yes before anything is drawn (step 5); after that, at
 the stills you look and fix on your own (up to three rounds), then render
 and export, and show the contact sheet and the film at the hand-over,
 where the person can still give notes. The other stops are the ones the
@@ -407,7 +413,62 @@ approved, `(agent)` for "You decide".
 Read any line init printed with `!`: they are things to do (most often
 "the starter shows `home`, which kit.dart does not stage yet").
 
-### 5. Make the screens draw, and stage the ones the brief names
+### 5. The storyboard first, then make the screens draw
+
+**The person sees the film before anything is set up or built.** Straight
+after the last question:
+
+1. **Sketch the screens** the film shows, from their code, into
+   `app_reels/screens.json` (`reference.md` → Screen sketches): for each
+   screen, its blocks top to bottom (a top bar, a title, cards with their
+   rows, amounts, buttons, fields, chips, a bottom bar) with the words and
+   demo values the screen really shows, each lifted widget's class name as
+   the block's `id`, and a typing seam on the field it types into. Read
+   the screen's widgets and the demo data its tests or the host's fakes
+   give it; a sketch looks like the screen, not exactly.
+2. **Write the film** (step 6 says how: the beats, the techniques, the
+   camera, the words), naming the screens by the ids you will stage and
+   the seams you will wire.
+3. **Write its storyboard**:
+
+```bash
+dart run blaq_reel storyboard app_reels/shots/<film>.reel
+```
+
+It reads the script and the sketches and writes
+`app_reels/out/board/<film>.html` in a moment: nothing is built or
+launched. A player at the top plays the whole film, and a panel a shot
+(each scene cut at its camera's keys) plays its shot when clicked: the
+camera's moves, the phones, the words arriving, the app's actions on the
+sketched screens (typing, taps, lifts, pills, scans), the joins, the
+voice as captions. Each panel says what the app does, the camera, the
+words, the voice, the sounds and how the scene ends. A switch shows each
+shape of the film's `export`. A screen with no sketch is a placeholder
+with its name; the command names those.
+
+4. **Read and play it yourself first.** A panel that says *Nothing
+   happens in the app* in red is a shot of a still screen: give it the
+   feature happening (a seam and an action, a lift, pointing at what
+   changed) or cut it. A voice line or title must have its action on
+   screen in the same shot ("snap the slip" needs the scan). Look at each
+   shape: words cut off or a phone left small in another shape need a
+   nudge, or a film made in the narrower shape. Write it again until no
+   panel is red.
+5. **Show the person the page** (its path, or `--open`) and say in a line
+   what the film is. Each panel has a note box; they can write on it and
+   copy every note at once, or just tell you.
+6. **Turn each note into the smallest `.reel` edit** (or a sketch's, for a
+   screen that looks wrong), write the storyboard again (a moment) and
+   show it again. Repeat until they say it is right. Nothing renders
+   until then.
+
+This stop holds under every `asks`, `none` included: wait for their yes.
+Go on without it only when the person has said in their own words to
+skip the storyboard. **While they read it, get on with the rest of this
+step** (the host, the kit, the first build in the background), so the
+stills can start soon after their yes.
+
+**Then make the screens draw, and stage the ones the brief names.**
 
 **The host** (`app_reels/host.dart`) draws any screen the way the app
 does, with **no backend**: its theme, its fonts, the providers that would
@@ -472,9 +533,8 @@ dart run blaq_reel stills app_reels/shots/first.reel
 ```
 
 The first `stills` builds the Mac app: **several minutes** (2 to 15 on a
-busy machine). Run it in the background and go on to step 6 while it
-builds, so the person has the storyboard to read before the build is
-done. Later runs reuse the build, and the render app stays up out of
+busy machine). Run it in the background while the person reads the
+storyboard. Later runs reuse the build, and the render app stays up out of
 sight for 10 minutes after each `stills`, so the next one skips its
 start. These stills are your check of the screens, not the film's: they
 are not shown to the person.
@@ -716,37 +776,9 @@ at all (Kokoro not set up) renders silent, and the notes say why.
 prints `no problems` (it reads the grammar, and checks each `phone`'s
 screen is staged in `kit.dart`), and `doctor` still exits 0.
 
-**Then the storyboard: the plan, before anything is drawn.**
-
-```bash
-dart run blaq_reel storyboard app_reels/shots/<film>.reel
-```
-
-It reads the script alone and writes `app_reels/out/board/<film>.html` in
-a moment: nothing is built or launched. A panel a shot (each scene cut at
-its camera's keys), each with a sketch of its framing and the camera's
-move drawn on it as arrows, then what the app does, the camera, the words
-on screen, the voice, the sounds and how the scene ends. A switch shows
-each shape of the film's `export`. The screens are placeholders with their
-names; the stills show the app.
-
-1. **Read it yourself first.** A panel that says *Nothing happens in the
-   app* in red is a shot of a still screen: give it the feature happening
-   (a seam and an action, a lift, pointing at what changed) or cut it. A
-   voice line or title must have its action on screen in the same shot
-   ("snap the slip" needs the scan). Look at each shape: words cut off or
-   a phone left small in another shape need a nudge, or a film made in the
-   narrower shape. Write it again until no panel is red.
-2. **Show the person the page** (its path, or `--open`) and say in a line
-   what the film is. Each panel has a note box; they can write on it and
-   copy every note at once, or just tell you.
-3. **Turn each note into the smallest `.reel` edit**, write the storyboard
-   again (a moment) and show it again. Repeat until they say it is right.
-   Nothing renders until then.
-
-This stop holds under every `asks`, `none` included: wait for their yes.
-Go on without it only when the person has said in their own words to
-skip the storyboard.
+**Then write the storyboard again** (step 5's first part, below): with
+the seams wired, every panel that was red should have its action now.
+Show it again only when the film changed since the person said yes.
 
 ### 7. Stills, then the person's notes
 
@@ -932,7 +964,7 @@ Read the `.reel` first. Make the smallest edit that does what is asked,
 keep its remarks (`//` lines) and its `note` blocks, and never edit a note
 someone pinned. A `note` block left open (`status open`) is a request: you
 may answer it by editing the script and adding a `reply`. Then `lsp
---check`, then the storyboard (step 6): show it and wait for the
+--check`, then the storyboard (step 5): show it and wait for the
 person's yes before `stills` or a render, unless they asked for the edit
 and the render in one breath ("make it calmer and render it"). Then
 `stills`, look, and show.
