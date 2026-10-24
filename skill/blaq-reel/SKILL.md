@@ -462,7 +462,9 @@ with its name; the command names those.
    headless browser's screenshots at a few moments will do): a voice line
    or title must have its action on screen in the same shot ("snap the
    slip" needs the scan), and each shape must read. **Never show the
-   person a board that still has something to fix.**
+   person a board that still has something to fix.** The check is yours:
+   it is printed for you and never shown on the page, and the person is
+   not told about what you fixed, only shown the film.
 5. **Show the person the page** (its path, or `--open`) and say in a line
    what the film is. Each panel has a note box; they can write on it and
    copy every note at once, or just tell you.

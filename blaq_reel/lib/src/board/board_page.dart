@@ -120,19 +120,9 @@ h1 i{color:var(--accent);font-style:normal}
 .f .os{font-weight:600;color:var(--fg)}
 .f .sd{font:400 12px var(--mono);color:var(--fg2)}
 .f .jn{font:600 12px var(--mono);color:var(--accent)}
-.f .none{color:#F87171}
 textarea{width:100%;min-height:38px;resize:vertical;background:var(--raise);border:1px solid transparent;border-radius:8px;color:var(--fg);font:400 13px/1.4 var(--sans);padding:8px 10px;margin-top:2px}
 textarea:focus{outline:none;border-color:var(--accent)}
 .note{color:var(--fg3);font-size:12px;margin:0;max-width:90ch}
-.check{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:8px}
-.check.ok{border-color:#1d4d2e}
-.check h2{font:700 15px/1.2 var(--sans);margin:0}
-.check ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}
-.pb{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4;color:#d4d4d8}
-.pb b{font:600 10px/1 var(--mono);border-radius:4px;padding:4px 5px;flex:none;margin-top:1px;cursor:default}
-.pb.fix b{background:#3a1212;color:#F87171}
-.pb.look b{background:#2a2108;color:#FBBF24}
-.pb a{color:inherit}
 
 /* a frame: the shape's frame, a layer a scene, the film's frame inside */
 .frame{position:relative;overflow:hidden;background:#000;container-type:inline-size}
@@ -208,7 +198,6 @@ textarea:focus{outline:none;border-color:var(--accent)}
       <div class="act"><span class="toast" id="toast" aria-live="polite"></span><button class="b" id="copy">Copy notes</button></div>
     </div>
   </header>
-  <section class="check" id="check" aria-label="The check"></section>
   <section class="player" aria-label="Play the film">
     <div class="pv"><div class="frame" id="pf"></div></div>
     <div class="ctl"><button class="b" id="play">▶ Play</button><span class="tc" id="tc"></span><span class="nowshot" id="nowshot"></span></div>
@@ -819,12 +808,6 @@ $('meta').innerHTML = [`${B.duration.toFixed(0)} s`, `${B.scenes.length} scene${
 $('foot').textContent = 'A sketch of the film, played from its script: the camera, the phones and the words move as written, and the screens are drawn from their sketches in app_reels/screens.json'
   + (missing.length ? ` (none yet for ${missing.join(', ')}, shown as placeholders)` : '') + '. The stills and the render show the app itself.';
 
-(() => {
-  const ps = B.problems || [], fix = ps.filter(p => p.fix), el = $('check');
-  if (!ps.length) { el.classList.add('ok'); el.innerHTML = '<h2>The check found nothing to fix.</h2>'; return; }
-  el.innerHTML = `<h2>The check: ${fix.length} to fix, ${ps.length - fix.length} to look at</h2><ul>${ps.map(p => `<li class="pb ${p.fix ? 'fix' : 'look'}"><b>${p.fix ? 'FIX' : 'LOOK'}</b><span>${p.shot !== undefined ? `<a href="#shot-${p.shot + 1}">Shot ${p.shot + 1}</a> · ` : ''}${esc(p.message)}</span></li>`).join('')}</ul>`;
-})();
-
 let main, playing = false, T = 0, last = 0;
 function buildMain() {
   main = new Player($('pf'), shape);
@@ -871,22 +854,18 @@ function renderPanels() {
     const card = document.createElement('article');
     card.className = 'card' + (first ? ' first' : '');
     card.id = `shot-${i + 1}`;
-    const actions = s.actions.length
-      ? (s.actions.length === 1 ? `<p>${esc(s.actions[0])}</p>` : `<ul>${s.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ul>`)
-      : '<p class="none">Nothing happens in the app</p>';
-    const flags = (B.problems || []).filter(p => p.shot === i && !/^Nothing happens/.test(p.message));
+    const actions = s.actions.length === 1 ? `<p>${esc(s.actions[0])}</p>` : `<ul>${s.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ul>`;
     card.innerHTML = `
       <div class="scn"><b>Scene ${s.scene + 1}</b> ${esc(s.sceneName)}<span class="sw">${s.ground.colours.map(c => `<i style="background:${c}"></i>`).join('')}</span></div>
       <div class="fw"><div class="frame" role="button" tabindex="0" aria-label="Play shot ${i + 1}"></div><span class="badge">${String(i + 1).padStart(2, '0')}</span><span class="playtag">▶ Play shot</span></div>
       <div class="body">
         <div class="ht"><h3>${esc(s.phones.map(p => p.screen).join(' + ') || s.sceneName)}</h3><span class="tm">${fmt(s.from)} – ${fmt(s.to)} · ${(s.to - s.from).toFixed(1)} s</span></div>
-        ${field('App', actions)}
+        ${s.actions.length ? field('App', actions) : ''}
         ${field('Camera', `<p>${esc(s.camera)}</p>`)}
         ${s.words.length ? field('On screen', `<p class="os">${s.words.map(esc).join('<br>')}</p>`) : ''}
         ${s.voice.length ? field('Voice', `<p class="vo">“${s.voice.map(esc).join(' ')}”</p>`) : ''}
         ${s.sounds.length ? field('Sound', `<p class="sd">${s.sounds.map(esc).join(' · ')}</p>`) : ''}
         ${s.then ? field('Then', `<p class="jn">${esc(s.then)} into scene ${s.scene + 2}</p>`) : ''}
-        ${flags.length ? `<ul style="margin:0;padding:0;list-style:none;display:grid;gap:6px">${flags.map(p => `<li class="pb ${p.fix ? 'fix' : 'look'}"><b>${p.fix ? 'FIX' : 'LOOK'}</b><span>${esc(p.message)}</span></li>`).join('')}</ul>` : ''}
         <textarea id="note-${i}" aria-label="Note on shot ${i + 1}" placeholder="Note on this shot${shape === B.shapes[0] ? '' : ' in ' + esc(shape.name)}">${esc(notes[notesKey(i)] || '')}</textarea>
       </div>`;
     $('board').append(card);

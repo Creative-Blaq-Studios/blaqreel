@@ -296,7 +296,8 @@ class Board {
   /// values and its lines, from the film (or the lone scene) down.
   final Map<String, Object?> script;
 
-  /// What the board's check found, in shot order.
+  /// What the board's check found, in shot order: for the agent, on the
+  /// command line, never on the page the person sees.
   final List<BoardProblem> problems;
 
   /// It as the page reads it.
@@ -310,7 +311,6 @@ class Board {
     'shots': [for (final s in shots) s.toJson()],
     'starts': [for (final s in starts) _r(s)],
     'script': script,
-    'problems': [for (final p in problems) p.toJson()],
   };
 }
 
