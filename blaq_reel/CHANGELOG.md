@@ -13,8 +13,10 @@
   film's `export`; every panel has a note, and one button copies them all
   for the agent. Writes `app_reels/out/board/<film>.html`. A JSON reel by
   name still gets its rendered frames.
-- The skill shows the person the storyboard before anything renders, and
-  turns their notes into script edits until they approve it.
+- The skill shows the person the storyboard before anything renders, for
+  a new film and for an edit, under every `asks` ("decide everything for
+  me" included), and turns their notes into script edits until they
+  approve it. The first build runs in the background while they read it.
 
 ### The skill: techniques, styles, variety
 

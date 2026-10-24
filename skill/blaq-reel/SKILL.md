@@ -40,6 +40,10 @@ Run every command from the app's folder as `dart run blaq_reel <command>`.
   dev dependency. Everything BlaqReel adds lives in `app_reels/`.
 - **Ask before installing anything system-wide** (Xcode, FFmpeg, Homebrew
   packages, Python, whisper.cpp). Say what it is for and how big it is.
+- **The storyboard comes first.** Before any still of the film or any
+  render, the person sees the film's storyboard (`storyboard <film>.reel`)
+  and says yes, for a new film and for an edit, under every `asks`. Only
+  the person can skip it, in their own words.
 - **Pure product.** The film shows the app: its screens, type, shapes and
   light. No people, presenters, faces, hands or characters, in generated
   media or anywhere else.
@@ -75,8 +79,11 @@ person in a line or two what each step did.
 
 The questions all come early (steps 2 and 4), before the first build, so
 the person answers them and the rest runs without them.
-The person sees the film first as its storyboard (end of step 6): a page
-made from the script in a moment, approved before anything renders.
+**The person always sees the film first as its storyboard** (step 6): a
+page made from the script in a moment. Nothing is drawn (no film stills,
+no render) until they say yes to it, whatever the brief's `asks` says,
+for a new film and for an edit. The only way past it is the person
+saying so in their own words ("skip the storyboard, just render").
 
 ### 1. Install BlaqReel's skill
 
@@ -169,10 +176,12 @@ film too (`film`, a file name: `launch`).
 
 **"Decide everything for me"** (`asks: none`) means no round 2 and no
 round 3. Choose every later answer yourself, write each `(agent)`, and
-run to the end without another question: at the stills you look and fix
-on your own (up to three rounds), then render and export, and show the
-contact sheet and the film at the hand-over, where the person can still
-give notes. The only stops left are the ones the rules require: a yes
+ask no more questions. One stop stays: **the storyboard**. The person
+sees it and says yes before anything is drawn (step 6); after that, at
+the stills you look and fix on your own (up to three rounds), then render
+and export, and show the contact sheet and the film at the hand-over,
+where the person can still give notes. The other stops are the ones the
+rules require: a yes
 before installing anything system-wide (Xcode, FFmpeg, Homebrew packages,
 Python, whisper.cpp) or changing the global git configuration (`gh auth
 setup-git`), the person's own GitHub sign-in if access is missing, and,
@@ -463,11 +472,14 @@ dart run blaq_reel stills app_reels/shots/first.reel
 ```
 
 The first `stills` builds the Mac app: **several minutes** (2 to 15 on a
-busy machine). Later runs reuse the build, and the render app stays up out
-of sight for 10 minutes after each `stills`, so the next one skips its
-start.
+busy machine). Run it in the background and go on to step 6 while it
+builds, so the person has the storyboard to read before the build is
+done. Later runs reuse the build, and the render app stays up out of
+sight for 10 minutes after each `stills`, so the next one skips its
+start. These stills are your check of the screens, not the film's: they
+are not shown to the person.
 
-**Check:** `doctor` exits 0, and you have opened
+**Check (before step 7):** `doctor` exits 0, and you have opened
 `app_reels/out/stills/first/contact.png` and looked at it: the app's real
 screen on the phone, in its own fonts and theme, with data, not an error
 or a blank. If not, see `reference.md` → When it goes wrong.
@@ -732,7 +744,9 @@ names; the stills show the app.
    again (a moment) and show it again. Repeat until they say it is right.
    Nothing renders until then.
 
-Under `asks: none`, skip 2 and 3: fix what you find in 1, then go on.
+This stop holds under every `asks`, `none` included: wait for their yes.
+Go on without it only when the person has said in their own words to
+skip the storyboard.
 
 ### 7. Stills, then the person's notes
 
@@ -918,7 +932,10 @@ Read the `.reel` first. Make the smallest edit that does what is asked,
 keep its remarks (`//` lines) and its `note` blocks, and never edit a note
 someone pinned. A `note` block left open (`status open`) is a request: you
 may answer it by editing the script and adding a `reply`. Then `lsp
---check`, `stills`, look, and show.
+--check`, then the storyboard (step 6): show it and wait for the
+person's yes before `stills` or a render, unless they asked for the edit
+and the render in one breath ("make it calmer and render it"). Then
+`stills`, look, and show.
 
 ## Older JSON reels
 
