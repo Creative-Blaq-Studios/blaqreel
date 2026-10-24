@@ -16,6 +16,7 @@ import '../src/narration/variants.dart';
 import '../src/sfx.dart';
 import 'ai.dart';
 import 'beats_command.dart';
+import 'board_command.dart';
 import 'brief.dart';
 import 'categories.dart';
 import 'claude_run.dart';
@@ -1580,22 +1581,37 @@ class _Looks extends _ReelCommand {
 }
 
 class _Storyboard extends _ReelCommand {
+  _Storyboard() {
+    argParser.addOption(
+      'out',
+      valueHelp: 'file',
+      help:
+          'A .reel: write the page here (app_reels/out/board/<film>.html '
+          'when left out).',
+    );
+  }
+
   @override
-  String get category => jsonCategory;
+  String get category => filmCategory;
 
   @override
   String get name => 'storyboard';
 
   @override
   String get description =>
-      'A frame from every scene with its timing, words and sounds, and room '
-      'for notes: approve it before rendering.';
+      'The plan of a film (.reel), from its script alone in a moment: a '
+      'panel a shot with a sketch of its framing, what happens, the camera, '
+      'the words, the voice, and room for notes. Approve it before '
+      'rendering. A JSON reel by name gets a rendered frame a scene.';
 
   @override
-  String get invocation => 'blaq_reel storyboard <reel>';
+  String get invocation => 'blaq_reel storyboard <film.reel> [--open] | <reel>';
 
   @override
   Future<int> run() async {
+    if (isSceneScript(reelName())) {
+      return storyboardSceneScript(argResults!, usage);
+    }
     final project = Project.find();
     final reel = reelName();
     final r = argResults!;

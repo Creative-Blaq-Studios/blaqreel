@@ -1,0 +1,785 @@
+// A film's storyboard, read from its script alone: the shots (each scene
+// cut at its camera's keys), what happens in each in plain words, and a
+// sketch of each shot's framing. Pure Dart over the script's tree, so the
+// command line writes it in a moment with nothing built or launched: the
+// plan of the film, for the person to approve before anything renders.
+//
+// The sketch is the camera's framing worked out simply (how big the phone
+// is from the camera's distance, where it sits from the aim, how it is
+// turned from the turn and tilt), close to the render, not the render.
+import 'dart:math' as math;
+
+import '../script/parser.dart';
+import '../script/tree.dart';
+
+/// The shortest shot the board shows on its own, in seconds: a stretch
+/// between camera keys shorter than this joins the shot after it.
+const double boardShortestShot = 1.2;
+
+/// A camera key, its missing values carried from the key before.
+class BoardCamera {
+  /// A camera at [t].
+  const BoardCamera({
+    required this.t,
+    this.yaw = 0,
+    this.pitch = 0,
+    this.distance = 23,
+    this.fov = 35,
+    this.aimX = 0,
+    this.aimY = 0,
+  });
+
+  /// When, on its scene's clock.
+  final double t;
+
+  /// Turn and tilt, in degrees.
+  final double yaw, pitch;
+
+  /// From the eye to what it looks at, in world units (1 = 100 points).
+  final double distance;
+
+  /// The vertical field of view, in degrees.
+  final double fov;
+
+  /// Where it looks, in world units.
+  final double aimX, aimY;
+
+  /// This camera with [o]'s values over it.
+  BoardCamera over(Map<String, Object?> o, double t) => BoardCamera(
+    t: t,
+    yaw: _d(o['yaw']) ?? yaw,
+    pitch: _d(o['pitch']) ?? pitch,
+    distance: _d(o['distance']) ?? distance,
+    fov: _d(o['fov']) ?? fov,
+    aimX: _d(o['targetX']) ?? aimX,
+    aimY: _d(o['targetY']) ?? aimY,
+  );
+
+  /// The camera part of the way ([k], 0 to 1) from this one to [b].
+  BoardCamera lerp(BoardCamera b, double k) => BoardCamera(
+    t: t + (b.t - t) * k,
+    yaw: yaw + (b.yaw - yaw) * k,
+    pitch: pitch + (b.pitch - pitch) * k,
+    distance: distance + (b.distance - distance) * k,
+    fov: fov + (b.fov - fov) * k,
+    aimX: aimX + (b.aimX - aimX) * k,
+    aimY: aimY + (b.aimY - aimY) * k,
+  );
+}
+
+/// Where a phone is drawn in a frame, as fractions of it.
+class BoardPhone {
+  /// A phone in a frame.
+  const BoardPhone({
+    required this.screen,
+    required this.x,
+    required this.y,
+    required this.height,
+    required this.yaw,
+    required this.pitch,
+  });
+
+  /// The kit screen it shows.
+  final String screen;
+
+  /// Its middle, as fractions of the frame's width and height.
+  final double x, y;
+
+  /// Its body's height, as a fraction of the frame's height.
+  final double height;
+
+  /// How it is turned to the camera, in degrees.
+  final double yaw, pitch;
+
+  /// It as the page reads it.
+  Map<String, Object?> toJson() => {
+    'screen': screen,
+    'x': _r(x),
+    'y': _r(y),
+    'height': _r(height),
+    'yaw': _r(yaw),
+    'pitch': _r(pitch),
+  };
+}
+
+/// Words drawn in a frame.
+class BoardWords {
+  /// Words in a frame.
+  const BoardWords({
+    required this.text,
+    required this.x,
+    required this.y,
+    required this.size,
+    required this.colour,
+    this.accent,
+    this.logo = false,
+  });
+
+  /// What they say (a logo's name for a logo), braces kept for the accent.
+  final String text;
+
+  /// Their middle, as fractions of the frame.
+  final double x, y;
+
+  /// Their size, as a fraction of the frame's width.
+  final double size;
+
+  /// Their colour, `#rrggbb`.
+  final String colour;
+
+  /// The colour of the words in braces, `#rrggbb`, when the script sets
+  /// one.
+  final String? accent;
+
+  /// Whether this is a logo, not words.
+  final bool logo;
+
+  /// It as the page reads it.
+  Map<String, Object?> toJson() => {
+    'text': text,
+    'x': _r(x),
+    'y': _r(y),
+    'size': _r(size),
+    'colour': colour,
+    'accent': ?accent,
+    if (logo) 'logo': true,
+  };
+}
+
+/// One shot: a stretch of a scene between camera keys, with what happens
+/// in it and a sketch of where the camera ends up.
+class BoardShot {
+  /// A shot.
+  BoardShot({
+    required this.scene,
+    required this.sceneName,
+    required this.from,
+    required this.to,
+    required this.camera,
+    required this.actions,
+    required this.words,
+    required this.voice,
+    required this.sounds,
+    required this.ground,
+    required this.phones,
+    required this.drawn,
+    required this.move,
+    this.then,
+  });
+
+  /// Its scene's index.
+  final int scene;
+
+  /// Its scene's name.
+  final String sceneName;
+
+  /// Where it starts and ends, on the film's clock, in seconds.
+  final double from, to;
+
+  /// The camera across it, in words.
+  final String camera;
+
+  /// What the app and the film's marks do, a line each, in time order.
+  final List<String> actions;
+
+  /// The words on screen while it plays.
+  final List<String> words;
+
+  /// The voice lines that start in it.
+  final List<String> voice;
+
+  /// The sounds cued in it.
+  final List<String> sounds;
+
+  /// The ground behind it: its colours, `#rrggbb`, and its pattern (or
+  /// empty).
+  final ({List<String> colours, String pattern}) ground;
+
+  /// The phones as the camera ends the shot.
+  final List<BoardPhone> phones;
+
+  /// The words drawn in the shot's frame: every line on screen at some
+  /// point in it.
+  final List<BoardWords> drawn;
+
+  /// The camera's move, for the arrows drawn on the frame: `push`,
+  /// `pull`, `turn-left`, `turn-right`, `pan-left`, `pan-right`, `pan-up`,
+  /// `pan-down`, `into` or `hold`, the first that applies.
+  final String move;
+
+  /// How the scene ends, on its last shot: the join into the next.
+  final String? then;
+
+  /// It as the page reads it.
+  Map<String, Object?> toJson() => {
+    'scene': scene,
+    'sceneName': sceneName,
+    'from': _r(from),
+    'to': _r(to),
+    'camera': camera,
+    'actions': actions,
+    'words': words,
+    'voice': voice,
+    'sounds': sounds,
+    'ground': {'colours': ground.colours, 'pattern': ground.pattern},
+    'phones': [for (final p in phones) p.toJson()],
+    'drawn': [for (final w in drawn) w.toJson()],
+    'move': move,
+    'then': ?then,
+  };
+}
+
+/// A shape the film is made in, with its nudges by scene.
+class BoardShape {
+  /// A shape.
+  const BoardShape(this.name, this.width, this.height, this.nudges);
+
+  /// How the script names it (`9:16`).
+  final String name;
+
+  /// Its frame, in pixels.
+  final int width, height;
+
+  /// Each nudged scene's move (frame points) and size.
+  final Map<String, ({double x, double y, double scale})> nudges;
+
+  /// It as the page reads it.
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'width': width,
+    'height': height,
+    'nudges': {
+      for (final e in nudges.entries)
+        e.key: {'x': e.value.x, 'y': e.value.y, 'scale': e.value.scale},
+    },
+  };
+}
+
+/// A film's storyboard.
+class Board {
+  /// A board.
+  Board({
+    required this.film,
+    required this.width,
+    required this.height,
+    required this.duration,
+    required this.scenes,
+    required this.shapes,
+    required this.shots,
+  });
+
+  /// The film's name.
+  final String film;
+
+  /// Its frame, in pixels.
+  final int width, height;
+
+  /// How long it runs, in seconds.
+  final double duration;
+
+  /// Its scenes' names.
+  final List<String> scenes;
+
+  /// The shapes it is made in, its own first.
+  final List<BoardShape> shapes;
+
+  /// Its shots, in order.
+  final List<BoardShot> shots;
+
+  /// It as the page reads it.
+  Map<String, Object?> toJson() => {
+    'film': film,
+    'width': width,
+    'height': height,
+    'duration': _r(duration),
+    'scenes': scenes,
+    'shapes': [for (final s in shapes) s.toJson()],
+    'shots': [for (final s in shots) s.toJson()],
+  };
+}
+
+/// The board of the film in [source], or a [FormatException] naming the
+/// script's first error.
+Board boardOf(String source) {
+  final doc = parseScript(source);
+  final root = doc.root;
+  if (root == null || !doc.ok) {
+    final e = doc.errors.isEmpty ? null : doc.errors.first;
+    throw FormatException(
+      e == null
+          ? 'This is not a scene script.'
+          : 'Line ${doc.where(e.span.start)}: ${e.message}',
+    );
+  }
+  final film = root.form.id == 'film';
+  final (w, h) = _size(root) ?? (1080, 1920);
+  final filmGround = _ground(root);
+  final sceneLines = film ? root.childrenOf('scene').toList() : [root];
+  final joins = [
+    for (final c in root.children)
+      if (c.form.id.startsWith('join:')) c,
+  ];
+  // The scenes' starts: each after the last, less the join's overlap.
+  final starts = <double>[];
+  var at = 0.0;
+  for (var i = 0; i < sceneLines.length; i++) {
+    starts.add(at);
+    final length = _d(sceneLines[i].values['length']) ?? 6;
+    final join = i < joins.length ? joins[i] : null;
+    final overlap = join == null || join.form.id == 'join:cut'
+        ? 0.0
+        : (_d(join.values['for']) ?? 0);
+    at += length - overlap;
+  }
+  final duration = sceneLines.isEmpty
+      ? 0.0
+      : starts.last + (_d(sceneLines.last.values['length']) ?? 6);
+
+  // Film-level voice, cues and titles, on the film's clock.
+  final voice = <(double, String)>[];
+  final cues = <(double, String)>[];
+  final titles = <(ScriptLine, double)>[];
+  void sounds(ScriptLine owner, double start) {
+    for (final c in owner.children) {
+      if (c.form.id == 'voice') {
+        voice.add((start + (_d(c.values['at']) ?? 0), '${c.values['text']}'));
+      } else if (c.form.id == 'cue-sound' || c.form.id == 'cue') {
+        final what = c.values['sound'] ?? c.values['file'];
+        if (what != null) {
+          cues.add((start + (_d(c.values['at']) ?? 0), '$what'));
+        }
+      }
+    }
+  }
+
+  if (film) {
+    sounds(root, 0);
+    for (final t in root.childrenOf('title')) {
+      titles.add((t, 0));
+    }
+  }
+  for (var i = 0; i < sceneLines.length; i++) {
+    sounds(sceneLines[i], starts[i]);
+  }
+
+  final shots = <BoardShot>[];
+  for (var i = 0; i < sceneLines.length; i++) {
+    final s = sceneLines[i];
+    final length = _d(s.values['length']) ?? 6;
+    final start = starts[i];
+    final cams = _cameras(s);
+    final cuts = <double>{0, length};
+    for (final c in cams) {
+      cuts.add(c.t);
+    }
+    final camera = s.child('camera');
+    for (final m in camera?.children ?? const <ScriptLine>[]) {
+      if (m.form.id == 'into' || m.form.id == 'dolly') {
+        final a = _d(m.values['at']) ?? 0;
+        cuts
+          ..add(a)
+          ..add(a + (_d(m.values['for']) ?? 0));
+      }
+    }
+    final times = [
+      for (final t in cuts.toList()..sort())
+        if (t >= 0 && t <= length) t,
+    ];
+    final kept = <double>[0];
+    for (final t in times.skip(1)) {
+      if (t - kept.last >= boardShortestShot &&
+          length - t >= boardShortestShot) {
+        kept.add(t);
+      }
+    }
+    kept.add(length);
+    final join = i < joins.length && i + 1 < sceneLines.length
+        ? joins[i]
+        : null;
+    final ground = _ground(s) ?? filmGround ?? _defaultGround;
+    for (var k = 0; k + 1 < kept.length; k++) {
+      final a = kept[k], b = kept[k + 1];
+      if (b - a <= 1e-6) continue;
+      final ca = _cameraAt(cams, a), cb = _cameraAt(cams, b);
+      final last = k + 2 == kept.length;
+      bool inShot(double t) => t >= a - 1e-6 && t < b - 1e-6;
+      bool inFilm(double t) => t >= start + a - 1e-6 && t < start + b - 1e-6;
+      final into = [
+        for (final m in camera?.children ?? const <ScriptLine>[])
+          if (m.form.id == 'into' && inShot(_d(m.values['at']) ?? 0)) m,
+      ];
+      shots.add(
+        BoardShot(
+          scene: i,
+          sceneName: '${s.values['name'] ?? 'scene ${i + 1}'}',
+          from: start + a,
+          to: start + b,
+          camera: _cameraWords(ca, cb, camera, inShot),
+          actions: _actions(s, inShot, last: last),
+          words: [
+            for (final t in [...s.childrenOf('text'), ...s.childrenOf('logo')])
+              if (_shows(t, a, b, length)) _plain(t),
+            for (final (t, _) in titles)
+              if (_shows(t, start + a, start + b, duration)) _plain(t),
+          ],
+          voice: [
+            for (final (t, words) in voice)
+              if (inFilm(t)) words,
+          ],
+          sounds: [
+            for (final (t, what) in cues)
+              if (inFilm(t)) what,
+          ],
+          ground: ground,
+          phones: _phones(s, cb, b, w / h),
+          drawn: [
+            for (final t in [...s.childrenOf('text'), ...s.childrenOf('logo')])
+              if (_shows(t, a, b, length)) _drawn(t, w, h),
+            for (final (t, _) in titles)
+              if (_shows(t, start + a, start + b, duration)) _drawn(t, w, h),
+          ],
+          move: into.isNotEmpty ? 'into' : _move(ca, cb),
+          then: last && join != null ? _join(join) : null,
+        ),
+      );
+    }
+  }
+
+  final shapes = <BoardShape>[BoardShape(_ratio(w, h), w, h, const {})];
+  for (final e in root.childrenOf('export')) {
+    for (final f in e.childrenOf('format')) {
+      final aspect = '${f.values['aspect'] ?? ''}';
+      final size = f.values['size'];
+      final (fw, fh) = size is (int, int) ? size : _aspectPixels(aspect);
+      if (fw * h == fh * w && f.children.isEmpty) continue;
+      shapes.add(
+        BoardShape(aspect, fw, fh, {
+          for (final n in f.childrenOf('scene'))
+            '${n.values['scene']}': (
+              x: _d(n.values['x']) ?? 0,
+              y: _d(n.values['y']) ?? 0,
+              scale: _d(n.values['scale']) ?? 1,
+            ),
+        }),
+      );
+    }
+  }
+
+  return Board(
+    film: '${root.values['name'] ?? 'film'}',
+    width: w,
+    height: h,
+    duration: duration,
+    scenes: [
+      for (final (i, s) in sceneLines.indexed)
+        '${s.values['name'] ?? 'scene ${i + 1}'}',
+    ],
+    shapes: shapes,
+    shots: shots,
+  );
+}
+
+const _defaultGround = (colours: ['#EDEFF3', '#D5D9E1'], pattern: '');
+
+(int, int)? _size(ScriptLine root) {
+  final v = root.child('size')?.values['size'];
+  return v is (int, int) ? v : null;
+}
+
+({List<String> colours, String pattern})? _ground(ScriptLine owner) {
+  for (final c in owner.children) {
+    final id = c.form.id;
+    if (!id.startsWith('ground') || id == 'ground-image') continue;
+    final colours = c.values['colours'];
+    if (colours is! List) continue;
+    return (
+      colours: [for (final v in colours) _hex(v as int)],
+      pattern: id.startsWith('ground-') ? id.substring(7) : '',
+    );
+  }
+  return null;
+}
+
+List<BoardCamera> _cameras(ScriptLine scene) {
+  final out = <BoardCamera>[];
+  var last = const BoardCamera(t: 0);
+  for (final k
+      in scene.child('camera')?.childrenOf('at') ?? const <ScriptLine>[]) {
+    last = last.over(k.values, _d(k.values['t']) ?? 0);
+    out.add(last);
+  }
+  out.sort((a, b) => a.t.compareTo(b.t));
+  return out;
+}
+
+BoardCamera _cameraAt(List<BoardCamera> keys, double t) {
+  if (keys.isEmpty) return BoardCamera(t: t);
+  if (t <= keys.first.t) return keys.first;
+  for (var i = 0; i + 1 < keys.length; i++) {
+    final a = keys[i], b = keys[i + 1];
+    if (t <= b.t) {
+      final k = b.t - a.t <= 1e-9 ? 1.0 : (t - a.t) / (b.t - a.t);
+      return a.lerp(b, k);
+    }
+  }
+  return keys.last;
+}
+
+String _cameraWords(
+  BoardCamera a,
+  BoardCamera b,
+  ScriptLine? camera,
+  bool Function(double) inShot,
+) {
+  final words = <String>[];
+  for (final m in camera?.children ?? const <ScriptLine>[]) {
+    final at = _d(m.values['at']) ?? 0;
+    if (!inShot(at)) continue;
+    switch (m.form.id) {
+      case 'into':
+        final target = '${m.values['target'] ?? 'screen'}';
+        words.add(target == 'screen' ? 'Into the screen' : 'Into $target');
+      case 'out':
+        words.add('Out of ${m.values['target'] ?? 'the screen'}');
+      case 'dolly':
+        words.add('Dolly zoom to ${_n(_d(m.values['fov']) ?? 35)}°');
+      case 'follow':
+        words.add('Follows ${m.values['part'] ?? 'a part'}');
+      case 'focus':
+        words.add('Focus pulls');
+    }
+  }
+  final ratio = b.distance / math.max(a.distance, 1e-6);
+  if (ratio < 0.92) {
+    words.add('Push in, distance ${_n(a.distance)} → ${_n(b.distance)}');
+  } else if (ratio > 1.08) {
+    words.add('Pull back, distance ${_n(a.distance)} → ${_n(b.distance)}');
+  }
+  if ((b.yaw - a.yaw).abs() >= 4) {
+    words.add('Turn ${_n(a.yaw)}° → ${_n(b.yaw)}°');
+  }
+  if ((b.pitch - a.pitch).abs() >= 4) {
+    words.add('Tilt ${_n(a.pitch)}° → ${_n(b.pitch)}°');
+  }
+  final dx = b.aimX - a.aimX, dy = b.aimY - a.aimY;
+  if (math.max(dx.abs(), dy.abs()) >= 0.4) {
+    words.add(
+      dx.abs() >= dy.abs()
+          ? 'Pan ${dx > 0 ? 'right' : 'left'}'
+          : 'Pan ${dy > 0 ? 'up' : 'down'}',
+    );
+  }
+  return words.isEmpty ? 'Hold' : words.join(' · ');
+}
+
+String _move(BoardCamera a, BoardCamera b) {
+  final ratio = b.distance / math.max(a.distance, 1e-6);
+  if (ratio < 0.92) return 'push';
+  if (ratio > 1.08) return 'pull';
+  if ((b.yaw - a.yaw).abs() >= 4) {
+    return b.yaw > a.yaw ? 'turn-right' : 'turn-left';
+  }
+  final dx = b.aimX - a.aimX, dy = b.aimY - a.aimY;
+  if (math.max(dx.abs(), dy.abs()) >= 0.4) {
+    return dx.abs() >= dy.abs()
+        ? (dx > 0 ? 'pan-right' : 'pan-left')
+        : (dy > 0 ? 'pan-up' : 'pan-down');
+  }
+  return 'hold';
+}
+
+/// What every action line says, by its line's id.
+const _actionWords = <String, String>{
+  'type': 'typed',
+  'tap': 'Tap',
+  'touch': 'A touch on',
+  'scroll': 'Scroll',
+  'drag': 'Drag',
+  'point': 'Point at',
+  'count': 'counts up',
+  'badge': 'A badge climbs on',
+  'pill': 'A pill',
+  'tip': 'A tip names',
+  'mark': 'A highlighter across',
+  'scan': 'A scan line sweeps',
+  'check': 'A tick draws itself on',
+  'pulse': 'Rings spread from',
+  'orbit': 'A streak of light rings',
+  'burst': 'A burst of colour from',
+  'clip': 'The recording plays:',
+};
+
+List<String> _actions(
+  ScriptLine scene,
+  bool Function(double) inShot, {
+  required bool last,
+}) {
+  final lines = <(double, String)>[];
+  void walk(ScriptLine layer, String who) {
+    final part = layer.form.id == 'part';
+    var moves = false;
+    for (final c in layer.children) {
+      final id = c.form.id;
+      final at = _d(c.values['at']);
+      if (id == 'part') {
+        final type = '${c.values['type'] ?? 'a part'}';
+        final n = c.values['index'];
+        walk(c, n is int && n > 0 ? '$type #${n + 1}' : type);
+        continue;
+      }
+      // A key of a part's path or look, after its first: the part moves.
+      if (part && id == 'at' && !moves) {
+        final t = _d(c.values['t']) ?? 0;
+        if (t > 0 && inShot(t)) {
+          moves = true;
+          lines.add((t, '$who moves'));
+        }
+        continue;
+      }
+      if (part && id == 'morph' && last) {
+        lines.add((double.infinity, '$who carries into the next scene'));
+        continue;
+      }
+      if (id == 'lift') {
+        final t = _d(c.values['lift']) ?? 0;
+        if (inShot(t)) lines.add((t, '$who lifts off the screen'));
+        continue;
+      }
+      if (at == null || !inShot(at)) continue;
+      final text = c.values['text'];
+      final target = c.values['target'] ?? c.values['widget'] ?? c.values['on'];
+      final on = target == null ? who : '$target';
+      final line = switch (id) {
+        'type' => '“$text” typed into ${c.values['into'] ?? 'speech'}',
+        'scroll' => 'Scroll ${_n(_d(c.values['by']) ?? 0)} points',
+        'count' => '$on counts to ${_n(_d(c.values['to']) ?? 0)}',
+        'pill' => 'A pill: “$text”${target == null ? '' : ' beside $target'}',
+        'clip' => 'The recording “$text” plays on the screen',
+        'becomes' => '$who becomes ${c.values['into']}',
+        'alone' => '$who alone, the phone gone',
+        'fan' || 'deal' || 'explode' || 'carousel' => switch (id) {
+          'fan' => 'The parts fan out',
+          'deal' => 'The parts deal in',
+          'explode' => 'The parts explode into depth',
+          _ => 'The parts circle on a carousel',
+        },
+        'wipe-in' => 'The screen wipes in: before and after',
+        _ when _actionWords.containsKey(id) => '${_actionWords[id]} $on',
+        _ => null,
+      };
+      if (line != null) lines.add((at, line));
+    }
+  }
+
+  for (final p in scene.childrenOf('phone')) {
+    walk(p, '${p.values['screen'] ?? 'the screen'}');
+  }
+  lines.sort((a, b) => a.$1.compareTo(b.$1));
+  return [for (final l in lines) l.$2];
+}
+
+bool _shows(ScriptLine words, double a, double b, double length) {
+  final shows = words.child('shows');
+  final from = _d(shows?.values['from']) ?? 0;
+  final to = _d(shows?.values['to']) ?? length;
+  return from < b && to > a;
+}
+
+String _plain(ScriptLine words) {
+  if (words.form.id == 'logo') return 'The ${words.values['logo']} logo';
+  return '${words.values['text'] ?? ''}'
+      .replaceAll('\n', ' ')
+      .replaceAll(RegExp(r'[{}]'), '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+}
+
+BoardWords _drawn(ScriptLine words, int w, int h) {
+  final pw = w / 2, ph = h / 2;
+  final key = words.childrenOf('at').lastOrNull?.values ?? const {};
+  final logo = words.form.id == 'logo';
+  final size = _d(words.child('size')?.values['size']) ?? (logo ? 120.0 : 44.0);
+  final colour = words.child('colour')?.values['colour'];
+  final accent = words.child('accent')?.values['accent'];
+  return BoardWords(
+    text: logo ? '${words.values['logo']}' : '${words.values['text'] ?? ''}',
+    x: 0.5 + (_d(key['x']) ?? 0) / pw,
+    y: 0.5 + (_d(key['y']) ?? 0) / ph,
+    size: size / pw,
+    colour: colour is int ? _hex(colour) : '#111114',
+    accent: accent is int ? _hex(accent) : null,
+    logo: logo,
+  );
+}
+
+/// The phones of [scene] at [t] through [camera], in a frame [aspect]
+/// wide to its height. The phone's body is 876 points tall (100 points a
+/// world unit); the frame shows `2 · distance · tan(fov/2)` units of it.
+List<BoardPhone> _phones(
+  ScriptLine scene,
+  BoardCamera camera,
+  double t,
+  double aspect,
+) {
+  final out = <BoardPhone>[];
+  final view = 2 * camera.distance * math.tan(camera.fov / 2 * math.pi / 180);
+  for (final p in scene.childrenOf('phone')) {
+    if (p.child('hidden') != null) continue;
+    var x = 0.0, y = 0.0, scale = 1.0;
+    for (final k in p.childrenOf('at')) {
+      if ((_d(k.values['t']) ?? 0) > t + 1e-6) break;
+      x = _d(k.values['x']) ?? x;
+      y = _d(k.values['y']) ?? y;
+      scale = _d(k.values['scale']) ?? scale;
+    }
+    out.add(
+      BoardPhone(
+        screen: '${p.values['screen'] ?? ''}',
+        x: 0.5 + (x / 100 - camera.aimX) / (view * aspect),
+        y: 0.5 + (y / 100 + camera.aimY) / view,
+        height: 8.76 * scale / view,
+        yaw: camera.yaw,
+        pitch: camera.pitch,
+      ),
+    );
+  }
+  return out;
+}
+
+String _join(ScriptLine join) {
+  final kind = join.form.id.substring('join:'.length);
+  if (kind == 'cut') return 'Cut';
+  final way = join.values['way'];
+  final length = _d(join.values['for']);
+  final name = '${kind[0].toUpperCase()}${kind.substring(1)}';
+  return [
+    name,
+    if (way != null) '$way',
+    if (length != null) '${_n(length)}s',
+  ].join(' ');
+}
+
+String _ratio(int w, int h) {
+  int gcd(int a, int b) => b == 0 ? a : gcd(b, a % b);
+  final g = gcd(w, h);
+  return '${w ~/ g}:${h ~/ g}';
+}
+
+(int, int) _aspectPixels(String aspect) => switch (aspect) {
+  '16:9' => (1920, 1080),
+  '1:1' => (1080, 1080),
+  '4:5' => (1080, 1350),
+  '4:3' => (1440, 1080),
+  '3:4' => (1080, 1440),
+  _ => (1080, 1920),
+};
+
+String _hex(int argb) =>
+    '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+
+double? _d(Object? v) => v is num ? v.toDouble() : null;
+
+String _n(double v) =>
+    v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
+
+double _r(double v) => (v * 1000).roundToDouble() / 1000;

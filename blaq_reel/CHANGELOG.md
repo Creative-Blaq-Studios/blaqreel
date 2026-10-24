@@ -2,6 +2,20 @@
 
 ## Unreleased (render-3d)
 
+### The storyboard
+
+- **`storyboard <film>.reel`**: the film's plan as one page, from its
+  script alone in a moment, with nothing built or launched. A panel a shot
+  (each scene cut at its camera's keys), each with a sketch of its framing
+  and the camera's move drawn on it, what the app does, the camera, the
+  words, the voice, the sounds and the join; a shot where nothing happens
+  in the app is marked, and counted. A switch shows each shape of the
+  film's `export`; every panel has a note, and one button copies them all
+  for the agent. Writes `app_reels/out/board/<film>.html`. A JSON reel by
+  name still gets its rendered frames.
+- The skill shows the person the storyboard before anything renders, and
+  turns their notes into script edits until they approve it.
+
 ### The skill: techniques, styles, variety
 
 - **`skill/blaq-reel/TECHNIQUES.md`**: every technique a film can use, the

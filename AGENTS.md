@@ -173,6 +173,9 @@ From an app that uses BlaqReel: `dart run blaq_reel <command>`; see
   - `worker.dart`: the kept-running renderer.
   - `files.dart`: reveal, open, clean.
   - `ai.dart` + `claude_run.dart`: drafting with Claude Code.
+  - `board_command.dart`: `storyboard <film>.reel`, the page from
+    `lib/src/board/` (pure Dart: the script's tree read into shots and
+    sketches, and the page; nothing built or launched).
 
 ### Rules for the narration code
 

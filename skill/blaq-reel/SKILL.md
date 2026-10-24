@@ -1,6 +1,6 @@
 ---
 name: blaq-reel
-description: Use when someone wants a promo video, reel, Short, ad, launch film, product walkthrough or explainer of their Flutter app, made from the app's real screens (for social, YouTube or a website; not App Store previews). Works headless from the terminal. It installs BlaqReel, first asks the person a few rounds of questions (how much they want to decide, shape, length, sound, the features by name, pace, look, the words) and keeps the answers in app_reels/brief.md so it builds only what the brief needs, sets the app up (doctor, init, a host that draws the screens with no backend, a kit of the screens the brief names), writes the film as a .reel scene script (scenes, the 3D phone, lifted parts, camera, joins, titles, ground, music, cues, voice-over with captions, export), checks it on a contact sheet of stills, and renders the MP4 and the other shapes. The person opens the editor only if they want to. The 3D path needs a Mac with Xcode and a Metal GPU. Also for editing an existing .reel, exporting clips, shapes or see-through layers, older JSON reels, or questions about how BlaqReel works.
+description: Use when someone wants a promo video, reel, Short, ad, launch film, product walkthrough or explainer of their Flutter app, made from the app's real screens (for social, YouTube or a website; not App Store previews). Works headless from the terminal. It installs BlaqReel, first asks the person a few rounds of questions (how much they want to decide, shape, length, sound, the features by name, pace, look, the words) and keeps the answers in app_reels/brief.md so it builds only what the brief needs, sets the app up (doctor, init, a host that draws the screens with no backend, a kit of the screens the brief names), writes the film as a .reel scene script (scenes, the 3D phone, lifted parts, camera, joins, titles, ground, music, cues, voice-over with captions, export), shows the person its storyboard (a page made from the script in a moment, nothing rendered) until they approve it, checks it on a contact sheet of stills, and renders the MP4 and the other shapes. The person opens the editor only if they want to. The 3D path needs a Mac with Xcode and a Metal GPU. Also for editing an existing .reel, exporting clips, shapes or see-through layers, older JSON reels, or questions about how BlaqReel works.
 ---
 
 # BlaqReel: films from a Flutter app's real screens
@@ -75,6 +75,8 @@ person in a line or two what each step did.
 
 The questions all come early (steps 2 and 4), before the first build, so
 the person answers them and the rest runs without them.
+The person sees the film first as its storyboard (end of step 6): a page
+made from the script in a moment, approved before anything renders.
 
 ### 1. Install BlaqReel's skill
 
@@ -702,7 +704,39 @@ at all (Kokoro not set up) renders silent, and the notes say why.
 prints `no problems` (it reads the grammar, and checks each `phone`'s
 screen is staged in `kit.dart`), and `doctor` still exits 0.
 
+**Then the storyboard: the plan, before anything is drawn.**
+
+```bash
+dart run blaq_reel storyboard app_reels/shots/<film>.reel
+```
+
+It reads the script alone and writes `app_reels/out/board/<film>.html` in
+a moment: nothing is built or launched. A panel a shot (each scene cut at
+its camera's keys), each with a sketch of its framing and the camera's
+move drawn on it as arrows, then what the app does, the camera, the words
+on screen, the voice, the sounds and how the scene ends. A switch shows
+each shape of the film's `export`. The screens are placeholders with their
+names; the stills show the app.
+
+1. **Read it yourself first.** A panel that says *Nothing happens in the
+   app* in red is a shot of a still screen: give it the feature happening
+   (a seam and an action, a lift, pointing at what changed) or cut it. A
+   voice line or title must have its action on screen in the same shot
+   ("snap the slip" needs the scan). Look at each shape: words cut off or
+   a phone left small in another shape need a nudge, or a film made in the
+   narrower shape. Write it again until no panel is red.
+2. **Show the person the page** (its path, or `--open`) and say in a line
+   what the film is. Each panel has a note box; they can write on it and
+   copy every note at once, or just tell you.
+3. **Turn each note into the smallest `.reel` edit**, write the storyboard
+   again (a moment) and show it again. Repeat until they say it is right.
+   Nothing renders until then.
+
+Under `asks: none`, skip 2 and 3: fix what you find in 1, then go on.
+
 ### 7. Stills, then the person's notes
+
+Once the storyboard is approved, draw the film for real:
 
 ```bash
 dart run blaq_reel stills app_reels/shots/<film>.reel
