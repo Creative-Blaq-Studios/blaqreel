@@ -23,10 +23,12 @@ import 'focus.dart';
 import 'backdrop.dart';
 import 'color.dart';
 import 'ease.dart';
+import 'figures.dart';
 import 'ghost.dart';
 import 'layers.dart';
 import 'leave.dart';
 import 'notes.dart';
+import 'part_moves.dart';
 import 'path.dart';
 import 'preset.dart';
 import 'prop.dart';
@@ -365,7 +367,12 @@ class SceneDoc {
       'duration': jsonNum(duration),
       if (g != null && g.image == null)
         'background': [for (final c in g.colours) colorHex(c)],
-      if (g != null && g.image != null) 'ground': g.toJson(),
+      // A picture, or a ground that moves, in full.
+      if (g != null && (g.image != null || g.move != null))
+        'ground': {
+          ...g.toJson(),
+          if (g.move != null) 'move': _numbers(g.move!.toJson()),
+        },
       'camera': writeKeys(camera.tracks),
       if (camera.screen.isNotEmpty)
         'cameraScreen': [for (final m in camera.screen) _numbers(m.toJson())],
@@ -490,6 +497,8 @@ PartLayer _readPart(Map<String, Object?> j, int i) {
     alone: AloneClip.fromJson(j['alone']),
     becomes: BecomeClip.fromJson(j['becomes']),
     copies: CopiesClip.fromJson(j['copies']),
+    stepIn: StepIn.fromJson(j['stepIn']),
+    label: PartLabel.fromJson(j['label']),
     index: (j['index'] as num? ?? 0).toInt(),
     partKind: PartKind.tryParse(j['kind'] as String?),
     lift: _d(j['lift']),
@@ -536,6 +545,8 @@ Map<String, Object?> _writePart(PartLayer p) {
     if (p.alone != null) 'alone': _numbers(p.alone!.toJson()),
     if (p.becomes != null) 'becomes': _numbers(p.becomes!.toJson()),
     if (p.copies != null) 'copies': _numbers(p.copies!.toJson()),
+    if (p.stepIn != null) 'stepIn': _numbers(p.stepIn!.toJson()),
+    if (p.label != null) 'label': _numbers(p.label!.toJson()),
     if (p.index != 0) 'index': p.index,
     if (p.partKind != null) 'kind': p.partKind!.key,
     if (!p.visible) 'visible': false,
@@ -566,6 +577,7 @@ PhoneLayer _readPhone(String screen, Map<String, Object?>? j, String id) =>
       touchColour: j?['touchColour'] == null
           ? null
           : parseColorHex(j!['touchColour']! as String),
+      touchLabel: j?['touchLabel'] as String?,
       framed: j?['frame'] != 'none',
       groups: [
         for (final g in j?['groups'] as List? ?? const [])
@@ -584,6 +596,7 @@ Map<String, Object?> _writePhone(PhoneLayer p) => {
   if (p.focus != ScreenFocus.unchanged) 'focus': p.focus.key,
   if (p.touches != TouchStyle.press) 'touches': p.touches.key,
   if (p.touchColour != null) 'touchColour': colorHex(p.touchColour!),
+  'touchLabel': ?p.touchLabel,
   if (!p.framed) 'frame': 'none',
   if (p.groups.isNotEmpty)
     'groups': [for (final g in p.groups) _numbers(g.toJson())],
@@ -622,6 +635,12 @@ TextLayer _readText(Map<String, Object?> j, int i, {String prefix = 'text'}) =>
       logo: j['logo'] as String?,
       appear: LogoAppear.parse(j['appear'] as String?),
       appearAt: (j['appearAt'] as num?)?.toDouble(),
+      figure: FigureKind.tryParse(j['figure'] as String?),
+      working: FigurePlay.fromJson(j['working']),
+      light: FigurePlay.fromJson(j['light']),
+      run: FigurePlay.fromJson(j['run']),
+      draw: FigurePlay.fromJson(j['draw']),
+      callout: CalloutClip.fromJson(j['callout']),
       visible: j['visible'] as bool? ?? true,
       tracks: readKeys(j['keys'] as List?, Prop.layer),
       presets: _readPresets(j['presets'] as List?),
@@ -644,6 +663,12 @@ Map<String, Object?> _writeText(TextLayer t) => {
   'logo': ?t.logo,
   if (t.appear != LogoAppear.none) 'appear': t.appear.key,
   if (t.appearAt != null) 'appearAt': jsonNum(t.appearAt!),
+  if (t.figure != null) 'figure': t.figure!.key,
+  if (t.working != null) 'working': _numbers(t.working!.toJson()),
+  if (t.light != null) 'light': _numbers(t.light!.toJson()),
+  if (t.run != null) 'run': _numbers(t.run!.toJson()),
+  if (t.draw != null) 'draw': _numbers(t.draw!.toJson()),
+  if (t.callout != null) 'callout': _numbers(t.callout!.toJson()),
   if (!t.visible) 'visible': false,
   if (t.tracks.values.any((tr) => !tr.isEmpty)) 'keys': writeKeys(t.tracks),
   if (t.presets.isNotEmpty) 'presets': _writePresets(t.presets),

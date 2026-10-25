@@ -65,7 +65,28 @@ enum ActionKind {
 
   /// A recording of the real app playing in the phone's screen: what no
   /// seam can drive (a camera, a map, a system sheet).
-  clip('clip', 'Clip', 'a recording of the real app plays in the screen');
+  clip('clip', 'Clip', 'a recording of the real app plays in the screen'),
+
+  /// A selection growing across words on the screen, as a person selects
+  /// something to copy.
+  select('select', 'Select', 'a selection grows across words on the screen'),
+
+  /// Bars sweeping across words on the screen while the app changes them,
+  /// then sweeping off to show what is there now.
+  redact('redact', 'Redact', 'bars cover words while the app changes them'),
+
+  /// A voice message playing beside a widget, its wave filling as it goes.
+  wave('wave', 'Wave', 'a voice message plays beside a widget'),
+
+  /// A running time on a widget's corner, counting the clip's seconds.
+  timer('timer', 'Timer', 'a running time counts on a widget\'s corner'),
+
+  /// The pointer resting on a widget, which rises a little under it.
+  hover('hover', 'Hover', 'the pointer rests on a widget and it rises'),
+
+  /// A soft light filling a widget from its middle out to its edges: a
+  /// press answered.
+  glow('glow', 'Glow', 'a soft light fills a widget: a press answered');
 
   const ActionKind(this.key, this.label, this.about);
 

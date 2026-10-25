@@ -134,7 +134,13 @@ List<SuggestedCue> sceneSuggestions(FilmDoc film, int i) {
             ActionKind.scan ||
             ActionKind.pulse ||
             ActionKind.orbit ||
-            ActionKind.clip:
+            ActionKind.clip ||
+            ActionKind.select ||
+            ActionKind.redact ||
+            ActionKind.wave ||
+            ActionKind.timer ||
+            ActionKind.hover ||
+            ActionKind.glow:
           break;
         case ActionKind.burst:
           out.add(SuggestedCue(i, a.at, CueSounds.done, origin));

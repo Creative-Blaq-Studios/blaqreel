@@ -41,7 +41,14 @@ import '../doc/path.dart' show radians;
 import '../doc/scene.dart';
 import '../doc/touch.dart';
 import '../doc/words.dart'
-    show LogoAppear, easeOutBack, easeOutCubic, heldParts;
+    show
+        LogoAppear,
+        countedWords,
+        easeOutBack,
+        easeOutCubic,
+        heldParts,
+        smoothStep,
+        stretchWords;
 import '../editor/screen_mount.dart';
 import '../reel_type.dart';
 import '../status_bar.dart';
@@ -62,7 +69,9 @@ import '../words/kinetic_text.dart';
 import 'backing.dart';
 import 'press.dart';
 import 'action_marks.dart';
+import 'callout_view.dart';
 import 'cursor.dart';
+import 'figures_view.dart';
 import 'touch_mark.dart';
 
 /// A shot is laid out at half its frame's pixels and captured at 2×.
@@ -667,12 +676,33 @@ class _ShotStageState extends State<ShotStage> {
       final age = s.t - c.at;
       // A mark is drawn through its clip and a short fall after it.
       if (age < 0 || age > c.length + 1.5) continue;
-      final e = _targetElement(
-        a.layerId,
-        c.kind == ActionKind.mark ? '' : c.target,
-      );
+      final byWords = c.kind == ActionKind.mark || c.kind == ActionKind.select;
+      if (c.kind == ActionKind.redact) {
+        final bars = _redactBars(a.layerId, c, screen);
+        if (bars.isNotEmpty) {
+          out.add(
+            MarkTarget(
+              clip: c,
+              age: age,
+              rect: bars.reduce((x, y) => x.expandToInclude(y)),
+              bars: bars,
+              plate: _redactPlate,
+            ),
+          );
+        }
+        continue;
+      }
+      // A widget found once is kept while its words change under the mark
+      // (a field whose placeholder gives way to what is heard).
+      if (age < 0.02) _markedOnce.remove(c);
+      var e = _targetElement(a.layerId, byWords ? '' : c.target);
+      if (e != null && c.target.isNotEmpty && !byWords) {
+        _markedOnce[c] = e;
+      } else if (e == null && _markedOnce[c]?.mounted == true) {
+        e = _markedOnce[c];
+      }
       Element? words;
-      if (c.kind == ActionKind.mark) {
+      if (byWords) {
         final root = _screenKey.currentContext;
         final within =
             (c.target.isEmpty ? null : _targetElement(a.layerId, c.target)) ??
@@ -687,7 +717,9 @@ class _ShotStageState extends State<ShotStage> {
           words ??
           (c.kind == ActionKind.check ||
                   c.kind == ActionKind.pulse ||
-                  c.kind == ActionKind.pill
+                  c.kind == ActionKind.pill ||
+                  c.kind == ActionKind.hover ||
+                  c.kind == ActionKind.glow
               ? _pressableAround(e)
               : e);
       final box = element?.findRenderObject();
@@ -702,7 +734,7 @@ class _ShotStageState extends State<ShotStage> {
         Offset.zero & box.size,
       );
       RenderParagraph? paragraph;
-      if (c.kind == ActionKind.count || c.kind == ActionKind.mark) {
+      if (c.kind == ActionKind.count || byWords) {
         paragraph = _paragraphIn(box, digits: c.kind == ActionKind.count);
       }
       final shape = outlineAround(element);
@@ -740,7 +772,145 @@ class _ShotStageState extends State<ShotStage> {
     ActionKind.pulse,
     ActionKind.orbit,
     ActionKind.burst,
+    ActionKind.select,
+    ActionKind.redact,
+    ActionKind.wave,
+    ActionKind.timer,
+    ActionKind.hover,
+    ActionKind.glow,
   };
+
+  /// The callouts drawn now: from each line's words to the layer it names
+  /// (a part, wherever it is drawn; a phone's screen; other words).
+  List<Callout> _callouts(StageState s) {
+    final out = <Callout>[];
+    final ground = widget.scene.ground?.colours;
+    final colour = readableOn(
+      widget.kit.palette?.accent ?? const Color(0xFFFF6B00),
+      ground == null || ground.isEmpty
+          ? const Color(0xFFEDEFF3)
+          : Color.lerp(ground.first, ground.last, 0.5)!,
+    );
+    for (final t in s.texts) {
+      final c = t.callout;
+      if (c == null || !t.visible || s.t < c.at) continue;
+      final from = _textKeys[t.id];
+      if (from == null) continue;
+      GlobalKey? to;
+      Rect? within;
+      final i = widget.scene.parts.indexWhere((p) => p.id == c.target);
+      if (i >= 0) {
+        final f = _found[i];
+        if (f == null || i >= s.parts.length) continue;
+        // Off the glass, the part's own copy; on it, its place on the
+        // screen.
+        if (s.parts[i].up) {
+          to = f.cardKey;
+        } else {
+          to = _screenLayerKey;
+          within = f.slot;
+        }
+      } else if (c.target == widget.scene.phone.id) {
+        to = _screenLayerKey;
+      } else {
+        to = _textKeys[c.target];
+      }
+      if (to == null) continue;
+      out.add(
+        Callout(
+          from: from,
+          to: to,
+          within: within,
+          drawn: c.drawnAt(s.t),
+          colour: colour,
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// Where the words a select runs over start and end on the screen, in
+  /// its points (the middle of their first line's left edge and of their
+  /// last line's right edge); null when they are not on it.
+  (Offset, Offset)? _wordsEnds(String layerId, ActionClip c, RenderBox screen) {
+    final root = _screenKey.currentContext;
+    if (root is! Element) return null;
+    final within =
+        (c.target.isEmpty ? null : _targetElement(layerId, c.target)) ?? root;
+    final e = _ShotStageState._find(within, Pick.text(c.text, contains: true));
+    final box = e?.findRenderObject();
+    if (box is! RenderBox || !box.attached) return null;
+    final para = _paragraphIn(box);
+    if (para == null) return null;
+    final lines = ActionMarksPainter.wordLines(para, c.text);
+    if (lines.isEmpty) return null;
+    final m = para.getTransformTo(screen);
+    return (
+      MatrixUtils.transformPoint(m, lines.first.centerLeft),
+      MatrixUtils.transformPoint(m, lines.last.centerRight),
+    );
+  }
+
+  /// The widget each mark found while it could, by its clip.
+  final _markedOnce = <ActionClip, Element>{};
+
+  /// The words each redact has barred so far, as the paragraphs that held
+  /// them: the app changes them under the bars, so a paragraph stays
+  /// barred once it held the words (a scene is replayed from its start, so
+  /// a still finds the same).
+  final _redacted = <ActionClip, List<RenderParagraph>>{};
+
+  /// What the redacted words sat on, read with their bars.
+  Color? _redactPlate;
+
+  /// The bars of [c] now, in screen points: over the words wherever a
+  /// paragraph still holds them, else over the whole of what the
+  /// paragraph says now; top to bottom.
+  List<Rect> _redactBars(String layerId, ActionClip c, RenderBox screen) {
+    if (_now.t < c.at) {
+      _redacted.remove(c);
+      return const [];
+    }
+    final root = _screenKey.currentContext;
+    if (root is! Element) return const [];
+    final within =
+        (c.target.isEmpty ? null : _targetElement(layerId, c.target)) ?? root;
+    final held = _redacted.putIfAbsent(c, () => []);
+    final words = c.text.toLowerCase();
+    void visit(Element e) {
+      final r = e.renderObject;
+      if (r is RenderParagraph &&
+          r.attached &&
+          r.text.toPlainText().toLowerCase().contains(words) &&
+          !held.contains(r)) {
+        held.add(r);
+        _redactPlate ??= _colourBehind(e);
+      }
+      e.visitChildElements(visit);
+    }
+
+    if (words.isNotEmpty) visit(within);
+    held.removeWhere((r) => !r.attached || !r.hasSize);
+    final out = <Rect>[];
+    for (final r in held) {
+      var lines = ActionMarksPainter.wordLines(r, c.text);
+      if (lines.isEmpty) {
+        final all = r.text.toPlainText();
+        lines = [
+          for (final b in r.getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: all.length),
+          ))
+            b.toRect(),
+        ];
+      }
+      final m = r.getTransformTo(screen);
+      for (final l in lines) {
+        out.add(MatrixUtils.transformRect(m, l));
+      }
+    }
+    out.sort((a, b) => a.top.compareTo(b.top));
+    return out;
+  }
 
   /// The first paragraph in [box] (with digits in it, for a count).
   static RenderParagraph? _paragraphIn(RenderBox box, {bool digits = false}) {
@@ -851,8 +1021,21 @@ class _ShotStageState extends State<ShotStage> {
           kind == ActionKind.tap ||
           kind == ActionKind.touch ||
           kind == ActionKind.drag ||
+          kind == ActionKind.hover ||
+          kind == ActionKind.select ||
           (kind == ActionKind.type && c.target.isNotEmpty);
       if (!points) continue;
+      if (kind == ActionKind.select) {
+        // From the start of the words to their end, as a selection is
+        // dragged.
+        final ends = _wordsEnds(a.layerId, c, screen);
+        if (ends != null) {
+          out.add(
+            CursorStop(c, ends.$1, CursorShape.text, travel: ends.$2 - ends.$1),
+          );
+        }
+        continue;
+      }
       final e = _targetElement(a.layerId, c.target);
       final box = e?.findRenderObject();
       if (box is! RenderBox) continue;
@@ -2504,6 +2687,32 @@ class _ShotStageState extends State<ShotStage> {
           );
       final front = orbitLayer(OrbitHalf.front);
       if (front != null) layers.add(front);
+      // A label on it, laid on its own place a touch toward the eye, so it
+      // moves with the part.
+      final label = ps.label;
+      if (up && label != null) {
+        const room = 140.0;
+        layers.add(
+          _wideLayer(
+            id: 'part-$i-label',
+            size: f.slot.size + const Offset(2 * room, 2 * room),
+            placement: () =>
+                mul([place(), vm.Matrix4.translationValues(-room, -room, -6)]),
+            child: Opacity(
+              opacity: look.opacity.clamp(0.0, 1.0),
+              child: CustomPaint(
+                painter: PartLabelPainter(
+                  (Offset.zero & f.slot.size).shift(const Offset(room, room)),
+                  label.label.text,
+                  label.label.place,
+                  label.age,
+                  ink: widget.kit.palette?.ink ?? const Color(0xFF17181A),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
     }
     // Where a finger touches, over the app's screen and under the camera.
     final marks = _marks();
@@ -2536,7 +2745,7 @@ class _ShotStageState extends State<ShotStage> {
                 MarkColours(
                   accent: palette?.accent ?? const Color(0xFFFF6B00),
                   onAccent: palette?.onAccent ?? const Color(0xFFFFFFFF),
-                  ink: palette?.ink ?? const Color(0xFF17181A),
+                  ink: widget.kit.palette?.ink ?? const Color(0xFF17181A),
                 ),
               ),
             ),
@@ -2593,7 +2802,16 @@ class _ShotStageState extends State<ShotStage> {
           Positioned.fill(
             key: const ValueKey('cursor'),
             child: IgnorePointer(
-              child: CustomPaint(painter: _CursorPainter(pointer)),
+              child: CustomPaint(
+                painter: _CursorPainter(
+                  pointer,
+                  label: widget.scene.phone.touchLabel,
+                  labelColour: readableOn(
+                    palette?.accent ?? const Color(0xFFFF6B00),
+                    const Color(0xFFFFFFFF),
+                  ),
+                ),
+              ),
             ),
           ),
         );
@@ -2716,6 +2934,7 @@ class _ShotStageState extends State<ShotStage> {
       onAccent: widget.kit.palette?.onAccent,
       logos: widget.kit.logos,
       logoSizes: widget.kit.logoSizes,
+      icons: widget.kit.icons,
       held: _heldIn(t),
       defocus: _defocus(lens, _wordsDepth(t)),
     );
@@ -2752,7 +2971,9 @@ class _ShotStageState extends State<ShotStage> {
       clock: widget.onClock ? _clockClock : null,
       onTick: widget.onClock ? (_, dt) => widget.stage.scene.update(dt) : null,
       hideScene: !widget.shows(ExportLayer.phone),
-      sceneOpacity: s.phoneVisible ? s.body : 1,
+      // A phone fading (its opacity, a `rise in`) fades its body with its
+      // screen: a solid body round a faint screen reads as a black slab.
+      sceneOpacity: s.phoneVisible ? s.body * s.phone.opacity : 1,
       sceneBlur: screenSoft,
       hideLive: !widget.shows(ExportLayer.app),
       background: backdrop,
@@ -2763,6 +2984,7 @@ class _ShotStageState extends State<ShotStage> {
         // Read by a held part's placement, as the stage lays out below.
         _viewport = size;
         if (s.texts.isEmpty || !showWords) return stage;
+        final callouts = _callouts(s);
         return Stack(
           fit: StackFit.expand,
           clipBehavior: Clip.hardEdge,
@@ -2770,6 +2992,10 @@ class _ShotStageState extends State<ShotStage> {
             stage,
             for (final t in s.texts)
               if (t.visible && !t.behind) words(t, size.center(Offset.zero)),
+            if (callouts.isNotEmpty)
+              Positioned.fill(
+                child: IgnorePointer(child: CalloutLines(callouts)),
+              ),
           ],
         );
       },
@@ -2879,6 +3105,13 @@ class MovingGroundPainter extends CustomPainter {
       bpm: move.beat,
       light: light,
       grain: move.grain,
+      // A bloom's one change, on the ground's own clock (not its speed's).
+      change: switch (move.at) {
+        null => 0,
+        final at => smoothStep(
+          ((seconds - at) / (move.length ?? 0.9)).clamp(0.0, 1.0),
+        ),
+      },
     );
     paintGround(canvas, size, seconds * move.speed, motion, top, bottom);
     final bpm = move.beat;
@@ -2923,7 +3156,11 @@ class TextOnFrame extends StatelessWidget {
     this.defocus = 0,
     this.logos = const {},
     this.logoSizes = const {},
+    this.icons = const {},
   });
+
+  /// The kit's icons, by name: what an `icon` draws.
+  final Map<String, Widget Function(Color color)> icons;
 
   /// The kit's logos, by name, and their boxes: what a `logo` draws.
   final Map<String, Widget Function(Duration t, Color color)> logos;
@@ -3098,19 +3335,59 @@ class TextOnFrame extends StatelessWidget {
       ..rotateX(radians(p.rotateX))
       ..scaleByDouble(p.scale * zoom, p.scale * zoom, p.scale, 1);
     final logo = state.logo;
-    final Widget text = logo != null
-        ? KeyedSubtree(key: textKey, child: _logo(logo))
-        : KineticText(
-            key: textKey,
-            raw: state.text,
-            look: state.words,
-            t: state.t,
-            from: state.from,
-            accent: [accent ?? const Color(0xFFFF6B00)],
-            onAccent: onAccent ?? const Color(0xFFFFFFFF),
-            style: styleOf(type, state),
-            held: held,
-          );
+    final Widget text;
+    if (state.figure != null) {
+      text = KeyedSubtree(
+        key: textKey,
+        child: FigureOnFrame(
+          state: state,
+          accent: state.words.accent.isNotEmpty
+              ? Color(state.words.accent.first)
+              : accent ?? const Color(0xFFFF6B00),
+          style: styleOf(type, state),
+          width: width,
+          icons: icons,
+        ),
+      );
+    } else if (logo != null) {
+      text = KeyedSubtree(key: textKey, child: _logo(logo));
+    } else {
+      // A stretch writes its letter more times as it goes; a count on the
+      // words writes its figure as it counts, in figures of one width so
+      // the line holds still.
+      final stretched = stretchWords(
+        state.text,
+        state.words,
+        state.from,
+        state.t,
+      );
+      final count = state.count;
+      var style = styleOf(type, state);
+      if (count != null) {
+        style = style.copyWith(
+          fontFeatures: [
+            ...?style.fontFeatures,
+            const FontFeature.tabularFigures(),
+          ],
+        );
+      }
+      String counted(String raw) => count == null || raw.isEmpty
+          ? raw
+          : countedWords(raw, count, state.t);
+      text = KineticText(
+        key: textKey,
+        raw: counted(stretched.now),
+        next: counted(stretched.next),
+        toNext: stretched.toNext,
+        look: state.words,
+        t: state.t,
+        from: state.from,
+        accent: [accent ?? const Color(0xFFFF6B00)],
+        onAccent: onAccent ?? const Color(0xFFFFFFFF),
+        style: style,
+        held: held,
+      );
+    }
     return Positioned(
       left: centre.dx + p.x * zoom - width / 2,
       top: centre.dy + p.y * zoom,
@@ -3567,7 +3844,13 @@ class ShotActor {
             ActionKind.pulse ||
             ActionKind.orbit ||
             ActionKind.burst ||
-            ActionKind.clip:
+            ActionKind.clip ||
+            ActionKind.select ||
+            ActionKind.redact ||
+            ActionKind.wave ||
+            ActionKind.timer ||
+            ActionKind.hover ||
+            ActionKind.glow:
           break;
         case ActionKind.tap:
           _tap(a);
@@ -3731,9 +4014,15 @@ Offset dragOffset(ActionClip clip, double progress) {
 }
 
 class _CursorPainter extends CustomPainter {
-  _CursorPainter(this.pointer);
+  _CursorPainter(this.pointer, {this.label, required this.labelColour});
 
   final ({Offset at, CursorShape shape, double press, double opacity}) pointer;
+
+  /// The label it carries, or null.
+  final String? label;
+
+  /// The label's colour.
+  final Color labelColour;
 
   @override
   void paint(Canvas canvas, Size size) => paintCursor(
@@ -3742,10 +4031,15 @@ class _CursorPainter extends CustomPainter {
     pointer.shape,
     pointer.press,
     pointer.opacity,
+    label: label,
+    labelColour: labelColour,
   );
 
   @override
-  bool shouldRepaint(_CursorPainter old) => old.pointer != pointer;
+  bool shouldRepaint(_CursorPainter old) =>
+      old.pointer != pointer ||
+      old.label != label ||
+      old.labelColour != labelColour;
 }
 
 /// The outline [e] draws, or the one of the widget just round it that

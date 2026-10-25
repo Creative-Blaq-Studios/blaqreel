@@ -41,6 +41,10 @@ class GroundMotion {
   /// ink; null is black on a light ground, white on a dark one.
   final Color? ink;
 
+  /// For a pattern that changes once (a bloom): how far it has, 0 to 1,
+  /// eased.
+  final double change;
+
   /// A motion.
   const GroundMotion({
     required this.pattern,
@@ -51,6 +55,7 @@ class GroundMotion {
     this.light = true,
     this.grain = 0,
     this.ink,
+    this.change = 0,
   });
 
   /// [pattern] in [palette]'s colours: its glow and two companions (the
@@ -763,6 +768,95 @@ void paintGround(
             Paint()..color = fade(c[(x + y) % 3], (light ? 0.5 : 0.6) * a * a),
           );
         }
+      }
+    case GroundPattern.bloom:
+      // A small orb glowing on the dark gradient, breathing; as it blooms
+      // it grows past the frame's corners, its own gradient (the first
+      // moving colour at its heart, the others round it) the new ground.
+      final k = m.change;
+      final diag = math.sqrt(w * w + h * h);
+      final centre = Offset(w * 0.5, h * 0.46);
+      final small = w * 0.11 * (1 + 0.05 * math.sin(t * 1.3));
+      final r = small + (diag * 0.95 - small) * k;
+      glow(centre.dx, centre.dy, r * 2.4, c[0], 0.32 * (1 - k));
+      canvas.drawCircle(
+        centre,
+        r,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            centre,
+            r,
+            [c[0], c[1], c[2], fade(c[2], k)],
+            const [0, 0.45, 0.82, 1],
+          ),
+      );
+      if (k > 0) {
+        // Once open, the light act's colours wander slowly.
+        for (var i = 0; i < 2; i++) {
+          glow(
+            w * (0.25 + 0.5 * i + 0.1 * math.sin(t * 0.21 + i * 2)),
+            h * (0.2 + 0.6 * i + 0.06 * math.cos(t * 0.17 + i)),
+            big * 0.5,
+            c[1 + i],
+            0.45 * k,
+          );
+        }
+      }
+    case GroundPattern.sky:
+      // Soft clouds of the lighter tones drifting slowly across a
+      // saturated sky, each at its own height and pace.
+      blurred(26, () {
+        final r = _Lcg(m.seed);
+        for (var i = 0; i < 6; i++) {
+          final pace = 0.018 + r.next() * 0.02;
+          final x = ((r.next() + t * pace) % 1.6) - 0.3;
+          final y = 0.08 + i * 0.16 + (r.next() - 0.5) * 0.06;
+          final cw = w * (0.55 + r.next() * 0.45),
+              ch = h * (0.06 + r.next() * 0.06);
+          canvas.drawOval(
+            Rect.fromCenter(
+              center: Offset(w * x, h * y),
+              width: cw,
+              height: ch,
+            ),
+            Paint()..color = fade(c[i % 3], light ? 0.55 : 0.45),
+          );
+        }
+      });
+    case GroundPattern.frost:
+      // Pale colours blurred under frosted glass, barely moving: three
+      // wide glows, a white veil, and the glass's fine speckle.
+      blurred(40, () {
+        for (var i = 0; i < 3; i++) {
+          final a = t * 0.05 + i * 2.1;
+          canvas.drawCircle(
+            Offset(
+              w * (0.5 + 0.32 * math.cos(a)),
+              h * (0.5 + 0.28 * math.sin(a * 0.8)),
+            ),
+            big * 0.42,
+            Paint()..color = fade(c[i], light ? 0.95 : 0.6),
+          );
+        }
+      });
+      canvas.drawRect(
+        rect,
+        Paint()..color = Color.fromRGBO(255, 255, 255, light ? 0.14 : 0.05),
+      );
+      final speck = _Lcg(m.seed * 31 + 1);
+      final dot = math.max(0.6, w / 600);
+      for (var i = 0; i < 900; i++) {
+        canvas.drawCircle(
+          Offset(w * speck.next(), h * speck.next()),
+          dot * (0.6 + speck.next()),
+          Paint()
+            ..color = Color.fromRGBO(
+              255,
+              255,
+              255,
+              (light ? 0.1 : 0.05) + speck.next() * 0.15,
+            ),
+        );
       }
     case GroundPattern.split:
       // A block of the first colour down the left third; a soft light

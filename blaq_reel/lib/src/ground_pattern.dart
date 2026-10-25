@@ -2,7 +2,7 @@
 // script, its language server and the JSON reels read the names from here;
 // ground.dart draws them.
 
-/// How a ground moves: one of seventeen patterns, drawn over the ground's
+/// How a ground moves: one of twenty patterns, drawn over the ground's
 /// gradient. Each is a pure function of the film's time and a seed, and
 /// moves slower than the screens do (cycles of 12 to 30 seconds at speed 1).
 /// `silk` and `mesh` are shaders.
@@ -62,7 +62,22 @@ enum GroundPattern {
 
   /// The frame split: a block of colour down one side, the rest the
   /// gradient, a soft light sliding down the block.
-  split('a block of colour down one side, the rest the gradient');
+  split('a block of colour down one side, the rest the gradient'),
+
+  /// A small glowing orb on the dark gradient that blooms, at its time,
+  /// until its own gradient fills the frame: from a dark act into a light
+  /// one.
+  bloom('a glowing orb on dark that blooms until it fills the frame'),
+
+  /// A saturated sky with soft, slow clouds of lighter tone in it.
+  sky('a saturated sky with soft, slow clouds of lighter tone'),
+
+  /// Pale colours blurred under frosted glass, barely moving.
+  frost('pale colours blurred under frosted glass, barely moving');
+
+  /// Whether a ground of this pattern takes a time and a length (`at`,
+  /// `for`): when it plays its one change.
+  bool get timed => this == bloom;
 
   const GroundPattern(this.about);
 

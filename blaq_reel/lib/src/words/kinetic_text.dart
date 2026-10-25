@@ -34,7 +34,16 @@ class KineticText extends LeafRenderObjectWidget {
     this.from = 0,
     this.textAlign = TextAlign.center,
     this.held = const {},
+    this.next = '',
+    this.toNext = 0,
   });
+
+  /// The words a stretch is gliding to, one letter longer than [raw]
+  /// (empty when none is), and how far it has come, 0 to 1.
+  final String next;
+
+  /// How far the glide to [next] has come.
+  final double toNext;
 
   /// The size each part the line holds (`[part-0]`) takes in it, by id: the
   /// words make that much room, and the part is drawn there by the stage.
@@ -77,6 +86,8 @@ class KineticText extends LeafRenderObjectWidget {
         from: from,
         textAlign: textAlign,
         held: held,
+        next: next,
+        toNext: toNext,
       );
 
   @override
@@ -93,6 +104,8 @@ class KineticText extends LeafRenderObjectWidget {
     from: from,
     textAlign: textAlign,
     held: held,
+    next: next,
+    toNext: toNext,
   );
 }
 
@@ -146,6 +159,8 @@ class RenderKineticText extends RenderBox {
   double _t = 0, _from = 0;
   TextAlign _align = TextAlign.center;
   Map<String, Size> _held = const {};
+  String _next = '';
+  double _toNext = 0;
 
   /// Sets everything at once, laying out again only when the words change.
   void configure({
@@ -158,6 +173,8 @@ class RenderKineticText extends RenderBox {
     required double from,
     required TextAlign textAlign,
     Map<String, Size> held = const {},
+    String next = '',
+    double toNext = 0,
   }) {
     final words =
         raw != _raw ||
@@ -175,9 +192,12 @@ class RenderKineticText extends RenderBox {
     _align = textAlign;
     _held = held;
     if (words) _forget();
+    final glides = next != _next || toNext != _toNext;
+    _next = next;
+    _toNext = toNext;
     final moved = t != _t;
     _t = t;
-    if (words || (moved && _swaps)) {
+    if (words || glides || (moved && _swaps)) {
       markNeedsLayout();
     } else if (moved) {
       markNeedsPaint();
@@ -203,6 +223,7 @@ class RenderKineticText extends RenderBox {
       a.emphasisAt == b.emphasisAt &&
       a.swapEach == b.swapEach &&
       a.swapAt == b.swapAt &&
+      a.stretch == b.stretch &&
       a.accent.length == b.accent.length &&
       [
         for (var i = 0; i < a.accent.length; i++) a.accent[i] == b.accent[i],
@@ -226,11 +247,18 @@ class RenderKineticText extends RenderBox {
 
   /// The line with every swap slot on its [n]th choice, laid out at
   /// [width], with [accentColour] (null: the accent) on the accent words.
-  _Layout _layout(int n, double width, {Color? accentColour}) {
-    final key = '$n|$width|${accentColour?.toARGB32()}';
+  _Layout _layout(
+    int n,
+    double width, {
+    Color? accentColour,
+    String? raw,
+    bool byWords = false,
+  }) {
+    final key =
+        '$n|$width|${accentColour?.toARGB32()}|${raw ?? ''}|${byWords ? 1 : 0}';
     final hit = _layouts[key];
     if (hit != null) return hit;
-    final pieces = _pieces;
+    final pieces = raw == null ? _pieces : wordPieces(raw);
     final ranges = <(int, int)>[];
     final spans = <InlineSpan>[];
     final b = StringBuffer();
@@ -249,7 +277,7 @@ class RenderKineticText extends RenderBox {
     }
     final text = b.toString();
     final painter = _painter(TextSpan(style: _style, children: spans), width);
-    final units = _splitUnits(pieces, ranges, text);
+    final units = _splitUnits(pieces, ranges, text, byWords: byWords);
     final lines = painter.computeLineMetrics();
     for (final u in units) {
       final boxes = painter.getBoxesForSelection(
@@ -354,10 +382,11 @@ class RenderKineticText extends RenderBox {
   List<_Unit> _splitUnits(
     List<WordPiece> pieces,
     List<(int, int)> ranges,
-    String text,
-  ) {
+    String text, {
+    bool byWords = false,
+  }) {
     final out = <_Unit>[];
-    final byLetter = _look.reveal.byLetter;
+    final byLetter = !byWords && _look.reveal.byLetter;
     for (var i = 0; i < pieces.length; i++) {
       final (a, b) = ranges[i];
       final s = text.substring(a, b);
@@ -407,8 +436,12 @@ class RenderKineticText extends RenderBox {
   double get _revealStart => _look.revealAt ?? _from;
 
   /// Each unit's start, from the reveal's start (for the layout's units).
-  List<double> _starts(_Layout l) =>
-      unitStarts(_look.reveal, [for (final u in l.units) u.text], _look.step);
+  List<double> _starts(_Layout l) => unitStarts(
+    _look.reveal,
+    [for (final u in l.units) u.text],
+    _look.step,
+    accent: [for (final u in l.units) u.accent],
+  );
 
   ({int from, int to, double change}) get _swap {
     final slots = _pieces.where((p) => p.swaps);
@@ -435,6 +468,13 @@ class RenderKineticText extends RenderBox {
     }
     final s = _swap;
     final a = _layout(s.from, _width);
+    if (_gliding) {
+      final b = _layout(0, _width, raw: _next);
+      size = constraints.constrain(
+        Size.lerp(a.painter.size, b.painter.size, smoothStep(_toNext))!,
+      );
+      return;
+    }
     if (s.change <= 0) {
       size = constraints.constrain(a.painter.size);
       return;
@@ -549,15 +589,23 @@ class RenderKineticText extends RenderBox {
                 caretShows(age, revealLength(reveal, starts)));
     final em = _emphasis(a, starts);
 
+    if (_gliding) {
+      _paintStretch(canvas, offset);
+      return;
+    }
     _paintEmphasisBehind(canvas, a, shiftA, em);
     if (done && s.change <= 0 && !debugUnitsAlways) {
       // At rest: the paragraph itself, exactly as plain text draws it.
       a.painter.paint(canvas, shiftA);
     } else if (s.change > 0) {
       _paintSwap(canvas, offset, s);
+    } else if (reveal == WordReveal.impact) {
+      _paintImpact(canvas, a, shiftA, age);
     } else {
+      if (reveal == WordReveal.lead) _paintLead(canvas, a, shiftA, age);
       for (var i = 0; i < a.units.length; i++) {
         final u = a.units[i];
+        if (reveal == WordReveal.lead && u.accent) continue;
         final p = unitProgress(reveal, starts, i, age);
         _paintUnit(canvas, u, shiftA, reveal, p, age >= starts[i]);
       }
@@ -630,7 +678,7 @@ class RenderKineticText extends RenderBox {
     final em = _size;
     final e = easeOutCubic(p);
     switch (reveal) {
-      case WordReveal.word || WordReveal.letter:
+      case WordReveal.word || WordReveal.letter || WordReveal.lead:
         final dy = (1 - e) * 0.28 * em;
         final blur = (1 - e) * 6 * em / 44;
         _withLayer(
@@ -672,7 +720,8 @@ class RenderKineticText extends RenderBox {
       case WordReveal.none ||
           WordReveal.roll ||
           WordReveal.type ||
-          WordReveal.spoken:
+          WordReveal.spoken ||
+          WordReveal.impact:
         painter.paint(canvas, at);
     }
   }
@@ -997,7 +1046,10 @@ class RenderKineticText extends RenderBox {
               ..maskFilter = MaskFilter.blur(BlurStyle.normal, _size * 0.45),
           );
         }
-      case WordEmphasis.none || WordEmphasis.underline || WordEmphasis.sheen:
+      case WordEmphasis.none ||
+          WordEmphasis.underline ||
+          WordEmphasis.sheen ||
+          WordEmphasis.frame:
         break;
     }
   }
@@ -1065,8 +1117,183 @@ class RenderKineticText extends RenderBox {
             ..restore()
             ..restore();
         }
+      case WordEmphasis.frame:
+        // A thin outline drawing itself round them, from the top left,
+        // clockwise.
+        final e = smoothStep(p);
+        final paint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(1.5, _size * 0.045)
+          ..strokeCap = StrokeCap.round
+          ..color = _accents.first;
+        for (final line in l.accentLines) {
+          final r = Rect.fromLTRB(
+            line.left - _size * 0.2,
+            line.top + line.height * 0.02,
+            line.right + _size * 0.2,
+            line.bottom + line.height * 0.02,
+          ).shift(shift);
+          final box = Path()
+            ..addRRect(
+              RRect.fromRectAndRadius(r, Radius.circular(_size * 0.14)),
+            );
+          for (final m in box.computeMetrics()) {
+            canvas.drawPath(m.extractPath(0, m.length * e), paint);
+          }
+        }
       case WordEmphasis.none || WordEmphasis.glow:
         break;
+    }
+  }
+
+  // ── Impact, lead and stretch ──────────────────────────────────────────
+
+  /// Whether a stretch is gliding to [_next] now.
+  bool get _gliding => _next.isNotEmpty && _toNext > 0 && _toNext < 1;
+
+  /// The whole line landing from large on a spring, and a thin ring of
+  /// light spreading from it once.
+  void _paintImpact(Canvas canvas, _Layout l, Offset shift, double age) {
+    final box = shift & l.painter.size;
+    final centre = box.center;
+    final land = (age / impactLand).clamp(0.0, 1.0);
+    // The ring: from the line's edge outward, thinning and fading as it
+    // goes; it starts as the line lands.
+    final rp = ((age - impactLand * 0.5) / (impactRing - impactLand * 0.5))
+        .clamp(0.0, 1.0);
+    if (rp > 0 && rp < 1) {
+      final e = easeOutCubic(rp);
+      final base = math.max(box.width, box.height) * 0.55;
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: centre,
+          width: (base + base * 0.9 * e) * 2,
+          height: (base * 0.42 + base * 0.6 * e) * 2,
+        ),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(1, _size * 0.05 * (1 - e))
+          ..color = _accents.first.withValues(alpha: 0.85 * (1 - e)),
+      );
+    }
+    final scale = 1 + (impactFrom - 1) * (1 - easeOutBack(land, 1.25));
+    final blur = (1 - land) * 5 * _size / 44;
+    final paint = Paint()
+      ..color = Color.fromRGBO(0, 0, 0, (age / 0.12).clamp(0.0, 1.0));
+    if (blur > 0.05) {
+      paint.imageFilter = ui.ImageFilter.blur(
+        sigmaX: blur,
+        sigmaY: blur,
+        tileMode: TileMode.decal,
+      );
+    }
+    canvas
+      ..save()
+      ..translate(centre.dx, centre.dy)
+      ..scale(scale)
+      ..translate(-centre.dx, -centre.dy)
+      ..saveLayer(box.inflate(_size * 1.2), paint);
+    l.painter.paint(canvas, shift);
+    canvas
+      ..restore()
+      ..restore();
+  }
+
+  /// A lead's accent words: large and soft in the middle of the line, then
+  /// shrinking into their place in it.
+  void _paintLead(Canvas canvas, _Layout l, Offset shift, double age) {
+    final accent = [
+      for (final u in l.units)
+        if (u.accent && u.part == null) u,
+    ];
+    if (accent.isEmpty) return;
+    final k = leadAt(age);
+    if (k.shows <= 0) return;
+    final group = accent
+        .map((u) => u.box)
+        .reduce((a, b) => a.expandToInclude(b));
+    final mid = l.painter.size.center(Offset.zero);
+    final from = group.center, to = Offset.lerp(mid, from, k.placed)!;
+    final scale = leadFrom + (1 - leadFrom) * k.placed;
+    final blur = k.soft * 8 * _size / 44;
+    final paint = Paint()..color = Color.fromRGBO(0, 0, 0, k.shows);
+    if (blur > 0.05) {
+      paint.imageFilter = ui.ImageFilter.blur(
+        sigmaX: blur,
+        sigmaY: blur,
+        tileMode: TileMode.decal,
+      );
+    }
+    final bounds = group.shift(shift).inflate(_size * 0.6);
+    canvas
+      ..save()
+      ..translate(shift.dx + to.dx, shift.dy + to.dy)
+      ..scale(scale)
+      ..translate(-shift.dx - from.dx, -shift.dy - from.dy)
+      ..saveLayer(bounds, paint);
+    for (final u in accent) {
+      final painter = _unitPainter(u, origin: _gradientOrigin(u));
+      painter.paint(canvas, shift + _unitOrigin(u, painter));
+    }
+    canvas
+      ..restore()
+      ..restore();
+  }
+
+  /// A stretch gliding from these words to [_next] (one letter longer):
+  /// every other word glides to where the longer line sets it, and the
+  /// stretched word opens up at the new letter.
+  void _paintStretch(Canvas canvas, Offset offset) {
+    final a = _layout(0, _width, byWords: true);
+    final b = _layout(0, _width, raw: _next, byWords: true);
+    final sa = offset + _shiftOf(a), sb = offset + _shiftOf(b);
+    final g = smoothStep(_toNext);
+    for (var i = 0; i < a.units.length && i < b.units.length; i++) {
+      final ua = a.units[i], ub = b.units[i];
+      if (ua.part != null) continue;
+      final pa = _unitPainter(ua, origin: _gradientOrigin(ua));
+      final pb = _unitPainter(ub, origin: _gradientOrigin(ub));
+      final from = sa + _unitOrigin(ua, pa), to = sb + _unitOrigin(ub, pb);
+      final at = Offset.lerp(from, to, g)!;
+      if (ua.text == ub.text) {
+        pa.paint(canvas, at);
+        continue;
+      }
+      // Where the words part: the new letter goes in there, opening as the
+      // glide goes, and what follows it slides on by its width.
+      var cut = 0;
+      while (cut < ua.text.length && ua.text[cut] == ub.text[cut]) {
+        cut++;
+      }
+      double x(int i) =>
+          pb.getOffsetForCaret(TextPosition(offset: i), Rect.zero).dx;
+      final open = x(cut + 1) - x(cut);
+      final h = pb.height;
+      canvas
+        ..save()
+        ..clipRect(
+          Rect.fromLTWH(
+            at.dx - _size,
+            at.dy - h,
+            x(cut) + open * g + _size,
+            h * 3,
+          ),
+        );
+      pb.paint(canvas, at);
+      canvas
+        ..restore()
+        ..save()
+        ..clipRect(
+          Rect.fromLTWH(
+            at.dx + x(cut) + open * g,
+            at.dy - h,
+            pb.width + _size,
+            h * 3,
+          ),
+        );
+      // What follows the new letter, slid back by what has not opened yet.
+      pb.paint(canvas, at - Offset(open * (1 - g), 0));
+      canvas.restore();
     }
   }
 

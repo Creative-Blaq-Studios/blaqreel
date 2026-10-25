@@ -12,6 +12,7 @@ import '../doc/export.dart';
 import '../doc/join.dart';
 import '../doc/leave.dart';
 import '../doc/notes.dart';
+import '../doc/part_moves.dart';
 import '../doc/preset_defs.dart';
 import '../doc/prop.dart';
 import '../doc/sound.dart';
@@ -671,6 +672,8 @@ abstract final class ReelSchema {
       ActionKind.pulse,
       ActionKind.orbit,
       ActionKind.burst,
+      ActionKind.hover,
+      ActionKind.glow,
     ])
       LineForm(
         k.key,
@@ -678,6 +681,50 @@ abstract final class ReelSchema {
         args: const [_widget],
         clauses: [_at, _for],
         about: '${k.label}: ${k.about}.',
+      ),
+    for (final k in [ActionKind.select, ActionKind.redact])
+      LineForm(
+        k.key,
+        [k.key],
+        args: const [
+          Slot('text', SlotKind.text, about: 'The words on the screen.'),
+        ],
+        clauses: [
+          const Clause(
+            'on',
+            ['on'],
+            Slot('on', SlotKind.text, about: 'The widget the words are in.'),
+            about: 'The widget the words are in, when they are on it twice.',
+          ),
+          _at,
+          _for,
+        ],
+        about: switch (k) {
+          ActionKind.select =>
+            'Select: ${k.about}, left to right over the clip, as a person '
+                'would select something to copy; with touches cursor, the '
+                'text cursor drags across them.',
+          _ =>
+            'Redact: ${k.about}: every place the words show is barred, the '
+                'bars hold while the app changes what is under them, and '
+                'sweep off as the clip ends.',
+        },
+      ),
+    for (final k in [ActionKind.wave, ActionKind.timer])
+      LineForm(
+        k.key,
+        [k.key],
+        args: const [_widget],
+        clauses: [_place, _at, _for],
+        about: switch (k) {
+          ActionKind.wave =>
+            'Wave: ${k.about}: a bubble of bars beside it (above, left out) '
+                'whose bars fill in the accent from left to right over the '
+                'clip, as the message is heard.',
+          _ =>
+            'Timer: ${k.about}: a pill on its corner (above, left out) '
+                'counting 0:00.0 up over the clip, held at the end a moment.',
+        },
       ),
   ];
 
@@ -853,6 +900,22 @@ abstract final class ReelSchema {
             Slot('seed', SlotKind.integer, about: 'Which variation.'),
             about: 'Picks its variation (the discs, the folds, the tiles).',
           ),
+          if (p.timed)
+            const Clause(
+              'at',
+              ['at'],
+              Slot('at', SlotKind.time, about: 'When it blooms.'),
+              about:
+                  'When it blooms, in seconds on its clock; left out, it '
+                  'stays a small orb.',
+            ),
+          if (p.timed)
+            const Clause(
+              'for',
+              ['for'],
+              Slot('for', SlotKind.time, about: 'How long it takes.'),
+              about: 'How long it takes to fill the frame (0.9s).',
+            ),
           if (film) _from,
           if (film) _to,
         ],
@@ -1081,6 +1144,11 @@ abstract final class ReelSchema {
     ..._actions,
   ];
 
+  /// The scene's lines that open a layer over the frame (its words, a
+  /// logo, icons, a clock, a curve): each is a text layer, `text-<n>` in
+  /// order.
+  static const overFrame = {'text', 'logo', 'icon', 'clock', 'curve'};
+
   /// Every block, by name.
   static final Map<String, BlockSchema> blocks = {
     for (final b in _build()) b.id: b,
@@ -1263,6 +1331,52 @@ abstract final class ReelSchema {
         about:
             'The app\'s logo over the frame, as words are (size is its '
             'height, colour its colour): one of the kit\'s logos.',
+        opens: 'text',
+        blankBefore: true,
+      ),
+      const LineForm(
+        'icon',
+        ['icon'],
+        args: [
+          Slot(
+            'icons',
+            SlotKind.choices,
+            about:
+                'One of the kit\'s icons by name, or several for a row: '
+                'mic users spark.',
+          ),
+        ],
+        about:
+            'The app\'s own icons over the frame (the kit\'s icons), as words '
+            'are: size is an icon\'s height, colour its colour; several '
+            'stand in a row. working turns a ring round one; light lights '
+            'them in turn.',
+        opens: 'text',
+        blankBefore: true,
+      ),
+      const LineForm(
+        'clock',
+        ['clock'],
+        about:
+            'A clock face over the frame, as words are: size is its width, '
+            'colour its colour. run races its hands round.',
+        opens: 'text',
+        blankBefore: true,
+      ),
+      const LineForm(
+        'curve',
+        ['curve'],
+        args: [
+          Slot(
+            'labels',
+            SlotKind.text,
+            about: 'The points\' labels, split by |: "Spend|Say it|Done".',
+          ),
+        ],
+        about:
+            'A thick line rising across the frame through a point a label, '
+            'as words are: size is the labels\' size, colour theirs; the '
+            'line is in the accent. draw draws it.',
         opens: 'text',
         blankBefore: true,
       ),
@@ -1562,6 +1676,14 @@ abstract final class ReelSchema {
             Slot('colour', SlotKind.colour, about: 'The mark\'s colour.'),
             about: 'The mark\'s colour; left out, ink.',
           ),
+          Clause(
+            'label',
+            ['label'],
+            Slot('label', SlotKind.text, about: 'The words on the pointer.'),
+            about:
+                'With cursor, a small label the pointer carries, so every '
+                'press reads as the viewer\'s own: "You".',
+          ),
         ],
         about:
             'The mark drawn where a tap, a touch or a seam presses: press '
@@ -1708,6 +1830,54 @@ abstract final class ReelSchema {
             'The part copies itself: copies pop in one after another, '
             'scattered through the frame and its depth, until they are a '
             'wall. Many of one thing, made visible.',
+        once: true,
+      ),
+      LineForm(
+        'step-in',
+        const ['step', 'in'],
+        clauses: [
+          Clause(
+            'from',
+            const ['from'],
+            Slot(
+              'from',
+              SlotKind.choice,
+              about: 'The frame\'s edge it comes from.',
+              choices: [
+                for (final side in StepSide.values)
+                  Choice(side.key, side.about),
+              ],
+            ),
+            about:
+                'The frame\'s edge it comes from: top (left out), bottom, '
+                'left or right.',
+          ),
+          _at,
+          _forOptional('How long it takes to arrive (0.6s).'),
+          const Clause(
+            'until',
+            ['until'],
+            Slot('until', SlotKind.time, about: 'When it goes back.'),
+            about: 'When it goes back the way it came; left out, never.',
+          ),
+        ],
+        about:
+            'The part steps in over its screen: it waits off the frame\'s '
+            'edge and arrives in its slot, standing a little over the '
+            'screen, as an alert or a suggestion arrives. On a hidden phone '
+            'laid over another, it steps in over that phone\'s screen.',
+        once: true,
+      ),
+      LineForm(
+        'label',
+        const ['label'],
+        args: const [
+          Slot('text', SlotKind.text, about: 'The words on the label.'),
+        ],
+        clauses: [_at, _place],
+        about:
+            'A small label pops onto the part and moves with it from then '
+            'on, naming it: above it (left out), below, left or right.',
         once: true,
       ),
       LineForm(
@@ -2047,6 +2217,106 @@ abstract final class ReelSchema {
           ),
         ],
         about: 'How the words in a {A|B|C} slot swap in place.',
+        once: true,
+      ),
+      LineForm(
+        'stretch',
+        const ['stretch'],
+        args: const [
+          Slot('letter', SlotKind.text, about: 'The letter that repeats.'),
+        ],
+        clauses: [
+          const Clause(
+            'to',
+            ['to'],
+            Slot('to', SlotKind.integer, about: 'How many of it at the end.'),
+            about: 'How many of the letter there are once stretched.',
+            required: true,
+          ),
+          const Clause(
+            'at',
+            ['at'],
+            Slot('at', SlotKind.time, about: 'When it starts.'),
+            about: 'When it starts; left out, once the words are in.',
+          ),
+          _forOptional('How long it takes (0.8s).'),
+        ],
+        about:
+            'One letter repeats and its word grows longer, the line gliding '
+            'wider round it: a joke in the type ("So many" to "Soooooo '
+            'many"). Its first place in the words is the one that repeats.',
+        once: true,
+      ),
+      LineForm(
+        'callout',
+        const ['callout'],
+        args: const [
+          Slot(
+            'target',
+            SlotKind.name,
+            about: 'The layer the line points at, by id: part-0, phone.',
+          ),
+        ],
+        clauses: [_at, _forOptional('How long the line takes to draw (0.5s).')],
+        about:
+            'A thin dashed line draws from the words to the layer they name '
+            '(a part, a phone, other words), a dot at its end, and both '
+            'hold together: a claim linked to its proof.',
+        once: true,
+      ),
+      LineForm(
+        'working',
+        const ['working'],
+        clauses: [_at, _for],
+        about:
+            'On an icon: an arc of the accent turns round it on a faint '
+            'ring, a loader at work, fading in and out.',
+        once: true,
+      ),
+      LineForm(
+        'light',
+        const ['light'],
+        clauses: [
+          _at,
+          const Clause(
+            'each',
+            ['each'],
+            Slot('each', SlotKind.time, about: 'Time between icons.'),
+            about: 'The time between one icon lighting and the next.',
+            required: true,
+          ),
+        ],
+        about:
+            'On a row of icons: they sit dim, and each lights in the accent '
+            'in turn (with a small pop), going back to its own colour as '
+            'the next lights; the last stays lit.',
+        once: true,
+      ),
+      LineForm(
+        'run',
+        const ['run'],
+        clauses: [
+          _at,
+          _for,
+          const Clause(
+            'turns',
+            ['turns'],
+            Slot('turns', SlotKind.number, about: 'Turns of the minute hand.'),
+            about: 'How many times the minute hand goes round (12).',
+          ),
+        ],
+        about:
+            'On a clock: its hands race round, easing in and out, while a '
+            'ring of the accent fills round it: time passing.',
+        once: true,
+      ),
+      LineForm(
+        'draw',
+        const ['draw'],
+        clauses: [_at, _for],
+        about:
+            'On a curve: the line draws itself across the frame, a point and '
+            'its label popping on as it reaches each.',
         once: true,
       ),
       _hidden,

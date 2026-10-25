@@ -84,7 +84,11 @@ CursorShape cursorShapeOver(Element? e) {
 /// the screen, and its shape.
 class CursorStop {
   /// A stop.
-  const CursorStop(this.clip, this.at, this.shape);
+  const CursorStop(this.clip, this.at, this.shape, {this.travel = Offset.zero});
+
+  /// How far it moves through the action, in screen points: a selection's
+  /// width, from the start of the words to their end.
+  final Offset travel;
 
   /// The action.
   final ActionClip clip;
@@ -127,10 +131,11 @@ class CursorStop {
     }
     final end = c.at + c.length;
     final drag = c.kind == ActionKind.drag;
+    final select = c.kind == ActionKind.select;
     final p = c.length <= 0 ? 1.0 : ((t - c.at) / c.length).clamp(0.0, 1.0);
-    final here = s.at + (drag ? dragOffset(c, p) : Offset.zero);
+    final here = s.at + (drag ? dragOffset(c, p) : s.travel * smoothStep(p));
     if (t <= end || i == stops.length - 1) {
-      final pressing = c.kind == ActionKind.tap || drag;
+      final pressing = c.kind == ActionKind.tap || drag || select;
       final press = !pressing || t > end
           ? 0.0
           : math.min(1.0, math.min((t - c.at) / 0.08, (end - t) / 0.08));
@@ -138,6 +143,8 @@ class CursorStop {
         at: here,
         shape: drag
             ? (t <= end ? CursorShape.grab : CursorShape.open)
+            : select
+            ? CursorShape.text
             : s.shape,
         press: press.clamp(0.0, 1.0),
         opacity: 1,
@@ -158,8 +165,13 @@ void paintCursor(
   double press,
   double opacity, {
   double scale = 1,
+  String? label,
+  Color labelColour = const Color(0xFF17181A),
 }) {
   if (opacity <= 0) return;
+  if (label != null && label.isNotEmpty) {
+    _paintLabel(canvas, at, label, labelColour, opacity, scale);
+  }
   final glyph = _glyphs[shape]!;
   final s = scale * (1 - 0.1 * press);
   canvas
@@ -342,4 +354,39 @@ Path _svgPath(String d) {
     }
   }
   return path;
+}
+
+/// The label a pointer carries (`touches cursor label "You"`): a small pill
+/// of white words in [colour], just below and to the right of its tip.
+void _paintLabel(
+  Canvas canvas,
+  Offset at,
+  String label,
+  Color colour,
+  double opacity,
+  double scale,
+) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: label,
+      style: TextStyle(
+        color: const Color(0xFFFFFFFF).withValues(alpha: opacity),
+        fontSize: 12 * scale,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  final pill = RRect.fromRectAndRadius(
+    Rect.fromLTWH(
+      at.dx + 14 * scale,
+      at.dy + 18 * scale,
+      painter.width + 14 * scale,
+      painter.height + 6 * scale,
+    ),
+    Radius.circular((painter.height + 6 * scale) / 2),
+  );
+  canvas.drawRRect(pill, Paint()..color = colour.withValues(alpha: opacity));
+  painter.paint(canvas, Offset(pill.left + 7 * scale, pill.top + 3 * scale));
+  painter.dispose();
 }

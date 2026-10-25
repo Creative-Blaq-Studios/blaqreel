@@ -10,6 +10,7 @@
 import 'dart:math' as math;
 
 import '../script/parser.dart';
+import '../script/schema.dart';
 import '../script/tree.dart';
 
 /// The shortest shot the board shows on its own, in seconds: a stretch
@@ -480,7 +481,10 @@ Board boardOf(String source, {Map<String, Object?>? screens}) {
           camera: _cameraWords(ca, cb, camera, inShot),
           actions: _actions(s, inShot, last: last),
           words: [
-            for (final t in [...s.childrenOf('text'), ...s.childrenOf('logo')])
+            for (final t in [
+              for (final c in s.children)
+                if (ReelSchema.overFrame.contains(c.form.id)) c,
+            ])
               if (_shows(t, a, b, length)) _plain(t),
             for (final (t, _) in titles)
               if (_shows(t, start + a, start + b, duration)) _plain(t),
@@ -496,7 +500,10 @@ Board boardOf(String source, {Map<String, Object?>? screens}) {
           ground: ground,
           phones: _phones(s, cb, b, w / h),
           drawn: [
-            for (final t in [...s.childrenOf('text'), ...s.childrenOf('logo')])
+            for (final t in [
+              for (final c in s.children)
+                if (ReelSchema.overFrame.contains(c.form.id)) c,
+            ])
               if (_shows(t, a, b, length)) _drawn(t, w, h),
             for (final (t, _) in titles)
               if (_shows(t, start + a, start + b, duration)) _drawn(t, w, h),
@@ -673,6 +680,10 @@ const _actionWords = <String, String>{
   'orbit': 'A streak of light rings',
   'burst': 'A burst of colour from',
   'clip': 'The recording plays:',
+  'wave': 'A voice message plays beside',
+  'timer': 'A timer runs on',
+  'hover': 'The pointer rests on',
+  'glow': 'A light fills',
 };
 
 List<String> _actions(
@@ -720,6 +731,10 @@ List<String> _actions(
         'scroll' => 'Scroll ${_n(_d(c.values['by']) ?? 0)} points',
         'count' => '$on counts to ${_n(_d(c.values['to']) ?? 0)}',
         'pill' => 'A pill: “$text”${target == null ? '' : ' beside $target'}',
+        'select' => '“$text” is selected, as if to copy it',
+        'redact' => '“$text” is barred while it changes',
+        'step-in' => '$who steps in over the screen',
+        'label' => 'A label on $who: “$text”',
         'clip' => 'The recording “$text” plays on the screen',
         'becomes' => '$who becomes ${c.values['into']}',
         'alone' => '$who alone, the phone gone',
@@ -753,6 +768,13 @@ bool _shows(ScriptLine words, double a, double b, double length) {
 
 String _plain(ScriptLine words) {
   if (words.form.id == 'logo') return 'The ${words.values['logo']} logo';
+  if (words.form.id == 'icon') {
+    return 'Icons: ${(words.values['icons'] as List?)?.join(', ') ?? ''}';
+  }
+  if (words.form.id == 'clock') return 'A clock';
+  if (words.form.id == 'curve') {
+    return 'A curve: ${'${words.values['labels'] ?? ''}'.replaceAll('|', ', ')}';
+  }
   return '${words.values['text'] ?? ''}'
       .replaceAll('\n', ' ')
       .replaceAll(RegExp(r'[{}]'), '')
@@ -768,7 +790,11 @@ BoardWords _drawn(ScriptLine words, int w, int h) {
   final colour = words.child('colour')?.values['colour'];
   final accent = words.child('accent')?.values['accent'];
   return BoardWords(
-    text: logo ? '${words.values['logo']}' : '${words.values['text'] ?? ''}',
+    text: logo
+        ? '${words.values['logo']}'
+        : const {'icon', 'clock', 'curve'}.contains(words.form.id)
+        ? _plain(words)
+        : '${words.values['text'] ?? ''}',
     x: 0.5 + (_d(key['x']) ?? 0) / pw,
     y: 0.5 + (_d(key['y']) ?? 0) / ph,
     size: size / pw,
@@ -853,7 +879,8 @@ double _r(double v) => (v * 1000).roundToDouble() / 1000;
 /// The actions that point at a widget.
 const _targeted = {
   'tap', 'touch', 'drag', 'point', 'count', 'badge', 'pill', 'tip', //
-  'mark', 'scan', 'check', 'pulse', 'orbit', 'burst',
+  'mark', 'scan', 'check', 'pulse', 'orbit', 'burst', 'select', //
+  'redact', 'wave', 'timer', 'hover', 'glow',
 };
 
 /// One thing a screen's sketch draws: a block or one of its rows or
@@ -999,7 +1026,7 @@ List<BoardProblem> _check(
             continue;
           }
           if (!_targeted.contains(id)) continue;
-          final target = id == 'mark'
+          final target = id == 'mark' || id == 'select' || id == 'redact'
               ? (c.values['on'] ?? c.values['text'])
               : (c.values['target'] ??
                     c.values['on'] ??

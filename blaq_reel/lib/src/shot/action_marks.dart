@@ -1,7 +1,8 @@
 // What a scene's pointing actions draw on the phone's screen: a focus ring,
 // brackets or a spotlight; a figure counting in the widget's own type; a
 // badge; a pill; a tip; a highlighter stroke; a scan line; a check; a
-// pulse. Each is drawn in the screen's points, under the camera (so it
+// pulse; a selection; bars over words being changed; a voice message; a
+// running time; a hover; a glow. Each is drawn in the screen's points, under the camera (so it
 // turns and moves with the phone), and each is a pure function of its
 // clip's time, so a still and a render agree.
 import 'dart:math' as math;
@@ -9,7 +10,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 
+export '../doc/number_look.dart' show NumberLook;
+
 import '../doc/action.dart';
+import '../doc/number_look.dart';
 import '../doc/words.dart' show easeOutBack, easeOutCubic, smoothStep;
 
 /// How far into and out of its clip a mark is: [into] rises over the
@@ -57,6 +61,7 @@ class MarkTarget {
     this.paragraph,
     this.toScreen,
     this.plate,
+    this.bars = const [],
   });
 
   /// The clip.
@@ -79,6 +84,10 @@ class MarkTarget {
 
   /// For a count: the colour behind the figure.
   final Color? plate;
+
+  /// For a redact: the boxes of the words it bars, in screen points, top
+  /// to bottom.
+  final List<Rect> bars;
 }
 
 /// [accent] made to read on [behind]: the same hue, deepened (or, on a
@@ -175,6 +184,18 @@ class ActionMarksPainter extends CustomPainter {
             _accentOn(t),
             OrbitHalf.front,
           );
+        case ActionKind.select:
+          _select(canvas, t);
+        case ActionKind.redact:
+          _redact(canvas, t);
+        case ActionKind.wave:
+          _wave(canvas, size, t);
+        case ActionKind.timer:
+          _timer(canvas, size, t);
+        case ActionKind.hover:
+          _hover(canvas, t);
+        case ActionKind.glow:
+          _glow(canvas, t);
         // Drawn by the stage on a layer of its own: it spills past the
         // screen.
         case ActionKind.burst || ActionKind.clip:
@@ -681,6 +702,315 @@ class ActionMarksPainter extends CustomPainter {
     }
   }
 
+  // ── Select ────────────────────────────────────────────────────────────
+
+  /// The boxes of [words] in [para], one rect a line, in its own points;
+  /// empty when it does not hold them.
+  static List<Rect> wordLines(RenderParagraph para, String words) {
+    final own = para.text.toPlainText();
+    final i = own.toLowerCase().indexOf(words.toLowerCase());
+    if (i < 0 || words.isEmpty) return const [];
+    final lines = <Rect>[];
+    for (final b in para.getBoxesForSelection(
+      TextSelection(baseOffset: i, extentOffset: i + words.length),
+    )) {
+      final r = b.toRect();
+      final j = lines.indexWhere((l) => (l.top - r.top).abs() < 1);
+      if (j < 0) {
+        lines.add(r);
+      } else {
+        lines[j] = lines[j].expandToInclude(r);
+      }
+    }
+    return lines;
+  }
+
+  /// How far a selection has grown at [age] into a clip of [length]: it
+  /// runs over the clip, as the pointer drags across.
+  static double selected(double age, double length) =>
+      smoothStep((length <= 0 ? 1.0 : age / length).clamp(0.0, 1.0));
+
+  void _select(Canvas canvas, MarkTarget t) {
+    final para = t.paragraph, m = t.toScreen;
+    if (para == null || m == null || t.age < 0) return;
+    final lines = wordLines(para, t.clip.text);
+    if (lines.isEmpty) return;
+    // Held after the drag, then let go.
+    final out =
+        1 - smoothStep(((t.age - t.clip.length - 1.0) / 0.4).clamp(0.0, 1.0));
+    if (out <= 0) return;
+    final total = lines.fold(0.0, (a, r) => a + r.width);
+    var reach = total * selected(t.age, t.clip.length);
+    final accent = _accentOn(t);
+    final fill = Paint()..color = accent.withValues(alpha: 0.28 * out);
+    canvas
+      ..save()
+      ..transform(m.storage);
+    Rect? first, last;
+    for (final r in lines) {
+      if (reach <= 0) break;
+      final w = math.min(reach, r.width);
+      reach -= r.width;
+      final band = Rect.fromLTWH(r.left, r.top, w, r.height);
+      canvas.drawRect(band, fill);
+      first ??= band;
+      last = band;
+    }
+    // The handles at its two ends: a stem and a round knob, as a phone
+    // draws them.
+    if (first != null && last != null) {
+      final handle = Paint()..color = accent.withValues(alpha: out);
+      final h = first.height;
+      canvas
+        ..drawRect(Rect.fromLTWH(first.left - 1, first.top, 2, h), handle)
+        ..drawCircle(Offset(first.left, first.top - 3), 3.5, handle)
+        ..drawRect(
+          Rect.fromLTWH(last.right - 1, last.top, 2, last.height),
+          handle,
+        )
+        ..drawCircle(Offset(last.right, last.bottom + 3), 3.5, handle);
+    }
+    canvas.restore();
+  }
+
+  // ── Redact ────────────────────────────────────────────────────────────
+
+  void _redact(Canvas canvas, MarkTarget t) {
+    if (t.age < 0 || t.age > t.clip.length) return;
+    final ink = (t.plate ?? const Color(0xFFFFFFFF)).computeLuminance() > 0.4
+        ? colours.ink
+        : const Color(0xFFF4F4F6);
+    for (var i = 0; i < t.bars.length; i++) {
+      final r = t.bars[i].inflate(2);
+      // Each sweeps in from the left a little after the one above it,
+      // holds, and sweeps off to the right as the clip ends.
+      final into = smoothStep(((t.age - i * 0.06) / 0.25).clamp(0.0, 1.0));
+      final off = smoothStep(
+        ((t.age - (t.clip.length - 0.3) - i * 0.04) / 0.3).clamp(0.0, 1.0),
+      );
+      if (into <= 0 || off >= 1) continue;
+      final bar = Rect.fromLTRB(
+        r.left + r.width * off,
+        r.top,
+        r.left + r.width * into,
+        r.bottom,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(bar, Radius.circular(r.height * 0.22)),
+        Paint()..color = ink,
+      );
+    }
+  }
+
+  // ── Wave (a voice message) ────────────────────────────────────────────
+
+  /// How tall bar [i] of [n] stands, 0 to 1, [age] seconds in while it
+  /// [plays]: each bar its own height, moving while the message plays.
+  static double waveBar(int i, int n, double age, {required bool plays}) {
+    final base = 0.3 + 0.7 * ((math.sin(i * 12.9898) * 43758.5453) % 1).abs();
+    final edge = math.sin(math.pi * (i + 0.5) / n);
+    final move = plays ? 0.75 + 0.25 * math.sin(age * 9 + i * 1.7) : 1.0;
+    return (base * (0.35 + 0.65 * edge) * move).clamp(0.12, 1.0);
+  }
+
+  void _wave(Canvas canvas, Size screen, MarkTarget t) {
+    if (t.age < 0) return;
+    final c = t.clip;
+    final env = markEnvelope(t.age, c.length + 1.2, fall: 0.3);
+    final a = env.into.clamp(0.0, 1.0) * env.out;
+    if (a <= 0) return;
+    final w = math.min(math.max(t.rect.width * 0.8, 200.0), 260.0);
+    const h = 48.0;
+    final place = c.style.isEmpty ? 'above' : c.style;
+    final at = _beside(t.rect, Size(w, h), place, 10, screen);
+    final pop = easeOutBack((t.age / 0.35).clamp(0.0, 1.0), 1.6);
+    final p = c.length <= 0 ? 1.0 : (t.age / c.length).clamp(0.0, 1.0);
+    final plays = t.age <= c.length;
+    canvas
+      ..save()
+      ..translate(at.dx, at.dy)
+      ..scale(0.7 + 0.3 * pop)
+      ..saveLayer(
+        Rect.fromCenter(center: Offset.zero, width: w + 20, height: h + 20),
+        Paint()..color = Color.fromRGBO(0, 0, 0, a),
+      );
+    final plate = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset.zero, width: w, height: h),
+      const Radius.circular(h / 2),
+    );
+    canvas
+      ..drawRRect(
+        plate.shift(const Offset(0, 5)),
+        Paint()
+          ..color = const Color(0x2E000000)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+      )
+      ..drawRRect(plate, Paint()..color = colours.ink);
+    // The play button, then the bars, played ones in the accent.
+    final play = Offset(-w / 2 + h / 2, 0);
+    canvas.drawCircle(play, h * 0.32, Paint()..color = colours.accent);
+    final tri = Path()
+      ..moveTo(play.dx - 3.5, play.dy - 5.5)
+      ..lineTo(play.dx + 5.5, play.dy)
+      ..lineTo(play.dx - 3.5, play.dy + 5.5)
+      ..close();
+    canvas.drawPath(tri, Paint()..color = colours.onAccent);
+    const n = 26;
+    final left = play.dx + h * 0.5, right = w / 2 - 16;
+    final step = (right - left) / n;
+    for (var i = 0; i < n; i++) {
+      final bh = (h - 18) * waveBar(i, n, t.age, plays: plays);
+      final x = left + step * (i + 0.5);
+      final played = (i + 0.5) / n <= p;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset(x, 0), width: step * 0.55, height: bh),
+          Radius.circular(step * 0.3),
+        ),
+        Paint()
+          ..color = played
+              ? colours.accent
+              : const Color(0xFFFFFFFF).withValues(alpha: 0.32),
+      );
+    }
+    canvas
+      ..restore()
+      ..restore();
+  }
+
+  // ── Timer ─────────────────────────────────────────────────────────────
+
+  /// A running time as a timer shows it: minutes, seconds and tenths.
+  static String timerWords(double seconds) {
+    final s = seconds < 0 ? 0.0 : seconds;
+    final tenths = (s * 10).floor();
+    final m = tenths ~/ 600, rest = tenths % 600;
+    final sec = rest ~/ 10, tenth = rest % 10;
+    return '$m:${sec.toString().padLeft(2, '0')}.$tenth';
+  }
+
+  void _timer(Canvas canvas, Size screen, MarkTarget t) {
+    if (t.age < 0) return;
+    final c = t.clip;
+    final env = markEnvelope(t.age, c.length + 1.2, rise: 0.25, fall: 0.3);
+    final a = env.into * env.out;
+    if (a <= 0) return;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: timerWords(math.min(t.age, c.length)),
+        style: TextStyle(
+          color: colours.onAccent,
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final size = Size(painter.width + 34, painter.height + 12);
+    final at = c.style.isEmpty
+        ? Offset(
+            (t.rect.right - size.width / 2 - 4).clamp(
+              size.width / 2 + 8,
+              screen.width - size.width / 2 - 8,
+            ),
+            (t.rect.top - size.height / 2 - 6).clamp(
+              size.height / 2 + 8,
+              screen.height - size.height / 2 - 8,
+            ),
+          )
+        : _beside(t.rect, size, c.style, 8, screen);
+    final plate = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: at, width: size.width, height: size.height),
+      Radius.circular(size.height / 2),
+    );
+    canvas
+      ..saveLayer(
+        plate.outerRect.inflate(2),
+        Paint()..color = Color.fromRGBO(0, 0, 0, a),
+      )
+      ..drawRRect(plate, Paint()..color = colours.accent);
+    // A dot that beats while it runs, still once it stops.
+    final running = t.age <= c.length;
+    final beat = running ? 0.55 + 0.45 * math.cos(t.age * math.pi * 2) : 1.0;
+    canvas.drawCircle(
+      Offset(plate.left + 13, at.dy),
+      3.5,
+      Paint()..color = colours.onAccent.withValues(alpha: beat),
+    );
+    painter.paint(canvas, Offset(plate.left + 24, at.dy - painter.height / 2));
+    canvas.restore();
+    painter.dispose();
+  }
+
+  // ── Hover ─────────────────────────────────────────────────────────────
+
+  void _hover(Canvas canvas, MarkTarget t) {
+    final env = markEnvelope(t.age, t.clip.length, rise: 0.18, fall: 0.25);
+    final k = env.into * env.out;
+    if (t.age < 0 || k <= 0) return;
+    final shape = RRect.fromRectAndRadius(t.rect, Radius.circular(t.radius));
+    // It rises a little: a soft shadow spreads under it, and a light wash
+    // lifts it from the screen round it.
+    canvas
+      ..drawRRect(
+        shape.shift(Offset(0, 3 + 3 * k)),
+        Paint()
+          ..color = Color.fromRGBO(0, 0, 0, 0.16 * k)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 4 + 6 * k),
+      )
+      ..drawRRect(
+        shape,
+        Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.16 * k),
+      )
+      ..drawRRect(
+        shape,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = _accentOn(t).withValues(alpha: 0.5 * k),
+      );
+  }
+
+  // ── Glow ──────────────────────────────────────────────────────────────
+
+  void _glow(Canvas canvas, MarkTarget t) {
+    if (t.age < 0 || t.age > t.clip.length) return;
+    final p = t.clip.length <= 0 ? 1.0 : t.age / t.clip.length;
+    final spread = easeOutCubic((p / 0.45).clamp(0.0, 1.0));
+    final fade = 1 - smoothStep(((p - 0.35) / 0.65).clamp(0.0, 1.0));
+    final r = t.rect;
+    final reach = math.sqrt(r.width * r.width + r.height * r.height) / 2;
+    final light = Color.lerp(colours.accent, const Color(0xFFFFFFFF), 0.55)!;
+    final shape = RRect.fromRectAndRadius(r, Radius.circular(t.radius));
+    canvas
+      ..save()
+      ..clipRRect(shape)
+      ..drawCircle(
+        r.center,
+        math.max(1, reach * spread * 1.15),
+        Paint()
+          ..shader = ui.Gradient.radial(
+            r.center,
+            math.max(1, reach * spread * 1.15),
+            [
+              light.withValues(alpha: 0.75 * fade),
+              light.withValues(alpha: 0.35 * fade),
+              light.withValues(alpha: 0),
+            ],
+            const [0, 0.6, 1],
+          ),
+      )
+      ..restore()
+      ..drawRRect(
+        shape.inflate(2 * spread),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = _accentOn(t).withValues(alpha: 0.55 * fade),
+      );
+  }
+
   @override
   bool shouldRepaint(ActionMarksPainter old) => true;
 }
@@ -822,97 +1152,6 @@ void paintOrbit(
   }
 }
 
-/// How a figure is written: its prefix, grouping, decimals and suffix, read
-/// from a pattern (`R#,##0.00`, `#%`) or from the figure as the app shows
-/// it (`R1,028.50`).
-class NumberLook {
-  /// A look.
-  const NumberLook({
-    this.prefix = '',
-    this.suffix = '',
-    this.decimals = 0,
-    this.grouping = false,
-    this.decimal = '.',
-    this.group = ',',
-  });
-
-  /// Before the digits.
-  final String prefix;
-
-  /// After them.
-  final String suffix;
-
-  /// How many digits after the point.
-  final int decimals;
-
-  /// Whether thousands are grouped.
-  final bool grouping;
-
-  /// The point and the grouping mark.
-  final String decimal, group;
-
-  /// [pattern] read: the run of digits, `#`, grouping marks and the point
-  /// is the number; what is before and after it is the prefix and suffix.
-  static NumberLook of(String pattern) {
-    final m = RegExp(r'[#0-9](?:[#0-9,.  ]*[#0-9])?').firstMatch(pattern);
-    if (m == null) return NumberLook(prefix: pattern);
-    final digits = m.group(0)!;
-    // The last of `.` and `,` with digits after it is the point, when there
-    // are not three digits after it (that is grouping).
-    var decimal = '.', group = ',', decimals = 0;
-    final lastDot = digits.lastIndexOf('.'),
-        lastComma = digits.lastIndexOf(',');
-    final lastMark = math.max(lastDot, lastComma);
-    if (lastMark >= 0) {
-      final after = digits.length - lastMark - 1;
-      final mark = digits[lastMark];
-      final other = mark == '.' ? ',' : '.';
-      final isPoint = after != 3 || digits.contains(other);
-      if (isPoint) {
-        decimal = mark;
-        group = other;
-        decimals = after;
-      } else {
-        group = mark;
-        decimal = other;
-      }
-    }
-    final grouping = digits
-        .substring(
-          0,
-          decimals > 0 ? digits.lastIndexOf(decimal) : digits.length,
-        )
-        .contains(RegExp('[,.  ]'));
-    if (digits.contains(' ') && grouping) group = ' ';
-    return NumberLook(
-      prefix: pattern.substring(0, m.start),
-      suffix: pattern.substring(m.end),
-      decimals: decimals,
-      grouping: grouping,
-      decimal: decimal,
-      group: group,
-    );
-  }
-
-  /// [v] written this way.
-  String write(double v) {
-    final neg = v < 0;
-    final fixed = v.abs().toStringAsFixed(decimals);
-    final parts = fixed.split('.');
-    var whole = parts[0];
-    if (grouping) {
-      final b = StringBuffer();
-      for (var i = 0; i < whole.length; i++) {
-        if (i > 0 && (whole.length - i) % 3 == 0) b.write(group);
-        b.write(whole[i]);
-      }
-      whole = b.toString();
-    }
-    final frac = decimals > 0 ? '$decimal${parts[1]}' : '';
-    return '${neg ? '-' : ''}$prefix$whole$frac$suffix';
-  }
-}
-
 /// A celebration at [origin] [age] seconds into a clip of [length]: pieces
 /// of colour (from [colours]) thrown up and out, falling under gravity,
 /// turning as they go, and fading over the last part of the clip. The
@@ -997,4 +1236,91 @@ class BurstPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(BurstPainter old) => true;
+}
+
+/// A small label on a part, naming it: a dark pill of white words that
+/// pops onto [part] (its box, in this painter's points) [age] seconds after
+/// it was put there, [place] it (above, left out; below; left; right),
+/// overlapping its edge.
+class PartLabelPainter extends CustomPainter {
+  /// A label.
+  PartLabelPainter(
+    this.part,
+    this.text,
+    this.place,
+    this.age, {
+    this.ink = const Color(0xFF17181A),
+  });
+
+  /// The part's box.
+  final Rect part;
+
+  /// The words on it.
+  final String text;
+
+  /// Where it sits on the part.
+  final String place;
+
+  /// Seconds since it popped on.
+  final double age;
+
+  /// The pill's colour.
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (age < 0 || text.isEmpty) return;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: const TextStyle(
+          color: Color(0xFFFFFFFF),
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final w = painter.width + 22, h = painter.height + 12;
+    final centre = switch (place) {
+      'below' => Offset(part.left + 12 + w / 2, part.bottom),
+      'left' => Offset(part.left, part.center.dy),
+      'right' => Offset(part.right, part.center.dy),
+      _ => Offset(part.left + 12 + w / 2, part.top),
+    };
+    final pop = easeOutBack((age / 0.35).clamp(0.0, 1.0), 1.6);
+    final a = (age / 0.15).clamp(0.0, 1.0);
+    final pill = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset.zero, width: w, height: h),
+      Radius.circular(h / 2),
+    );
+    canvas
+      ..save()
+      ..translate(centre.dx, centre.dy)
+      ..scale(0.6 + 0.4 * pop)
+      ..drawRRect(
+        pill.shift(const Offset(0, 4)),
+        Paint()
+          ..color = Color.fromRGBO(0, 0, 0, 0.2 * a)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+      )
+      ..saveLayer(
+        pill.outerRect.inflate(2),
+        Paint()..color = Color.fromRGBO(0, 0, 0, a),
+      )
+      ..drawRRect(pill, Paint()..color = ink);
+    painter.paint(canvas, Offset(-painter.width / 2, -painter.height / 2));
+    canvas
+      ..restore()
+      ..restore();
+    painter.dispose();
+  }
+
+  @override
+  bool shouldRepaint(PartLabelPainter old) =>
+      old.age != age ||
+      old.text != text ||
+      old.place != place ||
+      old.part != part ||
+      old.ink != ink;
 }

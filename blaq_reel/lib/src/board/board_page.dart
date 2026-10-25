@@ -186,6 +186,9 @@ textarea:focus{outline:none;border-color:var(--accent)}
 .mk-strip{position:absolute;left:calc(var(--p)*16);right:calc(var(--p)*16);top:calc(var(--p)*110);background:#1C1C1E;color:#fff;border-radius:calc(var(--p)*16);padding:calc(var(--p)*14);font:600 calc(var(--p)*15)/1.3 var(--film)}
 .mk-clip{position:absolute;inset:0;background:rgba(10,10,12,.82);color:#fff;display:grid;place-items:center;font:700 calc(var(--p)*14) var(--film)}
 .lifted{position:absolute;margin:0!important;transform-origin:center}
+.ph.gone{filter:none}
+.ph.gone .bd{background:transparent}
+.ph.gone .scr,.ph.gone .isl{visibility:hidden}
 </style>
 </head>
 <body>
@@ -242,12 +245,13 @@ const kid = (n, f) => ((n && n.c) || []).find(x => x.f === f);
 const V = (n, k, d) => (n && n.v && n.v[k] !== undefined && n.v[k] !== null) ? n.v[k] : d;
 const W = B.width, H = B.height, AR = W / H, PW = W / 2, PH = H / 2;
 const P = Object.assign({page:'#F4F4F6', card:'#FFFFFF', ink:'#1C1C1E', muted:'#6E6E76', accent:'#4F46E5', onAccent:'#FFFFFF', line:'#E3E3E8', dark:'#1C1C1E'}, S.palette || {});
-const ACTIONS = new Set(['type','tap','touch','scroll','drag','point','count','badge','pill','tip','mark','scan','check','pulse','orbit','burst','clip']);
+const ACTIONS = new Set(['type','tap','touch','scroll','drag','point','count','badge','pill','tip','mark','scan','check','pulse','orbit','burst','clip','select','redact','wave','timer','hover','glow']);
+const FIGURES = new Set(['icon','clock','curve']);
 
 function groundOf(n) {
   for (const c of (n.c || [])) {
     if (c.f.startsWith('ground') && c.f !== 'ground-image' && V(c, 'colours')) {
-      return {colours: V(c, 'colours').map(hex), pattern: c.f.startsWith('ground-') ? c.f.slice(7) : ''};
+      return {colours: V(c, 'colours').map(hex), pattern: c.f.startsWith('ground-') ? c.f.slice(7) : '', at: V(c, 'at', null), len: V(c, 'for', .9)};
     }
   }
   return null;
@@ -267,10 +271,21 @@ function actionsOf(n, own) {
 function keysOf(n) {
   return kids(n, 'at').map(k => ({t: V(k, 't', 0), x: V(k, 'x', null), y: V(k, 'y', null), scale: V(k, 'scale', null), move: V(k, 'move', null), ease: V(k, 'ease', 'smooth')}));
 }
+function playOf(n, f) {
+  const c = kid(n, f);
+  return c ? {at: V(c, 'at', 0), len: V(c, 'for', 1), each: V(c, 'each', 0), turns: V(c, 'turns', 12)} : null;
+}
 function textOf(n) {
   const logo = n.f === 'logo' ? V(n, 'logo', 'mark') : null;
+  const figure = FIGURES.has(n.f) ? n.f : null;
   const shows = kid(n, 'shows'), rev = kid(n, 'reveal'), app = kid(n, 'appear'), emp = kid(n, 'emphasis');
+  const cnt = kid(n, 'count'), str = kid(n, 'stretch'), co = kid(n, 'callout');
   return {
+    figure, icons: figure === 'icon' ? V(n, 'icons', []) : [], labels: figure === 'curve' ? String(V(n, 'labels', '')).split('|') : [],
+    working: playOf(n, 'working'), light: playOf(n, 'light'), run: playOf(n, 'run'), draw: playOf(n, 'draw'),
+    count: cnt ? {to: V(cnt, 'to', 0), from: V(cnt, 'from', 0), at: V(cnt, 'at', 0), len: V(cnt, 'for', 1), as: V(cnt, 'as', '')} : null,
+    stretch: str ? {letter: String(V(str, 'letter', '')), to: V(str, 'to', 1), at: V(str, 'at', null), len: V(str, 'for', .8)} : null,
+    callout: co ? {target: V(co, 'target', ''), at: V(co, 'at', 0), len: V(co, 'for', .5)} : null,
     logo, text: String(V(n, 'text', '')),
     size: V(kid(n, 'size'), 'size', logo ? 120 : 44), weight: V(kid(n, 'weight'), 'weight', 800),
     colour: hex(V(kid(n, 'colour'), 'colour', 0xFF111114)), accent: hex(V(kid(n, 'accent'), 'accent', null)) || P.accent,
@@ -300,14 +315,18 @@ const SC = sceneNodes.map((n, i) => ({
   moves: ((kid(n, 'camera') || {}).c || []).filter(m => m.f === 'into' || m.f === 'dolly').map(m => ({kind: m.f, at: V(m, 'at', 0), len: V(m, 'for', 1), target: V(m, 'target', 'screen'), fit: V(m, 'to', 'fill'), fov: V(m, 'fov', 35)})),
   phones: kids(n, 'phone').map(p => ({
     screen: V(p, 'screen', ''), hidden: !!kid(p, 'hidden'), keys: keysOf(p), presets: presetsOf(p), actions: actionsOf(p, null),
+    touchLabel: V(kid(p, 'touches'), 'label', null),
     parts: kids(p, 'part').map(q => {
       const lift = kid(q, 'lift'), bec = kid(q, 'becomes');
+      const lab = kid(q, 'label'), st = kid(q, 'step-in');
       return {type: V(q, 'type', ''), index: V(q, 'index', 0), lift: lift ? V(lift, 'lift', 0) : null,
+        label: lab ? {text: String(V(lab, 'text', '')), at: V(lab, 'at', 0), place: V(lab, 'place', 'above')} : null,
+        stepIn: st ? {from: V(st, 'from', 'top'), at: V(st, 'at', 0), len: V(st, 'for', .6), until: V(st, 'until', null)} : null,
         keys: keysOf(q).filter(k => k.move), actions: actionsOf(q, V(q, 'type', '')),
         becomes: bec ? {into: V(bec, 'into', ''), at: V(bec, 'at', 0), len: V(bec, 'for', .8)} : null};
     }),
   })),
-  texts: [...kids(n, 'text'), ...kids(n, 'logo')].map(textOf),
+  texts: (n.c || []).filter(c => c.f === 'text' || c.f === 'logo' || FIGURES.has(c.f)).map(textOf),
   voice: kids(n, 'voice').map(v => ({at: V(v, 'at', 0) + (B.starts[i] || 0), text: String(V(v, 'text', ''))})),
   join: joinNodes[i] ? {kind: joinNodes[i].f.slice(5), way: V(joinNodes[i], 'way', 'left'), len: V(joinNodes[i], 'for', 0)} : null,
 }));
@@ -463,11 +482,21 @@ function groundCSS(g) {
   return `linear-gradient(180deg, ${c[0]}, ${c[1] || c[0]})`;
 }
 function groundBlobs(g) {
+  // A bloom: one orb of its colours, small on the dark until it blooms.
+  if (g.pattern === 'bloom') {
+    const c = g.colours.slice(2);
+    return `<b class="orb" style="position:absolute;left:50%;top:46%;width:24cqw;height:24cqw;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle, ${c[0] || '#fff'} 0%, ${c[1] || c[0] || '#fff'} 45%, ${c[2] || c[1] || '#fff'} 82%, transparent 100%)"></b>`;
+  }
   const extra = g.colours.slice(2);
   const blobs = extra.length ? extra : g.pattern ? [g.colours[1] || g.colours[0]] : [];
   return blobs.map(c => `<i style="background:${c};opacity:.75;width:60cqw;height:60cqw"></i>`).join('');
 }
-function drawGround(el, t) {
+function drawGround(el, t, g, lt) {
+  const orb = el.querySelector('.orb');
+  if (orb && g) {
+    const k = g.at === null || g.at === undefined ? 0 : EASE.smooth(win(lt, g.at, g.at + (g.len || .9)));
+    orb.style.transform = `translate(-50%, -50%) scale(${1 + 9 * k})`;
+  }
   el.querySelectorAll('i').forEach((b, i) => {
     const a = t * .35 + i * 2.1;
     b.style.left = `${(i % 2 ? 50 : 0) + Math.sin(a) * 12}%`;
@@ -478,6 +507,27 @@ function drawGround(el, t) {
 // ── A scene, drawn ───────────────────────────────────────────────────
 function makeText(stage, t) {
   const el = document.createElement('div');
+  if (t.figure) {
+    el.className = 'logo';
+    const sz = t.size / PW * 100;
+    if (t.figure === 'icon') {
+      // The app's icons are drawn in the render; here, a tile a name.
+      el.style.display = 'flex'; el.style.gap = `${sz * .45}cqw`;
+      el.innerHTML = t.icons.map(n => `<span class="ic" style="position:relative;width:${sz}cqw;height:${sz}cqw;border-radius:28%;border:.5cqw solid currentColor;display:grid;place-items:center;font:700 ${sz * .32}cqw var(--film)">${esc(n.slice(0, 3))}<i class="wk" style="position:absolute;inset:-22%;border-radius:50%;border:.7cqw solid transparent;border-top-color:${t.accent}"></i></span>`).join('');
+      el.style.color = t.colour;
+    } else if (t.figure === 'clock') {
+      el.style.width = el.style.height = `${sz}cqw`;
+      el.innerHTML = `<svg viewBox="-50 -50 100 100"><circle r="46" fill="none" stroke="${t.colour}" stroke-opacity=".15" stroke-width="5"/><circle class="rg" r="46" fill="none" stroke="${t.accent}" stroke-width="5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" transform="rotate(-90)"/><circle r="38" fill="none" stroke="${t.colour}" stroke-width="3"/><line class="hh" y2="-18" stroke="${t.colour}" stroke-width="4" stroke-linecap="round"/><line class="mh" y2="-28" stroke="${t.colour}" stroke-width="3" stroke-linecap="round"/></svg>`;
+    } else {
+      el.style.width = `${(PW - 48) / PW * 100 * .86}cqw`; el.style.height = `${(PW - 48) / PW * 100 * .86 * .55}cqw`;
+      const pts = t.labels.map((_, i) => t.labels.length === 1 ? .5 : .12 + .76 * i / (t.labels.length - 1));
+      const at = k => [k * 100, 55 * (.82 - .64 * (k + .06 * Math.sin(k * Math.PI * 2)))];
+      const d = Array.from({length: 33}, (_, i) => at(i / 32)).map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
+      el.innerHTML = `<svg viewBox="0 0 100 55" style="overflow:visible"><path class="cv" d="${d}" fill="none" stroke="${t.accent}" stroke-width="2.2" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>${pts.map((k, i) => { const [x, y] = at(k); return `<g class="pt" data-k="${k}" style="transform-origin:${x}px ${y}px"><circle cx="${x}" cy="${y}" r="3" fill="#fff" stroke="${t.colour}" stroke-width="1.2"/><text x="${x}" y="${y - 6}" text-anchor="middle" font-size="${t.size / PW * 100 * .3}" font-weight="800" fill="${t.colour}" style="font-family:var(--film)">${esc(t.labels[i])}</text></g>`; }).join('')}</svg>`;
+    }
+    stage.append(el);
+    return {t, el, units: []};
+  }
   if (t.logo) {
     el.className = 'logo';
     const svg = (S.logos || {})[t.logo];
@@ -534,8 +584,35 @@ function drawText(x, lt) {
     sc *= .85 + .15 * k; op *= k;
     x.el.style.filter = t.appear.kind === 'bloom' ? `drop-shadow(0 0 ${(1 - k) * 6 + 1.5}cqw ${P.accent})` : '';
   }
+  if (t.reveal && t.reveal.kind === 'impact') {
+    const k = win(lt, t.reveal.at, t.reveal.at + .45);
+    sc *= 1 + .7 * (1 - EASE.spring(k)); op *= clamp(k * 4);
+  }
   Object.assign(x.el.style, {left: `${50 + key.x / PW * 100}%`, top: `${50 + key.y / PH * 100}%`, opacity: op, transform: `translate(-50%, -50%) translateY(${dy / PW * 100}cqw) scale(${sc})${extra}`});
+  if (t.figure) { drawFigure(x, lt); return; }
   if (t.logo) return;
+  // A count on the words writes its figure as it counts; a stretch writes
+  // its letter more times as it goes.
+  if (!x.base) x.base = x.units.map(u => u.textContent);
+  x.units.forEach((u, i) => { u.textContent = x.base[i]; });
+  if (t.count) {
+    const i = x.units.findIndex((u, j) => /\d/.test(x.base[j]) && (u.dataset.a === '1' || !x.units.some(v => v.dataset.a === '1')));
+    if (i >= 0) {
+      const m = (t.count.as || x.base[i]).replace(/#/g, '0').match(/^([^\d-]*)(-?[\d,. ]+)(.*)$/);
+      const dec = m && m[2].includes('.') ? m[2].split('.').pop().length : 0;
+      const v = lerp(t.count.from, t.count.to, EASE.out(win(lt, t.count.at, t.count.at + t.count.len)));
+      const num = v.toLocaleString('en-US', {minimumFractionDigits: dec, maximumFractionDigits: dec});
+      x.units[i].textContent = m ? `${m[1]}${num}${m[3]}` : num;
+    }
+  }
+  if (t.stretch && t.stretch.letter) {
+    const i = x.base.findIndex(w => w.includes(t.stretch.letter));
+    if (i >= 0) {
+      const at = t.stretch.at ?? ((t.reveal ? t.reveal.at : t.from) + .8);
+      const n = 1 + Math.round((t.stretch.to - 1) * EASE.out(win(lt, at, at + t.stretch.len)));
+      x.units[i].textContent = x.base[i].replace(t.stretch.letter, t.stretch.letter.repeat(n));
+    }
+  }
   const r = t.reveal, kind = r ? r.kind : 'none', n = x.units.length;
   const each = r && r.each !== null ? r.each : ({letter: .035, type: .075, drop: .045}[kind] || .12);
   const at = r ? r.at : t.from;
@@ -550,11 +627,65 @@ function drawText(x, lt) {
       case 'turn': s = `opacity:${p};transform:perspective(4em) rotateX(${(1 - EASE.out(p)) * 85}deg)`; break;
       case 'type': s = `display:${lt >= at + i * each ? 'inline-block' : 'none'}`; break;
       case 'spoken': s = `opacity:${.28 + .72 * p}`; break;
+      case 'lead': {
+        if (u.dataset.a === '1') {
+          const k = EASE.smooth(win(lt, at + .8, at + 1.5));
+          s = `opacity:${clamp((lt - at) / .4)};transform:scale(${2.6 - 1.6 * k});filter:blur(${(1 - k) * .06}em)`;
+        } else { const q = clamp((lt - at - .8 - i * each) / .35); s = `opacity:${q};transform:translateY(${(1 - EASE.out(q)) * .3}em)`; }
+        break;
+      }
     }
     const a = u.dataset.a === '1';
-    u.setAttribute('style', `${a ? `color:${t.accent};` : ''}${s}${a && em && t.emphasis.kind === 'box' ? `;background:${t.accent}2E;border-radius:.12em;box-shadow:0 0 0 .06em ${t.accent}2E` : ''}${a && em && t.emphasis.kind === 'underline' ? ';text-decoration:underline;text-decoration-thickness:.08em' : ''}`);
+    u.setAttribute('style', `${a ? `color:${t.accent};` : ''}${s}${a && em && t.emphasis.kind === 'box' ? `;background:${t.accent}2E;border-radius:.12em;box-shadow:0 0 0 .06em ${t.accent}2E` : ''}${a && em && t.emphasis.kind === 'underline' ? ';text-decoration:underline;text-decoration-thickness:.08em' : ''}${a && em && t.emphasis.kind === 'frame' ? `;outline:.05em solid ${t.accent};outline-offset:.12em;border-radius:.1em` : ''}`);
   });
   if (x.caret) x.caret.style.opacity = (lt - at) > n * each + .8 ? 0 : ((lt * 2) % 1 < .6 ? 1 : 0);
+}
+
+function drawFigure(x, lt) {
+  const t = x.t;
+  if (t.figure === 'icon') {
+    x.el.querySelectorAll('.ic').forEach((ic, i) => {
+      let lit = 0, dim = 0;
+      if (t.light) { const a = t.light.at + i * t.light.each; dim = lt < a ? 1 : 0; lit = lt >= a && (i === t.icons.length - 1 || lt < a + t.light.each) ? 1 : 0; }
+      ic.style.opacity = 1 - .68 * dim; ic.style.color = lit ? t.accent : '';
+      const wk = ic.querySelector('.wk');
+      const on = t.working && lt >= t.working.at && lt <= t.working.at + t.working.len;
+      wk.style.opacity = on ? 1 : 0; if (on) wk.style.transform = `rotate(${(lt - t.working.at) * 504}deg)`;
+    });
+  } else if (t.figure === 'clock') {
+    const k = t.run ? EASE.smooth(win(lt, t.run.at, t.run.at + t.run.len)) : 0;
+    const turns = (t.run ? t.run.turns : 12) * k;
+    x.el.querySelector('.rg').setAttribute('stroke-dashoffset', 1 - k);
+    x.el.querySelector('.mh').setAttribute('transform', `rotate(${(2 / 12 + turns) * 360})`);
+    x.el.querySelector('.hh').setAttribute('transform', `rotate(${(10 / 12 + turns / 12) * 360})`);
+  } else if (t.figure === 'curve') {
+    const k = t.draw ? EASE.smooth(win(lt, t.draw.at, t.draw.at + t.draw.len)) : 1;
+    x.el.querySelector('.cv').setAttribute('stroke-dashoffset', 1 - k);
+    x.el.querySelectorAll('.pt').forEach(g => { const q = clamp((k - +g.dataset.k) / .12); g.style.transform = `scale(${EASE.spring(q)})`; g.style.opacity = q > 0 ? 1 : 0; });
+  }
+}
+function drawCallouts(view, lt) {
+  const svg = view.callouts;
+  svg.innerHTML = '';
+  const base = view.stage.getBoundingClientRect();
+  if (!base.width) return;
+  for (const x of view.texts) {
+    const c = x.t.callout;
+    if (!c || x.el.hidden || lt < c.at) continue;
+    let target = null;
+    for (const v of view.phones) {
+      const q = v.p.parts.find((p, i) => `part-${view.sc.phones.flatMap(ph => ph.parts).indexOf(p)}` === c.target);
+      if (q) target = v.clones.get(q) && !v.clones.get(q).hidden ? v.clones.get(q) : findIn(v.si, q.type, q.index);
+      else if (c.target === 'phone') target = v.ph;
+    }
+    if (!target) continue;
+    const a = x.el.getBoundingClientRect(), b = target.getBoundingClientRect();
+    const k = EASE.out(win(lt, c.at, c.at + c.len));
+    const s = [a.left + a.width / 2 - base.left, (b.top > a.bottom ? a.bottom : a.top) - base.top];
+    const e = [b.left + b.width / 2 - base.left, (b.top > a.bottom ? b.top : b.bottom) - base.top];
+    const px = v => v / base.width * 100;
+    svg.insertAdjacentHTML('beforeend', `<line x1="${px(s[0])}" y1="${px(s[1])}" x2="${px(lerp(s[0], e[0], k))}" y2="${px(lerp(s[1], e[1], k))}" stroke="${x.t.accent}" stroke-width=".5" stroke-dasharray="1.6 1.2"/>${k > .85 ? `<circle cx="${px(e[0])}" cy="${px(e[1])}" r="1" fill="${x.t.accent}"/>` : ''}`);
+  }
 }
 
 class SceneView {
@@ -570,22 +701,29 @@ class SceneView {
     frame.append(el);
     this.gnd = el.querySelector('.gnd');
     this.stage = el.querySelector('.stage');
-    this.phones = sc.phones.filter(p => !p.hidden).map(p => {
+    // A hidden phone draws nothing of itself, only its parts once they are
+    // off the glass (held over another phone, stepping in, floating).
+    this.phones = sc.phones.map(p => {
       const ph = document.createElement('div');
-      ph.className = 'ph';
+      ph.className = 'ph' + (p.hidden ? ' gone' : '');
       ph.innerHTML = `<div class="bd"><div class="scr">${screenHTML(p.screen)}<div class="ovl"></div></div><div class="lifts"></div><div class="isl"></div></div>`;
       this.stage.append(ph);
       return {p, ph, si: ph.querySelector('.si'), ovl: ph.querySelector('.ovl'), lifts: ph.querySelector('.lifts'), clones: new Map(), base: new Map()};
     });
     this.texts = sc.texts.map(t => makeText(this.stage, t));
+    this.callouts = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    this.callouts.setAttribute('viewBox', `0 0 100 ${100 / AR}`);
+    Object.assign(this.callouts.style, {position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: 15, overflow: 'visible'});
+    this.stage.append(this.callouts);
     this.cap = document.createElement('div'); this.cap.className = 'cap'; this.cap.hidden = true;
     this.stage.append(this.cap);
   }
   draw(lt) {
     const sc = this.sc, cam = cameraAt(sc, lt), T = sc.start + lt;
-    drawGround(this.gnd, T);
+    drawGround(this.gnd, T, sc.ground, lt);
     for (const v of this.phones) this.drawPhone(v, cam, lt);
     for (const x of this.texts) drawText(x, lt);
+    drawCallouts(this, lt);
     const vo = VOICE.find(v => T >= v.at && T < v.at + Math.max(1.6, v.text.split(/\s+/).length / 2.6));
     this.cap.hidden = !vo;
     if (vo) this.cap.textContent = vo.text;
@@ -635,6 +773,7 @@ class SceneView {
         if (life >= 1) break;
         const dx = a.kind === 'drag' ? a.right * EASE.smooth(k) : 0, dy = a.kind === 'drag' ? a.down * EASE.smooth(k) : 0;
         add('mk-touch', {left: px(cx), top: px(cy), transform: `translate(calc(-50% + ${pt(dx)}), calc(-50% + ${pt(dy)})) scale(${.7 + .5 * life})`, opacity: 1 - life * life});
+        if (v.p.touchLabel) add('mk-pill', {left: px(cx + 16), top: px(cy + 30), transform: 'none', background: accent, color: P.onAccent, padding: `${pt(4)} ${pt(9)}`, fontSize: pt(11)}, esc(v.p.touchLabel));
         if (el && a.kind === 'tap' && !done) el.style.filter = 'brightness(.88)';
         break;
       }
@@ -680,13 +819,41 @@ class SceneView {
       case 'orbit': if (r && !done) add('mk-ring', {left: px(r.x - 10), top: px(r.y - 10), width: px(r.w + 20), height: px(r.h + 20), border: `${pt(3)} solid ${accent}`, borderRadius: '50%', transform: `rotate(${k * 360}deg) scaleY(.5)`, opacity: Math.sin(k * Math.PI)}); break;
       case 'burst': if (!done) for (let i = 0; i < 16; i++) { const ang = i / 16 * Math.PI * 2, d = 120 * EASE.out(k); add('mk-badge', {left: px(cx + Math.cos(ang) * d), top: px(cy + Math.sin(ang) * d - 60 * k + 140 * k * k), minWidth: pt(9), height: pt(9), padding: '0', background: [accent, P.ink, '#fff'][i % 3], opacity: 1 - k}); } break;
       case 'clip': if (!done) add('mk-clip', {}, `▶ ${esc(a.text || 'recording')}`); break;
+      case 'select': {
+        const words = findIn(v.si, a.text), wr = words ? rectIn(words, v.si) : r;
+        if (wr && lt < a.at + a.len + 1.2) add('mk-ring', {left: px(wr.x), top: px(wr.y), width: px(wr.w * EASE.smooth(k)), height: px(wr.h), background: accent, opacity: .3, borderRadius: '0'});
+        break;
+      }
+      case 'redact': {
+        if (done) break;
+        const n = String(a.text).toLowerCase();
+        [...v.si.querySelectorAll('[data-t]')].filter(e => e.dataset.t.includes(n) && !e.querySelector('[data-t]')).forEach((e, i) => {
+          const b = rectIn(e, v.si), into = clamp((lt - a.at - i * .06) / .25), off = clamp((lt - (a.at + a.len - .3)) / .3);
+          add('mk-ring', {left: px(b.x + b.w * off), top: px(b.y), width: px(b.w * (into - off)), height: px(b.h), background: P.ink, borderRadius: pt(4)});
+        });
+        break;
+      }
+      case 'wave': {
+        if (lt > a.at + a.len + 1.2 || !r) break;
+        const bars = Array.from({length: 18}, (_, i) => `<b style="display:inline-block;width:${pt(4)};margin:0 ${pt(1.5)};border-radius:9px;height:${pt(6 + 18 * Math.abs(Math.sin(i * 1.7 + lt * (done ? 0 : 9))))};background:${(i + .5) / 18 <= k ? accent : 'rgba(255,255,255,.35)'};vertical-align:middle"></b>`).join('');
+        add('mk-pill', {left: px(cx), top: px(r.y - 8), transform: 'translate(-50%, -100%)', background: P.ink}, `<span style="color:${accent}">▶</span> ${bars}`);
+        break;
+      }
+      case 'timer': {
+        if (lt > a.at + a.len + 1.2 || !r) break;
+        const t = Math.min(lt - a.at, a.len);
+        add('mk-pill', {left: px(r.x + r.w - 4), top: px(r.y - 6), transform: 'translate(-100%, -100%)', background: accent, color: P.onAccent, fontVariantNumeric: 'tabular-nums'}, `● 0:${t.toFixed(1).padStart(4, '0')}`);
+        break;
+      }
+      case 'hover': if (r && !done) add('mk-ring', {left: px(r.x), top: px(r.y), width: px(r.w), height: px(r.h), boxShadow: `0 ${pt(6)} ${pt(12)} rgba(0,0,0,.18)`, border: `${pt(1.5)} solid ${accent}`, transform: `translateY(${pt(-3 * Math.sin(Math.PI * k))})`}); break;
+      case 'glow': if (r && !done) add('mk-ring', {left: px(r.x), top: px(r.y), width: px(r.w), height: px(r.h), background: `radial-gradient(circle, rgba(255,255,255,${.8 * (1 - k)}) ${k * 70}%, transparent ${k * 70 + 20}%)`}); break;
     }
   }
   drawPart(v, q, lt, scroll) {
-    if (q.lift === null && !q.keys.length && !q.becomes) return;
+    if (q.lift === null && !q.keys.length && !q.becomes && !q.stepIn && !q.label) return;
     const el = findIn(v.si, q.type, q.index);
     if (!el) return;
-    const start = q.lift !== null ? q.lift : (q.keys[0] ? q.keys[0].t : 0);
+    const start = q.stepIn ? 0 : q.label && q.lift === null && !q.keys.length ? q.label.at : q.lift !== null ? q.lift : (q.keys[0] ? q.keys[0].t : 0);
     let clone = v.clones.get(q);
     if (lt < start) { el.style.opacity = ''; el.style.filter = ''; if (clone) clone.hidden = true; return; }
     if (!clone) { clone = el.cloneNode(true); clone.classList.add('lifted'); v.lifts.append(clone); v.clones.set(q, clone); }
@@ -701,12 +868,24 @@ class SceneView {
         const a = keys[i], b = keys[i + 1];
         if (lt <= b.t) { const e = ease(b.ease)(win(lt, a.t, b.t)); m = [0, 1, 2].map(j => lerp(a.move[j], b.move[j], e)); break; }
       }
-    } else m = [0, 0, 120 * EASE.out(win(lt, start, start + .5))];
+    } else m = [0, 0, q.stepIn || q.label ? 24 : 120 * EASE.out(win(lt, start, start + .5))];
+    if (q.stepIn) {
+      const st = q.stepIn, k = EASE.cinematic(win(lt, st.at, st.at + st.len)) * (st.until === null ? 1 : 1 - EASE.cinematic(win(lt, st.until, st.until + st.len)));
+      const off = (1 - k) * 1200, d = {top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0]}[st.from] || [0, -1];
+      m = [m[0] + d[0] * off, m[1] + d[1] * off, m[2]];
+    }
     const [mx, my, mz] = m, s = 1 + mz / 520;
     Object.assign(clone.style, {left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, opacity: 1,
       transform: `translate(calc(var(--p) * ${mx}), calc(var(--p) * ${my - scroll})) scale(${s})`,
       boxShadow: `0 calc(var(--p) * ${8 + mz / 6}) calc(var(--p) * ${16 + mz / 3}) rgba(0,0,0,${.12 + Math.min(mz, 240) / 900})`});
-    el.style.opacity = '.28'; el.style.filter = 'blur(2px)';
+    if (q.stepIn) { el.style.opacity = ''; el.style.filter = ''; } else { el.style.opacity = '.28'; el.style.filter = 'blur(2px)'; }
+    let tag = clone.querySelector(':scope > .mk-lab');
+    if (q.label && lt >= q.label.at) {
+      if (!tag) { tag = document.createElement('div'); tag.className = 'mk-pill mk-lab'; clone.append(tag); }
+      const life = EASE.spring(win(lt, q.label.at, q.label.at + .35));
+      Object.assign(tag.style, {left: q.label.place === 'right' ? '100%' : '12px', top: q.label.place === 'below' ? '100%' : q.label.place === 'above' ? '0' : '50%', transform: `translate(${q.label.place === 'left' ? '-100%' : '0'}, -50%) scale(${.6 + .4 * life})`, background: P.ink, color: '#fff', fontSize: 'calc(var(--p)*12)'});
+      tag.textContent = q.label.text;
+    } else if (tag) tag.remove();
     if (q.becomes && lt >= q.becomes.at) {
       const to = findIn(v.si, q.becomes.into);
       const k = EASE.cinematic(win(lt, q.becomes.at, q.becomes.at + q.becomes.len));

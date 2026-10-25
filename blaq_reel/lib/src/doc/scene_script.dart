@@ -24,10 +24,12 @@ import '../ground_pattern.dart';
 import 'backdrop.dart';
 import 'ease.dart';
 import 'export.dart';
+import 'figures.dart';
 import 'ghost.dart';
 import 'layers.dart';
 import 'leave.dart';
 import 'notes.dart';
+import 'part_moves.dart';
 import 'path.dart';
 import 'preset.dart';
 import 'prop.dart';
@@ -498,6 +500,8 @@ ScriptLine groundLine(BlockSchema b, Backdrop g, {Map<String, Object?>? more}) {
       if (m.grain != 0) 'grain': m.grain,
       'beat': ?m.beat,
       if (m.seed != 7) 'seed': m.seed,
+      'at': ?m.at,
+      'for': ?m.length,
       ...?more,
     },
   );
@@ -529,6 +533,8 @@ Backdrop groundOf(ScriptLine l) {
       grain: l.has('grain') ? l.dbl('grain') : 0,
       beat: l.has('beat') ? l.dbl('beat') : null,
       seed: l.values['seed'] as int? ?? 7,
+      at: l.values['at'] as double?,
+      length: l.values['for'] as double?,
     ),
   );
 }
@@ -537,13 +543,23 @@ Backdrop groundOf(ScriptLine l) {
 /// line, whose ids are `title-<n>`).
 ScriptLine textToLine(TextLayer t, int i, {bool title = false}) {
   final b = ReelSchema.block('text');
+  final scene = ReelSchema.block('scene');
+  final figure = title ? null : t.figure;
   final l = ScriptLine(
     title
         ? ReelSchema.block('film').form('title')
+        : figure != null
+        ? scene.form(figure.key)
         : t.logo != null
-        ? ReelSchema.block('scene').form('logo')
-        : ReelSchema.block('scene').form('text'),
-    values: t.logo != null && !title ? {'logo': t.logo} : {'text': t.text},
+        ? scene.form('logo')
+        : scene.form('text'),
+    values: switch (figure) {
+      FigureKind.icon => {'icons': t.icons},
+      FigureKind.clock => const {},
+      FigureKind.curve => {'labels': t.text},
+      null when t.logo != null && !title => {'logo': t.logo},
+      null => {'text': t.text},
+    },
   );
   final c = l.children;
   if (t.id != '${title ? 'title' : 'text'}-$i') {
@@ -605,6 +621,19 @@ ScriptLine textToLine(TextLayer t, int i, {bool title = false}) {
       ScriptLine(b.form('swap'), values: {'each': w.swapEach, 'at': ?w.swapAt}),
     );
   }
+  if (w.stretch case final st?) {
+    c.add(
+      ScriptLine(
+        b.form('stretch'),
+        values: {
+          'letter': st.letter,
+          'to': st.to,
+          'at': ?st.at,
+          if (!_same(st.length, StretchLook.defaultLength)) 'for': st.length,
+        },
+      ),
+    );
+  }
   if (t.behind) c.add(ScriptLine(b.form('behind')));
   if (t.appear != LogoAppear.none || t.appearAt != null) {
     c.add(
@@ -616,6 +645,39 @@ ScriptLine textToLine(TextLayer t, int i, {bool title = false}) {
   }
   if (!_same(t.push, 0)) {
     c.add(ScriptLine(b.form('push'), values: {'push': t.push}));
+  }
+  if (t.callout case final co?) {
+    c.add(
+      ScriptLine(
+        b.form('callout'),
+        values: {
+          'target': co.target,
+          'at': co.at,
+          if (!_same(co.length, CalloutClip.defaultLength)) 'for': co.length,
+        },
+      ),
+    );
+  }
+  if (t.working case final p?) {
+    c.add(ScriptLine(b.form('working'), values: {'at': p.at, 'for': p.length}));
+  }
+  if (t.light case final p?) {
+    c.add(ScriptLine(b.form('light'), values: {'at': p.at, 'each': p.each}));
+  }
+  if (t.run case final p?) {
+    c.add(
+      ScriptLine(
+        b.form('run'),
+        values: {
+          'at': p.at,
+          'for': p.length,
+          if (!_same(p.turns, FigurePlay.defaultTurns)) 'turns': p.turns,
+        },
+      ),
+    );
+  }
+  if (t.draw case final p?) {
+    c.add(ScriptLine(b.form('draw'), values: {'at': p.at, 'for': p.length}));
   }
   if (!t.visible) c.add(ScriptLine(b.form('hidden')));
   c
@@ -671,13 +733,16 @@ ScriptLine _phone(PhoneLayer p, int k, List<PartLayer> parts, int first) {
       ),
     );
   }
-  if (p.touches != TouchStyle.press || p.touchColour != null) {
+  if (p.touches != TouchStyle.press ||
+      p.touchColour != null ||
+      p.touchLabel != null) {
     c.add(
       ScriptLine(
         b.form('touches'),
         values: {
           'touches': p.touches.key,
           if (p.touchColour != null) 'colour': _argb(p.touchColour!),
+          'label': ?p.touchLabel,
         },
       ),
     );
@@ -754,6 +819,31 @@ ScriptLine _part(PartLayer p, int i) {
             'for': alone.length,
           'until': ?alone.until,
           if (alone.centre) 'place': 'centre',
+        },
+      ),
+    );
+  }
+  if (p.stepIn case final st?) {
+    c.add(
+      ScriptLine(
+        b.form('step-in'),
+        values: {
+          if (st.side != StepSide.top) 'from': st.side.key,
+          'at': st.at,
+          if (!_same(st.length, StepIn.defaultLength)) 'for': st.length,
+          'until': ?st.until,
+        },
+      ),
+    );
+  }
+  if (p.label case final lb?) {
+    c.add(
+      ScriptLine(
+        b.form('label'),
+        values: {
+          'text': lb.text,
+          'at': lb.at,
+          if (lb.place.isNotEmpty) 'place': lb.place,
         },
       ),
     );
@@ -903,8 +993,16 @@ List<ScriptLine> _actions(BlockSchema b, List<ActionClip> actions) => [
         ActionKind.check ||
         ActionKind.pulse ||
         ActionKind.orbit ||
-        ActionKind.burst => {
+        ActionKind.burst ||
+        ActionKind.hover ||
+        ActionKind.glow => {
           if (a.target.isNotEmpty) 'target': a.target,
+          'at': a.at,
+          'for': a.length,
+        },
+        ActionKind.wave || ActionKind.timer => {
+          if (a.target.isNotEmpty) 'target': a.target,
+          if (a.style.isNotEmpty) 'place': a.style,
           'at': a.at,
           'for': a.length,
         },
@@ -937,7 +1035,7 @@ List<ScriptLine> _actions(BlockSchema b, List<ActionClip> actions) => [
           'at': a.at,
           'for': a.length,
         },
-        ActionKind.mark => {
+        ActionKind.mark || ActionKind.select || ActionKind.redact => {
           'text': a.text,
           if (a.target.isNotEmpty) 'on': a.target,
           'at': a.at,
@@ -977,7 +1075,7 @@ SceneDoc sceneFromLines(ScriptLine scene, {(int, int)? size, int? fps}) {
   final camera = scene.child('camera');
   final phoneLines = scene.childrenOf('phone').toList();
   final texts = scene.children
-      .where((c) => c.form.id == 'text' || c.form.id == 'logo')
+      .where((c) => ReelSchema.overFrame.contains(c.form.id))
       .toList();
   final phones = <PhoneLayer>[];
   final parts = <PartLayer>[];
@@ -994,6 +1092,7 @@ SceneDoc sceneFromLines(ScriptLine scene, {(int, int)? size, int? fps}) {
       touchColour: l.child('touches')?.values['colour'] == null
           ? null
           : Color(l.child('touches')!.values['colour']! as int),
+      touchLabel: l.child('touches')?.values['label'] as String?,
       framed: l.child('frame')?.str('frame') != 'none',
       wipeIn: switch (l.child('wipe-in')) {
         null => null,
@@ -1155,7 +1254,10 @@ List<ActionClip> _readActions(ScriptLine owner) => [
         right: (l.values['right'] as double?) ?? 0,
         style: switch (l.form.id) {
           'point' => l.values['as'] as String? ?? '',
-          'pill' || 'tip' => l.values['place'] as String? ?? '',
+          'pill' ||
+          'tip' ||
+          'wave' ||
+          'timer' => l.values['place'] as String? ?? '',
           'clip' => l.values['as'] == 'frame' ? 'frame' : '',
           _ => '',
         },
@@ -1200,6 +1302,23 @@ PartLayer _readPart(ScriptLine l, int i, String phone) {
         length: (a.values['for'] as double?) ?? AloneClip.defaultLength,
         until: a.values['until'] as double?,
         centre: a.values['place'] == 'centre',
+      ),
+    },
+    stepIn: switch (l.child('step-in')) {
+      null => null,
+      final st => StepIn(
+        side: StepSide.parse(st.values['from'] as String?),
+        at: st.dbl('at'),
+        length: (st.values['for'] as double?) ?? StepIn.defaultLength,
+        until: st.values['until'] as double?,
+      ),
+    },
+    label: switch (l.child('label')) {
+      null => null,
+      final lb => PartLabel(
+        text: lb.str('text'),
+        at: lb.dbl('at'),
+        place: lb.values['place'] as String? ?? '',
       ),
     },
     index: ((l.values['match'] as int?) ?? 1) - 1,
@@ -1251,11 +1370,39 @@ TextLayer readTextLine(ScriptLine l, int i, {bool title = false}) {
   final shows = l.child('shows');
   final colour = l.child('colour')?.values['colour'] as int?;
   final logo = l.form.id == 'logo' ? l.str('logo') : null;
+  final figure = FigureKind.tryParse(l.form.id);
   final appear = l.child('appear');
+  FigurePlay? play(String id) => switch (l.child(id)) {
+    null => null,
+    final x => FigurePlay(
+      at: x.dbl('at'),
+      length: (x.values['for'] as double?) ?? 1,
+      each: (x.values['each'] as double?) ?? 0,
+      turns: (x.values['turns'] as double?) ?? FigurePlay.defaultTurns,
+    ),
+  };
   return TextLayer(
     id: l.child('id')?.str('id') ?? '${title ? 'title' : 'text'}-$i',
-    text: logo ?? l.str('text'),
+    text: switch (figure) {
+      FigureKind.icon => (l.values['icons'] as List<String>).join(' '),
+      FigureKind.clock => 'clock',
+      FigureKind.curve => l.str('labels'),
+      null => logo ?? l.str('text'),
+    },
     logo: logo,
+    figure: figure,
+    working: play('working'),
+    light: play('light'),
+    run: play('run'),
+    draw: play('draw'),
+    callout: switch (l.child('callout')) {
+      null => null,
+      final co => CalloutClip(
+        target: co.str('target'),
+        at: co.dbl('at'),
+        length: (co.values['for'] as double?) ?? CalloutClip.defaultLength,
+      ),
+    },
     appear: LogoAppear.parse(appear?.values['appear'] as String?),
     appearAt: appear?.values['at'] as double?,
     name: l.child('name')?.str('name'),
@@ -1279,6 +1426,7 @@ TextLayer readTextLine(ScriptLine l, int i, {bool title = false}) {
 WordsLook _readWords(ScriptLine l) {
   final r = l.child('reveal'), a = l.child('accent');
   final e = l.child('emphasis'), s = l.child('swap');
+  final st = l.child('stretch');
   double? time(ScriptLine? x, String k) =>
       x != null && x.has(k) ? x.dbl(k) : null;
   return WordsLook(
@@ -1293,6 +1441,14 @@ WordsLook _readWords(ScriptLine l) {
     emphasisAt: time(e, 'at'),
     swapEach: time(s, 'each') ?? 1.2,
     swapAt: time(s, 'at'),
+    stretch: st == null
+        ? null
+        : StretchLook(
+            letter: st.str('letter'),
+            to: st.values['to'] as int? ?? 1,
+            at: time(st, 'at'),
+            length: time(st, 'for') ?? StretchLook.defaultLength,
+          ),
   );
 }
 

@@ -20,6 +20,8 @@ class GroundMove {
     this.grain = 0,
     this.beat,
     this.seed = 7,
+    this.at,
+    this.length,
   });
 
   /// What it draws.
@@ -41,6 +43,13 @@ class GroundMove {
   /// Picks the bokeh's discs, the silk's folds, the tiles that light.
   final int seed;
 
+  /// For a pattern that changes once (a bloom): when it does, in seconds
+  /// on the ground's clock; null for never.
+  final double? at;
+
+  /// How long that change takes, in seconds; null for its own (0.9 s).
+  final double? length;
+
   /// The move as a scene file holds it.
   Map<String, Object?> toJson() => {
     'pattern': pattern.key,
@@ -49,6 +58,8 @@ class GroundMove {
     if (grain != 0) 'grain': grain,
     'beat': ?beat,
     if (seed != 7) 'seed': seed,
+    'at': ?at,
+    'for': ?length,
   };
 
   /// Reads [toJson]'s form; null when there is none or its pattern is not
@@ -67,6 +78,8 @@ class GroundMove {
       grain: (m['grain'] as num? ?? 0).toDouble(),
       beat: (m['beat'] as num?)?.toDouble(),
       seed: (m['seed'] as num? ?? 7).toInt(),
+      at: (m['at'] as num?)?.toDouble(),
+      length: (m['for'] as num?)?.toDouble(),
     );
   }
 
@@ -78,6 +91,8 @@ class GroundMove {
       other.grain == grain &&
       other.beat == beat &&
       other.seed == seed &&
+      other.at == at &&
+      other.length == length &&
       other.colours.length == colours.length &&
       [
         for (var i = 0; i < colours.length; i++)
@@ -91,6 +106,8 @@ class GroundMove {
     grain,
     beat,
     seed,
+    at,
+    length,
     Object.hashAll([for (final c in colours) c.toARGB32()]),
   );
 }
@@ -160,6 +177,8 @@ class Backdrop {
       if (m.grain != 0) 'grain ${m.grain}',
       if (m.beat != null) 'beat ${m.beat}',
       if (m.seed != 7) 'seed ${m.seed}',
+      if (m.at != null) 'at ${m.at}',
+      if (m.length != null) 'for ${m.length}',
     ].join(' ');
   }
 
@@ -192,7 +211,9 @@ class Backdrop {
       if (parts[i].startsWith('#')) {
         all.add(parseColorHex(parts[i]));
       } else if (i + 1 < parts.length) {
-        settings[parts[i]] = double.parse(parts[++i]);
+        settings[parts[i]] = double.parse(
+          parts[++i].replaceFirst(RegExp(r's$'), ''),
+        );
       }
     }
     if (all.isEmpty) throw FormatException('a moving ground needs colours', w);
@@ -206,6 +227,8 @@ class Backdrop {
         grain: settings['grain'] ?? 0,
         beat: settings['beat'],
         seed: (settings['seed'] ?? 7).round(),
+        at: settings['at'],
+        length: settings['for'],
       ),
     );
   }

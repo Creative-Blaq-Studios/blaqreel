@@ -788,6 +788,9 @@ $palette
   // The app's logos, built from the clock so they animate:
   // 'mark': (t, color) => AppMark(color: color),
   logos: {},
+  // The app's own icons, for a film's `icon <name>` (never a stock set):
+  // 'spark': (color) => AppIcon(AppIcons.spark, color: color),
+  icons: {},
   // The app's web address, on an end card.
   url: null,
 );

@@ -10,6 +10,9 @@
 // sets it, and moves each unit from that layout (lib/src/words/).
 import 'dart:math' as math;
 
+import 'action.dart';
+import 'number_look.dart';
+
 /// How a logo arrives (`appear` on a `logo`).
 enum LogoAppear {
   /// It is simply there.
@@ -74,7 +77,21 @@ enum WordReveal {
   /// Each line an item on a drum turning past: the middle line sharp and a
   /// little larger, the others curving away, softer and fainter. Each line
   /// holds, then the drum glides on to the next.
-  roll('roll', 'Roll', 'lines turning past on a drum, the middle one sharp');
+  roll('roll', 'Roll', 'lines turning past on a drum, the middle one sharp'),
+
+  /// The whole line lands at once: from large it springs down to its size,
+  /// and one thin ring of light spreads from it once and fades. The moment
+  /// a film turns.
+  impact(
+    'impact',
+    'Impact',
+    'the line lands big on a spring, a ring spreading',
+  ),
+
+  /// The accent words lead: they arrive first, large and soft in the middle
+  /// of the line, then shrink into their place as the rest of the words
+  /// build round them, a word at a time.
+  lead('lead', 'Lead', 'the accent words lead, large, then shrink into place');
 
   const WordReveal(this.key, this.label, this.about);
 
@@ -96,19 +113,20 @@ enum WordReveal {
 
   /// The time between one unit and the next, when the line sets none.
   double get each => switch (this) {
-    none => 0,
+    none || impact => 0,
     word || mask || turn => 0.12,
     letter => 0.035,
     type => 0.075,
     spoken => 0.32,
     drop => 0.06,
     roll => 1.5,
+    lead => 0.1,
   };
 
   /// How long one unit takes to arrive.
   double get unitLength => switch (this) {
     none => 0,
-    word => 0.55,
+    word || lead => 0.55,
     letter => 0.45,
     type => 0,
     mask => 0.6,
@@ -116,7 +134,45 @@ enum WordReveal {
     drop => 0.5,
     turn => 0.65,
     roll => 0,
+    impact => impactRing,
   };
+}
+
+/// How long an impact's landing takes, in seconds: the line springs from
+/// large to its size over it.
+const double impactLand = 0.45;
+
+/// How long an impact's ring takes to spread and fade, in seconds.
+const double impactRing = 1.0;
+
+/// How large an impact's line starts, as a factor of its size.
+const double impactFrom = 1.7;
+
+/// A lead's accent words: how long they take to arrive, large and soft
+/// ([leadIn]), and when they start to shrink into the line ([leadHold]),
+/// and how long that takes ([leadShrink]), in seconds from the reveal's
+/// start. The rest of the words build once they have mostly shrunk.
+const double leadIn = 0.4, leadHold = 0.8, leadShrink = 0.7;
+
+/// When a lead's other words start to build, in seconds from the reveal's
+/// start: once the accent words have mostly shrunk into the line, so the
+/// two never cover each other.
+const double leadRest = leadHold + leadShrink * 0.7;
+
+/// How large a lead's accent words start, as a factor of their size.
+const double leadFrom = 2.6;
+
+/// How a lead's accent words stand at [age] seconds into the reveal: how
+/// much shows (0 to 1, with a blur of [soft], 0 to 1), and how far they
+/// have shrunk into the line (0 large in the middle, 1 in place).
+({double shows, double soft, double placed}) leadAt(double age) {
+  final arrive = easeOutCubic((age / leadIn).clamp(0.0, 1.0));
+  return (
+    shows: arrive,
+    soft:
+        (1 - arrive) * 0.6 + 0.4 * (1 - ((age - leadIn) / 0.3).clamp(0.0, 1.0)),
+    placed: smoothStep(((age - leadHold) / leadShrink).clamp(0.0, 1.0)),
+  );
 }
 
 /// What marks the accent words, beyond their colour.
@@ -134,7 +190,10 @@ enum WordEmphasis {
   glow('glow', 'Glow', 'a soft glow swells round them'),
 
   /// A band of light passes across them once.
-  sheen('sheen', 'Sheen', 'a band of light passes across them');
+  sheen('sheen', 'Sheen', 'a band of light passes across them'),
+
+  /// A thin outline draws itself round them, from the top left round.
+  frame('frame', 'Frame', 'a thin outline draws itself round them');
 
   const WordEmphasis(this.key, this.label, this.about);
 
@@ -158,6 +217,7 @@ enum WordEmphasis {
     underline => 0.55,
     glow => 1.2,
     sheen => 0.9,
+    frame => 0.7,
   };
 }
 
@@ -257,6 +317,7 @@ class WordsLook {
     this.emphasisAt,
     this.swapEach = 1.2,
     this.swapAt,
+    this.stretch,
   });
 
   /// How the words arrive.
@@ -285,6 +346,9 @@ class WordsLook {
   /// have arrived.
   final double? swapAt;
 
+  /// A letter repeated so its word grows longer, or null.
+  final StretchLook? stretch;
+
   /// Whether it does nothing beyond plain words.
   bool get isPlain =>
       reveal == WordReveal.none &&
@@ -294,7 +358,8 @@ class WordsLook {
       each == null &&
       emphasisAt == null &&
       swapAt == null &&
-      swapEach == 1.2;
+      swapEach == 1.2 &&
+      stretch == null;
 
   /// The step between units, in seconds.
   double get step => each ?? reveal.each;
@@ -309,6 +374,7 @@ class WordsLook {
     double? Function()? emphasisAt,
     double? swapEach,
     double? Function()? swapAt,
+    StretchLook? Function()? stretch,
   }) => WordsLook(
     reveal: reveal ?? this.reveal,
     revealAt: revealAt == null ? this.revealAt : revealAt(),
@@ -318,6 +384,7 @@ class WordsLook {
     emphasisAt: emphasisAt == null ? this.emphasisAt : emphasisAt(),
     swapEach: swapEach ?? this.swapEach,
     swapAt: swapAt == null ? this.swapAt : swapAt(),
+    stretch: stretch == null ? this.stretch : stretch(),
   );
 
   /// The look as a scene file holds it; only what is not the default.
@@ -335,6 +402,7 @@ class WordsLook {
     if (emphasisAt != null) 'emphasisAt': _num(emphasisAt!),
     if (swapEach != 1.2) 'swapEach': _num(swapEach),
     if (swapAt != null) 'swapAt': _num(swapAt!),
+    if (stretch != null) 'stretch': stretch!.toJson(),
   };
 
   /// Reads [toJson]'s form; null is plain.
@@ -357,6 +425,7 @@ class WordsLook {
       emphasisAt: d('emphasisAt'),
       swapEach: d('swapEach') ?? 1.2,
       swapAt: d('swapAt'),
+      stretch: StretchLook.fromJson(j['stretch']),
     );
   }
 }
@@ -371,8 +440,24 @@ const double swapLength = 0.5;
 /// Typing keeps a person's cadence: each key [step] apart on average,
 /// unevenly (the same unevenness every render: it comes from the letters,
 /// not a clock), a longer pause after a space and longer still after a
-/// comma or a full stop. The others are evenly staggered.
-List<double> unitStarts(WordReveal reveal, List<String> units, double step) {
+/// comma or a full stop. An impact lands every unit at once. A lead's
+/// accent units (those [accent] marks) arrive first, together; the rest
+/// build [step] apart as they shrink into the line. The others are evenly
+/// staggered.
+List<double> unitStarts(
+  WordReveal reveal,
+  List<String> units,
+  double step, {
+  List<bool> accent = const [],
+}) {
+  if (reveal == WordReveal.impact) return List.filled(units.length, 0);
+  if (reveal == WordReveal.lead) {
+    var k = 0;
+    return [
+      for (var i = 0; i < units.length; i++)
+        i < accent.length && accent[i] ? 0 : leadRest + step * k++,
+    ];
+  }
   if (reveal != WordReveal.type) {
     return [for (var i = 0; i < units.length; i++) i * step];
   }
@@ -407,7 +492,101 @@ double unitProgress(WordReveal reveal, List<double> starts, int i, double age) {
 /// When the whole reveal is done, in seconds from its start.
 double revealLength(WordReveal reveal, List<double> starts) {
   if (reveal == WordReveal.none || starts.isEmpty) return 0;
-  return starts.last + reveal.unitLength;
+  final last = starts.reduce(math.max) + reveal.unitLength;
+  return reveal == WordReveal.lead
+      ? math.max(last, leadHold + leadShrink)
+      : last;
+}
+
+/// One letter of a line repeated, so the word holding it grows longer: a
+/// joke in the type (`stretch "o" to 6`: “So many” becomes “Soooooo many”).
+class StretchLook {
+  /// [letter] repeated until there are [to] of it, from [at] over [length].
+  const StretchLook({
+    required this.letter,
+    required this.to,
+    this.at,
+    this.length = defaultLength,
+  });
+
+  /// How long it takes when a line does not say: 0.8 s.
+  static const defaultLength = 0.8;
+
+  /// The letter, as written: its first place in the words is the one that
+  /// repeats.
+  final String letter;
+
+  /// How many of it there are once stretched.
+  final int to;
+
+  /// When it starts; null is once the words have arrived.
+  final double? at;
+
+  /// How long it takes, in seconds.
+  final double length;
+
+  /// As a scene file holds it.
+  Map<String, Object?> toJson() => {
+    'letter': letter,
+    'to': to,
+    if (at != null) 'at': _num(at!),
+    if (length != defaultLength) 'for': _num(length),
+  };
+
+  /// Reads [toJson]'s form; null for null.
+  static StretchLook? fromJson(Object? j) {
+    if (j is! Map) return null;
+    return StretchLook(
+      letter: '${j['letter'] ?? ''}',
+      to: (j['to'] as num? ?? 1).toInt(),
+      at: (j['at'] as num?)?.toDouble(),
+      length: (j['for'] as num? ?? defaultLength).toDouble(),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is StretchLook &&
+      other.letter == letter &&
+      other.to == to &&
+      other.at == at &&
+      other.length == length;
+
+  @override
+  int get hashCode => Object.hash(letter, to, at, length);
+}
+
+/// Where in [raw] the letter a stretch repeats is: its first place outside
+/// a held part's brackets; -1 when the words have no such letter.
+int stretchIndex(String raw, String letter) {
+  if (letter.isEmpty) return -1;
+  var inPart = false;
+  for (var i = 0; i + letter.length <= raw.length; i++) {
+    final c = raw[i];
+    if (c == '[') inPart = true;
+    if (c == ']') inPart = false;
+    if (!inPart && raw.startsWith(letter, i)) return i;
+  }
+  return -1;
+}
+
+/// [raw] with its stretched letter written [n] times (once is as written).
+String stretchedWords(String raw, String letter, int n) {
+  final i = stretchIndex(raw, letter);
+  if (i < 0 || n <= 1) return raw;
+  return raw.substring(0, i) + letter * n + raw.substring(i + letter.length);
+}
+
+/// How far a stretch is [since] seconds after it starts: how many of its
+/// letter are written in full, and how far the next one has come, 0 to 1.
+/// It speeds up as it goes, and lands on [StretchLook.to].
+({int whole, double next}) stretchAt(StretchLook s, double since) {
+  if (since <= 0 || s.to <= 1) return (whole: 1, next: 0);
+  if (since >= s.length || s.length <= 0) return (whole: s.to, next: 0);
+  final p = easeOutCubic(since / s.length);
+  final n = 1 + (s.to - 1) * p;
+  final whole = n.floor().clamp(1, s.to);
+  return (whole: whole, next: whole >= s.to ? 0 : n - whole);
 }
 
 /// Where a swap slot is at [t] seconds after its first swap ([since], may
@@ -481,4 +660,72 @@ double easeOutCubic(double x) =>
 double easeOutBack(double x, [double overshoot = 1.4]) {
   final t = x.clamp(0.0, 1.0) - 1;
   return t * t * ((overshoot + 1) * t + overshoot) + 1;
+}
+
+/// [raw] as a count on the words (`count to 14000 from 50000` on a `text`)
+/// writes it at [t]: the figure in the first accent words (or, with none,
+/// the first figure in the words) counting from the clip's `from` (0) to
+/// its `to`, written as its `as` says or as the figure is written. Before
+/// the clip it shows `from`; after it, `to`.
+String countedWords(String raw, ActionClip count, double t) {
+  final figure = RegExp(r'\S*\d[\d,. ]*\S*');
+  var start = 0, end = raw.length;
+  final open = raw.indexOf('{');
+  final close = open < 0 ? -1 : raw.indexOf('}', open);
+  if (open >= 0 && close > open && !raw.substring(open, close).contains('|')) {
+    start = open + 1;
+    end = close;
+  }
+  final m = figure.firstMatch(raw.substring(start, end));
+  if (m == null) return raw;
+  final own = m.group(0)!;
+  final look = NumberLook.of(count.format.isEmpty ? own : count.format);
+  final from = count.from ?? 0, to = count.to ?? 0;
+  final p = count.length <= 0
+      ? (t >= count.at ? 1.0 : 0.0)
+      : ((t - count.at) / count.length).clamp(0.0, 1.0);
+  final value = from + (to - from) * easeOutCubic(p);
+  return raw.substring(0, start + m.start) +
+      look.write(value) +
+      raw.substring(start + m.end);
+}
+
+/// When a stretch on [raw] (moved by [look], on from [from]) starts: its
+/// own `at`, else once the words have arrived.
+double stretchStart(WordsLook look, String raw, double from) {
+  final own = look.stretch?.at;
+  if (own != null) return own;
+  final start = look.revealAt ?? from;
+  if (look.reveal == WordReveal.none) return start;
+  final plain = plainWords(raw);
+  final units = look.reveal.byLetter
+      ? [
+          for (final c in plain.split(''))
+            if (c.trim().isNotEmpty) c,
+        ]
+      : [for (final m in RegExp(r'\S+').allMatches(plain)) m.group(0)!];
+  return start +
+      revealLength(look.reveal, unitStarts(look.reveal, units, look.step));
+}
+
+/// The words a line shows at [t] once a stretch on it has had its way:
+/// [raw] with as many of the letter as the stretch has written by then,
+/// the words it is gliding to (one letter more; empty when it is not), and
+/// how far that glide has come, 0 to 1.
+({String now, String next, double toNext}) stretchWords(
+  String raw,
+  WordsLook look,
+  double from,
+  double t,
+) {
+  final s = look.stretch;
+  if (s == null || stretchIndex(raw, s.letter) < 0) {
+    return (now: raw, next: '', toNext: 0);
+  }
+  final k = stretchAt(s, t - stretchStart(look, raw, from));
+  return (
+    now: stretchedWords(raw, s.letter, k.whole),
+    next: k.next > 0 ? stretchedWords(raw, s.letter, k.whole + 1) : '',
+    toNext: k.next,
+  );
 }

@@ -112,13 +112,75 @@ room while they show. Suits: a title over a working phone.
 **Words behind** — `behind`, a huge size and a negative `z`, with the lens
 on a part: a soft watermark the app stands in front of.
 
+**An impact word** — `reveal impact`: one word lands from large on a
+spring, and a thin ring of the accent spreads from it once. Suits: the
+moment the film turns (a result, after the problem). Spoils it: more than
+one a film; a long line.
+
+```
+text "Done."
+  size 120
+  accent #B07D00
+  reveal impact at 0.4s
+```
+
+**A word that stretches** — `stretch "<letter>" to <n>`: one letter
+repeats and its word grows longer. Suits: a complaint, an excess, said
+lightly ("So many slips"). Spoils it: a serious line.
+
+```
+text "So many slips."
+  reveal mask at 0.1s
+  stretch "o" to 6 at 0.9s for 1s
+```
+
+**A phrase in a drawn frame** — `emphasis frame` with a `count` on the
+words: an outline draws round the figure as it counts. Suits: a promise
+with a number the app shows. Spoils it: a number the app does not show.
+
+```
+text "{R14,000} to go."
+  accent #B07D00
+  emphasis frame at 0.3s
+  count to 14000 from 50000 as "R#,##0" at 0.3s for 1.4s
+```
+
+**A number leads** — `reveal lead` with a `count`: the figure arrives
+first, huge and soft, counting, then shrinks into its sentence as the rest
+builds. Suits: a fact that frames the problem, or a result. Spoils it: a
+figure the app does not give.
+
+```
+text "{72%} of the emergency fund is saved."
+  reveal lead at 0.1s
+  count to 72 as "#%" at 0.1s for 1s
+```
+
+**A line from words to the app** — `callout part-0`: a dashed line draws
+from the words to the part they name. Suits: linking a claim to where the
+app shows it. Spoils it: a line crossing the screen's words.
+
+```
+text "Save for it {together}."
+  callout part-0 at 1.1s for 0.6s
+```
+
 ## Grounds
 
 `ground <pattern> <top> [<bottom>] [<moving colours>]` (`docs/scene-script.md`
 → Moving grounds): `studio` when the phone is the hero, a calm `drift`,
 `mesh` or `corners` under a light act, `silk`, `edge` or `horizon` for a
 dark, cinematic one, plain colour when a busy screen or the words carry the
-beat. Change the ground with the act of the film (the problem in one
+beat. `bloom … at <t>` is a change of act in the ground itself: an orb on
+dark blooms until its light fills the frame (from the problem into the
+product); `sky` is bold, for the act the product takes over; `frost` is a
+quiet, pale product world.
+
+```
+ground bloom #0B0B0F #15151C #FFF6DC #FFD97A #F6F1E4 at 1s for 0.9s
+ground sky #E0A100 #F5C842 #FFF1C2 #FFE08A #FFFFFF
+ground frost #F5F7FF #EEF1FA #BFDBFE #FBCFE8 #DDD6FE
+``` Change the ground with the act of the film (the problem in one
 palette, the answer in another), not every scene. Grounds move slower than
 the app.
 
@@ -132,6 +194,87 @@ once: the moment it is ready). With `touches cursor`, a pointer that takes
 its shape from what it is over. Suits: the voice naming a widget; the
 result of an action. Spoils it: two marks on one widget at once; a mark on
 something the beat is not about. Use one where the lift would only point.
+
+More of them, each for one kind of moment:
+
+- **Text selected by a drag** — `select "<words>"` (with `touches
+  cursor`, the text cursor drags across): what is about to be copied or
+  shared.
+- **Values change in place** — `redact "<words>"` with the seam's action
+  in the same clip: bars sweep over the figures while the app changes
+  them, then off. Anything the app works out or cleans.
+- **A panel steps in** — `step in from top` on a part of a `hidden`
+  phone laid where another stands: one of the app's own cards arrives over
+  another screen, as a reminder does. Use the app's own cards; a
+  notification the app does not send is a claim.
+- **A message, heard** — `wave "<field>"` with a `type` into it: a voice
+  message plays beside the field while the app writes its words.
+- **A timer ticking** — `timer "<widget>"`: the action's own seconds,
+  counting on its corner. Never a duration the film does not show.
+- **A pointer called You** — `touches cursor label "You"`: every press is
+  the viewer's own.
+- **A pointer tours a row** — a `hover` on each tab in turn, 0.4 s apart:
+  many features in one beat.
+- **A press that glows** — `glow "<button>"` with a `tap` (or a `touch`)
+  at the same time: the one press that matters, answered.
+- **Labels on the pieces** — `label "<words>" at <t>` on parts floating in
+  depth: each named by what it asks of you, in the app's own words.
+
+```
+phone join-request
+  touches cursor label "You"
+  select "MAKA · 4821" at 1s for 0.7s
+phone say-it
+  wave "Listening" place below at 0.8s for 2.4s
+  type "Coffee forty rand and Uber ninety five" at 0.8s for 2.4s
+```
+
+**A big icon at work** — `icon <name>` (the app's own, from the kit) with
+`working at <t> for <t>`: a ring turns round it while a line lands under
+it. Suits: the app thinking, before the answer or the logo.
+
+**A clock that runs** — `clock` with `run at <t> for <t>`: time passing
+before the beat that looks back on it ("A month goes by.", before a
+check-in). Spoils it: a claim about hours saved.
+
+## Pieces of the app, drawn
+
+**The app writes it** — a `type` into the field, the app's own send, the
+answer's seam, then `mark` on its key figure: what the app produces for
+you, written a stage at a time. No new line.
+
+```
+phone ask-khumio
+  type "Where did it go?" into ask at 0.3s for 1.2s
+  type "x" into send at 1.8s for 0.1s
+  touch "Send" at 1.7s for 0.3s
+  type "xxxxxxxxxxxxxxxxxxxx" into answer at 2.2s for 2s
+  mark "R4,311" at 4.3s for 0.6s
+```
+
+**Icons light up in a row** — `icon` with several names and `light at <t>
+each <t>`, under a swap that names each as it lights: a list of what the
+app does, without a list.
+
+```
+icon mic camera users spark
+  size 64
+  at 0s y 110
+  light at 0.6s each 0.9s
+text "{Say it|Snap it|Share it|Ask it}."
+  at 0s y -60
+  swap each 0.9s at 1.5s
+```
+
+**A curve that draws** — `curve "<a>|<b>|<c>"` with `draw`: a journey in
+three words, the app's own. Spoils it: a growth chart of numbers the app
+does not have.
+
+```
+curve "Spend|Say it|Done"
+  size 40
+  draw at 0.3s for 1.6s
+```
 
 ## Leaving the device behind
 

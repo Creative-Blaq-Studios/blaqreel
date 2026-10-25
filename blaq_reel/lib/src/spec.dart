@@ -82,6 +82,11 @@ class ReelKit {
   /// The logos' boxes, by name.
   final Map<String, Size> logoSizes;
 
+  /// The app's own icons by name, each built in a colour to fill a square
+  /// box (a `.reel`'s `icon spark`): `'spark': (c) => AppIcon(AppIcons.spark,
+  /// color: c)`. Never a stock set: the icons the app itself draws.
+  final Map<String, Widget Function(Color color)> icons;
+
   /// Drawn over the top of each screen, in its top inset. A `.reel` draws
   /// [ReelStatusBar] (the time, the island, signal, Wi-Fi, battery) when
   /// this is null; give `const SizedBox()` for none, or
@@ -119,6 +124,7 @@ class ReelKit {
     required this.screens,
     this.logos = const {},
     this.logoSizes = const {},
+    this.icons = const {},
     this.statusBar,
     this.hole,
     this.liftRadius = 24,

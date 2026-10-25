@@ -16,8 +16,10 @@ import 'color.dart';
 import 'ease.dart';
 import 'ghost.dart';
 import 'ease_curve.dart';
+import 'figures.dart';
 import 'layers.dart';
 import 'leave.dart';
+import 'part_moves.dart';
 import 'preset.dart';
 import 'prop.dart';
 import 'scene.dart';
@@ -204,6 +206,10 @@ class PartState {
   /// (points), and how far onto the ring it has gone; null when on none.
   final ({double x, double y, double z, double weight})? ring;
 
+  /// The label on it, once it has popped on (`label`), with how long ago
+  /// it did, in seconds; null for none yet.
+  final ({PartLabel label, double age})? label;
+
   /// Its copies now (`copies`), far ones first: each one's move from the
   /// part (points), turn about z (degrees), size and how much shows.
   final List<
@@ -233,6 +239,7 @@ class PartState {
     this.arriving = 0,
     this.flip = false,
     this.ring,
+    this.label,
     this.copies = const [],
   });
 
@@ -309,6 +316,20 @@ class TextState {
   /// When the logo arrives, on the layer's clock.
   final double appearAt;
 
+  /// What it draws in place of words, or null (see TextLayer.figure).
+  final FigureKind? figure;
+
+  /// How its figure plays: a ring working round an icon, icons lighting,
+  /// a clock running, a curve drawing.
+  final FigurePlay? working, light, run, draw;
+
+  /// A dashed line from the words to a layer, or null.
+  final CalloutClip? callout;
+
+  /// A count on the words (`count` on a `text`): the figure in them counts
+  /// as it says; null for none.
+  final ActionClip? count;
+
   /// A text's state.
   const TextState({
     required this.id,
@@ -326,7 +347,22 @@ class TextState {
     this.logo,
     this.appear = LogoAppear.none,
     this.appearAt = 0,
+    this.figure,
+    this.working,
+    this.light,
+    this.run,
+    this.draw,
+    this.callout,
+    this.count,
   });
+
+  /// The names of the kit's icons it draws (empty unless it draws icons).
+  List<String> get icons => figure == FigureKind.icon
+      ? [
+          for (final n in text.split(RegExp(r'\s+')))
+            if (n.isNotEmpty) n,
+        ]
+      : const [];
 }
 
 /// An app action at a moment.
@@ -789,6 +825,11 @@ StageState evaluate(
       if (g.at < lifts) lifts = g.at;
     }
     var pose = poseAt(p, t);
+    // Stepping in: off the frame's edge until its time, then into its slot.
+    if (p.stepIn case final st?) {
+      final o = st.offsetAt(t);
+      pose = pose.moved(o.x, o.y, o.z, 0);
+    }
     if (groups.isNotEmpty) {
       final mates = ofPhone[p.phone]!;
       final k = mates.indexOf(p.id);
@@ -851,6 +892,9 @@ StageState evaluate(
         copies: p.copies == null || !p.visible || t < p.copies!.at
             ? const []
             : p.copies!.copiesAt(t, spring),
+        label: p.label == null || t < p.label!.at
+            ? null
+            : (label: p.label!, age: t - p.label!.at),
       ),
     );
   }
@@ -967,6 +1011,13 @@ StageState evaluate(
           logo: x.logo,
           appear: x.appear,
           appearAt: x.appearAt ?? x.from,
+          figure: x.figure,
+          working: x.working,
+          light: x.light,
+          run: x.run,
+          draw: x.draw,
+          callout: x.callout,
+          count: x.actions.where((a) => a.kind == ActionKind.count).firstOrNull,
         ),
     ],
     actions: [

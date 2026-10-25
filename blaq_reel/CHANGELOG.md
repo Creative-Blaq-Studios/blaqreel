@@ -2,6 +2,43 @@
 
 ## Unreleased (render-3d)
 
+### Twenty-two more techniques: words, grounds, pointing, pieces of the app
+
+- **Words**: `reveal impact` (one word lands big on a spring, a ring
+  spreading from it once), `reveal lead` (the accent words arrive first,
+  huge and soft, then shrink into the line as the rest builds), `emphasis
+  frame` (an outline draws round them), `stretch "o" to 6` (one letter
+  repeats and its word grows longer), `count` on words (their figure
+  counts, in figures of one width), and `callout part-0` (a dashed line
+  from the words to the part they name, wherever it is drawn).
+- **Grounds**: `bloom` (an orb on dark that blooms, at its `at`, into the
+  light act), `sky` (a saturated sky with slow clouds) and `frost` (pale
+  colours under frosted glass): twenty patterns.
+- **Pointing**: `select` (a selection grows across words; the text cursor
+  drags), `redact` (bars over figures while the app changes them),
+  `wave` (a voice message plays beside a field), `timer` (the action's
+  own seconds on a widget's corner), `hover` (the pointer rests on a
+  widget and it rises), `glow` (a press answered), and `touches cursor
+  label "You"` (a pointer that carries a label).
+- **Parts**: `step in from top` (a part arrives over its screen from off
+  the frame's edge: one of the app's own cards stepping in) and `label
+  "…" at …` (a small label pops onto a part and moves with it).
+- **Drawn layers**: `icon <name>` (the app's own icons, from the kit's
+  new `icons`; `working` turns a ring round one, `light` lights a row in
+  turn), `clock` (`run` races its hands) and `curve "A|B|C"` (`draw`
+  draws it through its labelled points).
+- **A phone's fade takes its body**: its `opacity` (a `rise in`) fades the
+  whole phone, not a screen inside a solid black body.
+- **A mark keeps its widget** while the words in it change (a field whose
+  placeholder gives way to what is heard).
+- **A moving ground is kept in a scene's JSON**: it was written as its
+  colours alone, so a render lost its pattern's settings.
+- The script warns at a figure's play on another kind of layer, a stretch
+  of a letter the words lack, and a callout to no layer. The storyboard
+  plays every new line.
+- The gallery has them, each with its clip: 121 techniques. A flood of
+  notifications is left out: the app it would be shown on sends none.
+
 ### Ten recipes
 
 - **`TECHNIQUES.md` → Recipes**: ten techniques made only of lines that
@@ -26,7 +63,7 @@
 - **`docs-site/`, the docs site** (Astro Starlight, in the Creative Blaq
   theme): it renders the guides, the skill's files, `INSTALL.md` and this
   changelog as pages, with search, so each is written once. Its own pages
-  are the home, the examples and **the technique gallery**: 99 techniques,
+  are the home, the examples and **the technique gallery**: 121 techniques,
   each with a clip rendered on Khumio and the lines that make it,
   filtered by kind or searched. A test parses every line on the gallery,
   so it never shows one that does not work.

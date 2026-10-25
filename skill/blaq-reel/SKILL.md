@@ -545,7 +545,8 @@ there). What is left to you is the fakes and demo data.
   pass its colours to `fromTokens` (init writes it so).
 - `statusBar`: a widget drawn over the top of each screen (the time,
   signal and battery), when the app's screens leave that strip empty.
-- `logos` and `url`, when the app has a mark and a website.
+- `logos` and `url`, when the app has a mark and a website; `icons`, the
+  app's own icons by name, when the film draws one (`icon spark`).
 - `statusBar`: leave it out and BlaqReel draws a phone's status bar (9:41,
   the island, signal, Wi-Fi, battery) in near-black over each screen's top
   inset. Over a dark app, `statusBar: const ReelStatusBar(color:

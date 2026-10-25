@@ -14,8 +14,10 @@ import 'group_moves.dart';
 import 'focus.dart';
 import 'color.dart';
 import 'ease.dart';
+import 'figures.dart';
 import 'ghost.dart';
 import 'leave.dart';
+import 'part_moves.dart';
 import 'path.dart';
 import 'preset.dart';
 import 'prop.dart';
@@ -156,6 +158,10 @@ class PhoneLayer extends DocLayer {
   /// The mark's colour; null is ink.
   Color? touchColour;
 
+  /// A label the pointer carries (`touches cursor label "You"`), so every
+  /// press reads as the viewer's own; null for none.
+  String? touchLabel;
+
   /// Whether its body is drawn: false shows the screen alone, with no
   /// phone round it (`frame none`).
   bool framed;
@@ -176,6 +182,7 @@ class PhoneLayer extends DocLayer {
     this.focus = ScreenFocus.unchanged,
     this.touches = TouchStyle.press,
     this.touchColour,
+    this.touchLabel,
     this.framed = true,
     List<GroupMove>? groups,
     this.wipeIn,
@@ -254,6 +261,13 @@ class PartLayer extends DocLayer {
   /// When it copies itself into a wall of copies. Null for never.
   CopiesClip? copies;
 
+  /// When it steps in over its screen from off the frame's edge. Null for
+  /// never.
+  StepIn? stepIn;
+
+  /// A small label naming it, from when it pops on. Null for none.
+  PartLabel? label;
+
   /// A part.
   PartLayer({
     required super.id,
@@ -264,6 +278,8 @@ class PartLayer extends DocLayer {
     this.alone,
     this.becomes,
     this.copies,
+    this.stepIn,
+    this.label,
     this.index = 0,
     this.partKind,
     this.lift = 0,
@@ -296,9 +312,12 @@ class PartLayer extends DocLayer {
   bool get moves => path.any((k) => k.at.x != 0 || k.at.y != 0 || k.at.z != 0);
 
   /// When it leaves the glass: its [lift], or sooner if it goes on
-  /// [alone] before then (alone, it has to be off the glass).
-  double get liftsAt =>
-      alone == null ? lift : (alone!.at < lift ? alone!.at : lift);
+  /// [alone] before then (alone, it has to be off the glass); stepping in,
+  /// from the start (it waits off the frame).
+  double get liftsAt {
+    if (stepIn != null) return 0;
+    return alone == null ? lift : (alone!.at < lift ? alone!.at : lift);
+  }
 
   @override
   (double, double) span(double duration) => (liftsAt, duration);
@@ -430,6 +449,27 @@ class TextLayer extends DocLayer {
   /// When the logo arrives, or null for when it comes on.
   double? appearAt;
 
+  /// What it draws in place of words (the kit's icons, a clock, a curve),
+  /// or null for words (or a [logo]). Its [text] holds the icons' names
+  /// (`mic users`) or the curve's labels (`Spend|Say it|Done`).
+  FigureKind? figure;
+
+  /// A ring turning round an icon (`working`), or null.
+  FigurePlay? working;
+
+  /// Icons lighting in the accent one after another (`light`), or null.
+  FigurePlay? light;
+
+  /// A clock running (`run`), or null.
+  FigurePlay? run;
+
+  /// A curve drawing itself (`draw`), or null.
+  FigurePlay? draw;
+
+  /// A dashed line from the words to a layer they name (`callout`), or
+  /// null.
+  CalloutClip? callout;
+
   /// A text layer.
   TextLayer({
     required super.id,
@@ -447,11 +487,26 @@ class TextLayer extends DocLayer {
     this.logo,
     this.appear = LogoAppear.none,
     this.appearAt,
+    this.figure,
+    this.working,
+    this.light,
+    this.run,
+    this.draw,
+    this.callout,
     super.visible,
     super.tracks,
     super.presets,
     super.actions,
   }) : super(name: name ?? '“$text”');
+
+  /// The names of the kit's icons it draws, in order (empty unless it
+  /// draws icons).
+  List<String> get icons => figure == FigureKind.icon
+      ? [
+          for (final n in text.split(RegExp(r'\s+')))
+            if (n.isNotEmpty) n,
+        ]
+      : const [];
 
   @override
   LayerKind get kind => LayerKind.text;

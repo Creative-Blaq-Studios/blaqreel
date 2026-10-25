@@ -1048,7 +1048,11 @@ class EditorController extends ChangeNotifier {
         kind: kind,
         at: t,
         length: kind == ActionKind.tap || kind == ActionKind.touch ? 0.15 : 1.2,
-        text: kind == ActionKind.type ? 'Words to type' : '',
+        text: switch (kind) {
+          ActionKind.type => 'Words to type',
+          ActionKind.select || ActionKind.redact => 'Words on the screen',
+          _ => '',
+        },
         by: kind == ActionKind.scroll ? 240 : 0,
       ),
     );

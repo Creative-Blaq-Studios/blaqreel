@@ -172,6 +172,8 @@ final kit = ReelKit(
     'wordmark': (t, color) => AppWordmark(color: color, progress: progress(t, 600.ms, 1700.ms)),
   },
   logoSizes: const {'mark': Size(220, 220), 'wordmark': Size(340, 110)},
+  // The app's own icons, for a film's `icon spark`: never a stock set.
+  icons: {'spark': (color) => AppIcon(AppIcons.spark, color: color)},
   statusBar: const MyStatusBar(),   // drawn over every screen
   liftRadius: 24,                   // the app's card corners
   url: 'myapp.com',                 // the end card's address

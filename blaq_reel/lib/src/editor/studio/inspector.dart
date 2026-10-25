@@ -809,7 +809,11 @@ class _ActionsSection extends StatelessWidget {
       'Tap ${a.target.isEmpty ? 'it' : '“${a.target}”'} · ${secs(a.at)}',
     ActionKind.touch =>
       'Touch ${a.target.isEmpty ? 'it' : '“${a.target}”'} · ${secs(a.at)}',
-    ActionKind.pill || ActionKind.tip || ActionKind.mark =>
+    ActionKind.pill ||
+    ActionKind.tip ||
+    ActionKind.mark ||
+    ActionKind.select ||
+    ActionKind.redact =>
       '${a.kind.label} “${a.text}” · ${secs(a.at)} for ${secs(a.length)}',
     ActionKind.count || ActionKind.badge =>
       '${a.kind.label} ${a.target.isEmpty ? 'it' : '“${a.target}”'} to '
@@ -819,7 +823,13 @@ class _ActionsSection extends StatelessWidget {
     ActionKind.scan ||
     ActionKind.check ||
     ActionKind.clip => 'Clip “${a.text}” · ${secs(a.at)} for ${secs(a.length)}',
-    ActionKind.pulse || ActionKind.orbit || ActionKind.burst =>
+    ActionKind.pulse ||
+    ActionKind.orbit ||
+    ActionKind.burst ||
+    ActionKind.wave ||
+    ActionKind.timer ||
+    ActionKind.hover ||
+    ActionKind.glow =>
       '${a.kind.label} ${a.target.isEmpty ? 'it' : '“${a.target}”'} · '
           '${secs(a.at)} for ${secs(a.length)}',
     ActionKind.scroll =>

@@ -5,7 +5,7 @@
 // the script can guess what was meant, a quick fix.
 import '../doc/action.dart';
 import '../doc/leave.dart';
-import '../doc/words.dart' show heldParts;
+import '../doc/words.dart' show heldParts, stretchIndex;
 import 'lexer.dart';
 import 'numbers.dart';
 import 'schema.dart';
@@ -684,7 +684,10 @@ int _readSlot(
       var j = i;
       while (j < tokens.length && tokens[j].kind == TokenKind.word) {
         final tok = tokens[j];
-        final c = slot.choice(tok.raw);
+        // With no list of its own, it takes names: the kit's icons.
+        final c = slot.choices.isEmpty
+            ? Choice(tok.raw, slot.about)
+            : slot.choice(tok.raw);
         if (c == null) {
           final guess = closest(tok.raw, words);
           // Not one of them, nor a slip of one: what follows the list.
@@ -1265,7 +1268,7 @@ class _Parser {
 
     var texts = 0;
     for (final t in scene.children.where(
-      (c) => c.form.id == 'text' || c.form.id == 'logo',
+      (c) => ReelSchema.overFrame.contains(c.form.id),
     )) {
       id(t, t.child('id')?.str('id') ?? 'text-$texts');
       texts++;
@@ -1315,10 +1318,54 @@ class _Parser {
       }
     }
     for (final t in scene.children.where(
-      (c) => c.form.id == 'text' || c.form.id == 'logo',
+      (c) => ReelSchema.overFrame.contains(c.form.id),
     )) {
+      // A figure's plays belong to it: a ring works round an icon, a clock
+      // runs, a curve draws.
+      for (final (line, on, what) in const [
+        ('working', 'icon', 'turns a ring round an icon'),
+        ('light', 'icon', 'lights a row of icons in turn'),
+        ('run', 'clock', 'runs a clock'),
+        ('draw', 'curve', 'draws a curve'),
+      ]) {
+        final l = t.child(line);
+        if (l == null || t.form.id == on) continue;
+        diagnostics.add(
+          Diagnostic(
+            l.span,
+            '“$line” $what: on ${t.form.id == 'text' ? 'words' : 'a ${t.form.id}'} '
+            'it does nothing.',
+            severity: Severity.warning,
+          ),
+        );
+      }
+      final callout = t.child('callout');
+      final target = callout?.values['target'];
+      if (callout != null && target is String && ids[target] == null) {
+        diagnostics.add(
+          Diagnostic(
+            callout.spans['target'] ?? callout.span,
+            'No layer here is called “$target”: a callout points at a part, a '
+            'phone or other words of the scene, by id (part-0).',
+            severity: Severity.warning,
+          ),
+        );
+      }
       final words = t.values['text'];
       if (words is! String) continue;
+      final stretch = t.child('stretch');
+      final letter = stretch?.values['letter'];
+      if (stretch != null &&
+          letter is String &&
+          stretchIndex(words, letter) < 0) {
+        diagnostics.add(
+          Diagnostic(
+            stretch.spans['letter'] ?? stretch.span,
+            'The words have no “$letter” to stretch: name a letter they hold.',
+            severity: Severity.warning,
+          ),
+        );
+      }
       for (final held in heldParts(words)) {
         if (top.contains(held)) continue;
         diagnostics.add(
@@ -1826,7 +1873,7 @@ class _Parser {
     if (camera != null) _layerTargets(camera, 'camera', index);
     var texts = 0;
     for (final t in scene.children.where(
-      (c) => c.form.id == 'text' || c.form.id == 'logo',
+      (c) => ReelSchema.overFrame.contains(c.form.id),
     )) {
       _layerTargets(t, t.child('id')?.str('id') ?? 'text-$texts', index);
       texts++;

@@ -643,6 +643,7 @@ class _FilmStageState extends State<FilmStage> {
           accent: widget.kit.palette?.accent,
           onAccent: widget.kit.palette?.onAccent,
           logos: widget.kit.logos,
+          icons: widget.kit.icons,
           logoSizes: widget.kit.logoSizes,
         ),
       );
@@ -707,6 +708,7 @@ class _FilmStageState extends State<FilmStage> {
           accent: widget.kit.palette?.accent,
           onAccent: widget.kit.palette?.onAccent,
           logos: widget.kit.logos,
+          icons: widget.kit.icons,
           logoSizes: widget.kit.logoSizes,
         ),
       );

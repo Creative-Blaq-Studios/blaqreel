@@ -398,6 +398,26 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
           target: pick(['', 'Rows']),
           by: value(),
         ),
+        ActionKind.select || ActionKind.redact => ActionClip(
+          kind: pick([ActionKind.select, ActionKind.redact]),
+          at: time(),
+          length: 0.6,
+          text: words(),
+          target: pick(['', 'AppCard']),
+        ),
+        ActionKind.wave || ActionKind.timer => ActionClip(
+          kind: pick([ActionKind.wave, ActionKind.timer]),
+          at: time(),
+          length: 2,
+          target: pick(['', 'Listening…']),
+          style: pick(['', 'above', 'below', 'left', 'right']),
+        ),
+        ActionKind.hover || ActionKind.glow => ActionClip(
+          kind: pick([ActionKind.hover, ActionKind.glow]),
+          at: time(),
+          length: 0.4,
+          target: pick(['', 'Overview']),
+        ),
       },
   ];
 
@@ -458,6 +478,23 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
                   centre: chance(),
                 )
               : null,
+          stepIn: chance(0.2)
+              ? StepIn(
+                  side: pick(StepSide.values),
+                  at: time(),
+                  length: chance()
+                      ? StepIn.defaultLength
+                      : 0.2 + r.nextInt(10) / 10,
+                  until: chance() ? null : time() + 1,
+                )
+              : null,
+          label: chance(0.2)
+              ? PartLabel(
+                  text: words(),
+                  at: time(),
+                  place: pick(['', 'below', 'left', 'right']),
+                )
+              : null,
           type: pick(['SayItTranscript', 'AppCard', 'TransactionRow']),
           name: chance(0.2) ? 'A part called “$i”' : null,
           index: chance(0.7) ? 0 : r.nextInt(3),
@@ -485,11 +522,35 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
     for (var i = 0; i < 3; i++)
       chance(0.85) ? null : pick(['mark', 'wordmark']),
   ];
+  // Some layers draw a figure instead: icons, a clock, a curve.
+  final figures = <FigureKind?>[
+    for (var i = 0; i < 3; i++)
+      logos[i] != null || chance(0.8) ? null : pick(FigureKind.values),
+  ];
+  String figureText(FigureKind k) => switch (k) {
+    FigureKind.icon => <String>{
+      for (var j = 0; j <= r.nextInt(3); j++) pick(['mic', 'spark', 'users']),
+    }.join(' '),
+    FigureKind.clock => 'clock',
+    FigureKind.curve => pick(['Spend|Say it|Done', 'One|Two']),
+  };
+  FigurePlay? play({bool each = false, bool turns = false}) => chance(0.7)
+      ? null
+      : FigurePlay(
+          at: time(),
+          length: each ? 1 : 0.4 + r.nextInt(20) / 10,
+          each: each ? 0.2 + r.nextInt(10) / 10 : 0,
+          turns: turns && chance()
+              ? 1.0 + r.nextInt(24)
+              : FigurePlay.defaultTurns,
+        );
   final texts = <TextLayer>[
     for (var i = 0; i < r.nextInt(3); i++)
       TextLayer(
         id: chance(0.8) ? 'text-$i' : 'title-$i',
-        text: logos[i] ?? words(),
+        text:
+            logos[i] ??
+            (figures[i] == null ? words() : figureText(figures[i]!)),
         name: chance(0.2) ? 'Title $i' : null,
         size: chance() ? 44 : value(100).abs(),
         weight: chance() ? 800 : pick([100, 400, 600, 900]),
@@ -512,10 +573,34 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
                 emphasisAt: chance() ? null : time(),
                 swapEach: chance() ? 1.2 : 0.6 + r.nextInt(20) / 10,
                 swapAt: chance() ? null : time(),
+                stretch: chance(0.7)
+                    ? null
+                    : StretchLook(
+                        letter: pick(['o', 'e', 'Oo']),
+                        to: 1 + r.nextInt(8),
+                        at: chance() ? null : time(),
+                        length: chance()
+                            ? StretchLook.defaultLength
+                            : 0.2 + r.nextInt(20) / 10,
+                      ),
               ),
         behind: chance(0.2),
         push: chance(0.8) ? 0 : value(),
         logo: logos[i],
+        figure: figures[i],
+        working: play(),
+        light: play(each: true),
+        run: play(turns: true),
+        draw: play(),
+        callout: chance(0.8)
+            ? null
+            : CalloutClip(
+                target: pick(['part-0', 'phone', 'text-1']),
+                at: time(),
+                length: chance()
+                    ? CalloutClip.defaultLength
+                    : 0.2 + r.nextInt(10) / 10,
+              ),
         appear: pick(LogoAppear.values),
         appearAt: chance() ? null : time(),
         from: chance() ? 0 : time(),
@@ -561,18 +646,23 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
             final moving = [
               for (var i = 0; i < r.nextInt(4); i++) Color(colour()),
             ];
+            final pattern = pick(GroundPattern.values);
             return Backdrop(
               [
                 Color(colour()),
                 if (moving.isNotEmpty || chance()) Color(colour()),
               ],
               move: GroundMove(
-                pick(GroundPattern.values),
+                pattern,
                 colours: moving,
                 speed: chance() ? 1 : 0.2 + r.nextInt(30) / 10,
                 grain: chance() ? 0 : r.nextInt(100) / 100,
                 beat: chance() ? null : 60.0 + r.nextInt(100),
                 seed: chance() ? 7 : r.nextInt(50),
+                at: !pattern.timed || chance() ? null : time(),
+                length: !pattern.timed || chance()
+                    ? null
+                    : 0.3 + r.nextInt(20) / 10,
               ),
             );
           }()
@@ -633,6 +723,7 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
       focus: pick(ScreenFocus.values),
       touches: pick(TouchStyle.values),
       touchColour: chance() ? Color(colour()) : null,
+      touchLabel: chance(0.8) ? null : pick(['You', 'A "you"']),
       framed: chance(0.8),
       wipeIn: chance(0.8)
           ? null
