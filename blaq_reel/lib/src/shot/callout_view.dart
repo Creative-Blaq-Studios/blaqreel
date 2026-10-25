@@ -6,8 +6,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-/// One line: from what [from] keys to what [to] keys (or the box [within]
-/// it, in its points), drawn [drawn] of the way, in [colour].
+/// One line: from what [from] keys (or the box [fromWithin] it) to what
+/// [to] keys (or the box [within] it), each in its own points, drawn
+/// [drawn] of the way, in [colour].
 class Callout {
   /// A callout.
   const Callout({
@@ -16,10 +17,15 @@ class Callout {
     required this.drawn,
     required this.colour,
     this.within,
+    this.fromWithin,
   });
 
   /// The words.
   final GlobalKey from;
+
+  /// A box inside [from], in its points (a part's copy, which is laid out
+  /// in a box taller than the part).
+  final Rect? fromWithin;
 
   /// What they name.
   final GlobalKey to;
@@ -90,7 +96,7 @@ class RenderCalloutLines extends RenderBox {
   void paint(PaintingContext context, Offset offset) {
     final canvas = context.canvas;
     for (final c in _callouts) {
-      final a = _rectOf(c.from, null), b = _rectOf(c.to, c.within);
+      final a = _rectOf(c.from, c.fromWithin), b = _rectOf(c.to, c.within);
       if (a == null || b == null || c.drawn <= 0) continue;
       // From the words' edge that faces the target, to the target's edge
       // that faces the words.
@@ -145,7 +151,7 @@ class RenderCalloutLines extends RenderBox {
 /// A ribbon over the frame: a thick band of [colour] weaving across it on
 /// the layer's clock [t], [thickness] points thick; going [into] a part
 /// ([to], or the box [within] it), it straightens and narrows onto it,
-/// [into] of the way, and is gone once there.
+/// [into] of the way, lies on it, and fades into it, [gone] of the way.
 class Ribbon {
   /// A ribbon.
   const Ribbon({
@@ -155,6 +161,7 @@ class Ribbon {
     this.to,
     this.within,
     this.into = 0,
+    this.gone = 0,
     this.opacity = 1,
   });
 
@@ -175,6 +182,9 @@ class Ribbon {
 
   /// How far it has gone into the part, 0 to 1.
   final double into;
+
+  /// Once on the part, how far it has faded into it, 0 to 1.
+  final double gone;
 
   /// How much of it shows.
   final double opacity;
@@ -226,7 +236,8 @@ class RenderRibbonLines extends RenderBox {
     final canvas = context.canvas;
     final w = size.width, h = size.height;
     for (final r in _ribbons) {
-      if (r.opacity <= 0 || r.into >= 1) continue;
+      final shows = r.opacity * (1 - r.gone);
+      if (shows <= 0) continue;
       Rect? target;
       final box = r.to?.currentContext?.findRenderObject();
       if (box is RenderBox && box.attached && box.hasSize) {
@@ -241,8 +252,12 @@ class RenderRibbonLines extends RenderBox {
       final right = 1.1 * w + ((target?.right ?? w) - 1.1 * w) * k;
       final mid = h * 0.5 + ((target?.center.dy ?? h * 0.5) - h * 0.5) * k;
       final amp = h * 0.11 * (1 - k);
+      // It narrows ahead of its way there, so it is the part's own height
+      // as it lies on it.
+      final narrow = (k * 1.5).clamp(0.0, 1.0);
       final thick =
-          r.thickness + ((target?.height ?? r.thickness) - r.thickness) * k;
+          r.thickness +
+          ((target?.height ?? r.thickness) - r.thickness) * narrow;
       final path = Path();
       for (var i = 0; i <= 64; i++) {
         final x = left + (right - left) * i / 64;
@@ -266,9 +281,9 @@ class RenderRibbonLines extends RenderBox {
             ..strokeJoin = StrokeJoin.round
             ..shader = LinearGradient(
               colors: [
-                r.colour.withValues(alpha: r.opacity),
-                light.withValues(alpha: r.opacity),
-                r.colour.withValues(alpha: r.opacity),
+                r.colour.withValues(alpha: shows),
+                light.withValues(alpha: shows),
+                r.colour.withValues(alpha: shows),
               ],
             ).createShader(Rect.fromLTRB(left, 0, right, h).shift(offset)),
         )
@@ -279,9 +294,7 @@ class RenderRibbonLines extends RenderBox {
             ..style = PaintingStyle.stroke
             ..strokeWidth = thick * 0.18
             ..strokeCap = StrokeCap.round
-            ..color = const Color(
-              0xFFFFFFFF,
-            ).withValues(alpha: 0.35 * r.opacity),
+            ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.35 * shows),
         );
     }
   }

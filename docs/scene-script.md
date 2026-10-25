@@ -362,7 +362,7 @@ A key line keys every property it names at that time, arriving along its `ease` 
 | `wireframe at <time> [for <time>] [until <time>]` | Its screen dissolves into a blueprint over `for` (0.8s): a deep blue (#0B1020) in place of the screen, and the screen's own shapes (each box it paints, with its corners, and each line of its words) drawn as glowing outlines in the kit's accent (made light enough to read on the blue). From `until` the screen comes back the same way; left out, it stays a blueprint. How the app is built, then the app. |
 | `frame phone\|none` | The phone's body round its screen. `none` shows the screen alone, its own corners, standing on a soft shadow (a wide faint shade and a closer one at its foot): a cleaner shot, or a web or tablet look. Left out, `phone`. |
 | `focus dim` / `focus blur` | What the rest of the screen does while parts are lifted. Left out, it stays as it is (the default, and usually best). `dim` lays a 38% dark wash over it, which turns a light screen grey; `blur` softens it. Either covers what the parts leave in their slots too. |
-| `at …` | A key (above). Its `opacity` fades the whole phone, its body with its screen (a `rise in` on a phone brings in the phone, not a black slab round a fading screen); a crossfade between scenes still keeps one phone. |
+| `at …` | A key (above). Its `opacity` fades the whole phone, its body with its screen and its lifted parts (a `rise in` on a phone brings in the phone, not a black slab round a fading screen); a crossfade between scenes still keeps one phone. |
 | presets, actions | (below) |
 | `part <Type> [#n]` | A widget of the screen detached as a part: the first of that type, or the nth. |
 
@@ -445,7 +445,7 @@ The moves are kept in time order; a phone turned about z keeps that turn on scre
 | `curve "<label>\|<label>…"` | A thick line in the accent rising across the frame (0.86 of its width, 0.55 of that tall) on a gentle S through a point a label, the points evenly along it, each label above its point in the words' type, `size` and `colour`. |
 | `draw at <time> for <time>` (on a curve) | The line draws itself across, on an ease with no jolt at either end, and each point and its label pop on as the line reaches it. Left out, the curve is drawn whole. |
 | `ribbon` | A thick ribbon of the accent (`size` 0.6 its thickness) weaving across the frame on a slow wave, under the words and over the phone. |
-| `into <part> at <time> [for <time>]` (on a ribbon) | It straightens and narrows onto a part of the scene (by id: a progress bar, a meter) over `for` (0.8s), lying along it, and fades as the part takes over: an abstract line that becomes the product. |
+| `into <part> at <time> [for <time>]` (on a ribbon) | It straightens and narrows onto a part of the scene (by id: a progress bar, a meter) over `for` (0.8s), arriving at the part's own height along its length, lies on it for 0.2 s and fades into it over 0.4 s: an abstract line that becomes the product. |
 
 The script warns when `working` or `light` is on anything but an icon, `run` on anything but a clock, `draw` on anything but a curve, `into` on anything but a ribbon, `dock` on anything but a logo, and when the part `into` or `dock` names is not a part of the scene.
 

@@ -787,27 +787,28 @@ phone wallet-detail
 
 **A burst out of a moment** — one screen held, and the screens it fills
 flying out of one point on it (`scale 3%` there, then their places), a
-beat apart, as it settles below them. Suits: what one action does across
-the app (Say it's Done filling the wallet, the budgets and the goal).
-Spoils it: screens the action does not change.
+beat apart, as it settles below them. They land in a row above it with
+clear gaps between them and it: never overlapping. Suits: what one action
+does across the app (Say it's Done filling the wallet, the budgets and the
+goal). Spoils it: screens the action does not change; more than three.
 
 ```
 phone say-it
   at 0s scale 90%
   at 0.5s scale 90%
-  at 1.3s y 230 scale 70% ease cinematic
+  at 1.3s y 335 scale 75% ease cinematic
 phone wallet-detail
   at 0s x 0 y 330 scale 3%
   at 0.6s x 0 y 330 scale 3%
-  at 1.4s x -330 y -250 scale 52% turn y 18° ease cinematic
+  at 1.4s x -365 y -470 scale 60% turn y 10° ease cinematic
 phone budgets
   at 0s x 0 y 330 scale 3%
   at 0.72s x 0 y 330 scale 3%
-  at 1.52s x 0 y -270 scale 52% ease cinematic
+  at 1.52s x 0 y -500 scale 60% ease cinematic
 phone goals
   at 0s x 0 y 330 scale 3%
   at 0.84s x 0 y 330 scale 3%
-  at 1.64s x 330 y -250 scale 52% turn y -18° ease cinematic
+  at 1.64s x 365 y -470 scale 60% turn y -10° ease cinematic
 ```
 
 **Cards fanning up** — cards of `hidden` phones rising from below the
@@ -835,19 +836,24 @@ phone goals
     at 1.3s turn z 5°
 ```
 
-**Paper into the app** — the paper itself (a screen of the slip with no
-phone) turns edge on, and the app's screen reading it turns in from edge
-on behind it: from the thing to the app that read it. Suits: a scan, an
+**Paper into the app** — the paper itself (the slip, a part of a screen
+gone `alone`, so nothing but the paper shows) turns edge on, and the app's
+screen reading it turns in from edge on: from the thing to the app that
+read it. Keep the phone unseen until it turns (`opacity 0%`): a phone edge
+on is a dark slab, which would cut through the paper. Suits: a scan, an
 import. Spoils it: paper the app cannot read.
 
 ```
 phone receipt-paper
-  frame none
-  at 0.6s turn y 0°
-  at 1.1s turn y 90°
+  part ReelReceipt
+    alone at 0s for 0s
+    at 0s scale 150%
+    at 0.6s turn y 0°
+    at 1.1s turn y 90°
 phone receipt-review
-  at 0s turn y -90°
-  at 1.1s turn y -90°
+  at 0s turn y -90° opacity 0%
+  at 1.08s turn y -90° opacity 0%
+  at 1.12s turn y -90° opacity 100%
   at 1.6s turn y 0° ease cinematic
 ```
 

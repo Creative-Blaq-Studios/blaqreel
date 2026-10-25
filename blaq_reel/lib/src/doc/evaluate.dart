@@ -842,6 +842,14 @@ StageState evaluate(
     ids.sort(_compareIds);
   }
 
+  // How much of each phone shows by its own opacity keys.
+  double phoneShows(String id) {
+    for (final ph in scene.phones) {
+      if (ph.id == id) return poseAt(ph, t).opacity.clamp(0.0, 1.0);
+    }
+    return 1;
+  }
+
   final parts = <PartState>[];
   for (var i = 0; i < scene.parts.length; i++) {
     final p = scene.parts[i];
@@ -906,7 +914,11 @@ StageState evaluate(
         visible: p.visible,
         lifted: t >= lifts,
         // A part alone keeps all of itself; the others go with the rest.
-        pose: pose.fade((rest(p.phone) + a).clamp(0.0, 1.0) * fade),
+        // Every part fades with its phone's own opacity (a phone fading in
+        // brings its lifted parts in with it).
+        pose: pose.fade(
+          (rest(p.phone) + a).clamp(0.0, 1.0) * fade * phoneShows(p.phone),
+        ),
         leave: p.leaves,
         ghost: p.ghost,
         shadow: p.shadow,

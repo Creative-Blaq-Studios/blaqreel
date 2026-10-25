@@ -818,6 +818,7 @@ class _ShotStageState extends State<ShotStage> {
         // screen.
         if (s.parts[i].up) {
           to = f.cardKey;
+          within = Offset.zero & f.slot.size;
         } else {
           to = _screenLayerKey;
           within = f.slot;
@@ -845,7 +846,15 @@ class _ShotStageState extends State<ShotStage> {
       final f = _found[i];
       final mark = fl == null ? null : _textKeyOf(fl.into);
       if (fl == null || !fl.line || f == null || mark == null) continue;
-      out.add(Callout(from: f.cardKey, to: mark, drawn: 1, colour: colour));
+      out.add(
+        Callout(
+          from: f.cardKey,
+          fromWithin: Offset.zero & f.slot.size,
+          to: mark,
+          drawn: 1,
+          colour: colour,
+        ),
+      );
     }
     return out;
   }
@@ -864,6 +873,7 @@ class _ShotStageState extends State<ShotStage> {
         if (f != null && i < s.parts.length) {
           if (s.parts[i].up) {
             to = f.cardKey;
+            within = Offset.zero & f.slot.size;
           } else {
             to = _screenLayerKey;
             within = f.slot;
@@ -880,6 +890,7 @@ class _ShotStageState extends State<ShotStage> {
           to: to,
           within: within,
           into: into == null ? 0 : into.movedAt(t.t),
+          gone: into == null || to == null ? 0 : into.goneAt(t.t),
           opacity: t.pose.opacity,
         ),
       );
@@ -957,7 +968,11 @@ class _ShotStageState extends State<ShotStage> {
     if (i < 0 || i >= _now.parts.length) return null;
     final f = _found[i];
     if (f == null) return null;
-    return _now.parts[i].up ? of(f.cardKey) : of(_screenLayerKey, f.slot);
+    // A part's copy is laid out in a box taller than the part, its top the
+    // part's top: the part is the box's top, its own size.
+    return _now.parts[i].up
+        ? of(f.cardKey, Offset.zero & f.slot.size)
+        : of(_screenLayerKey, f.slot);
   }
 
   /// A wireframe's ground: a deep blueprint blue.

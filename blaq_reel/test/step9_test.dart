@@ -342,6 +342,41 @@ phone home
     });
   });
 
+  group('fading in', () {
+    test('given a phone fading in, then its lifted parts fade in with it', () {
+      // Given a phone at no opacity until 1 s, in by 2 s, with a part
+      final s = _read('''
+phone splash
+  at 0s opacity 0%
+  at 1s opacity 0%
+  at 2s opacity 100%
+  part KhumioMark
+    kind card''');
+
+      // When it is evaluated before, during and after the fade
+      double shows(double t) => evaluate(s, t).parts.single.pose.opacity;
+
+      // Then the part shows nothing, then some, then all
+      expect(shows(0.5), 0);
+      expect(shows(1.5), inExclusiveRange(0, 1));
+      expect(shows(3), 1);
+    });
+
+    test('given a ribbon into a part, then it lies on it a moment and then '
+        'fades into it', () {
+      // Given a ribbon going into a part at 1 s for 0.8 s
+      const into = TargetClip(target: 'part-0', at: 1, length: 0.8);
+
+      // Then it is all there as it lands and through its rest, then gone
+      expect(into.goneAt(1.8), 0);
+      expect(into.goneAt(1.8 + TargetClip.handRest), 0);
+      expect(
+        into.goneAt(1.8 + TargetClip.handRest + TargetClip.handOff),
+        closeTo(1, 1e-9),
+      );
+    });
+  });
+
   group('over the frame', () {
     test('given a ribbon into a part and a logo docking into one, then '
         'both name their part, and a missing one warns', () {

@@ -32,6 +32,15 @@
   finds them there.
 - **Recipes**: rising over the horizon, a burst out of a moment, cards
   fanning up, and paper into the app.
+- **A lifted part is aimed at as itself**: a ribbon, a docking logo, a
+  callout and a flow's line went to the box its copy is laid out in,
+  which is taller than the part, and so landed below it. A ribbon now
+  lies on its part at the part's own height, then fades into it.
+- **A part fades with its phone**: a phone fading in (`opacity`) brings
+  its lifted parts in with it, instead of showing them from the start.
+- From the gallery's review: the burst's screens land in a row with clear
+  gaps above the screen they came from, and the paper recipe turns the
+  slip alone (a part gone `alone`), the phone kept unseen until it turns.
 - The gallery has them, each with its clip: 140 techniques, 143 of the
   library's 145 built. A wall of other apps' logos is left out: the app it
   would be shown on connects to no other apps, and other apps' logos are

@@ -208,4 +208,16 @@ class TargetClip {
   double movedAt(double t) => length <= 0
       ? (t >= at ? 1.0 : 0.0)
       : smoothStep(((t - at) / length).clamp(0.0, 1.0));
+
+  /// Once there, how far it has faded into its target at [t], 0 to 1: it
+  /// lies on it for [handRest], then fades over [handOff], so the target
+  /// is seen to take over from it.
+  double goneAt(double t) =>
+      smoothStep(((t - at - length - handRest) / handOff).clamp(0.0, 1.0));
+
+  /// How long a ribbon lies on its part before it fades, in seconds.
+  static const handRest = 0.2;
+
+  /// How long it takes to fade into its part, in seconds.
+  static const handOff = 0.4;
 }
