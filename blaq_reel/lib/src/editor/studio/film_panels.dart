@@ -369,6 +369,8 @@ String joinGlyph(JoinKind k) => switch (k) {
   JoinKind.iris => '◉',
   JoinKind.wipe => '✦',
   JoinKind.whip => '⇉',
+  JoinKind.pour => '≋',
+  JoinKind.rings => '◯',
 };
 
 // ── The film's lanes ─────────────────────────────────────────────────────
@@ -1146,7 +1148,7 @@ class JoinInspector extends StatelessWidget {
               ),
             ],
           ),
-          if (j.kind == JoinKind.push || j.kind == JoinKind.whip) ...[
+          if (j.kind.hasWay) ...[
             const Head('Way'),
             Wrap(
               spacing: 4,

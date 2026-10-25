@@ -210,6 +210,16 @@ class PartState {
   /// it did, in seconds; null for none yet.
   final ({PartLabel label, double age})? label;
 
+  /// Its convergence on a hub (`converge on`): the hub's id, how far it
+  /// has come (0 waiting off the frame, 1 settled), and its place among
+  /// the [count] parts converging on that hub; null for none.
+  final ({String hub, double k, int i, int count})? converging;
+
+  /// Its flow into or out of a layer over the frame (`flows into`, `flows
+  /// out of`): the layer's id, how far along (0 its own place, 1 in the
+  /// layer), and whether the line is drawing now; null for none.
+  final ({String into, double k, bool line})? flowing;
+
   /// Its copies now (`copies`), far ones first: each one's move from the
   /// part (points), turn about z (degrees), size and how much shows.
   final List<
@@ -240,6 +250,8 @@ class PartState {
     this.flip = false,
     this.ring,
     this.label,
+    this.converging,
+    this.flowing,
     this.copies = const [],
   });
 
@@ -324,11 +336,18 @@ class TextState {
   final FigurePlay? working, light, run, draw;
 
   /// A dashed line from the words to a layer, or null.
-  final CalloutClip? callout;
+  final TargetClip? callout;
 
   /// A count on the words (`count` on a `text`): the figure in them counts
   /// as it says; null for none.
   final ActionClip? count;
+
+  /// A ribbon straightening into a part, a logo docking into one; null
+  /// for none.
+  final TargetClip? into, dock;
+
+  /// The layer a logo grows out of, or null.
+  final String? appearFrom;
 
   /// A text's state.
   const TextState({
@@ -354,6 +373,9 @@ class TextState {
     this.draw,
     this.callout,
     this.count,
+    this.into,
+    this.dock,
+    this.appearFrom,
   });
 
   /// The names of the kit's icons it draws (empty unless it draws icons).
@@ -405,6 +427,9 @@ class StageState {
 
   /// How much of the first phone's body shows, 0 to 1.
   final double body;
+
+  /// How far the first phone's screen has become its wireframe, 0 to 1.
+  final double wire;
 
   /// How much of the first phone's screen is wiped in (`wipe in`), 0 to 1,
   /// and from which side; 1 when it has no wipe.
@@ -460,6 +485,7 @@ class StageState {
     required this.phone,
     required this.phoneVisible,
     this.body = 1,
+    this.wire = 0,
     this.wiped = (amount: 1.0, fromRight: false),
     this.screenIn = 0,
     this.screenFit = ScreenFit.fill,
@@ -802,6 +828,20 @@ StageState evaluate(
   double ease(double x) => DocEase.smooth.curve.transform(x.clamp(0.0, 1.0));
   double spring(double x) => DocEase.spring.curve.transform(x.clamp(0.0, 1.0));
 
+  // The parts converging on each hub, on every phone, in the order of their
+  // ids: each takes its own place in the ring round it, the same place in
+  // each phone's view of the scene.
+  final converging = <String, List<String>>{};
+  for (final p in [...scene.parts, ...scene.elsewhere]) {
+    final c = p.converge;
+    if (c != null && p.visible) {
+      converging.putIfAbsent(c.target, () => []).add(p.id);
+    }
+  }
+  for (final ids in converging.values) {
+    ids.sort(_compareIds);
+  }
+
   final parts = <PartState>[];
   for (var i = 0; i < scene.parts.length; i++) {
     final p = scene.parts[i];
@@ -895,6 +935,35 @@ StageState evaluate(
         label: p.label == null || t < p.label!.at
             ? null
             : (label: p.label!, age: t - p.label!.at),
+        converging: switch (p.converge) {
+          null => null,
+          final c => (
+            hub: c.target,
+            k: c.movedAt(t),
+            i: converging[c.target]?.indexOf(p.id) ?? 0,
+            count: converging[c.target]?.length ?? 1,
+          ),
+        },
+        flowing: () {
+          // Into a layer once its time has come (it shrinks into it);
+          // before, out of one (it grows out of it to its place).
+          final into = p.flowsInto, out = p.flowsOut;
+          if (into != null && t >= into.at) {
+            return (
+              into: into.target,
+              k: into.movedAt(t),
+              line: t <= into.at + into.length,
+            );
+          }
+          if (out != null) {
+            return (
+              into: out.target,
+              k: 1 - out.movedAt(t),
+              line: t >= out.at && t <= out.at + out.length,
+            );
+          }
+          return null;
+        }(),
       ),
     );
   }
@@ -967,6 +1036,7 @@ StageState evaluate(
     phone: phonePose(scene.phone),
     phoneVisible: scene.phone.visible,
     body: body(scene.phone),
+    wire: scene.phone.wireframe?.amountAt(t) ?? 0,
     wiped: switch (scene.phone.wipeIn) {
       null => (amount: 1.0, fromRight: false),
       final w => (
@@ -1018,6 +1088,9 @@ StageState evaluate(
           draw: x.draw,
           callout: x.callout,
           count: x.actions.where((a) => a.kind == ActionKind.count).firstOrNull,
+          into: x.into,
+          dock: x.dock,
+          appearFrom: x.appearFrom,
         ),
     ],
     actions: [
@@ -1031,4 +1104,15 @@ StageState evaluate(
     ],
     cues: cues,
   );
+}
+
+/// [a] before [b] as ids are numbered: `part-2` before `part-10`, others
+/// by their letters.
+int _compareIds(String a, String b) {
+  final n = RegExp(r'^(.*?)(\d+)$');
+  final x = n.firstMatch(a), y = n.firstMatch(b);
+  if (x != null && y != null && x[1] == y[1]) {
+    return int.parse(x[2]!).compareTo(int.parse(y[2]!));
+  }
+  return a.compareTo(b);
 }

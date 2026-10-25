@@ -246,7 +246,7 @@ const V = (n, k, d) => (n && n.v && n.v[k] !== undefined && n.v[k] !== null) ? n
 const W = B.width, H = B.height, AR = W / H, PW = W / 2, PH = H / 2;
 const P = Object.assign({page:'#F4F4F6', card:'#FFFFFF', ink:'#1C1C1E', muted:'#6E6E76', accent:'#4F46E5', onAccent:'#FFFFFF', line:'#E3E3E8', dark:'#1C1C1E'}, S.palette || {});
 const ACTIONS = new Set(['type','tap','touch','scroll','drag','point','count','badge','pill','tip','mark','scan','check','pulse','orbit','burst','clip','select','redact','wave','timer','hover','glow']);
-const FIGURES = new Set(['icon','clock','curve']);
+const FIGURES = new Set(['icon','clock','curve','ribbon']);
 
 function groundOf(n) {
   for (const c of (n.c || [])) {
@@ -286,6 +286,8 @@ function textOf(n) {
     count: cnt ? {to: V(cnt, 'to', 0), from: V(cnt, 'from', 0), at: V(cnt, 'at', 0), len: V(cnt, 'for', 1), as: V(cnt, 'as', '')} : null,
     stretch: str ? {letter: String(V(str, 'letter', '')), to: V(str, 'to', 1), at: V(str, 'at', null), len: V(str, 'for', .8)} : null,
     callout: co ? {target: V(co, 'target', ''), at: V(co, 'at', 0), len: V(co, 'for', .5)} : null,
+    into: kid(n, 'into') ? {at: V(kid(n, 'into'), 'at', 0), len: V(kid(n, 'into'), 'for', .8)} : null,
+    dock: kid(n, 'dock') ? {at: V(kid(n, 'dock'), 'at', 0), len: V(kid(n, 'dock'), 'for', .8)} : null,
     logo, text: String(V(n, 'text', '')),
     size: V(kid(n, 'size'), 'size', logo ? 120 : 44), weight: V(kid(n, 'weight'), 'weight', 800),
     colour: hex(V(kid(n, 'colour'), 'colour', 0xFF111114)), accent: hex(V(kid(n, 'accent'), 'accent', null)) || P.accent,
@@ -316,19 +318,23 @@ const SC = sceneNodes.map((n, i) => ({
   phones: kids(n, 'phone').map(p => ({
     screen: V(p, 'screen', ''), hidden: !!kid(p, 'hidden'), keys: keysOf(p), presets: presetsOf(p), actions: actionsOf(p, null),
     touchLabel: V(kid(p, 'touches'), 'label', null),
+    wire: kid(p, 'wireframe') ? {at: V(kid(p, 'wireframe'), 'at', 0), len: V(kid(p, 'wireframe'), 'for', .8), until: V(kid(p, 'wireframe'), 'until', null)} : null,
     parts: kids(p, 'part').map(q => {
       const lift = kid(q, 'lift'), bec = kid(q, 'becomes');
       const lab = kid(q, 'label'), st = kid(q, 'step-in');
       return {type: V(q, 'type', ''), index: V(q, 'index', 0), lift: lift ? V(lift, 'lift', 0) : null,
         label: lab ? {text: String(V(lab, 'text', '')), at: V(lab, 'at', 0), place: V(lab, 'place', 'above')} : null,
         stepIn: st ? {from: V(st, 'from', 'top'), at: V(st, 'at', 0), len: V(st, 'for', .6), until: V(st, 'until', null)} : null,
+        converge: kid(q, 'converge') ? {at: V(kid(q, 'converge'), 'at', 0), len: V(kid(q, 'converge'), 'for', .8)} : null,
+        flowsInto: kid(q, 'flows-into') ? {at: V(kid(q, 'flows-into'), 'at', 0), len: V(kid(q, 'flows-into'), 'for', .8)} : null,
+        flowsOut: kid(q, 'flows-out') ? {at: V(kid(q, 'flows-out'), 'at', 0), len: V(kid(q, 'flows-out'), 'for', .8)} : null,
         keys: keysOf(q).filter(k => k.move), actions: actionsOf(q, V(q, 'type', '')),
         becomes: bec ? {into: V(bec, 'into', ''), at: V(bec, 'at', 0), len: V(bec, 'for', .8)} : null};
     }),
   })),
   texts: (n.c || []).filter(c => c.f === 'text' || c.f === 'logo' || FIGURES.has(c.f)).map(textOf),
   voice: kids(n, 'voice').map(v => ({at: V(v, 'at', 0) + (B.starts[i] || 0), text: String(V(v, 'text', ''))})),
-  join: joinNodes[i] ? {kind: joinNodes[i].f.slice(5), way: V(joinNodes[i], 'way', 'left'), len: V(joinNodes[i], 'for', 0)} : null,
+  join: joinNodes[i] ? {kind: joinNodes[i].f.slice(5), way: V(joinNodes[i], 'way', 'left'), len: V(joinNodes[i], 'for', 0), colours: (V(joinNodes[i], 'colours', []) || []).map(hex)} : null,
 }));
 const TITLES = isFilm ? kids(SCRIPT, 'title').map(textOf) : [];
 // The film's music, played with the player: each track from its `from` to
@@ -518,6 +524,9 @@ function makeText(stage, t) {
     } else if (t.figure === 'clock') {
       el.style.width = el.style.height = `${sz}cqw`;
       el.innerHTML = `<svg viewBox="-50 -50 100 100"><circle r="46" fill="none" stroke="${t.colour}" stroke-opacity=".15" stroke-width="5"/><circle class="rg" r="46" fill="none" stroke="${t.accent}" stroke-width="5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" transform="rotate(-90)"/><circle r="38" fill="none" stroke="${t.colour}" stroke-width="3"/><line class="hh" y2="-18" stroke="${t.colour}" stroke-width="4" stroke-linecap="round"/><line class="mh" y2="-28" stroke="${t.colour}" stroke-width="3" stroke-linecap="round"/></svg>`;
+    } else if (t.figure === 'ribbon') {
+      el.style.width = '120cqw'; el.style.height = '40cqw';
+      el.innerHTML = `<svg viewBox="0 0 120 40" style="overflow:visible"><path class="rb" fill="none" stroke="${t.accent}" stroke-width="${t.size / PW * 100 * .6}" stroke-linecap="round"/></svg>`;
     } else {
       el.style.width = `${(PW - 48) / PW * 100 * .86}cqw`; el.style.height = `${(PW - 48) / PW * 100 * .86 * .55}cqw`;
       const pts = t.labels.map((_, i) => t.labels.length === 1 ? .5 : .12 + .76 * i / (t.labels.length - 1));
@@ -540,7 +549,7 @@ function makeText(stage, t) {
   el.style.width = `${(PW - 48) / PW * 100}%`;
   el.style.fontWeight = t.weight; el.style.color = t.colour; el.style.fontSize = `${t.size / PW * 100}cqw`;
   const kind = t.reveal ? t.reveal.kind : 'none';
-  const byLetter = kind === 'letter' || kind === 'type' || kind === 'drop';
+  const byLetter = kind === 'letter' || kind === 'type' || kind === 'drop' || kind === 'loader';
   // A unit a word, or a letter a unit with each word's letters kept
   // together, so a line only ever breaks between words.
   let accent = false, html = '', n = 0;
@@ -579,6 +588,10 @@ function drawText(x, lt) {
     else if (p.name === 'blur in') op *= e;
   }
   let extra = '';
+  if (t.logo && t.dock) {
+    const k = EASE.smooth(win(lt, t.dock.at, t.dock.at + t.dock.len));
+    sc *= 1 - .7 * k; op *= 1 - win(k, .82, 1);
+  }
   if (t.logo && t.appear) {
     const k = EASE.out(win(lt, t.appear.at, t.appear.at + 1.1));
     sc *= .85 + .15 * k; op *= k;
@@ -627,6 +640,13 @@ function drawText(x, lt) {
       case 'turn': s = `opacity:${p};transform:perspective(4em) rotateX(${(1 - EASE.out(p)) * 85}deg)`; break;
       case 'type': s = `display:${lt >= at + i * each ? 'inline-block' : 'none'}`; break;
       case 'spoken': s = `opacity:${.28 + .72 * p}`; break;
+      case 'cloud': {
+        const q = (lt - at - i * (r.each ?? .45)) / 1.6, last = i === x.units.length - 1, qq = last ? Math.min(q, .5) : q;
+        s = `opacity:${qq <= 0 || qq >= 1 ? 0 : Math.sin(Math.PI * Math.min(1, qq * 2) / 2) * (qq > .8 ? (1 - qq) / .2 : 1)};transform:scale(${Math.pow(4, qq - .5)});filter:blur(${Math.abs(qq - .5) * .12}em)`;
+        break;
+      }
+      case 'loader': { const q = clamp((lt - at - .9 - i * .03) / .4); s = lt < at + .9 ? `opacity:${.5 + .5 * Math.abs(Math.sin(lt * 7 + i))};color:transparent;background:${t.accent};border-radius:.1em;transform:scale(.35)` : `opacity:${q};transform:scale(${.3 + .7 * q})`; break; }
+      case 'light': { const mid = (x.units.length - 1) / 2, q = clamp((lt - at - .5 - .4 * Math.abs(i - mid) / Math.max(1, mid)) / .55); s = `opacity:${q};transform:scale(${.4 + .6 * q});filter:blur(${(1 - q) * .1}em)`; break; }
       case 'lead': {
         if (u.dataset.a === '1') {
           const k = EASE.smooth(win(lt, at + .8, at + 1.5));
@@ -658,6 +678,12 @@ function drawFigure(x, lt) {
     x.el.querySelector('.rg').setAttribute('stroke-dashoffset', 1 - k);
     x.el.querySelector('.mh').setAttribute('transform', `rotate(${(2 / 12 + turns) * 360})`);
     x.el.querySelector('.hh').setAttribute('transform', `rotate(${(10 / 12 + turns / 12) * 360})`);
+  } else if (t.figure === 'ribbon') {
+    const k = t.into ? EASE.smooth(win(lt, t.into.at, t.into.at + t.into.len)) : 0;
+    const amp = 12 * (1 - k);
+    const d = Array.from({length: 41}, (_, i) => { const u = i / 40; return `${i ? 'L' : 'M'}${(-5 + 130 * u).toFixed(1)} ${(20 + amp * Math.sin(u * Math.PI * 2.2 + lt * 1.3)).toFixed(1)}`; }).join(' ');
+    x.el.querySelector('.rb').setAttribute('d', d);
+    x.el.style.opacity = String(1 - k);
   } else if (t.figure === 'curve') {
     const k = t.draw ? EASE.smooth(win(lt, t.draw.at, t.draw.at + t.draw.len)) : 1;
     x.el.querySelector('.cv').setAttribute('stroke-dashoffset', 1 - k);
@@ -747,6 +773,10 @@ class SceneView {
     });
     v.si.querySelectorAll('[style*="brightness"]').forEach(e => { e.style.filter = ''; });
     for (const a of acts) this.drawAction(v, a, lt);
+    if (v.p.wire) {
+      const w = v.p.wire, k = EASE.smooth(win(lt, w.at, w.at + w.len)) * (w.until === null ? 1 : 1 - EASE.smooth(win(lt, w.until, w.until + w.len)));
+      v.si.style.filter = k > 0 ? `invert(${.92 * k}) hue-rotate(${180 * k}deg) saturate(${1 + k})` : '';
+    }
     for (const q of v.p.parts) this.drawPart(v, q, lt, scroll);
   }
   drawAction(v, a, lt) {
@@ -850,10 +880,10 @@ class SceneView {
     }
   }
   drawPart(v, q, lt, scroll) {
-    if (q.lift === null && !q.keys.length && !q.becomes && !q.stepIn && !q.label) return;
+    if (q.lift === null && !q.keys.length && !q.becomes && !q.stepIn && !q.label && !q.converge && !q.flowsInto && !q.flowsOut) return;
     const el = findIn(v.si, q.type, q.index);
     if (!el) return;
-    const start = q.stepIn ? 0 : q.label && q.lift === null && !q.keys.length ? q.label.at : q.lift !== null ? q.lift : (q.keys[0] ? q.keys[0].t : 0);
+    const start = q.stepIn || q.converge || q.flowsOut ? 0 : q.label && q.lift === null && !q.keys.length ? q.label.at : q.lift !== null ? q.lift : (q.keys[0] ? q.keys[0].t : 0);
     let clone = v.clones.get(q);
     if (lt < start) { el.style.opacity = ''; el.style.filter = ''; if (clone) clone.hidden = true; return; }
     if (!clone) { clone = el.cloneNode(true); clone.classList.add('lifted'); v.lifts.append(clone); v.clones.set(q, clone); }
@@ -869,6 +899,19 @@ class SceneView {
         if (lt <= b.t) { const e = ease(b.ease)(win(lt, a.t, b.t)); m = [0, 1, 2].map(j => lerp(a.move[j], b.move[j], e)); break; }
       }
     } else m = [0, 0, q.stepIn || q.label ? 24 : 120 * EASE.out(win(lt, start, start + .5))];
+    let fade = 1, shrink = 1;
+    if (q.converge) {
+      const k = EASE.smooth(win(lt, q.converge.at, q.converge.at + q.converge.len));
+      const ang = (q.index * 2.39996) % (Math.PI * 2);
+      m = [m[0] + Math.cos(ang) * 1200 * (1 - k), m[1] + Math.sin(ang) * 1200 * (1 - k), m[2]];
+      shrink *= 1 - .45 * k;
+    }
+    for (const [fl, out] of [[q.flowsInto, false], [q.flowsOut, true]]) {
+      if (!fl) continue;
+      let k = EASE.smooth(win(lt, fl.at, fl.at + fl.len));
+      if (out) k = 1 - k; else if (lt < fl.at) continue;
+      shrink *= 1 - .85 * k; fade *= 1 - win(k, .8, 1);
+    }
     if (q.stepIn) {
       const st = q.stepIn, k = EASE.cinematic(win(lt, st.at, st.at + st.len)) * (st.until === null ? 1 : 1 - EASE.cinematic(win(lt, st.until, st.until + st.len)));
       const off = (1 - k) * 1200, d = {top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0]}[st.from] || [0, -1];
@@ -876,9 +919,10 @@ class SceneView {
     }
     const [mx, my, mz] = m, s = 1 + mz / 520;
     Object.assign(clone.style, {left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, opacity: 1,
-      transform: `translate(calc(var(--p) * ${mx}), calc(var(--p) * ${my - scroll})) scale(${s})`,
+      transform: `translate(calc(var(--p) * ${mx}), calc(var(--p) * ${my - scroll})) scale(${s * shrink})`,
       boxShadow: `0 calc(var(--p) * ${8 + mz / 6}) calc(var(--p) * ${16 + mz / 3}) rgba(0,0,0,${.12 + Math.min(mz, 240) / 900})`});
-    if (q.stepIn) { el.style.opacity = ''; el.style.filter = ''; } else { el.style.opacity = '.28'; el.style.filter = 'blur(2px)'; }
+    clone.style.opacity = fade;
+    if (q.stepIn || q.converge || q.flowsOut || q.flowsInto) { el.style.opacity = ''; el.style.filter = ''; } else { el.style.opacity = '.28'; el.style.filter = 'blur(2px)'; }
     let tag = clone.querySelector(':scope > .mk-lab');
     if (q.label && lt >= q.label.at) {
       if (!tag) { tag = document.createElement('div'); tag.className = 'mk-pill mk-lab'; clone.append(tag); }
@@ -927,6 +971,8 @@ class Player {
   // The film at [T]: each scene on at T, at its own time, the incoming one
   // over the outgoing one through their join.
   drawFilm(T) {
+    const pourBand = this.frame.querySelector(':scope > .pour');
+    if (pourBand) pourBand.hidden = true;
     const on = SC.filter(s => T >= s.start - 1e-6 && T < s.start + s.length + 1e-6).map(s => s.i);
     const shown = new Set(on.length ? on : [SC.length - 1]);
     for (const [i, v] of this.views) v.el.hidden = !shown.has(i);
@@ -950,6 +996,25 @@ class Player {
         }
         case 'zoom-through': A.style.transform = `scale(${1 + .7 * e})`; A.style.opacity = 1 - e; Bv.style.transform = `scale(${.75 + .25 * e})`; Bv.style.opacity = e; break;
         case 'wipe': case 'iris': Bv.style.clipPath = `circle(${e * 80}% at 50% 50%)`; break;
+        case 'pour': {
+          const behind = Math.max(0, (2.3 * p - 1.3) * 100), lead = Math.min(100, 2.3 * p * 100);
+          const side = {left: 'right', right: 'left', up: 'bottom', down: 'top'}[j.way] || 'left';
+          const inset = {left: `0 0 0 ${100 - behind}%`, right: `0 ${100 - behind}% 0 0`, up: `0 0 ${100 - behind}% 0`, down: `${100 - behind}% 0 0 0`}[j.way] || `0 ${100 - behind}% 0 0`;
+          Bv.style.clipPath = `inset(${inset})`;
+          const c = (j.colours && j.colours.length ? j.colours : [P.accent]);
+          let band = this.frame.querySelector(':scope > .pour');
+          if (!band) { band = document.createElement('div'); band.className = 'pour'; band.style.cssText = 'position:absolute;inset:0;z-index:4;pointer-events:none'; this.frame.append(band); }
+          band.hidden = false;
+          const from = Math.max(0, behind), to = lead;
+          band.style.background = `linear-gradient(to ${({left: 'left', right: 'right', up: 'top', down: 'bottom'})[j.way] || 'right'}, transparent ${from}%, ${c[c.length - 1]} ${from}%, ${c[0]} ${to}%, transparent ${to}%)`;
+          break;
+        }
+        case 'rings': {
+          const dir = {left: -1, right: 1}[j.way] || -1;
+          A.style.transform = `translateX(${dir * 35 * e}%)`; A.style.opacity = 1 - e;
+          Bv.style.transform = `translateX(${-dir * 45 * (1 - e)}%) rotate(${-12 * (1 - e)}deg)`; Bv.style.opacity = Math.min(1, e * 2);
+          break;
+        }
         case 'blur': A.style.filter = `blur(${e * 16}px)`; Bv.style.opacity = e; Bv.style.filter = `blur(${(1 - e) * 16}px)`; break;
         default: Bv.style.opacity = e;
       }

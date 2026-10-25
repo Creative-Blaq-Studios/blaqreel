@@ -488,6 +488,27 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
                   until: chance() ? null : time() + 1,
                 )
               : null,
+          converge: chance(0.15)
+              ? TargetClip(
+                  target: 'part-0',
+                  at: time(),
+                  length: pick([0.8, 1.1]),
+                )
+              : null,
+          flowsInto: chance(0.15)
+              ? TargetClip(
+                  target: 'text-0',
+                  at: time(),
+                  length: pick([0.8, 0.6]),
+                )
+              : null,
+          flowsOut: chance(0.15)
+              ? TargetClip(
+                  target: 'text-0',
+                  at: time(),
+                  length: pick([0.8, 0.6]),
+                )
+              : null,
           label: chance(0.2)
               ? PartLabel(
                   text: words(),
@@ -522,6 +543,16 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
     for (var i = 0; i < 3; i++)
       chance(0.85) ? null : pick(['mark', 'wordmark']),
   ];
+  // How each logo arrives: growing out of another layer names it.
+  final appears = [
+    for (var i = 0; i < 3; i++)
+      logos[i] != null && chance(0.3)
+          ? LogoAppear.from
+          : pick([
+              for (final a in LogoAppear.values)
+                if (a != LogoAppear.from) a,
+            ]),
+  ];
   // Some layers draw a figure instead: icons, a clock, a curve.
   final figures = <FigureKind?>[
     for (var i = 0; i < 3; i++)
@@ -533,6 +564,7 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
     }.join(' '),
     FigureKind.clock => 'clock',
     FigureKind.curve => pick(['Spend|Say it|Done', 'One|Two']),
+    FigureKind.ribbon => 'ribbon',
   };
   FigurePlay? play({bool each = false, bool turns = false}) => chance(0.7)
       ? null
@@ -594,14 +626,31 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
         draw: play(),
         callout: chance(0.8)
             ? null
-            : CalloutClip(
+            : TargetClip(
                 target: pick(['part-0', 'phone', 'text-1']),
                 at: time(),
                 length: chance()
-                    ? CalloutClip.defaultLength
+                    ? TargetClip.defaultLength
                     : 0.2 + r.nextInt(10) / 10,
               ),
-        appear: pick(LogoAppear.values),
+        appear: appears[i],
+        appearFrom: appears[i] == LogoAppear.from
+            ? pick(['text-0', 'part-0'])
+            : null,
+        into: chance(0.85)
+            ? null
+            : TargetClip(
+                target: 'part-0',
+                at: time(),
+                length: pick([0.8, 1.2]),
+              ),
+        dock: chance(0.85)
+            ? null
+            : TargetClip(
+                target: 'part-0',
+                at: time(),
+                length: pick([0.8, 0.5]),
+              ),
         appearAt: chance() ? null : time(),
         from: chance() ? 0 : time(),
         to: chance() ? double.infinity : duration,
@@ -725,6 +774,13 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
       touchColour: chance() ? Color(colour()) : null,
       touchLabel: chance(0.8) ? null : pick(['You', 'A "you"']),
       framed: chance(0.8),
+      wireframe: chance(0.8)
+          ? null
+          : WireClip(
+              at: time(),
+              length: chance() ? WireClip.defaultLength : 0.4,
+              until: chance() ? null : time() + 1,
+            ),
       wipeIn: chance(0.8)
           ? null
           : WipeIn(

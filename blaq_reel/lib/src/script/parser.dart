@@ -221,7 +221,13 @@ LineRun runLine(
       }
       break;
     }
-    if (slot.optional && !_fits(slot, tokens[i])) continue;
+    // An optional value never takes a word that starts one of the line's
+    // clauses (`appear bloom at 0.2s`: at is the clause).
+    if (slot.optional &&
+        (!_fits(slot, tokens[i]) ||
+            form.clauses.any((c) => tokens[i].isWord(c.words.first)))) {
+      continue;
+    }
     final read = _readSlot(slot, tokens, i, run, noun: slot.id);
     if (read < 0) return run;
     i = read;
@@ -431,7 +437,9 @@ bool _fits(Slot slot, Token t) => switch (slot.kind) {
   SlotKind.text => t.kind == TokenKind.text,
   SlotKind.ordinal => t.kind == TokenKind.hash,
   SlotKind.name => t.kind == TokenKind.word || t.kind == TokenKind.text,
-  SlotKind.colour || SlotKind.tint => t.kind == TokenKind.hash,
+  SlotKind.colour ||
+  SlotKind.tint ||
+  SlotKind.colours => t.kind == TokenKind.hash,
   SlotKind.choice || SlotKind.choices => t.kind == TokenKind.word,
   _ => t.kind == TokenKind.number,
 };
@@ -1091,12 +1099,22 @@ class _Parser {
           n++;
         }
       }
+      // A wipe can grow from words too (from the sparkle they hold).
+      if (l.form.id == 'join:wipe') {
+        var w = 0;
+        for (final t in before?.children ?? const <ScriptLine>[]) {
+          if (!ReelSchema.overFrame.contains(t.form.id)) continue;
+          ids.add(t.child('id')?.str('id') ?? 'text-$w');
+          w++;
+        }
+      }
       if (!ids.contains(name)) {
         diagnostics.add(
           Diagnostic(
             l.spans[key] ?? l.span,
-            'The scene before has no part called “$name”: an iris or a '
-            'wipe opens out of a part of the scene before it, by its id.',
+            'The scene before has nothing called “$name”: an iris opens out '
+            'of a part of the scene before it, a wipe out of a part or its '
+            'words, by id.',
             severity: Severity.warning,
           ),
         );
@@ -1189,10 +1207,23 @@ class _Parser {
     }
   }
 
-  /// One celebration a film: every `burst` after the first is a warning.
+  /// One celebration a film: every `burst` after the first is a warning;
+  /// so is a second light leading in (`reveal light`).
   void _oneBurst(ScriptLine root) {
-    var seen = false;
+    var seen = false, lit = false;
     void walk(ScriptLine l) {
+      if (l.form.id == 'reveal' && l.values['reveal'] == 'light') {
+        if (lit) {
+          diagnostics.add(
+            Diagnostic(
+              l.span,
+              'A light leads in once a film: keep one, where the film opens.',
+              severity: Severity.warning,
+            ),
+          );
+        }
+        lit = true;
+      }
       if (l.form.id == 'burst') {
         if (seen) {
           diagnostics.add(
@@ -1302,6 +1333,32 @@ class _Parser {
       allBecomes.addAll(becomes);
       allParts.addAll(top);
     }
+    // A part converges on another part; it flows into words or a logo.
+    for (final ph in phones) {
+      for (final p in ph.childrenOf('part')) {
+        for (final (line, want, what) in const [
+          ('converge', 'part', 'a part of the scene'),
+          ('flows-into', 'over', 'words or a logo of the scene'),
+          ('flows-out', 'over', 'words or a logo of the scene'),
+        ]) {
+          final l = p.child(line);
+          final target = l?.values['target'];
+          if (l == null || target is! String) continue;
+          final form = ids[target]?.form.id;
+          final ok = want == 'part'
+              ? form == 'part'
+              : ReelSchema.overFrame.contains(form);
+          if (ok) continue;
+          diagnostics.add(
+            Diagnostic(
+              l.spans['target'] ?? l.span,
+              'Nothing here is called “$target”: it goes to $what, by id.',
+              severity: Severity.warning,
+            ),
+          );
+        }
+      }
+    }
     // A part becomes another part of the scene (of another phone, a
     // hand-off).
     for (final b in allBecomes) {
@@ -1327,6 +1384,8 @@ class _Parser {
         ('light', 'icon', 'lights a row of icons in turn'),
         ('run', 'clock', 'runs a clock'),
         ('draw', 'curve', 'draws a curve'),
+        ('into', 'ribbon', 'straightens a ribbon onto a part'),
+        ('dock', 'logo', 'docks a logo into a part'),
       ]) {
         final l = t.child(line);
         if (l == null || t.form.id == on) continue;
@@ -1338,6 +1397,33 @@ class _Parser {
             severity: Severity.warning,
           ),
         );
+      }
+      final appear = t.child('appear');
+      if (appear != null &&
+          appear.values['appear'] == 'from' &&
+          appear.values['from'] == null) {
+        diagnostics.add(
+          Diagnostic(
+            appear.span,
+            '“appear from” names the layer the logo grows out of: appear '
+            'from text-0.',
+            severity: Severity.warning,
+          ),
+        );
+      }
+      for (final line in ['into', 'dock']) {
+        final l = t.child(line);
+        final target = l?.values['target'];
+        if (l != null && target is String && ids[target]?.form.id != 'part') {
+          diagnostics.add(
+            Diagnostic(
+              l.spans['target'] ?? l.span,
+              'No part here is called “$target”: it goes into a part of the '
+              'scene, by id (part-0).',
+              severity: Severity.warning,
+            ),
+          );
+        }
       }
       final callout = t.child('callout');
       final target = callout?.values['target'];

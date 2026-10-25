@@ -506,6 +506,12 @@ void main() {
                     : kind == JoinKind.wipe && r.nextBool()
                     ? 'part-0'
                     : null,
+                colours: kind == JoinKind.pour && r.nextBool()
+                    ? [
+                        for (var c = 0; c <= r.nextInt(3); c++)
+                          0xFF000000 | r.nextInt(0xFFFFFF),
+                      ]
+                    : [],
               );
             }(),
         ],

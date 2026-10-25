@@ -141,3 +141,148 @@ class RenderCalloutLines extends RenderBox {
     }
   }
 }
+
+/// A ribbon over the frame: a thick band of [colour] weaving across it on
+/// the layer's clock [t], [thickness] points thick; going [into] a part
+/// ([to], or the box [within] it), it straightens and narrows onto it,
+/// [into] of the way, and is gone once there.
+class Ribbon {
+  /// A ribbon.
+  const Ribbon({
+    required this.t,
+    required this.thickness,
+    required this.colour,
+    this.to,
+    this.within,
+    this.into = 0,
+    this.opacity = 1,
+  });
+
+  /// The layer's clock, in seconds.
+  final double t;
+
+  /// How thick it is, in points.
+  final double thickness;
+
+  /// Its colour.
+  final Color colour;
+
+  /// The part it goes into.
+  final GlobalKey? to;
+
+  /// A box inside [to], in its points (a part still on its screen).
+  final Rect? within;
+
+  /// How far it has gone into the part, 0 to 1.
+  final double into;
+
+  /// How much of it shows.
+  final double opacity;
+}
+
+/// Draws [ribbons] over the frame.
+class RibbonLines extends LeafRenderObjectWidget {
+  /// The ribbons.
+  const RibbonLines(this.ribbons, {super.key});
+
+  /// What to draw.
+  final List<Ribbon> ribbons;
+
+  @override
+  RenderRibbonLines createRenderObject(BuildContext context) =>
+      RenderRibbonLines(ribbons);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    RenderRibbonLines renderObject,
+  ) => renderObject.ribbons = ribbons;
+}
+
+/// The render object of [RibbonLines].
+class RenderRibbonLines extends RenderBox {
+  /// Draws [ribbons].
+  RenderRibbonLines(this._ribbons);
+
+  List<Ribbon> _ribbons;
+
+  /// What it draws.
+  set ribbons(List<Ribbon> v) {
+    _ribbons = v;
+    markNeedsPaint();
+  }
+
+  @override
+  bool get sizedByParent => true;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => constraints.biggest;
+
+  @override
+  bool hitTestSelf(Offset position) => false;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final canvas = context.canvas;
+    final w = size.width, h = size.height;
+    for (final r in _ribbons) {
+      if (r.opacity <= 0 || r.into >= 1) continue;
+      Rect? target;
+      final box = r.to?.currentContext?.findRenderObject();
+      if (box is RenderBox && box.attached && box.hasSize) {
+        target = MatrixUtils.transformRect(
+          box.getTransformTo(this),
+          r.within ?? Offset.zero & box.size,
+        );
+      }
+      final k = target == null ? 0.0 : r.into;
+      // Its ends: past the frame's edges, closing onto the part's.
+      final left = -0.1 * w + ((target?.left ?? 0) + 0.1 * w) * k;
+      final right = 1.1 * w + ((target?.right ?? w) - 1.1 * w) * k;
+      final mid = h * 0.5 + ((target?.center.dy ?? h * 0.5) - h * 0.5) * k;
+      final amp = h * 0.11 * (1 - k);
+      final thick =
+          r.thickness + ((target?.height ?? r.thickness) - r.thickness) * k;
+      final path = Path();
+      for (var i = 0; i <= 64; i++) {
+        final x = left + (right - left) * i / 64;
+        final u = i / 64;
+        final y =
+            mid +
+            amp * math.sin(u * math.pi * 2.2 + r.t * 1.3) +
+            amp * 0.4 * math.sin(u * math.pi * 5 - r.t * 0.9);
+        i == 0
+            ? path.moveTo(x + offset.dx, y + offset.dy)
+            : path.lineTo(x + offset.dx, y + offset.dy);
+      }
+      final light = Color.lerp(r.colour, const Color(0xFFFFFFFF), 0.45)!;
+      canvas
+        ..drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = thick
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round
+            ..shader = LinearGradient(
+              colors: [
+                r.colour.withValues(alpha: r.opacity),
+                light.withValues(alpha: r.opacity),
+                r.colour.withValues(alpha: r.opacity),
+              ],
+            ).createShader(Rect.fromLTRB(left, 0, right, h).shift(offset)),
+        )
+        // A soft highlight along its upper edge: a ribbon, not a pipe.
+        ..drawPath(
+          path.shift(Offset(0, -thick * 0.22)),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = thick * 0.18
+            ..strokeCap = StrokeCap.round
+            ..color = const Color(
+              0xFFFFFFFF,
+            ).withValues(alpha: 0.35 * r.opacity),
+        );
+    }
+  }
+}

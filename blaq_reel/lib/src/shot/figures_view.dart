@@ -66,7 +66,9 @@ class FigureOnFrame extends StatelessWidget {
         ),
       ),
     ),
-    null => const SizedBox.shrink(),
+    // A ribbon is drawn by the stage, under the words, where it can find
+    // the part it straightens into.
+    FigureKind.ribbon || null => const SizedBox.shrink(),
   };
 
   Widget _icons() {

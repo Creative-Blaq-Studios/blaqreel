@@ -2,6 +2,41 @@
 
 ## Unreleased (render-3d)
 
+### Nineteen more techniques: the last of the library
+
+- **Words**: `reveal cloud` (the line's lines hang in depth and the cloud
+  flies by, each sharp as it passes), `reveal loader` (squares bounce like
+  a loader, then become the letters) and `reveal light` (a point of light
+  falls and the words open from it; once a film, the script warns at a
+  second).
+- **Joins**: `pour right #FFD97A #F5C842 #B07D00` (a glossy band of colour flows across
+  and leaves the next scene) and `rings left` (thin rings slide across and
+  the next scene rides in on one, tilted). A `wipe … from` may name words:
+  the shape grows out of their `✦`.
+- **Grounds**: `set` (a small built set: an arch, a sphere and a plinth in
+  the moving colours) and `stage` (a bright edge of light on dark):
+  twenty-two patterns.
+- **Parts**: `converge on <part>` (parts fly in from off the frame to a
+  ring round a hub, each in its own place, whichever phone they are on),
+  `flows into <layer>` and `flows out of <layer>` (into the mark over the
+  frame along a dashed line, shrinking, or out of it to their place), and
+  `becomes … as drag` (the pointer's hand grabs a part and carries it).
+- **A phone's `wireframe`**: its screen dissolves into a glowing blueprint
+  of its own shapes, and comes back from `until`.
+- **Over the frame**: `ribbon` with `into <part>` (a ribbon of the accent
+  straightens onto a progress bar), and on a logo `appear from <layer>`
+  (it grows out of an icon, words or a part) and `dock into <part>` (it
+  flies into the app's own mark on its screen).
+- **A layer on another phone is found**: words, a logo and a flow's target
+  are drawn by the top phone's stage alone; a part on another phone now
+  finds them there.
+- **Recipes**: rising over the horizon, a burst out of a moment, cards
+  fanning up, and paper into the app.
+- The gallery has them, each with its clip: 140 techniques, 143 of the
+  library's 145 built. A wall of other apps' logos is left out: the app it
+  would be shown on connects to no other apps, and other apps' logos are
+  not ours to show.
+
 ### Twenty-two more techniques: words, grounds, pointing, pieces of the app
 
 - **Words**: `reveal impact` (one word lands big on a spring, a ring

@@ -25,7 +25,11 @@ enum LogoAppear {
   echo('echo', 'copies of it spread outward behind it, like ripples'),
 
   /// Its quarters fly in from the frame's edges, far too big, and close.
-  pieces('pieces', 'its quarters fly in from the edges, too big, and close');
+  pieces('pieces', 'its quarters fly in from the edges, too big, and close'),
+
+  /// It grows out of another layer's shape and place (`appear from
+  /// text-0`): the last moving shape becomes the mark.
+  from('from', 'it grows out of another layer\'s shape and place');
 
   const LogoAppear(this.key, this.about);
 
@@ -45,6 +49,7 @@ enum LogoAppear {
     bloom => 1.2,
     echo => 1.4,
     pieces => 1.0,
+    from => 0.8,
   };
 }
 
@@ -91,7 +96,24 @@ enum WordReveal {
   /// The accent words lead: they arrive first, large and soft in the middle
   /// of the line, then shrink into their place as the rest of the words
   /// build round them, a word at a time.
-  lead('lead', 'Lead', 'the accent words lead, large, then shrink into place');
+  lead('lead', 'Lead', 'the accent words lead, large, then shrink into place'),
+
+  /// Each line a word hanging in depth round the middle; the cloud flies
+  /// forward and each comes sharp as it passes, the last landing in the
+  /// middle.
+  cloud('cloud', 'Cloud', 'words in depth, each sharp as the cloud flies by'),
+
+  /// Little squares bounce like a loader, then each flies into its place
+  /// and becomes a letter.
+  loader(
+    'loader',
+    'Loader',
+    'squares bounce like a loader, then become letters',
+  ),
+
+  /// A point of the accent falls to the line and the words open out from
+  /// where it lands.
+  light('light', 'Light', 'a point of light falls and the words open from it');
 
   const WordReveal(this.key, this.label, this.about);
 
@@ -109,7 +131,11 @@ enum WordReveal {
       values.firstWhere((r) => r.key == key, orElse: () => none);
 
   /// Whether it moves letters (else words).
-  bool get byLetter => this == letter || this == type || this == drop;
+  bool get byLetter =>
+      this == letter || this == type || this == drop || this == loader;
+
+  /// Whether its units are the line's lines (a drum, a cloud).
+  bool get byLine => this == roll || this == cloud;
 
   /// The time between one unit and the next, when the line sets none.
   double get each => switch (this) {
@@ -121,6 +147,9 @@ enum WordReveal {
     drop => 0.06,
     roll => 1.5,
     lead => 0.1,
+    cloud => 0.45,
+    loader => 0.03,
+    light => 0,
   };
 
   /// How long one unit takes to arrive.
@@ -135,8 +164,46 @@ enum WordReveal {
     turn => 0.65,
     roll => 0,
     impact => impactRing,
+    cloud => cloudFlight,
+    loader => 0.4,
+    light => 0.55,
   };
 }
+
+/// How long one word of a cloud takes to fly from far off, through the
+/// focal plane (sharp, half way), past the eye, in seconds.
+const double cloudFlight = 1.6;
+
+/// Where a cloud's word [i] of [n] is [age] seconds into the reveal
+/// ([each] apart): how far along its flight, 0 far off to 1 past the eye
+/// (0.5 sharp in the focal plane); the last one stops there. Negative
+/// before it sets off.
+double cloudAt(int i, int n, double age, double each) {
+  final k = (age - i * each) / cloudFlight;
+  return i == n - 1 ? math.min(k, 0.5) : k;
+}
+
+/// How long a loader's squares bounce before they become letters, in
+/// seconds.
+const double loaderBounce = 0.9;
+
+/// How long a light takes to fall to the line, in seconds.
+const double lightFall = 0.5;
+
+/// When each unit of a light reveal starts: as the light lands, the words
+/// nearest where it lands first, spreading out to the ends of the line
+/// over [spread] seconds. [centres] are the units' middles across the line
+/// and [middle] where the light lands, both in the line's points; [reach]
+/// is how far the furthest unit is.
+List<double> lightStarts(
+  List<double> centres,
+  double middle,
+  double reach, {
+  double spread = 0.4,
+}) => [
+  for (final c in centres)
+    lightFall + spread * ((c - middle).abs() / math.max(1, reach)),
+];
 
 /// How long an impact's landing takes, in seconds: the line springs from
 /// large to its size over it.
@@ -451,6 +518,17 @@ List<double> unitStarts(
   List<bool> accent = const [],
 }) {
   if (reveal == WordReveal.impact) return List.filled(units.length, 0);
+  if (reveal == WordReveal.loader) {
+    return [for (var i = 0; i < units.length; i++) loaderBounce + i * step];
+  }
+  if (reveal == WordReveal.light) {
+    // Without the line's layout: from its middle out, evenly.
+    final mid = (units.length - 1) / 2;
+    return [
+      for (var i = 0; i < units.length; i++)
+        lightFall + 0.4 * ((i - mid).abs() / math.max(1, mid)),
+    ];
+  }
   if (reveal == WordReveal.lead) {
     var k = 0;
     return [
@@ -492,6 +570,10 @@ double unitProgress(WordReveal reveal, List<double> starts, int i, double age) {
 /// When the whole reveal is done, in seconds from its start.
 double revealLength(WordReveal reveal, List<double> starts) {
   if (reveal == WordReveal.none || starts.isEmpty) return 0;
+  if (reveal == WordReveal.cloud) {
+    // The last word lands half way through its flight.
+    return starts.last + cloudFlight / 2;
+  }
   final last = starts.reduce(math.max) + reveal.unitLength;
   return reveal == WordReveal.lead
       ? math.max(last, leadHold + leadShrink)

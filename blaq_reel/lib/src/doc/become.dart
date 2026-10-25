@@ -12,7 +12,11 @@ enum BecomeStyle {
   morph('morph', 'it flies onto the other and they change shape into one'),
 
   /// It turns over where it is, and the other is on its back.
-  flip('flip', 'it turns over where it is, and the other is on its back');
+  flip('flip', 'it turns over where it is, and the other is on its back'),
+
+  /// The pointer grabs it and carries it onto the other (a hand-off between
+  /// phones, dragged): it travels as a morph does, a closed hand on it.
+  drag('drag', 'the pointer grabs it and carries it onto the other');
 
   const BecomeStyle(this.key, this.about);
 

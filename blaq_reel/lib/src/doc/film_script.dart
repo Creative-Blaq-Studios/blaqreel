@@ -56,8 +56,9 @@ ScriptLine filmToLines(FilmDoc f) {
           ScriptLine(
             fb.form('join:${j.kind.word}'),
             values: {
-              if (j.kind == JoinKind.push || j.kind == JoinKind.whip)
-                'way': j.way.word,
+              if (j.kind.hasWay) 'way': j.way.word,
+              if (j.kind == JoinKind.pour && j.colours.isNotEmpty)
+                'colours': j.colours,
               if (j.kind == JoinKind.wipe) 'shape': j.shape.word,
               if (j.kind == JoinKind.iris) 'part': j.part ?? '',
               if (j.kind == JoinKind.wipe && j.part != null) 'from': j.part,
@@ -111,6 +112,7 @@ FilmDoc filmFromLines(ScriptLine root) {
         part: kind == JoinKind.iris
             ? l.values['part'] as String?
             : l.values['from'] as String?,
+        colours: [...?(l.values['colours'] as List?)?.cast<int>()],
       );
     }
   }

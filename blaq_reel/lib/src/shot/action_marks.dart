@@ -1324,3 +1324,46 @@ class PartLabelPainter extends CustomPainter {
       old.part != part ||
       old.ink != ink;
 }
+
+/// A screen's wireframe: [shapes] (boxes in the screen's points, each with
+/// its corner radius) drawn as glowing lines of [colour], [amount] of the
+/// way in.
+class WirePainter extends CustomPainter {
+  /// A wireframe.
+  WirePainter(this.shapes, this.amount, this.colour);
+
+  /// What it outlines.
+  final List<(Rect, double)> shapes;
+
+  /// How far in, 0 to 1.
+  final double amount;
+
+  /// The lines' colour.
+  final Color colour;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (amount <= 0) return;
+    final glow = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.5
+      ..color = colour.withValues(alpha: 0.35 * amount)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1
+      ..color = colour.withValues(alpha: amount);
+    for (final (r, radius) in shapes) {
+      final rr = RRect.fromRectAndRadius(
+        r,
+        Radius.circular(math.min(radius, r.shortestSide / 2)),
+      );
+      canvas
+        ..drawRRect(rr, glow)
+        ..drawRRect(rr, line);
+    }
+  }
+
+  @override
+  bool shouldRepaint(WirePainter old) => true;
+}

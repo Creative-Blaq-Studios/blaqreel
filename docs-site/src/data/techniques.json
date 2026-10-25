@@ -1338,6 +1338,215 @@
    "eg": "The last line.",
    "clip": "r-cta",
    "ar": "360 / 640"
+  },
+  {
+   "id": "w-cloud",
+   "name": "Through a cloud of words",
+   "kind": "words",
+   "step": 9,
+   "what": "The app's own names hang in depth round the middle and the cloud flies by: each comes from far off and soft, is sharp as it passes, and goes on past the camera; the last one stays.",
+   "line": "text \"Bills\\nBudgets\\nGoals\\nSay it\\nCheck-in\"\n  size 56\n  reveal cloud at 0.2s each 0.45s",
+   "eg": "Everything the app covers, as one sweep.",
+   "clip": "s9-cloud",
+   "ar": "360 / 240"
+  },
+  {
+   "id": "c-loaderwords",
+   "name": "The loader becomes the words",
+   "kind": "words",
+   "step": 9,
+   "what": "Small squares of the accent bounce in a row like a loader, then each flies into its place and becomes a letter: the line the app shows while it reads.",
+   "line": "text \"Read Jun – Sep 2026 · totals\"\n  size 36\n  reveal loader at 0.2s",
+   "eg": "A moment of the app thinking.",
+   "clip": "s9-loader",
+   "ar": "360 / 240"
+  },
+  {
+   "id": "t-light",
+   "name": "A light leads in",
+   "kind": "words",
+   "step": 9,
+   "what": "On dark, a point of light falls; where it lands the words open outward from it, the nearest first. Once a film.",
+   "line": "ground #0B0B0F #15151C\ntext \"Shared money,\\nno awkward chats.\"\n  colour #FFFFFF\n  reveal light at 0.3s",
+   "eg": "The film's first line.",
+   "clip": "s9-light",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "g-pour",
+   "name": "A liquid gradient pours across",
+   "kind": "trans",
+   "step": 9,
+   "what": "A thick, glossy band of the brand's colours flows in from one side, covers the frame and flows on, leaving the next scene behind its trailing edge.",
+   "line": "pour right #FFD97A #F5C842 #B07D00 for 0.9s",
+   "eg": "From the dark problem into the product.",
+   "clip": "s9-pour",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "c-converge",
+   "name": "Many into one",
+   "kind": "comp",
+   "step": 9,
+   "what": "Cards from other screens fly in from off the frame and settle in a ring round one hub, each in its own place, smaller: everything in one place.",
+   "line": "phone wallet-detail\n  part _BalanceCard\n    alone at 0s for 0s place centre\nphone budgets\n  hidden\n  part AppCard\n    converge on part-0 at 0.65s for 0.9s",
+   "eg": "The bill, the budget and the goal round the balance.",
+   "clip": "s9-converge",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "c-horizon",
+   "name": "Rising over a horizon",
+   "kind": "device",
+   "step": 9,
+   "what": "A screen with no phone, laid far back below the frame, rises and tilts up onto the lit edge of a planet: the product arriving.",
+   "line": "ground horizon #0B1020 #1E1B4B #C084FC\nphone wallet-detail\n  frame none\n  at 0s y 900 turn x 62°\n  at 0.5s y 900 turn x 62°\n  at 1.6s y 60 turn x 28° ease cinematic",
+   "eg": "The product reveal after a dark act.",
+   "clip": "s9-horizon",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "c-burst",
+   "name": "Screens burst out of one",
+   "kind": "comp",
+   "step": 9,
+   "what": "One screen held, and the screens one action fills flying out of a point on it, a beat apart, as it settles below them.",
+   "line": "phone say-it\n  at 0.5s scale 90%\n  at 1.3s y 230 scale 70% ease cinematic\nphone wallet-detail\n  at 0.6s x 0 y 330 scale 3%\n  at 1.4s x -330 y -250 scale 52% turn y 18° ease cinematic",
+   "eg": "Say it's Done filling the wallet, the budgets and the goal.",
+   "clip": "s9-burst",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "c-through",
+   "name": "Through the product",
+   "kind": "comp",
+   "step": 9,
+   "what": "What goes in (a slip, its total) shrinks into the app's mark along a dashed line, and what comes out (the wallet's latest) grows out of it.",
+   "line": "logo mark\n  size 110\nphone receipt-review\n  hidden\n  part ScanPhoto\n    flows into text-0 at 0.5s for 0.9s\nphone wallet-detail\n  hidden\n  part _WalletActivity\n    flows out of text-0 at 1.9s for 0.9s",
+   "eg": "What the app does with what you give it.",
+   "clip": "s9-through",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "c-fanup",
+   "name": "Cards rise in an arc",
+   "kind": "comp",
+   "step": 9,
+   "what": "The app's cards rise from below the frame a beat apart onto a fanned arc, and the icons of where their data comes from pop on above.",
+   "line": "icon mic camera keypad\n  size 56\n  at 0s y -330\n  pop at 1.5s for 0.4s\nphone goals\n  hidden\n  part _LeadGoalCard\n    at 0.5s move 0 1300 0\n    at 1.3s move 60 20 50 ease cinematic\n    at 1.3s turn z 5°",
+   "eg": "What the app keeps, and how it gets it.",
+   "clip": "s9-fanup",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "d-set",
+   "name": "A styled 3D set",
+   "kind": "ground",
+   "step": 9,
+   "what": "The phone stands in a small built set in the brand's colours, lit softly: an arch, a sphere and a plinth. The product in a place.",
+   "line": "ground set #F6EEDD #EADBB9 #FFD97A #C99A1E #FFF6DC",
+   "eg": "A calm, premium opening.",
+   "clip": "s9-set",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "d-stage",
+   "name": "On a lit stage",
+   "kind": "ground",
+   "step": 9,
+   "what": "The phone stands on a bright edge of light on dark, its glow rising behind it and reflected on the floor.",
+   "line": "ground stage #0B1020 #1E1B4B #6D7CFF #3B3F9E #C7D2FE",
+   "eg": "A dark-mode screen given air.",
+   "clip": "s9-stage",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "d-split",
+   "name": "Two screens, one drag",
+   "kind": "device",
+   "step": 9,
+   "what": "The pointer's hand grabs a card on one phone and carries it into the other's, where it becomes what it caused.",
+   "line": "phone invite-partner\n  part AppCard\n    becomes part-1 at 1s for 1.2s as drag\nphone join-request\n  part AppCard",
+   "eg": "The invite code, then the request it made.",
+   "clip": "s9-drag",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "w-glyph",
+   "name": "A glyph that becomes the shape",
+   "kind": "trans",
+   "step": 9,
+   "what": "A sparkle sits between two words like punctuation, then grows into the wipe, and the next scene is inside it.",
+   "line": "text \"Who paid ✦ who owes\"\n  reveal word at 0.2s\n(between the scenes)\nwipe star from text-0 for 0.9s",
+   "eg": "From the problem into the product.",
+   "clip": "s9-glyph",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "t-rings",
+   "name": "Rings sweep across",
+   "kind": "trans",
+   "step": 9,
+   "what": "Thin rings slide across the frame and the next line rides in on one, tilted, then straightens.",
+   "line": "rings left for 0.8s",
+   "eg": "A line that finishes the one before.",
+   "clip": "s9-rings",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "c-ribbon",
+   "name": "A ribbon that carries",
+   "kind": "comp",
+   "step": 9,
+   "what": "A ribbon of the accent weaves through the frame behind the words, then straightens onto the app's own progress bar, which takes over.",
+   "line": "ribbon\n  size 40\n  into part-0 at 1.3s for 0.9s\nphone wallet-detail\n  part AppProgressBar",
+   "eg": "Saving towards a goal.",
+   "clip": "s9-ribbon",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "d-paper",
+   "name": "Before turns into after",
+   "kind": "device",
+   "step": 9,
+   "what": "The paper slip turns edge on, and the app's screen reading it turns in from behind: from the thing to the app that read it.",
+   "line": "phone receipt-paper\n  frame none\n  at 0.6s turn y 0°\n  at 1.1s turn y 90°\nphone receipt-review\n  at 1.1s turn y -90°\n  at 1.6s turn y 0° ease cinematic",
+   "eg": "A slip, then what the app read off it.",
+   "clip": "s9-paper",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "d-wire",
+   "name": "The screen becomes its wireframe",
+   "kind": "device",
+   "step": 9,
+   "what": "The screen dissolves into glowing outlines of its own shapes, a blueprint on dark blue, and comes back.",
+   "line": "phone wallet-detail\n  wireframe at 0.8s for 0.7s until 2.2s",
+   "eg": "How the app is built.",
+   "clip": "s9-wire",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "c-dock",
+   "name": "The mark docks into the app",
+   "kind": "end",
+   "step": 9,
+   "what": "The mark, alone and large, flies and shrinks into its place in the app's own logotype, and the camera pulls out as the app builds round it.",
+   "line": "logo mark\n  size 220\n  dock into part-0 at 0.7s for 0.9s\nphone splash\n  part KhumioMark\n    ghost 30% patch #FFD97A",
+   "eg": "From the brand into the product.",
+   "clip": "s9-dock",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "e-logo",
+   "name": "A shape becomes the logo",
+   "kind": "end",
+   "step": 9,
+   "what": "The last shape (a check) grows into the app's mark, and the name writes itself under it.",
+   "line": "icon check\n  size 120\n  shows from 0s to 1s\nlogo mark\n  size 120\n  appear from text-0 at 0.85s\ntext \"Khumio\"\n  at 0s y 140\n  shows from 1.5s\n  reveal letter",
+   "eg": "Every ending.",
+   "clip": "s9-logo",
+   "ar": "360 / 640"
   }
  ]
 }

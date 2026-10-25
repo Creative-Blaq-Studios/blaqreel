@@ -114,6 +114,7 @@ class BoardWords {
     required this.colour,
     this.accent,
     this.logo = false,
+    this.ontoPart = false,
   });
 
   /// What they say (a logo's name for a logo), braces kept for the accent.
@@ -134,6 +135,10 @@ class BoardWords {
 
   /// Whether this is a logo, not words.
   final bool logo;
+
+  /// Whether it goes onto a part of the screen (a ribbon `into` one, a
+  /// logo docking `into` one): it is meant to lie over the phone.
+  final bool ontoPart;
 
   /// It as the page reads it.
   Map<String, Object?> toJson() => {
@@ -734,8 +739,14 @@ List<String> _actions(
         'select' => '“$text” is selected, as if to copy it',
         'redact' => '“$text” is barred while it changes',
         'step-in' => '$who steps in over the screen',
+        'converge' => '$who converges on ${c.values['target']}',
+        'flows-into' => '$who flows into ${c.values['target']}',
+        'flows-out' => '$who flows out of ${c.values['target']}',
+        'wireframe' => 'The screen becomes its wireframe',
         'label' => 'A label on $who: “$text”',
         'clip' => 'The recording “$text” plays on the screen',
+        'becomes' when c.values['as'] == 'drag' =>
+          'The pointer carries $who into ${c.values['into']}',
         'becomes' => '$who becomes ${c.values['into']}',
         'alone' => '$who alone, the phone gone',
         'fan' || 'deal' || 'explode' || 'carousel' => switch (id) {
@@ -772,6 +783,7 @@ String _plain(ScriptLine words) {
     return 'Icons: ${(words.values['icons'] as List?)?.join(', ') ?? ''}';
   }
   if (words.form.id == 'clock') return 'A clock';
+  if (words.form.id == 'ribbon') return 'A ribbon';
   if (words.form.id == 'curve') {
     return 'A curve: ${'${words.values['labels'] ?? ''}'.replaceAll('|', ', ')}';
   }
@@ -792,7 +804,7 @@ BoardWords _drawn(ScriptLine words, int w, int h) {
   return BoardWords(
     text: logo
         ? '${words.values['logo']}'
-        : const {'icon', 'clock', 'curve'}.contains(words.form.id)
+        : const {'icon', 'clock', 'curve', 'ribbon'}.contains(words.form.id)
         ? _plain(words)
         : '${words.values['text'] ?? ''}',
     x: 0.5 + (_d(key['x']) ?? 0) / pw,
@@ -801,6 +813,7 @@ BoardWords _drawn(ScriptLine words, int w, int h) {
     colour: colour is int ? _hex(colour) : '#111114',
     accent: accent is int ? _hex(accent) : null,
     logo: logo,
+    ontoPart: words.child('into') != null || words.child('dock') != null,
   );
 }
 
@@ -1132,6 +1145,8 @@ List<BoardProblem> _check(
             shot: k,
           );
         }
+        // Going onto a part, it is meant to lie over the phone.
+        if (words.ontoPart) continue;
         final area = (box.$3 - box.$1) * (box.$4 - box.$2);
         for (final sc in screensAt) {
           final ix =

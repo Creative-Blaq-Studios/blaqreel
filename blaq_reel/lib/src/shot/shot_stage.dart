@@ -32,11 +32,14 @@ import '../clock/frame_clock.dart';
 import '../doc/action.dart';
 import '../doc/alone.dart' show ScreenFit;
 import '../doc/backdrop.dart';
+import '../doc/figures.dart' show FigureKind;
+import '../doc/become.dart' show BecomeStyle;
 import '../doc/evaluate.dart';
 import '../doc/focus.dart' show FocusState;
 import '../doc/export.dart' show ExportLayer;
 import '../doc/layers.dart';
 import '../doc/leave.dart';
+import '../doc/part_moves.dart' show StepIn, convergePlace, convergeScale;
 import '../doc/path.dart' show radians;
 import '../doc/scene.dart';
 import '../doc/touch.dart';
@@ -138,6 +141,15 @@ class ShotStageHandle {
 
   /// The stage's size, in points.
   Size? get size => _state?.context.size;
+
+  /// Where layer [id] was drawn in this stage's points as the last frame
+  /// laid it out, if this stage draws it: what a part on another phone
+  /// flows into (every phone's stage sits in the same box).
+  Rect? frameRectHere(String id) => _state?._frameRectHere(id);
+
+  /// The key of words or a logo [id] this stage draws, for a line drawn to
+  /// it from another phone's stage; null when it draws none.
+  GlobalKey? textKey(String id) => _state?._textKeys[id];
 
   /// Where part [id]'s slot-sized box is drawn now, at its pose (whether
   /// or not the scene draws it: a morph carrying it draws it here), as its
@@ -826,6 +838,52 @@ class _ShotStageState extends State<ShotStage> {
         ),
       );
     }
+    // A part flowing into the mark (or out of it) runs along a dashed line
+    // to it while it goes.
+    for (var i = 0; i < s.parts.length && i < widget.scene.parts.length; i++) {
+      final fl = s.parts[i].flowing;
+      final f = _found[i];
+      final mark = fl == null ? null : _textKeyOf(fl.into);
+      if (fl == null || !fl.line || f == null || mark == null) continue;
+      out.add(Callout(from: f.cardKey, to: mark, drawn: 1, colour: colour));
+    }
+    return out;
+  }
+
+  /// The ribbons drawn now: each a ribbon layer's, going into its part.
+  List<Ribbon> _ribbons(StageState s) {
+    final out = <Ribbon>[];
+    for (final t in s.texts) {
+      if (t.figure != FigureKind.ribbon || !t.visible) continue;
+      GlobalKey? to;
+      Rect? within;
+      final into = t.into;
+      if (into != null) {
+        final i = widget.scene.parts.indexWhere((p) => p.id == into.target);
+        final f = i < 0 ? null : _found[i];
+        if (f != null && i < s.parts.length) {
+          if (s.parts[i].up) {
+            to = f.cardKey;
+          } else {
+            to = _screenLayerKey;
+            within = f.slot;
+          }
+        }
+      }
+      out.add(
+        Ribbon(
+          t: t.t,
+          thickness: t.size * 0.6,
+          colour: t.words.accent.isNotEmpty
+              ? Color(t.words.accent.first)
+              : widget.kit.palette?.accent ?? const Color(0xFFFF6B00),
+          to: to,
+          within: within,
+          into: into == null ? 0 : into.movedAt(t.t),
+          opacity: t.pose.opacity,
+        ),
+      );
+    }
     return out;
   }
 
@@ -849,6 +907,118 @@ class _ShotStageState extends State<ShotStage> {
       MatrixUtils.transformPoint(m, lines.first.centerLeft),
       MatrixUtils.transformPoint(m, lines.last.centerRight),
     );
+  }
+
+  /// Where layer [id] (words, a logo, a part, the phone) was drawn in the
+  /// stage's points as the last frame laid it out: what a flow, a dock and
+  /// a logo growing out of a shape go to and come from. Words are drawn by
+  /// the top phone's stage alone, so one not drawn here is looked for in
+  /// the other phones' stages. Null when no stage draws it.
+  Rect? _frameRectOf(String id) {
+    final here = _frameRectHere(id);
+    if (here != null) return here;
+    for (final h in widget.siblings?.values ?? const <ShotStageHandle>[]) {
+      if (h._state == this) continue;
+      final r = h.frameRectHere(id);
+      if (r != null) return r;
+    }
+    return null;
+  }
+
+  /// The key of words or a logo [id], drawn by this stage or another
+  /// phone's.
+  GlobalKey? _textKeyOf(String id) {
+    final here = _textKeys[id];
+    if (here != null) return here;
+    for (final h in widget.siblings?.values ?? const <ShotStageHandle>[]) {
+      final k = h.textKey(id);
+      if (k != null) return k;
+    }
+    return null;
+  }
+
+  /// [_frameRectOf] for this stage alone.
+  Rect? _frameRectHere(String id) {
+    final me = context.findRenderObject();
+    if (me is! RenderBox || !me.attached) return null;
+    Rect? of(GlobalKey? key, [Rect? within]) {
+      final box = key?.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+      return MatrixUtils.transformRect(
+        box.getTransformTo(me),
+        within ?? Offset.zero & box.size,
+      );
+    }
+
+    final text = of(_textKeys[id]);
+    if (text != null) return text;
+    if (id == widget.scene.phone.id) return of(_screenLayerKey);
+    final i = widget.scene.parts.indexWhere((p) => p.id == id);
+    if (i < 0 || i >= _now.parts.length) return null;
+    final f = _found[i];
+    if (f == null) return null;
+    return _now.parts[i].up ? of(f.cardKey) : of(_screenLayerKey, f.slot);
+  }
+
+  /// A wireframe's ground: a deep blueprint blue.
+  static const _blueprint = Color(0xFF0B1020);
+
+  /// The screen's own shapes now, in its points, for a wireframe: each box
+  /// it paints (cards, buttons, chips, pictures) with its corners, and each
+  /// line of its words.
+  List<(Rect, double)> _wireShapes() {
+    final screen = _screenBox;
+    final root = _screenKey.currentContext?.findRenderObject();
+    if (screen == null || root == null) return const [];
+    final out = <(Rect, double)>[];
+    final whole = Offset.zero & screen.size;
+    void add(RenderBox b, Rect r, double radius) {
+      if (!b.attached || !b.hasSize) return;
+      final at = MatrixUtils.transformRect(b.getTransformTo(screen), r);
+      if (at.width < 4 || at.height < 3) return;
+      if (at.width * at.height > whole.width * whole.height * 0.9) return;
+      if (!whole.overlaps(at)) return;
+      out.add((at, radius));
+    }
+
+    void visit(RenderObject r) {
+      if (out.length > 320) return;
+      if (r is RenderParagraph && r.hasSize) {
+        final text = r.text.toPlainText();
+        final rows = <double, Rect>{};
+        for (final b in r.getBoxesForSelection(
+          TextSelection(baseOffset: 0, extentOffset: text.length),
+        )) {
+          final x = b.toRect();
+          rows.update(
+            x.top.roundToDouble(),
+            x.expandToInclude,
+            ifAbsent: () => x,
+          );
+        }
+        for (final row in rows.values) {
+          add(r, row.deflate(1), 2);
+        }
+        return;
+      }
+      if (r is RenderDecoratedBox && r.hasSize) {
+        final d = r.decoration;
+        final radius = d is BoxDecoration
+            ? (d.borderRadius?.resolve(TextDirection.ltr).topLeft.x ??
+                  (d.shape == BoxShape.circle ? r.size.shortestSide / 2 : 0))
+            : 14.0;
+        add(r, Offset.zero & r.size, radius);
+      } else if ((r is RenderPhysicalShape ||
+              r is RenderPhysicalModel ||
+              r is RenderImage) &&
+          (r as RenderBox).hasSize) {
+        add(r, Offset.zero & r.size, 12);
+      }
+      r.visitChildren(visit);
+    }
+
+    visit(root);
+    return out;
   }
 
   /// The widget each mark found while it could, by its clip.
@@ -1655,6 +1825,23 @@ class _ShotStageState extends State<ShotStage> {
   }
 
   List<Offset>? _quad(String id) {
+    // Words: the sparkle they hold (a glyph a wipe grows from), else the
+    // whole of them.
+    final words = _textKeys[id]?.currentContext?.findRenderObject();
+    final stage = context.findRenderObject();
+    if (words is RenderBox &&
+        words.attached &&
+        words.hasSize &&
+        stage is RenderBox) {
+      final r =
+          (words is RenderKineticText ? words.glyphRect(wipeGlyph) : null) ??
+          Offset.zero & words.size;
+      final m = words.getTransformTo(stage);
+      return [
+        for (final p in [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft])
+          MatrixUtils.transformPoint(m, p),
+      ];
+    }
     final i = widget.scene.parts.indexWhere((p) => p.id == id);
     final f = i < 0 ? null : _found[i];
     final me = context.findRenderObject();
@@ -2487,6 +2674,10 @@ class _ShotStageState extends State<ShotStage> {
           : s.texts.where((x) => x.id == ps.heldBy).firstOrNull;
       final slot = holder == null ? null : _heldSlot(holder, parts[i].id);
       var look = pose;
+      // Into the mark, it goes as it arrives.
+      if (ps.flowing case final fl? when fl.k > 0.8) {
+        look = look.fade(1 - smoothStep((fl.k - 0.8) / 0.2));
+      }
       // Becoming another, or growing out of one: the shape it is seen
       // through changes from one part's box to the other's.
       final me = (slot: f.slot.size, radius: _liftShape(f).radius);
@@ -2542,6 +2733,57 @@ class _ShotStageState extends State<ShotStage> {
               ps.arriving,
             );
           }
+        }
+        // Converging on a hub: from off the frame beyond the hub, into its
+        // place in a ring round it, smaller.
+        final cv = ps.converging;
+        final hub = cv == null ? null : _ownPlace(cv.hub, s);
+        if (cv != null && hub != null) {
+          final (hm, hf) = hub;
+          final ring = convergePlace(
+            cv.i,
+            cv.count,
+            math.max(hf.slot.width, hf.slot.height),
+            math.max(me.slot.width, me.slot.height),
+          );
+          final mid = hf.slot.center(Offset.zero);
+          final dir = Offset(ring.x, ring.y);
+          final unit = dir / math.max(1, dir.distance);
+          vm.Matrix4 at(Offset c) => mul([
+            hm,
+            vm.Matrix4.translationValues(c.dx, c.dy, 30),
+            vm.Matrix4.diagonal3Values(convergeScale, convergeScale, 1),
+            vm.Matrix4.translationValues(
+              -me.slot.width / 2,
+              -me.slot.height / 2,
+              0,
+            ),
+          ]);
+          own = _between(
+            at(mid + dir + unit * StepIn.away),
+            at(mid + dir),
+            cv.k,
+          );
+        }
+        // Flowing into the mark (or out of it): onto its place in the
+        // frame, shrinking into it.
+        final fl = ps.flowing;
+        final into = fl == null ? null : _frameRectOf(fl.into);
+        if (fl != null && into != null && fl.k > 0) {
+          final w = me.slot.width * 0.12;
+          own = _between(
+            own,
+            _onFrame(
+              f,
+              Rect.fromCenter(
+                center: into.center,
+                width: w,
+                height: w * me.slot.height / math.max(1, me.slot.width),
+              ),
+              own,
+            ),
+            fl.k,
+          );
         }
         if (slot == null) return own;
         final rise = (1 - slot.progress) * 0.35 * slot.rect.height;
@@ -2687,6 +2929,42 @@ class _ShotStageState extends State<ShotStage> {
           );
       final front = orbitLayer(OrbitHalf.front);
       if (front != null) layers.add(front);
+      // Carried by the pointer (a hand-off as drag): a hand on it, open as
+      // it comes, closed while it carries, open again as it lets go.
+      final carry = parts[i].becomes;
+      if (up &&
+          carry != null &&
+          carry.style == BecomeStyle.drag &&
+          s.t >= carry.at - 0.4 &&
+          s.t <= carry.at + carry.length + 0.4) {
+        const room = 40.0;
+        final grab = s.t >= carry.at && s.t <= carry.at + carry.length;
+        final shows = s.t < carry.at
+            ? smoothStep((s.t - (carry.at - 0.4)) / 0.3)
+            : s.t > carry.at + carry.length
+            ? 1 - smoothStep((s.t - carry.at - carry.length) / 0.3)
+            : 1.0;
+        layers.add(
+          StageLayer(
+            id: 'part-$i-hand',
+            size: const Size(2 * room, 2 * room),
+            placement: () => mul([
+              place(),
+              vm.Matrix4.translationValues(
+                f.slot.width / 2 - room,
+                f.slot.height / 2 - room,
+                -10,
+              ),
+            ]),
+            child: CustomPaint(
+              painter: _HandPainter(
+                grab ? CursorShape.grab : CursorShape.open,
+                shows,
+              ),
+            ),
+          ),
+        );
+      }
       // A label on it, laid on its own place a touch toward the eye, so it
       // moves with the part.
       final label = ps.label;
@@ -2844,6 +3122,32 @@ class _ShotStageState extends State<ShotStage> {
         ScreenFocus.unchanged => surface,
       };
     }
+    // The screen turning into its wireframe: it fades onto a dark
+    // blueprint, and its own shapes are drawn over it in glowing lines.
+    if (s.wire > 0) {
+      surface = Stack(
+        children: [
+          Positioned.fill(
+            child: ColoredBox(color: _blueprint.withValues(alpha: s.wire)),
+          ),
+          Opacity(opacity: (1 - s.wire).clamp(0.0, 1.0), child: surface),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: WirePainter(
+                  _wireShapes(),
+                  s.wire,
+                  readableOn(
+                    widget.kit.palette?.accent ?? const Color(0xFFFF6B00),
+                    _blueprint,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     final clip = _screenClip(s);
     if (s.phoneVisible) {
       layers.insert(
@@ -2935,6 +3239,8 @@ class _ShotStageState extends State<ShotStage> {
       logos: widget.kit.logos,
       logoSizes: widget.kit.logoSizes,
       icons: widget.kit.icons,
+      fromRect: t.appearFrom == null ? null : _frameRectOf(t.appearFrom!),
+      dockRect: t.dock == null ? null : _frameRectOf(t.dock!.target),
       held: _heldIn(t),
       defocus: _defocus(lens, _wordsDepth(t)),
     );
@@ -2985,11 +3291,17 @@ class _ShotStageState extends State<ShotStage> {
         _viewport = size;
         if (s.texts.isEmpty || !showWords) return stage;
         final callouts = _callouts(s);
+        final ribbons = _ribbons(s);
         return Stack(
           fit: StackFit.expand,
           clipBehavior: Clip.hardEdge,
           children: [
             stage,
+            // Ribbons weave behind the words.
+            if (ribbons.isNotEmpty)
+              Positioned.fill(
+                child: IgnorePointer(child: RibbonLines(ribbons)),
+              ),
             for (final t in s.texts)
               if (t.visible && !t.behind) words(t, size.center(Offset.zero)),
             if (callouts.isNotEmpty)
@@ -3157,7 +3469,17 @@ class TextOnFrame extends StatelessWidget {
     this.logos = const {},
     this.logoSizes = const {},
     this.icons = const {},
+    this.fromRect,
+    this.dockRect,
   });
+
+  /// For a logo that grows out of another layer (`appear from`): where
+  /// that layer is drawn, in the same points as [centre]; null for none.
+  final Rect? fromRect;
+
+  /// For a logo docking into a part (`dock into`): where that part is
+  /// drawn, in the same points as [centre]; null for none.
+  final Rect? dockRect;
 
   /// The kit's icons, by name: what an `icon` draws.
   final Map<String, Widget Function(Color color)> icons;
@@ -3230,7 +3552,9 @@ class TextOnFrame extends StatelessWidget {
         : ((state.t - state.appearAt) / length).clamp(0.0, 1.0);
     final glow = accent ?? const Color(0xFFFF6B00);
     switch (appear) {
-      case LogoAppear.none:
+      case LogoAppear.none || LogoAppear.from:
+        // Growing out of another layer is a move of the whole logo (see
+        // build).
         return mark(state.color);
       case LogoAppear.bloom:
         // A soft light opens behind it, flares and settles; the mark comes
@@ -3324,6 +3648,49 @@ class TextOnFrame extends StatelessWidget {
     }
   }
 
+  /// [logo] moved as growing out of [fromRect] or docking into [dockRect]
+  /// has it now: from (or to) that rect's middle, at its height.
+  Widget _moved(Widget logo) {
+    final box = logoSizes[state.logo] ?? const Size(1, 1);
+    final h = state.size, w = h * box.width / math.max(1e-6, box.height);
+    final own = Offset(
+      centre.dx + state.pose.x * zoom,
+      centre.dy + state.pose.y * zoom,
+    );
+    double k = 1, opacity = 1;
+    Rect? other;
+    final from = fromRect;
+    final dock = state.dock;
+    if (state.appear == LogoAppear.from && from != null) {
+      k = smoothStep(
+        ((state.t - state.appearAt) / LogoAppear.from.length).clamp(0.0, 1.0),
+      );
+      other = from;
+      opacity = (k / 0.35).clamp(0.0, 1.0);
+      k = 1 - k;
+    } else if (dock != null && dockRect != null) {
+      k = dock.movedAt(state.t);
+      other = dockRect;
+      opacity = 1 - smoothStep(((k - 0.82) / 0.18).clamp(0.0, 1.0));
+    } else {
+      return logo;
+    }
+    if (other == null || k <= 0) return logo;
+    // At the other's middle, its height (or its width, if that is less).
+    final s = math.min(other.height / h, other.width / math.max(1, w));
+    final scale = 1 + (s - 1) * k;
+    final d = (other.center - own) * k;
+    return Opacity(
+      opacity: opacity.clamp(0.0, 1.0),
+      child: Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.translationValues(d.dx, d.dy, 0)
+          ..scaleByDouble(scale, scale, 1, 1),
+        child: logo,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = state.pose;
@@ -3350,7 +3717,7 @@ class TextOnFrame extends StatelessWidget {
         ),
       );
     } else if (logo != null) {
-      text = KeyedSubtree(key: textKey, child: _logo(logo));
+      text = KeyedSubtree(key: textKey, child: _moved(_logo(logo)));
     } else {
       // A stretch writes its letter more times as it goes; a count on the
       // words writes its figure as it counts, in figures of one width so
@@ -4065,3 +4432,30 @@ PartShape? outlineAround(Element e) {
   });
   return found;
 }
+
+/// The pointer's hand on a part it carries: [shape] (open or closed), at
+/// [shows] of its strength, in the middle of the box.
+class _HandPainter extends CustomPainter {
+  _HandPainter(this.shape, this.shows);
+
+  final CursorShape shape;
+  final double shows;
+
+  @override
+  void paint(Canvas canvas, Size size) => paintCursor(
+    canvas,
+    size.center(Offset.zero),
+    shape,
+    0,
+    shows,
+    scale: 1.4,
+  );
+
+  @override
+  bool shouldRepaint(_HandPainter old) =>
+      old.shape != shape || old.shows != shows;
+}
+
+/// The glyph in a line of words that a wipe from those words grows out of:
+/// a four-pointed sparkle, the wipe's own star.
+const wipeGlyph = '✦';

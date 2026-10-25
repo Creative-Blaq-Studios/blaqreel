@@ -557,6 +557,7 @@ ScriptLine textToLine(TextLayer t, int i, {bool title = false}) {
       FigureKind.icon => {'icons': t.icons},
       FigureKind.clock => const {},
       FigureKind.curve => {'labels': t.text},
+      FigureKind.ribbon => const {},
       null when t.logo != null && !title => {'logo': t.logo},
       null => {'text': t.text},
     },
@@ -639,7 +640,11 @@ ScriptLine textToLine(TextLayer t, int i, {bool title = false}) {
     c.add(
       ScriptLine(
         b.form('appear'),
-        values: {'appear': t.appear.key, 'at': ?t.appearAt},
+        values: {
+          'appear': t.appear.key,
+          'from': ?t.appearFrom,
+          'at': ?t.appearAt,
+        },
       ),
     );
   }
@@ -653,7 +658,7 @@ ScriptLine textToLine(TextLayer t, int i, {bool title = false}) {
         values: {
           'target': co.target,
           'at': co.at,
-          if (!_same(co.length, CalloutClip.defaultLength)) 'for': co.length,
+          if (!_same(co.length, TargetClip.defaultLength)) 'for': co.length,
         },
       ),
     );
@@ -678,6 +683,10 @@ ScriptLine textToLine(TextLayer t, int i, {bool title = false}) {
   }
   if (t.draw case final p?) {
     c.add(ScriptLine(b.form('draw'), values: {'at': p.at, 'for': p.length}));
+  }
+  for (final (line, clip) in [('into', t.into), ('dock', t.dock)]) {
+    if (clip == null) continue;
+    c.add(ScriptLine(b.form(line), values: _toward(clip)));
   }
   if (!t.visible) c.add(ScriptLine(b.form('hidden')));
   c
@@ -716,6 +725,18 @@ ScriptLine _phone(PhoneLayer p, int k, List<PartLayer> parts, int first) {
           if (w.fromRight) 'from': 'right',
           'at': w.at,
           if (!_same(w.length, 1.2)) 'for': w.length,
+        },
+      ),
+    );
+  }
+  if (p.wireframe case final w?) {
+    c.add(
+      ScriptLine(
+        b.form('wireframe'),
+        values: {
+          'at': w.at,
+          if (!_same(w.length, WireClip.defaultLength)) 'for': w.length,
+          'until': ?w.until,
         },
       ),
     );
@@ -836,6 +857,14 @@ ScriptLine _part(PartLayer p, int i) {
       ),
     );
   }
+  for (final (line, clip) in [
+    ('converge', p.converge),
+    ('flows-into', p.flowsInto),
+    ('flows-out', p.flowsOut),
+  ]) {
+    if (clip == null) continue;
+    c.add(ScriptLine(b.form(line), values: _toward(clip)));
+  }
   if (p.label case final lb?) {
     c.add(
       ScriptLine(
@@ -906,6 +935,24 @@ ScriptLine _part(PartLayer p, int i) {
 }
 
 List<double> _vec(vm.Vector3 v) => [v.x, v.y, v.z];
+
+/// A move toward another layer as a line's values: its target, when, and
+/// how long when that is not the 0.8 s such moves take.
+Map<String, Object?> _toward(TargetClip c) => {
+  'target': c.target,
+  'at': c.at,
+  if (!_same(c.length, TargetClip.moveLength)) 'for': c.length,
+};
+
+/// A move toward another layer, read from line [l] (null when there is
+/// none).
+TargetClip? _readToward(ScriptLine? l) => l == null
+    ? null
+    : TargetClip(
+        target: l.str('target'),
+        at: l.dbl('at'),
+        length: (l.values['for'] as double?) ?? TargetClip.moveLength,
+      );
 
 /// One `at` line per time and ease, holding every property keyed then, in
 /// time order (as the JSON form groups them).
@@ -1093,6 +1140,14 @@ SceneDoc sceneFromLines(ScriptLine scene, {(int, int)? size, int? fps}) {
           ? null
           : Color(l.child('touches')!.values['colour']! as int),
       touchLabel: l.child('touches')?.values['label'] as String?,
+      wireframe: switch (l.child('wireframe')) {
+        null => null,
+        final w => WireClip(
+          at: w.dbl('at'),
+          length: (w.values['for'] as double?) ?? WireClip.defaultLength,
+          until: w.values['until'] as double?,
+        ),
+      },
       framed: l.child('frame')?.str('frame') != 'none',
       wipeIn: switch (l.child('wipe-in')) {
         null => null,
@@ -1313,6 +1368,9 @@ PartLayer _readPart(ScriptLine l, int i, String phone) {
         until: st.values['until'] as double?,
       ),
     },
+    converge: _readToward(l.child('converge')),
+    flowsInto: _readToward(l.child('flows-into')),
+    flowsOut: _readToward(l.child('flows-out')),
     label: switch (l.child('label')) {
       null => null,
       final lb => PartLabel(
@@ -1387,6 +1445,7 @@ TextLayer readTextLine(ScriptLine l, int i, {bool title = false}) {
       FigureKind.icon => (l.values['icons'] as List<String>).join(' '),
       FigureKind.clock => 'clock',
       FigureKind.curve => l.str('labels'),
+      FigureKind.ribbon => 'ribbon',
       null => logo ?? l.str('text'),
     },
     logo: logo,
@@ -1397,14 +1456,17 @@ TextLayer readTextLine(ScriptLine l, int i, {bool title = false}) {
     draw: play('draw'),
     callout: switch (l.child('callout')) {
       null => null,
-      final co => CalloutClip(
+      final co => TargetClip(
         target: co.str('target'),
         at: co.dbl('at'),
-        length: (co.values['for'] as double?) ?? CalloutClip.defaultLength,
+        length: (co.values['for'] as double?) ?? TargetClip.defaultLength,
       ),
     },
     appear: LogoAppear.parse(appear?.values['appear'] as String?),
     appearAt: appear?.values['at'] as double?,
+    appearFrom: appear?.values['from'] as String?,
+    into: _readToward(l.child('into')),
+    dock: _readToward(l.child('dock')),
     name: l.child('name')?.str('name'),
     size: l.child('size')?.dbl('size') ?? 44,
     weight: l.child('weight')?.values['weight'] as int? ?? 800,

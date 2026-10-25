@@ -436,12 +436,27 @@ class RenderKineticText extends RenderBox {
   double get _revealStart => _look.revealAt ?? _from;
 
   /// Each unit's start, from the reveal's start (for the layout's units).
-  List<double> _starts(_Layout l) => unitStarts(
-    _look.reveal,
-    [for (final u in l.units) u.text],
-    _look.step,
-    accent: [for (final u in l.units) u.accent],
-  );
+  List<double> _starts(_Layout l) {
+    if (_look.reveal == WordReveal.light && l.units.isNotEmpty) {
+      // From where the light lands, the middle of the line, outward.
+      final mid = l.painter.width / 2;
+      final reach = l.units.fold(
+        0.0,
+        (a, u) => math.max(a, (u.box.center.dx - mid).abs()),
+      );
+      return lightStarts(
+        [for (final u in l.units) u.box.center.dx],
+        mid,
+        reach,
+      );
+    }
+    return unitStarts(
+      _look.reveal,
+      [for (final u in l.units) u.text],
+      _look.step,
+      accent: [for (final u in l.units) u.accent],
+    );
+  }
 
   ({int from, int to, double change}) get _swap {
     final slots = _pieces.where((p) => p.swaps);
@@ -464,6 +479,16 @@ class RenderKineticText extends RenderBox {
       final w = lines.fold(0.0, (a, p) => math.max(a, p.width));
       final h = lines.isEmpty ? 0.0 : lines.first.height;
       size = constraints.constrain(Size(w, h * _rollSpan));
+      return;
+    }
+    if (_look.reveal == WordReveal.cloud) {
+      // The cloud's room: the frame's width, a few lines tall; its words
+      // spread past it as they fly by.
+      final lines = _rollLines(plain: true);
+      final h = lines.isEmpty ? 0.0 : lines.first.height;
+      size = constraints.constrain(
+        Size(constraints.maxWidth.isFinite ? constraints.maxWidth : 400, h * 4),
+      );
       return;
     }
     final s = _swap;
@@ -513,7 +538,7 @@ class RenderKineticText extends RenderBox {
   /// One rect a line of the words as they are set now, in this box's
   /// points: what a check of words over the screen reads.
   List<Rect> lineBoxes() {
-    if (_look.reveal == WordReveal.roll) return [Offset.zero & size];
+    if (_look.reveal.byLine) return [Offset.zero & size];
     final l = _layout(_swap.from, _width);
     final shift = _shiftOf(l);
     return [
@@ -525,6 +550,20 @@ class RenderKineticText extends RenderBox {
           m.ascent + m.descent,
         ).shift(shift),
     ];
+  }
+
+  /// The box of the first [glyph] in the words as they are set now, in
+  /// this box's points; null when they do not hold it.
+  Rect? glyphRect(String glyph) {
+    if (_look.reveal.byLine) return null;
+    final l = _layout(_swap.from, _width);
+    final i = l.text.indexOf(glyph);
+    if (i < 0) return null;
+    final boxes = l.painter.getBoxesForSelection(
+      TextSelection(baseOffset: i, extentOffset: i + glyph.length),
+    );
+    if (boxes.isEmpty) return null;
+    return boxes.first.toRect().shift(_shiftOf(l));
   }
 
   /// Where a layout sits in this box: centred across while a swap changes
@@ -539,7 +578,7 @@ class RenderKineticText extends RenderBox {
   /// (gliding with the words while a swap changes the line); null when
   /// the line holds no such part.
   ({Rect rect, double progress})? heldSlot(String id, double width) {
-    if (_look.reveal == WordReveal.roll) return null;
+    if (_look.reveal.byLine) return null;
     _width = width;
     Rect? at(_Layout l) {
       for (final u in l.units) {
@@ -576,6 +615,10 @@ class RenderKineticText extends RenderBox {
       _paintRoll(canvas, offset);
       return;
     }
+    if (_look.reveal == WordReveal.cloud) {
+      _paintCloud(canvas, offset);
+      return;
+    }
     final s = _swap;
     final a = _layout(s.from, _width);
     final shiftA = offset + _shiftOf(a);
@@ -601,6 +644,10 @@ class RenderKineticText extends RenderBox {
       _paintSwap(canvas, offset, s);
     } else if (reveal == WordReveal.impact) {
       _paintImpact(canvas, a, shiftA, age);
+    } else if (reveal == WordReveal.loader) {
+      _paintLoader(canvas, a, shiftA, starts, age);
+    } else if (reveal == WordReveal.light) {
+      _paintLight(canvas, a, shiftA, starts, age);
     } else {
       if (reveal == WordReveal.lead) _paintLead(canvas, a, shiftA, age);
       for (var i = 0; i < a.units.length; i++) {
@@ -721,7 +768,10 @@ class RenderKineticText extends RenderBox {
           WordReveal.roll ||
           WordReveal.type ||
           WordReveal.spoken ||
-          WordReveal.impact:
+          WordReveal.impact ||
+          WordReveal.cloud ||
+          WordReveal.loader ||
+          WordReveal.light:
         painter.paint(canvas, at);
     }
   }
@@ -1238,6 +1288,234 @@ class RenderKineticText extends RenderBox {
     canvas
       ..restore()
       ..restore();
+  }
+
+  /// A cloud: each line a word hanging in depth round the middle, flying
+  /// forward from far off (small, faint, soft) through the focal plane
+  /// (sharp, its own size, in the accent) and on past the eye (large, soft,
+  /// gone); the last one lands sharp in the middle.
+  void _paintCloud(Canvas canvas, Offset offset) {
+    final plain = _rollLines(plain: true);
+    final lit = _rollLines(plain: false);
+    final n = plain.length;
+    if (n == 0) return;
+    final centre = offset + Offset(size.width / 2, size.height / 2);
+    final reach = size.width * 0.42;
+    final age = _t - _revealStart;
+    for (var i = 0; i < n; i++) {
+      final q = cloudAt(i, n, age, _look.step);
+      if (q <= 0 || q >= 1) continue;
+      final scale = math.pow(4, q - 0.5).toDouble();
+      // Each in its own direction (the golden angle apart); the last one
+      // comes to the middle as it lands.
+      final a = i * 2.39996 - math.pi / 2;
+      final toward = i == n - 1
+          ? 1 - smoothStep((q / 0.5).clamp(0.0, 1.0))
+          : 1.0;
+      final r = reach * (scale - 0.5) * 0.9 * toward + reach * 0.18 * toward;
+      final at = centre + Offset(math.cos(a) * r, math.sin(a) * r * 0.75);
+      final focus = (1 - (q - 0.5).abs() * 4).clamp(0.0, 1.0);
+      final blur = (q - 0.5).abs() * 2 * 9 * _size / 44;
+      final opacity =
+          math.min(1.0, q * 5) *
+          (q > 0.8 ? ((1 - q) / 0.2).clamp(0.0, 1.0) : 1);
+      void draw(TextPainter p, double o) {
+        if (o <= 0.003) return;
+        final paint = Paint()..color = Color.fromRGBO(0, 0, 0, o);
+        if (blur > 0.05) {
+          paint.imageFilter = ui.ImageFilter.blur(
+            sigmaX: blur,
+            sigmaY: blur,
+            tileMode: TileMode.decal,
+          );
+        }
+        final box = Rect.fromCenter(
+          center: at,
+          width: p.width * scale,
+          height: p.height * scale,
+        );
+        canvas
+          ..saveLayer(box.inflate(blur * 3 + 4), paint)
+          ..translate(at.dx, at.dy)
+          ..scale(scale);
+        p.paint(canvas, Offset(-p.width / 2, -p.height / 2));
+        canvas.restore();
+      }
+
+      draw(plain[i], opacity * (1 - focus));
+      draw(lit[i], opacity * focus);
+    }
+  }
+
+  /// A loader's squares bouncing in a row over the line's middle, then each
+  /// letter flying out of its square into its place.
+  void _paintLoader(
+    Canvas canvas,
+    _Layout l,
+    Offset shift,
+    List<double> starts,
+    double age,
+  ) {
+    const squares = 5;
+    final n = l.units.length;
+    if (n == 0) return;
+    final side = _size * 0.2, gap = _size * 0.14;
+    final mid = shift + l.painter.size.center(Offset.zero);
+    Offset square(int j) =>
+        mid +
+        Offset(
+          (j - (squares - 1) / 2) * (side + gap),
+          -_size *
+              0.35 *
+              (age < loaderBounce
+                  ? math.sin(age * math.pi * 2.4 + j * 0.7).abs()
+                  : 0),
+        );
+    // Which square each letter comes out of: the row spread over the line.
+    int from(int i) => (i * squares / n).floor().clamp(0, squares - 1);
+    final paint = Paint()..color = _accents.first;
+    for (var j = 0; j < squares; j++) {
+      // A square goes as its first letter comes out of it.
+      final first = List.generate(
+        n,
+        (i) => i,
+      ).firstWhere((i) => from(i) == j, orElse: () => -1);
+      final gone = first < 0
+          ? 1.0
+          : ((age - starts[first]) / 0.25).clamp(0.0, 1.0);
+      if (gone >= 1) continue;
+      final at = square(j);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: at,
+            width: side * (1 - gone),
+            height: side * (1 - gone),
+          ),
+          Radius.circular(side * 0.2),
+        ),
+        paint..color = _accents.first.withValues(alpha: 1 - gone),
+      );
+    }
+    for (var i = 0; i < n; i++) {
+      final u = l.units[i];
+      if (u.part != null) continue;
+      final p = ((age - starts[i]) / WordReveal.loader.unitLength).clamp(
+        0.0,
+        1.0,
+      );
+      if (p <= 0) continue;
+      final painter = _unitPainter(u, origin: _gradientOrigin(u));
+      final own = shift + _unitOrigin(u, painter);
+      final e = easeOutCubic(p);
+      final c = own + Offset(painter.width / 2, painter.height / 2);
+      final start = square(from(i));
+      final now = Offset.lerp(start, c, e)!;
+      final k = 0.3 + 0.7 * e;
+      _withLayer(
+        canvas,
+        Rect.fromCenter(
+          center: now,
+          width: painter.width * 2,
+          height: painter.height * 2,
+        ),
+        e,
+        0,
+        () {
+          canvas
+            ..save()
+            ..translate(now.dx, now.dy)
+            ..scale(k);
+          painter.paint(
+            canvas,
+            Offset(-painter.width / 2, -painter.height / 2),
+          );
+          canvas.restore();
+        },
+      );
+    }
+  }
+
+  /// A point of the accent falling on a short trail to the middle of the
+  /// line, and each word opening out from where it landed, the nearest
+  /// first.
+  void _paintLight(
+    Canvas canvas,
+    _Layout l,
+    Offset shift,
+    List<double> starts,
+    double age,
+  ) {
+    final land = shift + l.painter.size.center(Offset.zero);
+    final fall = (age / lightFall).clamp(0.0, 1.0);
+    final top = land.dy - _size * 7;
+    final light = _accents.first;
+    final r = math.max(2.0, _size * 0.08);
+    if (fall < 1) {
+      // Falling: faster as it goes; a short trail of fading points above.
+      for (var k = 4; k >= 0; k--) {
+        final f = (fall - k * 0.035).clamp(0.0, 1.0);
+        final y = top + (land.dy - top) * f * f;
+        canvas.drawCircle(
+          Offset(land.dx, y),
+          r * (1 - k * 0.15),
+          Paint()
+            ..color = light.withValues(
+              alpha: (1 - k * 0.22) * (k == 0 ? 1 : 0.5),
+            )
+            ..maskFilter = k == 0 ? null : MaskFilter.blur(BlurStyle.normal, r),
+        );
+      }
+    } else {
+      // Landed: it spreads into the words and is gone.
+      final out = ((age - lightFall) / 0.25).clamp(0.0, 1.0);
+      if (out < 1) {
+        canvas.drawCircle(
+          land,
+          r * (1 + 3 * out),
+          Paint()
+            ..color = light.withValues(alpha: 0.8 * (1 - out))
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * (1 + 2 * out)),
+        );
+      }
+    }
+    for (var i = 0; i < l.units.length; i++) {
+      final u = l.units[i];
+      if (u.part != null) continue;
+      final p = ((age - starts[i]) / WordReveal.light.unitLength).clamp(
+        0.0,
+        1.0,
+      );
+      if (p <= 0) continue;
+      final painter = _unitPainter(u, origin: _gradientOrigin(u));
+      final own = shift + _unitOrigin(u, painter);
+      final e = easeOutCubic(p);
+      final c = own + Offset(painter.width / 2, painter.height / 2);
+      final now = Offset.lerp(land, c, e)!;
+      final k = 0.4 + 0.6 * e;
+      final blur = (1 - e) * 4 * _size / 44;
+      _withLayer(
+        canvas,
+        Rect.fromCenter(
+          center: now,
+          width: painter.width * 2,
+          height: painter.height * 2,
+        ),
+        e,
+        blur,
+        () {
+          canvas
+            ..save()
+            ..translate(now.dx, now.dy)
+            ..scale(k);
+          painter.paint(
+            canvas,
+            Offset(-painter.width / 2, -painter.height / 2),
+          );
+          canvas.restore();
+        },
+      );
+    }
   }
 
   /// A stretch gliding from these words to [_next] (one letter longer):

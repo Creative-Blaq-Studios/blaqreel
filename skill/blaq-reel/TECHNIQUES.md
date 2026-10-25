@@ -165,6 +165,38 @@ text "Save for it {together}."
   callout part-0 at 1.1s for 0.6s
 ```
 
+**A word cloud flown through** — `reveal cloud`: the line's lines hang in
+depth and the cloud flies by, each sharp as it passes, the last one held.
+Suits: everything the app covers, as one sweep. Spoils it: more than six,
+or anything but the app's own names for its parts.
+
+```
+text "Bills\nBudgets\nGoals\nSay it\nCheck-in"
+  size 56
+  reveal cloud at 0.2s each 0.45s
+```
+
+**Letters from a loader** — `reveal loader`: squares bounce like the app
+thinking, then each becomes a letter. Suits: what the app works out (the
+line it shows while it reads). Spoils it: a line longer than one line.
+
+```
+text "Read Jun – Sep 2026 · totals"
+  size 36
+  reveal loader at 0.2s
+```
+
+**Words opening from a light** — `reveal light` on dark: a point of light
+falls and the words open outward from it. Suits: the film's first line.
+Once a film (the script warns at a second).
+
+```
+ground #0B0B0F #15151C
+text "Shared money,\nno awkward chats."
+  colour #FFFFFF
+  reveal light at 0.3s
+```
+
 ## Grounds
 
 `ground <pattern> <top> [<bottom>] [<moving colours>]` (`docs/scene-script.md`
@@ -174,12 +206,17 @@ dark, cinematic one, plain colour when a busy screen or the words carry the
 beat. `bloom … at <t>` is a change of act in the ground itself: an orb on
 dark blooms until its light fills the frame (from the problem into the
 product); `sky` is bold, for the act the product takes over; `frost` is a
-quiet, pale product world.
+quiet, pale product world. `set` stands the phone in a small built set
+(an arch, a sphere, a plinth) in the brand's colours, the moving colours
+the set's body, shade and light; `stage` stands it on a bright edge of
+light on dark. Both are a product shot: one per film, with a slow camera.
 
 ```
 ground bloom #0B0B0F #15151C #FFF6DC #FFD97A #F6F1E4 at 1s for 0.9s
 ground sky #E0A100 #F5C842 #FFF1C2 #FFE08A #FFFFFF
 ground frost #F5F7FF #EEF1FA #BFDBFE #FBCFE8 #DDD6FE
+ground set #F6EEDD #EADBB9 #FFD97A #C99A1E #FFF6DC
+ground stage #0B1020 #1E1B4B #6D7CFF #3B3F9E #C7D2FE
 ``` Change the ground with the act of the film (the problem in one
 palette, the answer in another), not every scene. Grounds move slower than
 the app.
@@ -276,6 +313,29 @@ curve "Spend|Say it|Done"
   draw at 0.3s for 1.6s
 ```
 
+**A ribbon into a bar** — `ribbon` with `into <part>`: a ribbon of the
+accent weaves through the frame, then straightens onto the app's own
+progress bar, which takes over. Suits: a goal, saving, anything with a
+bar. Spoils it: a part that is not a line.
+
+```
+ribbon
+  size 40
+  into part-0 at 1.3s for 0.9s
+phone wallet-detail
+  part AppProgressBar
+    kind row
+```
+
+**The blueprint** — `wireframe at <t> [until <t>]` on a phone: its screen
+dissolves into glowing outlines of its own shapes on dark blue, and comes
+back. Suits: how the app is built, or "designed with care". Once a film.
+
+```
+phone wallet-detail
+  wireframe at 0.8s for 0.7s until 2.2s
+```
+
 ## Leaving the device behind
 
 **A screen with no phone** — `frame none`: the screen alone on a soft
@@ -326,7 +386,15 @@ part-0 at 0s` at the start of the next: the same shape on both sides.
 part of this one.
 
 **A shape that leads** — `wipe star|circle|diamond [from <part>]`: a shape
-grows into the next scene.
+grows into the next scene. Variation: a `✦` in the words and `wipe star
+from text-0`: the glyph between two words grows into the next scene.
+
+```
+text "Who paid ✦ who owes"
+  reveal word at 0.2s
+
+wipe star from text-0 for 0.9s
+```
 
 ## What only 3D can do
 
@@ -346,6 +414,54 @@ is on one screen. Once a film.
 **Hand-off** — `becomes` a part of another phone: a record travels from one
 phone into the other's list. Two people, one wallet.
 
+**Hand-off, dragged** — `becomes <part> … as drag`: the pointer's hand
+grabs the part and carries it into the other phone's. Suits: one person's
+action reaching the other's screen (a code, then the request it made).
+
+```
+phone invite-partner
+  part AppCard
+    becomes part-1 at 1s for 1.2s as drag
+phone join-request
+  part AppCard
+```
+
+**Everything in one place** — `converge on <part>` on parts of `hidden`
+phones: each flies in from off the frame to its own place in a ring round
+a hub (the hub `alone … place centre`). Suits: the app bringing scattered
+things together (bills, budgets, goals round the balance). Spoils it:
+more than four.
+
+```
+phone wallet-detail
+  part _BalanceCard
+    alone at 0s for 0s place centre
+phone budgets
+  hidden
+  part AppCard
+    converge on part-0 at 0.65s for 0.9s
+```
+
+**Through the app** — `flows into text-0` and `flows out of text-0` on
+parts of `hidden` phones, with `logo mark` as `text-0`: what goes in (a
+slip, its total) shrinks into the mark along a dashed line, and what comes
+out (the wallet's latest) grows out of it. Suits: what the app does with
+what you give it, in one picture.
+
+```
+logo mark
+  size 110
+phone receipt-review
+  hidden
+  at 0s x -40 y -340
+  part ScanPhoto
+    flows into text-0 at 0.5s for 0.9s
+phone wallet-detail
+  hidden
+  part _WalletActivity
+    flows out of text-0 at 1.9s for 0.9s
+```
+
 **A wall of copies** — `copies 16 at <t>` on a part: many of one thing.
 
 **Follow** — `follow part-0` on the camera: a moving part stays in frame.
@@ -364,6 +480,18 @@ phones placed with `x`, `y`, `z` and `turn` keys. Each is a recipe below.
 
 **Whip** — `whip left for 0.4s`: energy between two calm scenes.
 
+**Pour** — `pour right [<colours>] for 0.9s`: a glossy band of the brand's
+colours flows across the frame and leaves the next scene. Suits: from a
+dark problem into the product's own colour. Once or twice a film.
+
+```
+pour right #FFD97A #F5C842 #B07D00 for 0.9s
+```
+
+**Rings** — `rings left for 0.8s`: thin rings slide across, and the next
+line rides in on one, tilted, straightening. Suits: a line that finishes
+the one before ("Spend, say it," then "done.").
+
 **Fly · one take** — phones along a path and `into phone`, `into phone-1`,
 … on the camera: it flies from one to the next.
 
@@ -376,6 +504,45 @@ phone (`frame none`) with `wipe in at <t>`.
 **A device clip** — `clip <name> at <t> for <t>`: a recording of the real
 app in the screen, for what no seam can drive (a camera, a map, a system
 sheet). Record or import it first (`reference.md` → device clips).
+
+**The mark from a check** — an `icon` that `shows … to` the moment the
+logo comes on, and `logo mark` with `appear from <the icon> at <t>`: the
+check grows into the mark, and the name writes itself under it.
+
+```
+icon check
+  size 120
+  shows from 0s to 1s
+  pop at 0.1s for 0.4s
+logo mark
+  size 120
+  appear from text-0 at 0.85s
+text "Khumio"
+  at 0s y 140
+  shows from 1.5s
+  reveal letter
+```
+
+**The mark docks into the app** — `logo mark` with `dock into <part>` on a
+phone whose screen shows the app's own mark (its splash, its header): the
+mark flies and shrinks into its place there. Start the camera close on it
+and pull out as the app builds round it. The mark is drawn to its box's
+edges, so give that part `ghost … patch <its screen's colour>`.
+
+```
+camera
+  at 0s turn 0° tilt 0° distance 9 fov 35° aim x 0 aim y 0 ease cinematic
+  at 1.6s turn 0° tilt 0° distance 9 fov 35° aim x 0 aim y 0 ease cinematic
+  at 3.2s turn -4° tilt 3° distance 20 fov 35° aim x 0 aim y 0 ease cinematic
+logo mark
+  size 220
+  dock into part-0 at 0.7s for 0.9s
+phone splash
+  at 0.8s opacity 0%
+  at 1.5s opacity 100%
+  part KhumioMark
+    ghost 30% patch #FFD97A
+```
 
 **The end** — `logo mark` with `appear bloom|pieces|echo`, the name under
 it (`reveal mask`); the call to action in the words of the app's own
@@ -602,6 +769,86 @@ text "Find it at {khumio.creativeblaq.com}"
   at 0s y 60
   shows from 0.6s
   reveal word at 0.6s each 0.22s
+```
+
+**Rising over the horizon** — `ground horizon` and a screen with no phone
+laid far back (`turn x 62°`) below the frame, rising and tilting up onto
+the horizon's lit edge. Suits: an opening, the product arriving. Spoils
+it: a busy screen, which cannot be read laid back.
+
+```
+ground horizon #0B1020 #1E1B4B #C084FC
+phone wallet-detail
+  frame none
+  at 0s y 900 turn x 62°
+  at 0.5s y 900 turn x 62°
+  at 1.6s y 60 turn x 28° ease cinematic
+```
+
+**A burst out of a moment** — one screen held, and the screens it fills
+flying out of one point on it (`scale 3%` there, then their places), a
+beat apart, as it settles below them. Suits: what one action does across
+the app (Say it's Done filling the wallet, the budgets and the goal).
+Spoils it: screens the action does not change.
+
+```
+phone say-it
+  at 0s scale 90%
+  at 0.5s scale 90%
+  at 1.3s y 230 scale 70% ease cinematic
+phone wallet-detail
+  at 0s x 0 y 330 scale 3%
+  at 0.6s x 0 y 330 scale 3%
+  at 1.4s x -330 y -250 scale 52% turn y 18° ease cinematic
+phone budgets
+  at 0s x 0 y 330 scale 3%
+  at 0.72s x 0 y 330 scale 3%
+  at 1.52s x 0 y -270 scale 52% ease cinematic
+phone goals
+  at 0s x 0 y 330 scale 3%
+  at 0.84s x 0 y 330 scale 3%
+  at 1.64s x 330 y -250 scale 52% turn y -18° ease cinematic
+```
+
+**Cards fanning up** — cards of `hidden` phones rising from below the
+frame, a beat apart, onto an arc, each turned a little more (`turn z`), and
+over them the app's icons for where the cards' data comes from, popping
+on. Suits: what the app keeps, and how it gets it. Spoils it: icons for
+inputs the app does not have.
+
+```
+icon mic camera keypad
+  size 56
+  at 0s y -330
+  pop at 1.5s for 0.4s
+phone wallet-detail
+  hidden
+  part _NeedsYou
+    at 0.3s move 0 1300 0
+    at 1.1s move -150 120 30 ease cinematic
+    at 1.1s turn z -14°
+phone goals
+  hidden
+  part _LeadGoalCard
+    at 0.5s move 0 1300 0
+    at 1.3s move 60 20 50 ease cinematic
+    at 1.3s turn z 5°
+```
+
+**Paper into the app** — the paper itself (a screen of the slip with no
+phone) turns edge on, and the app's screen reading it turns in from edge
+on behind it: from the thing to the app that read it. Suits: a scan, an
+import. Spoils it: paper the app cannot read.
+
+```
+phone receipt-paper
+  frame none
+  at 0.6s turn y 0°
+  at 1.1s turn y 90°
+phone receipt-review
+  at 0s turn y -90°
+  at 1.1s turn y -90°
+  at 1.6s turn y 0° ease cinematic
 ```
 
 ## A worked example

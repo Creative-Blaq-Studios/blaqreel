@@ -45,7 +45,7 @@ lives in the app's own `app_reels/` folder.
   Word by word · typed · a word that swaps · an underline that draws itself
 </p>
 
-There are 121 techniques: words, 20 moving grounds, ways of pointing at what
+There are 140 techniques: words, 22 moving grounds, ways of pointing at what
 just happened, pieces of the app on their own, the phone, the camera,
 joins and endings. Each one is shown on the docs site with its clip and
 the lines that make it. A film is not a template: each beat takes the

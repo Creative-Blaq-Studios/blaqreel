@@ -1,8 +1,11 @@
-// Two things a part does on its own: it steps in over its screen from off
-// the frame's edge (a card arriving as an alert would), and it carries a
-// small label naming it.
+// What a part does on its own: it steps in over its screen from off the
+// frame's edge (a card arriving as an alert would), carries a small label
+// naming it, or converges on a hub; and a phone's screen turning into its
+// wireframe.
 //
 // Pure Dart: evaluate eases them; the stage draws them.
+import 'dart:math' as math;
+
 import 'words.dart' show smoothStep;
 
 /// The frame's edge a part steps in from.
@@ -144,3 +147,64 @@ class PartLabel {
     );
   }
 }
+
+/// A phone's screen becoming its wireframe: from [at] over [length] the
+/// screen dissolves into glowing outlines of its own shapes; from [until]
+/// (if given) it comes back over the same length.
+class WireClip {
+  /// A wireframe.
+  const WireClip({required this.at, this.length = defaultLength, this.until});
+
+  /// How long it takes when a line does not say: 0.8 s.
+  static const defaultLength = 0.8;
+
+  /// When it starts, in seconds.
+  final double at;
+
+  /// How long it takes to go (and to come back), in seconds.
+  final double length;
+
+  /// When it comes back, or null for never.
+  final double? until;
+
+  /// As a scene file holds it.
+  Map<String, Object?> toJson() => {
+    'at': at,
+    if (length != defaultLength) 'for': length,
+    'until': ?until,
+  };
+
+  /// Reads [toJson]'s form; null for null.
+  static WireClip? fromJson(Object? j) {
+    if (j is! Map) return null;
+    double? n(String k) => (j[k] as num?)?.toDouble();
+    return WireClip(
+      at: n('at') ?? 0,
+      length: n('for') ?? defaultLength,
+      until: n('until'),
+    );
+  }
+
+  /// How far the screen is its wireframe at [t]: 0 the screen, 1 the
+  /// outlines.
+  double amountAt(double t) {
+    double k(double from) => length <= 0
+        ? (t >= from ? 1.0 : 0.0)
+        : ((t - from) / length).clamp(0.0, 1.0);
+    final go = smoothStep(k(at));
+    return until == null ? go : go * (1 - smoothStep(k(until!)));
+  }
+}
+
+/// Where a part converging on a hub settles: [i] of the [n] parts
+/// converging on it, round a hub [hub] points across (its larger side),
+/// the part itself [size] across. Its place from the hub's middle, in
+/// points: a ring, the first above, going round clockwise.
+({double x, double y}) convergePlace(int i, int n, double hub, double size) {
+  final a = -math.pi / 2 + 2 * math.pi * i / math.max(1, n) + math.pi / 4;
+  final r = hub / 2 + size * convergeScale / 2 + 24;
+  return (x: r * math.cos(a), y: r * 0.8 * math.sin(a));
+}
+
+/// How large a part is once it has converged on a hub.
+const double convergeScale = 0.55;

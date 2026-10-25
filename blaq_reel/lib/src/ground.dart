@@ -858,6 +858,147 @@ void paintGround(
             ),
         );
       }
+    case GroundPattern.set:
+      // A small built set, lit softly from the upper left: the wall (the
+      // gradient's top) meets a floor (its bottom) at the horizon; an arch
+      // stands behind the middle, a sphere to the left, and a round plinth
+      // under where the phone stands. Each is shaded as a solid from the
+      // moving colours (its body, its shade, its light).
+      final hz = h * 0.64;
+      final body = c[0], shade = c[1], lit = c[2];
+      final sway = 0.04 * math.sin(t * 0.12);
+      canvas.drawRect(
+        Rect.fromLTRB(0, hz, w, h),
+        Paint()
+          ..shader = ui.Gradient.linear(Offset(0, hz), Offset(0, h), [
+            Color.lerp(bottom, lit, 0.25)!,
+            Color.lerp(bottom, shade, 0.25)!,
+          ]),
+      );
+      // The arch: a tall rounded doorway, lit on its left.
+      final arch = Rect.fromLTWH(w * 0.22, hz - h * 0.5, w * 0.56, h * 0.5);
+      final archPath = Path()
+        ..addRRect(
+          RRect.fromRectAndCorners(
+            arch,
+            topLeft: Radius.circular(arch.width / 2),
+            topRight: Radius.circular(arch.width / 2),
+          ),
+        );
+      canvas
+        ..drawOval(
+          Rect.fromCenter(
+            center: Offset(w * 0.5, hz),
+            width: arch.width * 1.15,
+            height: h * 0.035,
+          ),
+          Paint()
+            ..color = fade(shade, 0.35)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma(8)),
+        )
+        ..drawPath(
+          archPath,
+          Paint()
+            ..shader = ui.Gradient.linear(
+              arch.centerLeft,
+              arch.centerRight,
+              [lit, body, Color.lerp(body, shade, 0.6)!],
+              [0, 0.45 + sway, 1],
+            ),
+        );
+      // The sphere, to the left on the floor.
+      final sc = Offset(w * 0.16, hz + h * 0.02);
+      final sr = w * 0.085;
+      canvas
+        ..drawOval(
+          Rect.fromCenter(
+            center: sc + Offset(sr * 0.5, sr * 0.95),
+            width: sr * 2.4,
+            height: sr * 0.5,
+          ),
+          Paint()
+            ..color = fade(shade, 0.45)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma(6)),
+        )
+        ..drawCircle(
+          sc,
+          sr,
+          Paint()
+            ..shader = ui.Gradient.radial(
+              sc - Offset(sr * 0.35, sr * 0.4),
+              sr * 1.5,
+              [lit, body, shade],
+              const [0, 0.5, 1],
+            ),
+        );
+      // The plinth: a low round step under the middle of the frame.
+      final top = Rect.fromCenter(
+        center: Offset(w * 0.5, h * 0.8),
+        width: w * 0.66,
+        height: h * 0.05,
+      );
+      final side = h * 0.035;
+      canvas
+        ..drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTRB(
+              top.left,
+              top.center.dy,
+              top.right,
+              top.center.dy + side,
+            ),
+            Radius.circular(top.height / 2),
+          ),
+          Paint()..color = shade,
+        )
+        ..drawOval(top.shift(Offset(0, side)), Paint()..color = shade)
+        ..drawOval(
+          top,
+          Paint()
+            ..shader = ui.Gradient.linear(top.centerLeft, top.centerRight, [
+              lit,
+              body,
+            ]),
+        );
+    case GroundPattern.stage:
+      // A bright edge of light across the lower frame: a white core on a
+      // glow of the first moving colour, its light rising into the
+      // gradient above and reflected, fainter, on the dark floor below.
+      final y = h * 0.7;
+      final k = 0.85 + 0.15 * math.sin(t * 0.5);
+      canvas
+        ..drawRect(
+          Rect.fromLTRB(0, y - h * 0.4, w, y),
+          Paint()
+            ..shader = ui.Gradient.linear(
+              Offset(0, y - h * 0.4),
+              Offset(0, y),
+              [fade(c[0], 0), fade(c[0], 0.55 * k)],
+            ),
+        )
+        ..drawRect(
+          Rect.fromLTRB(0, y, w, h),
+          Paint()
+            ..shader = ui.Gradient.linear(Offset(0, y), Offset(0, h), [
+              fade(c[1], 0.45 * k),
+              Color.lerp(bottom, const Color(0xFF000000), 0.5)!,
+            ]),
+        )
+        ..drawRect(
+          Rect.fromLTRB(0, y - h * 0.012, w, y + h * 0.012),
+          Paint()
+            ..color = fade(c[2], 0.9 * k)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma(9)),
+        )
+        ..drawRect(
+          Rect.fromLTRB(
+            0,
+            y - math.max(1, w / 400),
+            w,
+            y + math.max(1, w / 400),
+          ),
+          Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.95),
+        );
     case GroundPattern.split:
       // A block of the first colour down the left third; a soft light
       // slides down it, and its edge casts a faint shade on the rest.

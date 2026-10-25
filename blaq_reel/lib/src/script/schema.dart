@@ -818,12 +818,21 @@ abstract final class ReelSchema {
     'join:${k.word}',
     [k.word, if (k == JoinKind.iris) 'through'],
     args: [
-      if (k == JoinKind.push || k == JoinKind.whip)
+      if (k.hasWay)
         Slot(
           'way',
           SlotKind.choice,
           about: 'Which way both scenes move.',
           choices: [for (final w in PushWay.values) Choice(w.word, w.about)],
+        ),
+      if (k == JoinKind.pour)
+        const Slot(
+          'colours',
+          SlotKind.colours,
+          optional: true,
+          about:
+              'The band\'s colours, its leading edge first; left out, the '
+              'kit\'s accent.',
         ),
       if (k == JoinKind.iris)
         const Slot(
@@ -844,10 +853,14 @@ abstract final class ReelSchema {
         const Clause(
           'from',
           ['from'],
-          Slot('from', SlotKind.name, about: 'A part of the scene before.'),
+          Slot(
+            'from',
+            SlotKind.name,
+            about: 'A part or words of the scene before.',
+          ),
           about:
-              'The part of the scene before it grows from, by id; left out, '
-              'the frame\'s middle.',
+              'The part or words of the scene before it grows from, by id '
+              '(words: from their ✦); left out, the frame\'s middle.',
         ),
       if (k != JoinKind.cut) _joinFor,
       if (k != JoinKind.cut) _joinEase,
@@ -1147,7 +1160,7 @@ abstract final class ReelSchema {
   /// The scene's lines that open a layer over the frame (its words, a
   /// logo, icons, a clock, a curve): each is a text layer, `text-<n>` in
   /// order.
-  static const overFrame = {'text', 'logo', 'icon', 'clock', 'curve'};
+  static const overFrame = {'text', 'logo', 'icon', 'clock', 'curve', 'ribbon'};
 
   /// Every block, by name.
   static final Map<String, BlockSchema> blocks = {
@@ -1360,6 +1373,16 @@ abstract final class ReelSchema {
         about:
             'A clock face over the frame, as words are: size is its width, '
             'colour its colour. run races its hands round.',
+        opens: 'text',
+        blankBefore: true,
+      ),
+      const LineForm(
+        'ribbon',
+        ['ribbon'],
+        about:
+            'A thick ribbon of the accent weaving through the frame behind '
+            'the words, as words are placed (size is its thickness). into '
+            'straightens it onto a part.',
         opens: 'text',
         blankBefore: true,
       ),
@@ -1639,6 +1662,24 @@ abstract final class ReelSchema {
         once: true,
       ),
       LineForm(
+        'wireframe',
+        const ['wireframe'],
+        clauses: [
+          _at,
+          _forOptional('How long it takes (0.8s).'),
+          const Clause(
+            'until',
+            ['until'],
+            Slot('until', SlotKind.time, about: 'When the screen comes back.'),
+            about: 'When the screen comes back; left out, never.',
+          ),
+        ],
+        about:
+            'Its screen dissolves into glowing outlines of its own shapes, a '
+            'blueprint on dark, and comes back from until.',
+        once: true,
+      ),
+      LineForm(
         'carousel',
         const ['carousel'],
         clauses: [
@@ -1788,9 +1829,10 @@ abstract final class ReelSchema {
               choices: [
                 Choice('morph', 'it flies onto the other, changing shape'),
                 Choice('flip', 'it turns over, the other on its back'),
+                Choice('drag', 'the pointer grabs it and carries it there'),
               ],
             ),
-            about: 'How: morph (left out) or flip.',
+            about: 'How: morph (left out), flip or drag.',
           ),
         ],
         about:
@@ -1866,6 +1908,46 @@ abstract final class ReelSchema {
             'edge and arrives in its slot, standing a little over the '
             'screen, as an alert or a suggestion arrives. On a hidden phone '
             'laid over another, it steps in over that phone\'s screen.',
+        once: true,
+      ),
+      LineForm(
+        'converge',
+        const ['converge', 'on'],
+        args: const [
+          Slot('target', SlotKind.name, about: 'The hub, a part: part-0.'),
+        ],
+        clauses: [_at, _forOptional('How long it takes to settle (0.8s).')],
+        about:
+            'The part converges on a hub (another part of the scene): it '
+            'waits off the frame beyond the hub and flies in to settle in a '
+            'ring round it, smaller, each part converging on the same hub '
+            'in its own place round it. Everything in one place.',
+        once: true,
+      ),
+      LineForm(
+        'flows-into',
+        const ['flows', 'into'],
+        args: const [
+          Slot('target', SlotKind.name, about: 'Words or a logo: text-0.'),
+        ],
+        clauses: [_at, _forOptional('How long it takes (0.8s).')],
+        about:
+            'The part flows into a layer over the frame (the app\'s mark, '
+            'words) along a dashed line, shrinking into it and gone: what '
+            'goes into the app.',
+        once: true,
+      ),
+      LineForm(
+        'flows-out',
+        const ['flows', 'out', 'of'],
+        args: const [
+          Slot('target', SlotKind.name, about: 'Words or a logo: text-0.'),
+        ],
+        clauses: [_at, _forOptional('How long it takes (0.8s).')],
+        about:
+            'The part flows out of a layer over the frame to its own place '
+            'along a dashed line, growing out of it: what comes out of the '
+            'app.',
         once: true,
       ),
       LineForm(
@@ -2015,6 +2097,12 @@ abstract final class ReelSchema {
             choices: [
               for (final a in LogoAppear.values) Choice(a.key, a.about),
             ],
+          ),
+          const Slot(
+            'from',
+            SlotKind.name,
+            optional: true,
+            about: 'With from, the layer it grows out of: text-0, part-0.',
           ),
         ],
         clauses: [
@@ -2308,6 +2396,27 @@ abstract final class ReelSchema {
         about:
             'On a clock: its hands race round, easing in and out, while a '
             'ring of the accent fills round it: time passing.',
+        once: true,
+      ),
+      LineForm(
+        'into',
+        const ['into'],
+        args: const [Slot('target', SlotKind.name, about: 'The part: part-0.')],
+        clauses: [_at, _forOptional('How long it takes (0.8s).')],
+        about:
+            'On a ribbon: it straightens and narrows onto the part, which '
+            'takes over from it (a progress bar).',
+        once: true,
+      ),
+      LineForm(
+        'dock',
+        const ['dock', 'into'],
+        args: const [Slot('target', SlotKind.name, about: 'The part: part-0.')],
+        clauses: [_at, _forOptional('How long it takes (0.8s).')],
+        about:
+            'On a logo: it flies and shrinks onto the part (the app\'s own '
+            'mark or logotype on its screen), and fades as the part takes '
+            'over.',
         once: true,
       ),
       LineForm(

@@ -173,6 +173,9 @@ class PhoneLayer extends DocLayer {
   /// Its screen wiped in from one side, or null.
   WipeIn? wipeIn;
 
+  /// Its screen turning into its wireframe, or null.
+  WireClip? wireframe;
+
   /// A phone, called [id]: a scene's first phone is `phone`, the ones after
   /// it `phone-1`, `phone-2` and so on, unless named otherwise.
   PhoneLayer({
@@ -186,6 +189,7 @@ class PhoneLayer extends DocLayer {
     this.framed = true,
     List<GroupMove>? groups,
     this.wipeIn,
+    this.wireframe,
     super.visible,
     super.tracks,
     super.presets,
@@ -268,6 +272,18 @@ class PartLayer extends DocLayer {
   /// A small label naming it, from when it pops on. Null for none.
   PartLabel? label;
 
+  /// When it converges on a hub (another part), settling in a ring round
+  /// it. Null for never.
+  TargetClip? converge;
+
+  /// When it flows into a layer over the frame (the mark), along a dashed
+  /// line, shrinking into it. Null for never.
+  TargetClip? flowsInto;
+
+  /// When it flows out of a layer over the frame to its own place. Null
+  /// for never.
+  TargetClip? flowsOut;
+
   /// A part.
   PartLayer({
     required super.id,
@@ -280,6 +296,9 @@ class PartLayer extends DocLayer {
     this.copies,
     this.stepIn,
     this.label,
+    this.converge,
+    this.flowsInto,
+    this.flowsOut,
     this.index = 0,
     this.partKind,
     this.lift = 0,
@@ -315,7 +334,7 @@ class PartLayer extends DocLayer {
   /// [alone] before then (alone, it has to be off the glass); stepping in,
   /// from the start (it waits off the frame).
   double get liftsAt {
-    if (stepIn != null) return 0;
+    if (stepIn != null || converge != null || flowsOut != null) return 0;
     return alone == null ? lift : (alone!.at < lift ? alone!.at : lift);
   }
 
@@ -468,7 +487,16 @@ class TextLayer extends DocLayer {
 
   /// A dashed line from the words to a layer they name (`callout`), or
   /// null.
-  CalloutClip? callout;
+  TargetClip? callout;
+
+  /// A ribbon straightening into a part (`into`), or null.
+  TargetClip? into;
+
+  /// A logo docking into a part (`dock into`), or null.
+  TargetClip? dock;
+
+  /// The layer a logo grows out of (`appear from text-0`), or null.
+  String? appearFrom;
 
   /// A text layer.
   TextLayer({
@@ -493,6 +521,9 @@ class TextLayer extends DocLayer {
     this.run,
     this.draw,
     this.callout,
+    this.into,
+    this.dock,
+    this.appearFrom,
     super.visible,
     super.tracks,
     super.presets,

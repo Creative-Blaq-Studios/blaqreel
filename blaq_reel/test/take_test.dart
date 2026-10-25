@@ -213,7 +213,7 @@ film "joins"
 ''');
       expect(
         doc.diagnostics.map((d) => d.message),
-        contains(contains('The scene before has no part called')),
+        contains(contains('The scene before has nothing called')),
       );
     });
   });

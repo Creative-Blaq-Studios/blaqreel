@@ -23,10 +23,19 @@ class SceneOpening {
     required this.from,
     this.shape = WipeShape.circle,
     this.part,
+    this.way = PushWay.left,
+    this.colours = const [],
   });
 
-  /// An iris or a wipe.
+  /// An iris, a wipe, a pour or rings.
   final JoinKind kind;
+
+  /// For a pour or rings, which way it travels.
+  final PushWay way;
+
+  /// For a pour, its band's colours (ARGB), leading edge first; empty for
+  /// the kit's accent.
+  final List<int> colours;
 
   /// How far it has opened.
   final double progress;
@@ -57,7 +66,11 @@ class SceneShow {
     this.carried = const {},
     this.camera,
     this.opening,
+    this.turn = 0,
   });
+
+  /// How far it is turned about the frame's centre, in degrees (rings).
+  final double turn;
 
   /// A smear along the way it moves (a whip): a blur's sigma across and
   /// down, in the frame's points.
@@ -103,7 +116,8 @@ class SceneShow {
       blur == 0 &&
       smear == Offset.zero &&
       camera == null &&
-      opening == null;
+      opening == null &&
+      turn == 0;
 
   @override
   String toString() =>
@@ -246,8 +260,10 @@ FilmState evaluateFilm(FilmDoc film, double t) {
       Offset smear = Offset.zero,
       CameraPose? camera,
       SceneOpening? opening,
+      double turn = 0,
     }) => SceneShow(
       opening: opening,
+      turn: turn,
       smear: smear,
       index: s.index,
       local: s.local,
@@ -346,6 +362,47 @@ FilmState evaluateFilm(FilmDoc film, double t) {
             ),
           ),
         ],
+        // A glossy band of colour flows across: this scene under its
+        // leading edge, the next opening behind its trailing edge.
+        JoinKind.pour => [
+          out(a, fromCarried),
+          out(
+            b,
+            toCarried,
+            opening: SceneOpening(
+              kind: jn.kind,
+              progress: p.clamp(0.0, 1.0).toDouble(),
+              from: a.index,
+              way: jn.way,
+              colours: jn.colours,
+            ),
+          ),
+        ],
+        // Rings slide across; this scene slips away under them and the
+        // next rides in on one, tilted, straightening as it lands.
+        JoinKind.rings => [
+          out(
+            a,
+            fromCarried,
+            dx: jn.way.dx * 0.35 * e,
+            dy: jn.way.dy * 0.35 * e,
+            opacity: 1 - _ramp(0.1, 0.55, e),
+          ),
+          out(
+            b,
+            toCarried,
+            dx: -jn.way.dx * 0.45 * (1 - e),
+            dy: -jn.way.dy * 0.45 * (1 - e),
+            turn: -ringsTilt * (1 - e),
+            opacity: _ramp(0.25, 0.6, e),
+            opening: SceneOpening(
+              kind: jn.kind,
+              progress: p.clamp(0.0, 1.0).toDouble(),
+              from: a.index,
+              way: jn.way,
+            ),
+          ),
+        ],
         // This scene goes soft and a touch closer as it fades; the next
         // comes sharp out of a blur, settling from a touch further back.
         // The two are softest as they cross, so neither reads as doubled.
@@ -398,3 +455,7 @@ FilmState evaluateFilm(FilmDoc film, double t) {
     progress: progress,
   );
 }
+
+/// How far the next scene of a rings join is turned as it arrives, in
+/// degrees; it straightens as it lands.
+const double ringsTilt = 12;

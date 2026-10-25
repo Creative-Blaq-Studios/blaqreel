@@ -661,6 +661,7 @@ class _FilmStageState extends State<FilmStage> {
           child: o == null
               ? layer
               : _OpeningLayer(
+                  accent: widget.kit.palette?.accent ?? const Color(0xFFFF6B00),
                   opening: o,
                   from: _mounted[o.from]?.handle,
                   fromShow: _now.show(o.from),
@@ -818,7 +819,7 @@ class _FilmStageState extends State<FilmStage> {
     // camera's (ShotStage.zoom), never a scale of the picture: a picture
     // laid on a scale is drawn oversampled, and the live layers nested in
     // it came out clipped (the phone's screen black) in a render.
-    if (s.dx != 0 || s.dy != 0) {
+    if (s.dx != 0 || s.dy != 0 || s.turn != 0) {
       final m = Matrix4.translationValues(
         // Whole pixels of the render (two to a point), so what the scene
         // draws lands on the pixel grid it has when still.
@@ -826,6 +827,13 @@ class _FilmStageState extends State<FilmStage> {
         onPixels(s.dy * frame.height),
         0,
       );
+      // Turned about the box's middle (rings: riding in, tilted).
+      if (s.turn != 0) {
+        m
+          ..translateByDouble(box.width / 2, box.height / 2, 0, 1)
+          ..rotateZ(s.turn * math.pi / 180)
+          ..translateByDouble(-box.width / 2, -box.height / 2, 0, 1);
+      }
       // Laid on the move as a finished picture, as every tilted layer is,
       // so the join's pixels are the same on every launch.
       layer = FlatTransform(transform: m, child: layer);
@@ -1111,6 +1119,7 @@ class _MorphLayerState extends State<_MorphLayer> {
 /// from the frame's middle, past the frame's edges.
 class _OpeningLayer extends StatelessWidget {
   const _OpeningLayer({
+    required this.accent,
     required this.opening,
     required this.from,
     required this.fromShow,
@@ -1122,6 +1131,9 @@ class _OpeningLayer extends StatelessWidget {
   });
 
   final SceneOpening opening;
+
+  /// The kit's accent: a pour's colour when it names none, a ring's.
+  final Color accent;
   final SceneStageHandle? from;
   final SceneShow? fromShow;
   final SceneFraming? fromFraming;
@@ -1147,6 +1159,45 @@ class _OpeningLayer extends StatelessWidget {
             Rect.fromCenter(center: p, width: 0, height: 0),
           );
         }
+      }
+      if (opening.kind == JoinKind.pour) {
+        final pour = pourShape(opening, box);
+        final colours = opening.colours.isEmpty
+            ? [
+                accent,
+                Color.lerp(accent, const Color(0xFFFFFFFF), 0.35)!,
+                Color.lerp(accent, const Color(0xFF000000), 0.25)!,
+              ]
+            : [for (final c in opening.colours) Color(c)];
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: ClipPath(
+                clipper: _OpeningClipper(pour.behind),
+                child: child,
+              ),
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(painter: _PourPainter(pour, colours)),
+              ),
+            ),
+          ],
+        );
+      }
+      if (opening.kind == JoinKind.rings) {
+        return Stack(
+          children: [
+            Positioned.fill(child: child),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _RingsPainter(opening, box, accent),
+                ),
+              ),
+            ),
+          ],
+        );
       }
       return ClipPath(
         clipper: _OpeningClipper(openingPath(opening, part, box)),
@@ -1236,4 +1287,147 @@ Path openingPath(SceneOpening o, Rect? part, Size box) {
       }
       return path..close();
   }
+}
+
+/// A pour [o.progress] of the way across [box]: the band of colour (its
+/// leading and trailing edges rolling), what lies behind it (the next
+/// scene), and the line its colours run along (leading edge first).
+({Path behind, Path band, Offset lead, Offset trail}) pourShape(
+  SceneOpening o,
+  Size box,
+) {
+  final e = o.progress.clamp(0.0, 1.0);
+  final across = o.way.dx != 0;
+  final along = across ? box.width : box.height;
+  final side = across ? box.height : box.width;
+  // Along the way it flows: its leading edge from the side it enters to
+  // past the far one; the band 1.3 of the frame deep, so it covers the
+  // whole frame half way.
+  final lead = 2.3 * along * e;
+  final trail = lead - 1.3 * along;
+  double leadAt(double v) =>
+      lead + 0.05 * along * math.sin(v / side * math.pi * 2.6 + e * 5);
+  double trailAt(double v) =>
+      trail + 0.05 * along * math.sin(v / side * math.pi * 2.2 - e * 4 + 1);
+  Offset at(double u, double v) {
+    final forward = (across ? o.way.dx : o.way.dy) > 0;
+    final x = forward ? u : along - u;
+    return across ? Offset(x, v) : Offset(v, x);
+  }
+
+  const n = 40;
+  final behind = Path(), band = Path();
+  final start = at(-along, 0);
+  behind.moveTo(start.dx, start.dy);
+  for (var k = 0; k <= n; k++) {
+    final v = side * k / n;
+    final p = at(trailAt(v), v);
+    behind.lineTo(p.dx, p.dy);
+  }
+  final end = at(-along, side);
+  behind
+    ..lineTo(end.dx, end.dy)
+    ..close();
+  for (var k = 0; k <= n; k++) {
+    final v = side * k / n;
+    final p = at(leadAt(v), v);
+    k == 0 ? band.moveTo(p.dx, p.dy) : band.lineTo(p.dx, p.dy);
+  }
+  for (var k = n; k >= 0; k--) {
+    final v = side * k / n;
+    final p = at(trailAt(v), v);
+    band.lineTo(p.dx, p.dy);
+  }
+  band.close();
+  return (
+    behind: behind,
+    band: band,
+    lead: at(lead, side / 2),
+    trail: at(trail, side / 2),
+  );
+}
+
+/// The pour's band: its colours from its leading edge to its trailing one,
+/// a soft gloss along its leading third, a shade at its edges.
+class _PourPainter extends CustomPainter {
+  _PourPainter(this.pour, this.colours);
+
+  final ({Path behind, Path band, Offset lead, Offset trail}) pour;
+  final List<Color> colours;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cs = colours.length == 1 ? [colours.first, colours.first] : colours;
+    canvas
+      ..drawPath(
+        pour.band.shift(Offset.zero),
+        Paint()
+          ..color = const Color(0x40000000)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
+      )
+      ..drawPath(
+        pour.band,
+        Paint()
+          ..shader = ui.Gradient.linear(pour.lead, pour.trail, cs, [
+            for (var i = 0; i < cs.length; i++) i / (cs.length - 1),
+          ]),
+      )
+      ..save()
+      ..clipPath(pour.band)
+      ..drawPath(
+        pour.band,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            pour.lead,
+            Offset.lerp(pour.lead, pour.trail, 0.4)!,
+            const [Color(0x00FFFFFF), Color(0x55FFFFFF), Color(0x00FFFFFF)],
+            const [0, 0.35, 1],
+          ),
+      )
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_PourPainter old) => true;
+}
+
+/// Rings sliding across [box] the way [o] goes, [o.progress] of the way:
+/// three thin circles of [colour] at their own sizes and paces.
+class _RingsPainter extends CustomPainter {
+  _RingsPainter(this.o, this.box, this.colour);
+
+  final SceneOpening o;
+  final Size box;
+  final Color colour;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final e = o.progress.clamp(0.0, 1.0);
+    final h = box.height;
+    final dir = Offset(o.way.dx, o.way.dy);
+    final shows = math.sin(math.pi * e);
+    for (final (r, pace, lag) in const [
+      (0.55, 1.0, 0.0),
+      (0.38, 1.25, 0.08),
+      (0.78, 0.85, -0.05),
+    ]) {
+      // From beyond the side the next scene comes from, across and out.
+      final k = ((e - lag) * pace).clamp(0.0, 1.0);
+      final travel = -1.4 + 2.8 * k;
+      final c =
+          box.center(Offset.zero) +
+          Offset(dir.dx * box.width, dir.dy * h) * travel * 0.6;
+      canvas.drawCircle(
+        c,
+        h * r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(1.5, box.width / 300)
+          ..color = colour.withValues(alpha: 0.85 * shows),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingsPainter old) => true;
 }

@@ -1,8 +1,8 @@
 // What a layer over the frame can draw besides words and a logo: the kit's
 // icons (one, or a row), a clock face and a curve through labelled points;
 // how each plays (a ring working round an icon, the icons lighting in turn,
-// the clock running, the curve drawing); and a callout, a dashed line from
-// words to the part of the app they name.
+// the clock running, the curve drawing); a ribbon; and the moves toward
+// another layer (a callout's dashed line, a convergence, a flow, a dock).
 //
 // Pure Dart: the scene script, the editor and the renderer read the same
 // timing from here.
@@ -19,7 +19,10 @@ enum FigureKind {
   clock('clock', 'a clock face'),
 
   /// A rising line through a point a label (`curve "Spend|Say it|Done"`).
-  curve('curve', 'a rising line through a point a label');
+  curve('curve', 'a rising line through a point a label'),
+
+  /// A thick ribbon of the accent weaving through the frame (`ribbon`).
+  ribbon('ribbon', 'a ribbon of the accent weaving through the frame');
 
   const FigureKind(this.key, this.about);
 
@@ -157,44 +160,52 @@ List<String> curveLabels(String raw) => [
     if (s.trim().isNotEmpty) s.trim(),
 ];
 
-/// A dashed line drawn from words to a layer they name ([target]: a part,
-/// a phone, other words), from [at] over [length], held after.
-class CalloutClip {
-  /// A callout.
-  const CalloutClip({
+/// A move toward another layer of the scene ([target], by id), from [at]
+/// over [length]: a callout's dashed line from words to what they name, a
+/// part converging on a hub or flowing into the mark and out of it, a
+/// ribbon straightening into a part, a logo docking into one.
+class TargetClip {
+  /// A clip.
+  const TargetClip({
     required this.target,
     required this.at,
     this.length = defaultLength,
   });
 
-  /// How long it takes to draw when a line does not say: 0.5 s.
+  /// How long a callout takes to draw when a line does not say: 0.5 s.
   static const defaultLength = 0.5;
 
-  /// The layer it points at, by id.
+  /// How long a convergence, a flow, a ribbon going into a part or a logo
+  /// docking takes when a line does not say: 0.8 s.
+  static const moveLength = 0.8;
+
+  /// The layer it goes to, by id.
   final String target;
 
-  /// When it starts, and how long it takes to draw, in seconds.
+  /// When it starts, and how long it takes, in seconds.
   final double at, length;
 
   /// As a scene file holds it.
-  Map<String, Object?> toJson() => {
-    'target': target,
-    'at': at,
-    if (length != defaultLength) 'for': length,
-  };
+  Map<String, Object?> toJson() => {'target': target, 'at': at, 'for': length};
 
   /// Reads [toJson]'s form; null for null.
-  static CalloutClip? fromJson(Object? j) {
+  static TargetClip? fromJson(Object? j) {
     if (j is! Map) return null;
-    return CalloutClip(
+    return TargetClip(
       target: '${j['target'] ?? ''}',
       at: (j['at'] as num? ?? 0).toDouble(),
       length: (j['for'] as num? ?? defaultLength).toDouble(),
     );
   }
 
-  /// How far it has drawn at [t], 0 to 1.
+  /// How far it has gone at [t], 0 to 1, fast away and settling.
   double drawnAt(double t) => length <= 0
       ? (t >= at ? 1.0 : 0.0)
       : easeOutCubic(((t - at) / length).clamp(0.0, 1.0));
+
+  /// How far it has gone at [t], 0 to 1, on an ease with no jolt at either
+  /// end (a move that starts and lands in view).
+  double movedAt(double t) => length <= 0
+      ? (t >= at ? 1.0 : 0.0)
+      : smoothStep(((t - at) / length).clamp(0.0, 1.0));
 }

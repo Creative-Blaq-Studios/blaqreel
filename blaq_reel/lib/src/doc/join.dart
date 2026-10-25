@@ -49,7 +49,27 @@ enum JoinKind {
     'whip',
     'Whip',
     'the camera whips sideways, smeared, and stops on the next scene',
+  ),
+
+  /// A thick, glossy band of colour flows in from one side, covers the
+  /// frame, and flows on to leave the next scene.
+  pour(
+    'pour',
+    'Pour',
+    'a glossy band of colour flows across and leaves the next scene',
+  ),
+
+  /// Large thin rings slide across the frame and the next scene arrives
+  /// riding one of them, tilted, then straightens.
+  rings(
+    'rings',
+    'Rings',
+    'thin rings slide across and the next scene rides in on one',
   );
+
+  /// Whether it goes one way (a push, a whip, a pour, rings).
+  bool get hasWay =>
+      this == push || this == whip || this == pour || this == rings;
 
   const JoinKind(this.word, this.label, this.about);
 
@@ -146,7 +166,12 @@ class SceneJoin {
     this.ease = DocEase.smooth,
     this.shape = WipeShape.circle,
     this.part,
+    this.colours = const [],
   });
+
+  /// For a pour, its colours across the band (ARGB), leading edge first;
+  /// empty is the kit's accent.
+  List<int> colours;
 
   /// For a wipe, its shape.
   WipeShape shape;
@@ -174,7 +199,12 @@ class SceneJoin {
   Map<String, Object?> toJson() => {
     'kind': kind.word,
     if (kind != JoinKind.cut) 'length': _num(length),
-    if (kind == JoinKind.push || kind == JoinKind.whip) 'way': way.word,
+    if (kind.hasWay) 'way': way.word,
+    if (colours.isNotEmpty)
+      'colours': [
+        for (final c in colours)
+          '#${(c & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}',
+      ],
     if (kind == JoinKind.wipe) 'shape': shape.word,
     if (kind == JoinKind.iris || kind == JoinKind.wipe) 'part': ?part,
     if (ease != DocEase.smooth) 'ease': ease.key,
@@ -188,6 +218,10 @@ class SceneJoin {
     ease: DocEase.parse(j['ease'] as String?),
     shape: WipeShape.parse(j['shape'] as String?),
     part: j['part'] as String?,
+    colours: [
+      for (final c in j['colours'] as List? ?? const [])
+        0xFF000000 | int.parse('$c'.replaceFirst('#', ''), radix: 16),
+    ],
   );
 
   /// A copy.
@@ -198,6 +232,7 @@ class SceneJoin {
     ease: ease,
     shape: shape,
     part: part,
+    colours: [...colours],
   );
 }
 
