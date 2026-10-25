@@ -35,6 +35,7 @@ import 'pages.dart';
 import 'parallel.dart';
 import 'project.dart';
 import 'export_command.dart';
+import 'remove_command.dart';
 import 'repeat.dart';
 import 'studio.dart';
 import 'variants_cli.dart';
@@ -72,6 +73,7 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(_Storyboard())
         ..addCommand(_Inventory())
         ..addCommand(_Clean())
+        ..addCommand(RemoveCommand())
         ..addCommand(_Media())
         ..addCommand(HeroCommand())
         ..addCommand(ClipCommand())

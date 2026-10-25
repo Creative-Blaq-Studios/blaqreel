@@ -2,6 +2,15 @@
 
 ## Unreleased (render-3d)
 
+### Taking BlaqReel out
+
+- **`remove`**: everything BlaqReel added to an app, taken back out:
+  `app_reels/` (or all but the films' own files with `--keep-films`), the
+  `blaq_reel` dependency and its overrides (an overrides file left empty
+  is deleted), BlaqReel's `.gitignore` lines, and the render app still
+  running; then `flutter pub get`. It lists everything and asks first
+  (`--dry-run`, `--yes`). `~/.blaqreel` is left alone.
+
 ### The build's watchdog
 
 - **A stuck Mac build is caught.** `render`, `stills`, `export`, `repeat`

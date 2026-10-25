@@ -994,6 +994,22 @@ Tell the person:
   environment allows it, and wait for them. Don't start a second render
   while one runs.
 
+## Taking BlaqReel out of an app
+
+When the person asks for BlaqReel gone from their app (or a clean start):
+
+```bash
+dart run blaq_reel remove --dry-run   # what would go
+dart run blaq_reel remove --yes       # after the person says yes
+```
+
+It removes `app_reels/` (or, with `--keep-films`, all but the brief, the
+scripts, the sketches, the copy and the music), the `blaq_reel`
+dependency and its overrides, BlaqReel's `.gitignore` lines, and stops
+the render app; then runs `flutter pub get`. Show the person the dry run's
+list and run it only on their yes: files git does not track are gone for
+good. `~/.blaqreel` stays.
+
 ## Editing an existing film
 
 Read the `.reel` first. Make the smallest edit that does what is asked,

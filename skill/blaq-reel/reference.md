@@ -743,6 +743,7 @@ Also useful with a `.reel`:
 | `voice setup [--whisper\|--no-whisper] [--multilingual]` | Kokoro in `~/.blaqreel`, which voices and times `voice` lines (Python 3.10 to 3.13; about 170 MB, 2 to 12 minutes; nothing system-wide). whisper.cpp's English model only with `--whisper` or when whisper.cpp is installed; its multilingual one only with `--multilingual`. Exits 0 when Kokoro is ready; a missing whisper.cpp is a `!` warning. |
 | `inventory [--find "the settings sheet"]` | The app's screens worth showing, listed with Claude Code into `app_reels/inventory.json`. |
 | `clean [--finals] [--keep 1] [--dry-run]` | Clear out `app_reels/out/`. |
+| `remove [--dry-run] [--yes] [--keep-films] [--no-pub]` | Take BlaqReel back out of the app: `app_reels/` (films, sketches, music, renders, the editor package; `--keep-films` keeps the brief, the scripts, `screens.json`, `copy.md` and `music/`), the `blaq_reel` dependency in its `pubspec.yaml` and in any `pubspec_overrides.yaml` (the app's or its workspace's; a file that held only that is deleted), BlaqReel's lines in `.gitignore`, and the render app still running for it; then `flutter pub get`. It lists everything and asks first (`--yes` does not ask; without a terminal it needs `--yes`). `~/.blaqreel` is never touched. |
 
 ## The build, the lock and the watchdog
 
