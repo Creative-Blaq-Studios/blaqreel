@@ -13,6 +13,7 @@ import '../src/ffmpeg_path.dart';
 import 'categories.dart';
 import 'mac_app.dart';
 import 'mac_render.dart';
+import 'render_progress.dart';
 
 /// `blaq_reel export <film.reel>`.
 class ExportCommand extends Command<int> {
@@ -113,20 +114,31 @@ class ExportCommand extends Command<int> {
         if (r['visible'] as bool) 'BLAQ_REEL_VISIBLE': '1',
       },
     );
-    var last = '';
+    // One line for the whole export: the file being made, the frames of
+    // all of them, the speed and the time left.
+    final all = jobs.fold(0, (n, j) => n + j.frames);
+    final progress = RenderProgress(
+      'export',
+      file: '${File(jobs.first.file).parent.path}/progress.json',
+    );
     queue.changes.stream.listen((_) {
-      for (final run in queue.runs) {
-        if (run.state != JobState.running) continue;
-        final line =
-            '  ${run.job.id}: ${run.message} ${run.written}/${run.job.frames}';
-        if (line != last && (run.written % 60 == 0 || run.written == 0)) {
-          stdout.writeln(line);
-          last = line;
+      var done = 0;
+      String? now;
+      var k = 0;
+      for (final (i, run) in queue.runs.indexed) {
+        if (run.state == JobState.done) done += run.job.frames;
+        if (run.state == JobState.running) {
+          done += run.written;
+          now = run.job.id;
+          k = i + 1;
         }
       }
+      if (now != null) progress.detail = 'file $k of ${jobs.length}: $now';
+      progress.update(RenderStage.drawing, done, all);
     });
     final watch = Stopwatch()..start();
     final runs = await queue.run(jobs);
+    progress.finish(failed: runs.any((r) => r.state != JobState.done));
     stdout.writeln('');
     var failed = 0;
     for (final run in runs) {

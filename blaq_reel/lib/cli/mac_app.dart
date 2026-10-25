@@ -5,10 +5,12 @@
 // when it is missing or older than what it is built from (the app's Dart,
 // its assets, the Mac runner, the pubspecs, and the packages taken by
 // path, BlaqReel among them).
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'build_watch.dart';
+import 'render_progress.dart' show clock;
 
 /// The build `render`, `stills`, `export`, `repeat` and `edit` use unless
 /// `--mode` names another: profile, whose Dart is compiled ahead of time,
@@ -399,6 +401,13 @@ Future<String> ensureMacApp({
           workingDirectory: b.buildRoot,
         );
         final watchdog = stall == null ? null : BuildWatch(p, stall: stall);
+        // A build says little for minutes: say it is still going.
+        final heartbeat = Timer.periodic(
+          const Duration(seconds: 30),
+          (_) => log?.call(
+            'still building: ${clock(watch.elapsedMilliseconds / 1000)} so far',
+          ),
+        );
         final tail = <String>[];
         void keep(String l) {
           sink.writeln(l);
@@ -421,6 +430,7 @@ Future<String> ensureMacApp({
           p.exitCode.then((_) => null),
           if (watchdog != null) watchdog.hung,
         ]);
+        heartbeat.cancel();
         if (stuck != null) {
           final minutes = stall!.inSeconds / 60;
           final where = stuck.isEmpty ? '' : ' (its last line: "$stuck")';

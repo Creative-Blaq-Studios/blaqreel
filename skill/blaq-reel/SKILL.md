@@ -893,6 +893,13 @@ look finds nothing to fix).
 
 ### 8. Render, and export the rest
 
+**Keep the person told while it runs.** A render or an export run in the
+background keeps `progress.json` beside its output (`app_reels/out/render/
+<film>/progress.json`, the export's folder): the stage, frames done of all,
+the share, frames a second and the time left. Read it every few minutes and
+tell the person in a line ("drawing, 41 %, about 6 minutes left"); at the
+end, say the speed the summary prints (frames a second, × real time).
+
 ```bash
 dart run blaq_reel render app_reels/shots/<film>.reel
 ```

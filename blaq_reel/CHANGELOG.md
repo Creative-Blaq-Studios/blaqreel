@@ -2,6 +2,19 @@
 
 ## Unreleased (render-3d)
 
+### Progress while it renders
+
+- **`render`, `stills` and `export` say how far they have got**: the
+  stage (starting, warming up, drawing, finishing), frames done of all,
+  the share, frames a second, the time left and the time so far. One line
+  kept up to date on a terminal; out of one, a line every 15 s and at each
+  new stage. The same is kept in `progress.json` beside the output, for an
+  agent to read while it runs out of sight. An export counts the frames of
+  all its files and names the one being made.
+- A Mac build says it is still going every 30 s.
+- The render's summary adds its speed: frames a second, ms a frame, ×
+  real time.
+
 ### A busy Mac is caught before a render
 
 - **`render`, `stills`, `export` and `repeat` check the Mac first**: when

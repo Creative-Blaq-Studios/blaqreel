@@ -17,6 +17,7 @@ import '../src/export/warm.dart';
 import '../src/ffmpeg_path.dart';
 import 'build_watch.dart';
 import 'mac_app.dart';
+import 'render_progress.dart';
 import 'machine_load.dart';
 
 /// Whether [path] names a scene script, which renders through the Mac app
@@ -430,7 +431,7 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
     if (File(f).existsSync()) File(f).deleteSync();
   }
   final started = DateTime.now();
-  var lastShown = 0;
+  final progress = RenderProgress(run.film, file: '$out/progress.json');
   final result = await run.launch(
     app,
     {
@@ -442,22 +443,20 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
     },
     logFile: '$out/launch.txt',
     show: (l) {
-      // Every line but the progress, which shows every 30 s.
-      final progress =
-          l.contains('warming up') ||
-          (l.contains('frame ') && l.contains(' of '));
-      if (!progress) return true;
-      final now = watch.elapsedMilliseconds;
-      if (now - lastShown < 30000) return false;
-      lastShown = now;
-      return true;
+      // The tracker says every line: progress as one line kept up to
+      // date (or a line every 15 s out of a terminal), the rest as is.
+      progress.feed(l.substring(l.indexOf(appLineMark) + appLineMark.length));
+      return false;
     },
   );
   final reportFile = File('$out/${run.film}.report.json');
   final error = File('$out/error.txt');
-  if (!result.ok ||
-      !reportFile.existsSync() ||
-      reportFile.lastModifiedSync().isBefore(started)) {
+  final ok =
+      result.ok &&
+      reportFile.existsSync() &&
+      !reportFile.lastModifiedSync().isBefore(started);
+  progress.finish(failed: !ok);
+  if (!ok) {
     stderr.writeln(
       'The render failed: ${result.problem ?? 'it wrote no report'}.'
       '${error.existsSync() ? '\n  ${error.readAsLinesSync().first}\n  see ${error.path}' : ''}'
@@ -489,6 +488,7 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
                 '${loud is Map ? ', ${(loud['lufs'] as num).toStringAsFixed(1)} LUFS' : ''}'
           : '  sound: none (the film has nothing to hear)',
     )
+    ..writeln(speedLine(report))
     ..writeln('  report: ${reportFile.path}')
     ..writeln(
       '  time: ${timingLine(run.spent, (report['timings'] as Map?)?.cast<String, Object?>())}',
@@ -505,6 +505,18 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
     await Process.run('open', ['-R', clip]);
   }
   return 0;
+}
+
+/// The render's speed in plain numbers, from its report: how fast against
+/// real time, and how long a frame took on the frame clock.
+String speedLine(Map<String, Object?> report) {
+  final frames = (report['frames'] as num?)?.toDouble() ?? 0;
+  final wall = (report['wallSeconds'] as num?)?.toDouble() ?? 0;
+  final video = (report['videoSeconds'] as num?)?.toDouble() ?? 0;
+  if (frames <= 0 || wall <= 0) return '  speed: not reported';
+  return '  speed: ${(frames / wall).toStringAsFixed(1)} frames a second '
+      '(${(wall / frames * 1000).round()} ms a frame), '
+      '${(video / wall).toStringAsFixed(2)}× real time';
 }
 
 /// What a JSON reel's options do for a `.reel`, a line each for those [r]
@@ -586,7 +598,12 @@ Future<int> stillsSceneScript(ArgResults r, String usage) async {
     'BLAQ_REEL_STILLS': pick.words,
     if (changed) 'BLAQ_REEL_STILLS_KEEP': '1',
   };
-  bool show(String l) => !l.contains('warming up') && !l.contains(' of ');
+  final progress = RenderProgress(run.film, file: '$out/progress.json');
+  bool show(String l) {
+    progress.feed(l.substring(l.indexOf(appLineMark) + appLineMark.length));
+    return false;
+  }
+
   final idle = r['visible'] as bool ? null : warmOf(r, usage);
   if (idle == null) WarmApp.stop(run.warmState);
   final result =
@@ -600,6 +617,7 @@ Future<int> stillsSceneScript(ArgResults r, String usage) async {
               show: show,
             )) ??
       await run.launch(app, job, logFile: '$out/launch.txt', show: show);
+  progress.finish(failed: !result.ok);
   final json = File('$out/stills.json');
   final error = File('$out/error.txt');
   if (!result.ok || !json.existsSync()) {
