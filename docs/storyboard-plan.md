@@ -59,6 +59,25 @@ Checked on Khumio's showcase film (16:9 and 9:16; three of five shots
 marked still, the opening title cut off in 9:16 by its nudge) and the
 step 6 promo (four shapes, seven shots).
 
+## Since step 1 (24 and 25 Oct 2026)
+
+- **It plays.** The page carries the script and plays it: a player for
+  the whole film and every panel, with the camera, the phones, the words,
+  the app's actions on its screens, the joins, the voice as captions and
+  the film's music.
+- **Screens are sketched**, not built: `app_reels/screens.json`, written
+  by the agent from each screen's code.
+- **It comes first**: straight after the questions, under every `asks`;
+  only the person can skip it.
+- **It checks itself**: actions on widgets a screen does not have, typing
+  with no field, scrolls past the top, words over the phone or off the
+  frame, the phone out of the frame, in every shape. The check is the
+  agent's: printed on the command line, never on the page.
+- **Music**: `music: find` has the agent find a free track for commercial
+  use and keep its licence in `app_reels/music/CREDITS.md`.
+- **The build's watchdog**: a build that does nothing for 5 minutes is
+  stopped and made once more.
+
 ## Later, if wanted
 
 Each of these is separate from the board and can wait:
