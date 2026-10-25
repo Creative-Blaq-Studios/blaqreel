@@ -723,6 +723,7 @@ Options `render` and `stills` share (`a .reel` in their help); `export`,
 | `--app <.app or executable>` | Launch that build as it is. |
 | `--mode debug\|profile\|release` | Which build to find or make (profile). |
 | `--no-build` | Use the build that is there, even when stale (it says so). |
+| `--build-stall <s>\|off` | Stop a build that does nothing (no CPU in any of its processes, no output) for this long, and build once more; stuck twice, give up with where it stood (300). |
 | `--out <dir>` | Write there instead. |
 | `--lock <dir>\|none` | The render lock (default: the machine's, below). |
 | `--start-timeout <s>\|off` | Kill a launch that draws no first frame in this long, and launch once more (120). |
@@ -747,8 +748,10 @@ Also useful with a `.reel`:
 
 **Where the build is.** The editor package's
 `app_reels/editor/build/macos/Build/Products/<Mode>/*.app`, made with
-`nice flutter build macos --<mode> -t ../editor_main.dart` in
-`app_reels/editor/`. An app without the editor package (one that keeps
+`nice flutter build macos --<mode> --no-tree-shake-icons -t
+../editor_main.dart` in `app_reels/editor/` (the icon fonts are left
+whole: the render app needs no smaller one, and the step that shrinks
+them once hung a build). An app without the editor package (one that keeps
 `blaq_reel` in its own `dependencies`) uses its own `build/macos/…`, made
 with `-t app_reels/editor_main.dart`. The build's log goes to
 `app_reels/out/build/`.
@@ -767,6 +770,13 @@ film's 600 frames were byte for byte the same in both). A build takes minutes (2
 machine), and the first launch of a fresh build is slower than the next.
 `--no-build` uses the build as it is (saying it is stale), and `--app`
 names another build to use as it is.
+
+**The build's watchdog.** A build is slow, but it is never idle: one of
+its processes (Flutter's, Xcode's and the compilers it starts) is always
+spending CPU, or it prints. A build that does neither for
+`--build-stall` (300 s) is stuck: the command stops it and everything it
+started, says what it last printed, and builds once more; stuck again, it
+gives up and says so. Its log keeps a line where it was stopped.
 
 **The render lock.** One render at a time on a machine. The lock is a
 folder made with `mkdir` and removed after, so commands, the editor's

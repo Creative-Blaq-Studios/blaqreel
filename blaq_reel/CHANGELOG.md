@@ -2,6 +2,17 @@
 
 ## Unreleased (render-3d)
 
+### The build's watchdog
+
+- **A stuck Mac build is caught.** `render`, `stills`, `export`, `repeat`
+  and `edit` watch the build: one that spends no CPU in any of its
+  processes and prints nothing for `--build-stall` (300 s) is stopped,
+  whole, and made once more; stuck twice, the command gives up and says
+  where it stood. A build once sat 45 minutes in Flutter's icon-font step.
+- Builds leave the icon fonts whole (`--no-tree-shake-icons`): the render
+  app needs no smaller one, and the step that shrinks them is the one that
+  hung.
+
 ### The storyboard
 
 - **`storyboard <film>.reel`**: the film's plan as one page, from its

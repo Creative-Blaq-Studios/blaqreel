@@ -8,6 +8,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'build_watch.dart';
+
 /// The build `render`, `stills`, `export`, `repeat` and `edit` use unless
 /// `--mode` names another: profile, whose Dart is compiled ahead of time,
 /// so a render draws, captures and hashes its frames several times faster
@@ -276,6 +278,9 @@ class MacAppBuild {
     'build',
     'macos',
     '--$mode',
+    // The render app has no use for a smaller icon font, and the step that
+    // makes it (font-subset) once hung a build for 45 minutes.
+    '--no-tree-shake-icons',
     '-t',
     buildTarget,
   ];
@@ -343,12 +348,15 @@ class SourceSet {
 /// Finds the app's Mac build for a render, building it first when it is
 /// missing or stale (unless [build] is false). Returns the executable.
 /// [log] hears what it does; a failed build throws [StateError] with the
-/// end of its output.
+/// end of its output. A build that does nothing for [stall] (no CPU, no
+/// output: [BuildWatch]) is stopped and made once more; stuck twice, it
+/// throws. A null [stall] watches nothing.
 Future<String> ensureMacApp({
   required String root,
   String mode = defaultBuildMode,
   String target = MacAppBuild.defaultTarget,
   bool build = true,
+  Duration? stall = BuildWatch.defaultStall,
   void Function(String message)? log,
 }) async {
   final b = MacAppBuild(root, mode: mode, target: target);
@@ -378,40 +386,87 @@ Future<String> ensureMacApp({
       );
       final watch = Stopwatch()..start();
       final sink = logFile.openWrite();
-      // Builds are heavy; let renders and the rest of the machine go first.
-      final niceExists = File('/usr/bin/nice').existsSync();
-      final p = await Process.start(niceExists ? '/usr/bin/nice' : 'flutter', [
-        if (niceExists) ...['-n', '10', 'flutter'],
-        ...b.buildArguments,
-      ], workingDirectory: b.buildRoot);
-      final tail = <String>[];
-      void keep(String l) {
-        sink.writeln(l);
-        tail.add(l);
-        if (tail.length > 30) tail.removeAt(0);
-      }
-
-      final a = p.stdout
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())
-          .listen(keep)
-          .asFuture<void>();
-      final c = p.stderr
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())
-          .listen(keep)
-          .asFuture<void>();
-      final code = await p.exitCode;
-      // Taken as futures when listened to: one taken after its stream ended
-      // would never complete, and the command would just stop.
-      await a.catchError((Object _) {});
-      await c.catchError((Object _) {});
-      await sink.close();
-      if (code != 0) {
-        throw StateError(
-          'The Mac build failed (exit $code; ${logFile.path}):\n${tail.join('\n')}',
+      for (var attempt = 1; ; attempt++) {
+        // Builds are heavy; let renders and the rest of the machine go
+        // first.
+        final niceExists = File('/usr/bin/nice').existsSync();
+        final p = await Process.start(
+          niceExists ? '/usr/bin/nice' : 'flutter',
+          [
+            if (niceExists) ...['-n', '10', 'flutter'],
+            ...b.buildArguments,
+          ],
+          workingDirectory: b.buildRoot,
         );
+        final watchdog = stall == null ? null : BuildWatch(p, stall: stall);
+        final tail = <String>[];
+        void keep(String l) {
+          sink.writeln(l);
+          watchdog?.heard(l);
+          tail.add(l);
+          if (tail.length > 30) tail.removeAt(0);
+        }
+
+        final a = p.stdout
+            .transform(utf8.decoder)
+            .transform(const LineSplitter())
+            .listen(keep)
+            .asFuture<void>();
+        final c = p.stderr
+            .transform(utf8.decoder)
+            .transform(const LineSplitter())
+            .listen(keep)
+            .asFuture<void>();
+        final stuck = await Future.any<String?>([
+          p.exitCode.then((_) => null),
+          if (watchdog != null) watchdog.hung,
+        ]);
+        if (stuck != null) {
+          final minutes = stall!.inSeconds / 60;
+          final where = stuck.isEmpty ? '' : ' (its last line: "$stuck")';
+          sink.writeln(
+            'blaq_reel: the build did nothing for '
+            '${minutes.toStringAsFixed(minutes == minutes.roundToDouble() ? 0 : 1)} '
+            'min$where: stopped',
+          );
+          await watchdog!.stop();
+          await p.exitCode.timeout(
+            const Duration(seconds: 10),
+            onTimeout: () => -1,
+          );
+          await a.catchError((Object _) {});
+          await c.catchError((Object _) {});
+          if (attempt == 1) {
+            log?.call(
+              'the build was stuck: nothing happened for '
+              '${stall.inSeconds} s$where; stopped it, building once more',
+            );
+            continue;
+          }
+          await sink.close();
+          throw StateError(
+            'The Mac build got stuck twice: nothing happened for '
+            '${stall.inSeconds} s$where (${logFile.path}). Close Xcode and '
+            'other builds, then run it again; --build-stall off waits '
+            'forever.',
+          );
+        }
+        watchdog?.done();
+        final code = await p.exitCode;
+        // Taken as futures when listened to: one taken after its stream
+        // ended would never complete, and the command would just stop.
+        await a.catchError((Object _) {});
+        await c.catchError((Object _) {});
+        if (code != 0) {
+          await sink.close();
+          throw StateError(
+            'The Mac build failed (exit $code; ${logFile.path}):\n'
+            '${tail.join('\n')}',
+          );
+        }
+        break;
       }
+      await sink.close();
       log?.call(
         'built in ${(watch.elapsedMilliseconds / 1000).toStringAsFixed(0)} s',
       );

@@ -15,6 +15,7 @@ import '../src/export/stills.dart';
 import '../src/export/timings.dart';
 import '../src/export/warm.dart';
 import '../src/ffmpeg_path.dart';
+import 'build_watch.dart';
 import 'mac_app.dart';
 
 /// Whether [path] names a scene script, which renders through the Mac app
@@ -44,6 +45,14 @@ void addBuildOptions(ArgParser p, {String prefix = ''}) {
       help:
           '${prefix}build the Mac app when it is missing or stale. '
           '--no-build uses whatever build is there.',
+    )
+    ..addOption(
+      'build-stall',
+      valueHelp: 'SECONDS|off',
+      help:
+          '${prefix}stop a build that does nothing (no CPU, no output) for '
+          'this long and build once more; stuck twice, give up. Default '
+          '${BuildWatch.defaultStall.inSeconds}.',
     );
 }
 
@@ -71,6 +80,7 @@ Future<String> macAppOf(
       root: root,
       mode: r['mode'] as String,
       build: r['build'] as bool,
+      stall: buildStallOf(r, usage),
       log: log,
     );
   } on StateError catch (e) {
@@ -150,6 +160,23 @@ String? lockOf(ArgResults r, {bool byDefault = true}) {
   return o.trim() == 'machine'
       ? RenderLock.machineDefault()
       : RenderLock.fromOption(o);
+}
+
+/// How long [r]'s `--build-stall` lets a build do nothing (null: off).
+Duration? buildStallOf(ArgResults r, String usage) {
+  final o = r.options.contains('build-stall')
+      ? r['build-stall'] as String?
+      : null;
+  if (o == null) return BuildWatch.defaultStall;
+  if (o.trim() == 'off') return null;
+  final s = int.tryParse(o.trim());
+  if (s == null || s < 30) {
+    throw UsageException(
+      '--build-stall takes seconds (30 or more) or off, not "$o".',
+      usage,
+    );
+  }
+  return Duration(seconds: s);
 }
 
 /// The watchdog [r]'s `--start-timeout` and `--stall-timeout` ask for.

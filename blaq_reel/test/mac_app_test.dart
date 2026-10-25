@@ -111,6 +111,7 @@ void main() {
         'build',
         'macos',
         '--profile',
+        '--no-tree-shake-icons',
         '-t',
         '../editor_main.dart',
       ]);
