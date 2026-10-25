@@ -1,0 +1,83 @@
+---
+title: BlaqReel
+description: Promo videos and walkthroughs made from a Flutter app's real screens.
+template: splash
+hero:
+  title: Films from your app's real screens
+  tagline: BlaqReel puts a Flutter app's own widgets, running live, on a 3D phone, moves a camera round it, lifts parts off the glass and sets words, music and a voice over it. Your AI agent writes the film; a Mac renders it.
+  image:
+    html: '<video class="hero-film" src="clips/s8-worked.mp4" autoplay muted loop playsinline aria-label="A 17-second launch film of Khumio made by BlaqReel"></video>'
+  actions:
+    - text: Quick start
+      link: start/quick-start/
+      icon: right-arrow
+    - text: See the techniques
+      link: techniques/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+<div class="numbers not-content">
+  <div><b>89</b><span>techniques, each with a clip</span></div>
+  <div><b>17</b><span>moving grounds</span></div>
+  <div><b>1</b><span>plain-text script a film</span></div>
+  <div><b>0</b><span>lines changed in your app</span></div>
+</div>
+
+## How a film gets made
+
+<div class="flow not-content">
+  <div><b>01 · Brief</b><span>A few questions. Each has "You decide".</span></div>
+  <div><b>02 · Storyboard</b><span>A page that plays the film, in a moment.</span></div>
+  <div><b>03 · Stills</b><span>A contact sheet from the real app.</span></div>
+  <div><b>04 · Render</b><span>The MP4, frame by frame on a Mac.</span></div>
+  <div><b>05 · Export</b><span>Every shape, clips, see-through layers.</span></div>
+</div>
+
+Nothing heavy runs until you have seen the stage before it. [Making a film](start/making-a-film/) goes through each one.
+
+## What it does
+
+<CardGrid>
+  <Card title="Real widgets, not mock-ups" icon="seti:dart">
+    The film runs your app's own screens. A lifted card is the real card; an amount typed into a field is formatted by the app. Change the app, render again, and the film follows.
+  </Card>
+  <Card title="A 3D phone and a camera" icon="rocket">
+    The phone turns, drops in and explodes into layers. The camera pushes into the screen, racks focus and flies from phone to phone.
+  </Card>
+  <Card title="Words, grounds and sound" icon="pencil">
+    Titles that build word by word, swap, type and glow; seventeen moving grounds; music, cues and a voice-over with captions.
+  </Card>
+  <Card title="Your agent does the work" icon="star">
+    The skill teaches Claude Code, Codex, Cursor or any agent to ask the questions, write the film, show you the storyboard and render it.
+  </Card>
+</CardGrid>
+
+## Techniques
+
+<img src="media/techniques.webp" alt="Six techniques rendered on Khumio: an exploded view, a fan of cards, a card becoming the next, rack focus, a hand-off between phones and a flight across screens" width="1200" />
+
+A film is not a template. Each beat takes the technique that shows what the app did. [All 89, with clips](techniques/).
+
+## A film is a script
+
+```
+scene "wallet" 3.6s
+  camera
+    at 0s turn -18° tilt 10° distance 15 fov 35° ease cinematic
+    focus on part-0 at 1.4s for 0.7s blur 10
+  phone home
+    part WalletSummaryCard
+      lift at 1.1s
+      at 1.9s move 0 -10 170 ease spring
+
+crossfade for 0.5s
+```
+
+A `.reel` file in `app_reels/shots/` that you, your agent or the Mac editor write. [The scene script](reference/scene-script/) has every line.
+
+<CardGrid>
+  <LinkCard title="Quick start" description="What you need, and the one prompt to give your agent." href="start/quick-start/" />
+  <LinkCard title="Examples" description="Whole films, and the scripts that made them." href="examples/" />
+</CardGrid>

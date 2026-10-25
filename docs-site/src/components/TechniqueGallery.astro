@@ -1,0 +1,263 @@
+---
+// Every technique a film can use, each with a clip of it rendered on
+// Khumio and the `.reel` lines that make it. The data is
+// src/data/techniques.json; blaq_reel/test/docs_techniques_test.dart
+// parses every line, so a card never shows a line that does not work.
+import data from '../data/techniques.json';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const kinds = Object.entries(data.kinds as Record<string, string>);
+const byKind = kinds.map(([id, label]) => ({
+  id,
+  label,
+  items: data.techniques.filter((t) => t.kind === id),
+}));
+---
+
+<div class="tg not-content">
+  <div class="tg-bar" role="toolbar" aria-label="Show techniques">
+    <button type="button" class="tg-chip" aria-pressed="true" data-kind="all">
+      All <span>{data.techniques.length}</span>
+    </button>
+    {
+      byKind.map((k) => (
+        <button type="button" class="tg-chip" aria-pressed="false" data-kind={k.id}>
+          {k.label} <span>{k.items.length}</span>
+        </button>
+      ))
+    }
+    <input class="tg-search" type="search" placeholder="Search: blur, phone, count…" aria-label="Search techniques" />
+  </div>
+
+  {
+    byKind.map((k) => (
+      <section class="tg-section" data-kind={k.id} aria-labelledby={`tg-${k.id}`}>
+        <h2 id={`tg-${k.id}`}>{k.label}</h2>
+        <div class="tg-grid">
+          {k.items.map((t) => (
+            <article class="tg-card" id={t.id} data-text={`${t.name} ${t.what} ${t.line}`.toLowerCase()}>
+              <div class="tg-media">
+                {t.clip ? (
+                  <video
+                    muted
+                    loop
+                    playsinline
+                    preload="none"
+                    data-src={`${base}/clips/${t.clip}.mp4`}
+                    style={`aspect-ratio: ${t.ar}`}
+                    aria-label={`${t.name}, rendered on Khumio`}
+                  />
+                ) : (
+                  <div class="tg-none">No clip: a setting on another technique</div>
+                )}
+              </div>
+              <div class="tg-body">
+                <h3>
+                  <a href={`#${t.id}`}>{t.name}</a>
+                </h3>
+                <p>{t.what}</p>
+                {t.eg && <p class="tg-eg">{t.eg}</p>}
+                <pre><code>{t.line}</code></pre>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+    ))
+  }
+  <p class="tg-empty" hidden>Nothing matches.</p>
+</div>
+
+<style>
+  .tg {
+    --tg-line: #222;
+    --tg-surface: #0d0d0d;
+    --tg-deep: #080808;
+    --tg-muted: #9a9a9a;
+    display: grid;
+    gap: 2.5rem;
+    margin-top: 1.5rem;
+  }
+  :root[data-theme='light'] .tg {
+    --tg-line: #e2e2e2;
+    --tg-surface: #fafafa;
+    --tg-deep: #f2f2f2;
+    --tg-muted: #555;
+  }
+  .tg-bar {
+    position: sticky;
+    top: calc(var(--sl-nav-height, 3.5rem) + 0.5rem);
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0.6rem;
+    border: 1px solid var(--tg-line);
+    background: var(--sl-color-black);
+  }
+  @media (max-width: 50rem) {
+    .tg-bar {
+      position: static;
+    }
+  }
+  .tg-chip {
+    font: 500 0.75rem var(--sl-font-mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--tg-line);
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+  }
+  .tg-chip span {
+    color: var(--sl-color-gray-3);
+  }
+  .tg-chip[aria-pressed='true'] {
+    border-color: var(--sl-color-accent);
+    color: var(--sl-color-white);
+  }
+  .tg-chip[aria-pressed='true'] span {
+    color: var(--sl-color-accent);
+  }
+  .tg-search {
+    flex: 1 1 12rem;
+    min-width: 0;
+    font: 0.85rem var(--sl-font-mono);
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--tg-line);
+    background: var(--tg-deep);
+    color: var(--sl-color-white);
+  }
+  .tg-section h2 {
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    font-size: 1.4rem;
+    margin: 0 0 1rem;
+    color: var(--sl-color-white);
+  }
+  .tg-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: 1rem;
+    align-items: start;
+  }
+  .tg-card {
+    border: 1px solid var(--tg-line);
+    background: var(--tg-surface);
+    min-width: 0;
+    scroll-margin-top: 9rem;
+  }
+  .tg-card:target {
+    border-color: var(--sl-color-accent);
+  }
+  .tg-media {
+    background: var(--tg-deep);
+    border-bottom: 1px solid var(--tg-line);
+  }
+  .tg-media video {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .tg-none {
+    padding: 2rem 1rem;
+    font: 0.75rem var(--sl-font-mono);
+    color: var(--tg-muted);
+    text-align: center;
+  }
+  .tg-body {
+    padding: 0.8rem;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .tg-body h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 800;
+  }
+  .tg-body h3 a {
+    color: var(--sl-color-white);
+    text-decoration: none;
+  }
+  .tg-body p {
+    margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--sl-color-gray-2);
+  }
+  .tg-body .tg-eg {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    color: var(--tg-muted);
+  }
+  .tg-body pre {
+    margin: 0;
+    padding: 0.6rem;
+    background: var(--tg-deep);
+    border: 1px solid var(--tg-line);
+    overflow-x: auto;
+    font: 0.72rem/1.5 var(--sl-font-mono);
+    color: #ffb980;
+  }
+  :root[data-theme='light'] .tg-body pre {
+    color: #b34a00;
+  }
+  .tg-empty {
+    color: var(--tg-muted);
+  }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>('.tg')!;
+  const chips = [...root.querySelectorAll<HTMLButtonElement>('.tg-chip')];
+  const search = root.querySelector<HTMLInputElement>('.tg-search')!;
+  const sections = [...root.querySelectorAll<HTMLElement>('.tg-section')];
+  const empty = root.querySelector<HTMLElement>('.tg-empty')!;
+  let kind = 'all';
+
+  // Clips load and play only while on screen.
+  const seen = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        const v = e.target as HTMLVideoElement;
+        if (e.isIntersecting) {
+          if (!v.src) v.src = v.dataset.src!;
+          v.play().catch(() => {});
+        } else {
+          v.pause();
+        }
+      }
+    },
+    { rootMargin: '200px' },
+  );
+  for (const v of root.querySelectorAll<HTMLVideoElement>('video')) {
+    seen.observe(v);
+  }
+
+  function show() {
+    const q = search.value.trim().toLowerCase();
+    let any = false;
+    for (const s of sections) {
+      let n = 0;
+      for (const c of s.querySelectorAll<HTMLElement>('.tg-card')) {
+        const on = (kind === 'all' || s.dataset.kind === kind) && (!q || c.dataset.text!.includes(q));
+        c.hidden = !on;
+        if (on) n++;
+      }
+      s.hidden = n === 0;
+      any ||= n > 0;
+    }
+    empty.hidden = any;
+  }
+
+  for (const c of chips) {
+    c.addEventListener('click', () => {
+      kind = c.dataset.kind!;
+      for (const o of chips) o.setAttribute('aria-pressed', String(o === c));
+      show();
+    });
+  }
+  search.addEventListener('input', show);
+</script>

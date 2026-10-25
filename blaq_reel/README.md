@@ -16,10 +16,11 @@ and the command line (`dart run blaq_reel …`) with the studio.
   ElevenLabs) or your own recording, or silent and paced for reading; with
   captions, chapters, a poster image, loops, other languages and hooks.
 
-**The full guide is the repository's [README](../README.md):** setting it
-up in an app, narrated walkthroughs, the looks, the studio and its builder,
-the spec formats, the command line, the building blocks, and
-troubleshooting. Narrated reels in full: [docs/narration.md](../docs/narration.md).
+**The guides are in the repository's [`docs/guide/`](../docs/guide)**, and
+its [README](../README.md) is the way in: making a film, setting it up in
+an app, narrated walkthroughs, the looks, the studio, the spec formats,
+the command line, the building blocks, and troubleshooting. The docs site
+(`docs-site/`) renders them all, with every technique and its clip. Narrated reels in full: [docs/narration.md](../docs/narration.md).
 What changed, release by release, is in [CHANGELOG.md](CHANGELOG.md).
 
 ```bash

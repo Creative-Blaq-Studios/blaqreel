@@ -2,6 +2,25 @@
 
 ## Unreleased (render-3d)
 
+### A docs site, and a README with examples
+
+- **The README is short and shows films**: a launch film of Khumio, six 3D
+  techniques and four ways words arrive, as moving pictures; how a film
+  gets made in five stages; the quick start; a piece of script; and a map
+  of the documentation.
+- **The rest of the old README is in `docs/guide/`**, a page a subject:
+  quick start, how it works, making a film (new: the brief, the
+  storyboard, stills, the render and the rest, and how the Mac is looked
+  after), setting it up, the command line, troubleshooting, and the older
+  JSON reels' narration, studio, specs and packs.
+- **`docs-site/`, the docs site** (Astro Starlight, in the Creative Blaq
+  theme): it renders the guides, the skill's files, `INSTALL.md` and this
+  changelog as pages, with search, so each is written once. Its own pages
+  are the home, the examples and **the technique gallery**: 89 techniques,
+  each with a clip rendered on Khumio and the lines that make it,
+  filtered by kind or searched. A test parses every line on the gallery,
+  so it never shows one that does not work.
+
 ### Progress while it renders
 
 - **`render`, `stills` and `export` say how far they have got**: the

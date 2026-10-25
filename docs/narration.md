@@ -9,7 +9,7 @@ to it, finds when each word is spoken, and moves every anchor onto its word.
 With no voice, the same script paces itself for reading.
 
 This page is the complete reference for narrated specs and the plan they
-make. The [README](../README.md) is the tour; [`looks.md`](looks.md) shows
+make. [Narrated walkthroughs](guide/narrated.md) is the tour; [`looks.md`](looks.md) shows
 every look; [`contributing-looks.md`](contributing-looks.md) is how to add
 one.
 

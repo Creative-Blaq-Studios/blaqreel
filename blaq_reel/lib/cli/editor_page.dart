@@ -2565,7 +2565,7 @@ function drawLib() {
       <p class="note">Or drop pictures from your computer onto the frame. They are kept in <span class="mono">app_reels/media/</span>.</p>
       <div class="sec-t">Over the reel</div>${specMedia().length ? specMedia().map(({ m, i }) => `<button class="row-item" data-media="${i}"><span class="ic">${mediaThumb(m) ? `<img src="${esc(mediaThumb(m))}" alt="" style="max-width:26px;max-height:26px">` : ICON.media}</span><span><b>${esc(mediaName(m))}</b><small>${(m.at || 0).toFixed(1)}–${m.until != null ? (+m.until).toFixed(1) + ' s' : 'the end'}${m.behind ? ' · behind' : ''}</small></span><span></span></button>`).join('') : '<p class="note">No pictures or clips over the reel yet.</p>'}
       <div class="sec-t">Hand</div><p class="note">${s.hand ? esc(JSON.stringify(s.hand)) : 'A fingertip draws the taps.'}</p>
-      <p class="note">Pictures and clips over the reel go in the spec's <span class="mono">"media"</span> (README → Media).</p>
+      <p class="note">Pictures and clips over the reel go in the spec's <span class="mono">"media"</span> (docs/guide/specs.md → Media).</p>
       <div class="sec-t">3D hero clips</div><div id="heroList"><p class="note">${FIX ? 'Hero scenes are listed in the studio.' : 'Reading app_reels/hero/…'}</p></div>
       <p class="note">Rendered in Chrome from <span class="mono">app_reels/hero/</span>; a draft takes seconds. Place one with <span class="mono">"open": {"hero": …}</span> or the <b>3D hero clip</b> action on a word.</p>`;
     B.innerHTML += `<div class="sec-t">Device clips</div><div id="clipList"><p class="note">${FIX ? 'Device clips are listed in the studio.' : 'Reading app_reels/clips/…'}</p></div>

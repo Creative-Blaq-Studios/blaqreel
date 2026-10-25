@@ -1,0 +1,22 @@
+{
+  "name": "blaqreel-docs",
+  "type": "module",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "sync": "node scripts/sync.mjs",
+    "dev": "node scripts/sync.mjs && astro dev",
+    "build": "node scripts/sync.mjs && astro build",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.25.4",
+    "astro": "4.11.6",
+    "sharp": "^0.33.0",
+    "zod": "3.23.8"
+  },
+  "overrides": {
+    "@astrojs/sitemap": "3.2.1"
+  }
+}

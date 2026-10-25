@@ -1,0 +1,78 @@
+# Quick start
+
+BlaqReel makes promo videos and walkthroughs from a Flutter app's real
+screens. Most people never run it by hand: an AI agent (Claude Code, Codex,
+Cursor or another) reads its skill and makes the film, asking you only
+what it needs.
+
+## What you need
+
+- A Mac with Xcode and a Metal GPU (any Apple silicon Mac).
+- Flutter 3.47 or newer.
+- FFmpeg with libx264 (`brew install ffmpeg`).
+- Access to the repository, `Creative-Blaq-Studios/blaqreel` on GitHub (it
+  is private).
+
+## Ask your agent
+
+In your Flutter app's folder, ask:
+
+> Install BlaqReel in this Flutter app. Its install guide is INSTALL.md in
+> the private GitHub repository Creative-Blaq-Studios/blaqreel (read it
+> with `gh api -H "Accept: application/vnd.github.raw"
+> repos/Creative-Blaq-Studios/blaqreel/contents/INSTALL.md`). Then make a
+> 30-second vertical promo of sharing a wallet and Say it.
+
+What happens next:
+
+1. **It installs the skill.** The agent signs `git` in through the GitHub
+   CLI and clones BlaqReel to `~/.blaqreel`. Nothing is added to your app
+   yet.
+2. **It asks a few questions,** each with a "You decide" option: how much
+   you want to decide, the shape and length, voice and music; then the
+   features by name, the pace, the look and where the music comes from.
+   "Decide everything for me" skips the rest. The answers are kept in
+   `app_reels/brief.md`, so the next film starts from them.
+3. **It shows you the storyboard.** A page that plays the film, its
+   camera, words and music, over sketches of your screens. You say yes, or
+   leave a note on any shot and get a new board. Nothing is built until you
+   say yes.
+4. **It sets the app up and shows you stills.** One dev dependency, then
+   `app_reels/`: a host that draws your screens with no backend, and a kit
+   of the screens the film shows. A contact sheet of stills from the real
+   app comes next, for your notes.
+5. **It renders the film,** then the other shapes you asked for.
+
+[Making a film](making-a-film.md) goes through each step.
+
+## By hand
+
+```bash
+dart run blaq_reel doctor                               # what is missing, each with its fix
+dart run blaq_reel init                                 # app_reels/, and app_reels/editor/ on a Mac
+dart run blaq_reel storyboard app_reels/shots/first.reel  # the film as a page that plays, in a moment
+dart run blaq_reel stills app_reels/shots/first.reel      # builds the Mac app (minutes, once), then contact.png
+dart run blaq_reel render app_reels/shots/first.reel      # app_reels/out/render/first/first.mp4
+dart run blaq_reel export app_reels/shots/first.reel      # the other shapes, clips, see-through layers
+```
+
+To change a film by hand, open the editor on it:
+
+```bash
+dart run blaq_reel edit app_reels/shots/first.reel
+```
+
+## Updating
+
+> Update BlaqReel: pull ~/.blaqreel, run flutter pub upgrade blaq_reel in
+> the app and in app_reels/editor, then dart run blaq_reel init.
+
+## Taking it out
+
+```bash
+dart run blaq_reel remove --dry-run   # what would go
+dart run blaq_reel remove             # lists it all and asks first
+```
+
+It removes `app_reels/`, the dependency and BlaqReel's `.gitignore` lines.
+`--keep-films` keeps the brief, the scripts and the music.

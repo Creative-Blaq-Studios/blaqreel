@@ -13,13 +13,15 @@ narrated walkthroughs. It has these parts:
 | --- | --- |
 | `blaq_reel/` | A Dart package: the Mac editor and 3D renderer for `.reel` scene scripts (`lib/editor.dart`; `lib/src/doc/`, `script/`, `shot/`, `stage3d/`, `editor/`, `sound/`, `export/`, `notes/`), the older engine (`lib/src/`), the narration core and looks (`lib/src/narration/`, `lib/src/looks/`), the style packs (`lib/src/packs/`), and the command-line tool with its browser studio (`lib/cli/`, `bin/`). |
 | `skill/blaq-reel/` | An agent skill: `SKILL.md` (how an agent makes a film headless on a Mac: install, doctor, init, the host and kit, a `.reel`, stills and notes, render and export), `reference.md` (every command, the `.reel` lines in brief, the build, lock and watchdog, and the older JSON reels: their specs, Dart API and commands), `MOTION.md` (how a reel moves: eases, durations, the camera, bans) and `TECHNIQUES.md` (every technique a film can use, the styles as mixes, the variety rules and a worked example). Agents in *other* repositories read it to use BlaqReel. |
-| `docs/` | `scene-script.md` (the `.reel` grammar: the contract the script code works to), `HANDOFF.md`, `fresh/` and `step*/` (reports on how the Mac path was built and tested), `narration.md` (the narrated spec, the plan and the files: the contract the narration code works to), `looks.md` (the 24 looks), `contributing-looks.md` (how to add one), the examples `narration-spec.example.json` and `narration-plan.example.json`, and `media/` for the README. |
+| `docs/` | `guide/` (the guides for people: quick start, how it works, making a film, setting up, the command line, troubleshooting, and the older JSON reels' narration, studio, specs and packs), `scene-script.md` (the `.reel` grammar: the contract the script code works to), `HANDOFF.md`, `fresh/` and `step*/` (reports on how the Mac path was built and tested), `narration.md` (the narrated spec, the plan and the files: the contract the narration code works to), `looks.md` (the 24 looks), `contributing-looks.md` (how to add one), the examples `narration-spec.example.json` and `narration-plan.example.json`, and `media/` for the README and the guides. |
+| `docs-site/` | The docs site (Astro Starlight): `scripts/sync.mjs` turns the guides, the skill's files, `INSTALL.md` and the changelog into its pages, so each is written once; its own pages are the home, the technique gallery (`src/data/techniques.json` with a clip of each in `public/clips/`) and the examples. `npm run dev` from there. |
 
 Apps use BlaqReel as a dev dependency; their reels live in their own
 `app_reels/` folder. `INSTALL.md` sets one up, and `reference.md` shows a
 host, a kit, a spec and a Dart reel in full.
 
-`README.md` is the guide for people. `blaq_reel/CHANGELOG.md` records what
+`README.md` is the way in for people, with examples; the guides in
+`docs/guide/` hold the rest. `blaq_reel/CHANGELOG.md` records what
 changed.
 
 ## The rule: documentation changes with the code
@@ -32,18 +34,20 @@ When you change any of the following, update the files listed against it:
 
 | You changed | Update |
 | --- | --- |
-| A command or option in `lib/cli/cli.dart` | `reference.md` → The command line; `README.md` → The command line; `SKILL.md` if the workflow uses it |
-| A spec key (anything `lib/src/spec.dart` reads) | `reference.md` → The spec; `README.md` → Promos as data |
-| A narrated spec key, action, reveal, transition or plan field (`lib/src/narration/`) | `docs/narration.md` first (it is the contract), then `reference.md` → Narrated reels and `README.md` → Narrated walkthroughs; `narration-plan.example.json` if the plan's shape changed |
-| A look (`lib/src/looks/`) | `docs/looks.md`, the look tables in `README.md` and `reference.md`; `docs/contributing-looks.md` if a look can now set something new |
-| The engine's public API (`lib/src/`, `lib/src/packs/`) | `reference.md` → Reels in Dart; `README.md` → The building blocks |
-| The studio or its editor (`lib/cli/studio*.dart`, `editor_page.dart`, `editor/`) | `README.md` → The studio; `docs/narration.md` → The studio's endpoints; `SKILL.md` if it changes how a person and an agent work together |
-| A voice provider, a setup step or an environment variable (`lib/cli/voice/`) | `INSTALL.md` step 10; `docs/narration.md` → Voice and timing; `README.md` → Requirements |
-| Where files go (`app_reels/out/`, `app_reels/media/`) | `reference.md` → Output; `README.md` → Output |
-| Setting up in an app (`init`, `doctor`, the editor package, the host, the kit) | `INSTALL.md`; `SKILL.md` → steps 3–5; `reference.md` → Setting up, The host and the kit; `README.md` → Quick start and Set it up in an app |
-| The brief (`lib/cli/brief.dart`, `features.dart`: its keys, values, paces, grounds, `brief --features`) | `reference.md` → The brief first (it is the format), then `SKILL.md` → steps 2 and 4 (the questions), `INSTALL.md` steps 4 and 7, `README.md` → Quick start and The command line |
+| A command or option in `lib/cli/cli.dart` | `reference.md` → The command line; `docs/guide/command-line.md`; `SKILL.md` if the workflow uses it |
+| A spec key (anything `lib/src/spec.dart` reads) | `reference.md` → The spec; `docs/guide/specs.md` → Promos as data |
+| A narrated spec key, action, reveal, transition or plan field (`lib/src/narration/`) | `docs/narration.md` first (it is the contract), then `reference.md` → Narrated reels and `docs/guide/narrated.md`; `narration-plan.example.json` if the plan's shape changed |
+| A look (`lib/src/looks/`) | `docs/looks.md`, the look tables in `docs/guide/narrated.md` and `reference.md`; `docs/contributing-looks.md` if a look can now set something new |
+| The engine's public API (`lib/src/`, `lib/src/packs/`) | `reference.md` → Reels in Dart; `docs/guide/packs.md` → The building blocks |
+| The studio or its editor (`lib/cli/studio*.dart`, `editor_page.dart`, `editor/`) | `docs/guide/studio.md`; `docs/narration.md` → The studio's endpoints; `SKILL.md` if it changes how a person and an agent work together |
+| A voice provider, a setup step or an environment variable (`lib/cli/voice/`) | `INSTALL.md` step 10; `docs/narration.md` → Voice and timing; `docs/guide/setup.md` → Requirements |
+| Where files go (`app_reels/out/`, `app_reels/media/`) | `reference.md` → Output; `docs/guide/command-line.md` → Output |
+| Setting up in an app (`init`, `doctor`, the editor package, the host, the kit) | `INSTALL.md`; `SKILL.md` → steps 3–5; `reference.md` → Setting up, The host and the kit; `README.md` → Quick start; `docs/guide/quick-start.md` and `setup.md` |
+| The brief (`lib/cli/brief.dart`, `features.dart`: its keys, values, paces, grounds, `brief --features`) | `reference.md` → The brief first (it is the format), then `SKILL.md` → steps 2 and 4 (the questions), `INSTALL.md` steps 4 and 7, `docs/guide/making-a-film.md` → The brief, `docs/guide/command-line.md` |
 | The `.reel` grammar (`lib/src/script/schema.dart`, the parser, the writer) | `docs/scene-script.md` first (it is the contract), then `reference.md` → The scene script in brief, `TECHNIQUES.md` for a line a film can use as a technique, and `SKILL.md` if the sketch there uses it |
 | A Mac-path command or option (`render`/`stills` of a `.reel`, `export`, `repeat`, `doctor`, `init`; `lib/cli/mac_*.dart`, `doctor.dart`, `export_command.dart`, `repeat.dart`) | `reference.md` → Commands for a scene script and The build, the lock and the watchdog; `SKILL.md` where the flow uses it; `INSTALL.md` if setting up changes |
+| A technique a film can use (a new `.reel` line or move in `TECHNIQUES.md`) | `TECHNIQUES.md`, then the docs site's gallery: an entry in `docs-site/src/data/techniques.json` (its lines, which `test/docs_techniques_test.dart` parses) and a clip of it on Khumio in `docs-site/public/clips/` |
+| A new page of documentation | write it in `docs/guide/` (or where it belongs), then add it to `pages` in `docs-site/scripts/sync.mjs` and the sidebar in `docs-site/astro.config.mjs`; run `npm run build` there and check the links |
 | Anything a user would notice | `blaq_reel/CHANGELOG.md`, under the version being worked on |
 
 Before you finish, check:
@@ -51,7 +55,7 @@ Before you finish, check:
 1. Every option in `cli.dart` and the subcommands (`hero.dart`,
    `clips.dart`, `translate.dart`, `beats_command.dart`, `doctor.dart`,
    `mac_render.dart`, `export_command.dart`, `repeat.dart`) appears in
-   `reference.md`'s command tables, and the older ones in `README.md`'s.
+   `reference.md`'s command tables, and in `docs/guide/command-line.md`'s.
 2. Every key `spec.dart` reads (`json['…']`, `b['…']`, `end['…']`) appears
    in `reference.md`'s spec tables, and every key the narration code reads
    in `docs/narration.md`.
@@ -210,7 +214,7 @@ an entry in `catalogue.dart` (id, name, one line, suits, preview colours,
 default moves), a line in `registry.dart`, an export in `lib/blaq_reel.dart`;
 run `test/looks_test.dart` (it builds, paints and checks contrast for every
 registered look) and look at stills in wide and vertical; then add it to
-`docs/looks.md`, the README's and `reference.md`'s look tables, and the
+`docs/looks.md`, the look tables in `docs/guide/narrated.md` and `reference.md`, and the
 changelog.
 
 ## Constraints that bite
