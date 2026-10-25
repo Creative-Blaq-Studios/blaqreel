@@ -729,6 +729,7 @@ Options `render` and `stills` share (`a .reel` in their help); `export`,
 | `--start-timeout <s>\|off` | Kill a launch that draws no first frame in this long, and launch once more (120). |
 | `--stall-timeout <s>\|off` | Kill a launch that prints nothing for this long (180). |
 | `--visible` | Show the render's window. |
+| `--busy stop\|go` | When other programs keep the Mac busy (30 % of its cores, or two), say what they are and stop before anything is built or drawn, exit 3 (`stop`, the default); or go on anyway (`go`). |
 | `--open` | Open the MP4, or the contact sheet. |
 
 `export` and `repeat` also take `--out`, `--start-timeout`,
@@ -771,6 +772,17 @@ film's 600 frames were byte for byte the same in both). A build takes minutes (2
 machine), and the first launch of a fresh build is slower than the next.
 `--no-build` uses the build as it is (saying it is stale), and `--app`
 names another build to use as it is.
+
+**The busy check.** Before `render`, `stills`, `export` and `repeat`
+build or draw anything, they look at what else is using the CPU (`ps`),
+leaving out themselves and the agent that ran them. When the rest of the
+Mac uses 30 % of its cores or two, whichever is more, the command stops
+(exit 3) and prints what each program is in plain words (an editor's
+Dart language server, its Flutter daemon, another build, another
+BlaqReel render, Spotlight indexing, a browser tab), how much it uses and
+for how long, and what frees it. It stops nothing itself. `--busy go`
+goes on anyway. A render once crawled for half an hour while an editor's
+Dart tools held seven of ten cores.
 
 **The build's watchdog.** A build is slow, but it is never idle: one of
 its processes (Flutter's, Xcode's and the compilers it starts) is always

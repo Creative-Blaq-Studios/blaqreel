@@ -816,7 +816,13 @@ Show it again only when the film changed since the person said yes.
 
 ### 7. Stills, then the person's notes
 
-Once the storyboard is approved, draw the film for real:
+Once the storyboard is approved, draw the film for real. `stills`,
+`render`, `export` and `repeat` first check that the Mac is free: when
+other programs keep it busy, they stop before drawing anything (exit 3)
+and print what those programs are and what frees each. **Show the person
+that list and ask**: they free the Mac (restart their editor's Dart
+tools, let another build finish) and you run it again, or they say to go
+on and you add `--busy go`. Never stop their programs yourself.
 
 ```bash
 dart run blaq_reel stills app_reels/shots/<film>.reel

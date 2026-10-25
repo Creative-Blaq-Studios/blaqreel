@@ -135,6 +135,7 @@ class RepeatCommand extends Command<int> {
         int.tryParse(r['runs'] as String) ??
         (throw UsageException('--runs takes a whole number.', usage));
     if (runs < 2) throw UsageException('--runs needs 2 or more.', usage);
+    if (await stopsWhenBusy(r)) return 3;
     // The app is the script's (as render and stills find it), and its build
     // is made again first when anything it is made from has changed.
     final root = appRootOf(scene.path, Directory.current.path);

@@ -56,6 +56,7 @@ class ExportCommand extends Command<int> {
     if (!script.existsSync()) {
       throw UsageException('No film at ${script.path}.', usage);
     }
+    if (await stopsWhenBusy(r)) return 3;
     // The app is the film's (as render and stills find it), and its build
     // is made again first when anything it is made from has changed.
     final root = appRootOf(script.path, Directory.current.path);

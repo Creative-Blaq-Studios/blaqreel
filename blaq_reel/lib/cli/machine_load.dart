@@ -1,0 +1,235 @@
+// Before a render, stills, an export or a repeat: is this Mac free? A
+// render once crawled for half an hour while an editor's Dart tools held
+// seven of the Mac's ten cores. The check names what else is using the
+// CPU, in plain words with what to do about each, and the command stops
+// until the person frees the Mac or says to go on (`--busy go`). It never
+// stops anything itself: those are the person's programs.
+import 'dart:io';
+import 'dart:math' as math;
+
+/// A process as `ps` lists it.
+class LoadProcess {
+  /// A process.
+  const LoadProcess(this.pid, this.parent, this.cpu, this.running, this.args);
+
+  /// Its id and its parent's.
+  final int pid, parent;
+
+  /// The CPU it uses, in percent of one core (`ps`'s `pcpu`).
+  final double cpu;
+
+  /// How long it has run, as `ps` writes it (`06-01:29:02`, `35:17`).
+  final String running;
+
+  /// Its command line.
+  final String args;
+}
+
+/// `ps -A -o pid=,ppid=,pcpu=,etime=,args=`, read.
+List<LoadProcess> parseLoad(String ps) => [
+  for (final line in ps.split('\n'))
+    if (RegExp(r'^\s*(\d+)\s+(\d+)\s+([\d.]+)\s+(\S+)\s+(.*)$').firstMatch(line)
+        case final m?)
+      LoadProcess(
+        int.parse(m[1]!),
+        int.parse(m[2]!),
+        double.parse(m[3]!),
+        m[4]!,
+        m[5]!,
+      ),
+];
+
+/// What a process is, in plain words, and what to do about it; null for
+/// the system's own (the window server, the kernel), always busy a little.
+({String name, String fix})? describeProcess(String args) {
+  final a = args.toLowerCase();
+  const editor =
+      'restart the editor\'s Dart tools (VS Code: "Dart: Restart Analysis '
+      'Server"), or close editor windows not in use';
+  if (a.contains('windowserver') || a.contains('kernel_task')) return null;
+  if (a.contains('language-server') || a.contains('analysis_server')) {
+    return (name: 'Dart language server (an editor\'s)', fix: editor);
+  }
+  if (a.contains('flutter_tools.snapshot daemon') ||
+      a.contains('flutter daemon')) {
+    return (name: 'Flutter daemon (an editor\'s)', fix: editor);
+  }
+  if (a.contains('tooling-daemon')) {
+    return (name: 'Dart tooling daemon (an editor\'s)', fix: editor);
+  }
+  if (a.contains(' devtools')) {
+    return (
+      name: 'Dart DevTools',
+      fix: 'close DevTools, or stop the editor\'s Flutter session',
+    );
+  }
+  if (a.contains('/app_reels/editor/build/') && a.contains('_app_reels.app')) {
+    final app = RegExp(r'/([^/]+)_app_reels\.app').firstMatch(args)?[1];
+    return (
+      name: 'another BlaqReel render app${app == null ? '' : ' ($app)'}',
+      fix: 'another film is drawing: let it finish',
+    );
+  }
+  if (a.contains('xcodebuild') ||
+      a.contains('swift-frontend') ||
+      a.contains('flutter_tools.snapshot assemble') ||
+      a.contains('/clang')) {
+    return (
+      name: 'a build (Xcode or Flutter)',
+      fix: 'let it finish, or stop it',
+    );
+  }
+  if (RegExp(r'/(mds|mds_stores|mdworker\w*)( |$)').hasMatch(a)) {
+    return (
+      name: 'Spotlight indexing',
+      fix:
+          'it settles by itself; leaving the app\'s build folders out of '
+          'Spotlight helps',
+    );
+  }
+  if (a.contains('webkit.webcontent') || a.contains('helper (renderer)')) {
+    return (name: 'a web page in a browser', fix: 'close busy tabs');
+  }
+  final app = RegExp(r'/([^/]+)\.app/').firstMatch(args)?[1];
+  final bin = args.split(' ').first.split('/').last;
+  return (name: app ?? bin, fix: 'quit it if it is not needed now');
+}
+
+/// How long `ps`'s `etime` is, in words: `6 days`, `2 h`, `35 min`.
+String runningFor(String etime) {
+  final days = etime.contains('-') ? int.parse(etime.split('-').first) : 0;
+  final parts = etime.split('-').last.split(':').map(int.parse).toList();
+  final h = parts.length == 3 ? parts[0] : 0;
+  final m = parts.length >= 2 ? parts[parts.length - 2] : 0;
+  if (days > 0) return '$days day${days == 1 ? '' : 's'}';
+  if (h > 0) return '$h h';
+  return '${math.max(m, 1)} min';
+}
+
+/// What the check found: how much CPU the rest of the Mac uses, in cores,
+/// the line past which it is busy, and the processes using the most.
+class MachineLoad {
+  /// A finding.
+  const MachineLoad(this.others, this.limit, this.cores, this.top);
+
+  /// The cores the other processes use together.
+  final double others;
+
+  /// How many cores' worth makes the Mac busy.
+  final double limit;
+
+  /// The Mac's cores.
+  final int cores;
+
+  /// The busiest other processes, most first: what each is, its CPU in
+  /// cores, how long it has run, what to do.
+  final List<({String name, double cores, String running, String fix})> top;
+
+  /// Whether a render now would be starved.
+  bool get busy => others >= limit;
+
+  /// The finding in plain words, for the person: each kind of program
+  /// once (with how many there are), then what frees the Mac, each fix
+  /// once.
+  String get report {
+    final b = StringBuffer(
+      'This Mac is busy: other programs are using about '
+      '${others.toStringAsFixed(1)} of its $cores cores, so a render now '
+      'would crawl.\n',
+    );
+    final kinds = <String, ({int n, double cores, String running})>{};
+    for (final p in top) {
+      final k = kinds[p.name];
+      kinds[p.name] = (
+        n: (k?.n ?? 0) + 1,
+        cores: (k?.cores ?? 0) + p.cores,
+        running: k?.running ?? p.running,
+      );
+    }
+    for (final e in kinds.entries) {
+      b.writeln(
+        '  ${e.key}${e.value.n > 1 ? ' ×${e.value.n}' : ''}: '
+        '${e.value.cores.toStringAsFixed(1)} cores, running '
+        '${e.value.running}',
+      );
+    }
+    b.writeln('To free it:');
+    for (final fix in {for (final p in top) p.fix}) {
+      b.writeln('  - $fix');
+    }
+    b.write('Free the Mac and run it again, or go on anyway with --busy go.');
+    return b.toString();
+  }
+}
+
+/// How busy this Mac is, from [processes] (all of them, as `ps` lists
+/// them), leaving out [self] and its parents and children (this command,
+/// the agent that ran it). Busy is other processes using 30 % of the
+/// [cores] or two cores, whichever is more.
+MachineLoad machineLoad(
+  List<LoadProcess> processes, {
+  required int self,
+  required int cores,
+}) {
+  final byPid = {for (final p in processes) p.pid: p};
+  final mine = <int>{self};
+  // Its parents, up to the top.
+  for (var p = byPid[self]; p != null && p.parent > 1;) {
+    mine.add(p.parent);
+    p = byPid[p.parent];
+  }
+  // Its children, all the way down.
+  var grew = true;
+  while (grew) {
+    grew = false;
+    for (final p in processes) {
+      if (!mine.contains(p.pid) && mine.contains(p.parent)) {
+        mine.add(p.pid);
+        grew = true;
+      }
+    }
+  }
+  var others = 0.0;
+  final top = <({String name, double cores, String running, String fix})>[];
+  for (final p in processes) {
+    if (mine.contains(p.pid)) continue;
+    final what = describeProcess(p.args);
+    if (what == null) continue;
+    others += p.cpu / 100;
+    if (p.cpu >= 10) {
+      top.add((
+        name: what.name,
+        cores: p.cpu / 100,
+        running: runningFor(p.running),
+        fix: what.fix,
+      ));
+    }
+  }
+  top.sort((a, b) => b.cores.compareTo(a.cores));
+  return MachineLoad(
+    others,
+    math.max(2.0, cores * 0.3),
+    cores,
+    top.take(6).toList(),
+  );
+}
+
+/// How busy this Mac is now (macOS and Linux: `ps`), or null when it
+/// cannot tell.
+Future<MachineLoad?> checkMachine() async {
+  try {
+    final ps = await Process.run('ps', [
+      '-A',
+      '-o',
+      'pid=,ppid=,pcpu=,etime=,args=',
+    ]);
+    if (ps.exitCode != 0) return null;
+    return machineLoad(
+      parseLoad('${ps.stdout}'),
+      self: pid,
+      cores: Platform.numberOfProcessors,
+    );
+  } on ProcessException {
+    return null;
+  }
+}

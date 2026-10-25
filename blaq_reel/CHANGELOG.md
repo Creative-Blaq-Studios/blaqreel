@@ -2,6 +2,17 @@
 
 ## Unreleased (render-3d)
 
+### A busy Mac is caught before a render
+
+- **`render`, `stills`, `export` and `repeat` check the Mac first**: when
+  other programs use 30 % of its cores (or two), they stop before
+  building or drawing anything (exit 3) and say what those programs are
+  in plain words (an editor's Dart language server, its Flutter daemon,
+  another build or render, Spotlight, a browser tab), how much each uses
+  and for how long, and what frees it. They stop nothing themselves.
+  `--busy go` goes on anyway. A render once crawled for half an hour
+  while an editor's Dart tools held seven of ten cores.
+
 ### Taking BlaqReel out
 
 - **`remove`**: everything BlaqReel added to an app, taken back out:

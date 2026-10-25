@@ -17,6 +17,7 @@ import '../src/export/warm.dart';
 import '../src/ffmpeg_path.dart';
 import 'build_watch.dart';
 import 'mac_app.dart';
+import 'machine_load.dart';
 
 /// Whether [path] names a scene script, which renders through the Mac app
 /// (a reel's JSON spec keeps the `flutter test` path).
@@ -147,7 +148,26 @@ void addWatchOptions(
       help:
           '${prefix}show the render\'s window (it is kept out of sight and '
           'never takes the focus otherwise).',
+    )
+    ..addOption(
+      'busy',
+      allowed: ['stop', 'go'],
+      defaultsTo: 'stop',
+      help:
+          '${prefix}when other programs keep this Mac busy (30 % of its '
+          'cores, or two), say what they are and stop before anything is '
+          'drawn (stop), or go on anyway (go).',
     );
+}
+
+/// Whether the command should stop because this Mac is busy: the check
+/// (`machine_load.dart`) prints what is using it, unless `--busy go`.
+Future<bool> stopsWhenBusy(ArgResults r) async {
+  if (!r.options.contains('busy') || r['busy'] == 'go') return false;
+  final load = await checkMachine();
+  if (load == null || !load.busy) return false;
+  stderr.writeln(load.report);
+  return true;
 }
 
 /// The lock [r]'s `--lock` names: with [byDefault] the machine's unless
@@ -395,6 +415,7 @@ Duration? warmOf(ArgResults r, String usage) {
 /// `blaq_reel render <film.reel>`: the film's MP4, sound laid under it.
 Future<int> renderSceneScript(ArgResults r, String usage) async {
   final run = MacReelRun(r, usage);
+  if (await stopsWhenBusy(r)) return 3;
   for (final line in ignoredForScript(r, render: true)) {
     stderr.writeln(line);
   }
@@ -526,6 +547,7 @@ List<String> ignoredForScript(ArgResults r, {required bool render}) {
 /// contact sheet of them all.
 Future<int> stillsSceneScript(ArgResults r, String usage) async {
   final run = MacReelRun(r, usage);
+  if (await stopsWhenBusy(r)) return 3;
   for (final line in ignoredForScript(r, render: false)) {
     stderr.writeln(line);
   }
