@@ -92,8 +92,10 @@
 - **The storyboard plays the film's music** with the player, trimmed,
   faded and at its level, so the person hears the track before anything
   renders.
-- The skill writes anything longer than a line in the chat before asking
-  about it, so it shows where a question's body does not.
+- **The words are never asked about in a question picker**, which shows
+  no words: with "key choices" they go straight into the film and the
+  person reads and changes them on the storyboard; with "everything",
+  they are written out in a plain message the person replies to.
 
 ### The skill: techniques, styles, variety
 

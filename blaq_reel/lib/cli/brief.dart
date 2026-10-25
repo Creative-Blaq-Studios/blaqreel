@@ -450,15 +450,19 @@ class Brief {
     switch (this['asks']) {
       case 'none':
         out.add(
-          'asks none: no more questions; decide the rest, and show the '
-          'stills and the film at the end',
+          'asks none: no more questions; decide the rest; the person sees '
+          'the storyboard, then the stills and the film at the end',
         );
       case 'key':
         out.add(
-          'asks key: round 2 features, pace and look; round 3 the words in one question',
+          'asks key: round 2 features, pace, look and music; the words go '
+          'straight into the film, read and changed on the storyboard',
         );
       case 'all':
-        out.add('asks all: every question in rounds 2 and 3');
+        out.add(
+          'asks all: every question in round 2; the words written out in a '
+          'plain message for the person to reply to (never in a picker)',
+        );
     }
     return out;
   }

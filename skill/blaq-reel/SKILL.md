@@ -130,11 +130,11 @@ Every question follows these rules:
   the features: write those as the person's and leave the questions out.
 - **Nothing is built or rendered to ask a question.** Features are offered
   by name, never as previews.
-- **Anything longer than a line goes in the chat first**, then the
-  question. Drafted words, a list of beats, a script: write them in a
-  message, then ask "Use these words?" with short options. Some apps (a
-  phone, a tablet, a remote session) show a question's title and options
-  but not a long body, so words put only inside a question go unseen.
+- **Never ask about something the person cannot see.** A question picker
+  shows a title and short options, nothing else, on every app. Drafted
+  words, a list of beats, a script: those are shown on the storyboard, or
+  written out in full in a plain message the person replies to. Never "Use
+  the words above?" in a picker.
 
 Round 1 is one call of four questions:
 
@@ -400,29 +400,26 @@ Skip it under `asks: none`: choose the answers yourself and write them
 #### Round 3: the words
 
 First write `app_reels/copy.md`: what the app does, in its own words,
-from its store listing, README and screens. Then, unless `asks: none`
-(where you choose them yourself and write them `(agent)`), draft the
-title and a line for each scene
-(the voice lines with a voice, else the words on screen) from the store
-listing, `app_reels/copy.md` or the app's own copy: only what the app
-really does. Show them in chat, numbered by scene. Then ask:
+from its store listing, README and screens. Then draft the title and a
+line for each scene (the voice lines with a voice, else the words on
+screen) from the store listing, `app_reels/copy.md` or the app's own
+copy: only what the app really does.
 
-- `asks: key`: one question.
+**The words are never asked about in a question picker.** A picker shows
+a question's title and options, not the words, so the person is asked to
+approve words they cannot see. Instead:
 
-  ```
-  header "Words"     Use these words?
-    a  Use them (Recommended)   As drafted above.
-    b  Shorter                  Fewer words a line.
-    c  Plainer                  Simpler words, no slogans.
-    d  You decide               I'll tighten them once I see the stills.
-  ```
+- `asks: none` and `asks: key`: no question. Write the words into the
+  brief `(agent)` and the film; the person reads every one on the
+  storyboard (step 5: each panel lists its words and voice, the player
+  shows them in place) and changes them with a note.
+- `asks: all`: one plain message, not a picker: the title and each
+  scene's line, numbered by scene, written out in full, ending "Reply OK,
+  or tell me what to change." Wait for the reply. Make the changes, show
+  the new words once, and go on.
 
-- `asks: all`: one question for the title and one a line, four a call
-  (each header the scene's name), the same options.
-
-Make a change they ask for, show the new words once, and go on. Write
-`title` and a `line <scene>` each to the brief, `(person)` for what they
-approved, `(agent)` for "You decide".
+Write `title` and a `line <scene>` each to the brief, `(person)` for what
+they approved, `(agent)` for what you chose.
 
 **Check:** `dart run blaq_reel brief` exits 0 and lists the features;
 `app_reels/editor/pubspec.yaml` and `app_reels/shots/first.reel` exist.

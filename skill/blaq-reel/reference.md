@@ -160,7 +160,7 @@ one or over it.
 
 | Key | Round | Values | Sets |
 | --- | --- | --- | --- |
-| `asks` | 1 | `none` (decide everything), `key` (the key choices), `all` (everything) | Which later questions are asked: `none` none, `key` features, pace, look and the words in one question, `all` every one. |
+| `asks` | 1 | `none` (decide everything), `key` (the key choices), `all` (everything) | Which later questions are asked: `none` none; `key` features, pace, look and music, with the words written straight into the film and read on the storyboard; `all` every round-2 question, and the words written out in full in a plain message (never a question picker) for the person to reply to. Under every setting the person sees the storyboard before anything renders. |
 | `film` | 1 | a file name: lower-case letters, digits, `-` | `app_reels/shots/<film>.reel` |
 | `shape` | 1 | `9:16`, `16:9`, `1:1`, `4:5` (also `vertical`, `wide`, `square`, `portrait`), several with commas, the main one first; or `all` | The first is the film's `size`; the rest are `format` lines under `export`. |
 | `length` | 1 | seconds: `15s`, `30s`, `60s` (5 to 180) | The film's length, and with the pace how many scenes. |
