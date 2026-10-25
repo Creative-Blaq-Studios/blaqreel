@@ -256,4 +256,22 @@ void main() {
       expect(said, contains('The phone is mostly out of the frame'));
     });
   });
+
+  group('the music', () {
+    test('given the way to the app\'s folder, then the page plays the film\'s '
+        'music from there', () {
+      final page = boardPage(
+        boardOf(
+          _film.replaceFirst(
+            '  export',
+            '  music "app_reels/music/bed.m4a"\n    fade out 2s\n  export',
+          ),
+        ),
+        app: 'Khumio',
+        root: '../../../',
+      );
+      expect(page, contains('const ROOT = "../../../";'));
+      expect(page, contains('app_reels/music/bed.m4a'));
+    });
+  });
 }

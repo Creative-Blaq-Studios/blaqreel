@@ -18,11 +18,14 @@ import 'dart:convert';
 import 'board.dart';
 
 /// [board] as a page, for the app [app], its screens drawn from
-/// [screens] (`app_reels/screens.json`) when given.
+/// [screens] (`app_reels/screens.json`) when given. [root] is the way from
+/// the page's folder to the app's (`../../../` for
+/// `app_reels/out/board/`): the player plays the film's music from there.
 String boardPage(
   Board board, {
   required String app,
   Map<String, Object?>? screens,
+  String root = '../../../',
 }) {
   String safe(Object? o) =>
       const JsonEncoder().convert(o).replaceAll('</', r'<\/');
@@ -31,6 +34,7 @@ String boardPage(
       .replaceAll('%APP%', _html(app))
       .replaceAll('%FILM%', _html(_title(board.film)))
       .replaceAll('%SCREENS%', safe(screens ?? const <String, Object?>{}))
+      .replaceAll('%ROOT%', safe(root))
       .replaceAll('%DATA%', safe(board.toJson()));
 }
 
@@ -210,6 +214,7 @@ textarea:focus{outline:none;border-color:var(--accent)}
 <script>
 const B = %DATA%;
 const S = %SCREENS%;
+const ROOT = %ROOT%;
 const $ = id => document.getElementById(id);
 const fmt = t => `${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,'0')}`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -307,6 +312,24 @@ const SC = sceneNodes.map((n, i) => ({
   join: joinNodes[i] ? {kind: joinNodes[i].f.slice(5), way: V(joinNodes[i], 'way', 'left'), len: V(joinNodes[i], 'for', 0)} : null,
 }));
 const TITLES = isFilm ? kids(SCRIPT, 'title').map(textOf) : [];
+// The film's music, played with the player: each track from its `from` to
+// its `to` on the film's clock, trimmed, faded and set to its level.
+const MUSIC = (isFilm ? kids(SCRIPT, 'music') : []).filter(m => V(m, 'file', '')).map(m => {
+  const a = new Audio(ROOT + V(m, 'file', '')); a.preload = 'auto';
+  return {a, from: V(m, 'from', 0), to: V(m, 'to', null), trim: V(kid(m, 'trim'), 'in', 0),
+    fadeIn: V(kid(m, 'fade-in'), 'fade-in', .6), fadeOut: V(kid(m, 'fade-out'), 'fade-out', 2),
+    level: Math.min(1, Math.pow(10, (V(kid(m, 'gain'), 'gain', -6) + 6) / 20))};
+});
+function syncMusic(T, on) {
+  for (const m of MUSIC) {
+    const end = m.to ?? B.duration, inside = on && T >= m.from && T < end;
+    if (!inside) { if (!m.a.paused) m.a.pause(); continue; }
+    const want = m.trim + (T - m.from);
+    if (Math.abs(m.a.currentTime - want) > .25) { try { m.a.currentTime = want; } catch (_) {} }
+    m.a.volume = clamp(m.level * Math.min(win(T, m.from, m.from + m.fadeIn), 1 - win(T, end - m.fadeOut, end)));
+    if (m.a.paused) m.a.play().catch(() => {});
+  }
+}
 const VOICE = [...(isFilm ? kids(SCRIPT, 'voice').map(v => ({at: V(v, 'at', 0), text: String(V(v, 'text', ''))})) : []), ...SC.flatMap(s => s.voice)];
 
 // ── The camera and the phone, worked out simply ───────────────────────
@@ -836,14 +859,16 @@ function loop(now) {
   T += (now - last) / 1000; last = now;
   if (T >= B.duration) { T = B.duration - 1e-3; playing = false; $('play').textContent = '▶ Play'; }
   drawMain();
+  syncMusic(T, playing);
   if (playing) requestAnimationFrame(loop);
 }
 $('play').addEventListener('click', () => {
   playing = !playing;
   $('play').textContent = playing ? '❚❚ Pause' : '▶ Play';
   if (playing) { if (T >= B.duration - .01) T = 0; last = performance.now(); requestAnimationFrame(loop); }
+  syncMusic(T, playing);
 });
-$('tl').addEventListener('click', e => { const r = $('tl').getBoundingClientRect(); T = clamp((e.clientX - r.left) / r.width) * B.duration * .9999; drawMain(); });
+$('tl').addEventListener('click', e => { const r = $('tl').getBoundingClientRect(); T = clamp((e.clientX - r.left) / r.width) * B.duration * .9999; drawMain(); syncMusic(T, playing); });
 
 function field(label, html) { return `<div class="f"><span>${label}</span>${html}</div>`; }
 function renderPanels() {

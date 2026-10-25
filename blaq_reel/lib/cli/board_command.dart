@@ -40,7 +40,12 @@ Future<int> storyboardSceneScript(ArgResults r, String usage) async {
   final page = File(out ?? '$root/app_reels/out/board/${board.film}.html')
     ..createSync(recursive: true)
     ..writeAsStringSync(
-      boardPage(board, app: _appName(root), screens: screens),
+      boardPage(
+        board,
+        app: _appName(root),
+        screens: screens,
+        root: _up(File(out ?? '$root/app_reels/out/board/x').parent.path, root),
+      ),
     );
   stdout
     ..writeln(
@@ -83,6 +88,24 @@ Map<String, Object?>? _screens(String root) {
     );
   }
   return json;
+}
+
+/// The way from folder [from] to folder [to], both absolute, as a
+/// relative URL ending in `/` (`../../../`).
+String _up(String from, String to) {
+  List<String> parts(String p) => Directory(
+    p,
+  ).absolute.uri.pathSegments.where((s) => s.isNotEmpty).toList();
+  final a = parts(from), b = parts(to);
+  var same = 0;
+  while (same < a.length && same < b.length && a[same] == b[same]) {
+    same++;
+  }
+  return [
+    for (var i = same; i < a.length; i++) '..',
+    ...b.skip(same),
+    '',
+  ].join('/');
 }
 
 /// The app's name: its pubspec's `name`, else its folder's.

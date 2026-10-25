@@ -39,6 +39,15 @@
   findings are printed for the agent and never shown on the page: the
   person sees only the film. The skill never shows a
   board with something left to fix.
+- **Music in the brief**: `music: find` has the agent find a free track
+  for the film (free to use in an advert, its licence read on the track's
+  own page, a tempo for the pace) and keep its licence in
+  `app_reels/music/CREDITS.md`; a path is the person's own file; `pad` the
+  placeholder. Round 2 asks where the music comes from. `reference.md` →
+  Finding music lists the sources and their limits.
+- **The storyboard plays the film's music** with the player, trimmed,
+  faded and at its level, so the person hears the track before anything
+  renders.
 - The skill writes anything longer than a line in the chat before asking
   about it, so it shows where a question's body does not.
 

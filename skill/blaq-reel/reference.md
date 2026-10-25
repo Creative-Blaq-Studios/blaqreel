@@ -165,7 +165,7 @@ one or over it.
 | `shape` | 1 | `9:16`, `16:9`, `1:1`, `4:5` (also `vertical`, `wide`, `square`, `portrait`), several with commas, the main one first; or `all` | The first is the film's `size`; the rest are `format` lines under `export`. |
 | `length` | 1 | seconds: `15s`, `30s`, `60s` (5 to 180) | The film's length, and with the pace how many scenes. |
 | `sound` | 1 | `voice and music`, `music only`, `voice only`, `none` (also `neither`) | With no voice, `voice setup` is skipped and `doctor` counts the voice not needed; with one, Python and Kokoro are required lines in `doctor`. |
-| `music` | 1 or 2 | `pad`, or a file in `app_reels/music/` | Left out with music: the placeholder pad (`sfx --pad <length + 1>`). |
+| `music` | 1 or 2 | `find` (a free track, found for the film: [Finding music](#finding-music)), a file (the person's own, kept in `app_reels/music/`), or `pad` | Left out with music: the placeholder pad (`sfx --pad <length + 1>`). Once a track is found, the brief keeps `find` and a note names the file. |
 | `features` | 2 | kit ids from `brief --features`, with commas, in the film's order | What `kit.dart` stages, and a scene each. |
 | `pace` | 2 | `calm`, `steady`, `punchy` | The numbers below. |
 | `style` | 2 | `device showcase`, `words-led launch`, `component story`, `walkthrough`, `mixed` (also `showcase`, `launch`, `component`, `tour`, `you decide`) | The mix of beats and the techniques it leans on (`TECHNIQUES.md` → How to choose); `brief` says it. |
@@ -608,6 +608,60 @@ The parser places every problem on its words, says it plainly, and offers a
 quick fix where it can guess (`Unknown ease “smoth”. Did you mean
 smooth?`, `Write the time with its unit: 2s.`). Warnings (a key after the
 scene ends, a morph with no partner) do not stop a render.
+
+## Finding music
+
+With `music: find` in the brief, the agent finds a track for the film,
+**only if it can search and download from the web**; otherwise it asks
+the person for a file, or uses the pad and says so. The person hears the
+track in the storyboard's player before anything renders, and a note can
+ask for another.
+
+**The rule:** a track the film may use in an advert, on any site, with no
+fee. Read the licence on the track's own page when you download it
+(licences change), and keep a record. Never: a licence that forbids
+commercial use (Creative Commons `NC`) or changes (`ND`), "free for
+personal use", YouTube's Audio Library outside YouTube, a track taken from
+a video or a streaming service, anything with no licence page. When in
+doubt, leave it and take the next one.
+
+| Where | Licence (check the track's page) | Credit | Not for |
+| --- | --- | --- | --- |
+| Mixkit (`mixkit.co/free-stock-music/`) | Mixkit's free music licence | not required | TV or radio broadcast, CDs and DVDs, games; the file sold or shared on its own |
+| Pixabay Music (`pixabay.com/music/`) | Pixabay Content License | not required | the file sold or shared on its own. Some tracks are registered with YouTube's Content ID by their makers: a track page that says so, or a film for YouTube, take another |
+| FreePD (`freepd.com`) | CC0 (public domain) | not required | nothing |
+| Incompetech (`incompetech.com`) | CC BY 4.0 | **required**: `Music: <title> by Kevin MacLeod (incompetech.com), CC BY 4.0` | a film whose post or end card cannot carry the credit; use it only when the person agrees to the credit |
+
+Prefer a site that serves the file directly (Mixkit, FreePD). One that
+needs an account to download: give the person the track's link and ask
+them to save it into `app_reels/music/`.
+
+**Choosing.** Instrumental (always, under a voice). A tempo for the pace:
+calm about 70 to 95 BPM, steady 95 to 115, punchy 115 to 135
+(`dart run blaq_reel beats <file>` prints a track's tempo and keeps its
+beats for cutting on them). A mood that fits the app's own: light and warm
+for a friendly app, clean and steady for a tool. At least the film's
+length plus a second (`ffprobe` the duration), or one that ends cleanly
+where the film does; `fade out` covers the rest. Keep the file as
+downloaded in `app_reels/music/`, named for the track and its source
+(`happy-home-mixkit-1072.mp3`).
+
+**The record.** Every track in `app_reels/music/` has an entry in
+`app_reels/music/CREDITS.md`, kept in git with it:
+
+```
+## happy-home-mixkit-1072.mp3
+- Track: Happy Home
+- From: https://mixkit.co/free-stock-music/… (the track's page)
+- Licence: Mixkit free music licence, read on 25 Oct 2026
+- Credit: not required
+- Not for: TV or radio broadcast, CDs and DVDs, games
+```
+
+A credit that is required goes on the film's end card or in the post's
+caption, and the hand-over says which. The person's own file: copy it
+into `app_reels/music/` and write `- From: the person's own; they hold
+the rights to use it` in its entry.
 
 ## Framing: the camera, the phone and the captions
 

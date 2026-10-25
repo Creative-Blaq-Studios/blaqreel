@@ -330,6 +330,22 @@ Skip it under `asks: none`: choose the answers yourself and write them
      c  You decide             No reference.
    ```
 
+   **Then where the music comes from**, when the brief's sound has music
+   and the person has not said already ("use royalty-free music", a
+   file's path), one call:
+
+   ```
+   header "Music"     Where should the music come from?
+     a  Find a free track (Recommended)   One that is free to use in an ad, no credit needed, at the film's pace. You hear it in the storyboard.
+     b  I have a file          Type its path in Other: a track you have the right to use.
+     c  A placeholder for now  A soft pad to swap later.
+     d  You decide             A free track, found for it.
+   ```
+
+   Write `music: find`, the path, or `pad`. Leave out "Find a free track"
+   when you cannot search and download from the web, and say why. Under
+   `asks: none`: `find` when you can, else `pad`.
+
    Write the style as `style: words-led launch`, `device showcase`,
    `component story`, `walkthrough` (a person may ask for a plain tour of
    the app in "Other") or `mixed` for "You decide". It sets the mix of
@@ -426,10 +442,15 @@ after the last question:
    the block's `id`, and a typing seam on the field it types into. Read
    the screen's widgets and the demo data its tests or the host's fakes
    give it; a sketch looks like the screen, not exactly.
-2. **Write the film** (step 6 says how: the beats, the techniques, the
+2. **Get the music** the brief names: `find`, a free track
+   (`reference.md` → Finding music: commercial use, its own licence page,
+   a tempo for the pace, an entry in `app_reels/music/CREDITS.md`); a path,
+   the person's file copied into `app_reels/music/`; `pad`, `dart run
+   blaq_reel sfx --pad <length + 1>`. The storyboard's player plays it.
+3. **Write the film** (step 6 says how: the beats, the techniques, the
    camera, the words), naming the screens by the ids you will stage and
    the seams you will wire.
-3. **Write its storyboard**:
+4. **Write its storyboard**:
 
 ```bash
 dart run blaq_reel storyboard app_reels/shots/<film>.reel
@@ -441,12 +462,12 @@ launched. A player at the top plays the whole film, and a panel a shot
 (each scene cut at its camera's keys) plays its shot when clicked: the
 camera's moves, the phones, the words arriving, the app's actions on the
 sketched screens (typing, taps, lifts, pills, scans), the joins, the
-voice as captions. Each panel says what the app does, the camera, the
+voice as captions, and the film's music. Each panel says what the app does, the camera, the
 words, the voice, the sounds and how the scene ends. A switch shows each
 shape of the film's `export`. A screen with no sketch is a placeholder
 with its name; the command names those.
 
-4. **Check it before anyone sees it.** `storyboard` checks the board
+5. **Check it before anyone sees it.** `storyboard` checks the board
    and prints what it finds; it exits 1 while anything is left to fix:
    - **fix**: an action on a widget the screen's sketch does not have,
      typing with no field (seam) to land in, a part that lifts with no
@@ -465,10 +486,12 @@ with its name; the command names those.
    person a board that still has something to fix.** The check is yours:
    it is printed for you and never shown on the page, and the person is
    not told about what you fixed, only shown the film.
-5. **Show the person the page** (its path, or `--open`) and say in a line
-   what the film is. Each panel has a note box; they can write on it and
+6. **Show the person the page** (its path, or `--open`) and say in a line
+   what the film is. To show it on another device, serve the app's folder
+   (not the page's alone), so the page still finds the music at
+   `app_reels/music/`. Each panel has a note box; they can write on it and
    copy every note at once, or just tell you.
-6. **Turn each note into the smallest `.reel` edit** (or a sketch's, for a
+7. **Turn each note into the smallest `.reel` edit** (or a sketch's, for a
    screen that looks wrong), write the storyboard again (a moment) and
    show it again. Repeat until they say it is right. Nothing renders
    until then.
@@ -571,7 +594,7 @@ rounds, and write the answer to the brief.
 | `look` | `ground`: the app's page colour into a slightly deeper tone of it for `app colours`, else the named ground's two colours (`reference.md` → The brief), or `ground image "<path>"`. |
 | `joins` | That join between every scene, one direction all film (`push left`, `crossfade`, `zoom-through`); `morph` is a `morph <name>` on the part that carries over, across a short crossfade. |
 | `sound` | `voice and music`: `music` and a `voice` line a scene. `music only`: `music` and cues. `voice only`: the voice and cues. `none`: cues only. |
-| `music` | Left out or `pad`: `dart run blaq_reel sfx --pad <length + 1>` and say it is a placeholder; else that file, kept in `app_reels/music/`. |
+| `music` | `find`: the free track you found (step 5), its licence in `app_reels/music/CREDITS.md`. Left out or `pad`: `dart run blaq_reel sfx --pad <length + 1>` and say it is a placeholder. A path: that file, kept in `app_reels/music/`. |
 | `title`, `line <scene>` | The film's `title`, and each scene's `voice` line (or its `text`, with no voice), word for word. |
 | `titles` | `one title`: the title over the opening only. `words each scene`: the title, then a `text` a scene from its `line`. `none`: no words but the captions. |
 | `captions` | `off`: `captions off` under each `voice`. |
@@ -914,7 +937,9 @@ Tell the person:
 
 - where every file is;
 - what is a placeholder (the synthesized pad, a `say:` draft voice) and
-  any licence duty (an OpenAI voice must be disclosed);
+  any licence duty (an OpenAI voice must be disclosed; a track whose
+  licence needs a credit, and where the credit goes; the music's entry in
+  `app_reels/music/CREDITS.md`);
 - that the film is the `.reel` file, which they can edit or ask you to
   edit, and that `app_reels/brief.md` keeps their answers, so the next
   film starts from them without the questions;

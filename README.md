@@ -66,13 +66,16 @@ The agent signs `git` in through the GitHub CLI (`gh auth login`, `gh auth
 setup-git`) and clones BlaqReel to `~/.blaqreel`. Then, before anything
 heavy, it asks you a few rounds of questions, each with a "You decide"
 option: how much you want to decide, where the video goes, how long, voice
-and music; then the features by name, the pace and the look; then the
-words. Answer "Decide everything for me" to skip the rest. It keeps the
+and music; then the features by name, the pace, the look and where the
+music comes from (a free track it finds for you, with its licence kept in
+`app_reels/music/CREDITS.md`, a file of your own, or a placeholder); then
+the words. Answer "Decide everything for me" to skip the rest. It keeps the
 answers in `app_reels/brief.md`, so the next film starts from them, and
-builds only what they need (no voice-over, no voice set-up). It adds the
-dev dependency, runs
-`doctor` and `init`, makes the host draw your screens with no backend,
-writes the film, and shows you a contact sheet of stills to give notes on.
+builds only what they need (no voice-over, no voice set-up). Straight
+after the questions it shows you the film's storyboard, a page that plays
+the film with its music, and waits for your yes. Then it adds the dev
+dependency, runs `doctor` and `init`, makes the host draw your screens with
+no backend, and shows you a contact sheet of stills to give notes on.
 Then it renders the MP4. The same, by hand:
 
 ```bash

@@ -449,4 +449,30 @@ final app = MaterialApp(home: const MyHomePage(title: 'Home'));
       expect(lines.last, startsWith('The brief reads.'));
     });
   });
+
+  group('music', () {
+    test('given music: find, then the brief says to find a free track and '
+        'keep its licence; given a path, that file', () {
+      final find = Brief.parse(
+        _full.replaceFirst(
+          '- sound: music only (person)\n',
+          '- sound: music only (person)\n- music: find (person)\n',
+        ),
+      );
+      expect(
+        find.meaning,
+        contains(startsWith('music: find a free track for it')),
+      );
+      final file = Brief.parse(
+        _full.replaceFirst(
+          '- sound: music only (person)\n',
+          '- sound: music only (person)\n- music: app_reels/music/bed.m4a (person)\n',
+        ),
+      );
+      expect(
+        file.meaning,
+        contains('music: app_reels/music/bed.m4a (kept in app_reels/music/)'),
+      );
+    });
+  });
 }

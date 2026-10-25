@@ -413,12 +413,17 @@ class Brief {
     if (music == true) {
       final m = this['music'];
       final s = seconds;
-      out.add(
-        m == null || m == 'pad'
-            ? 'music: a placeholder pad, `dart run blaq_reel sfx --pad '
-                  '${s == null ? 31 : s.ceil() + 1}` (say it is a placeholder)'
-            : 'music: $m',
-      );
+      out.add(switch (m) {
+        null || 'pad' =>
+          'music: a placeholder pad, `dart run blaq_reel sfx --pad '
+              '${s == null ? 31 : s.ceil() + 1}` (say it is a placeholder)',
+        'find' =>
+          'music: find a free track for it (free for commercial use, read '
+              'on its own licence page), kept in app_reels/music/ with its '
+              'licence in app_reels/music/CREDITS.md (reference.md → '
+              'Finding music)',
+        _ => 'music: $m (kept in app_reels/music/)',
+      });
     } else if (music == false) {
       out.add('no music: the cues alone');
     }
