@@ -2,6 +2,16 @@
 
 ## Unreleased (render-3d)
 
+### Ten recipes
+
+- **`TECHNIQUES.md` → Recipes**: ten techniques made only of lines that
+  already exist, each worked through on Khumio: short lines as beats,
+  cards like an open book, variants side by side, phones ringing the
+  frame, two devices side by side, a phone turning in from its edge,
+  screens cascading in, the palette turning between acts, the opening
+  returning at the end, and the call to action writing out.
+- The gallery has them, each with its clip: 99 techniques.
+
 ### A docs site, and a README with examples
 
 - **The README is short and shows films**: a launch film of Khumio, six 3D
@@ -16,7 +26,7 @@
 - **`docs-site/`, the docs site** (Astro Starlight, in the Creative Blaq
   theme): it renders the guides, the skill's files, `INSTALL.md` and this
   changelog as pages, with search, so each is written once. Its own pages
-  are the home, the examples and **the technique gallery**: 89 techniques,
+  are the home, the examples and **the technique gallery**: 99 techniques,
   each with a clip rendered on Khumio and the lines that make it,
   filtered by kind or searched. A test parses every line on the gallery,
   so it never shows one that does not work.

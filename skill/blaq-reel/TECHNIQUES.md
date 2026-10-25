@@ -214,9 +214,8 @@ Once a film, at most.
 on one, `-180°` to `0°` on the other): the phone turns over to the next
 screen.
 
-**Two devices, an open book, variants** — several phones placed with
-`x`, `z` and `turn y` keys: side by side, angled toward each other, a row
-of the same screen in states.
+**Two devices, an open book, variants, a ring, a cascade** — several
+phones placed with `x`, `y`, `z` and `turn` keys. Each is a recipe below.
 
 ## Rhythm and the end
 
@@ -239,6 +238,228 @@ sheet). Record or import it first (`reference.md` → device clips).
 it (`reveal mask`); the call to action in the words of the app's own
 store listing. **One celebration** — `burst "<widget>"` on the film's one
 true completion.
+
+## Recipes
+
+Techniques made only of the lines above, worked through. Each is a starting
+point: the screens, words and numbers are Khumio's; use your app's.
+
+**Short lines as beats** — copy in short lines, each its own beat, each
+replacing the last. The rhythm is in the writing: a line a second, the last
+one held longer and in the accent. Suits: framing a problem before the
+product. Spoils it: a line too long to read in its second; more than three.
+
+```
+phone wallet-detail
+  hidden
+text "Who paid for the fibre?"
+  shows from 0.2s to 1.3s
+text "Who owes who?"
+  shows from 1.3s to 2.3s
+text "{Just look.}"
+  size 72
+  shows from 2.3s
+  reveal word
+```
+
+**Cards like an open book** — two screens with no phone, stood facing
+each other like open pages: each keyed from edge on (`turn y 88°`) to
+turned in (`26°`), on a slow camera drift. Suits: two related screens at
+once (a bill and the wallet it is paid from). Spoils it: screens that are
+not about the same thing.
+
+```
+phone bill-detail
+  frame none
+  at 0s x -150 turn y -88°
+  at 1.1s x -190 turn y -26° ease cinematic
+phone wallet-detail
+  frame none
+  at 0s x 150 turn y 88°
+  at 1.1s x 190 turn y 26° ease cinematic
+```
+
+**Variants side by side** — the same screen in several of the app's own
+looks (themes, accents, languages, plans) in a row, rising one after
+another under a turned camera. The kit stages each variant as a screen of
+its own (Khumio's `wallet-dark` is `WalletDetailScreen` under
+`AppTheme.dark`). Suits: a setting the app really has. Spoils it: looks the
+app does not offer.
+
+```
+camera
+  at 0s turn -26° tilt 8° distance 40 fov 35° aim x 0 aim y 0.2 ease cinematic
+phone wallet-detail
+  at 0.2s x -440 y 1400
+  at 1s x -440 y 0 ease cinematic
+phone wallet-dark
+  at 0.35s y 1400
+  at 1.15s y 0 ease cinematic
+phone wallet-lilac
+  at 0.5s x 440 y 1400
+  at 1.3s x 440 y 0 ease cinematic
+text "Make it {yours}."
+  at 0s y 400
+  shows from 1.4s
+  reveal mask
+```
+
+**Phones ring the frame** — four phones at steep angles crowd the frame's
+corners, half out of it, and the words in the middle are the subject. The
+phones arrive together in one move, then hold while the words build.
+Suits: a summary line with the app as scenery. Spoils it: a phone over the
+words; an empty screen among them (fill it through its seam, as the
+budgets are here).
+
+```
+phone wallet-detail
+  at 0s x -640 y -900 turn y 34° turn z -16°
+  at 1s x -360 y -600 turn y 34° turn z -16° ease cinematic
+phone budgets
+  at 0s x 640 y -880 turn y -34° turn z 14°
+  at 1s x 360 y -580 turn y -34° turn z 14° ease cinematic
+  type "xxxxxxxxxx" into budgets at 0s for 0.1s
+phone bill-detail
+  at 0s x -640 y 900 turn y 30° turn z 14°
+  at 1s x -360 y 600 turn y 30° turn z 14° ease cinematic
+phone goals
+  at 0s x 640 y 920 turn y -30° turn z -16°
+  at 1s x 360 y 620 turn y -30° turn z -16° ease cinematic
+text "Bills, budgets, goals.\n{Together.}"
+  size 40
+  shows from 0.8s
+  reveal word at 0.8s
+```
+
+**Two devices, side by side** — two phones next to each other, smaller,
+rising from below the frame a beat apart, and a line under them that adds
+them up. Bring phones in with keys from off the frame: a fade (`rise in`)
+on a phone fades its screen, not its body. Suits: two
+actions that make one result (an invite and the request it brings).
+
+```
+phone invite-partner
+  at 0.1s x -230 y 1400 turn y 10°
+  at 0.9s x -230 y 0 turn y 10° ease cinematic
+phone join-request
+  at 0.25s x 230 y 1400 turn y -10°
+  at 1.05s x 230 y 0 turn y -10° ease cinematic
+text "Two people. {One wallet.}"
+  size 36
+  at 0s y 360
+  shows from 1.1s
+  reveal word at 1.1s
+```
+
+**A phone turns in from its edge** — the phone arrives edge on, a thin
+sliver, holds a moment, and turns to face the camera showing the result;
+the words come once it faces you. Suits: a result, after a story told
+another way. Variation: `turn in` on a part does the same for a card.
+
+```
+phone goals
+  at 0s turn y 88°
+  at 0.2s turn y 88°
+  at 1.1s turn y 0° ease cinematic
+text "Save for it {together}."
+  at 0s y -390
+  shows from 1.3s
+  reveal mask
+```
+
+**Screens cascade in** — screens fly in from off the frame one behind
+another and land in a tilted stack, each 0.15 s after the last (back one
+first). Suits: many screens of one kind (the plans: budgets, goals, the
+check-in). Spoils it: more than four; a stack seen straight on.
+
+```
+camera
+  at 0s turn -30° tilt 12° distance 36 fov 35° aim x 0 aim y 0.2 ease cinematic
+phone monthly-checkin
+  at 0s x 1500 y -700 z -160
+  at 0.3s x 1500 y -700 z -160
+  at 1.1s x -150 y 0 z -160 ease cinematic
+phone goals
+  at 0s x 1500 y -700 z 0
+  at 0.45s x 1500 y -700 z 0
+  at 1.25s x 0 y 0 z 0 ease cinematic
+phone budgets
+  at 0s x 1500 y -700 z 160
+  at 0.6s x 1500 y -700 z 160
+  at 1.4s x 150 y 0 z 160 ease cinematic
+  type "xxxxxxxxxx" into budgets at 0s for 0.1s
+```
+
+**The palette turns between acts** — the problem plays in one palette (a
+warm plain ground), the answer in another (a cool moving one); the ground
+changes with the act, not with every scene. Suits: problem, then solution.
+
+```
+scene "problem" 2s
+  ground #F6DCD3 #EFC6B8
+  phone bill-detail
+    hidden
+  text "Did the fibre\n{go off}?"
+    colour #3B1A10
+    accent #C25F34
+    reveal word at 0.2s
+
+push left for 0.6s
+
+scene "answer" 2.6s
+  ground drift #E7EFFC #CBDAF3 #A9C6EE #E7EFFC
+  phone bill-detail
+```
+
+**The opening returns** — something from the first beat comes back in the
+last, changed, and the film closes its own loop: the code held in the
+opening line returns under the mark and turns over to who used it. Suits:
+any film with a strong opening image. Spoils it: bringing it back
+unchanged.
+
+```
+// the first scene
+phone invite-partner
+  hidden
+  part AppCard
+    kind card
+text "Share [part-0] one code."
+  reveal mask at 0.2s
+
+// the last scene
+logo mark
+  at 0s y -260
+phone invite-partner
+  hidden
+  part AppCard
+    kind card
+    alone at 0s for 0s place centre
+    at 0s move 0 120 60
+    becomes part-1 at 0.7s for 1s as flip
+phone join-request
+  hidden
+  part AppCard
+    kind card
+```
+
+**The call to action writes out** — under the mark and the name, the
+offer arrives a word at a time, its key words in the accent. Use the
+app's own address or store line; claim no price or offer it does not
+make.
+
+```
+logo mark
+  at 0s y -200
+text "Khumio"
+  size 64
+  at 0s y -40
+text "Find it at {khumio.creativeblaq.com}"
+  size 28
+  accent #FFD97A
+  at 0s y 60
+  shows from 0.6s
+  reveal word at 0.6s each 0.22s
+```
 
 ## A worked example
 

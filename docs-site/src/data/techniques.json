@@ -209,6 +209,17 @@
    "ar": "360 / 640"
   },
   {
+   "id": "w-cards",
+   "name": "Short lines as beats",
+   "kind": "words",
+   "step": 8,
+   "what": "Copy in short lines, each its own beat, each replacing the last. The rhythm is in the writing; the last line held longer, in the accent.",
+   "line": "text \"Who paid for the fibre?\"\n  shows from 0.2s to 1.3s\ntext \"Who owes who?\"\n  shows from 1.3s to 2.3s\ntext \"{Just look.}\"\n  size 72\n  shows from 2.3s\n  reveal word",
+   "eg": "Framing a problem before the product.",
+   "clip": "r-cards",
+   "ar": "360 / 640"
+  },
+  {
    "id": "g-mesh",
    "name": "A pastel mesh with a dot grid",
    "kind": "ground",
@@ -680,6 +691,28 @@
    "ar": "360 / 640"
   },
   {
+   "id": "c-book",
+   "name": "Cards like an open book",
+   "kind": "comp",
+   "step": 7,
+   "what": "Two screens with no phone stand facing each other like open pages, each turning in from edge on.",
+   "line": "phone bill-detail\n  frame none\n  at 0s x -150 turn y -88°\n  at 1.1s x -190 turn y -26° ease cinematic\nphone wallet-detail\n  frame none\n  at 0s x 150 turn y 88°\n  at 1.1s x 190 turn y 26° ease cinematic",
+   "eg": "Two related screens at once: a bill and the wallet it is paid from.",
+   "clip": "r-book",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "c-variants",
+   "name": "Variants side by side",
+   "kind": "comp",
+   "step": 7,
+   "what": "The same screen in several of the app's own looks stands in a row, rising one after another. The kit stages each look as a screen.",
+   "line": "phone wallet-detail\n  at 0.2s x -440 y 1400\n  at 1s x -440 y 0 ease cinematic\nphone wallet-dark\n  at 0.35s y 1400\n  at 1.15s y 0 ease cinematic\nphone wallet-lilac\n  at 0.5s x 440 y 1400\n  at 1.3s x 440 y 0 ease cinematic\ntext \"Make it {yours}.\"\n  at 0s y 400\n  shows from 1.4s\n  reveal mask",
+   "eg": "Themes, accents, languages: a setting the app really has.",
+   "clip": "r-variants",
+   "ar": "360 / 640"
+  },
+  {
    "id": "d-frameless",
    "name": "A screen with no phone",
    "kind": "device",
@@ -743,6 +776,50 @@
    "line": "phone home\n  clip standin at 0.4s for 2.4s",
    "eg": "An onboarding animation.",
    "clip": "s7-clip",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "d-ring",
+   "name": "Phones ring the frame",
+   "kind": "device",
+   "step": 7,
+   "what": "Four phones at steep angles crowd the corners, half out of frame, and the words in the middle are the subject.",
+   "line": "phone wallet-detail\n  at 0s x -640 y -900 turn y 34° turn z -16°\n  at 1s x -360 y -600 turn y 34° turn z -16° ease cinematic\nphone budgets\n  at 0s x 640 y -880 turn y -34° turn z 14°\n  at 1s x 360 y -580 turn y -34° turn z 14° ease cinematic\n  type \"xxxxxxxxxx\" into budgets at 0s for 0.1s\n(two more at the foot: bill-detail, goals)\ntext \"Bills, budgets, goals.\\n{Together.}\"\n  size 40\n  shows from 0.8s\n  reveal word at 0.8s",
+   "eg": "A summary line with the app as scenery.",
+   "clip": "r-ring",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "d-pair",
+   "name": "Two devices, side by side",
+   "kind": "device",
+   "step": 7,
+   "what": "Two phones next to each other, smaller, rising a beat apart, with a line under them that adds them up.",
+   "line": "phone invite-partner\n  at 0.1s x -230 y 1400 turn y 10°\n  at 0.9s x -230 y 0 turn y 10° ease cinematic\nphone join-request\n  at 0.25s x 230 y 1400 turn y -10°\n  at 1.05s x 230 y 0 turn y -10° ease cinematic\ntext \"Two people. {One wallet.}\"\n  size 36\n  at 0s y 360\n  shows from 1.1s\n  reveal word at 1.1s",
+   "eg": "Two actions that make one result.",
+   "clip": "r-pair",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "d-turnin",
+   "name": "A phone turns in from its edge",
+   "kind": "device",
+   "step": 7,
+   "what": "The phone arrives edge on, a thin sliver, and turns to face the camera showing the result.",
+   "line": "phone goals\n  at 0s turn y 88°\n  at 0.2s turn y 88°\n  at 1.1s turn y 0° ease cinematic\ntext \"Save for it {together}.\"\n  at 0s y -390\n  shows from 1.3s\n  reveal mask",
+   "eg": "A result, after a story told another way.",
+   "clip": "r-turnin",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "d-cascade",
+   "name": "Screens cascade in",
+   "kind": "device",
+   "step": 7,
+   "what": "Screens fly in one behind another and land in a tilted stack, each 0.15 s after the last.",
+   "line": "phone monthly-checkin\n  at 0.3s x 1500 y -700 z -160\n  at 1.1s x -150 y 0 z -160 ease cinematic\nphone goals\n  at 0.45s x 1500 y -700 z 0\n  at 1.25s x 0 y 0 z 0 ease cinematic\nphone budgets\n  at 0.6s x 1500 y -700 z 160\n  at 1.4s x 150 y 0 z 160 ease cinematic\n  type \"xxxxxxxxxx\" into budgets at 0s for 0.1s",
+   "eg": "Many screens of one kind: the plans.",
+   "clip": "r-cascade",
    "ar": "360 / 640"
   },
   {
@@ -955,6 +1032,28 @@
    "ar": "360 / 640"
   },
   {
+   "id": "t-palette",
+   "name": "The palette turns between acts",
+   "kind": "trans",
+   "step": 7,
+   "what": "The problem plays in one palette (warm, plain), the answer in another (cool, moving); the ground changes with the act.",
+   "line": "scene \"problem\" 2s\n  ground #F6DCD3 #EFC6B8\n  phone bill-detail\n    hidden\n  text \"Did the fibre\\n{go off}?\"\n    reveal word at 0.2s\n\npush left for 0.6s\n\nscene \"answer\" 2.6s\n  ground drift #E7EFFC #CBDAF3 #A9C6EE #E7EFFC\n  phone bill-detail",
+   "eg": "Problem, then solution.",
+   "clip": "r-palette",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "t-bookend",
+   "name": "The opening returns",
+   "kind": "trans",
+   "step": 8,
+   "what": "Something from the first beat comes back in the last, changed: the code held in the opening line returns under the mark and turns over to who used it.",
+   "line": "phone invite-partner\n  hidden\n  part AppCard\n    kind card\ntext \"Share [part-0] one code.\"\n  reveal mask at 0.2s\n(the last scene)\nlogo mark\n  at 0s y -260\nphone invite-partner\n  hidden\n  part AppCard\n    kind card\n    alone at 0s for 0s place centre\n    becomes part-1 at 0.7s for 1s as flip\nphone join-request\n  hidden\n  part AppCard\n    kind card",
+   "eg": "Any film with a strong opening image.",
+   "clip": "r-bookend",
+   "ar": "360 / 640"
+  },
+  {
    "id": "t-pieces",
    "name": "The mark assembles from huge pieces",
    "kind": "end",
@@ -985,6 +1084,17 @@
    "line": "logo mark\n  appear bloom at 0.3s",
    "eg": "The logo after a dark or busy act.",
    "clip": "s7-bloom",
+   "ar": "360 / 640"
+  },
+  {
+   "id": "e-cta",
+   "name": "The call to action writes out",
+   "kind": "end",
+   "step": 7,
+   "what": "Under the mark and the name, the offer arrives a word at a time, its key words in the accent. The app's own address; no invented offer.",
+   "line": "text \"Find it at {khumio.creativeblaq.com}\"\n  size 28\n  accent #FFD97A\n  shows from 0.6s\n  reveal word at 0.6s each 0.22s",
+   "eg": "The last line.",
+   "clip": "r-cta",
    "ar": "360 / 640"
   }
  ]
