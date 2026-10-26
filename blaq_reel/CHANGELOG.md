@@ -17,6 +17,11 @@
   every lift unless the brief asks for them.
 - **More features than scenes**: the skill makes a beat of each area, its
   features together, with the techniques made for several things at once.
+- **The docs site's gallery matches the review gallery**: how many
+  techniques there are, how many are rendered on Khumio and in how many
+  kinds; a live count of what the filters and search show; a tap plays or
+  pauses a clip; and with reduced motion, clips hold a still instead of
+  playing.
 
 ### Nineteen more techniques: the last of the library
 

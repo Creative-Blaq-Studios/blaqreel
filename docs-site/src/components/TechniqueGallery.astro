@@ -12,9 +12,15 @@ const byKind = kinds.map(([id, label]) => ({
   label,
   items: data.techniques.filter((t) => t.kind === id),
 }));
+const clips = data.techniques.filter((t) => t.clip).length;
 ---
 
 <div class="tg not-content">
+  <div class="tg-nums">
+    <div><b>{data.techniques.length}</b><span>techniques</span></div>
+    <div><b>{clips}</b><span>rendered on Khumio</span></div>
+    <div><b>{kinds.length}</b><span>kinds</span></div>
+  </div>
   <div class="tg-bar" role="toolbar" aria-label="Show techniques">
     <button type="button" class="tg-chip" aria-pressed="true" data-kind="all">
       All <span>{data.techniques.length}</span>
@@ -27,6 +33,7 @@ const byKind = kinds.map(([id, label]) => ({
       ))
     }
     <input class="tg-search" type="search" placeholder="Search: blur, phone, count…" aria-label="Search techniques" />
+    <span class="tg-count" aria-live="polite">{data.techniques.length} of {data.techniques.length}</span>
   </div>
 
   {
@@ -45,7 +52,7 @@ const byKind = kinds.map(([id, label]) => ({
                     preload="none"
                     data-src={`${base}/clips/${t.clip}.mp4`}
                     style={`aspect-ratio: ${t.ar}`}
-                    aria-label={`${t.name}, rendered on Khumio`}
+                    aria-label={`${t.name}, rendered on Khumio: tap to play or pause`}
                   />
                 ) : (
                   <div class="tg-none">No clip: a setting on another technique</div>
@@ -83,6 +90,34 @@ const byKind = kinds.map(([id, label]) => ({
     --tg-surface: #fafafa;
     --tg-deep: #f2f2f2;
     --tg-muted: #555;
+  }
+  .tg-nums {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+  .tg-nums div {
+    border: 1px solid var(--tg-line);
+    background: var(--tg-surface);
+    padding: 0.8rem 1rem;
+    display: grid;
+    gap: 0.2rem;
+  }
+  .tg-nums b {
+    font: 700 clamp(1.4rem, 6vw, 2rem) / 1 var(--sl-font-mono);
+    color: var(--sl-color-accent);
+  }
+  .tg-nums span {
+    font: 500 0.72rem var(--sl-font-mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--tg-muted);
+  }
+  .tg-count {
+    align-self: center;
+    font: 0.75rem var(--sl-font-mono);
+    color: var(--tg-muted);
+    white-space: nowrap;
   }
   .tg-bar {
     position: sticky;
@@ -160,6 +195,7 @@ const byKind = kinds.map(([id, label]) => ({
     display: block;
     width: 100%;
     height: auto;
+    cursor: pointer;
   }
   .tg-none {
     padding: 2rem 1rem;
@@ -215,16 +251,22 @@ const byKind = kinds.map(([id, label]) => ({
   const search = root.querySelector<HTMLInputElement>('.tg-search')!;
   const sections = [...root.querySelectorAll<HTMLElement>('.tg-section')];
   const empty = root.querySelector<HTMLElement>('.tg-empty')!;
+  const count = root.querySelector<HTMLElement>('.tg-count')!;
+  const total = root.querySelectorAll('.tg-card').length;
   let kind = 'all';
 
-  // Clips load and play only while on screen.
+  // Clips load and play only while on screen. With reduced motion they
+  // hold a still from two seconds in; a tap plays or pauses any clip, and
+  // a clip someone paused stays paused.
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const held = new WeakSet<HTMLVideoElement>();
   const seen = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
         const v = e.target as HTMLVideoElement;
         if (e.isIntersecting) {
           if (!v.src) v.src = v.dataset.src!;
-          v.play().catch(() => {});
+          if (!still && !held.has(v)) v.play().catch(() => {});
         } else {
           v.pause();
         }
@@ -234,11 +276,29 @@ const byKind = kinds.map(([id, label]) => ({
   );
   for (const v of root.querySelectorAll<HTMLVideoElement>('video')) {
     seen.observe(v);
+    v.addEventListener(
+      'loadeddata',
+      () => {
+        if (still) v.currentTime = Math.min(2, v.duration || 2);
+      },
+      { once: true },
+    );
+    v.addEventListener('click', () => {
+      if (!v.src) v.src = v.dataset.src!;
+      if (v.paused) {
+        held.delete(v);
+        v.play().catch(() => {});
+      } else {
+        held.add(v);
+        v.pause();
+      }
+    });
   }
 
   function show() {
     const q = search.value.trim().toLowerCase();
     let any = false;
+    let shown = 0;
     for (const s of sections) {
       let n = 0;
       for (const c of s.querySelectorAll<HTMLElement>('.tg-card')) {
@@ -248,8 +308,10 @@ const byKind = kinds.map(([id, label]) => ({
       }
       s.hidden = n === 0;
       any ||= n > 0;
+      shown += n;
     }
     empty.hidden = any;
+    count.textContent = `${shown} of ${total}`;
   }
 
   for (const c of chips) {
