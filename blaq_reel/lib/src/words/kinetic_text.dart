@@ -222,6 +222,7 @@ class RenderKineticText extends RenderBox {
       a.emphasis == b.emphasis &&
       a.emphasisAt == b.emphasisAt &&
       a.swapEach == b.swapEach &&
+      a.swapOnce == b.swapOnce &&
       a.swapAt == b.swapAt &&
       a.stretch == b.stretch &&
       a.accent.length == b.accent.length &&
@@ -466,7 +467,7 @@ class RenderKineticText extends RenderBox {
     final at =
         _look.swapAt ??
         _revealStart + revealLength(_look.reveal, _starts(l)) + _look.swapEach;
-    return swapAt(_t - at, _look.swapEach, n);
+    return swapAt(_t - at, _look.swapEach, n, once: _look.swapOnce);
   }
 
   double _width = double.infinity;

@@ -789,6 +789,11 @@ String _plain(ScriptLine words) {
   }
   return '${words.values['text'] ?? ''}'
       .replaceAll('\n', ' ')
+      // A swap slot reads as its words in turn: Say it / Snap it.
+      .replaceAllMapped(
+        RegExp(r'\{([^{}]*\|[^{}]*)\}'),
+        (m) => m[1]!.replaceAll('|', ' / '),
+      )
       .replaceAll(RegExp(r'[{}]'), '')
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();

@@ -2303,6 +2303,22 @@ abstract final class ReelSchema {
                 'When the first swap happens; left out, one each after the '
                 'words are in.',
           ),
+          Clause(
+            'then',
+            ['then'],
+            Slot(
+              'then',
+              SlotKind.choice,
+              about: 'What happens after the last word.',
+              choices: [
+                Choice('loop', 'round the words again'),
+                Choice('stay', 'the last word stays'),
+              ],
+            ),
+            about:
+                'After the last word: loop (left out) round them again, or '
+                'stay on it.',
+          ),
         ],
         about: 'How the words in a {A|B|C} slot swap in place.',
         once: true,

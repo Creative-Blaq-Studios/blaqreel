@@ -87,7 +87,9 @@ text "See {who paid} what"
 
 **Words that swap** — `{Collect|Organise|Track}` with `swap each 1.2s`: the
 word changes in place, the line gliding round it. Suits: one thing the app
-does many ways.
+does many ways. When each word arrives with its own beat (a phone rising,
+an icon lighting), add `then stay`: the swap goes through them once and the
+line ends on the last word, not back on the first.
 
 **A rolling list** — `reveal roll each 1.2s` over lines `"A\nB\nC"`: a drum,
 the middle line sharp and in the accent. Suits: a list of what it does.
@@ -300,7 +302,7 @@ icon mic camera users spark
   light at 0.6s each 0.9s
 text "{Say it|Snap it|Share it|Ask it}."
   at 0s y -60
-  swap each 0.9s at 1.5s
+  swap each 0.9s at 1.5s then stay
 ```
 
 **A curve that draws** — `curve "<a>|<b>|<c>"` with `draw`: a journey in

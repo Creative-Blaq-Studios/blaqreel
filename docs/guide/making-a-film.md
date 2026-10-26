@@ -20,7 +20,9 @@ decide" option.
 - **Round 1:** how much you want to decide (`asks`: everything, the key
   choices, or nothing), the shape (`9:16`, `16:9`, `1:1`, `4:5`, several,
   or all), the length (5 to 180 seconds) and the sound (voice and music,
-  music only, voice only, none).
+  music only, voice only, none). The sound effects (`cues`) start at a
+  tick on each tap and nothing else; say if you want more (`some`, `full`)
+  or none.
 - **Round 2:** the features by name (read from the app's own screens with
   `brief --features`), the pace (`calm`, `steady`, `punchy`), the style
   (`device showcase`, `words-led launch`, `component story`,

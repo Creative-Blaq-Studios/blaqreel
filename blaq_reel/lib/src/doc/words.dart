@@ -384,6 +384,7 @@ class WordsLook {
     this.emphasisAt,
     this.swapEach = 1.2,
     this.swapAt,
+    this.swapOnce = false,
     this.stretch,
   });
 
@@ -413,6 +414,10 @@ class WordsLook {
   /// have arrived.
   final double? swapAt;
 
+  /// Whether a swap slot goes through its words once and holds the last,
+  /// rather than going round them again.
+  final bool swapOnce;
+
   /// A letter repeated so its word grows longer, or null.
   final StretchLook? stretch;
 
@@ -426,6 +431,7 @@ class WordsLook {
       emphasisAt == null &&
       swapAt == null &&
       swapEach == 1.2 &&
+      !swapOnce &&
       stretch == null;
 
   /// The step between units, in seconds.
@@ -441,6 +447,7 @@ class WordsLook {
     double? Function()? emphasisAt,
     double? swapEach,
     double? Function()? swapAt,
+    bool? swapOnce,
     StretchLook? Function()? stretch,
   }) => WordsLook(
     reveal: reveal ?? this.reveal,
@@ -451,6 +458,7 @@ class WordsLook {
     emphasisAt: emphasisAt == null ? this.emphasisAt : emphasisAt(),
     swapEach: swapEach ?? this.swapEach,
     swapAt: swapAt == null ? this.swapAt : swapAt(),
+    swapOnce: swapOnce ?? this.swapOnce,
     stretch: stretch == null ? this.stretch : stretch(),
   );
 
@@ -469,6 +477,7 @@ class WordsLook {
     if (emphasisAt != null) 'emphasisAt': _num(emphasisAt!),
     if (swapEach != 1.2) 'swapEach': _num(swapEach),
     if (swapAt != null) 'swapAt': _num(swapAt!),
+    if (swapOnce) 'swapOnce': true,
     if (stretch != null) 'stretch': stretch!.toJson(),
   };
 
@@ -492,6 +501,7 @@ class WordsLook {
       emphasisAt: d('emphasisAt'),
       swapEach: d('swapEach') ?? 1.2,
       swapAt: d('swapAt'),
+      swapOnce: j['swapOnce'] == true,
       stretch: StretchLook.fromJson(j['stretch']),
     );
   }
@@ -674,10 +684,17 @@ String stretchedWords(String raw, String letter, int n) {
 /// Where a swap slot is at [t] seconds after its first swap ([since], may
 /// be negative), changing every [each] seconds among [n] choices: the
 /// choice showing (or leaving), the one arriving, and how far the change
-/// is, 0 to 1 (0 when still).
-({int from, int to, double change}) swapAt(double since, double each, int n) {
+/// is, 0 to 1 (0 when still). [once]: it goes through the choices once
+/// and holds the last.
+({int from, int to, double change}) swapAt(
+  double since,
+  double each,
+  int n, {
+  bool once = false,
+}) {
   if (n < 2 || since < 0 || each <= 0) return (from: 0, to: 0, change: 0);
   final k = (since / each).floor();
+  if (once && k >= n - 1) return (from: n - 1, to: n - 1, change: 0);
   final into = since - k * each;
   final change = (into / swapLength).clamp(0.0, 1.0);
   if (change >= 1) return (from: (k + 1) % n, to: (k + 1) % n, change: 0);

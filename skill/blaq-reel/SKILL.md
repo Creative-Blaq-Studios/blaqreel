@@ -155,9 +155,9 @@ Round 1 is one call of four questions:
    c  About 60 s                             A walkthrough of five or more.
    d  You decide                             30 s, or what the features need.
 4  header "Sound"    Voice-over and music?
-   a  Music only (Recommended)               Music and the app's taps and whooshes. Nothing to install.
+   a  Music only (Recommended)               Music, and a tick on each tap. Nothing to install.
    b  Voice and music                        A free voice (Kokoro) with captions, over music. Sets up about 170 MB in ~/.blaqreel once: 2 to 12 minutes.
-   c  Neither                                The app's taps and whooshes only.
+   c  Neither                                A tick on each tap, nothing else.
    d  You decide                             Music only, unless the features need explaining.
 ```
 
@@ -167,7 +167,11 @@ person's own music ("music only, app_reels/music/bed.m4a").
 Write the answers to `app_reels/brief.md` straight away (the format is
 `reference.md` → The brief): what the person picked as `(person)`, what
 "You decide" left to you as the value you chose and `(agent)`. Name the
-film too (`film`, a file name: `launch`).
+film too (`film`, a file name: `launch`), and write the sound effects as
+`cues: taps (agent)`: a tick on each tap and nothing else. A whoosh on
+every join and a rise on every lift read as noise; write `some` or `full`
+only when the person asks for more (in "Other", or later), `none` when
+they want none.
 
 ```markdown
 # Brief: launch
@@ -306,6 +310,14 @@ Skip it under `asks: none`: choose the answers yourself and write them
    add. Keep the total to what the length holds at the pace (`brief` says
    about how many scenes). Write `features` as the kit ids, in the film's
    order.
+
+   **More features than scenes** (a person picks everything): do not cut
+   their picks and do not cram a scene each. Make a beat of each area, its
+   features together, with the techniques made for several things at once
+   (`TECHNIQUES.md`: phones side by side or rising in turn under a swap,
+   cards converging on a hub, cards fanning up, screens bursting out of one,
+   a hand-off between two phones), and write that under `## Notes` in the
+   brief. Twelve features in 30 s at a steady pace is four beats of three.
 3. **Ask how it looks**, one call:
 
    ```
@@ -782,10 +794,14 @@ What to put in:
   the acts of the film rather than every scene.
 - **Sound**: `music "<file>"` (it ducks under the voice by itself), `cue
   sound tap|tick|key|pop|rise|whoosh|chime at <time>`, `voice "<words>" at
-  <time>`. Write the cues yourself: a `tick` on a tap, `key` at the start
-  of typing (`auto <layer>.action-<n>` makes it click once a letter), a
-  `rise` on a lift, a `whoosh` centred on each join that is not a cut. The
-  editor suggests the same cues, but only when it is opened.
+  <time>`. Write the cues yourself, as the brief's `cues` says (`taps` when
+  left out): `taps`, a `tick` on each tap and nothing else; `some`, also a
+  `key` at the start of typing (`auto <layer>.action-<n>` makes it click
+  once a letter) and a `rise` or `whoosh` only where a scene earns one, two
+  a film at most; `full`, also a `rise` on each lift and a `whoosh` centred
+  on each join that is not a cut; `none`, no cues. The editor suggests
+  every cue `full` would, but only when it is opened: take out what the
+  brief does not want.
 - **Export**: the shapes and outputs the person needs (see step 7).
 
 No music file yet? `dart run blaq_reel sfx --pad 31` writes a 31-second

@@ -295,6 +295,7 @@ function textOf(n) {
     reveal: rev ? {kind: V(rev, 'reveal', 'none'), at: V(rev, 'at', V(shows, 'from', 0)), each: V(rev, 'each', null)} : null,
     appear: app ? {kind: V(app, 'appear', 'bloom'), at: V(app, 'at', V(shows, 'from', 0))} : null,
     emphasis: emp ? {kind: V(emp, 'emphasis', 'box'), at: V(emp, 'at', 0)} : null,
+    swap: kid(n, 'swap') ? {each: V(kid(n, 'swap'), 'each', 1.2), at: V(kid(n, 'swap'), 'at', null), stay: V(kid(n, 'swap'), 'then', 'loop') === 'stay'} : null,
     presets: presetsOf(n),
   };
 }
@@ -552,12 +553,23 @@ function makeText(stage, t) {
   const byLetter = kind === 'letter' || kind === 'type' || kind === 'drop' || kind === 'loader';
   // A unit a word, or a letter a unit with each word's letters kept
   // together, so a line only ever breaks between words.
+  // A swap slot, {A|B|C}, is one unit showing its first word; drawText
+  // swaps it.
+  const slots = [];
+  const text = t.text.replace(/\{([^{}]*\|[^{}]*)\}/g, (_, s) => `\u0001${slots.push(s.split('|')) - 1}\u0001`);
   let accent = false, html = '', n = 0;
-  t.text.split('\n').forEach((line, li) => {
+  text.split('\n').forEach((line, li) => {
     if (li) html += '<br>';
     line.split(/(\s+)/).forEach(raw => {
       if (raw === '') return;
       if (/^\s+$/.test(raw)) { html += ' '; return; }
+      const sl = raw.match(/^\u0001(\d+)\u0001(.*)$/);
+      if (sl) {
+        html += `<span class="u" data-a="1" data-sw="${sl[1]}">${esc(slots[+sl[1]][0])}</span>`;
+        if (sl[2]) html += `<span class="u" data-a="${accent ? 1 : 0}">${esc(sl[2].replace(/[{}]/g, ''))}</span>`;
+        n += sl[2] ? 2 : 1;
+        return;
+      }
       let word = '';
       for (const ch of byLetter ? [...raw] : [raw]) {
         if (ch.includes('{')) accent = true;
@@ -571,7 +583,7 @@ function makeText(stage, t) {
   if (kind === 'type') html += '<span class="caret"></span>';
   el.innerHTML = html;
   stage.append(el);
-  return {t, el, units: [...el.querySelectorAll('.u')], caret: el.querySelector('.caret')};
+  return {t, el, units: [...el.querySelectorAll('.u')], caret: el.querySelector('.caret'), slots};
 }
 function drawText(x, lt) {
   const t = x.t;
@@ -608,6 +620,17 @@ function drawText(x, lt) {
   // its letter more times as it goes.
   if (!x.base) x.base = x.units.map(u => u.textContent);
   x.units.forEach((u, i) => { u.textContent = x.base[i]; });
+  // A swap slot shows the word the render shows: the first, then each in
+  // turn from its first swap (one `each` after the words are in, unless it
+  // says when), round again or staying on the last.
+  if (t.swap) {
+    const start = t.swap.at !== null ? t.swap.at : (t.reveal ? t.reveal.at : t.from) + t.swap.each;
+    for (const u of x.units) {
+      if (u.dataset.sw === undefined) continue;
+      const ch = x.slots[+u.dataset.sw], since = lt - start, k = Math.floor(since / t.swap.each);
+      u.textContent = ch[since < 0 ? 0 : t.swap.stay && k >= ch.length - 1 ? ch.length - 1 : (k + 1) % ch.length];
+    }
+  }
   if (t.count) {
     const i = x.units.findIndex((u, j) => /\d/.test(x.base[j]) && (u.dataset.a === '1' || !x.units.some(v => v.dataset.a === '1')));
     if (i >= 0) {

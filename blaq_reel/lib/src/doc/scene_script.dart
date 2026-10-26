@@ -617,9 +617,16 @@ ScriptLine textToLine(TextLayer t, int i, {bool title = false}) {
       ),
     );
   }
-  if (!_same(w.swapEach, 1.2) || w.swapAt != null) {
+  if (!_same(w.swapEach, 1.2) || w.swapAt != null || w.swapOnce) {
     c.add(
-      ScriptLine(b.form('swap'), values: {'each': w.swapEach, 'at': ?w.swapAt}),
+      ScriptLine(
+        b.form('swap'),
+        values: {
+          'each': w.swapEach,
+          'at': ?w.swapAt,
+          if (w.swapOnce) 'then': 'stay',
+        },
+      ),
     );
   }
   if (w.stretch case final st?) {
@@ -1503,6 +1510,7 @@ WordsLook _readWords(ScriptLine l) {
     emphasisAt: time(e, 'at'),
     swapEach: time(s, 'each') ?? 1.2,
     swapAt: time(s, 'at'),
+    swapOnce: s?.values['then'] == 'stay',
     stretch: st == null
         ? null
         : StretchLook(

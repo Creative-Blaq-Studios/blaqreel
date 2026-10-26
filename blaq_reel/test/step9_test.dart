@@ -444,4 +444,23 @@ phone home
       );
     });
   });
+
+  group('a swap that stays', () {
+    test('given a swap with then stay, then it goes through its words once '
+        'and holds the last, and the script keeps it', () {
+      // Given three words swapping 1 s apart, staying on the last
+      final s = _read('''
+phone home
+text "{Say it|Snap it|Type it}."
+  swap each 1s at 1s then stay''');
+
+      // Then the look stays and the script writes it back
+      expect(s.texts.single.words.swapOnce, isTrue);
+      expect(sceneToScript(s), contains('swap each 1s at 1s then stay'));
+
+      // And past the last word it holds there, where a loop goes round
+      expect(swapAt(5, 1, 3, once: true).to, 2);
+      expect(swapAt(5, 1, 3).to, isNot(2));
+    });
+  });
 }

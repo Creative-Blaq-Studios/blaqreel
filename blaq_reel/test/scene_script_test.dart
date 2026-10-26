@@ -605,6 +605,7 @@ SceneDoc randomScene(math.Random r, {bool film = false, String? name}) {
                 emphasisAt: chance() ? null : time(),
                 swapEach: chance() ? 1.2 : 0.6 + r.nextInt(20) / 10,
                 swapAt: chance() ? null : time(),
+                swapOnce: chance(0.2),
                 stretch: chance(0.7)
                     ? null
                     : StretchLook(

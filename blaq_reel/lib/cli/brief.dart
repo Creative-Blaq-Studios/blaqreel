@@ -229,6 +229,7 @@ const briefKeys = <String, List<String>?>{
   'titles': ['one title', 'words each scene', 'none'],
   'end card': ['name and address', 'home screen', 'none'],
   'captions': ['on', 'off'],
+  'cues': ['taps', 'some', 'full', 'none'],
   'extras': null,
   'music': null,
   'voice': null,
@@ -427,6 +428,18 @@ class Brief {
     } else if (music == false) {
       out.add('no music: the cues alone');
     }
+    out.add(switch (this['cues'] ?? 'taps') {
+      'none' => 'cues none: no sound effects at all',
+      'some' =>
+        'cues some: a tick on each tap, a key click while typing, and a rise '
+            'or whoosh only where a scene earns one (two a film at most)',
+      'full' =>
+        'cues full: a tick on each tap, key clicks, a rise on each lift and '
+            'a whoosh on each join',
+      _ =>
+        'cues taps: a tick on each tap and nothing else (no key clicks, '
+            'rises, whooshes or chimes)',
+    });
     final p = pace;
     if (p != null) {
       final s = seconds;

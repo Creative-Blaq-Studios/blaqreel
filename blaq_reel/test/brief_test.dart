@@ -91,8 +91,8 @@ void main() {
     });
 
     test('Given a full brief, when what it means is asked, then it gives the '
-        'frame, the other shapes, no voice setup, the placeholder pad and '
-        "the pace's numbers", () {
+        'frame, the other shapes, no voice setup, the placeholder pad, '
+        "the cues and the pace's numbers", () {
       final b = Brief.parse(_full);
 
       expect(b.voice, isFalse);
@@ -106,6 +106,8 @@ void main() {
         'no voice-over: skip `voice setup` (doctor counts it not needed)',
         'music: a placeholder pad, `dart run blaq_reel sfx --pad 31` (say it '
             'is a placeholder)',
+        'cues taps: a tick on each tap and nothing else (no key clicks, '
+            'rises, whooshes or chimes)',
         'pace steady: scenes 6–8 s, hold the result 1.2–1.8 s, lifts 0.6–0.7 '
             's, joins 0.6 s; about 4 scenes in 30 s',
         'asks key: round 2 features, pace, look and music; the words go '
@@ -473,6 +475,38 @@ final app = MaterialApp(home: const MyHomePage(title: 'Home'));
         file.meaning,
         contains('music: app_reels/music/bed.m4a (kept in app_reels/music/)'),
       );
+    });
+  });
+
+  group('the cues', () {
+    test('Given a brief with no cues, when its meaning is read, then it is '
+        'a tick on each tap and nothing else', () {
+      final b = _brief('music only');
+
+      expect(b.problems, isEmpty);
+      expect(b.meaning, contains(startsWith('cues taps: a tick on each tap')));
+    });
+
+    test('Given cues some or none, when it is read, then each says what it '
+        'plays, and a value it does not know is a problem', () {
+      final some = Brief.parse('''
+- asks: none (person)
+- shape: 9:16 (agent)
+- length: 15s (agent)
+- sound: music only (person)
+- cues: some (person)
+''');
+      final odd = Brief.parse('''
+- asks: none (person)
+- shape: 9:16 (agent)
+- length: 15s (agent)
+- sound: music only (person)
+- cues: loud (person)
+''');
+
+      expect(some.problems, isEmpty);
+      expect(some.meaning, contains(startsWith('cues some:')));
+      expect(odd.problems, isNotEmpty);
     });
   });
 }

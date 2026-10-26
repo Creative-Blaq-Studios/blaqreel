@@ -2,6 +2,22 @@
 
 ## Unreleased (render-3d)
 
+### From making a film end to end with the skill
+
+- **A swap can stay on its last word**: `swap each 3.4s at 1.8s then stay`
+  goes through the words once and holds the last (`then loop`, the
+  default, goes round again). A swap shown word by word with its own beats
+  no longer comes back round to its first word.
+- **The storyboard shows swaps**: the player swaps a `{A|B|C}` slot on the
+  render's timing (and stays, with `then stay`), and a panel's words read
+  `Say it / Snap it / Type it.`, not the slot as written.
+- **The brief keeps the sound effects**: `cues: taps` (the default, a tick
+  on each tap and nothing else), `some`, `full` or `none`. The skill writes
+  cues from it, and no longer puts a whoosh on every join and a rise on
+  every lift unless the brief asks for them.
+- **More features than scenes**: the skill makes a beat of each area, its
+  features together, with the techniques made for several things at once.
+
 ### Nineteen more techniques: the last of the library
 
 - **Words**: `reveal cloud` (the line's lines hang in depth and the cloud
