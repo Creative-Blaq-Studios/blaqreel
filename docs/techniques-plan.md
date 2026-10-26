@@ -96,21 +96,9 @@ The technique library (the gallery) lives at
 with a demo sketch, its sources and its build step. Built techniques get a
 rendered clip. Only what BlaqReel can already do goes into the skill.
 
-Sources (studied for ideas; people, faces, hands and characters always
-left out):
-
-| Source | Link |
-| --- | --- |
-| Beyond the Lift (our research) | `docs/artifacts/beyond-lift/` |
-| LangEase (Zelios) | https://youtu.be/SgmuplXU2iY |
-| Guardrail, iDox.ai | https://youtu.be/375-6GVFKJI |
-| Supahub (Zelios) | https://youtu.be/aAvDI1qae-U |
-| Timeliner (Flash Motion) | https://youtu.be/5bP-hRzKoK4 |
-| Benefyr (Srinika) | https://youtu.be/Njm0wFLExNc |
-| Revo.ai (1600.agency) | https://youtu.be/AppJUtYHEow |
-| Powform (Kris Zeljukina) | https://youtu.be/bV0qSFZq7hU |
-| ClickUp trailer (Zahid) | https://youtu.be/wWRVgAvjMfQ |
-| BlueAlpha (Beliv8 Motion) | https://youtu.be/jkDDxDHbItk |
+The ideas came from our own research and from studying launch films;
+people, faces, hands and characters are always left out, and no other app
+or film is named.
 
 ## Progress
 

@@ -345,7 +345,7 @@
    "name": "Drift",
    "kind": "ground",
    "step": 1,
-   "what": "Soft fields of colour wander slowly. On black with saturated colours it becomes ClickUp's orb field behind words.",
+   "what": "Soft fields of colour wander slowly. On black with saturated colours it becomes a field of glowing orbs behind words.",
    "line": "ground drift #000000 #EC4899 #3B82F6 #A855F7",
    "eg": "Words-led beats on dark.",
    "clip": "g-drift",

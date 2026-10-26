@@ -49,7 +49,7 @@ class KineticBeat {
 
 /// The Kinetic Launch style pack: a light ground of slow colour, lines that
 /// arrive word by word with the key word marked in the accent, and devices
-/// that sweep in beside them. From the LangEase launch film.
+/// that sweep in beside them.
 class KineticLaunch {
   /// The look.
   final Brand brand;
