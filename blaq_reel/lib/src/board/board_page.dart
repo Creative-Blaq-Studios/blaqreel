@@ -67,7 +67,7 @@ const _page = r'''<!doctype html>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:400 14px/1.45 var(--sans)}
-.page{max-width:1360px;margin:0 auto;padding:32px max(16px,env(safe-area-inset-right,0px)) 64px max(16px,env(safe-area-inset-left,0px));display:grid;gap:26px}
+.page{max-width:1360px;margin:0 auto;padding:32px max(16px,env(safe-area-inset-right,0px)) 64px max(16px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:minmax(0,1fr);gap:26px}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .lab{font:400 11px/1.2 var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--fg2)}
@@ -88,9 +88,9 @@ h1 i{color:var(--accent);font-style:normal}
 .seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
 
 /* the player */
-.player{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:12px}
+.player{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .pv{display:flex;justify-content:center}
-.pv .frame{height:min(64vh,720px);max-width:100%;border-radius:10px}
+.pv .frame{flex:none;width:min(100%,calc(min(64vh,720px)*var(--ar,1.778)));border-radius:10px}
 .ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .tc{font:600 14px/1 var(--mono);font-variant-numeric:tabular-nums}
 .nowshot{font:400 13px/1.3 var(--sans);color:var(--fg2)}
@@ -984,6 +984,7 @@ class Player {
     this.frame = frame; this.shape = shape; this.views = new Map();
     frame.innerHTML = '';
     frame.style.aspectRatio = `${shape.width} / ${shape.height}`;
+    frame.style.setProperty('--ar', shape.width / shape.height);
     this.titles = TITLES.length ? new TitleView(frame, shape) : null;
   }
   view(i) {

@@ -105,6 +105,23 @@ void main() {
     });
   });
 
+  group('the page', () {
+    test('given a narrow window, then the player takes its size from the '
+        'width, so nothing pushes the page wider than the window', () {
+      final page = boardPage(boardOf(_film), app: 'Khumio');
+      expect(page, contains('grid-template-columns:minmax(0,1fr);gap:26px'));
+      expect(
+        page,
+        contains('width:min(100%,calc(min(64vh,720px)*var(--ar,1.778)))'),
+      );
+      expect(
+        page,
+        contains("frame.style.setProperty('--ar', shape.width / shape.height)"),
+      );
+      expect(page, isNot(contains('.pv .frame{height:')));
+    });
+  });
+
   group('the shapes', () {
     test('given formats 9:16 and 16:9 with a nudge, then the board shows '
         'the film\'s own shape and 16:9 with its nudge', () {
