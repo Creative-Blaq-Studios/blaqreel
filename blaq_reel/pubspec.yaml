@@ -58,3 +58,4 @@ flutter:
     - lib/src/shaders/silk.frag
     - lib/src/shaders/mesh.frag
     - lib/src/shaders/grain.frag
+    - lib/src/shaders/shutter.frag

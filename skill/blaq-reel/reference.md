@@ -873,7 +873,19 @@ differs from frame 25 or later.
 FFmpeg to use; else reel.yaml's `ffmpeg` when that file is there, else
 `/opt/homebrew/bin/ffmpeg`, else `ffmpeg` on the PATH; the app looks the
 same way when it is launched from the editor), `BLAQ_REEL_GROUNDS` (swap grounds), `BLAQ_REEL_SOUND=0` (no sound),
-`BLAQ_REEL_PRESET` (libx264's preset, `medium`), `BLAQ_REEL_HASH=0` (skip
+`BLAQ_REEL_PRESET` (libx264's preset, `medium`; FFmpeg's path only),
+`BLAQ_REEL_ENCODER=ffmpeg|native` (what encodes an H.264 film: `ffmpeg`,
+the default, pipes raw frames to libx264; `native` is the Mac's own encoder
+inside the app, compiled once with `swiftc` into
+`~/Library/Caches/blaq_reel/`, as fast but with files about 2.5 times the
+size for the same picture; see-through formats always use FFmpeg, and so
+does a Mac whose encoder will not build), `BLAQ_REEL_BITRATE=7.5` (the Mac
+encoder's rate in Mb/s; else about 0.12 bits a pixel a frame), `BLAQ_REEL_BLUR_BLEND=gpu|cpu`
+(how motion blur's drawings are averaged: on the GPU and read back once, the
+default, or each read back and averaged in Dart),
+`BLAQ_REEL_BLUR_CHECK=60` (every 60th blurred frame, average it both ways
+and report how far apart they are, under `motionBlur.check` in the report),
+`BLAQ_REEL_HASH=0` (skip
 each frame's SHA-256), `BLAQ_REEL_FRAMES=75,149` (keep those frames as PNGs
 in `<film>.frames/`), `BLAQ_REEL_WARMUP=0` (skip the warm-up pass),
 `BLAQ_REEL_VISIBLE`. The commands set `BLAQ_REEL_STILLS_KEEP=1` for

@@ -245,6 +245,10 @@ const passedOn = [
   'BLAQ_REEL_WARMUP',
   'BLAQ_REEL_VISIBLE',
   'BLAQ_REEL_METRICS_AT',
+  'BLAQ_REEL_ENCODER',
+  'BLAQ_REEL_BITRATE',
+  'BLAQ_REEL_BLUR_BLEND',
+  'BLAQ_REEL_BLUR_CHECK',
 ];
 
 /// A launch of a `.reel` through the Mac app: what `render` and `stills`

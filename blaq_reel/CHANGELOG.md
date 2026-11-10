@@ -2,6 +2,28 @@
 
 ## Unreleased (render-3d)
 
+### Faster renders: motion blur on the GPU, the Mac's own encoder
+
+- **Motion blur is blended on the GPU.** A blurred frame's 8 or more
+  drawings stay GPU images, a shader averages them eight at a time, and
+  the frame is read back once, where each drawing was read back (8 MB at
+  1080×1920) and averaged in Dart. Within one rounding step of the old
+  average (two above eight drawings). Khumio's 60-second blurred film
+  renders in about 3 min, where the old average took 7 min on the same code
+  and the same busy Mac (13 min 24 s in October).
+  `BLAQ_REEL_BLUR_BLEND=cpu` keeps the old way; `BLAQ_REEL_BLUR_CHECK=<n>`
+  measures the two against each other every n frames.
+- **The Mac can encode a film itself**: `BLAQ_REEL_ENCODER=native` hands
+  each frame to macOS's own H.264 encoder (AVAssetWriter, on the chip's
+  media engine) inside the render app, in place of raw frames piped to
+  FFmpeg's libx264. The encoder is a small Swift library compiled once into
+  `~/Library/Caches/blaq_reel/`; no change to the app or its runner. At most
+  eight frames wait for it, so a slow encoder slows the render rather than
+  filling memory. libx264 stays the default: with the blur on the GPU it
+  keeps up just as well, and the Mac's files are bigger for the same picture
+  (it needs about 14 Mb/s to match x264's CRF 18). `BLAQ_REEL_BITRATE` sets
+  its rate. FFmpeg still mixes the sound and writes the see-through formats.
+
 ### From making a film end to end with the skill
 
 - **A swap can stay on its last word**: `swap each 3.4s at 1.8s then stay`

@@ -14,6 +14,8 @@ import '../clock/frame_capture.dart';
 import '../media.dart' show ReelImage;
 import '../clock/frame_clock.dart';
 import '../clock/frame_encoder.dart';
+import '../clock/gpu_blend.dart';
+import '../clock/native_encoder.dart';
 import '../clock/frame_hash.dart';
 import '../editor/editor_app.dart' show reelAppFolder;
 import '../ground.dart';
@@ -129,6 +131,24 @@ class ShotConfig {
   /// Whether stills unchanged since the last sheet are kept, not drawn.
   final bool keepStills;
 
+  /// Which encoder writes an H.264 film (`BLAQ_REEL_ENCODER`): FFmpeg's
+  /// libx264 by default (as fast once motion blur is on the GPU, and files
+  /// under half the size); the Mac's own when asked. See-through formats
+  /// always go to FFmpeg.
+  final ClipEncoder encoder;
+
+  /// The Mac encoder's bit rate in bits a second (`BLAQ_REEL_BITRATE`, in
+  /// Mb/s); null picks one from the frame size.
+  final int? bitrate;
+
+  /// How motion blur's drawings are averaged (`BLAQ_REEL_BLUR_BLEND`).
+  final BlurBlend blurBlend;
+
+  /// Every this many frames of a blurred render, the GPU's average is
+  /// checked against the CPU's on the same drawings (`BLAQ_REEL_BLUR_CHECK`;
+  /// 0, the default, checks none).
+  final int blurCheck;
+
   /// A launch's settings.
   const ShotConfig({
     required this.script,
@@ -147,6 +167,10 @@ class ShotConfig {
     this.stills,
     this.warmUp = true,
     this.keepStills = false,
+    this.encoder = ClipEncoder.ffmpeg,
+    this.bitrate,
+    this.blurBlend = BlurBlend.gpu,
+    this.blurCheck = 0,
   });
 
   /// Reads `BLAQ_REEL_GROUNDS`' form: `<scene>=<ground>` pairs between
@@ -215,6 +239,14 @@ class ShotConfig {
       stills: stillsWords == null ? null : StillsPick.fromWords(stillsWords),
       warmUp: get(warmUp, 'BLAQ_REEL_WARMUP') != '0',
       keepStills: get(keep, 'BLAQ_REEL_STILLS_KEEP') == '1',
+      encoder:
+          ClipEncoder.parse(vars['BLAQ_REEL_ENCODER']) ?? ClipEncoder.ffmpeg,
+      bitrate: switch (double.tryParse(vars['BLAQ_REEL_BITRATE'] ?? '')) {
+        final mbps? when mbps > 0 => (mbps * 1e6).round(),
+        _ => null,
+      },
+      blurBlend: BlurBlend.parse(vars['BLAQ_REEL_BLUR_BLEND']) ?? BlurBlend.gpu,
+      blurCheck: int.tryParse(vars['BLAQ_REEL_BLUR_CHECK'] ?? '') ?? 0,
     );
   }
 }
@@ -838,11 +870,10 @@ class _ShotRender {
   /// drawings, evenly; where things move fast, closer together, so nothing
   /// moves more than a few pixels from one drawing to the next (64 at
   /// most): a fast fall smears, and does not step.
-  Future<({List<CapturedFrame> drawings, List<double> weights, int redraws})>
-  _shutter(
+  Future<({List<T> drawings, List<double> weights, int redraws})> _shutter<T>(
     int n,
     MotionBlur blur,
-    Future<CapturedFrame> Function() capture,
+    Future<T> Function() capture,
   ) async {
     const most = 64, apart = 3.0;
     final open = blur.shutter.clamp(0.0, 360.0) / 360;
@@ -850,7 +881,7 @@ class _ShotRender {
     final widest = (b - a) / math.max(1, blur.samples - 1);
     final narrowest = (b - a) / (most - 1);
     final times = <double>[];
-    final drawings = <CapturedFrame>[];
+    final drawings = <T>[];
     var redraws = 0;
     var o = a;
     redraws += await _frame(n, o);
@@ -986,17 +1017,39 @@ class _ShotRender {
     );
     await launchStamps.time('warmUp', _warmUp);
 
-    final encoder = await FrameEncoder.start(
-      file,
-      width: width,
-      height: height,
-      fps: film.fps,
-      format:
-          j?.codec ?? (config.alpha ? ClipFormat.proRes4444 : ClipFormat.h264),
-      ffmpeg: config.ffmpeg,
-      preset: j?.preset ?? config.preset,
-      crf: j?.crf ?? 18,
-    );
+    final format =
+        j?.codec ?? (config.alpha ? ClipFormat.proRes4444 : ClipFormat.h264);
+    // An H.264 film goes to the Mac's own encoder, in this process; the
+    // see-through formats, or a Mac whose encoder will not load, to FFmpeg.
+    ClipWriter? native;
+    if (format == ClipFormat.h264 && config.encoder == ClipEncoder.native) {
+      if (await loadNativeClip(log: _note)) {
+        native = NativeClipEncoder.open(
+          file,
+          width: width,
+          height: height,
+          fps: film.fps,
+          bitrate: config.bitrate,
+        );
+      } else {
+        _note('the Mac encoder is not here ($nativeClipProblem): FFmpeg');
+      }
+    }
+    final ClipWriter encoder =
+        native ??
+        FfmpegClipWriter(
+          await FrameEncoder.start(
+            file,
+            width: width,
+            height: height,
+            fps: film.fps,
+            format: format,
+            ffmpeg: config.ffmpeg,
+            preset: j?.preset ?? config.preset,
+            crf: j?.crf ?? 18,
+          ),
+        );
+    _note('encoding with ${encoder.kind}');
     final png = config.frames
         ? await _PngWriter.start(config, width, height, film.fps, stem)
         : null;
@@ -1027,13 +1080,21 @@ class _ShotRender {
     final blur = j?.quality == ExportQuality.draft
         ? null
         : film.export.motionBlur;
+    // The drawings are averaged on the GPU and read back once, unless the
+    // shader will not load or the CPU's average is asked for.
+    final gpu = blur != null && config.blurBlend == BlurBlend.gpu
+        ? await GpuShutter.load()
+        : null;
     if (blur != null) {
       _note(
         'motion blur: at least ${blur.samples} drawings a frame, more where '
-        'things move fast, shutter ${blur.shutter}°',
+        'things move fast, shutter ${blur.shutter}°, averaged on the '
+        '${gpu == null ? 'CPU' : 'GPU'}',
       );
     }
-    var mostDrawings = 1;
+    var mostDrawings = 1, allDrawings = 0;
+    // The GPU's average against the CPU's, on the frames checked.
+    var checked = 0, checkMost = 0, checkPixels = 0;
     final clockWatch = Stopwatch()..start();
     clock.hold();
     app._mount(true);
@@ -1049,10 +1110,42 @@ class _ShotRender {
       if (blur == null) {
         redraws += await _frame(n);
         frame = await capture();
+      } else if (gpu != null) {
+        final shot = await _shutter(
+          n,
+          blur,
+          () => captureImage(app._stageKey, pixelRatio: app._ratio),
+        );
+        redraws += shot.redraws;
+        mostDrawings = math.max(mostDrawings, shot.drawings.length);
+        allDrawings += shot.drawings.length;
+        try {
+          final mean = await gpu.blend(shot.drawings, shot.weights);
+          try {
+            frame = await readImage(mean, straight: straight);
+          } finally {
+            mean.dispose();
+          }
+          if (config.blurCheck > 0 && (n - from) % config.blurCheck == 0) {
+            final cpu = averageFrames([
+              for (final d in shot.drawings)
+                await readImage(d, straight: straight),
+            ], shot.weights);
+            final d = frameDifference(frame, cpu);
+            checked++;
+            checkMost = math.max(checkMost, d.most);
+            checkPixels += d.pixels;
+          }
+        } finally {
+          for (final d in shot.drawings) {
+            d.dispose();
+          }
+        }
       } else {
         final shot = await _shutter(n, blur, capture);
         redraws += shot.redraws;
         mostDrawings = math.max(mostDrawings, shot.drawings.length);
+        allDrawings += shot.drawings.length;
         frame = averageFrames(shot.drawings, shot.weights);
       }
       final drawn = one.elapsedMicroseconds;
@@ -1099,7 +1192,17 @@ class _ShotRender {
     }
     clock.release();
     if (blur != null) {
-      _note('motion blur: at most $mostDrawings drawings in a frame');
+      _note(
+        'motion blur: at most $mostDrawings drawings in a frame, '
+        '${(allDrawings / math.max(1, to - from)).toStringAsFixed(1)} on '
+        'average',
+      );
+      if (checked > 0) {
+        _note(
+          'blur check: $checked frames, GPU against CPU at most $checkMost '
+          'apart, ${(checkPixels / checked).round()} pixels a frame differ',
+        );
+      }
     }
     launchStamps.add('frames', clockWatch.elapsed);
     _note('closing the clip');
@@ -1158,6 +1261,20 @@ class _ShotRender {
         'toFfmpeg': encodeUs / per,
       },
       'settleRedraws': redraws,
+      'encoder': encoder.kind,
+      if (encoder.stats.isNotEmpty) 'encoderStats': encoder.stats,
+      if (blur != null)
+        'motionBlur': {
+          'blend': gpu == null ? 'cpu' : 'gpu',
+          'mostDrawings': mostDrawings,
+          'meanDrawings': allDrawings / math.max(1, to - from),
+          if (checked > 0)
+            'check': {
+              'frames': checked,
+              'mostApart': checkMost,
+              'pixelsDifferingPerFrame': checkPixels / checked,
+            },
+        },
       'displayChanged': moved,
       ...held,
       'sound': sound,
