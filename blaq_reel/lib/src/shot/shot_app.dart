@@ -128,6 +128,10 @@ class ShotConfig {
   /// Whether the frames are played through once before they are drawn.
   final bool warmUp;
 
+  /// Whether that pass pauses on every frame (`BLAQ_REEL_WARMUP=full`, the
+  /// first way: 12 ms of real time a frame) in place of once at its end.
+  final bool fullWarmUp;
+
   /// Whether stills unchanged since the last sheet are kept, not drawn.
   final bool keepStills;
 
@@ -166,6 +170,7 @@ class ShotConfig {
     this.sound = true,
     this.stills,
     this.warmUp = true,
+    this.fullWarmUp = false,
     this.keepStills = false,
     this.encoder = ClipEncoder.ffmpeg,
     this.bitrate,
@@ -238,6 +243,7 @@ class ShotConfig {
       sound: get(sound, 'BLAQ_REEL_SOUND') != '0',
       stills: stillsWords == null ? null : StillsPick.fromWords(stillsWords),
       warmUp: get(warmUp, 'BLAQ_REEL_WARMUP') != '0',
+      fullWarmUp: get(warmUp, 'BLAQ_REEL_WARMUP') == 'full',
       keepStills: get(keep, 'BLAQ_REEL_STILLS_KEEP') == '1',
       encoder:
           ClipEncoder.parse(vars['BLAQ_REEL_ENCODER']) ?? ClipEncoder.ffmpeg,
@@ -954,11 +960,15 @@ class _ShotRender {
     return redraws;
   }
 
-  /// Plays the film once on the clock without capturing, giving every
-  /// frame a moment of real time: work the app does off the main isolate
+  /// Plays the film once on the clock without capturing, then waits a
+  /// moment of real time: work the app does off the main isolate
   /// (flutter_svg parses its icons in one outside debug builds), which the
-  /// clock cannot wait for, lands in the caches here, so in the render it
-  /// is already there on the frame that asks for it.
+  /// clock cannot wait for, is started by the pass and lands in the caches
+  /// during it and the wait, so in the render it is already there on the
+  /// frame that asks for it. The first way paused 12 ms on every frame
+  /// ([ShotConfig.fullWarmUp]); one wait at the end leaves the same frames
+  /// (checked on a film with SVG icons, with the Mac idle and overloaded)
+  /// in about a third of the time.
   Future<void> _warmUp([int? first, int? end]) async {
     final watch = Stopwatch()..start();
     final a = first ?? from, b = end ?? to;
@@ -969,11 +979,14 @@ class _ShotRender {
     clock.hold();
     app._mount(true);
     var told = 0;
+    final quick = !config.fullWarmUp;
     for (var n = a; n < b; n++) {
       await _frame(n);
-      await FrameClock.realPause(const Duration(milliseconds: 12));
-      await clock.redraw();
-      await clock.settle();
+      if (!quick) {
+        await FrameClock.realPause(const Duration(milliseconds: 12));
+        await clock.redraw();
+        await clock.settle();
+      }
       // Progress for whoever watches the launch (not `frame n of N`,
       // which is the render's own).
       if (watch.elapsedMilliseconds - told > 2000) {
@@ -981,7 +994,7 @@ class _ShotRender {
         _note('warming up: ${n - a + 1}/${b - a}');
       }
     }
-    await FrameClock.realPause(const Duration(milliseconds: 400));
+    await FrameClock.realPause(Duration(milliseconds: quick ? 1500 : 400));
     await clock.redraw();
     await clock.settle();
     app._mount(false);

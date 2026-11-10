@@ -887,7 +887,8 @@ default, or each read back and averaged in Dart),
 and report how far apart they are, under `motionBlur.check` in the report),
 `BLAQ_REEL_HASH=0` (skip
 each frame's SHA-256), `BLAQ_REEL_FRAMES=75,149` (keep those frames as PNGs
-in `<film>.frames/`), `BLAQ_REEL_WARMUP=0` (skip the warm-up pass),
+in `<film>.frames/`), `BLAQ_REEL_WARMUP=0` (skip the warm-up pass) or `=full` (pause on every
+frame of it, the slower first way),
 `BLAQ_REEL_VISIBLE`. The commands set `BLAQ_REEL_STILLS_KEEP=1` for
 `--changed` and `BLAQ_REEL_SERVE` (with `BLAQ_REEL_SERVE_IDLE`) for a warm
 app themselves.

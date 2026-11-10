@@ -13,6 +13,13 @@
   and the same busy Mac (13 min 24 s in October).
   `BLAQ_REEL_BLUR_BLEND=cpu` keeps the old way; `BLAQ_REEL_BLUR_CHECK=<n>`
   measures the two against each other every n frames.
+- **The warm-up pass takes about a third of the time.** It played the
+  film once with a 12 ms pause on every frame; it now plays it straight
+  through and waits once at the end. The frames come out the same (Khumio's
+  60-second film, whose icons are SVGs parsed off the main isolate: three
+  renders, one with the Mac deliberately overloaded), with the pass at 9 to
+  13 s where it took 35. Stills gain the most: the pass was most of a
+  sheet's time. `BLAQ_REEL_WARMUP=full` keeps the old pass.
 - **The Mac can encode a film itself**: `BLAQ_REEL_ENCODER=native` hands
   each frame to macOS's own H.264 encoder (AVAssetWriter, on the chip's
   media engine) inside the render app, in place of raw frames piped to
