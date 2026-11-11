@@ -4,6 +4,7 @@
 // its window kept out of sight, under the machine's render lock and a
 // watchdog; the MP4 (with the film's mixed sound) or the stills and their
 // contact sheet land at a path printed at the end.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -16,6 +17,7 @@ import '../src/export/timings.dart';
 import '../src/export/warm.dart';
 import '../src/board/board.dart' show actionMoments;
 import '../src/ffmpeg_path.dart';
+import 'board_command.dart' show refreshBoard;
 import 'build_watch.dart';
 import 'mac_app.dart';
 import 'render_progress.dart';
@@ -494,8 +496,9 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
   }
   // Which process renders this film now, for `render --cancel`.
   final pidFile = File('$out/render.pid')..writeAsStringSync('$pid\n');
+  final int code;
   try {
-    return await _renderInto(
+    code = await _renderInto(
       run,
       r,
       out,
@@ -507,6 +510,11 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
   } finally {
     if (pidFile.existsSync()) pidFile.deleteSync();
   }
+  // The board plays the film now it is done.
+  if (stills != null && code == 0) {
+    refreshBoard(run.root, run.script, when: 'the film is done');
+  }
+  return code;
 }
 
 Future<int> _renderInto(
@@ -520,6 +528,18 @@ Future<int> _renderInto(
 }) async {
   final app = await run.app();
   final progress = RenderProgress(run.film, file: '$out/progress.json');
+  // `--stills`: the board shows the sheet as soon as it is drawn, while the
+  // film renders on (it was the agent's to watch for and redo).
+  Timer? sheetWatch;
+  if (stills != null) {
+    final json = File('${stills.out}/stills.json');
+    sheetWatch = Timer.periodic(const Duration(milliseconds: 400), (t) {
+      if (json.existsSync() && !json.lastModifiedSync().isBefore(started)) {
+        t.cancel();
+        refreshBoard(run.root, run.script, when: 'the sheet is drawn');
+      }
+    });
+  }
   final result = await run.launch(
     app,
     {
@@ -543,6 +563,8 @@ Future<int> _renderInto(
       return false;
     },
   );
+  sheetWatch?.cancel();
+
   final reportFile = File('$out/${run.film}.report.json');
   final error = File('$out/error.txt');
   final ok =

@@ -17,6 +17,7 @@ import '../clock/frame_clock.dart';
 import '../clock/frame_encoder.dart';
 import '../clock/gpu_blend.dart';
 import '../clock/native_encoder.dart';
+import '../clock/segmented_writer.dart';
 import '../clock/frame_hash.dart';
 import '../editor/editor_app.dart' show reelAppFolder;
 import '../ground.dart';
@@ -140,6 +141,11 @@ class ShotConfig {
   /// Whether stills unchanged since the last sheet are kept, not drawn.
   final bool keepStills;
 
+  /// Whether the film's own MP4 is drawn in segments kept between renders
+  /// (`BLAQ_REEL_SEGMENTS=0` turns it off): a render after a one-scene
+  /// change draws that scene and joins the rest as it was.
+  final bool segments;
+
   /// Stills to draw before the clip, in the same launch
   /// (`BLAQ_REEL_STILLS_FIRST`, what `render --stills` sets): the sheet
   /// is ready a few seconds in, while the film renders on, and no second
@@ -189,6 +195,7 @@ class ShotConfig {
     this.keepStills = false,
     this.stillsFirst,
     this.stillsOut,
+    this.segments = true,
     this.encoder = ClipEncoder.ffmpeg,
     this.bitrate,
     this.blurBlend = BlurBlend.gpu,
@@ -216,6 +223,7 @@ class ShotConfig {
     keepStills: keepStills,
     stillsFirst: stillsFirst,
     stillsOut: stillsOut,
+    segments: segments,
     encoder: encoder,
     bitrate: bitrate,
     blurBlend: blurBlend,
@@ -297,6 +305,7 @@ class ShotConfig {
         _ => null,
       },
       stillsOut: vars['BLAQ_REEL_STILLS_OUT'],
+      segments: vars['BLAQ_REEL_SEGMENTS'] != '0',
       encoder:
           ClipEncoder.parse(vars['BLAQ_REEL_ENCODER']) ?? ClipEncoder.ffmpeg,
       bitrate: switch (double.tryParse(vars['BLAQ_REEL_BITRATE'] ?? '')) {
@@ -1120,7 +1129,60 @@ class _ShotRender {
       '${film.scenes.length} scene${film.scenes.length == 1 ? '' : 's'}'
       '${straight ? ', see-through' : ''}',
     );
-    await launchStamps.time('warmUp', _warmUp);
+    // The film's own MP4 goes in segments kept between renders: each the
+    // frames between one scene's start or end and the next, under the key
+    // a still there would have (what draws it) with the render's own
+    // settings. Exports, drafts, see-through films and the Mac's encoder
+    // draw every frame as before.
+    final spans = [
+      for (var i = 0; i < film.scenes.length; i++)
+        SceneSpan(film.scenes[i].name, film.startFrame(i), film.endFrame(i)),
+    ];
+    final segs =
+        config.segments &&
+            j == null &&
+            !straight &&
+            !config.frames &&
+            config.encoder == ClipEncoder.ffmpeg
+        ? [
+            for (final r in segmentRanges(
+              [for (final s in spans) s.start],
+              [for (final s in spans) s.end],
+              from,
+              to,
+            ))
+              (
+                from: r.from,
+                to: r.to,
+                key: sha256Of(
+                  '${stillKey(film, r.from, launch: app._stillLaunch())}|'
+                  '${r.from}-${r.to}|${config.preset}|crf18|'
+                  '${film.export.motionBlur?.shutter}/'
+                  '${film.export.motionBlur?.samples}|${config.blurBlend.name}',
+                ),
+              ),
+          ]
+        : null;
+    final segDir = '${File(file).parent.path}/segments';
+    bool keptAlready(String key) =>
+        File('$segDir/$key.mp4').existsSync() &&
+        File('$segDir/$key.json').existsSync();
+    final dirty = segs?.where((s) => !keptAlready(s.key)).toList();
+    if (segs != null && dirty!.length < segs.length) {
+      _note(
+        'segments: ${segs.length - dirty.length} of ${segs.length} kept '
+        'from the last render, ${dirty.length} to draw',
+      );
+      // Warm only what is drawn (from the first scene's start it needs).
+      if (dirty.isNotEmpty) {
+        await launchStamps.time(
+          'warmUp',
+          () => _warmUp(replayFrom(dirty.first.from, spans), dirty.last.to),
+        );
+      }
+    } else {
+      await launchStamps.time('warmUp', _warmUp);
+    }
 
     final format =
         j?.codec ?? (config.alpha ? ClipFormat.proRes4444 : ClipFormat.h264);
@@ -1140,7 +1202,28 @@ class _ShotRender {
         _note('the Mac encoder is not here ($nativeClipProblem): FFmpeg');
       }
     }
+    Future<ClipWriter> ffmpegTo(String path) async => FfmpegClipWriter(
+      await FrameEncoder.start(
+        path,
+        width: width,
+        height: height,
+        fps: film.fps,
+        format: format,
+        ffmpeg: config.ffmpeg,
+        preset: j?.preset ?? config.preset,
+        crf: j?.crf ?? 18,
+      ),
+    );
+    final segmented = segs == null
+        ? null
+        : SegmentedClipWriter(
+            file,
+            dir: segDir,
+            open: ffmpegTo,
+            ffmpeg: config.ffmpeg,
+          );
     final ClipWriter encoder =
+        segmented ??
         native ??
         FfmpegClipWriter(
           await FrameEncoder.start(
@@ -1207,7 +1290,50 @@ class _ShotRender {
     final clockWatch = Stopwatch()..start();
     clock.hold();
     app._mount(true);
+    // Segments: the one frame n is in, whether frames were skipped before
+    // it (kept segments), and where the drawn one's hashes and checks start.
+    var seg = 0, skipped = false, segHashes = 0, segChecks = 0;
     for (var n = from; n < to; n++) {
+      if (segs != null && segmented != null) {
+        while (n >= segs[seg].to) {
+          seg++;
+        }
+        final s = segs[seg];
+        if (n == s.from) {
+          final kept = segmented.kept(s.key);
+          if (kept != null) {
+            await segmented.reuse(s.key);
+            hashes.addAll((kept['hashes'] as List? ?? const []).cast<String>());
+            checks.addAll(
+              (kept['checks'] as List? ?? const [])
+                  .cast<Map<String, Object?>>(),
+            );
+            written += s.to - s.from;
+            _note('frame $written of $total');
+            skipped = true;
+            n = s.to - 1;
+            continue;
+          }
+          await segmented.begin(s.key);
+          segHashes = hashes.length;
+          segChecks = checks.length;
+          if (skipped) {
+            // After kept frames, the scenes start again from where they
+            // mount, as a still's run does, so the frames match a whole
+            // render's.
+            last?.dispose();
+            last = null;
+            app._mount(false);
+            await clock.redraw();
+            await FrameClock.realPause(const Duration(milliseconds: 300));
+            app._mount(true);
+            for (var k = replayFrom(n, spans); k < n; k++) {
+              redraws += await _frame(k);
+            }
+            skipped = false;
+          }
+        }
+      }
       final t = film.frameAt(n);
       final one = Stopwatch()..start();
       Future<CapturedFrame> capture() => captureFrame(
@@ -1295,6 +1421,9 @@ class _ShotRender {
       hashUs += hashed - captured;
       encodeUs += encoded - hashed;
       checks.add(_check(n, t));
+      if (segs != null && n == segs[seg].to - 1) {
+        segmented?.note(hashes.sublist(segHashes), checks.sublist(segChecks));
+      }
     }
     final held = {
       'droppedEngineFrames': clock.dropped,

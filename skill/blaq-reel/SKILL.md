@@ -128,7 +128,16 @@ and you know the app's folder.
 Before anything heavy (`voice setup`, any build), ask what the film is
 for. Start step 3's dependency and doctor and step 4's `init && build`
 in the background first, where your environment allows it, and ask round
-1 while they run: they do not depend on the answers. The answers go in **`app_reels/brief.md`**, each
+1 while they run: they do not depend on the answers. Once `blaq_reel` is
+in the app's `dev_dependencies` (step 3), the rest is one line, from the
+app's folder (`flutter pub get` there resolves a whole pub workspace):
+
+```bash
+(flutter pub get && dart run blaq_reel doctor; dart run blaq_reel init && dart run blaq_reel build) > app_reels/setup.log 2>&1 &
+```
+
+`doctor` fails its `app_reels/` lines before `init`: expected. Read the
+log when the build ends (`The Mac build is ready`). The answers go in **`app_reels/brief.md`**, each
 with who chose it (make `app_reels/` for it; `init` keeps the file), and
 they decide what gets built: only the features the brief names are
 staged, and a film with no voice-over never runs `voice setup`.
@@ -590,17 +599,17 @@ it took three times as long over the host and kit.
 
    `--stills` draws the sheet `stills --also actions` would: four moments a
    scene, and each of the app's actions at the moment it shows best (just
-   into a tap, the end of typing), worked out from the script. As soon as
-   the command prints `contact sheet …`, run `storyboard` (the board now
-   **shows the app's real frames**: it prints `Real frames: … N stills`),
-   tell the person so in one line, and look at the sheet while the film
-   renders on. Fix what fails without asking (step 7's checks, **every
+   into a tap, the end of typing), worked out from the script. When the
+   sheet is drawn the command writes the board again itself (it prints
+   `board: … (the sheet is drawn: real frames, N stills)`): the board now
+   **shows the app's real frames**. Tell the person so in one line, and
+   look at the sheet while the film renders on. Fix what fails without asking (step 7's checks, **every
    word on every still read for a real company's name**): a part that
    matches no widget, a screen that never settles, words over the app, a
    press that lands wrong. A frame that never settles says which platform
    channel it waits on (`… unanswered (on <channel>)`): a plugin the host
-   should fake. When the render ends, run `storyboard` again: the board
-   plays the film itself (`Real frames: the film, …`).
+   should fake. When the film is done the command writes the board once
+   more (`board: … (the film is done: it plays the film)`).
 8. **On a fault of your own or a note from the person, stop the render
    first**, then fix:
 
@@ -609,8 +618,10 @@ it took three times as long over the host and kit.
    ```
 
 9. **Turn each note into the smallest `.reel` edit**, then `render
-   --stills` again (stills that did not change are kept, so the sheet is
-   back in seconds) and `storyboard` once it is. A note that needs the
+   --stills` again: the stills and the film's segments that did not
+   change are kept (a film keeps its frames between renders, cut where
+   scenes start and end), so a one-scene fix redraws that scene and its
+   joins, in seconds, and the board follows by itself. A note that needs the
    host or the kit changed: read the code that draws that state first, and
    make every host and kit change for the round at once (each change is a
    rebuild). Repeat until they say yes. (`stills --changed --also actions`

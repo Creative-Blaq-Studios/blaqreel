@@ -37,24 +37,9 @@ Future<int> storyboardSceneScript(ArgResults r, String usage) async {
     return 1;
   }
   final out = r['out'] as String?;
-  final up = _up(File(out ?? '$root/app_reels/out/board/x').parent.path, root);
-  final real = realFrames(root, board.film, script);
-  final page = File(out ?? '$root/app_reels/out/board/${board.film}.html')
-    ..createSync(recursive: true)
-    ..writeAsStringSync(
-      boardPage(
-        board,
-        app: _appName(root),
-        screens: screens,
-        root: up,
-        draft: real.draft == null ? null : '$up${real.draft}',
-        isFinal: real.isFinal,
-        stills: [
-          for (final s in real.stills)
-            {'t': s.t, 'src': '$up${s.src}', 'join': s.join},
-        ],
-      ),
-    );
+  final written = writeBoard(root, script, board, screens: screens, out: out);
+  final page = written.page;
+  final real = written.real;
   stdout
     ..writeln(
       'Storyboard of ${board.film}: ${board.shots.length} shots in '
@@ -87,6 +72,65 @@ Future<int> storyboardSceneScript(ArgResults r, String usage) async {
   }
   if (r['open'] as bool) await openFile(page.path);
   return fix.isEmpty ? 0 : 1;
+}
+
+/// Writes [board] (of [script], in the app at [root]) as its page, with
+/// the real frames there are now, to [out] or
+/// `app_reels/out/board/<film>.html`.
+({
+  File page,
+  ({
+    String? draft,
+    bool isFinal,
+    List<({double t, String src, bool join})> stills,
+  })
+  real,
+})
+writeBoard(
+  String root,
+  File script,
+  Board board, {
+  Map<String, Object?>? screens,
+  String? out,
+}) {
+  final up = _up(File(out ?? '$root/app_reels/out/board/x').parent.path, root);
+  final real = realFrames(root, board.film, script);
+  final page = File(out ?? '$root/app_reels/out/board/${board.film}.html')
+    ..createSync(recursive: true)
+    ..writeAsStringSync(
+      boardPage(
+        board,
+        app: _appName(root),
+        screens: screens,
+        root: up,
+        draft: real.draft == null ? null : '$up${real.draft}',
+        isFinal: real.isFinal,
+        stills: [
+          for (final s in real.stills)
+            {'t': s.t, 'src': '$up${s.src}', 'join': s.join},
+        ],
+      ),
+    );
+  return (page: page, real: real);
+}
+
+/// Writes the board of the film at [scriptPath] again with its real frames
+/// now (what `render --stills` does when its sheet is drawn and when its
+/// film is done), and says so in a line; nothing when the script cannot
+/// be read.
+void refreshBoard(String root, String scriptPath, {required String when}) {
+  try {
+    final script = File(scriptPath).absolute;
+    final board = boardOf(script.readAsStringSync(), screens: _screens(root));
+    final w = writeBoard(root, script, board, screens: _screens(root));
+    stdout.writeln(
+      '  board: ${w.page.path} ($when: '
+      '${w.real.isFinal ? 'it plays the film' : 'real frames'}'
+      '${w.real.stills.isEmpty ? '' : ', ${w.real.stills.length} stills'})',
+    );
+  } on Object catch (e) {
+    stdout.writeln('  board: not written again ($e)');
+  }
 }
 
 /// The film's real frames, when they are newer than its [script]: a video

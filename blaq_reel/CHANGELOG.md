@@ -4,6 +4,18 @@
 
 ### A first film in less time: the storyboard sooner, then real
 
+- **A film keeps its frames between renders.** Its MP4 is drawn in
+  segments cut where scenes start and end, each kept under the key of
+  what draws it; the next render draws only the segments that changed,
+  from their scenes' first frame (byte for byte what a whole render
+  draws), and joins the rest without encoding again. One title changed:
+  19 s where every frame took 114 s; nothing changed: 12 s.
+  `BLAQ_REEL_SEGMENTS=0` draws every frame.
+- **`render --stills` keeps the board up to date itself**: it writes the
+  board when the sheet is drawn and again when the film is done, where
+  the agent had to watch the log and run `storyboard` twice.
+- **The skill gives the setup as one line** (pub get, doctor, init and
+  the starter build, in the background).
 - **The kit draft says how to keep a dialog shut.** For each dialog a
   screen opens on its own unless a condition holds, `screens --kit`
   writes a `// KEEP SHUT:` line in that screen's scope with the provider
