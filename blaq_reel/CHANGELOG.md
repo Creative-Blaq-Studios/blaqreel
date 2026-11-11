@@ -4,6 +4,10 @@
 
 ### A first film in less time: the storyboard sooner, then real
 
+- **`remove` stops a build or render of the app still running** before
+  it deletes `app_reels/`, not only the warm stills app: one would have
+  written on into the folder it took away. After `remove --yes`, git
+  shows the app as it was before BlaqReel, lock file included.
 - **A first film under ten minutes, and a second in four.** From a clean
   slate, Khumio's 60-second film took 8 min 20 s to its MP4 (the
   storyboard at 6:58, one fix redrawn in 16 s), where the October run

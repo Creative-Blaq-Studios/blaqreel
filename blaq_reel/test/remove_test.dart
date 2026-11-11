@@ -159,4 +159,24 @@ void main() {
       expect(Directory('${app.path}/app_reels/editor').existsSync(), isFalse);
     });
   });
+
+  test('given a build or render of the app still running, then remove stops '
+      'it, and only it', () async {
+    // Given a process whose command line holds the app's app_reels/
+    final marker = '/tmp/blaq-reel-remove-test-$pid/app_reels/';
+    final running = await Process.start('sh', ['-c', 'sleep 30; true', marker]);
+    final other = await Process.start('sleep', ['30']);
+    addTearDown(() => other.kill());
+
+    // When remove stops what runs from there
+    final stopped = stopRunningFrom(marker);
+
+    // Then that one ends, and the other runs on
+    expect(stopped, 1);
+    expect(
+      await running.exitCode.timeout(const Duration(seconds: 5)),
+      isNot(0),
+    );
+    expect(Process.runSync('kill', ['-0', '${other.pid}']).exitCode, 0);
+  });
 }

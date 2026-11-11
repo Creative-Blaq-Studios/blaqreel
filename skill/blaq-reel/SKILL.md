@@ -1,6 +1,6 @@
 ---
 name: blaq-reel
-description: Use when someone wants a promo video, reel, Short, ad, launch film, product walkthrough or explainer of their Flutter app, made from the app's real screens (for social, YouTube or a website; not App Store previews). Works headless from the terminal. It installs BlaqReel, first asks the person a few rounds of questions (how much they want to decide, shape, length, sound, the features by name, pace, look, the words) and keeps the answers in app_reels/brief.md so it builds only what the brief needs, sets the app up (doctor, init, a host that draws the screens with no backend, a kit of the screens the brief names), writes the film as a .reel scene script (scenes, the 3D phone, lifted parts, camera, joins, titles, ground, music, cues, voice-over with captions, export), shows the person its storyboard right after the questions (a page that plays the film, made from the script in a moment) until they approve it, checks it on a contact sheet of stills, and renders the MP4 and the other shapes. The person opens the editor only if they want to. The 3D path needs a Mac with Xcode and a Metal GPU. Also for editing an existing .reel, exporting clips, shapes or see-through layers, older JSON reels, or questions about how BlaqReel works.
+description: Use when someone wants a promo video, reel, Short, ad, launch film, product walkthrough or explainer of their Flutter app, made from the app's real screens (for social, YouTube or a website; not App Store previews). Works headless from the terminal. It installs BlaqReel, first asks the person a few rounds of questions (how much they want to decide, shape, length, sound, the features by name, pace, look, the words) and keeps the answers in app_reels/brief.md so it builds only what the brief needs, sets the app up (doctor, init, a host that draws the screens with no backend, a kit of the screens the brief names), writes the film as a .reel scene script (scenes, the 3D phone, lifted parts, camera, joins, titles, ground, music, cues, voice-over with captions, export), shows the person its storyboard right after the questions (a page that plays the film, made from the script in a moment) until they approve it, checks it on a contact sheet of stills, and renders the MP4 and the other shapes. The person opens the editor only if they want to. The 3D path needs a Mac with Xcode and a Metal GPU. Also for editing an existing .reel, exporting clips, shapes or see-through layers, older JSON reels, questions about how BlaqReel works, or taking everything BlaqReel added back out of an app (a clean start).
 ---
 
 # BlaqReel: films from a Flutter app's real screens
@@ -1240,8 +1240,10 @@ dart run blaq_reel remove --yes       # after the person says yes
 
 It removes `app_reels/` (or, with `--keep-films`, all but the brief, the
 scripts, the sketches, the copy and the music), the `blaq_reel`
-dependency and its overrides, BlaqReel's `.gitignore` lines, and stops
-the render app; then runs `flutter pub get`. Show the person the dry run's
+dependency and its overrides (the app's and the pub workspace's),
+BlaqReel's `.gitignore` lines, and stops any build or render of the app
+still running; then runs `flutter pub get`, after which git shows the app
+as it was before BlaqReel. Show the person the dry run's
 list and run it only on their yes: files git does not track are gone for
 good. `~/.blaqreel` stays.
 

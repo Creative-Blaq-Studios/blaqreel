@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 
 import '../src/export/warm.dart';
+import 'build_lock.dart' show killTree;
 import 'categories.dart';
 import 'files.dart' show readableSize;
 import 'project.dart';
@@ -229,6 +230,17 @@ class RemoveCommand extends Command<int> {
     for (final s in states) {
       WarmApp.stop(s);
     }
+    // A build or a render of this app still running would write on into
+    // the folder about to go: stop each, with what it started.
+    final stopped = stopRunningFrom(
+      '${Directory(root).absolute.path}/app_reels/',
+    );
+    if (stopped > 0) {
+      stdout.writeln(
+        'Stopped $stopped BlaqReel build or render '
+        'process${stopped == 1 ? '' : 'es'} of this app.',
+      );
+    }
     if (keepFilms) {
       for (final f in files) {
         File(f).deleteSync();
@@ -287,4 +299,19 @@ void _pruneEmpty(Directory dir) {
     if (e is Directory) _pruneEmpty(e);
   }
   if (dir.listSync().isEmpty) dir.deleteSync();
+}
+
+/// Stops every process whose command line holds [path] (a build's
+/// `flutter` and `xcodebuild`, a render app), with what each started; this
+/// command's own process is left. Returns how many it stopped.
+int stopRunningFrom(String path) {
+  final r = Process.runSync('pgrep', ['-f', path]);
+  var n = 0;
+  for (final l in '${r.stdout}'.split('\n')) {
+    final id = int.tryParse(l.trim());
+    if (id == null || id == pid) continue;
+    killTree(id);
+    n++;
+  }
+  return n;
 }
