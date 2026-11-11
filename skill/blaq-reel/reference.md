@@ -95,7 +95,10 @@ nothing else. So the Mac build is made from a small package of its own:
 - its `pubspec.yaml` depends on Flutter, on the app by path, on
   `blaq_reel` exactly as the app's pubspec names it, and on any of the
   app's dev dependencies that `app_reels/*.dart` imports (`flutter_test`,
-  `mocktail`);
+  `mocktail`); from the first `init`, before a host exists, also on the
+  test packages the app's fakes import (`flutter_test`, `mocktail`,
+  `mockito`, `fake_async`; never a UI test driver), so a host written from
+  them builds without a second `init`;
 - it lists the app's `assets`, `fonts` and `shaders` again, as the app
   writes them, through links to the app's folders (`app_reels/editor/assets
   → ../../assets`), so `Image.asset('assets/…')` and `fontFamily: 'Anton'`
@@ -749,7 +752,7 @@ Options `render` and `stills` share (`a .reel` in their help); `export`,
 | `--start-timeout <s>\|off` | Kill a launch that draws no first frame in this long, and launch once more (120). |
 | `--stall-timeout <s>\|off` | Kill a launch that prints nothing for this long (180). |
 | `--visible` | Show the render's window. |
-| `--busy stop\|go` | When other programs keep the Mac busy (half its cores, or three), say what they are and stop before anything is built or drawn, exit 3 (`stop`, the default); or go on anyway (`go`). |
+| `--busy stop\|go` | When other programs keep the Mac busy (half its cores, or three), say what they are and stop before anything is built or drawn, exit 3 (`stop`, the default); or go on anyway (`go`). `stills` and `render --draft` only print a note and go on. |
 | `--open` | Open the MP4, or the contact sheet. |
 
 `export` and `repeat` also take `--out`, `--start-timeout`,
@@ -796,8 +799,9 @@ names another build to use as it is.
 **The busy check.** Before `render`, `stills`, `export` and `repeat`
 build or draw anything, they look at what else is using the CPU (`ps`),
 leaving out themselves and the agent that ran them. When the rest of the
-Mac uses half its cores or three, whichever is more, the command stops
-(exit 3) and prints what each program is in plain words (an editor's
+Mac uses half its cores or three, whichever is more, a final `render`,
+`export` and `repeat` stop (exit 3; `stills` and `render --draft`, which
+take seconds, print a one-line note and go on) and prints what each program is in plain words (an editor's
 Dart language server, its Flutter daemon, another build, another
 BlaqReel render, Spotlight indexing, a browser tab), how much it uses and
 for how long, the rest added up, and what frees it. It stops nothing itself. `--busy go`

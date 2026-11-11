@@ -19,7 +19,9 @@ only if they want to adjust by hand.
 
 This file is the flow and the decisions. **For a first film, read only
 what the flow needs:** this file's steps 1 to 8; `reference.md` → The
-brief, The host and the kit, Seams, and The scene script in brief;
+brief, The host and the kit, Seams, Framing, and The scene script in
+brief; `docs/scene-script.md` → Actions (how a tap or a mark names its
+widget: its exact words, then words that contain them, then its type);
 `MOTION.md` (short); and in `TECHNIQUES.md` the variety rules and the
 techniques your beat plan names. Look up the rest when a step sends you
 there. The files:
@@ -466,7 +468,7 @@ they approved, `(agent)` for what you chose.
 **Check:** `dart run blaq_reel brief` exits 0 and lists the features;
 `app_reels/editor/pubspec.yaml` and `app_reels/shots/first.reel` exist.
 Read any line init printed with `!`: they are things to do (most often
-"the starter shows `home`, which kit.dart does not stage yet").
+the app's own test fakes and demo data, to write the host from).
 
 ### 5. The screens, then the script while they build, then the storyboard
 
@@ -613,8 +615,9 @@ there). What is left to you is the fakes and demo data.
   harness only opens inside a test, write a test-free version of its
   set-up for `prepare`.
 - Fonts the app's pubspec declares load by themselves in the Mac build.
-- If the host imports the app's test fakes (`test/…`, `mocktail`), run
-  `dart run blaq_reel init` again: it adds those dev dependencies to the
+- The first `init` already added the test packages the app's fakes use
+  (`flutter_test`, `mocktail`). If the host imports another of the app's
+  dev dependencies, run `dart run blaq_reel init` again: it adds it to the
   editor package.
 
 **The kit** (`app_reels/kit.dart`):
@@ -774,7 +777,9 @@ What to put in:
   in the frame, a negative one lifts it. With a voice-over, keep the
   phone's foot in the top 79% of the frame (captions sit 150 points above
   its foot): `distance` 23 or more with `aim y` about `-0.4`, as the
-  starter does. `reference.md` → Framing has the numbers.
+  starter does. `reference.md` → Framing has the numbers. Key the camera
+  at or after a scene's first action, not before it: shots are cut at
+  its keys, and a shot before the action has nothing happening in it.
 - **The app acting**: `type "<words>" at … for …` into a host seam (the
   speech seam by default), `tap ["<widget>"]` (a real press, with a touch
   mark drawn on it), `touch ["<widget>"]` (the mark alone, nothing
@@ -792,7 +797,9 @@ What to put in:
   way. `frame none` on a phone shows its screen alone on a soft shadow (a
   cleaner shot, or a web or tablet look). `alone at <t> [until <t>] [place
   centre]` on a part fades everything else of its phone (body, screen,
-  other parts) and keeps the part, on a soft shadow of its own; `until`
+  other parts) and keeps the part, on a soft shadow of its own, at its
+  size in the app: give a small one (a photo, a chip, one row) `scale`
+  250% to 300% so it fills the frame; `until`
   brings the phone back round it, so a scene can start on one card and
   pull back to where it lives. `turn in` (a preset) brings a part in from
   the side, edge first. On the camera, `into screen at <t> for <t> [to
@@ -901,8 +908,10 @@ came up on a first sheet and cost a round of fixes; avoid them in the
 script, before anything is drawn:
 
 - **A mark on a row below the fold** (a ring, brackets, a pulse on the
-  latest row of a long list) lands on the tab bar or the island: scroll
-  the list up first (`scroll … by -<points>`), then mark it.
+  latest row of a long list): the list scrolls it to the middle of the
+  screen as the mark starts (about half a second), so the mark's first
+  moment is a scroll. For a calmer shot, `scroll … by <points>` (down is
+  positive) a second before, then mark it.
 - **Brackets or a ring on a small label** ("INVITE CODE" over the code)
   frame the label: point at the value itself.
 - **`point` dims the whole screen** (about a third) while it shows, rings
@@ -937,10 +946,12 @@ Show it again only when the film changed since the person said yes.
 ### 7. Stills: your checks, then after the yes
 
 The stills are drawn in step 5, while the person reads the board, and
-again after each note. `stills`, `render`, `export` and `repeat` first
-check that the Mac is free: when other programs hold half its cores or
-more, they stop before drawing anything (exit 3) and print what those
-programs are and what frees each. **Show the person that list and ask**:
+again after each note. `stills` and `render --draft` take seconds, so a
+busy Mac only gets a note from them. A final `render`, `export` and
+`repeat` first check that the Mac is free: when other programs hold half
+its cores or more, they stop before drawing anything (exit 3) and print
+what those programs are and what frees each. **Show the person that list
+and ask**:
 they free the Mac (restart their editor's Dart tools, let another build
 finish) and you run it again, or they say to go on and you add `--busy
 go`. Never stop their programs yourself.

@@ -164,10 +164,20 @@ void addWatchOptions(
 
 /// Whether the command should stop because this Mac is busy: the check
 /// (`machine_load.dart`) prints what is using it, unless `--busy go`.
-Future<bool> stopsWhenBusy(ArgResults r) async {
+Future<bool> stopsWhenBusy(ArgResults r, {bool short = false}) async {
   if (!r.options.contains('busy') || r['busy'] == 'go') return false;
   final load = await checkMachine();
   if (load == null || !load.busy) return false;
+  if (short) {
+    // Stills and drafts take seconds: a busy Mac slows them a little, and
+    // stopping one mid-flow (the person reading the board) costs more.
+    stderr.writeln(
+      'note: this Mac is busy (about ${load.others.toStringAsFixed(1)} of '
+      'its ${load.cores} cores in use by other programs); going on, as '
+      'stills and drafts are short',
+    );
+    return false;
+  }
   stderr.writeln(load.report);
   return true;
 }
@@ -421,7 +431,9 @@ Duration? warmOf(ArgResults r, String usage) {
 /// `blaq_reel render <film.reel>`: the film's MP4, sound laid under it.
 Future<int> renderSceneScript(ArgResults r, String usage) async {
   final run = MacReelRun(r, usage);
-  if (await stopsWhenBusy(r)) return 3;
+  final isDraft =
+      r.options.contains('draft') && r.wasParsed('draft') && r['draft'] as bool;
+  if (await stopsWhenBusy(r, short: isDraft)) return 3;
   for (final line in ignoredForScript(r, render: true)) {
     stderr.writeln(line);
   }
@@ -635,7 +647,7 @@ bool _alive(int id) => Process.runSync('kill', ['-0', '$id']).exitCode == 0;
 /// contact sheet of them all.
 Future<int> stillsSceneScript(ArgResults r, String usage) async {
   final run = MacReelRun(r, usage);
-  if (await stopsWhenBusy(r)) return 3;
+  if (await stopsWhenBusy(r, short: true)) return 3;
   for (final line in ignoredForScript(r, render: false)) {
     stderr.writeln(line);
   }

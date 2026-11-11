@@ -3,6 +3,7 @@
 // leaving its look in its slot and a soft shadow on the screen, words over
 // the frame, all moved by the scene's camera. Everything it draws comes
 // from evaluate(scene, t), so the editor's preview and the render agree.
+import 'dart:async' show unawaited;
 import 'dart:io' show File;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -753,6 +754,7 @@ class _ShotStageState extends State<ShotStage> {
         box.getTransformTo(screen),
         Offset.zero & box.size,
       );
+      _scrollIntoView(c, age, element, rect, screen.size);
       RenderParagraph? paragraph;
       if (c.kind == ActionKind.count || byWords) {
         paragraph = _paragraphIn(box, digits: c.kind == ActionKind.count);
@@ -778,6 +780,37 @@ class _ShotStageState extends State<ShotStage> {
       );
     }
     return out;
+  }
+
+  /// A mark on a widget that is off the screen, or behind the status bar
+  /// or a bottom bar (the latest row of a long list, below the fold), would
+  /// land on the phone's edge: the list it is in scrolls it to the
+  /// screen's middle as the mark begins, over 0.45 s on the film's clock,
+  /// and the mark rides with it. Once a clip, from its start, so every
+  /// replay scrolls the same.
+  void _scrollIntoView(
+    ActionClip c,
+    double age,
+    Element element,
+    Rect rect,
+    Size screen,
+  ) {
+    if (age < 0.02) _scrolledFor.remove(c);
+    if (age > 0.3 || _scrolledFor.contains(c)) return;
+    if (!markOutOfView(rect, screen)) return;
+    if (Scrollable.maybeOf(element) == null) return;
+    _scrolledFor.add(c);
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!element.mounted) return;
+      unawaited(
+        Scrollable.ensureVisible(
+          element,
+          alignment: 0.5,
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeInOut,
+        ),
+      );
+    });
   }
 
   static const _pointing = {
@@ -1046,6 +1079,9 @@ class _ShotStageState extends State<ShotStage> {
 
   /// The widget each mark found while it could, by its clip.
   final _markedOnce = <ActionClip, Element>{};
+
+  /// The pointing actions whose widget has been scrolled into view.
+  final _scrolledFor = <ActionClip>{};
 
   /// The words each redact has barred so far, as the paragraphs that held
   /// them: the app changes them under the bars, so a paragraph stays
@@ -4482,3 +4518,10 @@ class _HandPainter extends CustomPainter {
 /// The glyph in a line of words that a wipe from those words grows out of:
 /// a four-pointed sparkle, the wipe's own star.
 const wipeGlyph = '✦';
+
+/// Whether a mark's widget at [rect] (in the screen's points) is out of
+/// view on a screen of [screen]: above the status bar's 60 points, below
+/// the bottom 100 (a tab bar, the home indicator), or off the screen.
+/// Such a widget is scrolled to the middle as its mark starts.
+bool markOutOfView(Rect rect, Size screen) =>
+    rect.top < 60 || rect.bottom > screen.height - 100;

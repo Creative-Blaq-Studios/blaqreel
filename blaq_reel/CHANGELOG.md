@@ -27,6 +27,9 @@
 - **The busy check stops only a full Mac**: half its cores, or three,
   where it was 30 % or two; renders now lean on the GPU. Its report adds
   up everything it counted, where it listed only the biggest programs.
+  It stops only a final render, an export or a repeat now: `stills` and
+  `render --draft` take seconds, so they print a one-line note and go on
+  (one stopped a board half drawn while Spotlight indexed).
 - **`init` in a workspace** carries a `pubspec_overrides.yaml` in the
   app's own folder to the editor, over the root's. The editor had quietly
   built against BlaqReel's repository instead of a local copy.
@@ -79,6 +82,17 @@
 - **The storyboard check** no longer asks you to look at the film's
   opening and closing shots for doing nothing in the app when they hold
   words (a title, the end card).
+
+- **A mark finds a row below the fold.** A ring, a pulse or any other
+  mark on a widget in a list that sits under the status bar or tab bar,
+  or off the screen, scrolls the list to bring it to the middle as the
+  mark starts (0.45 s), so it no longer lands on the tab bar.
+- **`init` no longer notes that the starter shows `home`**: staging the
+  kit is its next step on every fresh app anyway.
+- **A host written from the app's fakes builds at once.** The first
+  `init` gives the editor package the test packages those fakes import
+  (`flutter_test`, `mocktail`, `mockito`, `fake_async`), where a second
+  `init` had to add them after the host was written.
 
 ### Faster renders: motion blur on the GPU, the Mac's own encoder
 

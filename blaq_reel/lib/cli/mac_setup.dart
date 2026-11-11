@@ -20,6 +20,7 @@ import 'package:yaml/yaml.dart';
 import 'package:yaml_edit/yaml_edit.dart';
 
 import '../reel_script.dart';
+import 'app_fakes.dart';
 import 'project.dart';
 import 'repeat.dart' show editorPackage;
 
@@ -219,11 +220,43 @@ Set<String> reelImports(Project project) {
   return packages;
 }
 
+/// The test packages a host written from the app's fakes takes with them:
+/// added with the fakes' first import of them, before the host is written,
+/// so the build after the host needs no second `init`. Only these: other
+/// test tools (a UI test driver with native code) stay out of the Mac app.
+const fakeTestPackages = {'flutter_test', 'mocktail', 'mockito', 'fake_async'};
+
+/// The packages the app's own fakes and harness files ([appFakes]) import,
+/// by name.
+Set<String> fakesImports(Project project) {
+  final root = project.root.absolute.path;
+  final packages = <String>{};
+  final import = RegExp(
+    r'''^\s*import\s+['"]package:([^/'"]+)/''',
+    multiLine: true,
+  );
+  for (final rel in appFakes(root)) {
+    try {
+      final text = File('$root/$rel').readAsStringSync();
+      for (final m in import.allMatches(text)) {
+        packages.add(m.group(1)!);
+      }
+    } on FileSystemException {
+      continue;
+    }
+  }
+  return packages;
+}
+
 /// The app's dev dependencies that the reel files import: the editor
 /// package depends on them itself, since an app's dev dependencies are not
-/// a dependent's.
+/// a dependent's. The [fakeTestPackages] the app's fakes (`appFakes`)
+/// import count as well.
 Map<String, Object?> neededDevDependencies(Project project, AppPubspec app) {
-  final used = reelImports(project);
+  final used = {
+    ...reelImports(project),
+    ...fakesImports(project).intersection(fakeTestPackages),
+  };
   return {
     for (final e in app.devDependencies.entries)
       if (used.contains(e.key) && e.key != 'blaq_reel') e.key: e.value,
@@ -976,13 +1009,9 @@ Future<MacSetup> setUpMac(
           label: screen?.$2,
         ),
       );
+    // With no screen staged yet (a fresh init) it shows `home`: staging
+    // the kit is init's next step, so it is not said again as a note.
     s.done.add(starterShot);
-    if (screen == null) {
-      s.notes.add(
-        'The starter scene shows the screen “home”, which kit.dart does not '
-        "stage yet: add 'home': ReelScreen(YourScreen(), label: 'Home').",
-      );
-    }
   }
 
   if (pub && !editorResolved(project)) {

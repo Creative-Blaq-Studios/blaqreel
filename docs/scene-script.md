@@ -476,7 +476,7 @@ A preset that still has the saved keys is written by name alone.
 
 #### Pointing at the action
 
-Drawn on the phone's screen, under the camera, each in the kit's accent (deepened, or lifted, until it reads on what is behind it: a pale yellow marks a white screen in amber). A widget is named as for a tap: by its words, then words that contain them, then its type. Named by its words, a check, a pulse or a pill is about the button that holds them.
+Drawn on the phone's screen, under the camera, each in the kit's accent (deepened, or lifted, until it reads on what is behind it: a pale yellow marks a white screen in amber). A widget is named as for a tap: by its words, then words that contain them, then its type. Named by its words, a check, a pulse or a pill is about the button that holds them. A widget in a list that sits under the status bar or the tab bar, or below the screen, is scrolled to the middle of the screen as its mark starts (0.45 s, smooth), so the mark lands on it.
 
 | Line | Means |
 | --- | --- |

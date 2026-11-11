@@ -133,8 +133,10 @@ dart run blaq_reel export app_reels/shots/launch.reel          # make them, each
 - **A busy Mac is caught first.** Before a render, stills, an export or a
   repeat, BlaqReel looks at what else is using the CPU. When other
   programs hold half its cores, or three cores on a small Mac (an
-  editor's Dart tools are the usual cause), it stops, names them in plain words with what frees each,
-  and exits 3. `--busy go` renders anyway.
+  editor's Dart tools are the usual cause), a final render, an export or
+  a repeat stops, names them in plain words with what frees each, and
+  exits 3. `--busy go` renders anyway. Stills and drafts take seconds, so
+  they only print a note and go on.
 - **One render at a time.** A machine-wide lock queues the next one.
 - **Nothing hangs.** A build that does nothing for five minutes is stopped
   and made once more; a launch with no first frame in 120 s, or silent for

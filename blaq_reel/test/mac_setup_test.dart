@@ -457,6 +457,34 @@ class MyHomePage extends StatelessWidget {
       ]);
     });
 
+    test('Given an app whose test fakes use flutter_test and mocktail, when '
+        'first set up (no host yet), then the editor already depends on both, '
+        'and not on a UI test driver they also import', () async {
+      // Given fakes that the host will be written from
+      final project = scratch(extraDev: '  mocktail: ^1.0.5\n  patrol: ^3.0.0');
+      File('${app.path}/test/support/fakes.dart')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(
+          "import 'package:flutter_test/flutter_test.dart';\n"
+          "import 'package:mocktail/mocktail.dart';\n"
+          "import 'package:patrol/patrol.dart';\n"
+          'class FakeWallets extends Fake {}\n'
+          'final w = MaterialApp(home: ProviderScope(overrides: []));\n',
+        );
+
+      // When init runs, before any host exists
+      await setUpMac(project, run: _Fake().call);
+
+      // Then the editor depends on the test packages, not the driver
+      final deps =
+          (loadYaml(read('app_reels/editor/pubspec.yaml'))
+                  as YamlMap)['dependencies']
+              as YamlMap;
+      expect(deps.containsKey('flutter_test'), isTrue);
+      expect(deps['mocktail'], '^1.0.5');
+      expect(deps.containsKey('patrol'), isFalse);
+    });
+
     test('Given an app that adds a picture folder and a face, when set up '
         'again, then the editor lists and links them too', () async {
       final project = scratch();
@@ -629,14 +657,15 @@ dependency_overrides:
     });
 
     test('Given an app whose kit stages nothing, when set up, then the '
-        'starter shows “home” and says how to stage it', () async {
+        'starter shows “home”, with no note (staging the kit is the next '
+        'step anyway)', () async {
       final project = scratch();
       File(
         '${app.path}/app_reels/kit.dart',
       ).writeAsStringSync('final kit = ReelKit(screens: {});\n');
       final s = await setUpMac(project, run: _Fake().call);
       expect(SceneDoc.fromScript(read(starterShot)).phone.screen, 'home');
-      expect(s.notes.single, contains("'home': ReelScreen("));
+      expect(s.notes.where((n) => n.contains('home')), isEmpty);
     });
   });
 

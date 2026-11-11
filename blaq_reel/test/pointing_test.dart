@@ -6,7 +6,7 @@ import 'package:blaq_reel/src/shot/action_marks.dart';
 import 'package:blaq_reel/src/shot/cursor.dart';
 import 'package:blaq_reel/src/shot/press.dart';
 import 'package:blaq_reel/src/shot/shot_stage.dart'
-    show dragOffset, outlineAround;
+    show dragOffset, markOutOfView, outlineAround;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -231,6 +231,33 @@ void main() {
         reason: 'stays where it let go',
       );
       expect(at(3.2)!.shape, CursorShape.open);
+    });
+  });
+
+  group('a mark below the fold', () {
+    test('given widgets on a 390 x 844 screen, then one under the status '
+        'bar, the tab bar or off the screen is out of view, and one in the '
+        'middle is not', () {
+      // Given an iPhone's screen
+      const screen = Size(390, 844);
+
+      // Then the middle is in view, the edges and beyond are not
+      expect(
+        markOutOfView(const Rect.fromLTWH(16, 300, 358, 64), screen),
+        isFalse,
+      );
+      expect(
+        markOutOfView(const Rect.fromLTWH(16, 20, 358, 64), screen),
+        isTrue,
+      );
+      expect(
+        markOutOfView(const Rect.fromLTWH(16, 760, 358, 64), screen),
+        isTrue,
+      );
+      expect(
+        markOutOfView(const Rect.fromLTWH(16, 1200, 358, 64), screen),
+        isTrue,
+      );
     });
   });
 
