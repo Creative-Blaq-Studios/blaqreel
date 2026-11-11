@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 
 import 'categories.dart';
+import 'machine_load.dart' show memoryNote, memoryPressure;
 import 'mac_app.dart';
 import 'mac_render.dart';
 
@@ -44,6 +45,7 @@ class BuildCommand extends Command<int> {
         usage,
       );
     }
+    if (memoryNote(memoryPressure()) case final note?) stderr.writeln(note);
     final watch = Stopwatch()..start();
     final app = await macAppOf(
       r,

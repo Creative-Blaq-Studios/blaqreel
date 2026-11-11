@@ -469,13 +469,14 @@ Future<void> _build(
   for (var round = 1; ; round++) {
     final started = DateTime.now();
     for (var attempt = 1; ; attempt++) {
-      // Builds are heavy; let renders and the rest of the machine go
-      // first.
-      final niceExists = File('/usr/bin/nice').existsSync();
-      final p = await Process.start(niceExists ? '/usr/bin/nice' : 'flutter', [
-        if (niceExists) ...['-n', '10', 'flutter'],
-        ...b.buildArguments,
-      ], workingDirectory: b.buildRoot);
+      // At the Mac's ordinary priority: every render, still and board
+      // waits on this build, and at a low one it gave way to everything
+      // else on a busy Mac (a 60 s build took 4 to 15 minutes).
+      final p = await Process.start(
+        'flutter',
+        b.buildArguments,
+        workingDirectory: b.buildRoot,
+      );
       lock.build = p;
       final watchdog = stall == null ? null : BuildWatch(p, stall: stall);
       // A build says little for minutes: say it is still going.

@@ -4,6 +4,21 @@
 
 ### A first film in less time: the storyboard sooner, then real
 
+- **`screens --kit` drafts the kit.** Each word names one screen, and a
+  kit to start from follows: the imports and the `screens:` map, each
+  screen under its id and labelled, inside a `ProviderScope` that lists
+  only what is still to fake. `screens` now finds the override lists the
+  app's tests share (Khumio's `appOverrides` fakes 52 providers) and marks
+  the reads they fake; of the rest it gives only the providers at the
+  root (a clock, a store), not the ones worked out from them. In the timed
+  runs the host and kit were 4.4 of a first film's ten minutes.
+- **Builds run at the Mac's ordinary priority.** At a low one they gave
+  way to everything else on a busy Mac, while every render waited on
+  them.
+- **A Mac short of memory is named.** When macOS says memory is short,
+  the busy check and `build` say so first: in two timed runs the Mac was
+  swapping and a one-minute build took 4 to 15 minutes, which the CPU
+  check did not see.
 - **One Mac build of an app at a time.** Whatever uses the build
   (`render`, `stills`, another `build`) waits while one runs, even when
   the bundle looks current (a render had launched a half-built app, which

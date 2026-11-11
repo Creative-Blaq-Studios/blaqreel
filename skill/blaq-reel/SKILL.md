@@ -490,17 +490,24 @@ it took three times as long over the host and kit.
    staging the brief's screens takes:
 
    ```bash
-   dart run blaq_reel screens <word> <word> …   # a word from each feature's screen: wallet budgets invite
+   dart run blaq_reel screens --kit <id> <id> …   # the brief's feature ids: invite-partner join-request budgets
    ```
 
-   For each screen it prints its constructor, the providers it and its
-   widgets read (with their types), where the app's own tests already
-   override each one (copy those lines, and the fixtures they use), the
-   words on it (what a `tap` or a mark can name), and the constructors of
-   the types those providers give. Read the files `init` printed (`! the
-   app's tests already draw screens with fakes …`) in the same turn, open
-   a screen's own file only for what that left unclear, and write the
-   host, the kit and the seams in one go. Don't run `dart analyze` on them
+   Each id names one screen (its best match). For each it prints its
+   constructor, the providers it and its widgets read (with their types),
+   the override lists the app's tests share (`appOverrides(…)`) and which
+   reads they fake, where the tests fake the others (copy those lines,
+   and the fixtures they use), the words on it (what a `tap` or a mark can
+   name), the dialogs it can open, and the constructors of the types.
+   Then **a kit to start from**: the imports and the `screens:` map, each
+   screen under its id, with a `ProviderScope` that lists (as comments)
+   only what is left to fake once the shared lists are in the host: the
+   providers at the root of it (a clock, a store, a platform), not the
+   ones worked out from them. Put the shared lists in the host's
+   `ProviderScope`, paste the map into init's kit, and fill what it marks.
+   Read the files `init` printed (`! the app's tests already draw screens
+   with fakes …`) in the same turn, open a screen's own file only for what
+   that left unclear, and write the host, the kit and the seams in one go. Don't run `dart analyze` on them
    (cold, on a busy Mac, it ran past two minutes with no answer): the
    build compiles them and prints any error with its file and line. Then
    **start the build in the

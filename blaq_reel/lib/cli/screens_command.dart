@@ -12,6 +12,18 @@ class ScreensCommand extends Command<int> {
   @override
   String get category => filmCategory;
 
+  /// The command and its options.
+  ScreensCommand() {
+    argParser.addFlag(
+      'kit',
+      negatable: false,
+      help:
+          'Each word names one screen (the kit id: its best match), and a '
+          'kit to start from follows: imports and the screens: map, with '
+          'only what the app\'s shared override lists leave to fake.',
+    );
+  }
+
   @override
   String get name => 'screens';
 
@@ -22,7 +34,7 @@ class ScreensCommand extends Command<int> {
       'where the app\'s tests override it, its words, and the types.';
 
   @override
-  String get invocation => 'blaq_reel screens [<word> ...]';
+  String get invocation => 'blaq_reel screens [--kit] [<word> ...]';
 
   @override
   Future<int> run() async {
@@ -33,7 +45,8 @@ class ScreensCommand extends Command<int> {
         usage,
       );
     }
-    stdout.write(describeScreens(here, argResults!.rest));
+    final r = argResults!;
+    stdout.write(describeScreens(here, r.rest, kit: r['kit'] as bool));
     return 0;
   }
 }

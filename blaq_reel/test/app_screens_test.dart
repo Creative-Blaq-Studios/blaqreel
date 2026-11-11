@@ -168,6 +168,114 @@ void main() {
     });
   });
 
+  group('a kit to start from', () {
+    /// A café app: its menu screen reads the orders (faked by the tests'
+    /// shared list), the total (worked out from them), and the time of day
+    /// (worked out from a clock nothing fakes).
+    void cafe() {
+      write(
+        'pubspec.yaml',
+        'name: cafe\ndependencies:\n  hooks_riverpod: ^2.0.0\n',
+      );
+      write('lib/menu/providers.dart', '''
+final ordersProvider = StreamProvider<List<int>>((ref) => api.orders());
+final totalProvider = Provider<int>((ref) {
+  return ref.watch(ordersProvider).value?.length ?? 0;
+});
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+final greetingProvider = Provider<String>((ref) {
+  final now = ref.watch(clockProvider)();
+  return now.hour < 12 ? 'Good morning' : 'Good day';
+});
+final tabProvider = StateProvider<int>((ref) => 0);
+''');
+      write('lib/menu/views/screens/menu_screen.dart', '''
+import 'package:cafe/menu/providers.dart';
+
+class MenuScreen extends ConsumerWidget {
+  const MenuScreen({super.key, required this.tableId});
+  final String tableId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(totalProvider);
+    ref.watch(greetingProvider);
+    ref.watch(tabProvider);
+    return const Text('Today');
+  }
+}
+''');
+      write('test/support/harness.dart', '''
+List<Override> cafeOverrides() => [
+  ordersProvider.overrideWith((ref) => Stream.value([1, 2])),
+  ...baseOverrides,
+];
+final baseOverrides = <Override>[
+  tabProvider.overrideWith((ref) => 1),
+  totalProvider.overrideWithValue(2),
+];
+List<Override> _local() => [ordersProvider.overrideWithValue(const []), tabProvider.overrideWithValue(0)];
+''');
+    }
+
+    test('given the tests\' shared lists, then each is found with what it '
+        'fakes (the lists it spreads too), and a private one is not', () {
+      cafe();
+      final lists = overrideLists([
+        (
+          path: 'test/support/harness.dart',
+          text: File(
+            '${app.path}/test/support/harness.dart',
+          ).readAsStringSync(),
+        ),
+      ]);
+      expect(lists.map((l) => l.name), ['cafeOverrides', 'baseOverrides']);
+      expect(lists.first.fakes, {
+        'ordersProvider',
+        'tabProvider',
+        'totalProvider',
+      });
+      expect(lists.first.call, 'cafeOverrides()');
+    });
+
+    test('given a screen whose reads follow from the faked ones but one '
+        'reads the clock, then only the clock is left to fake', () {
+      cafe();
+      final out = describeScreens(app.path, ['menu'], kit: true);
+      expect(out, contains('cafeOverrides()  test/support/harness.dart:1'));
+      expect(out, contains('faked by cafeOverrides(…)'));
+      expect(
+        out,
+        contains("import 'package:hooks_riverpod/hooks_riverpod.dart';"),
+      );
+      expect(
+        out,
+        contains("import 'package:cafe/menu/views/screens/menu_screen.dart';"),
+      );
+      expect(out, contains("'menu': ReelScreen("));
+      expect(out, contains('// clockProvider: Provider<DateTime Function()>'));
+      expect(out, isNot(contains('// greetingProvider')));
+      expect(out, contains('child: MenuScreen(tableId: /* String */),'));
+      expect(out, contains("label: 'Menu',"));
+    });
+
+    test('given words, then each names its best screen, and a name reads as '
+        'a label', () {
+      DartClass c(String name) =>
+          (name: name, path: 'lib/$name.dart', header: '', body: '');
+      final all = [
+        c('WalletDetailScreen'),
+        c('WalletScreen'),
+        c('WalletsPage'),
+      ];
+      expect(bestScreen('wallet', all)!.name, 'WalletScreen');
+      expect(bestScreen('wallet-detail', all)!.name, 'WalletDetailScreen');
+      expect(bestScreen('nothing', all), isNull);
+      expect(screenLabel('JoinRequestScreen'), 'Join request');
+      expect(screenLabel('AIChatPage'), 'AI chat');
+    });
+  });
+
   group('reading Dart', () {
     test('given brackets inside strings and comments, then the match is the '
         'real one', () {

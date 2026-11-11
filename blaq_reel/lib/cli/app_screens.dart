@@ -130,6 +130,7 @@ String balanced(String text, int open) {
   final c = switch (o) {
     '(' => ')',
     '{' => '}',
+    '[' => ']',
     '<' => '>',
     _ => throw ArgumentError('not an opening bracket: $o'),
   };
@@ -518,6 +519,204 @@ List<String> screenDialogs(List<DartSource> files, {int most = 6}) {
   return (function: head?.group(1), unless: unless);
 }
 
+/// A list of overrides the app's tests share (`List<Override> appOverrides(…)`,
+/// `final demoOverrides = <Override>[…]`): its name, how
+/// it is called, where it is, and the providers it fakes (with those of the
+/// lists it spreads).
+typedef OverrideList = ({
+  String name,
+  String call,
+  String path,
+  int line,
+  Set<String> fakes,
+});
+
+final _listFunction = RegExp(
+  r'^(?:List|Iterable)<Override>\s+(\w+)\s*(\([^)]*\))?\s*(?:=>|\{)',
+  multiLine: true,
+);
+final _listVariable = RegExp(
+  r'^(?:final|const)\s+(?:(?:List|Iterable)<Override>\s+)?(\w*[Oo]verrides)\s*=',
+  multiLine: true,
+);
+final _overridden = RegExp(
+  r'\b(\w+Provider)\b(?:\s*\([^)]*\))?\s*\.\s*override\w*\s*\(',
+);
+
+/// The override lists in [fakes] that fake two providers or more, most
+/// first: the host puts them in its `ProviderScope`, and a screen needs
+/// only what they leave out. (Runs 7 and 8 built their hosts on Khumio's
+/// `appOverrides` and `marketingOverrides`.)
+List<OverrideList> overrideLists(List<DartSource> fakes) {
+  final found =
+      <({String name, String call, String path, int line, String body})>[];
+  for (final s in fakes) {
+    for (final m in [
+      ..._listFunction.allMatches(s.text),
+      ..._listVariable.allMatches(s.text),
+    ]) {
+      final open = s.text.indexOf(RegExp(r'[\[{(]'), m.end - 1);
+      if (open < 0) continue;
+      final body = balanced(s.text, open);
+      final params = m.groupCount > 1 ? m.group(2) : null;
+      found.add((
+        name: m.group(1)!,
+        call: params == null
+            ? m.group(1)!
+            : '${m.group(1)}${params.replaceAll(RegExp(r'\s+'), ' ')}',
+        path: s.path,
+        line: '\n'.allMatches(s.text.substring(0, m.start)).length + 1,
+        body: body,
+      ));
+    }
+  }
+  Set<String> own(String body) => {
+    for (final m in _overridden.allMatches(body)) m.group(1)!,
+  };
+  final out = <OverrideList>[];
+  for (final f in found) {
+    final fakes = own(f.body);
+    // A list that spreads another (`...appOverrides(session)`) fakes what
+    // that one does too.
+    for (final g in found) {
+      if (g.name != f.name &&
+          RegExp(
+            '\\.\\.\\.?\\s*${RegExp.escape(g.name)}\\b',
+          ).hasMatch(f.body)) {
+        fakes.addAll(own(g.body));
+      }
+    }
+    // A private list (`_accountData`) cannot be imported by the host.
+    if (fakes.length < 2 || f.name.startsWith('_')) continue;
+    out.add((
+      name: f.name,
+      call: f.call,
+      path: f.path,
+      line: f.line,
+      fakes: fakes,
+    ));
+  }
+  out.sort((a, b) => b.fakes.length.compareTo(a.fakes.length));
+  return out;
+}
+
+/// The providers each provider in [sources] reads where it is declared
+/// (`ref.watch(…)` in its body, or in its notifier class's), by name.
+Map<String, Set<String>> providerDeps(
+  List<DartSource> sources,
+  Map<String, DartClass> classes,
+) {
+  final out = <String, Set<String>>{};
+  Set<String> readsIn(String text) => {
+    for (final m in _reads.allMatches(text)) m.group(1)!,
+  };
+  for (final s in sources) {
+    for (final m in _providerHead.allMatches(s.text)) {
+      var at = m.end;
+      if (at < s.text.length && s.text[at] == '<') {
+        at += balanced(s.text, at).length;
+      }
+      final open = s.text.indexOf('(', at);
+      if (open < 0 || open - at > 40) continue;
+      final body = balanced(s.text, open);
+      final deps = readsIn(body);
+      // A notifier's state comes from its class (`Foo.new`, `() => Foo()`).
+      for (final c in RegExp(r'\b([A-Z]\w*)(?:\.new|\s*\()').allMatches(body)) {
+        if (classes[c.group(1)!] case final k?) deps.addAll(readsIn(k.body));
+      }
+      out.putIfAbsent(m.group(1)!, () => deps);
+    }
+  }
+  for (final c in classes.values) {
+    if (!RegExp(r'extends\s+_\$').hasMatch(c.header)) continue;
+    out.putIfAbsent('${_lowerFirst(c.name)}Provider', () => readsIn(c.body));
+  }
+  return out;
+}
+
+/// What [reads] still need faked when [faked] are, as the providers at the
+/// root of it: a provider that only works out its value from others that
+/// are faked (or are, in turn) needs nothing, and neither does one that
+/// holds a screen's own state with no reads (a `StateProvider`, a
+/// `Notifier` that reads nothing). A read that is short only because
+/// something it reads is gives that one instead (fake the clock, and the
+/// month's totals worked out from it follow). What is left reaches past
+/// the app: a repository, a platform, a clock.
+List<String> stillToFake(
+  List<String> reads,
+  Set<String> faked,
+  Map<String, Set<String>> deps,
+  Map<String, ProviderDecl> providers,
+) {
+  final memo = <String, bool>{};
+  bool ok(String id, Set<String> seen) {
+    if (faked.contains(id)) return true;
+    if (memo[id] case final known?) return known;
+    if (!seen.add(id)) return false;
+    final d = deps[id] ?? const <String>{};
+    final kind = providers[id]?.kind ?? '';
+    final result = d.isEmpty
+        ? RegExp(
+            r'^(StateProvider|StateNotifierProvider|NotifierProvider|'
+            r'ChangeNotifierProvider)\b',
+          ).hasMatch(kind)
+        : d.every((x) => ok(x, seen));
+    memo[id] = result;
+    return result;
+  }
+
+  final out = <String>[];
+  void roots(String id, Set<String> seen) {
+    if (ok(id, <String>{}) || !seen.add(id)) return;
+    final short = [
+      for (final d in deps[id] ?? const <String>{})
+        if (!ok(d, <String>{})) d,
+    ];
+    if (short.isEmpty) {
+      if (!out.contains(id)) out.add(id);
+      return;
+    }
+    for (final d in short) {
+      roots(d, seen);
+    }
+  }
+
+  for (final id in reads) {
+    roots(id, <String>{});
+  }
+  return out;
+}
+
+/// The screen in [all] that [word] names best: its name without
+/// `Screen`/`Page` equal to the word (any case, `-` and `_` ignored), else
+/// the shortest name that holds it, else the first whose path does.
+DartClass? bestScreen(String word, List<DartClass> all) {
+  String flat(String s) => s.toLowerCase().replaceAll(RegExp(r'[-_ ]'), '');
+  final w = flat(word);
+  String bare(DartClass c) =>
+      flat(c.name).replaceFirst(RegExp(r'(screen|page)$'), '');
+  final exact = all.where((c) => bare(c) == w);
+  if (exact.isNotEmpty) return exact.first;
+  final named = all.where((c) => flat(c.name).contains(w)).toList()
+    ..sort((a, b) => a.name.length.compareTo(b.name.length));
+  if (named.isNotEmpty) return named.first;
+  return all.where((c) => flat(c.path).contains(w)).firstOrNull;
+}
+
+/// A screen's name as a label: `JoinRequestScreen` gives `Join request`.
+String screenLabel(String name) {
+  final bare = name.replaceFirst(RegExp(r'(Screen|Page)$'), '');
+  final words = RegExp(
+    r'[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+',
+  ).allMatches(bare).map((m) => m.group(0)!).toList();
+  if (words.isEmpty) return name;
+  return [
+    words.first,
+    for (final w in words.skip(1))
+      w.length > 1 && w == w.toUpperCase() ? w : w.toLowerCase(),
+  ].join(' ');
+}
+
 /// Where the app's tests and harness ([fakes], paths and texts) override
 /// [provider]: how many times, and the first line that does.
 ({int count, String? first}) overridesOf(
@@ -578,8 +777,11 @@ const fullReads = 8;
 
 /// What `blaq_reel screens [words]` prints for the app at [appRoot]: with
 /// no [words], every screen on a line; with words, those screens in full,
-/// and the types their providers give.
-String describeScreens(String appRoot, List<String> words) {
+/// and the types their providers give. With [kit], each word names one
+/// screen (its best match) and a kit to start from follows: the `screens:`
+/// map, keyed by the words, with only what the app's shared override
+/// lists leave to fake.
+String describeScreens(String appRoot, List<String> words, {bool kit = false}) {
   final roots = sourceRoots(appRoot);
   final sources = readSources(appRoot, roots);
   final byPath = {for (final s in sources) s.path: s};
@@ -599,10 +801,16 @@ String describeScreens(String appRoot, List<String> words) {
     }
     return b.toString();
   }
-  final picked = [
-    for (final c in all)
-      if (screenMatches(c, words)) c,
-  ];
+  final named = <String, DartClass>{
+    if (kit)
+      for (final w in words) w: ?bestScreen(w, all),
+  };
+  final picked = kit
+      ? {...named.values}.toList()
+      : [
+          for (final c in all)
+            if (screenMatches(c, words)) c,
+        ];
   if (picked.isEmpty) {
     b.writeln(
       'No screen matches ${words.join(', ')}: '
@@ -611,6 +819,11 @@ String describeScreens(String appRoot, List<String> words) {
     return b.toString();
   }
   final fakes = _fakeSources(appRoot);
+  final lists = overrideLists(fakes);
+  final faked = {for (final l in lists) ...l.fakes};
+  final deps = providerDeps(sources, classes);
+  // What a screen reads that no shared list fakes: the kit's to fake.
+  final leftOver = <DartClass, List<String>>{};
   final types = <String>[];
   void addTypes(String text) {
     for (final t in typeNames(text, classes)) {
@@ -632,6 +845,21 @@ String describeScreens(String appRoot, List<String> words) {
     'the screen and its own widgets read: override them in the kit '
     '(the app\'s tests already do where it says so).',
   );
+  if (lists.isNotEmpty) {
+    b
+      ..writeln()
+      ..writeln(
+        'The app\'s tests share these override lists: put them in the '
+        'host\'s ProviderScope (overrides: [...${lists.first.name}(…), …]), '
+        'and each screen needs only the reads they leave out:',
+      );
+    for (final l in lists) {
+      b.writeln(
+        '  ${l.call}  ${l.path}:${l.line}  (fakes ${l.fakes.length} '
+        'providers)',
+      );
+    }
+  }
   for (final c in picked) {
     final source = byPath[c.path]!;
     final files = featureFiles(source, byPath, appName);
@@ -654,13 +882,22 @@ String describeScreens(String appRoot, List<String> words) {
     // The first [fullReads] in full (the screen's own file reads first);
     // the rest by name: a screen of many widgets read twenty, and the
     // whole answer ran to 26k tokens.
+    leftOver[c] = stillToFake(read, faked, deps, providers);
     for (final (i, id) in read.take(fullReads).indexed) {
       final p = providers[id]!;
       addTypes(p.kind);
-      final o = overridesOf(id, fakes);
+      final by = [
+        for (final l in lists)
+          if (l.fakes.contains(id)) '${l.name}(…)',
+      ];
       b.writeln(
         '  ${i == 0 ? 'reads:' : '      '} $id  ${p.kind}  (${p.path})',
       );
+      if (by.isNotEmpty) {
+        b.writeln('           faked by ${by.join(' and ')}');
+        continue;
+      }
+      final o = overridesOf(id, fakes);
       b.writeln(
         o.count == 0
             ? '           the app\'s tests: never overridden'
@@ -701,7 +938,132 @@ String describeScreens(String appRoot, List<String> words) {
       b.writeln('  ${constructorOf(c)}  ${c.path}');
     }
   }
+  if (kit) {
+    b
+      ..writeln()
+      ..write(
+        kitDraft(
+          named,
+          appName: appName,
+          riverpod: _riverpodOf(appRoot),
+          leftOver: leftOver,
+          providers: providers,
+          missing: [
+            for (final w in words)
+              if (!named.containsKey(w)) w,
+          ],
+        ),
+      );
+  }
   return b.toString();
+}
+
+/// The kit `screens --kit` drafts: imports, then the `screens:` map for
+/// `app_reels/kit.dart` (init wrote its type, palette and the rest), each
+/// screen under the word that named it, labelled from its name, its
+/// required arguments marked to fill, and a `ProviderScope` listing (as
+/// comments) only what [leftOver] says no shared list fakes.
+String kitDraft(
+  Map<String, DartClass> named, {
+  required String appName,
+  required String? riverpod,
+  required Map<DartClass, List<String>> leftOver,
+  required Map<String, ProviderDecl> providers,
+  List<String> missing = const [],
+}) {
+  final b = StringBuffer()
+    ..writeln(
+      'A kit to start from: these imports and this `screens:` map go in '
+      'app_reels/kit.dart (init wrote its type and palette). Fill what it '
+      'marks /* … */, fake what each scope lists, and keep the brief\'s ids.',
+    );
+  if (missing.isNotEmpty) {
+    b.writeln('No screen matches: ${missing.join(', ')}.');
+  }
+  b
+    ..writeln()
+    ..writeln('```dart');
+  final scoped = riverpod != null && leftOver.values.any((l) => l.isNotEmpty);
+  if (scoped) b.writeln("import 'package:$riverpod/$riverpod.dart';");
+  for (final path in {for (final c in named.values) c.path}..toList()) {
+    if (path.startsWith('lib/')) {
+      b.writeln("import 'package:$appName/${path.substring(4)}';");
+    }
+  }
+  b
+    ..writeln()
+    ..writeln('  screens: {');
+  for (final MapEntry(key: id, value: c) in named.entries) {
+    final args = _requiredArgs(constructorOf(c));
+    final make = args.isEmpty
+        ? 'const ${c.name}()'
+        : '${c.name}(${args.map((a) => '${a.name}: /* ${a.type} */').join(', ')})';
+    final left = riverpod == null ? const <String>[] : leftOver[c] ?? const [];
+    b.writeln("    '$id': ReelScreen(");
+    if (left.isEmpty) {
+      b.writeln('      $make,');
+    } else {
+      b
+        ..writeln('      ProviderScope(')
+        ..writeln('        overrides: [');
+      for (final id in left) {
+        b.writeln('          // $id: ${providers[id]?.kind ?? ''}');
+      }
+      b
+        ..writeln('        ],')
+        ..writeln('        child: $make,')
+        ..writeln('      ),');
+    }
+    b
+      ..writeln("      label: '${screenLabel(c.name)}',")
+      ..writeln('    ),');
+  }
+  b
+    ..writeln('  },')
+    ..writeln('```');
+  return b.toString();
+}
+
+/// The required parameters in a constructor as `screens` writes it
+/// (`Foo({required String id, int n = 0})` gives `id`: `String`), named or
+/// positional.
+List<({String name, String type})> _requiredArgs(String constructor) {
+  final open = constructor.indexOf('(');
+  if (open < 0) return const [];
+  final inner = constructor.substring(open + 1, constructor.length - 1);
+  final out = <({String name, String type})>[];
+  final named = inner.indexOf('{');
+  final positional = named < 0 ? inner : inner.substring(0, named);
+  for (final p in positional.split(',')) {
+    final m = RegExp(r'^\s*(.+?)\s+(\w+)\s*$').firstMatch(p);
+    if (m != null && !p.contains('[')) {
+      out.add((name: m.group(2)!, type: m.group(1)!));
+    }
+  }
+  if (named >= 0) {
+    for (final m in RegExp(
+      r'required\s+([^,}]+?)\s+(\w+)\s*(?=[,}])',
+    ).allMatches(inner.substring(named))) {
+      out.add((name: m.group(2)!, type: m.group(1)!));
+    }
+  }
+  return out;
+}
+
+/// The Riverpod package the app uses (hooks_riverpod, else
+/// flutter_riverpod), or null for none.
+String? _riverpodOf(String appRoot) {
+  try {
+    final yaml = loadYaml(File('$appRoot/pubspec.yaml').readAsStringSync());
+    final deps = yaml is YamlMap ? yaml['dependencies'] : null;
+    if (deps is! YamlMap) return null;
+    for (final p in ['hooks_riverpod', 'flutter_riverpod']) {
+      if (deps.containsKey(p)) return p;
+    }
+  } on Object {
+    return null;
+  }
+  return null;
 }
 
 String _appName(String appRoot) {

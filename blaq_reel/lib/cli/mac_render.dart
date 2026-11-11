@@ -165,6 +165,9 @@ void addWatchOptions(
 /// Whether the command should stop because this Mac is busy: the check
 /// (`machine_load.dart`) prints what is using it, unless `--busy go`.
 Future<bool> stopsWhenBusy(ArgResults r, {bool short = false}) async {
+  // Short of memory slows everything, and the CPU check cannot see it:
+  // said always, never a stop.
+  if (memoryNote(memoryPressure()) case final note?) stderr.writeln(note);
   if (!r.options.contains('busy') || r['busy'] == 'go') return false;
   final load = await checkMachine();
   if (load == null || !load.busy) return false;

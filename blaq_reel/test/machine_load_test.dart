@@ -115,4 +115,12 @@ void main() {
     expect(load.busy, isFalse);
     expect(load.limit, 5);
   });
+
+  test('given macOS\'s memory pressure, then a note is said at warning and '
+      'critical, and nothing when it is normal or unknown', () {
+    expect(memoryNote(null), isNull);
+    expect(memoryNote(1), isNull);
+    expect(memoryNote(2), contains('short of memory (macOS says warning)'));
+    expect(memoryNote(4), contains('(macOS says critical)'));
+  });
 }

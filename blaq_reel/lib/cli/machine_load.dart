@@ -244,3 +244,31 @@ Future<MachineLoad?> checkMachine() async {
     return null;
   }
 }
+
+/// What macOS's memory pressure [level] means for a build or a render, or
+/// null when it is normal (1, or unknown): at 2 (warning) or 4 (critical)
+/// the Mac is swapping, and in two timed runs a one-minute build took 4 to
+/// 15 minutes. The CPU check above does not see it.
+String? memoryNote(int? level) {
+  if (level == null || level < 2) return null;
+  return 'note: this Mac is short of memory (macOS says '
+      '${level >= 4 ? 'critical' : 'warning'}): it is swapping, so a build '
+      'or render can take several times as long. Quitting programs that '
+      'hold a lot of memory (other dev servers, simulators, browser tabs) '
+      'frees it.';
+}
+
+/// macOS's memory pressure now (`kern.memorystatus_vm_pressure_level`: 1
+/// normal, 2 warning, 4 critical), or null where it cannot tell.
+int? memoryPressure() {
+  if (!Platform.isMacOS) return null;
+  try {
+    final r = Process.runSync('sysctl', [
+      '-n',
+      'kern.memorystatus_vm_pressure_level',
+    ]);
+    return r.exitCode == 0 ? int.tryParse('${r.stdout}'.trim()) : null;
+  } on ProcessException {
+    return null;
+  }
+}
