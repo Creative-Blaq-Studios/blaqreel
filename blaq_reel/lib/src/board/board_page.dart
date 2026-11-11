@@ -21,11 +21,19 @@ import 'board.dart';
 /// [screens] (`app_reels/screens.json`) when given. [root] is the way from
 /// the page's folder to the app's (`../../../` for
 /// `app_reels/out/board/`): the player plays the film's music from there.
+///
+/// [draft] (a `render --draft` of the film) and [stills] (its stills,
+/// each `{t: seconds, src}`), paths from the page's folder, put the app's
+/// real frames on the board: the player plays the draft, and each panel
+/// shows the still nearest its moment. Without them the board draws the
+/// film from the script, as before.
 String boardPage(
   Board board, {
   required String app,
   Map<String, Object?>? screens,
   String root = '../../../',
+  String? draft,
+  List<Map<String, Object?>> stills = const [],
 }) {
   String safe(Object? o) =>
       const JsonEncoder().convert(o).replaceAll('</', r'<\/');
@@ -35,6 +43,7 @@ String boardPage(
       .replaceAll('%FILM%', _html(_title(board.film)))
       .replaceAll('%SCREENS%', safe(screens ?? const <String, Object?>{}))
       .replaceAll('%ROOT%', safe(root))
+      .replaceAll('%REAL%', safe({'draft': draft, 'stills': stills}))
       .replaceAll('%DATA%', safe(board.toJson()));
 }
 
@@ -130,6 +139,8 @@ textarea:focus{outline:none;border-color:var(--accent)}
 
 /* a frame: the shape's frame, a layer a scene, the film's frame inside */
 .frame{position:relative;overflow:hidden;background:#000;container-type:inline-size}
+.frame>img.real,.frame>video.real{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:5;display:block}
+.frame .arrows{z-index:6}
 .sv{position:absolute;inset:0;overflow:hidden}
 .gnd{position:absolute;inset:0;overflow:hidden}
 .gnd i{position:absolute;border-radius:50%;filter:blur(7cqw)}
@@ -218,6 +229,7 @@ textarea:focus{outline:none;border-color:var(--accent)}
 const B = %DATA%;
 const S = %SCREENS%;
 const ROOT = %ROOT%;
+const REAL = %REAL%;
 const $ = id => document.getElementById(id);
 const fmt = t => `${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,'0')}`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1096,12 +1108,21 @@ try { notes = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
 let shape = B.shapes[0];
 const missing = [...new Set(SC.flatMap(s => s.phones.filter(p => !p.hidden).map(p => p.screen)))].filter(id => id && !(S.screens || {})[id]);
 $('meta').innerHTML = [`${B.duration.toFixed(0)} s`, `${B.scenes.length} scene${B.scenes.length === 1 ? '' : 's'} · ${B.shots.length} shot${B.shots.length === 1 ? '' : 's'}`, B.shapes.map(s => s.name).join(' · ')].map(m => `<span>${esc(m)}</span>`).join('');
-$('foot').textContent = 'A sketch of the film, played from its script: the camera, the phones and the words move as written, and the screens are drawn from their sketches in app_reels/screens.json'
-  + (missing.length ? ` (none yet for ${missing.join(', ')}, shown as placeholders)` : '') + '. The stills and the render show the app itself.';
+$('foot').textContent = REAL.draft
+  ? 'The app itself, from a draft of the film: half size, 15 frames a second, no motion blur. The final is full size and smooth.'
+  : 'A sketch of the film, played from its script: the camera, the phones and the words move as written'
+    + (missing.length ? `; screens are placeholders until the app's real frames are drawn` : ', the screens drawn from their sketches') + '.';
 
 let main, playing = false, T = 0, last = 0;
+// The draft, when there is one: the player plays the app's real frames.
+const VID = REAL.draft && shape === B.shapes[0] ? (() => {
+  const v = document.createElement('video');
+  v.className = 'real'; v.src = REAL.draft; v.preload = 'auto'; v.playsInline = true;
+  return v;
+})() : null;
 function buildMain() {
   main = new Player($('pf'), shape);
+  if (VID && shape === B.shapes[0]) $('pf').append(VID);
   const tl = $('tl');
   tl.querySelectorAll('.sb').forEach(e => e.remove());
   B.shots.forEach((s, i) => {
@@ -1124,21 +1145,40 @@ function drawMain() {
 }
 function loop(now) {
   if (!playing) return;
-  T += (now - last) / 1000; last = now;
+  if (VID && shape === B.shapes[0]) T = VID.currentTime; else T += (now - last) / 1000;
+  last = now;
   if (T >= B.duration) { T = B.duration - 1e-3; playing = false; $('play').textContent = '▶ Play'; }
   drawMain();
-  syncMusic(T, playing);
+  if (!realOn()) syncMusic(T, playing);
+  else if (!playing) VID.pause();
   if (playing) requestAnimationFrame(loop);
 }
+// The draft carries its own sound; the drawn film plays the music.
+const realOn = () => !!VID && shape === B.shapes[0];
+let stopAt = null;
+function playFrom(t, until) {
+  T = t; stopAt = until ?? null;
+  if (realOn()) { VID.currentTime = t; VID.play().catch(() => {}); }
+  playing = true; $('play').textContent = '❚❚ Pause';
+  last = performance.now(); requestAnimationFrame(loop); if (!realOn()) syncMusic(T, true);
+}
+if (VID) VID.addEventListener('timeupdate', () => { if (stopAt != null && VID.currentTime >= stopAt) { stopAt = null; playing = false; VID.pause(); $('play').textContent = '▶ Play'; } });
 $('play').addEventListener('click', () => {
-  playing = !playing;
-  $('play').textContent = playing ? '❚❚ Pause' : '▶ Play';
-  if (playing) { if (T >= B.duration - .01) T = 0; last = performance.now(); requestAnimationFrame(loop); }
-  syncMusic(T, playing);
+  if (playing) { playing = false; $('play').textContent = '▶ Play'; if (realOn()) VID.pause(); else syncMusic(T, false); return; }
+  playFrom(T >= B.duration - .01 ? 0 : T);
 });
-$('tl').addEventListener('click', e => { const r = $('tl').getBoundingClientRect(); T = clamp((e.clientX - r.left) / r.width) * B.duration * .9999; drawMain(); syncMusic(T, playing); });
+$('tl').addEventListener('click', e => { const r = $('tl').getBoundingClientRect(); T = clamp((e.clientX - r.left) / r.width) * B.duration * .9999; if (realOn()) VID.currentTime = T; drawMain(); if (!realOn()) syncMusic(T, playing); });
 
 function field(label, html) { return `<div class="f"><span>${label}</span>${html}</div>`; }
+// The still nearest a shot's moment [t], inside the shot when one is.
+function stillFor(s, t) {
+  const st = REAL.stills || [];
+  const all = st.filter(x => x.t >= s.from && x.t < s.to);
+  const inside = all.some(x => !x.join) ? all.filter(x => !x.join) : all;
+  const pool = inside.length ? inside : st.filter(x => Math.abs(x.t - t) < 1);
+  if (!pool.length) return null;
+  return pool.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a).src;
+}
 function renderPanels() {
   const notesKey = i => shape === B.shapes[0] ? String(i) : `${shape.name}|${i}`;
   $('board').innerHTML = '';
@@ -1166,8 +1206,11 @@ function renderPanels() {
     const p = new Player(frame, shape);
     const sc = SC[s.scene], a = s.from - sc.start, b = s.to - sc.start, m = moment(s);
     p.drawScene(s.scene, m);
+    const still = realOn() ? stillFor(s, sc.start + m) : null;
+    if (still) frame.insertAdjacentHTML('beforeend', `<img class="real" alt="" src="${esc(still)}">`);
     frame.insertAdjacentHTML('beforeend', arrows(s.move, shape.width / shape.height));
     const play = () => {
+      if (realOn()) { playFrom(s.from, s.to); $('pf').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
       if (fw.classList.contains('playing')) return;
       fw.classList.add('playing');
       const t0 = performance.now(), svg = frame.querySelector('.arrows');

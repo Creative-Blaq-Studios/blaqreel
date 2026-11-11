@@ -155,8 +155,8 @@ void addWatchOptions(
       allowed: ['stop', 'go'],
       defaultsTo: 'stop',
       help:
-          '${prefix}when other programs keep this Mac busy (30 % of its '
-          'cores, or two), say what they are and stop before anything is '
+          '${prefix}when other programs keep this Mac busy (half its '
+          'cores, or three), say what they are and stop before anything is '
           'drawn (stop), or go on anyway (go).',
     );
 }
@@ -427,9 +427,14 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
   final watch = Stopwatch()..start();
   stdout.writeln('Rendering ${run.film} (${_rel(run.script)})');
   final app = await run.app();
-  final out = r['out'] == null
-      ? '${run.root}/app_reels/out/render/${run.film}'
-      : Directory(r['out'] as String).absolute.path;
+  // A draft (half size, 15 fps, no blur) goes apart from the film, so it
+  // never stands in for it.
+  final draft =
+      r.options.contains('draft') && r.wasParsed('draft') && r['draft'] as bool;
+  final out = r['out'] != null
+      ? Directory(r['out'] as String).absolute.path
+      : '${run.root}/app_reels/out/${draft ? 'drafts' : 'render'}/${run.film}';
+  if (draft) stdout.writeln('  a draft: half size, 15 fps, no motion blur');
   Directory(out).createSync(recursive: true);
   for (final f in ['$out/error.txt']) {
     if (File(f).existsSync()) File(f).deleteSync();
@@ -442,6 +447,7 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
       'BLAQ_REEL_ROOT': run.root,
       'BLAQ_REEL_RENDER': out,
       'BLAQ_REEL_SHOT': run.script,
+      if (draft) 'BLAQ_REEL_DRAFT': '1',
       if (r.options.contains('audio') && !(r['audio'] as bool))
         'BLAQ_REEL_SOUND': '0',
     },
@@ -537,7 +543,6 @@ List<String> ignoredForScript(ArgResults r, {required bool render}) {
       '4k': 'the film renders at its `size`; set it there',
       'quick': 'a film renders one way; `stills` is the quick look',
       'half': 'a film renders one way; `stills` is the quick look',
-      'draft': 'a film renders one way; `stills` is the quick look',
       'loudness': "the mix is levelled to the film's own loudness",
       'jobs': 'a film renders in one launch',
       'lang': 'a film has one language',
@@ -579,8 +584,11 @@ Future<int> stillsSceneScript(ArgResults r, String usage) async {
   final watch = Stopwatch()..start();
   stdout.writeln('Stills of ${run.film} (${_rel(run.script)}): ${pick.words}');
   final app = await run.app();
+  // A few moments (`--at`) go in a folder of their own, so the film's
+  // sheet stays whole for the next `--changed` and for the storyboard.
+  final at = r.wasParsed('at');
   final out = r['out'] == null
-      ? '${run.root}/app_reels/out/stills/${run.film}'
+      ? '${run.root}/app_reels/out/stills/${run.film}${at ? '/at' : ''}'
       : Directory(r['out'] as String).absolute.path;
   final changed = r.options.contains('changed') && r['changed'] as bool;
   // Last time's stills go, so the folder holds this run's only; with

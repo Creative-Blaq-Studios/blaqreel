@@ -64,12 +64,16 @@ It takes a moment: nothing is built or launched. The page,
 - **A switch for each shape** the film is exported in.
 - **A note box on every panel** and a button that copies them all.
 
-The screens are sketches the agent writes from the screens' code, into
-`app_reels/screens.json`: close to the app, not exact. Before you see the
-page, the command checks it (a tap on a widget the screen does not have,
-typing with no field, words over the phone or off the frame, in every
-shape) and the agent fixes what it finds. You only see a board that
-works.
+At first the screens are placeholders with their names: the board is
+there to show the story and the movement, minutes after your last
+answer. While you read it, the agent builds a Mac copy of the app, draws
+its real stills and a quick draft of the film (`render --draft`: half
+size, 15 frames a second, no motion blur), and writes the board again:
+then it shows your app's real frames, its player plays the draft, and a
+click on a panel plays that shot. Before you see the page, the command
+checks it (typing with no field, words over the phone or off the frame,
+in every shape) and the agent fixes what it finds. You only see a board
+that works.
 
 You say yes, or leave notes and get a new board. The storyboard comes
 first for every film and every edit, whatever the brief's `asks` says;
@@ -77,9 +81,10 @@ only you can skip it.
 
 ## 3. Stills
 
-Then the agent sets the app up (`doctor`, `init`, the host and the kit,
-the seams that let a film type and tap) and draws stills from the real
-app:
+The agent sets the app up straight after the questions (`doctor`,
+`init`, the host and the kit, the seams that let a film type and tap),
+starts the build while it writes the script, and draws stills from the
+real app while you read the board:
 
 ```bash
 dart run blaq_reel stills app_reels/shots/launch.reel
@@ -88,9 +93,10 @@ dart run blaq_reel stills app_reels/shots/launch.reel
 The first run builds a Mac copy of the app in `app_reels/editor/`, which
 takes minutes; after that only changes rebuild it. The stills, four a
 scene and the middle of each join, go to
-`app_reels/out/stills/launch/` with `contact.png`, one picture to judge
-the film by. You give notes; the agent changes the script;
-`stills --changed` draws only the scenes that changed.
+`app_reels/out/stills/launch/` with `contact.png`, the agent's check of
+the film (about 20 s for 60 s of film); the storyboard shows them. You
+give notes; the agent changes the script; `stills --changed` draws only
+the scenes that changed, and the board shows them again.
 
 ## 4. The render
 
@@ -126,7 +132,7 @@ dart run blaq_reel export app_reels/shots/launch.reel          # make them, each
 
 - **A busy Mac is caught first.** Before a render, stills, an export or a
   repeat, BlaqReel looks at what else is using the CPU. When other
-  programs hold 30% of its cores, or two cores on a small Mac (an
+  programs hold half its cores, or three cores on a small Mac (an
   editor's Dart tools are the usual cause), it stops, names them in plain words with what frees each,
   and exits 3. `--busy go` renders anyway.
 - **One render at a time.** A machine-wide lock queues the next one.

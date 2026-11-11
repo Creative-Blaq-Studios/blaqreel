@@ -39,6 +39,8 @@ const _full = '''
 
 ## Notes
 - the person wants the yellow kept: a note, not an answer
+- Music: Motivating Mornings, Mixkit's free licence
+- End card: name and address
 ''';
 
 /// The narration tools as `voice setup` reports them, none set up.
@@ -163,6 +165,13 @@ void main() {
       expect(b.voice, isFalse);
       expect(b.music, isFalse);
       expect(Brief.parse('- shape: all (agent)').shapes, briefShapes.keys);
+    });
+
+    test('Given notes under ## Notes that start like answers, when read, '
+        'then they are left alone', () {
+      final b = Brief.parse(_full);
+      expect(b.problems.where((p) => p.error), isEmpty);
+      expect(b.answers.where((a) => a.key == 'music'), isEmpty);
     });
 
     test('Given mistakes, when read, then each is on its line, saying what '

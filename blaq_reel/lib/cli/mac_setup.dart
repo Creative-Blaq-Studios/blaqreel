@@ -309,26 +309,38 @@ Map<String, Object?> editorDependencies(Project project, AppPubspec app) {
 /// The overrides the app's packages are resolved with (the workspace
 /// root's, for a member): from its pubspec ([local] false) or its
 /// `pubspec_overrides.yaml` ([local] true), moved to the editor's folder.
+/// For a workspace member, a `pubspec_overrides.yaml` in the app's own
+/// folder counts too (a local BlaqReel is often pointed at there), over
+/// the root's: without it the editor would quietly build against
+/// BlaqReel's repository instead of the copy the app's commands run.
 Map<String, Object?> editorOverrides(
   Project project,
   AppPubspec app, {
   required bool local,
 }) {
-  final from = app.resolutionRoot.absolute.path;
-  final file = File(
-    '$from/${local ? 'pubspec_overrides.yaml' : 'pubspec.yaml'}',
-  );
-  if (!file.existsSync()) return const {};
-  final doc = loadYaml(file.readAsStringSync());
-  final o = doc is YamlMap ? _plain(doc['dependency_overrides']) : null;
-  if (o is! Map) return const {};
-  final dir = editorDir(project).absolute.path;
-  return {
-    for (final e in o.entries)
-      // The editor is not a member: an override of the app itself, or of a
-      // workspace member, is its path dependency already.
-      if (e.key != app.name) '${e.key}': rebaseDependency(e.value, from, dir),
+  final roots = {
+    app.resolutionRoot.absolute.path,
+    if (local) app.root.absolute.path,
   };
+  final dir = editorDir(project).absolute.path;
+  final out = <String, Object?>{};
+  for (final from in roots) {
+    final file = File(
+      '$from/${local ? 'pubspec_overrides.yaml' : 'pubspec.yaml'}',
+    );
+    if (!file.existsSync()) continue;
+    final doc = loadYaml(file.readAsStringSync());
+    final o = doc is YamlMap ? _plain(doc['dependency_overrides']) : null;
+    if (o is! Map) continue;
+    for (final e in o.entries) {
+      // The editor is not a member: an override of the app itself, or of
+      // a workspace member, is its path dependency already.
+      if (e.key != app.name) {
+        out['${e.key}'] = rebaseDependency(e.value, from, dir);
+      }
+    }
+  }
+  return out;
 }
 
 /// The editor package's pubspec, new.
@@ -833,7 +845,7 @@ Future<MacSetup> setUpMac(
   if (local.isNotEmpty && !overrides.existsSync()) {
     overrides.writeAsStringSync(
       '# Local only, like the app\'s own: copied from '
-      '${relativePath(dir.absolute.path, '${app.resolutionRoot.absolute.path}/pubspec_overrides.yaml')}.\n'
+      '${relativePath(dir.absolute.path, '${(File('${app.root.path}/pubspec_overrides.yaml').existsSync() ? app.root : app.resolutionRoot).absolute.path}/pubspec_overrides.yaml')}.\n'
       '${writeYaml({'dependency_overrides': local})}',
     );
     s.done.add(rel(overrides.path));

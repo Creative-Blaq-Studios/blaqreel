@@ -37,6 +37,23 @@ final exportReel = promoReel.replaceFirst(
 );
 
 void main() {
+  group('a draft', () {
+    test('Given a 1080x1920 film at 30 fps, when its draft is planned, then '
+        'it is the whole film at 540x960 and 15 fps, quick and unblurred, '
+        'in the folder given', () {
+      final film = FilmDoc.fromScript(promoReel);
+      final j = draftJob(film, out: '/out/drafts/promo');
+      expect((j.fit.width, j.fit.height), (film.width ~/ 2, film.height ~/ 2));
+      expect(j.fps, 15);
+      expect(j.from, 0);
+      expect(j.to, (film.frames * 15 / film.fps).round());
+      expect(j.kind, OutputKind.film);
+      expect(j.quality, ExportQuality.draft);
+      expect(j.file, '/out/drafts/promo/${film.name}.mp4');
+      expect(ExportJob.fromJson(j.toJson()).fit.width, j.fit.width);
+    });
+  });
+
   group('The frame of each shape', () {
     test('given the film\'s own size, when fitted, then it is drawn as it '
         'always was: half its pixels, at two to a point', () {

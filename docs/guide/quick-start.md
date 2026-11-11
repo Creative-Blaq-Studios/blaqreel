@@ -33,14 +33,15 @@ What happens next:
    features by name, the pace, the look and where the music comes from.
    "Decide everything for me" skips the rest. The answers are kept in
    `app_reels/brief.md`, so the next film starts from them.
-3. **It shows you the storyboard.** A page that plays the film, its
-   camera, words and music, over sketches of your screens. You say yes, or
-   leave a note on any shot and get a new board. Nothing is built until you
-   say yes.
-4. **It sets the app up and shows you stills.** One dev dependency, then
-   `app_reels/`: a host that draws your screens with no backend, and a kit
-   of the screens the film shows. A contact sheet of stills from the real
-   app comes next, for your notes.
+3. **It sets the app up and shows you the storyboard.** One dev
+   dependency, then `app_reels/`: a host that draws your screens with no
+   backend, and a kit of the screens the film shows. Minutes after your
+   last answer you get a page that plays the film, its camera, words and
+   music; while you read it, it fills in with your app's real frames and a
+   quick draft of the film. You say yes, or leave a note on any shot and
+   get a new board.
+4. **It checks the stills.** The agent looks at a contact sheet of the
+   real app and fixes what reads badly before you see it.
 5. **It renders the film,** then the other shapes you asked for.
 
 [Making a film](making-a-film.md) goes through each step.

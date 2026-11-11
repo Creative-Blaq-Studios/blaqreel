@@ -219,3 +219,32 @@ String _secs(double s) {
 }
 
 String _safe(String s) => s.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-');
+
+/// The quick look at [film], as `render --draft` makes it: the whole film,
+/// half its size each way, at 15 frames a second, with no motion blur and
+/// the encoder's quick settings, written to `[out]/<film>.mp4`. About an
+/// eighth of the pixels a second of the final, for checking how the film
+/// moves, never for showing.
+ExportJob draftJob(FilmDoc film, {required String out}) {
+  const fps = 15;
+  final f = film.fps == fps
+      ? film
+      : (film.copy()
+          ..fps = fps
+          ..tidy());
+  // Even sides, as H.264 at 4:2:0 needs.
+  int half(int px) => (px / 2 / 2).round() * 2;
+  final w = half(f.width), h = half(f.height);
+  return ExportJob(
+    id: 'draft',
+    kind: OutputKind.film,
+    label: 'A draft of the film, ${w}x$h at $fps fps',
+    file: '$out/${f.name}.mp4',
+    fit: FrameFit.of(f.width, f.height, w, h),
+    fps: fps,
+    from: 0,
+    to: f.frames,
+    codec: ClipFormat.h264,
+    quality: ExportQuality.draft,
+  );
+}

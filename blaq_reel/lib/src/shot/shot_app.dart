@@ -128,6 +128,10 @@ class ShotConfig {
   /// Whether the frames are played through once before they are drawn.
   final bool warmUp;
 
+  /// Whether this render is the quick draft (`BLAQ_REEL_DRAFT=1`, what
+  /// `render --draft` sets): [draftJob]'s half size, 15 fps, no blur.
+  final bool draft;
+
   /// Whether that pass pauses on every frame (`BLAQ_REEL_WARMUP=full`, the
   /// first way: 12 ms of real time a frame) in place of once at its end.
   final bool fullWarmUp;
@@ -171,12 +175,40 @@ class ShotConfig {
     this.stills,
     this.warmUp = true,
     this.fullWarmUp = false,
+    this.draft = false,
     this.keepStills = false,
     this.encoder = ClipEncoder.ffmpeg,
     this.bitrate,
     this.blurBlend = BlurBlend.gpu,
     this.blurCheck = 0,
   });
+
+  /// This launch's settings with [job] to render in place of the film's
+  /// own MP4 (the draft's).
+  ShotConfig withJob(ExportJob job) => ShotConfig(
+    script: script,
+    out: out,
+    alpha: alpha,
+    frames: frames,
+    pngFrames: pngFrames,
+    job: job,
+    plan: plan,
+    exportOut: exportOut,
+    ffmpeg: ffmpeg,
+    preset: preset,
+    hash: hash,
+    grounds: grounds,
+    sound: sound,
+    stills: stills,
+    warmUp: warmUp,
+    keepStills: keepStills,
+    encoder: encoder,
+    bitrate: bitrate,
+    blurBlend: blurBlend,
+    blurCheck: blurCheck,
+    fullWarmUp: fullWarmUp,
+    draft: draft,
+  );
 
   /// Reads `BLAQ_REEL_GROUNDS`' form: `<scene>=<ground>` pairs between
   /// semicolons.
@@ -244,6 +276,7 @@ class ShotConfig {
       stills: stillsWords == null ? null : StillsPick.fromWords(stillsWords),
       warmUp: get(warmUp, 'BLAQ_REEL_WARMUP') != '0',
       fullWarmUp: get(warmUp, 'BLAQ_REEL_WARMUP') == 'full',
+      draft: vars['BLAQ_REEL_DRAFT'] == '1',
       keepStills: get(keep, 'BLAQ_REEL_STILLS_KEEP') == '1',
       encoder:
           ClipEncoder.parse(vars['BLAQ_REEL_ENCODER']) ?? ClipEncoder.ffmpeg,
@@ -279,8 +312,12 @@ void blaqReelShot({
   FrameClock.run(() {
     final dir = reelAppFolder(root);
     if (dir != null) Directory.current = dir;
-    final config = ShotConfig.read(script);
+    var config = ShotConfig.read(script);
     var film = FilmDoc.load(config.script)..swapGrounds(config.grounds);
+    final draftOut = config.out;
+    if (config.draft && config.job == null && draftOut != null) {
+      config = config.withJob(draftJob(film, out: draftOut));
+    }
     final plan = config.plan;
     if (plan != null) {
       final jobs = planExport(

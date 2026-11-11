@@ -153,6 +153,15 @@ class MachineLoad {
         '${e.value.running}',
       );
     }
+    // The rest, so the lines add up to the total: many small programs
+    // can be most of it.
+    final named = top.fold(0.0, (a, p) => a + p.cores);
+    if (others - named >= 0.1) {
+      b.writeln(
+        '  everything else together: '
+        '${(others - named).toStringAsFixed(1)} cores',
+      );
+    }
     b.writeln('To free it:');
     for (final fix in {for (final p in top) p.fix}) {
       b.writeln('  - $fix');
@@ -164,8 +173,10 @@ class MachineLoad {
 
 /// How busy this Mac is, from [processes] (all of them, as `ps` lists
 /// them), leaving out [self] and its parents and children (this command,
-/// the agent that ran it). Busy is other processes using 30 % of the
-/// [cores] or two cores, whichever is more.
+/// the agent that ran it). Busy is other processes using half the
+/// [cores] or three cores, whichever is more: a render draws mostly on the
+/// GPU now, and renders under a 1-minute load above the core count came
+/// out as fast as on a quiet Mac, so only a Mac that is truly full stops.
 MachineLoad machineLoad(
   List<LoadProcess> processes, {
   required int self,
@@ -208,7 +219,7 @@ MachineLoad machineLoad(
   top.sort((a, b) => b.cores.compareTo(a.cores));
   return MachineLoad(
     others,
-    math.max(2.0, cores * 0.3),
+    math.max(3.0, cores * 0.5),
     cores,
     top.take(6).toList(),
   );

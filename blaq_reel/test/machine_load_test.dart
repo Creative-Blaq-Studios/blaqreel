@@ -89,6 +89,21 @@ void main() {
     expect(report, endsWith('--busy go.'));
   });
 
+  test('given many small programs beside the named ones, then the report '
+      'adds them up so its lines match its total', () {
+    final small = [
+      for (var i = 0; i < 40; i++) '  ${600 + i} 1 9.0 01:00 /bin/tiny$i',
+    ].join('\n');
+    final load = machineLoad(
+      parseLoad('  50 1 120.0 01:00 /bin/big\n$small\n'),
+      self: 999,
+      cores: 10,
+    );
+    expect(load.others, closeTo(4.8, 0.01));
+    expect(load.report, contains('big: 1.2 cores'));
+    expect(load.report, contains('everything else together: 3.6 cores'));
+  });
+
   test('given a quiet Mac, then it is not busy', () {
     final load = machineLoad(
       parseLoad(
@@ -98,6 +113,6 @@ void main() {
       cores: 10,
     );
     expect(load.busy, isFalse);
-    expect(load.limit, 3);
+    expect(load.limit, 5);
   });
 }

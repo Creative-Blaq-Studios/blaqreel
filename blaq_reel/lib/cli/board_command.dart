@@ -37,6 +37,8 @@ Future<int> storyboardSceneScript(ArgResults r, String usage) async {
     return 1;
   }
   final out = r['out'] as String?;
+  final up = _up(File(out ?? '$root/app_reels/out/board/x').parent.path, root);
+  final real = realFrames(root, board.film, script);
   final page = File(out ?? '$root/app_reels/out/board/${board.film}.html')
     ..createSync(recursive: true)
     ..writeAsStringSync(
@@ -44,7 +46,12 @@ Future<int> storyboardSceneScript(ArgResults r, String usage) async {
         board,
         app: _appName(root),
         screens: screens,
-        root: _up(File(out ?? '$root/app_reels/out/board/x').parent.path, root),
+        root: up,
+        draft: real.draft == null ? null : '$up${real.draft}',
+        stills: [
+          for (final s in real.stills)
+            {'t': s.t, 'src': '$up${s.src}', 'join': s.join},
+        ],
       ),
     );
   stdout
@@ -56,6 +63,12 @@ Future<int> storyboardSceneScript(ArgResults r, String usage) async {
     ..writeln(page.path);
   final fix = board.problems.where((p) => p.fix).toList();
   final look = board.problems.where((p) => !p.fix).toList();
+  if (real.draft != null || real.stills.isNotEmpty) {
+    stdout.writeln(
+      'Real frames: ${real.draft == null ? 'no draft' : 'the draft'}'
+      '${real.stills.isEmpty ? '' : ', ${real.stills.length} stills'}.',
+    );
+  }
   if (board.problems.isEmpty) {
     stdout.writeln('The check found nothing: ready to show.');
   } else {
@@ -69,6 +82,52 @@ Future<int> storyboardSceneScript(ArgResults r, String usage) async {
   }
   if (r['open'] as bool) await openFile(page.path);
   return fix.isEmpty ? 0 : 1;
+}
+
+/// The film's real frames, when they are newer than its [script]: the
+/// draft render (`render --draft`) and the stills sheet, as paths from the
+/// app's folder. A draft or a sheet older than the script shows a film
+/// that has since changed, so it is left out.
+({String? draft, List<({double t, String src, bool join})> stills}) realFrames(
+  String root,
+  String film,
+  File script,
+) {
+  final since = script.lastModifiedSync();
+  final abs = Directory(root).absolute.path;
+  bool fresh(File f) => f.existsSync() && !f.lastModifiedSync().isBefore(since);
+  final draft = File('$root/app_reels/out/drafts/$film/$film.mp4');
+  final sheet = File('$root/app_reels/out/stills/$film/stills.json');
+  final stills = <({double t, String src, bool join})>[];
+  if (fresh(sheet)) {
+    try {
+      final j = jsonDecode(sheet.readAsStringSync());
+      for (final s in (j is Map ? j['stills'] : null) as List? ?? const []) {
+        if (s is! Map) continue;
+        final file = '${s['file']}';
+        final t = s['seconds'];
+        if (t is! num ||
+            !file.startsWith('$abs/') ||
+            !File(file).existsSync()) {
+          continue;
+        }
+        final scenes = s['scenes'];
+        stills.add((
+          t: t.toDouble(),
+          src: file.substring(abs.length + 1),
+          // A still in a join shows two scenes mid-move: a panel takes it
+          // only when its shot has no other.
+          join: scenes is List && scenes.length > 1,
+        ));
+      }
+    } on FormatException {
+      // A sheet being written: no stills this time.
+    }
+  }
+  return (
+    draft: fresh(draft) ? 'app_reels/out/drafts/$film/$film.mp4' : null,
+    stills: stills,
+  );
 }
 
 /// The sketches of the app's screens the page draws, from

@@ -227,7 +227,8 @@ build, so the person is free while it runs.
 
 ## 8. Make one screen draw
 
-Follow `SKILL.md` step 4 (and `reference.md` → The host and the kit):
+Follow `SKILL.md` step 5 → The host and the kit (and `reference.md` →
+The host and the kit):
 
 - `app_reels/host.dart` draws a screen the way the app does, with no
   backend: its theme, its fonts, fakes for every provider that reaches a
@@ -247,7 +248,9 @@ dart run blaq_reel stills app_reels/shots/first.reel
 ```
 
 The first `stills` builds the Mac app (a profile build): it takes several
-minutes (2 to 15), then draws four stills and a contact sheet. It leaves
+minutes (2 to 4 on a quiet Mac, more on a busy one), then draws four stills
+and a contact sheet. For a video, start it in the background and write the
+film while it builds (`SKILL.md` step 5). It leaves
 the render app running out of sight for 10 minutes, so the next `stills`
 starts at once; it quits by itself (`--warm off` stops it now).
 
@@ -259,9 +262,10 @@ has the error).
 
 ## 9. Go on, or hand over
 
-If the person asked for a video, go straight on with `SKILL.md` from step
-6 (the brief's rounds are done, and the screens it names staged in step
-8). Otherwise tell them BlaqReel is ready and how a film is made: ask you
+If the person asked for a video, go straight on with `SKILL.md` step 5
+from its third item (the brief's rounds are done, the screens it names are
+staged and the build has started): the music, the script, then the
+storyboard, shown before the build ends. Otherwise tell them BlaqReel is ready and how a film is made: ask you
 for one ("a 30-second vertical promo of sharing a wallet and Say it"), or
 open the editor themselves, on any film:
 

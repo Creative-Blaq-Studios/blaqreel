@@ -2,6 +2,37 @@
 
 ## Unreleased (render-3d)
 
+### A first film in less time: the storyboard sooner, then real
+
+- **The skill's order waits less on the person's side.** The dependency,
+  `doctor` and `init` run while round 1 is asked; straight after the last
+  answer come the host and the kit, the build started in the background,
+  the script written while it builds (with a beat plan, so the first
+  board is varied), and the storyboard, shown at once. While the person
+  reads it, the real stills and a draft are drawn and the board fills in.
+  Hand-overs are a link and three lines, never the beats again.
+- **No screen sketches.** The storyboard no longer needs
+  `app_reels/screens.json`: a screen is a placeholder until the app's real
+  frames replace it (sketches still work when there are some).
+- **The storyboard shows the real app** once the film has a draft and a
+  stills sheet newer than its script: its player plays the draft, each
+  panel shows its nearest still, and a click plays that shot.
+- **`render --draft` for a film**: the whole film at half its size, 15
+  frames a second, no motion blur and the encoder's quick settings, with
+  its sound, into `app_reels/out/drafts/<film>/` (about a third of the
+  time). It did nothing for a `.reel` before.
+- **`stills --at` keeps the sheet.** Its few moments go to
+  `<film>/at/`, where they wiped the film's sheet, so the next `--changed`
+  drew everything again.
+- **The busy check stops only a full Mac**: half its cores, or three,
+  where it was 30 % or two; renders now lean on the GPU. Its report adds
+  up everything it counted, where it listed only the biggest programs.
+- **`init` in a workspace** carries a `pubspec_overrides.yaml` in the
+  app's own folder to the editor, over the root's. The editor had quietly
+  built against BlaqReel's repository instead of a local copy.
+- **The brief's notes**: a line under `## Notes` that starts like an
+  answer (`- Music: from Mixkit`) is a note, not a mistake.
+
 ### Faster renders: motion blur on the GPU, the Mac's own encoder
 
 - **Motion blur is blended on the GPU.** A blurred frame's 8 or more

@@ -263,18 +263,26 @@ class Brief {
   }
 
   /// Reads [text]. An answer is a bullet `- <key>: <value> (person)` or
-  /// `(agent)`; other lines (headings, remarks, notes) are left alone.
+  /// `(agent)`; other lines (headings, remarks, notes) are left alone, and
+  /// so is a bullet under a `## Notes` heading that starts like an answer
+  /// but says no chooser (`- Music: found on Mixkit, free to use`).
   factory Brief.parse(String text) {
     final answers = <BriefAnswer>[];
     final problems = <BriefProblem>[];
     final bullet = RegExp(r'^\s*[-*]\s+([A-Za-z][\w -]*?)\s*:\s*(.*)$');
     final by = RegExp(r'^(.*?)\s*\((person|agent)\)\s*$');
     final lines = const LineSplitter().convert(text);
-    var inRemark = false;
+    var inRemark = false, inNotes = false;
+    final heading = RegExp(r'^\s*#{1,6}\s+(.*)$');
     for (var i = 0; i < lines.length; i++) {
       final l = lines[i];
       if (inRemark || l.contains('<!--')) {
         inRemark = !l.contains('-->');
+        continue;
+      }
+      final h = heading.firstMatch(l);
+      if (h != null) {
+        inNotes = h.group(1)!.trim().toLowerCase().startsWith('notes');
         continue;
       }
       final m = bullet.firstMatch(l);
@@ -283,7 +291,7 @@ class Brief {
       final known = briefKeys.containsKey(key) || key.startsWith('line ');
       final b = by.firstMatch(m.group(2)!);
       if (b == null) {
-        if (known) {
+        if (known && !inNotes) {
           problems.add(
             BriefProblem(
               i + 1,

@@ -531,6 +531,28 @@ dependency_overrides:
       expect(o.containsKey('shop'), isFalse);
     });
 
+    test('Given a workspace member with its own local override, when set '
+        "up, then the editor takes it over the root's", () async {
+      File(
+        '${tmp.path}/pubspec.yaml',
+      ).writeAsStringSync('name: ws\nworkspace:\n  - shop\n');
+      File('${tmp.path}/pubspec_overrides.yaml').writeAsStringSync(
+        'dependency_overrides:\n  blaq_reel:\n    path: /src/old/blaq_reel\n'
+        '  extra_one:\n    path: /src/extra\n',
+      );
+      final project = scratch(resolution: 'workspace');
+      File('${app.path}/pubspec_overrides.yaml').writeAsStringSync(
+        'dependency_overrides:\n  blaq_reel:\n    path: /src/new/blaq_reel\n',
+      );
+      await setUpMac(project, run: _Fake().call);
+      final o =
+          (loadYaml(read('app_reels/editor/pubspec_overrides.yaml'))
+                  as YamlMap)['dependency_overrides']
+              as YamlMap;
+      expect((o['blaq_reel'] as YamlMap)['path'], '/src/new/blaq_reel');
+      expect((o['extra_one'] as YamlMap)['path'], '/src/extra');
+    });
+
     test('Given the launcher an earlier init wrote, when set up again, then '
         'it opens the film named at launch, not first.reel', () async {
       final project = scratch();
