@@ -650,7 +650,7 @@ own words: every word on screen comes from it or from the brief.
 
 The first build takes **two to four minutes** on a quiet Mac (more on a
 busy one); `init && build` starts it during the questions, so the build
-after the host and kit is an incremental one, about a minute. Later runs
+after the host and kit is an incremental one, one to two minutes. Later runs
 reuse the build, and the render app stays up out of sight for 10 minutes
 after each `stills`, so the next one skips its start. If a screen comes
 out blank, red or in the wrong fonts on the film's first sheet, see
