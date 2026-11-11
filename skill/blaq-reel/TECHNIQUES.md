@@ -473,7 +473,9 @@ Once a film, at most.
 
 **Turn to reveal** — two phones keyed back to back (`turn y 0°` to `180°`
 on one, `-180°` to `0°` on the other): the phone turns over to the next
-screen.
+screen. Swap them at edge on: the first fades to `opacity 0%` as it passes
+90° and the second up from it, or the dark back of one shows over the
+other.
 
 **Two devices, an open book, variants, a ring, a cascade** — several
 phones placed with `x`, `y`, `z` and `turn` keys. Each is a recipe below.

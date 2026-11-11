@@ -954,6 +954,16 @@ final kit = ReelKit(
       expect(byId['scene:typo.reel']!.ok, isFalse);
       expect(byId['scene:typo.reel']!.name, contains('line 3'));
       expect(byId['scene:other.reel']!.ok, isFalse);
+      expect(byId['scene:other.reel']!.required, isTrue);
+      // The starter on a screen the kit does not stage: a note, not a stop.
+      File(
+        '${app.path}/app_reels/shots/first.reel',
+      ).writeAsStringSync('scene "first" 5s\n  phone checkout\n');
+      final starter = {
+        for (final c in editorChecks(project)) c.id: c,
+      }['scene:first.reel']!;
+      expect(starter.ok, isFalse);
+      expect(starter.required, isFalse);
       expect(byId['scene:other.reel']!.name, contains('“checkout”'));
       expect(
         byId['scene:other.reel']!.fix,

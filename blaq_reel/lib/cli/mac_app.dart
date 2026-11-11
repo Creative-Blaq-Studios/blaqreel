@@ -257,9 +257,27 @@ class MacAppBuild {
   /// newer than a file edited while it ran, so [staleBecause] would call it
   /// current.
   String? changedSince(DateTime started) {
-    final src = newestSource();
-    return src != null && src.modified.isAfter(started) ? _rel(src.path) : null;
+    for (final set in sources()) {
+      for (final f in set.files()) {
+        if (writtenByBuild(f.path)) continue;
+        if (f.lastModifiedSync().isAfter(started)) return _rel(f.path);
+      }
+    }
+    return null;
   }
+
+  /// Whether the build writes [path] itself (Swift packages resolved, the
+  /// plugins' registrant, the generated Flutter files, the locks a `pub
+  /// get` inside the build touches): a change to it during a build is the
+  /// build's own, not an edit.
+  static bool writtenByBuild(String path) =>
+      path.endsWith('/Package.resolved') ||
+      path.endsWith('/Podfile.lock') ||
+      path.endsWith('/pubspec.lock') ||
+      path.endsWith('/package_config.json') ||
+      path.contains('/ephemeral/') ||
+      path.contains('GeneratedPluginRegistrant') ||
+      path.contains('/.flutter-plugins');
 
   /// Why the build must be made again, or null when it is current.
   String? staleBecause() {

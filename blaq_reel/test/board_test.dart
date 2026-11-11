@@ -292,4 +292,68 @@ void main() {
       expect(page, contains('app_reels/music/bed.m4a'));
     });
   });
+
+  group('the check, from runs', () {
+    const off = '''
+scene "a" 3s
+  camera
+    at 0s turn 0° tilt 0° distance 26 fov 35° aim x 0 aim y 0
+  text "Words"
+    at 0s y -300
+  phone home
+    at 0s x 2000
+    tap "Go" at 1s for 0.3s
+  phone home
+    tap "Go" at 1s for 0.3s
+''';
+
+    test('given a phone far out of the frame, then it is to fix; faded out '
+        'to nothing, it is not looked at', () {
+      bool flagged(String film) => boardOf(film).problems.any(
+        (p) => p.message.startsWith('The phone is mostly out of the frame'),
+      );
+      expect(flagged(off), isTrue);
+      expect(
+        flagged(off.replaceFirst('at 0s x 2000', 'at 0s x 2000 opacity 0%')),
+        isFalse,
+      );
+    });
+
+    test('given typing that starts in one shot and runs on into the next, '
+        'then the next is not flagged for doing nothing', () {
+      const film = '''
+scene "a" 4s
+  camera
+    at 0s turn 0° tilt 0° distance 26 fov 35° aim x 0 aim y 0
+    at 2s turn 10° tilt 0° distance 20 fov 35° aim x 0 aim y 0
+  phone home
+    type "Coffee forty" into speech at 1s for 2.5s
+''';
+      final board = boardOf(film);
+      expect(board.shots.length, greaterThan(1));
+      for (var k = 0; k < board.shots.length; k++) {
+        expect(board.shots[k].actions, isNotEmpty, reason: 'shot $k');
+      }
+    });
+  });
+
+  test('given a film of two scenes joined by a crossfade, then each '
+      'action\'s moment is on the film\'s clock: just into a tap, at the '
+      'end of typing', () {
+    const film = '''
+film "f"
+  size 1080×1920
+  fps 30
+  scene "a" 4s
+    phone home
+      tap "Go" at 1s for 0.3s
+  crossfade for 0.5s
+  scene "b" 3s
+    phone home
+      type "Coffee" into speech at 0.5s for 1s
+      pulse "Total" at 2s for 0.6s
+''';
+    // Scene b starts at 4 - 0.5 = 3.5 s.
+    expect(actionMoments(film), [1.1, 4.95, 5.86]);
+  });
 }

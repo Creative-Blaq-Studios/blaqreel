@@ -73,6 +73,22 @@ void main() {
       expect(b.changedSince(t0.add(const Duration(minutes: 4))), isNull);
     });
 
+    test('given only files the build writes itself changed during it, '
+        'then nothing changed', () {
+      file(
+        'macos/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved',
+        t0.add(const Duration(minutes: 3)),
+      );
+      file(
+        'macos/Flutter/GeneratedPluginRegistrant.swift',
+        t0.add(const Duration(minutes: 3)),
+      );
+      expect(
+        MacAppBuild(root).changedSince(t0.add(const Duration(minutes: 1))),
+        isNull,
+      );
+    });
+
     test('is not stale for what the render reads at run time', () {
       // A script, an output and the runner's ephemeral files change all the
       // time; none goes into the build.

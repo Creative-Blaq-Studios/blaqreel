@@ -568,10 +568,14 @@ List<DoctorCheck> editorChecks(Project project) {
 
     if (script.root != null) walk(script.root!);
     final unstaged = screens.difference(staged).toList()..sort();
+    // The starter is init's, not a film: its screen left unstaged (a kit
+    // of only the brief's features) is something to look at, never a stop.
+    final starter = name == starterShot && errors.isEmpty;
     out.add(
       DoctorCheck(
         g,
         'scene:${f.uri.pathSegments.last}',
+        required: !starter,
         errors.isNotEmpty
             ? '$name: ${errors.first.message} (line ${script.lineAt(errors.first.span.start) + 1})'
             : unstaged.isNotEmpty

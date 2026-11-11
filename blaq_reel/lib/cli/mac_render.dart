@@ -14,6 +14,7 @@ import '../src/export/launch.dart';
 import '../src/export/stills.dart';
 import '../src/export/timings.dart';
 import '../src/export/warm.dart';
+import '../src/board/board.dart' show actionMoments;
 import '../src/ffmpeg_path.dart';
 import 'build_watch.dart';
 import 'mac_app.dart';
@@ -588,6 +589,17 @@ List<String> ignoredForScript(ArgResults r, {required bool render}) {
   ];
 }
 
+/// `--also`'s moments with the word `actions` in them replaced by each
+/// of the app's actions in the film [script] ([actionMoments]): `--also
+/// actions`, or `--also actions,12s`.
+String withActionMoments(String also, String script) => [
+  for (final w in also.split(','))
+    if (w.trim() == 'actions')
+      ...actionMoments(script).map((t) => '${t}s')
+    else if (w.trim().isNotEmpty)
+      w.trim(),
+].join(',');
+
 /// `render --cancel`: stops the render whose process [pidFiles] name (the
 /// film's, then its draft's), waits for it to end (its app stopped and the
 /// render lock let go: the render's own stop does both), and says which.
@@ -632,7 +644,12 @@ Future<int> stillsSceneScript(ArgResults r, String usage) async {
     pick = StillsPick.parse(
       at: r.wasParsed('at') ? r['at'] as String : null,
       every: r.options.contains('every') ? r['every'] as String? : null,
-      also: r.options.contains('also') ? r['also'] as String? : null,
+      also: r.options.contains('also') && r['also'] != null
+          ? withActionMoments(
+              r['also'] as String,
+              File(run.script).readAsStringSync(),
+            )
+          : null,
     );
   } on FormatException catch (e) {
     throw UsageException(e.message, usage);

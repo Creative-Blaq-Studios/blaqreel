@@ -78,7 +78,12 @@ class BoardPhone {
     required this.height,
     required this.yaw,
     required this.pitch,
+    this.opacity = 1,
   });
+
+  /// How much of it shows at the shot's moment, 0 to 1 (its `opacity`
+  /// keys): a phone faded out is not looked at.
+  final double opacity;
 
   /// The kit screen it shows.
   final String screen;
@@ -667,6 +672,59 @@ String _move(BoardCamera a, BoardCamera b) {
 }
 
 /// What every action line says, by its line's id.
+/// The moment, on the film's clock, at which each of the app's actions in
+/// [source] (a `.reel`) shows best in a still, in order and each once: 0.1
+/// s into a tap or touch (its mark showing), the end of typing, a scroll,
+/// a drag or a count, and well into anything else (a ring, a highlighter, a
+/// pill). What `stills --also actions` draws, so the moments are never
+/// worked out by hand. Empty for a script that does not parse.
+List<double> actionMoments(String source) {
+  final doc = parseScript(source);
+  final root = doc.root;
+  if (root == null || doc.errors.isNotEmpty) return const [];
+  final film = root.form.id == 'film';
+  final sceneLines = film ? root.childrenOf('scene').toList() : [root];
+  final joins = [
+    for (final c in root.children)
+      if (c.form.id.startsWith('join:')) c,
+  ];
+  final out = <double>{};
+  var start = 0.0;
+  for (var i = 0; i < sceneLines.length; i++) {
+    final scene = sceneLines[i];
+    final length = _d(scene.values['length']) ?? 6;
+    void walk(ScriptLine layer) {
+      for (final c in layer.children) {
+        final id = c.form.id;
+        final at = _d(c.values['at']);
+        if (at != null && _actionWords.containsKey(id)) {
+          final dur = _d(c.values['for']) ?? 0.3;
+          final into = switch (id) {
+            'tap' || 'touch' => 0.1,
+            'type' ||
+            'scroll' ||
+            'drag' ||
+            'count' ||
+            'badge' => math.max(0.0, dur - 0.05),
+            _ => math.min(dur, 1.0) * 0.6,
+          };
+          final t = start + math.min(at + into, length - 0.02);
+          out.add((t * 100).round() / 100);
+        }
+        walk(c);
+      }
+    }
+
+    walk(scene);
+    final join = i < joins.length ? joins[i] : null;
+    final overlap = join == null || join.form.id == 'join:cut'
+        ? 0.0
+        : (_d(join.values['for']) ?? 0);
+    start += length - overlap;
+  }
+  return out.toList()..sort();
+}
+
 const _actionWords = <String, String>{
   'type': 'typed',
   'tap': 'Tap',
@@ -727,7 +785,19 @@ List<String> _actions(
         if (inShot(t)) lines.add((t, '$who lifts off the screen'));
         continue;
       }
-      if (at == null || !inShot(at)) continue;
+      // An action counts in every shot it runs through, not only the one
+      // it starts in (typing that goes on while the camera moves in).
+      final dur = _d(c.values['for']) ?? 0;
+      if (at == null ||
+          !const [
+            0.0,
+            0.25,
+            0.5,
+            0.75,
+            0.999,
+          ].any((k) => inShot(at + dur * k))) {
+        continue;
+      }
       final text = c.values['text'];
       final target = c.values['target'] ?? c.values['widget'] ?? c.values['on'];
       final on = target == null ? who : '$target';
@@ -836,11 +906,18 @@ List<BoardPhone> _phones(
   for (final p in scene.childrenOf('phone')) {
     if (p.child('hidden') != null) continue;
     var x = 0.0, y = 0.0, scale = 1.0;
+    double? opacity;
     for (final k in p.childrenOf('at')) {
-      if ((_d(k.values['t']) ?? 0) > t + 1e-6) break;
+      final o = _d(k.values['opacity']);
+      // A first key holds back to the start.
+      if ((_d(k.values['t']) ?? 0) > t + 1e-6) {
+        opacity ??= o;
+        break;
+      }
       x = _d(k.values['x']) ?? x;
       y = _d(k.values['y']) ?? y;
       scale = _d(k.values['scale']) ?? scale;
+      opacity = o ?? opacity;
     }
     out.add(
       BoardPhone(
@@ -850,6 +927,7 @@ List<BoardPhone> _phones(
         height: 8.76 * scale / view,
         yaw: camera.yaw,
         pitch: camera.pitch,
+        opacity: opacity ?? 1,
       ),
     );
   }
@@ -1098,6 +1176,8 @@ List<BoardProblem> _check(
           p.x + pw / 2 * 0.94,
           p.y + ph / 2 * 0.97,
         );
+        // Faded out at this moment: not on screen, so not where it is.
+        if (p.opacity < 0.1) continue;
         screensAt.add(box);
         final cx = (box.$1 + box.$3) / 2, cy = (box.$2 + box.$4) / 2;
         if (cx < 0 || cx > 1 || cy < 0 || cy > 1) {

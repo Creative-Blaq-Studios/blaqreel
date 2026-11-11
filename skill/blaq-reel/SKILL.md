@@ -83,15 +83,15 @@ The flow is ordered so the person waits as little as possible:
 - **The questions come first** (steps 2 and 4). The dependency, the
   doctor, `init` and the starter build (`build`) run in the background
   while round 1 is on screen; they do not depend on the answers.
-- **Straight after the last answer** (step 5): the music, the beat plan
-  and the script, and the storyboard shown: a page made from the script in
-  a moment, that plays. The person has it a few minutes after their last
-  answer; the starter build has been running since round 1.
-- **While they read it**, the host and the kit are written, the real
-  stills and a draft of the film are drawn, and the board fills in with
-  the app's real frames and plays the draft. Then the final render starts
-  in the background, so the film is ready when they say yes; a note stops
-  it (`render --cancel`) and is answered on the board the same way.
+- **Straight after the last answer** (step 5): the host and kit and the
+  script, written side by side (by a second agent where your environment
+  has one), and the storyboard shown: a page made from the script in a
+  moment, that plays. The starter build has been running since round 1.
+- **Then the real frames**: the stills and a draft of the film are drawn,
+  and the board fills in with the app's real frames and plays the draft.
+  The final render starts in the background as soon as they pass your
+  checks, so the film is ready when the person says yes; a note stops it
+  (`render --cancel`) and is answered on the board the same way.
 - **The film is rendered only after their yes** to the board, whatever
   the brief's `asks` says, for a new film and for an edit. The only way
   past it is the person saying so in their own words ("skip the
@@ -462,29 +462,42 @@ they approved, `(agent)` for what you chose.
 Read any line init printed with `!`: they are things to do (most often
 "the starter shows `home`, which kit.dart does not stage yet").
 
-### 5. The storyboard first, then the screens
+### 5. The screens and the script side by side, then the storyboard
 
-**The person sees the film's storyboard first, a few minutes after their
-last answer.** The board needs only the script; the app's screens, the
-build and the real frames follow while they read it. The starter build
-(`init && build`, step 4) is already running in the background, so the
-build after the host is a quick one.
+**The person sees the film's storyboard a few minutes after their last
+answer, and its real frames a few minutes after that.** Two pieces of
+writing stand between them and the film: the host and kit (the app's
+screens with fakes) and the script. Neither needs the other, so write them
+at the same time. The starter build (`init && build`, step 4) is already
+running, so the build after the host is a quick incremental one.
 
-1. **Get the music** the brief names: `find`, a free track (`reference.md`
+1. **Name the seams first**, in one line for yourself: one per thing the
+   film makes the app do with data (`speech` for words heard, `amount` for
+   a keypad, `ask` for a question), so the script and the host agree.
+2. **The host and the kit** (below), from the files `init` printed (`! the
+   app's tests already draw screens with fakes …`): read those first, then
+   the screens the brief names. **If your environment can run a second
+   agent, give it this** (the files init printed, the brief's feature ids
+   as kit ids, the seam names, and The host and the kit below) and write
+   the script yourself meanwhile. Otherwise write the host and kit first,
+   start `dart run blaq_reel build` in the background, and write the
+   script while it builds. Either way, once the host and kit are written,
+   leave the Dart in `app_reels/` alone until the next build is done
+   (BlaqReel builds again when a source changed while a build ran).
+3. **Get the music** the brief names: `find`, a free track (`reference.md`
    → Finding music: commercial use, its own licence page, a tempo for the
    pace, an entry in `app_reels/music/CREDITS.md`); a path, the person's
    file copied into `app_reels/music/`; `pad`, `dart run blaq_reel sfx
    --pad <length + 1>`.
-2. **Plan the beats, then write the film** (step 6 says how). Name the
-   screens by the brief's feature ids (the kit will stage them under those
-   ids) and the seams by the names you will give them in the host. Before
-   the script, write the beat plan as a short table for yourself: each
-   scene's feature, its technique, how it reveals its words and the join
-   out of it (`TECHNIQUES.md` → the variety rules). No technique or join
-   twice running, and at least four different techniques in a 30-second
-   film. A first board that all looks the same is the commonest note there
-   is ("more variety"); plan it out before the person sees it.
-3. **Write its storyboard and check it:**
+4. **Plan the beats, then write the film** (step 6 says how, and its list
+   of the first sheet's usual faults: write them out before they happen).
+   Name the screens by the brief's feature ids and the seams by the names
+   from item 1. Before the script, write the beat plan as a short table for
+   yourself: each scene's feature, its technique, how it reveals its words
+   and the join out of it (`TECHNIQUES.md` → the variety rules). No
+   technique or join twice running, and at least four different
+   techniques in a 30-second film.
+5. **Write its storyboard and check it:**
 
    ```bash
    dart run blaq_reel storyboard app_reels/shots/<film>.reel
@@ -499,70 +512,65 @@ build after the host is a quick one.
    voice, the sounds and how the scene ends. A switch shows each shape of
    the film's `export`. Until the app's real frames are drawn, a screen is
    a placeholder with its name; **do not sketch the screens** for it
-   (`screens.json` is optional and slow to write: the real frames replace
-   the placeholders minutes later).
+   (`screens.json` is optional and slow to write).
 
    `storyboard` checks the board and exits 1 while anything is left to
    fix:
    - **fix**: typing with no field (seam) to land in, a part that lifts
      with no block of that id (only checked against a sketch), a scroll up
      past the top, words over the phone's screen or off the frame, the
-     phone out of the frame, in any shape. Fix the script and write the
-     storyboard again until none are left.
+     phone out of the frame (a phone faded out is not checked), in any
+     shape. Fix the script and write the storyboard again until none are
+     left.
    - **look**: a shot where nothing happens in the app (give it the
-     feature happening; the film's opening and closing shots with words,
-     a title and the end card, are not flagged), a phone left small.
+     feature happening; an action counts in every shot it runs through;
+     the film's opening and closing shots with words are not flagged), a
+     phone left small.
 
    **Never show the person a board that still has something to fix.** The
    check is yours: it is printed for you and never shown on the page.
-4. **Show the person the page at once** (its path, or `--open`), in at
+6. **Show the person the page at once** (its path, or `--open`), in at
    most three lines: what the film is in one sentence, the link, and "Say
    yes, or tell me what to change". Never list the beats in the message:
    the page shows them. To show it on another device, serve the app's
    folder (not the page's alone), so the page finds the music and frames.
-5. **While they read it: the host and the kit** (below), then the real
-   frames. `init` printed the files where the app's tests already draw its
-   screens with fakes and demo data (`! the app's tests already draw
-   screens with fakes …`): write the host from those first. Write the host,
-   the kit and the seams the script names in one go, then **leave the Dart
-   in `app_reels/` alone until the next build is done** (BlaqReel builds
-   again when a source changed while a build ran: an edit during one costs
-   a second build). Keep a list of what the screens still need, and make it
-   all at once after the first sheet.
-6. **Draw the film for real**, in one shell call (the person sees none of
-   this until it is on the board):
+7. **Draw the film for real** as soon as the host and kit are written and
+   the board is shown, in one shell call (the person sees none of this
+   until it is on the board):
 
    ```bash
-   dart run blaq_reel stills app_reels/shots/<film>.reel --also 4.3s,17.4s,38.7s   # builds first (about a minute after the starter build), then the sheet and each action's moment
-   dart run blaq_reel render app_reels/shots/<film>.reel --draft                    # half size, 15 fps, no blur: about 15 to 40 s
+   dart run blaq_reel stills app_reels/shots/<film>.reel --also actions   # builds first (about a minute), then the sheet and each action's moment
+   dart run blaq_reel render app_reels/shots/<film>.reel --draft          # half size, 15 fps, no blur: about 10 to 40 s
    dart run blaq_reel storyboard app_reels/shots/<film>.reel
    ```
 
-   `--also` adds each action's moment (step 7) to the sheet in the same
-   run. Look at the sheet and fix what fails without asking (step 7's
-   checks): a part that matches no widget, a screen that never settles,
-   words over the app, a press that lands wrong. A frame that never settles
-   says which platform channel it waits on (`… unanswered (on
-   <channel>)`): a plugin the host should fake. With a fresh sheet and
-   draft the board **shows the app's real frames** (the command prints
-   `Real frames: the draft, N stills`), its player plays the draft and a
-   click on a panel plays that shot. Tell the person in one line that the
-   board now shows the real app.
-7. **Start the final render now, in the background** (step 8's `render`):
-   it takes one to three minutes, so it is done or nearly done when they
-   say yes. If they give notes instead, stop it first:
+   `--also actions` adds each of the app's actions at the moment it shows
+   best (just into a tap, the end of typing), worked out from the script.
+   Look at the sheet and fix what fails without asking (step 7's checks,
+   **every word on every still read for a real company's name**): a part
+   that matches no widget, a screen that never settles, words over the
+   app, a press that lands wrong. A frame that never settles says which
+   platform channel it waits on (`… unanswered (on <channel>)`): a plugin
+   the host should fake. With a fresh sheet and draft the board **shows
+   the app's real frames** (the command prints `Real frames: the draft, N
+   stills`). Tell the person in one line that the board now shows the
+   real app.
+8. **Start the final render now, in the background** (step 8's `render`),
+   as soon as your checks of the sheet pass: it takes one to three
+   minutes, so it is done or nearly done when they say yes. If they give
+   notes instead, stop it first:
 
    ```bash
    dart run blaq_reel render app_reels/shots/<film>.reel --cancel   # stops it, its app and its lock, in a second or two
    ```
 
-8. **Turn each note into the smallest `.reel` edit**, then redraw and show
-   again: `stills --changed --also …`, `render --draft`, `storyboard` (a
-   minute or less; chain them in one command), and start the final render
-   again once your checks pass. A note that needs the host or the kit
-   changed: read the code that draws that state first, make every host and
-   kit change for the round at once (each change is a rebuild). Repeat
-   until they say yes.
+9. **Turn each note into the smallest `.reel` edit**, then redraw and show
+   again: `stills --changed --also actions`, `render --draft`,
+   `storyboard` (a minute or less; chain them in one command), and start
+   the final render again once your checks pass. A note that needs the
+   host or the kit changed: read the code that draws that state first, and
+   make every host and kit change for the round at once (each change is a
+   rebuild). Repeat until they say yes.
 
 This stop holds under every `asks`, `none` included: wait for their yes.
 Go on without it only when the person has said in their own words to
@@ -872,6 +880,40 @@ at all (Kokoro not set up) renders silent, and the notes say why.
 **Check:** `dart run blaq_reel lsp --check app_reels/shots/<film>.reel`
 prints `no problems` (it reads the grammar, and checks each `phone`'s
 screen is staged in `kit.dart`), and `doctor` still exits 0.
+
+**The first sheet's usual faults: write them out now.** Each of these
+came up on a first sheet and cost a round of fixes; avoid them in the
+script, before anything is drawn:
+
+- **A mark on a row below the fold** (a ring, brackets, a pulse on the
+  latest row of a long list) lands on the tab bar or the island: scroll
+  the list up first (`scroll … by -<points>`), then mark it.
+- **Brackets or a ring on a small label** ("INVITE CODE" over the code)
+  frame the label: point at the value itself.
+- **`point` dims the whole screen** (about a third) while it shows, rings
+  and brackets as well as a spot: on a light app use `pulse` or `glow`
+  when only the widget should stand out.
+- **A highlighter (`mark`) on words that wrap** splits across the line
+  break and marks half: mark words that sit on one line (`mark
+  "R22,960"`).
+- **Several phones in one frame** come out small: bring the camera in
+  until each is at least a third of the frame's height.
+- **A title over the phones as they rise**: give the words their own
+  space (`y` well above the phones' top), or start the phones later.
+- **Two phones turning back to back** (one turns away as the other turns
+  in) show the dark back of one over the other: fade each to `opacity 0%`
+  at its edge-on moment and back up after.
+- **A key's value holds back to the start**: a phone whose only opacity
+  key is `0%` at 3 s is invisible from 0 s; key `opacity 100%` at 0 s too.
+- **Buttons that navigate** (an app's `pop` or `go` through go_router)
+  throw in the host, which has no router: `touch` and `glow` them instead
+  of `tap`.
+- **A real company's name on screen**: in the app's own example text
+  ("Spent 760 at …"), its sample data, a receipt. Stage made-up names (the
+  app's store screenshots usually have some), or start the screen in a
+  state that does not show the example. Hiding a widget with `leave gap`
+  and `opacity 0%` does not work for one that exists only until a seam
+  acts.
 
 **Then write the storyboard again** (step 5's first part, below): with
 the seams wired, every panel that was red should have its action now.
