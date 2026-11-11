@@ -168,9 +168,10 @@ dart run blaq_reel doctor          # --json for the same as JSON
 ```
 
 Each line is ✓, ✗ (required and missing) or ○ (optional, or made later by
-itself, such as the Mac build); under each is its fix. It exits 1 only for
-a ✗. Before `init`, the lines for `app_reels/` and the editor package fail:
-that is expected. Fix the rest.
+itself, such as the Mac build); under each is its fix. It exits 1 only when
+a required check fails. Before `init`, the lines for `app_reels/` and the
+editor package fail and do not count (it still exits 0): `init` makes
+them. Fix the rest.
 Ask before anything system-wide, and ask the person to run anything with
 `sudo` themselves (Xcode's licence and first launch:
 `sudo xcodebuild -license accept && sudo xcodebuild -runFirstLaunch`).

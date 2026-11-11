@@ -964,6 +964,9 @@ script, before anything is drawn:
   record): a `FutureProvider` keeps its last value when the film replays
   the scene. Key the screen's scope on the seam's value (`reference.md` →
   Seams).
+- **A `check` on words** (a shop's name, a total) draws its ring over the
+  letters: to mark a value, `orbit` or `pulse` it, and keep `check` for a
+  button or a row that was ticked off.
 - **Brackets or a ring on a small label** ("INVITE CODE" over the code)
   frame the label: point at the value itself.
 - **`point` dims the whole screen** (about a third) while it shows, rings
