@@ -337,7 +337,7 @@ final host = ReelHost(
 | `ReelSeams.follow(listenable, make)` | A `Stream` of `make(value)`: now, and each time the value changes. Override a stream provider with it. No Riverpod in BlaqReel: any state library that takes a stream works. |
 | `ReelSeams.press<T>(call, where:)` | Calls `call` on the first `T` that passes `where` (its own callback decides what happens) and draws a touch mark on it. Use it for a press with no gesture to hit; a `.reel`'s `tap` presses through the app's own gestures. |
 | `ReelSeams.touch<T>(where:)` | The touch mark alone, nothing pressed. |
-| `ReelSeams.typeInto(typed, where:)` | Puts the words in the last `EditableText` that passes `where`, its cursor at the end. |
+| `ReelSeams.typeInto(typed, where:)` | Puts the words in the last `EditableText` that passes `where`, its cursor at the end. Give `where` whenever another screen with a field can be on stage at once (a join, two phones): without it, the seam's reset before a replay cleared the field of the screen joining in. |
 | `ReelSeams.speech` | A `ReelSpeech`: `hear(typed)` is the seam; `heard` streams `ReelHeard(text, settled)`, the last two words still being decided. |
 | `ReelSeams.find<T>(where:)` | Every element on stage whose widget is a `T`. |
 | `ReelTouches.touch(elements)` | A touch mark on whichever element is on a phone's own screen. |
@@ -793,7 +793,12 @@ with `-t app_reels/editor_main.dart`. The build's log goes to
 `app_reels/out/build/`.
 
 **One build of an app at a time.** A build takes a lock
-(`app_reels/out/build/.building-<mode>`, holding its process id). A
+(`app_reels/out/build/.building-<mode>`, holding its process id), and
+whatever uses the build (`render`, `stills`, another `build`) waits while
+one runs, even when the bundle looks current: a render once launched a
+half-built app, and its launch broke the build's code signing. A build
+marks itself unfinished (`.unfinished-<mode>`) until it succeeds, so a
+build that failed or was stopped is never taken as current. A
 second build of the same app (the skill's `build` after the host and kit,
 while the starter build still runs) waits for it, saying so every 30 s,
 then builds only if the first left something out: a first build builds

@@ -65,6 +65,33 @@ class BuildLock {
     return lock;
   }
 
+  /// Waits while a live build holds the lock at [path] (one that is gone
+  /// does not count), without taking it: what uses a build waits for the
+  /// one being made. [waiting] hears at once, then every 30 s.
+  static Future<void> waitWhileHeld(
+    String path, {
+    void Function(String message)? waiting,
+    Duration poll = const Duration(milliseconds: 500),
+  }) async {
+    final watch = Stopwatch()..start();
+    Duration? told;
+    while (Directory(path).existsSync()) {
+      final holder = holderOf(path);
+      if (holder == pid) return;
+      if (holder == null ? _ageOf(path) > _settle : !_alive(holder)) return;
+      if (told == null || watch.elapsed - told >= const Duration(seconds: 30)) {
+        told = watch.elapsed;
+        final secs = watch.elapsed.inSeconds;
+        waiting?.call(
+          'waiting for the build already running'
+          '${holder == null ? '' : ' (process $holder)'}'
+          '${secs > 0 ? ': ${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')} so far' : ''}',
+        );
+      }
+      await Future<void>.delayed(poll);
+    }
+  }
+
   /// A lock with no process id yet is a builder between `mkdir` and its
   /// write: given this long before it counts as left behind.
   static const _settle = Duration(seconds: 5);

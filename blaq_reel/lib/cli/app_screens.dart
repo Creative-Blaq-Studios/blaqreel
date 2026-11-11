@@ -573,6 +573,9 @@ bool screenMatches(DartClass c, List<String> words) {
   return words.any((w) => hay.contains(flat(w)));
 }
 
+/// How many of a screen's reads `screens` gives in full.
+const fullReads = 8;
+
 /// What `blaq_reel screens [words]` prints for the app at [appRoot]: with
 /// no [words], every screen on a line; with words, those screens in full,
 /// and the types their providers give.
@@ -648,7 +651,10 @@ String describeScreens(String appRoot, List<String> words) {
     if (read.isEmpty) {
       b.writeln('  reads: no providers (its data comes in its constructor)');
     }
-    for (final (i, id) in read.indexed) {
+    // The first [fullReads] in full (the screen's own file reads first);
+    // the rest by name: a screen of many widgets read twenty, and the
+    // whole answer ran to 26k tokens.
+    for (final (i, id) in read.take(fullReads).indexed) {
       final p = providers[id]!;
       addTypes(p.kind);
       final o = overridesOf(id, fakes);
@@ -661,7 +667,13 @@ String describeScreens(String appRoot, List<String> words) {
             : '           the app\'s tests (${o.count}×): ${o.first}',
       );
     }
-    final said = screenWords(files.map((f) => f.text));
+    if (read.length > fullReads) {
+      b.writeln(
+        '  also reads: ${read.skip(fullReads).join(', ')} (one more `screens '
+        '<its name>` only if the screen needs one of these faked)',
+      );
+    }
+    final said = screenWords(files.map((f) => f.text), most: 10);
     if (said.isNotEmpty) {
       b.writeln('  words: ${said.map((w) => '"$w"').join(', ')}');
     }
@@ -674,8 +686,10 @@ String describeScreens(String appRoot, List<String> words) {
     }
   }
   // The types, and the app's types their fields name, once each.
+  // The types the reads give, and (while there are few) the app's types
+  // their fields name.
   final first = types.length;
-  for (var i = 0; i < first && types.length < 40; i++) {
+  for (var i = 0; i < first && types.length < 16; i++) {
     addTypes(constructorOf(classes[types[i]]!));
   }
   if (types.isNotEmpty) {

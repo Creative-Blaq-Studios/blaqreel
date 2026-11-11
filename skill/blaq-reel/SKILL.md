@@ -500,7 +500,10 @@ it took three times as long over the host and kit.
    the types those providers give. Read the files `init` printed (`! the
    app's tests already draw screens with fakes …`) in the same turn, open
    a screen's own file only for what that left unclear, and write the
-   host, the kit and the seams in one go. Then **start the build in the
+   host, the kit and the seams in one go. Don't run `dart analyze` on them
+   (cold, on a busy Mac, it ran past two minutes with no answer): the
+   build compiles them and prints any error with its file and line. Then
+   **start the build in the
    background**:
 
    ```bash
@@ -966,7 +969,8 @@ script, before anything is drawn:
   app's store screenshots usually have some), or start the screen in a
   state that does not show the example. Hiding a widget with `leave gap`
   and `opacity 0%` does not work for one that exists only until a seam
-  acts.
+  acts: keep the whole phone at `opacity 0%` until the seam's first
+  result has replaced the example, then bring it in.
 
 **Then write the storyboard again** (step 5's first part, below): with
 the seams wired, every panel that was red should have its action now.

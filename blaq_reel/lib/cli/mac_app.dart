@@ -282,6 +282,9 @@ class MacAppBuild {
 
   /// Why the build must be made again, or null when it is current.
   String? staleBecause() {
+    if (File(unfinishedMark).existsSync()) {
+      return 'the last build did not finish';
+    }
     final app = bundle;
     if (app == null) {
       return Directory(products).existsSync()
@@ -302,6 +305,10 @@ class MacAppBuild {
       p.startsWith('$root/') ? p.substring(root.length + 1) : p;
 
   static String _when(DateTime t) => t.toIso8601String().substring(0, 19);
+
+  /// A file that stands while a build runs and stays when one fails: the
+  /// bundle it leaves can be newer than every source, yet half made.
+  String get unfinishedMark => '$root/app_reels/out/build/.unfinished-$mode';
 
   /// The `flutter build` arguments.
   List<String> get buildArguments => [
@@ -390,6 +397,9 @@ Future<String> ensureMacApp({
   void Function(String message)? log,
 }) async {
   final b = MacAppBuild(root, mode: mode, target: target);
+  // A build of this app running now rewrites the bundle: never launch it
+  // half made, nor judge it, until that build is done.
+  await BuildLock.waitWhileHeld(BuildLock.pathFor(root, mode), waiting: log);
   final why = b.staleBecause();
   if (why != null) {
     if (!build) {
@@ -446,6 +456,7 @@ Future<void> _build(
 ) async {
   final logFile = File('$root/app_reels/out/build/macos-$mode.log')
     ..createSync(recursive: true);
+  File(b.unfinishedMark).writeAsStringSync('$pid\n');
   log?.call(
     'building the Mac app ($why): flutter ${b.buildArguments.join(' ')}; '
     'log ${logFile.path}',
@@ -548,6 +559,7 @@ Future<void> _build(
   }
   await sink.close();
   lock.build = null;
+  File(b.unfinishedMark).deleteSync();
   log?.call(
     'built in ${(watch.elapsedMilliseconds / 1000).toStringAsFixed(0)} s',
   );

@@ -46,6 +46,20 @@ void main() {
       expect(executableOf(b.bundle!), endsWith('Contents/MacOS/app'));
     });
 
+    test('given a build that did not finish (stopped, or failed after its '
+        'bundle was written), then it is stale, though newer than every '
+        'source', () {
+      // Given a current build, and the mark a build leaves until it ends
+      final b = MacAppBuild(root);
+      expect(b.staleBecause(), isNull);
+      File(b.unfinishedMark)
+        ..createSync(recursive: true)
+        ..writeAsStringSync('1\n');
+
+      // Then it is stale
+      expect(b.staleBecause(), 'the last build did not finish');
+    });
+
     test('is stale when the app\'s Dart, runner or pubspec changed', () {
       for (final changed in [
         'lib/main.dart',

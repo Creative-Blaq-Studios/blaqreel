@@ -60,4 +60,29 @@ void main() {
     expect(BuildLock.holderOf(path), pid);
     lock.release();
   });
+
+  test('given a build running in another process, when the build is '
+      'wanted, then it waits until that build lets go, without taking the '
+      'lock', () async {
+    // Given another process holding the lock
+    final path = '${tmp.path}/.building-profile';
+    final builder = await Process.start('sleep', ['30']);
+    Directory(path).createSync(recursive: true);
+    File('$path/pid').writeAsStringSync('${builder.pid}\n');
+
+    // When something that uses the build waits on it
+    var through = false;
+    final waiting = BuildLock.waitWhileHeld(
+      path,
+      poll: const Duration(milliseconds: 20),
+    ).then((_) => through = true);
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+
+    // Then it waits, and goes on once the build is done
+    expect(through, isFalse);
+    Directory(path).deleteSync(recursive: true);
+    builder.kill();
+    await waiting.timeout(const Duration(seconds: 5));
+    expect(through, isTrue);
+  });
 }
