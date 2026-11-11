@@ -17,7 +17,12 @@ first (or says "decide everything for me"), sees a contact sheet of
 stills, gives notes in plain words, and gets the MP4. They open the editor
 only if they want to adjust by hand.
 
-This file is the flow and the decisions. Read these too:
+This file is the flow and the decisions. **For a first film, read only
+what the flow needs:** this file's steps 1 to 8; `reference.md` → The
+brief, The host and the kit, Seams, and The scene script in brief;
+`MOTION.md` (short); and in `TECHNIQUES.md` the variety rules and the
+techniques your beat plan names. Look up the rest when a step sends you
+there. The files:
 
 - `reference.md` (beside this file): the brief's format and what each
   answer sets, every command and option, the
@@ -471,7 +476,7 @@ writing stand between them and the film: the host and kit (the app's
 screens with fakes and seams) and the script. Write the host and kit
 first and start their build, then write the script while it builds. The
 starter build (`init && build`, step 4) is already done by then, so this
-build is an incremental one (about a minute). Write both yourself: a
+build is an incremental one (one to two minutes). Write both yourself: a
 second agent starts with none of what you have read, and in a timed run
 it took three times as long over the host and kit.
 
@@ -484,7 +489,7 @@ it took three times as long over the host and kit.
    in one go. Then **start the build in the background**:
 
    ```bash
-   dart run blaq_reel build   # incremental after the starter build: about a minute
+   dart run blaq_reel build   # incremental after the starter build: one to two minutes
    ```
 
    and leave the Dart in `app_reels/` alone until it is done (BlaqReel
@@ -531,7 +536,9 @@ it took three times as long over the host and kit.
    - **look**: a shot where nothing happens in the app (give it the
      feature happening; an action counts in every shot it runs through;
      the film's opening and closing shots with words are not flagged), a
-     phone left small.
+     phone left small. Shots are cut at the camera's keys, so a camera key
+     before a scene's first action makes a shot of its own: key the camera
+     at or after the action, or let the move run on into it.
 
    **Never show the person a board that still has something to fix.** The
    check is yours: it is printed for you and never shown on the page.
@@ -545,7 +552,7 @@ it took three times as long over the host and kit.
    is on the board):
 
    ```bash
-   dart run blaq_reel stills app_reels/shots/<film>.reel --also actions   # builds first (about a minute), then the sheet and each action's moment
+   dart run blaq_reel stills app_reels/shots/<film>.reel --also actions   # the build is done by now; then the sheet and each action's moment
    dart run blaq_reel render app_reels/shots/<film>.reel --draft          # half size, 15 fps, no blur: about 10 to 40 s
    dart run blaq_reel storyboard app_reels/shots/<film>.reel
    ```

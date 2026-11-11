@@ -238,35 +238,40 @@ The host and the kit):
   `package:material_ui` and its bridge when the app draws with it; fill in
   the fakes. Base them on the app's own widget tests or store-screenshot
   set-up. Whatever must happen before the first frame goes in `prepare`.
-- `app_reels/kit.dart` stages at least the screen `first.reel` shows
-  (`home`, unless you change its `phone` line), and for a video every
-  feature the brief names, under the ids `brief --features` gave.
+- `app_reels/kit.dart` stages, for a video, every feature the brief
+  names, under the ids `brief --features` gave, and nothing else. Without
+  a video in view, stage the screen `first.reel` shows (`home`, unless you
+  change its `phone` line). The starter on a screen the kit does not stage
+  is only a note in `doctor`.
 - If the host imports test fakes, run `dart run blaq_reel init` again.
+
+For a video, start the build in the background and write the film while
+it builds (`SKILL.md` step 5); its first sheet is the check of the
+screens. Otherwise check the starter:
 
 ```bash
 dart run blaq_reel doctor
 dart run blaq_reel stills app_reels/shots/first.reel
 ```
 
-The first `stills` builds the Mac app (a profile build): it takes several
-minutes (2 to 4 on a quiet Mac, more on a busy one), then draws four stills
-and a contact sheet. For a video, start it in the background and write the
-film while it builds (`SKILL.md` step 5). It leaves
-the render app running out of sight for 10 minutes, so the next `stills`
-starts at once; it quits by itself (`--warm off` stops it now).
+A first build takes 2 to 4 minutes on a quiet Mac (more on a busy one);
+after the starter build `init && build` started, one with the host and
+kit takes 1 to 2. `stills` then draws four stills and a contact sheet, and
+leaves the render app running out of sight for 10 minutes, so the next
+`stills` starts at once; it quits by itself (`--warm off` stops it now).
 
-**Check:** `doctor` exits 0, and `app_reels/out/stills/first/contact.png`
-shows the app's real screen on the 3D phone, in its own fonts and theme.
-Look at it yourself. Boxes for letters: fonts. A red or blank screen: a
-provider or demo data the host lacks (`app_reels/out/stills/first/launch.txt`
+**Check:** `doctor` exits 0 (its required lines), and the first sheet
+shows the app's real screens on the 3D phone, in their own fonts and
+theme. Look at it yourself. Boxes for letters: fonts. A red or blank
+screen: a provider or demo data the host lacks (the sheet's `launch.txt`
 has the error).
 
 ## 9. Go on, or hand over
 
 If the person asked for a video, go straight on with `SKILL.md` step 5
 (the brief's rounds are done and the starter build has started): the
-music, the script and the storyboard first, then the host and the kit
-from step 8 while the person reads it. Otherwise tell them BlaqReel is ready and how a film is made: ask you
+host and the kit first, their build in the background, and the music, the
+script and the storyboard while it builds. Otherwise tell them BlaqReel is ready and how a film is made: ask you
 for one ("a 30-second vertical promo of sharing a wallet and Say it"), or
 open the editor themselves, on any film:
 
