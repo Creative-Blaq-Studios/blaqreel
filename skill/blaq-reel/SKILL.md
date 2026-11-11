@@ -81,15 +81,17 @@ person in a line what each step did, never more.
 The flow is ordered so the person waits as little as possible:
 
 - **The questions come first** (steps 2 and 4). The dependency, the
-  doctor and `init` run in the background while round 1 is on screen;
-  they take under a minute and do not depend on the answers.
-- **Straight after the last answer** (step 5): the host and the kit, the
-  first build started in the background, the script written while it
-  builds, and the storyboard shown: a page made from the script in a
-  moment, that plays. The person has it minutes after their last answer.
-- **While they read it**, the real stills and a draft of the film are
-  drawn, and the board fills in with the app's real frames and plays the
-  draft. Notes are answered on the board the same way.
+  doctor, `init` and the starter build (`build`) run in the background
+  while round 1 is on screen; they do not depend on the answers.
+- **Straight after the last answer** (step 5): the music, the beat plan
+  and the script, and the storyboard shown: a page made from the script in
+  a moment, that plays. The person has it a few minutes after their last
+  answer; the starter build has been running since round 1.
+- **While they read it**, the host and the kit are written, the real
+  stills and a draft of the film are drawn, and the board fills in with
+  the app's real frames and plays the draft. Then the final render starts
+  in the background, so the film is ready when they say yes; a note stops
+  it (`render --cancel`) and is answered on the board the same way.
 - **The film is rendered only after their yes** to the board, whatever
   the brief's `asks` says, for a new film and for an edit. The only way
   past it is the person saying so in their own words ("skip the
@@ -115,9 +117,9 @@ and you know the app's folder.
 ### 2. Brief first: round 1
 
 Before anything heavy (`voice setup`, any build), ask what the film is
-for. Start step 3's dependency and doctor and step 4's `init` in the
-background first, where your environment allows it, and ask round 1
-while they run: they do not depend on the answers. The answers go in **`app_reels/brief.md`**, each
+for. Start step 3's dependency and doctor and step 4's `init && build`
+in the background first, where your environment allows it, and ask round
+1 while they run: they do not depend on the answers. The answers go in **`app_reels/brief.md`**, each
 with who chose it (make `app_reels/` for it; `init` keeps the file), and
 they decide what gets built: only the features the brief names are
 staged, and a film with no voice-over never runs `voice setup`.
@@ -262,10 +264,12 @@ exits 0, and every required line in "The Mac editor and 3D renderer" and
 ### 4. Init, then rounds 2 and 3
 
 ```bash
-dart run blaq_reel init
+dart run blaq_reel init && dart run blaq_reel build   # in the background, during round 1
 ```
 
-It writes `app_reels/`: the host (`host.dart`), the kit (`kit.dart`),
+`build` makes the Mac build of the starter (two to four minutes, nothing
+else), so the build after the host and kit is a quick incremental one.
+`init` writes `app_reels/`: the host (`host.dart`), the kit (`kit.dart`),
 `reel.yaml`, a guide, the older renderer's files, and on a Mac:
 
 - `app_reels/editor/`, a small package of its own with its own macOS
@@ -288,8 +292,11 @@ kit, the scripts, and a small Mac editor package of its own); your
 dependency."*
 
 What init read is printed: the state management, whether the app draws
-with `package:material_ui`, the theme it found, and the colours (a colour
-marked `(guessed)` was not named in the source: check it in `reel.yaml`).
+with `package:material_ui`, the theme it found, the colours (a colour
+marked `(guessed)` was not named in the source: check it in `reel.yaml`),
+and the files where the app's tests already draw its screens with fakes
+and demo data (a test harness, a fakes file, a store-screenshot set-up):
+the host is written from those in step 5.
 Its "Next:" lines are this skill's steps 5 to 9.
 
 #### Round 2: what the film shows and how it looks
@@ -455,43 +462,29 @@ they approved, `(agent)` for what you chose.
 Read any line init printed with `!`: they are things to do (most often
 "the starter shows `home`, which kit.dart does not stage yet").
 
-### 5. The screens, the script, then the storyboard
+### 5. The storyboard first, then the screens
 
-**The person sees the film's storyboard first, and soon.** Straight after
-the last question, do these in this order. The build is the slow part
-(minutes), so start it early and write the script while it runs.
+**The person sees the film's storyboard first, a few minutes after their
+last answer.** The board needs only the script; the app's screens, the
+build and the real frames follow while they read it. The starter build
+(`init && build`, step 4) is already running in the background, so the
+build after the host is a quick one.
 
-1. **The host and the kit** (below): fakes and demo data, and only the
-   screens the brief names. Read the code that draws each screen and the
-   demo data its tests or store screenshots already use, then write both
-   files in one go.
-2. **Start the first build, in the background**, and do not wait for it:
-
-   ```bash
-   dart run blaq_reel doctor
-   dart run blaq_reel stills app_reels/shots/first.reel   # builds the Mac app: minutes
-   ```
-
-   Make the starter show a staged screen first (stage it as `home`, or
-   change `phone home` in `first.reel`). **Then leave the Dart in
-   `app_reels/` (`host.dart`, `kit.dart`, seams and anything they import)
-   alone until the build is done**: an edit during a build costs a second
-   build (BlaqReel builds again when a source changed while it ran). Keep a list of what the screens still need, and
-   make it all at once after the first sheet (one rebuild).
-3. **Get the music** the brief names, while it builds: `find`, a free
-   track (`reference.md` → Finding music: commercial use, its own licence
-   page, a tempo for the pace, an entry in `app_reels/music/CREDITS.md`);
-   a path, the person's file copied into `app_reels/music/`; `pad`, `dart
-   run blaq_reel sfx --pad <length + 1>`.
-4. **Plan the beats, then write the film** (step 6 says how), naming the
-   screens by the ids you staged and the seams you wired. Before the
-   script, write the beat plan as a short table for yourself: each scene's
-   feature, its technique, how it reveals its words and the join out of it
-   (`TECHNIQUES.md` → the variety rules). No technique or join twice
-   running, and at least four different techniques in a 30-second film.
-   A first board that all looks the same is the commonest note there is
-   ("more variety"); plan it out before the person sees it.
-5. **Write its storyboard and check it:**
+1. **Get the music** the brief names: `find`, a free track (`reference.md`
+   → Finding music: commercial use, its own licence page, a tempo for the
+   pace, an entry in `app_reels/music/CREDITS.md`); a path, the person's
+   file copied into `app_reels/music/`; `pad`, `dart run blaq_reel sfx
+   --pad <length + 1>`.
+2. **Plan the beats, then write the film** (step 6 says how). Name the
+   screens by the brief's feature ids (the kit will stage them under those
+   ids) and the seams by the names you will give them in the host. Before
+   the script, write the beat plan as a short table for yourself: each
+   scene's feature, its technique, how it reveals its words and the join
+   out of it (`TECHNIQUES.md` → the variety rules). No technique or join
+   twice running, and at least four different techniques in a 30-second
+   film. A first board that all looks the same is the commonest note there
+   is ("more variety"); plan it out before the person sees it.
+3. **Write its storyboard and check it:**
 
    ```bash
    dart run blaq_reel storyboard app_reels/shots/<film>.reel
@@ -522,35 +515,54 @@ the last question, do these in this order. The build is the slow part
 
    **Never show the person a board that still has something to fix.** The
    check is yours: it is printed for you and never shown on the page.
-6. **Show the person the page at once** (its path, or `--open`), in at
+4. **Show the person the page at once** (its path, or `--open`), in at
    most three lines: what the film is in one sentence, the link, and "Say
    yes, or tell me what to change". Never list the beats in the message:
    the page shows them. To show it on another device, serve the app's
    folder (not the page's alone), so the page finds the music and frames.
-7. **While they read it, draw the film for real** (the person sees none of
-   this until it is on the board). Once the build is done:
+5. **While they read it: the host and the kit** (below), then the real
+   frames. `init` printed the files where the app's tests already draw its
+   screens with fakes and demo data (`! the app's tests already draw
+   screens with fakes …`): write the host from those first. Write the host,
+   the kit and the seams the script names in one go, then **leave the Dart
+   in `app_reels/` alone until the next build is done** (BlaqReel builds
+   again when a source changed while a build ran: an edit during one costs
+   a second build). Keep a list of what the screens still need, and make it
+   all at once after the first sheet.
+6. **Draw the film for real**, in one shell call (the person sees none of
+   this until it is on the board):
 
    ```bash
-   dart run blaq_reel stills app_reels/shots/<film>.reel          # the sheet: about 20 s for 60 s of film
-   dart run blaq_reel render app_reels/shots/<film>.reel --draft  # half size, 15 fps, no blur: about 20 to 40 s
+   dart run blaq_reel stills app_reels/shots/<film>.reel --also 4.3s,17.4s,38.7s   # builds first (about a minute after the starter build), then the sheet and each action's moment
+   dart run blaq_reel render app_reels/shots/<film>.reel --draft                    # half size, 15 fps, no blur: about 15 to 40 s
+   dart run blaq_reel storyboard app_reels/shots/<film>.reel
    ```
 
-   Look at the sheet and fix what fails without asking (step 7's checks,
-   **the action moments included**: one `stills --at` run of them before
-   the board, not after): a part that matches no widget, a screen that
-   never settles, words over the app. A frame that never settles says
-   which platform channel it waits on (`… unanswered (on <channel>)`): a
-   plugin the host should fake. Then write the storyboard again: with a fresh sheet and draft
-   it **shows the app's real frames** (the command prints `Real frames: the
-   draft, N stills`), its player plays the draft and a click on a panel
-   plays that shot. Tell the person in one line that the board now shows
-   the real app.
+   `--also` adds each action's moment (step 7) to the sheet in the same
+   run. Look at the sheet and fix what fails without asking (step 7's
+   checks): a part that matches no widget, a screen that never settles,
+   words over the app, a press that lands wrong. A frame that never settles
+   says which platform channel it waits on (`… unanswered (on
+   <channel>)`): a plugin the host should fake. With a fresh sheet and
+   draft the board **shows the app's real frames** (the command prints
+   `Real frames: the draft, N stills`), its player plays the draft and a
+   click on a panel plays that shot. Tell the person in one line that the
+   board now shows the real app.
+7. **Start the final render now, in the background** (step 8's `render`):
+   it takes one to three minutes, so it is done or nearly done when they
+   say yes. If they give notes instead, stop it first:
+
+   ```bash
+   dart run blaq_reel render app_reels/shots/<film>.reel --cancel   # stops it, its app and its lock, in a second or two
+   ```
+
 8. **Turn each note into the smallest `.reel` edit**, then redraw and show
-   again: `stills --changed`, `render --draft`, `storyboard` (a minute or
-   less; chain them in one command). A note that needs the host or the kit
+   again: `stills --changed --also …`, `render --draft`, `storyboard` (a
+   minute or less; chain them in one command), and start the final render
+   again once your checks pass. A note that needs the host or the kit
    changed: read the code that draws that state first, make every host and
-   kit change for the round at once (each change is a rebuild), and check
-   it with one `stills --at` before the sheet. Repeat until they say yes.
+   kit change for the round at once (each change is a rebuild). Repeat
+   until they say yes.
 
 This stop holds under every `asks`, `none` included: wait for their yes.
 Go on without it only when the person has said in their own words to
@@ -613,16 +625,17 @@ there). What is left to you is the fakes and demo data.
 `app_reels/copy.md` (written in round 3) holds what the app does, in its
 own words: every word on screen comes from it or from the brief.
 
-The first `stills` builds the Mac app: **several minutes** (2 to 4 on a
-quiet Mac, more on a busy one). Later runs reuse the build, and the render
-app stays up out of sight for 10 minutes after each `stills`, so the next
-one skips its start. The starter's stills are your check of the screens,
-not the film's: they are not shown to the person.
+The first build takes **two to four minutes** on a quiet Mac (more on a
+busy one); `init && build` starts it during the questions, so the build
+after the host and kit is an incremental one, about a minute. Later runs
+reuse the build, and the render app stays up out of sight for 10 minutes
+after each `stills`, so the next one skips its start. If a screen comes
+out blank, red or in the wrong fonts on the film's first sheet, see
+`reference.md` → When it goes wrong.
 
-**Check (before the board's real frames):** `doctor` exits 0, and you have
-opened `app_reels/out/stills/first/contact.png` and looked at it: the
-app's real screen on the phone, in its own fonts and theme, with data, not
-an error or a blank. If not, see `reference.md` → When it goes wrong.
+**Check (before the board's real frames):** `doctor` exits 0, and the
+film's first sheet shows the app's real screens on the phone, in its own
+fonts and theme, with data, not an error or a blank.
 
 ### 6. Write the film
 
@@ -909,11 +922,12 @@ film level, a scene's length or the build redraws everything, by itself.
   under a still where a `text` or `title` runs onto a phone's screen; a
   lifted part or card you check by eye.
 - **Each action's moment.** The four stills a scene miss most presses and
-  arrivals. Draw them in **one** run, `stills <film> --at
-  4.3s,17.4s,38.7s` (0.1 s after a tap, while its mark shows; the end of a
-  `type`; just after a record arrives); `--at` writes to its own folder and
-  leaves the sheet whole. Work each time out from the scene's start in the
-  report or the board's timeline, not by guessing. At full size (open the
+  arrivals. Draw them with the sheet, in the same run: `stills <film>
+  --also 4.3s,17.4s,38.7s` (0.1 s after a tap, while its mark shows; the
+  end of a `type`; just after a record arrives). Work each time out from
+  the scene's start (the script's `scene` lengths and joins, or the
+  board's timeline), not by guessing. For one or two moments alone, `--at`
+  writes to its own folder and leaves the sheet whole. At full size (open the
   PNG), for every close-up and lift: the touch mark is on what was pressed
   and what it caused happened; **nothing disappears** (every value, row
   and tab bar is there under a close camera); **nothing clips** (no letter
@@ -941,6 +955,11 @@ to them at once.
 `asks: none`: your own look finds nothing to fix).
 
 ### 8. Render, and export the rest
+
+**The film's render started in step 5**, once the board showed the real
+frames, so after the yes it is done or a minute from done: wait for it
+rather than starting another. Start it now only if notes came after it
+was cancelled and it has not been started again.
 
 **Keep the person told while it runs.** A render or an export run in the
 background keeps `progress.json` beside its output (`app_reels/out/render/

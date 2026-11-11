@@ -193,6 +193,11 @@ class AppLaunch {
   Process? _process;
   bool _stopped = false;
 
+  /// The render apps this command has running now: stopped with it when
+  /// it is stopped (Ctrl-C, a kill, `render --cancel`), so none keeps
+  /// drawing once the render lock has gone.
+  static final live = <Process>{};
+
   /// Whether the app is running now.
   bool get running => _process != null;
 
@@ -227,6 +232,7 @@ class AppLaunch {
   Future<LaunchResult> _once(int attempt) async {
     final p = await starter(app, arguments, environment: environment);
     _process = p;
+    live.add(p);
     final out = StringBuffer();
     final watch = Stopwatch()..start();
     var started = false;
@@ -284,6 +290,7 @@ class AppLaunch {
       }
     });
     final code = await p.exitCode;
+    live.remove(p);
     timer.cancel();
     await done.future.timeout(const Duration(seconds: 5), onTimeout: () {});
     _process = null;
@@ -401,9 +408,14 @@ class RenderLock {
       await Future<void>.delayed(poll);
     }
     _held = true;
-    // Ctrl-C (or a kill) mid-render still lets the lock go.
+    // Ctrl-C (or a kill) mid-render still lets the lock go, and stops the
+    // render app it launched: left running, it would draw on beside the
+    // next render.
     if (!Platform.isWindows) {
       void bail(ProcessSignal s) {
+        for (final p in AppLaunch.live) {
+          p.kill(ProcessSignal.sigkill);
+        }
         release();
         exit(s == ProcessSignal.sigint ? 130 : 143);
       }

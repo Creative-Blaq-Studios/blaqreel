@@ -23,6 +23,8 @@ import 'claude_run.dart';
 import 'clips.dart';
 import 'cutout_swift.dart';
 import 'doctor.dart';
+import 'app_fakes.dart';
+import 'build_command.dart';
 import 'edit_command.dart';
 import 'files.dart';
 import 'hero.dart';
@@ -58,6 +60,7 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(RepeatCommand())
         ..addCommand(ExportCommand())
         ..addCommand(EditCommand())
+        ..addCommand(BuildCommand())
         ..addCommand(_Stills())
         ..addCommand(_Check())
         ..addCommand(_Studio())
@@ -159,6 +162,18 @@ class _Init extends Command<int> {
         '${survey.accent}${how('accent')}, paper ${survey.paper}'
         '${how('paper')} (reel.yaml)',
       );
+    // Where the app's tests already draw its screens with fakes: what the
+    // host is written from.
+    final fakes = appFakes(project.root.path);
+    if (fakes.isNotEmpty) {
+      stdout.writeln(
+        '  ! the app\'s tests already draw screens with fakes and demo data: '
+        'write the host from these first',
+      );
+      for (final f in fakes) {
+        stdout.writeln('      $f');
+      }
+    }
     final ignore = File('${project.root.path}/.gitignore');
     if (ignore.existsSync() &&
         !ignore.readAsStringSync().contains('app_reels/out')) {
@@ -339,6 +354,14 @@ class _Render extends _ReelCommand {
             'motion blur, the Mac\'s hardware encoder when FFmpeg has it '
             '(else libx264 ultrafast), into <out>/drafts/. Never a final: run '
             '`check` first, then this, then the real render once.',
+      )
+      ..addFlag(
+        'cancel',
+        negatable: false,
+        help:
+            'Stop the render of this film that is running now (a .reel, its '
+            'film or its draft): its app is stopped and the render lock let '
+            'go, so the next stills or render starts at once.',
       )
       ..addOption(
         'jobs',
@@ -604,6 +627,14 @@ class _Stills extends _ReelCommand {
       ..addOption(
         'every',
         help: 'A .reel: a still every this long (1s, 15f), not --at.',
+      )
+      ..addOption(
+        'also',
+        valueHelp: '4.3s,17.4s,45f',
+        help:
+            'A .reel: these moments as well as the default sheet, in the '
+            'same run and on the same sheet (the action moments with one '
+            'warm-up). Not with --at or --every.',
       )
       ..addFlag(
         'changed',

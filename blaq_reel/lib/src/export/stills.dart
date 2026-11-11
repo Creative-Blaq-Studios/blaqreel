@@ -15,9 +15,11 @@ class StillsPick {
     this.perScene = 4,
   });
 
-  /// A handful per scene ([perScene] each), and the middle of each join.
-  const StillsPick.auto({int perScene = 4})
-    : this._('auto', perScene: perScene);
+  /// A handful per scene ([perScene] each), and the middle of each join;
+  /// with [also], those moments too, in the same run (`--also`: the sheet
+  /// and the action moments for one warm-up).
+  const StillsPick.auto({int perScene = 4, List<Moment> also = const []})
+    : this._('auto', perScene: perScene, moments: also);
 
   /// These moments.
   const StillsPick.at(List<Moment> moments) : this._('at', moments: moments);
@@ -28,7 +30,7 @@ class StillsPick {
   /// `auto`, `at` or `every`.
   final String kind;
 
-  /// The moments, for `at`.
+  /// The moments, for `at`; for `auto`, the ones drawn as well.
   final List<Moment> moments;
 
   /// The step, for `every`.
@@ -38,10 +40,17 @@ class StillsPick {
   final int perScene;
 
   /// Reads `--at` (a comma list of moments) or `--every` (one); with
-  /// neither, [StillsPick.auto].
-  static StillsPick parse({String? at, String? every}) {
+  /// neither, [StillsPick.auto], with `--also`'s moments (a comma list)
+  /// added to it.
+  static StillsPick parse({String? at, String? every, String? also}) {
     if (at != null && every != null) {
       throw const FormatException('give --at or --every, not both');
+    }
+    if (also != null && (at != null || every != null)) {
+      throw const FormatException(
+        '--also adds moments to the sheet; with --at or --every, list them '
+        'there',
+      );
     }
     if (every != null) {
       final m = Moment.parse(every);
@@ -58,6 +67,14 @@ class StillsPick {
       if (ms.isEmpty) throw FormatException('no moments in --at $at');
       return StillsPick.at(ms);
     }
+    if (also != null) {
+      return StillsPick.auto(
+        also: [
+          for (final w in also.split(','))
+            if (w.trim().isNotEmpty) Moment.parse(w),
+        ],
+      );
+    }
     return const StillsPick.auto();
   }
 
@@ -65,7 +82,9 @@ class StillsPick {
   String get words => switch (kind) {
     'at' => 'at:${moments.map((m) => m.words).join(',')}',
     'every' => 'every:${step!.words}',
-    _ => 'auto:$perScene',
+    _ =>
+      'auto:$perScene'
+          '${moments.isEmpty ? '' : ':${moments.map((m) => m.words).join(',')}'}',
   };
 
   /// Reads [words] back.
@@ -76,7 +95,19 @@ class StillsPick {
     return switch (kind) {
       'at' => parse(at: rest),
       'every' => parse(every: rest),
-      _ => StillsPick.auto(perScene: int.tryParse(rest) ?? 4),
+      _ => () {
+        final j = rest.indexOf(':');
+        final also = j < 0 ? null : rest.substring(j + 1);
+        return StillsPick.auto(
+          perScene: int.tryParse(j < 0 ? rest : rest.substring(0, j)) ?? 4,
+          also: also == null
+              ? const []
+              : [
+                  for (final w in also.split(','))
+                    if (w.trim().isNotEmpty) Moment.parse(w),
+                ],
+        );
+      }(),
     };
   }
 }
@@ -211,6 +242,10 @@ List<Still> stillsOf(StillsPick pick, List<SceneSpan> spans, int fps) {
       for (var i = 0; i + 1 < spans.length; i++) {
         final from = spans[i + 1].start, to = spans[i].end;
         if (to > from) frames.add((from + to - 1) ~/ 2);
+      }
+      // And the moments asked for as well (`--also`).
+      for (final m in pick.moments) {
+        frames.add(m.frameAt(fps).clamp(0, total - 1));
       }
   }
   return [

@@ -425,8 +425,6 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
     stderr.writeln(line);
   }
   final watch = Stopwatch()..start();
-  stdout.writeln('Rendering ${run.film} (${_rel(run.script)})');
-  final app = await run.app();
   // A draft (half size, 15 fps, no blur) goes apart from the film, so it
   // never stands in for it.
   final draft =
@@ -434,12 +432,38 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
   final out = r['out'] != null
       ? Directory(r['out'] as String).absolute.path
       : '${run.root}/app_reels/out/${draft ? 'drafts' : 'render'}/${run.film}';
+  if (r.options.contains('cancel') && r['cancel'] as bool) {
+    return cancelRenders([
+      '$out/render.pid',
+      if (r['out'] == null)
+        '${run.root}/app_reels/out/${draft ? 'render' : 'drafts'}/${run.film}/render.pid',
+    ]);
+  }
+  stdout.writeln('Rendering ${run.film} (${_rel(run.script)})');
   if (draft) stdout.writeln('  a draft: half size, 15 fps, no motion blur');
   Directory(out).createSync(recursive: true);
   for (final f in ['$out/error.txt']) {
     if (File(f).existsSync()) File(f).deleteSync();
   }
   final started = DateTime.now();
+  // Which process renders this film now, for `render --cancel`.
+  final pidFile = File('$out/render.pid')..writeAsStringSync('$pid\n');
+  try {
+    return await _renderInto(run, r, out, watch, started, draft: draft);
+  } finally {
+    if (pidFile.existsSync()) pidFile.deleteSync();
+  }
+}
+
+Future<int> _renderInto(
+  MacReelRun run,
+  ArgResults r,
+  String out,
+  Stopwatch watch,
+  DateTime started, {
+  required bool draft,
+}) async {
+  final app = await run.app();
   final progress = RenderProgress(run.film, file: '$out/progress.json');
   final result = await run.launch(
     app,
@@ -564,6 +588,37 @@ List<String> ignoredForScript(ArgResults r, {required bool render}) {
   ];
 }
 
+/// `render --cancel`: stops the render whose process [pidFiles] name (the
+/// film's, then its draft's), waits for it to end (its app stopped and the
+/// render lock let go: the render's own stop does both), and says which.
+/// 0 when one was stopped, 1 when none was running.
+Future<int> cancelRenders(List<String> pidFiles) async {
+  for (final path in pidFiles) {
+    final f = File(path);
+    if (!f.existsSync()) continue;
+    final id = int.tryParse(f.readAsStringSync().trim());
+    if (id == null || !_alive(id)) {
+      f.deleteSync();
+      continue;
+    }
+    Process.killPid(id, ProcessSignal.sigterm);
+    final waited = Stopwatch()..start();
+    while (_alive(id) && waited.elapsed < const Duration(seconds: 15)) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    if (_alive(id)) Process.killPid(id, ProcessSignal.sigkill);
+    if (f.existsSync()) f.deleteSync();
+    stdout.writeln(
+      'Stopped the render in ${File(path).parent.path} (process $id).',
+    );
+    return 0;
+  }
+  stdout.writeln('No render of this film is running.');
+  return 1;
+}
+
+bool _alive(int id) => Process.runSync('kill', ['-0', '$id']).exitCode == 0;
+
 /// `blaq_reel stills <film.reel>`: the moments asked for as PNGs, and a
 /// contact sheet of them all.
 Future<int> stillsSceneScript(ArgResults r, String usage) async {
@@ -577,6 +632,7 @@ Future<int> stillsSceneScript(ArgResults r, String usage) async {
     pick = StillsPick.parse(
       at: r.wasParsed('at') ? r['at'] as String : null,
       every: r.options.contains('every') ? r['every'] as String? : null,
+      also: r.options.contains('also') ? r['also'] as String? : null,
     );
   } on FormatException catch (e) {
     throw UsageException(e.message, usage);

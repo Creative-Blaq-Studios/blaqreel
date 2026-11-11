@@ -1,0 +1,58 @@
+// `blaq_reel build`: makes the app's Mac build (when it is missing or
+// stale) and nothing else, so it can start in the background straight
+// after `init`, while the host, the kit and the film are written. The
+// build after the host and kit is then an incremental one: about a minute,
+// where a first build takes two to four.
+import 'dart:io';
+
+import 'package:args/command_runner.dart';
+
+import 'categories.dart';
+import 'mac_app.dart';
+import 'mac_render.dart';
+
+/// `blaq_reel build`.
+class BuildCommand extends Command<int> {
+  @override
+  String get category => filmCategory;
+
+  /// The command and its options.
+  BuildCommand() {
+    addBuildOptions(argParser);
+  }
+
+  @override
+  String get name => 'build';
+
+  @override
+  String get description =>
+      'Make the Mac build of the app (when it is missing or stale) and '
+      'nothing else: start it in the background straight after init.';
+
+  @override
+  String get invocation => 'blaq_reel build [--mode debug]';
+
+  @override
+  Future<int> run() async {
+    final r = argResults!;
+    final here = Directory.current.path;
+    final root = appRootOf('$here/app_reels/x', '');
+    if (root.isEmpty) {
+      throw UsageException(
+        'No app here with app_reels/: run it from the app\'s folder, after '
+        '`dart run blaq_reel init`.',
+        usage,
+      );
+    }
+    final watch = Stopwatch()..start();
+    final app = await macAppOf(
+      r,
+      usage,
+      root: root,
+      log: (m) => stdout.writeln('  $m'),
+    );
+    final secs = (watch.elapsedMilliseconds / 1000).toStringAsFixed(1);
+    stdout.writeln('The Mac build is ready ($secs s): $app');
+    return 0;
+  }
+}

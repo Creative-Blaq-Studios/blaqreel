@@ -42,6 +42,22 @@
   platform's own calls (the clipboard, haptics, system sounds) itself, as
   it does the text input. A frame that does not settle names the channel
   it waits on.
+- **The storyboard comes before the screens.** The skill writes the
+  script straight after the brief and shows the board, then writes the
+  host and kit while the person reads it. `init && build` starts the
+  starter's Mac build during the questions, so the build after the host
+  is an incremental one.
+- **`build`**: the Mac build alone, for the background.
+- **The final render starts while the person reviews the board**, so the
+  film is ready at their yes. **`render --cancel`** stops a film's
+  running render in a second or two, its app and the render lock with it,
+  for when notes come instead. Stopping a render (Ctrl-C, a kill) now
+  stops its render app too, which kept drawing before.
+- **`stills --also <moments>`**: the default sheet and those moments in
+  one run (the action moments with one warm-up).
+- **`init` points at the app's fakes**: it prints the files where the
+  app's tests already draw its screens with fakes and demo data, best
+  first, which the host is written from.
 - **An edit made during a build is never left out.** A build ends newer
   than a file edited while it ran, so the next command took it as
   current though it may not hold the edit. The build now checks its

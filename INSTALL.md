@@ -186,6 +186,7 @@ machine" has a ✓ (CocoaPods is optional).
 
 ```bash
 dart run blaq_reel init
+dart run blaq_reel build   # the Mac build alone: start it in the background
 ```
 
 It writes `app_reels/` (the host, the kit, a guide, `reel.yaml` and the
@@ -263,9 +264,9 @@ has the error).
 ## 9. Go on, or hand over
 
 If the person asked for a video, go straight on with `SKILL.md` step 5
-from its third item (the brief's rounds are done, the screens it names are
-staged and the build has started): the music, the script, then the
-storyboard, shown before the build ends. Otherwise tell them BlaqReel is ready and how a film is made: ask you
+(the brief's rounds are done and the starter build has started): the
+music, the script and the storyboard first, then the host and the kit
+from step 8 while the person reads it. Otherwise tell them BlaqReel is ready and how a film is made: ask you
 for one ("a 30-second vertical promo of sharing a wallet and Say it"), or
 open the editor themselves, on any film:
 

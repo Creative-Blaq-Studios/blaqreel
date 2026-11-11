@@ -28,6 +28,7 @@ void main() {
         StillsPick.parse(),
         StillsPick.parse(at: '0.5s, 2s,45f'),
         StillsPick.parse(every: '1s'),
+        StillsPick.parse(also: '4.3s,45f'),
       ]) {
         expect(StillsPick.fromWords(p.words).words, p.words);
       }
@@ -37,6 +38,10 @@ void main() {
         throwsFormatException,
       );
       expect(() => StillsPick.parse(every: '0s'), throwsFormatException);
+      expect(
+        () => StillsPick.parse(at: '1s', also: '2s'),
+        throwsFormatException,
+      );
     });
   });
 
@@ -61,6 +66,15 @@ void main() {
       final frames = s.map((x) => x.frame).toList();
       expect(frames, [...frames]..sort());
       expect(frames.toSet().length, frames.length);
+    });
+
+    test('given --also, then the default sheet and those moments, in one '
+        'list, each frame once', () {
+      final plain = stillsOf(const StillsPick.auto(), promo, 30);
+      final s = stillsOf(StillsPick.parse(also: '4.3s,287f'), promo, 30);
+      // 287 is a join's middle already: drawn once.
+      expect(s.length, plain.length + 1);
+      expect(s.map((x) => x.frame), containsAll([129, 287]));
     });
 
     test('a join is drawn once, at its middle, not by its scenes too', () {
