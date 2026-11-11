@@ -468,7 +468,9 @@ final _opens = RegExp(
 );
 
 /// The dialogs and sheets [files] can open, each named by the first words
-/// after its call (its title, most often) and where it is: a seam's
+/// after its call (its title, most often) and where it is, with the
+/// function it is opened in and the conditions that return before it
+/// (`not when prefs.sharesFigures`: the fake that keeps it shut). A seam's
 /// in-between state can set one off over the film (a question shown before
 /// its answer, and the app asked for consent). At most [most].
 List<String> screenDialogs(List<DartSource> files, {int most = 6}) {
@@ -481,14 +483,39 @@ List<String> screenDialogs(List<DartSource> files, {int most = 6}) {
         (m.end + 500).clamp(0, f.text.length),
       );
       final title = screenWords([after], most: 1);
+      final guard = dialogGuard(f.text, m.start);
       out.add(
         '${title.isEmpty ? m.group(0)!.replaceAll(RegExp(r'\s*\($'), '') : '"${title.first}"'}'
-        ' (${f.path}:$line)',
+        ' (${f.path}:$line'
+        '${guard.function == null ? '' : ', in ${guard.function}'}'
+        '${guard.unless.isEmpty ? '' : ', not when ${guard.unless.join(' or ')}'})',
       );
       if (out.length >= most) return out;
     }
   }
   return out;
+}
+
+/// The function in [text] a call at [at] is made in, and the conditions
+/// that return before the call in it (`if (prefs.sharesFigures) return
+/// true;` gives `prefs.sharesFigures`).
+({String? function, List<String> unless}) dialogGuard(String text, int at) {
+  final before = text.substring(0, at);
+  final head = RegExp(
+    r'^[ \t]*(?:static\s+)?(?:Future<[^\n]*?>|FutureOr<[^\n]*?>|void|bool|'
+    r'[A-Z][\w]*(?:<[^\n]*?>)?\??)\s+(\w+)\s*\(',
+    multiLine: true,
+  ).allMatches(before).lastOrNull;
+  final body = head == null
+      ? before.substring((before.length - 600).clamp(0, before.length))
+      : before.substring(head.end);
+  final unless = [
+    for (final g in RegExp(
+      r'\bif\s*\((.{1,80}?)\)\s*\{?\s*return\b',
+    ).allMatches(body))
+      g.group(1)!.trim(),
+  ];
+  return (function: head?.group(1), unless: unless);
 }
 
 /// Where the app's tests and harness ([fakes], paths and texts) override

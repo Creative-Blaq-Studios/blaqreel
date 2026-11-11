@@ -62,10 +62,10 @@ class BasketScreen extends HookConsumerWidget {
 class _Hidden extends StatelessWidget {}
 ''');
     write('lib/features/basket/views/widgets/basket_list.dart', '''
-Future<void> confirm(BuildContext context) => AppAlert.show(
-  context,
-  title: 'Empty your basket?',
-);
+Future<bool> confirmEmpty(BuildContext context, Basket basket) async {
+  if (basket.isEmpty) return true;
+  return AppAlert.show(context, title: 'Empty your basket?');
+}
 
 class BasketList extends ConsumerWidget {
   const BasketList({super.key});
@@ -152,7 +152,8 @@ void main() {
         out,
         contains(
           'opens: "Empty your basket?" '
-          '(lib/features/basket/views/widgets/basket_list.dart:1)',
+          '(lib/features/basket/views/widgets/basket_list.dart:3, in '
+          'confirmEmpty, not when basket.isEmpty)',
         ),
       );
     });

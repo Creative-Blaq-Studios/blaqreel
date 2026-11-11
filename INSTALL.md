@@ -118,8 +118,10 @@ app if there is more than one. In a pub workspace, note the workspace root
 (the folder whose `pubspec.yaml` lists `workspace:`).
 
 **If the person asked for a video, take round 1 of the brief now, before
-anything heavy**: before the dependency, `init`, `voice setup` or any
-build. It is `SKILL.md` step 2 (Brief first): four questions (how much
+anything heavy**: before `voice setup` or anything that downloads a
+model. The dependency, `doctor` and `init && build` may start in the
+background first and run while it is asked (`SKILL.md` step 2): they do
+not depend on the answers. It is `SKILL.md` step 2 (Brief first): four questions (how much
 they want to decide, where the video goes, how long, voice-over and
 music), each with a "You decide" option, asked with Claude Code's
 AskUserQuestion tool or, in another agent, in one chat message. Write the

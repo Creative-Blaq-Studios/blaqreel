@@ -4,6 +4,18 @@
 
 ### A first film in less time: the storyboard sooner, then real
 
+- **One Mac build of an app at a time.** A second build waits for the
+  one running and builds only what it left out; a lock left by a stopped
+  build is taken over, and a stopped build stops its `flutter` and
+  `xcodebuild` with it. On a busy Mac the skill's second build had started
+  beside the starter build, and one of the two was killed with its
+  `xcodebuild` left running.
+- **`render --cancel` is never held back by the busy check**: it stopped
+  on it and cancelled nothing.
+- **`screens` says what keeps a dialog shut**: the function it is opened
+  in and the conditions that return before it (`not when
+  prefs.sharesFigures`), the fake to set; the same consent dialog cost a
+  fix round in two runs.
 - **`render --stills`: the board's real frames and the film in one
   launch.** The stills sheet `stills --also actions` draws is drawn first,
   in the same launch, then the film: the sheet is ready about 20 s in and

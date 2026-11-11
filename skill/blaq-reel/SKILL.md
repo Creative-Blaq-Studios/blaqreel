@@ -508,8 +508,10 @@ it took three times as long over the host and kit.
    ```
 
    and leave the Dart in `app_reels/` alone until it is done (BlaqReel
-   builds again when a source changed while a build ran). Write the music
-   and the script (items 3 and 4) meanwhile.
+   builds again when a source changed while a build ran). If the starter
+   build is still running, this one waits for it and builds only what it
+   left out: never stop a running build. Write the music and the script
+   (items 3 and 4) meanwhile.
 3. **Get the music** the brief names: `find`, a free track (`reference.md`
    → Finding music: commercial use, its own licence page, a tempo for the
    pace, an entry in `app_reels/music/CREDITS.md`); a path, the person's
@@ -930,9 +932,15 @@ script, before anything is drawn:
 - **The app's own dialog over a screen** (a consent, a permission, "are
   you sure?"): a seam's in-between state set off the app's own code (a
   question shown without its answer made the app ask to send figures to an
-  AI). Make the seam land the whole state at once, or give the fake the
-  answer already (consent given). `screens` lists the dialogs each screen
-  can open.
+  AI; it happened in two runs). Before writing the seam, read the
+  `opens:` line `screens` printed for its screen: it names each dialog,
+  the function it is in and the condition that skips it (`not when
+  prefs.sharesFigures`): set that in the fake (the consent already given),
+  and land the question and its answer together.
+- **A value that should arrive is there from the start** (a code, a
+  record): a `FutureProvider` keeps its last value when the film replays
+  the scene. Key the screen's scope on the seam's value (`reference.md` →
+  Seams).
 - **Brackets or a ring on a small label** ("INVITE CODE" over the code)
   frame the label: point at the value itself.
 - **`point` dims the whole screen** (about a third) while it shows, rings

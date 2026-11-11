@@ -442,13 +442,6 @@ Duration? warmOf(ArgResults r, String usage) {
 /// `blaq_reel render <film.reel>`: the film's MP4, sound laid under it.
 Future<int> renderSceneScript(ArgResults r, String usage) async {
   final run = MacReelRun(r, usage);
-  final isDraft =
-      r.options.contains('draft') && r.wasParsed('draft') && r['draft'] as bool;
-  if (await stopsWhenBusy(r, short: isDraft)) return 3;
-  for (final line in ignoredForScript(r, render: true)) {
-    stderr.writeln(line);
-  }
-  final watch = Stopwatch()..start();
   // A draft (half size, 15 fps, no blur) goes apart from the film, so it
   // never stands in for it.
   final draft =
@@ -456,6 +449,7 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
   final out = r['out'] != null
       ? Directory(r['out'] as String).absolute.path
       : '${run.root}/app_reels/out/${draft ? 'drafts' : 'render'}/${run.film}';
+  // Stopping a render frees the Mac: never held back by the busy check.
   if (r.options.contains('cancel') && r['cancel'] as bool) {
     return cancelRenders([
       '$out/render.pid',
@@ -463,6 +457,11 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
         '${run.root}/app_reels/out/${draft ? 'render' : 'drafts'}/${run.film}/render.pid',
     ]);
   }
+  if (await stopsWhenBusy(r, short: draft)) return 3;
+  for (final line in ignoredForScript(r, render: true)) {
+    stderr.writeln(line);
+  }
+  final watch = Stopwatch()..start();
   stdout.writeln('Rendering ${run.film} (${_rel(run.script)})');
   if (draft) stdout.writeln('  a draft: half size, 15 fps, no motion blur');
   Directory(out).createSync(recursive: true);
