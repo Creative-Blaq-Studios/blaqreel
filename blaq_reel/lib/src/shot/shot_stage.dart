@@ -1708,7 +1708,7 @@ class _ShotStageState extends State<ShotStage> {
     bool onion = false,
   }) {
     Widget copy = _LiveCopy(
-      source: e,
+      source: () => _found[i]?.element ?? e,
       first: e.widget,
       time: widget.time,
       onBuilt: (el) {
@@ -4220,7 +4220,7 @@ class _PathClipper extends CustomClipper<Path> {
 /// [time] moves, and read during layout (a [LayoutBuilder]), after every
 /// build of the frame, so it never shows the screen's widget from a frame
 /// before. [first] once the screen no longer has it.
-class _LiveCopy extends StatelessWidget {
+class _LiveCopy extends StatefulWidget {
   const _LiveCopy({
     required this.source,
     required this.first,
@@ -4228,18 +4228,32 @@ class _LiveCopy extends StatelessWidget {
     required this.onBuilt,
   });
 
-  final Element source;
+  /// The part's element now: the stage finds it again when the screen
+  /// under it is mounted afresh (a seam that keys its scope), so a copy
+  /// made before then follows the new one, not the first it saw.
+  final Element Function() source;
   final Widget first;
   final Listenable time;
   final ValueChanged<Element> onBuilt;
 
   @override
+  State<_LiveCopy> createState() => _LiveCopyState();
+}
+
+class _LiveCopyState extends State<_LiveCopy> {
+  /// The last widget the part was: drawn while its element is gone for a
+  /// moment (between a remount and the stage finding it again).
+  late Widget _last = widget.first;
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: time,
+    listenable: widget.time,
     builder: (_, _) => LayoutBuilder(
       builder: (context, _) {
-        onBuilt(context as Element);
-        return source.mounted ? source.widget : first;
+        widget.onBuilt(context as Element);
+        final source = widget.source();
+        if (source.mounted) _last = source.widget;
+        return _last;
       },
     ),
   );

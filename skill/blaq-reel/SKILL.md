@@ -947,6 +947,16 @@ script, before anything is drawn:
   the function it is in and the condition that skips it (`not when
   prefs.sharesFigures`): set that in the fake (the consent already given),
   and land the question and its answer together.
+- **A date in a fake that is fixed** ("Expires in 0 days", "3 months
+  ago" on a fresh record): the app counts from today, so a date written
+  into a fake goes stale. Write fake dates from now
+  (`DateTime.now().add(const Duration(days: 7))`).
+- **A real company's name in the app's own example text** (an empty
+  state's "Spent 760 at …", a hint): `screens` gives each screen's example
+  text first among its words; read it before writing the script, and keep
+  the phone hidden (`opacity 0%`) until a seam's first result replaces
+  it, or stage a state without it. An email address in a fake names its
+  provider: use a made-up domain.
 - **A value that should arrive is there from the start** (a code, a
   record): a `FutureProvider` keeps its last value when the film replays
   the scene. Key the screen's scope on the seam's value (`reference.md` →
@@ -960,7 +970,10 @@ script, before anything is drawn:
   break and marks half: mark words that sit on one line (`mark
   "R22,960"`).
 - **Several phones in one frame** come out small: bring the camera in
-  until each is at least a third of the frame's height.
+  until each is at least a third of the frame's height. A phone's `x` is
+  on the stage, about half as far in the frame (`reference.md` → Units):
+  side by side at distance 26 to 28 is `x ±235`; the storyboard check
+  flags phones that overlap, and a part shown `alone` with no `scale`.
 - **A title over the phones as they rise**: give the words their own
   space (`y` well above the phones' top), or start the phones later.
 - **Two phones turning back to back** (one turns away as the other turns

@@ -333,7 +333,7 @@ A key line keys every property it names at that time, arriving along its `ease` 
 
 | Clause | Property | Value | Where |
 | --- | --- | --- | --- |
-| `x`, `y`, `z` | position (right, down, toward the viewer) | points | the phone, words, a preset's keys |
+| `x`, `y`, `z` | position (right, down, toward the viewer) | points: the frame's for words; the stage's for a phone, which the camera's `distance` scales (at 26 to 28, about half: two phones at `x ±235` stand side by side) | the phone, words, a preset's keys |
 | `turn x`, `turn y`, `turn z` | rotation | angle | the phone, words, parts, presets |
 | `scale` | size | percent | |
 | `opacity` | how much shows | percent | |

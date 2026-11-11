@@ -4,6 +4,21 @@
 
 ### A first film in less time: the storyboard sooner, then real
 
+- **A lifted part follows the screen when a seam mounts it afresh.** A
+  seam that keys its screen's scope (as the reference advises for a value
+  that must arrive) left a part lifted before then showing the old screen
+  ("Getting a code…"); the live copy now follows the part as it is found
+  again, and keeps the last thing it drew while it is gone.
+- **The storyboard check flags two phones that overlap, and a part shown
+  `alone` with no `scale`** (a card alone reads small): both cost a fix
+  round on a first sheet. They are looks, as a stack in depth or a big
+  part can mean them.
+- **`screens` gives the app's example text first.** A screen's words now
+  open with its example sentences (in quote marks, or a sentence with a
+  figure) and phrases, before single words, up to 90 characters: ten
+  month names had filled the list and hidden "Spent 760 at …", which
+  named a real shop. Its header asks for each word to be read for a real
+  company's name.
 - **`screens --kit` drafts the kit.** Each word names one screen, and a
   kit to start from follows: the imports and the `screens:` map, each
   screen under its id and labelled, inside a `ProviderScope` that lists

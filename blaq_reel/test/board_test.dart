@@ -319,6 +319,57 @@ scene "a" 3s
       );
     });
 
+    test('given two phones on top of each other, then it is a look; set '
+        'apart, it is not', () {
+      const two = '''
+scene "a" 3s
+  camera
+    at 0s turn 0° tilt 0° distance 26 fov 35° aim x 0 aim y 0
+  phone home
+    at 0s x 40
+    tap "Go" at 1s for 0.3s
+  phone plans
+    at 0s x -40
+    tap "Go" at 1s for 0.3s
+''';
+      bool flagged(String film) => boardOf(film).problems.any(
+        (p) => !p.fix && p.message.startsWith('Two phones overlap'),
+      );
+      expect(flagged(two), isTrue);
+      expect(
+        flagged(
+          two.replaceFirst('x 40', 'x 260').replaceFirst('x -40', 'x -260'),
+        ),
+        isFalse,
+      );
+    });
+
+    test('given a part shown alone with no scale, then it is a look; scaled, '
+        'it is not', () {
+      const alone = '''
+scene "a" 3s
+  camera
+    at 0s turn 0° tilt 0° distance 26 fov 35° aim x 0 aim y 0
+  phone bill
+    part BillCard
+      alone at 1s place centre
+    tap "Pay" at 0.5s for 0.3s
+''';
+      bool flagged(String film) => boardOf(film).problems.any(
+        (p) => !p.fix && p.message.startsWith('BillCard is shown alone'),
+      );
+      expect(flagged(alone), isTrue);
+      expect(
+        flagged(
+          alone.replaceFirst(
+            '      alone at 1s place centre',
+            '      alone at 1s place centre\n      at 1.2s scale 280%',
+          ),
+        ),
+        isFalse,
+      );
+    });
+
     test('given typing that starts in one shot and runs on into the next, '
         'then the next is not flagged for doing nothing', () {
       const film = '''

@@ -1074,6 +1074,22 @@ List<BoardProblem> _check(
           final id = c.form.id;
           if (id == 'part') {
             final type = '${c.values['type'] ?? ''}';
+            // Alone, a part keeps its size in the app: a card, a photo or a
+            // row comes out small in the frame unless it is scaled.
+            final alone = _d(c.child('alone')?.values['at']);
+            if (alone != null &&
+                inShot(alone) &&
+                !c
+                    .childrenOf('at')
+                    .any((key) => (_d(key.values['scale']) ?? 1) > 1.3)) {
+              add(
+                '$type is shown alone at its size in the app: a card, a '
+                'photo or a row reads small on its own. Give it `scale` 250% '
+                'to 300% on a key at or after the `alone`.',
+                shot: k,
+                fix: false,
+              );
+            }
             final lift = _d(c.child('lift')?.values['lift']);
             if (lift != null &&
                 inShot(lift) &&
@@ -1194,6 +1210,28 @@ List<BoardProblem> _check(
             shot: k,
             fix: false,
           );
+        }
+      }
+      // Two phones over each other read as neither: a look, as a stack in
+      // depth can mean it.
+      for (var i = 0; i < screensAt.length; i++) {
+        for (var j = i + 1; j < screensAt.length; j++) {
+          final p = screensAt[i], q = screensAt[j];
+          final ix = math.min(p.$3, q.$3) - math.max(p.$1, q.$1);
+          final iy = math.min(p.$4, q.$4) - math.max(p.$2, q.$2);
+          final smaller = math.min(
+            (p.$3 - p.$1) * (p.$4 - p.$2),
+            (q.$3 - q.$1) * (q.$4 - q.$2),
+          );
+          if (ix > 0 && iy > 0 && ix * iy > smaller * 0.15) {
+            add(
+              'Two phones overlap$where (${(ix * iy / smaller * 100).round()} '
+              '% of the smaller one\'s screen): move them apart, or bring one '
+              'in as the other goes, so both screens read.',
+              shot: k,
+              fix: false,
+            );
+          }
         }
       }
       for (final words in shot.drawn) {

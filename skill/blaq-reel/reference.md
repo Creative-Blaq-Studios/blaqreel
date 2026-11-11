@@ -570,8 +570,12 @@ hides the phone from 0 s; give it `at 0s opacity 100%` as well.
 angle `°` (or a bare number); a percent `%`; a size `1080×1920`; a colour
 `#RRGGBB` or `#RRGGBBAA`. Positions are in the frame's **points, half its
 pixels** (a 1080×1920 frame is 540×960 points), from the frame's centre,
-y down. The camera is in world units (1 is 100 points). A part's `move`
-is x and y from its slot, z above the glass.
+y down. The camera is in world units (1 is 100 points). A phone's `x`
+and `y` are on the stage, not in the frame: how far they move it in the
+frame depends on the camera's `distance` (at 26 to 28, about half as far:
+`x ±125` put two phones only some 70 frame points apart, overlapping;
+`x ±235` set them side by side). A part's `move` is x and y from its
+slot, z above the glass.
 
 | Block | Lines under it |
 | --- | --- |

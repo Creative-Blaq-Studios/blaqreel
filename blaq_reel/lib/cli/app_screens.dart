@@ -430,11 +430,27 @@ final _reads = RegExp(
   r'(\w+Provider)\b',
 );
 
-final _literal = RegExp(r"""(?<![\w$])(['"])([^'"$\\\n]{2,48})\1""");
+final _literal = RegExp(r"""(?<![\w$])(['"])([^'"$\\\n]{2,90})\1""");
 
 /// Words written on a screen in [texts]: string literals that read as
 /// words (a capital or a space, no path, key or code), at most [most].
 List<String> screenWords(Iterable<String> texts, {int most = 14}) {
+  // Every candidate first, then the phrases (an example sentence, a title)
+  // before single words: ten month names once filled the list, and the
+  // example sentence that named a real shop was cut.
+  // Example text first (in quote marks, or with a figure in a sentence:
+  // where an app names real shops), then phrases, then single words.
+  final all = _wordsIn(texts);
+  bool example(String w) =>
+      RegExp('[“”"]').hasMatch(w) ||
+      (w.contains(' ') && RegExp(r'\d').hasMatch(w));
+  final examples = all.where(example).toList();
+  final phrases = all.where((w) => w.contains(' ') && !example(w)).toList();
+  final single = all.where((w) => !w.contains(' ') && !example(w)).toList();
+  return [...examples, ...phrases, ...single].take(most).toList();
+}
+
+List<String> _wordsIn(Iterable<String> texts) {
   final out = <String>{};
   for (final text in texts) {
     final code = text
@@ -456,7 +472,7 @@ List<String> screenWords(Iterable<String> texts, {int most = 14}) {
         continue;
       }
       out.add(w);
-      if (out.length >= most) return out.toList();
+      if (out.length >= 200) return out.toList();
     }
   }
   return out.toList();
@@ -844,6 +860,11 @@ String describeScreens(String appRoot, List<String> words, {bool kit = false}) {
     '${picked.length} of ${all.length} screens. "reads" are the providers '
     'the screen and its own widgets read: override them in the kit '
     '(the app\'s tests already do where it says so).',
+  );
+  b.writeln(
+    'Read each screen\'s words for a real company, shop or brand name '
+    '(the app\'s own example text counts: "Spent 760 at <a real shop>"): '
+    'the film must not show one, so keep it off screen.',
   );
   if (lists.isNotEmpty) {
     b
