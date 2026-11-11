@@ -126,8 +126,8 @@ Chain short ones in one shell call (`brief`, `storyboard`, `stills
 ### 1. Install BlaqReel's skill
 
 Follow `INSTALL.md` in the BlaqReel repository (in `~/.blaqreel` once
-cloned), steps 1 to 4: check the machine, get access (the repository is
-private: GitHub access through `gh` or SSH), clone it to `~/.blaqreel`,
+cloned), steps 1 to 4: check the machine, check GitHub can be reached (the
+repository is public), clone it to `~/.blaqreel`,
 link this skill, and find the app's folder. **Stop there**: the brief
 comes before the dependency.
 
@@ -241,8 +241,7 @@ and export, and show the contact sheet and the film at the hand-over,
 where the person can still give notes. The other stops are the ones the
 rules require: a yes
 before installing anything system-wide (Xcode, FFmpeg, Homebrew packages,
-Python, whisper.cpp) or changing the global git configuration (`gh auth
-setup-git`), the person's own GitHub sign-in if access is missing, and,
+Python, whisper.cpp) or changing the global git configuration, and,
 only if something goes wrong, removing a render lock a killed run left.
 Answers the person gave on round 1's other three questions still stand.
 

@@ -1,6 +1,9 @@
 name: blaq_reel
 description: "Promo videos made from a Flutter app's real screens: layers in 3D, a keyframed camera, moving type, rendered frame by frame in flutter test and encoded by FFmpeg."
 version: 0.6.0
+repository: https://github.com/Creative-Blaq-Studios/blaqreel/tree/main/blaq_reel
+issue_tracker: https://github.com/Creative-Blaq-Studios/blaqreel/issues
+# Not on pub.dev: apps depend on it from the GitHub repository.
 publish_to: none
 executables:
   blaq_reel:

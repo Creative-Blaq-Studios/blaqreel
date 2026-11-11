@@ -29,8 +29,7 @@ this file.
 ## Setting up
 
 `INSTALL.md` in the BlaqReel repository is the step by step. The
-repository is private, so git and pub need GitHub access: `gh auth login`
-then `gh auth setup-git` (HTTPS), or an SSH key on the GitHub account.
+repository is public, so git and pub fetch it with no sign-in.
 
 ```yaml
 # the app's pubspec.yaml
@@ -1017,7 +1016,7 @@ test` renderer with the 2D phone, the browser studio, `check`, narration.
 
 | It says, or does | Do |
 | --- | --- |
-| `pub get` fails: "Repository not found", "Authentication failed", a password prompt | GitHub access: `gh auth login`, `gh auth setup-git`; check with `gh repo view Creative-Blaq-Studios/blaqreel`; or the SSH URL. `INSTALL.md` step 2. |
+| `pub get` fails: "Repository not found", "Authentication failed", a password prompt | The URL in the app's `pubspec.yaml`: it must be `https://github.com/Creative-Blaq-Studios/blaqreel.git` (no sign-in needed), or the SSH URL with a key on the GitHub account; check with `git ls-remote <url> HEAD`. `INSTALL.md` step 2. |
 | `doctor`: Flutter older than 3.47.0, or a 3.47.0 pre-release | `flutter upgrade` (ask first). |
 | `doctor`: no GPU with Metal | A virtual machine or a Mac without one cannot draw the 3D phone. |
 | `doctor`: blaq_reel is a dev dependency of the editor package | It must be under `dependencies` there, or its shaders are left out ("The engine shader bundle is missing" at run time). |
