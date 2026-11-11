@@ -473,9 +473,10 @@ the last question, do these in this order. The build is the slow part
    ```
 
    Make the starter show a staged screen first (stage it as `home`, or
-   change `phone home` in `first.reel`). **Then leave `host.dart` and
-   `kit.dart` alone until the build is done**: an edit during a build may
-   or may not be in it. Keep a list of what the screens still need, and
+   change `phone home` in `first.reel`). **Then leave the Dart in
+   `app_reels/` (`host.dart`, `kit.dart`, seams and anything they import)
+   alone until the build is done**: an edit during a build costs a second
+   build (BlaqReel builds again when a source changed while it ran). Keep a list of what the screens still need, and
    make it all at once after the first sheet (one rebuild).
 3. **Get the music** the brief names, while it builds: `find`, a free
    track (`reference.md` → Finding music: commercial use, its own licence

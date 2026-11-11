@@ -252,6 +252,15 @@ class MacAppBuild {
     return newest;
   }
 
+  /// A source changed after [started] (when a build began), so the build
+  /// that has just ended may not hold it: its path, or null. A build is
+  /// newer than a file edited while it ran, so [staleBecause] would call it
+  /// current.
+  String? changedSince(DateTime started) {
+    final src = newestSource();
+    return src != null && src.modified.isAfter(started) ? _rel(src.path) : null;
+  }
+
   /// Why the build must be made again, or null when it is current.
   String? staleBecause() {
     final app = bundle;
@@ -388,93 +397,102 @@ Future<String> ensureMacApp({
       );
       final watch = Stopwatch()..start();
       final sink = logFile.openWrite();
-      for (var attempt = 1; ; attempt++) {
-        // Builds are heavy; let renders and the rest of the machine go
-        // first.
-        final niceExists = File('/usr/bin/nice').existsSync();
-        final p = await Process.start(
-          niceExists ? '/usr/bin/nice' : 'flutter',
-          [
-            if (niceExists) ...['-n', '10', 'flutter'],
-            ...b.buildArguments,
-          ],
-          workingDirectory: b.buildRoot,
-        );
-        final watchdog = stall == null ? null : BuildWatch(p, stall: stall);
-        // A build says little for minutes: say it is still going.
-        final heartbeat = Timer.periodic(
-          const Duration(seconds: 30),
-          (_) => log?.call(
-            'still building: ${clock(watch.elapsedMilliseconds / 1000)} so far',
-          ),
-        );
-        final tail = <String>[];
-        void keep(String l) {
-          sink.writeln(l);
-          watchdog?.heard(l);
-          tail.add(l);
-          if (tail.length > 30) tail.removeAt(0);
-        }
+      // A file edited while the build runs may not be in it, yet the build
+      // ends newer than the file: build again, at most twice, until nothing
+      // changed during one.
+      for (var round = 1; ; round++) {
+        final started = DateTime.now();
+        for (var attempt = 1; ; attempt++) {
+          // Builds are heavy; let renders and the rest of the machine go
+          // first.
+          final niceExists = File('/usr/bin/nice').existsSync();
+          final p = await Process.start(
+            niceExists ? '/usr/bin/nice' : 'flutter',
+            [
+              if (niceExists) ...['-n', '10', 'flutter'],
+              ...b.buildArguments,
+            ],
+            workingDirectory: b.buildRoot,
+          );
+          final watchdog = stall == null ? null : BuildWatch(p, stall: stall);
+          // A build says little for minutes: say it is still going.
+          final heartbeat = Timer.periodic(
+            const Duration(seconds: 30),
+            (_) => log?.call(
+              'still building: ${clock(watch.elapsedMilliseconds / 1000)} so far',
+            ),
+          );
+          final tail = <String>[];
+          void keep(String l) {
+            sink.writeln(l);
+            watchdog?.heard(l);
+            tail.add(l);
+            if (tail.length > 30) tail.removeAt(0);
+          }
 
-        final a = p.stdout
-            .transform(utf8.decoder)
-            .transform(const LineSplitter())
-            .listen(keep)
-            .asFuture<void>();
-        final c = p.stderr
-            .transform(utf8.decoder)
-            .transform(const LineSplitter())
-            .listen(keep)
-            .asFuture<void>();
-        final stuck = await Future.any<String?>([
-          p.exitCode.then((_) => null),
-          if (watchdog != null) watchdog.hung,
-        ]);
-        heartbeat.cancel();
-        if (stuck != null) {
-          final minutes = stall!.inSeconds / 60;
-          final where = stuck.isEmpty ? '' : ' (its last line: "$stuck")';
-          sink.writeln(
-            'blaq_reel: the build did nothing for '
-            '${minutes.toStringAsFixed(minutes == minutes.roundToDouble() ? 0 : 1)} '
-            'min$where: stopped',
-          );
-          await watchdog!.stop();
-          await p.exitCode.timeout(
-            const Duration(seconds: 10),
-            onTimeout: () => -1,
-          );
+          final a = p.stdout
+              .transform(utf8.decoder)
+              .transform(const LineSplitter())
+              .listen(keep)
+              .asFuture<void>();
+          final c = p.stderr
+              .transform(utf8.decoder)
+              .transform(const LineSplitter())
+              .listen(keep)
+              .asFuture<void>();
+          final stuck = await Future.any<String?>([
+            p.exitCode.then((_) => null),
+            if (watchdog != null) watchdog.hung,
+          ]);
+          heartbeat.cancel();
+          if (stuck != null) {
+            final minutes = stall!.inSeconds / 60;
+            final where = stuck.isEmpty ? '' : ' (its last line: "$stuck")';
+            sink.writeln(
+              'blaq_reel: the build did nothing for '
+              '${minutes.toStringAsFixed(minutes == minutes.roundToDouble() ? 0 : 1)} '
+              'min$where: stopped',
+            );
+            await watchdog!.stop();
+            await p.exitCode.timeout(
+              const Duration(seconds: 10),
+              onTimeout: () => -1,
+            );
+            await a.catchError((Object _) {});
+            await c.catchError((Object _) {});
+            if (attempt == 1) {
+              log?.call(
+                'the build was stuck: nothing happened for '
+                '${stall.inSeconds} s$where; stopped it, building once more',
+              );
+              continue;
+            }
+            await sink.close();
+            throw StateError(
+              'The Mac build got stuck twice: nothing happened for '
+              '${stall.inSeconds} s$where (${logFile.path}). Close Xcode and '
+              'other builds, then run it again; --build-stall off waits '
+              'forever.',
+            );
+          }
+          watchdog?.done();
+          final code = await p.exitCode;
+          // Taken as futures when listened to: one taken after its stream
+          // ended would never complete, and the command would just stop.
           await a.catchError((Object _) {});
           await c.catchError((Object _) {});
-          if (attempt == 1) {
-            log?.call(
-              'the build was stuck: nothing happened for '
-              '${stall.inSeconds} s$where; stopped it, building once more',
+          if (code != 0) {
+            await sink.close();
+            throw StateError(
+              'The Mac build failed (exit $code; ${logFile.path}):\n'
+              '${tail.join('\n')}',
             );
-            continue;
           }
-          await sink.close();
-          throw StateError(
-            'The Mac build got stuck twice: nothing happened for '
-            '${stall.inSeconds} s$where (${logFile.path}). Close Xcode and '
-            'other builds, then run it again; --build-stall off waits '
-            'forever.',
-          );
+          break;
         }
-        watchdog?.done();
-        final code = await p.exitCode;
-        // Taken as futures when listened to: one taken after its stream
-        // ended would never complete, and the command would just stop.
-        await a.catchError((Object _) {});
-        await c.catchError((Object _) {});
-        if (code != 0) {
-          await sink.close();
-          throw StateError(
-            'The Mac build failed (exit $code; ${logFile.path}):\n'
-            '${tail.join('\n')}',
-          );
-        }
-        break;
+        final during = b.changedSince(started);
+        if (during == null || round == 3) break;
+        log?.call('$during changed during the build: building again');
       }
       await sink.close();
       log?.call(

@@ -59,6 +59,20 @@ void main() {
       }
     });
 
+    test('given a source edited while the build ran, then the finished '
+        'build counts as current, but the edit is seen as made during it', () {
+      // The build began at minute 1 and ended at minute 5; the host was
+      // edited at minute 3, in between.
+      file('app_reels/host.dart', t0.add(const Duration(minutes: 3)));
+      final b = MacAppBuild(root);
+      expect(b.staleBecause(), isNull);
+      expect(
+        b.changedSince(t0.add(const Duration(minutes: 1))),
+        'app_reels/host.dart',
+      );
+      expect(b.changedSince(t0.add(const Duration(minutes: 4))), isNull);
+    });
+
     test('is not stale for what the render reads at run time', () {
       // A script, an output and the runner's ephemeral files change all the
       // time; none goes into the build.

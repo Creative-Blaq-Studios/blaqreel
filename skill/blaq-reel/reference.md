@@ -741,7 +741,7 @@ Options `render` and `stills` share (`a .reel` in their help); `export`,
 | --- | --- |
 | `--app <.app or executable>` | Launch that build as it is. |
 | `--mode debug\|profile\|release` | Which build to find or make (profile). |
-| `--no-build` | Use the build that is there, even when stale (it says so). |
+| `--no-build` | Use the build that is there, even when stale (it says so). A build that finds a source changed while it ran builds once more, so an edit made during it is never left out. |
 | `--build-stall <s>\|off` | Stop a build that does nothing (no CPU in any of its processes, no output) for this long, and build once more; stuck twice, give up with where it stood (300). |
 | `--out <dir>` | Write there instead. |
 | `--lock <dir>\|none` | The render lock (default: the machine's, below). |

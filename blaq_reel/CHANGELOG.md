@@ -42,6 +42,10 @@
   platform's own calls (the clipboard, haptics, system sounds) itself, as
   it does the text input. A frame that does not settle names the channel
   it waits on.
+- **An edit made during a build is never left out.** A build ends newer
+  than a file edited while it ran, so the next command took it as
+  current though it may not hold the edit. The build now checks its
+  sources again when it ends and builds once more if any changed.
 - **The storyboard check** no longer asks you to look at the film's
   opening and closing shots for doing nothing in the app when they hold
   words (a title, the end card).
