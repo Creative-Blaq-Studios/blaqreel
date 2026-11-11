@@ -24,7 +24,18 @@ brief; `docs/scene-script.md` → Actions (how a tap or a mark names its
 widget: its exact words, then words that contain them, then its type);
 `MOTION.md` (short); and in `TECHNIQUES.md` the variety rules and the
 techniques your beat plan names. Look up the rest when a step sends you
-there. The files:
+there.
+
+**A new film on an app that is set up already** (`app_reels/` has its
+host, kit and brief): skip install, setup and the starter build. Read
+`app_reels/brief.md` and the last film's script, ask only this film's
+questions and add its answers below the last film's in `brief.md` (the
+last answer to a key counts: `reference.md` → The brief), add to the
+kit only the screens it does not have yet, then write the script (step
+5 from item 3). No Dart changed means no build: `render` uses the build
+as it is. A second 30 s film on Khumio took 3 min 54 s to its MP4.
+
+The files:
 
 - `reference.md` (beside this file): the brief's format and what each
   answer sets, every command and option, the
@@ -575,7 +586,8 @@ it took three times as long over the host and kit.
    - **look**: a shot where nothing happens in the app (give it the
      feature happening; an action counts in every shot it runs through;
      the film's opening and closing shots with words are not flagged), a
-     phone left small. Shots are cut at the camera's keys, so a camera key
+     phone left small. Shots are cut at the camera's keys (a stretch under
+     1.2 s joins the next), so a camera key
      before a scene's first action makes a shot of its own: key the camera
      at or after the action, or let the move run on into it. A key after a
      scene's last action does the same at its end: let the last move run
@@ -611,7 +623,8 @@ it took three times as long over the host and kit.
    should fake. When the film is done the command writes the board once
    more (`board: … (the film is done: it plays the film)`).
 8. **On a fault of your own or a note from the person, stop the render
-   first**, then fix:
+   first if it is still running** (a film often finishes while you check
+   its sheet), then fix:
 
    ```bash
    dart run blaq_reel render app_reels/shots/<film>.reel --cancel   # stops it, its app and its lock, in a second or two
@@ -895,7 +908,8 @@ What to put in:
 - **Titles** (`title`, on the film's clock, over every scene) and **words**
   (`text`, in one scene), with `rise in`, `fade out`, `blur in`, `blur out`
   and other presets. Words can lead a beat on their own (a scene of words
-  with the phone `hidden`): `reveal word|letter|type|mask|spoken|drop|turn`
+  with the phone `hidden`: every scene needs a `phone` line, so a scene of
+  words alone still has one, with `hidden` under it): `reveal word|letter|type|mask|spoken|drop|turn`
   for how they arrive, `{braces}` and `accent` for the word that matters,
   `emphasis box|underline|glow|sheen` to mark it, and `{A|B|C}` with `swap
   each` for a word that changes in place. Pick the reveal from the beat:

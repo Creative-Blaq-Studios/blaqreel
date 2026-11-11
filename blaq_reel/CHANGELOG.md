@@ -4,6 +4,12 @@
 
 ### A first film in less time: the storyboard sooner, then real
 
+- **A first film under ten minutes, and a second in four.** From a clean
+  slate, Khumio's 60-second film took 8 min 20 s to its MP4 (the
+  storyboard at 6:58, one fix redrawn in 16 s), where the October run
+  took 98 minutes; a second, 30-second film on the same app took 3 min
+  54 s. The skill now has a short path for a new film on an app that is
+  set up already.
 - **A film keeps its frames between renders.** Its MP4 is drawn in
   segments cut where scenes start and end, each kept under the key of
   what draws it; the next render draws only the segments that changed,
