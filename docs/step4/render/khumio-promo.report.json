@@ -1,7 +1,7 @@
 {
   "shot": "khumio-promo",
-  "script": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/shots/promo.reel",
-  "clip": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/render/khumio-promo/khumio-promo.mp4",
+  "script": "<code>/khumio-bridge/khumio/app_reels/shots/promo.reel",
+  "clip": "<code>/khumio-bridge/khumio/app_reels/out/render/khumio-promo/khumio-promo.mp4",
   "size": [
     1080,
     1920

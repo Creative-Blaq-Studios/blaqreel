@@ -7,10 +7,10 @@ Where the Flutter-native editor stands, for a fresh session.
 - Memory: `blaqreel-flutter-bridge.md`, `feedback-plan-one-question-at-a-time.md` (decide via the AskUserQuestion picker, batch independent questions; visuals go in the workbook).
 
 ## Worktrees (branch `flutter-bridge`, local commits only, never pushed)
-- BlaqReel `/Volumes/BlaqSSD/work/code/blaqreel-bridge` (public repo: NDA check before any push; ask before pushing)
-- Khumio `/Volumes/BlaqSSD/work/code/khumio-bridge` (root `pubspec_overrides.yaml` points blaq_reel at the worktree: local only, never commit; `blaq_reel` is temporarily in Khumio `dependencies` so flutter_scene's shaders build, which must move back before shipping)
-- Never touch the user's main Khumio checkout `/Volumes/BlaqSSD/work/code/Khumio` (uncommitted work on `render-3d`), except: the parser fix was cherry-picked there as `8236dd4` at the user's request.
-- The main BlaqReel checkout `/Volumes/BlaqSSD/work/code/BlaqReel` is where BlaqReel work happens now (23 Oct): its uncommitted `render-3d` work was saved on `render-3d-wip` (`cad1e96`) and it was moved to `main`. See `docs/fresh/khumio-promo-findings.md`.
+- BlaqReel `<code>/blaqreel-bridge` (ask before pushing)
+- Khumio `<code>/khumio-bridge` (root `pubspec_overrides.yaml` points blaq_reel at the worktree: local only, never commit; `blaq_reel` is temporarily in Khumio `dependencies` so flutter_scene's shaders build, which must move back before shipping)
+- Never touch the user's main Khumio checkout `<code>/Khumio` (uncommitted work on `render-3d`), except: the parser fix was cherry-picked there as `8236dd4` at the user's request.
+- The main BlaqReel checkout `<code>/BlaqReel` is where BlaqReel work happens now (23 Oct): its uncommitted `render-3d` work was saved on `render-3d-wip` (`cad1e96`) and it was moved to `main`. See `docs/fresh/khumio-promo-findings.md`.
 
 ## Done
 | Step | Commits | Report |
@@ -32,7 +32,7 @@ Where the Flutter-native editor stands, for a fresh session.
 - **Open: a render launch can hang at start.**
 - **Open: a render launch can hang at start.** 22 Oct 02:30, the first launch of the post-step-5 repeat sat for 56 min with its main thread idle and no frames written, holding the render lock (load average ~60 from other projects). Killed. `repeat` needs a start-up timeout (no frame within N s → kill and fail). The step 5 merge's repeat is still to run, after step 6's exports.
 - **Open: frame-0 repeat flake.** One launch once differed from frame 0 (first display, ran at half the time); a rerun passed. Rule until it's found: a difference at frame 0 → rerun once; a real fault differs at frame 25+.
-- **Steps 5, 6, 7 running in parallel since 22 Oct 00:2x**, each in its own worktree pair: `blaqreel-s5-sound`/`khumio-s5-sound` (branch `step5-sound`), `blaqreel-s6-export`/`khumio-s6-export` (`step6-export`), `blaqreel-s7-notes`/`khumio-s7-notes` (`step7-notes`). Each Khumio worktree has a local `pubspec_overrides.yaml` → its BlaqReel worktree. They build in their own folders until the shared pass commits, then `git merge flutter-bridge`. Render lock: `mkdir /Volumes/BlaqSSD/work/code/.blaqreel-render-lock` (rmdir after). Reports: `docs/step5/step5.md`, `docs/step6/step6.md`, `docs/step7/step7.md` in each worktree. I merge them into flutter-bridge one at a time (full tests + repeat after each).
+- **Steps 5, 6, 7 running in parallel since 22 Oct 00:2x**, each in its own worktree pair: `blaqreel-s5-sound`/`khumio-s5-sound` (branch `step5-sound`), `blaqreel-s6-export`/`khumio-s6-export` (`step6-export`), `blaqreel-s7-notes`/`khumio-s7-notes` (`step7-notes`). Each Khumio worktree has a local `pubspec_overrides.yaml` → its BlaqReel worktree. They build in their own folders until the shared pass commits, then `git merge flutter-bridge`. Render lock: `mkdir <code>/.blaqreel-render-lock` (rmdir after). Reports: `docs/step5/step5.md`, `docs/step6/step6.md`, `docs/step7/step7.md` in each worktree. I merge them into flutter-bridge one at a time (full tests + repeat after each).
 - Load: 21 Oct, six stale Dart processes from 17–18 Oct were killed at the user's OK; another project's node build and VS Code's Dart tools still add load.
 
 ## Next (user-approved)
@@ -43,8 +43,8 @@ Where the Flutter-native editor stands, for a fresh session.
 - Anything under a perspective transform must go through `FlatTransform` (an Impeller glyph-atlas bug); `repeat` catches it.
 - flutter_scene needs MSAA (not TAA) and `maxGpuFramesInFlight = 0` for the camera lock.
 - The frame clock freezes its isolate: renders run in their own launch.
-- Keep raw frame dumps on /Volumes/BlaqSSD; the system disk has ~11 GB free.
+- Keep raw frame dumps on the external disk; the system disk has ~11 GB free.
 - Commits: plain messages, no Claude/Co-Authored-By trailers.
 
 ## Run the editor
-`cd /Volumes/BlaqSSD/work/code/khumio-bridge/khumio && flutter run -d macos -t app_reels/editor_main.dart`
+`cd <code>/khumio-bridge/khumio && flutter run -d macos -t app_reels/editor_main.dart`

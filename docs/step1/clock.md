@@ -71,7 +71,7 @@ The spike app, `spikes/clock/` (macOS only), kept thin:
 ## How to run it
 
 ```bash
-cd /Volumes/BlaqSSD/work/code/blaqreel-bridge/spikes/clock
+cd <code>/blaqreel-bridge/spikes/clock
 flutter build macos --release
 tool/proofs.sh              # every run and comparison below (about 10 min; raw frames go to build/raw/, 330 MB a run)
 tool/speed.sh > ../../docs/step1/clock/speed.txt   # the speed table (21 runs)

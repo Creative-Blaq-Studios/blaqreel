@@ -1,7 +1,7 @@
 {
   "shot": "say-it-lift",
-  "script": "/Volumes/BlaqSSD/work/code/blaqreel-bridge/docs/step2/say_it-tour.json",
-  "clip": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/render/say-it-lift/say-it-lift.mp4",
+  "script": "<code>/blaqreel-bridge/docs/step2/say_it-tour.json",
+  "clip": "<code>/khumio-bridge/khumio/app_reels/out/render/say-it-lift/say-it-lift.mp4",
   "size": [
     1080,
     1920

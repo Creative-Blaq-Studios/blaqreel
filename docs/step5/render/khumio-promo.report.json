@@ -1,7 +1,7 @@
 {
  "shot": "khumio-promo",
- "script": "/Volumes/BlaqSSD/work/code/khumio-s5-sound/khumio/app_reels/shots/promo.reel",
- "clip": "/Volumes/BlaqSSD/work/code/khumio-s5-sound/khumio/app_reels/out/render/khumio-promo/khumio-promo.mp4",
+ "script": "<code>/khumio-s5-sound/khumio/app_reels/shots/promo.reel",
+ "clip": "<code>/khumio-s5-sound/khumio/app_reels/out/render/khumio-promo/khumio-promo.mp4",
  "size": [
   1080,
   1920
@@ -99,7 +99,7 @@
    "lufs": -16.0,
    "peak": -1.5
   },
-  "mix": "/Volumes/BlaqSSD/work/code/khumio-s5-sound/khumio/app_reels/out/render/khumio-promo/khumio-promo.sound.wav",
+  "mix": "<code>/khumio-s5-sound/khumio/app_reels/out/render/khumio-promo/khumio-promo.sound.wav",
   "mixPcmSha256": "16b578f58c23716b0cda30f0a2719c9fd6516aec9ebcb1ed3f67b5583c4efae8",
   "mixSamples": 1440000,
   "pcmSha256": "2f4b9bae707c9ff91a432d27c73a2484a1d4484763062688362f5ba58a42a314",

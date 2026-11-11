@@ -99,7 +99,7 @@ A `.reel` goes through the Mac path. A reel's JSON spec (`render <name>`) keeps 
   1. `$BLAQ_REEL_RENDER_LOCK`;
   2. the folder named on the one line of `~/.blaqreel/render-lock`;
   3. `~/.blaqreel/rendering`.
-- **On this machine** I wrote `~/.blaqreel/render-lock` containing `/Volumes/BlaqSSD/work/code/.blaqreel-render-lock`. So every checkout's `render` and `stills` meet the lock the other builders take by hand. The public code names no machine path.
+- **On this machine** I wrote `~/.blaqreel/render-lock` containing `<code>/.blaqreel-render-lock`. So every checkout's `render` and `stills` meet the lock the other builders take by hand. The public code names no machine path.
 - **`repeat` and `export` take a lock only when asked** (`--lock <folder>`, or `--lock machine`).
   - Their docs and habits say to wrap them in the lock by hand. Taking it by default as well would deadlock against that wrapper.
 - **While waiting,** a command says so once, then every 10 minutes: `waiting for the render lock … (held since 15:47; if you took it yourself, pass --lock none)`.

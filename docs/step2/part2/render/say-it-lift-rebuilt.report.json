@@ -1,7 +1,7 @@
 {
   "shot": "say-it-lift-rebuilt",
-  "script": "/private/tmp/claude-501/-Volumes-BlaqSSD-work-code-Khumio/d6c154db-383c-4c11-a133-df532ecdd4ea/scratchpad/step2p2/r3/say_it-rebuilt.json",
-  "clip": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/render/say-it-lift-rebuilt/say-it-lift-rebuilt.mp4",
+  "script": "<scratch>/step2p2/r3/say_it-rebuilt.json",
+  "clip": "<code>/khumio-bridge/khumio/app_reels/out/render/say-it-lift-rebuilt/say-it-lift-rebuilt.mp4",
   "size": [
     1080,
     1920

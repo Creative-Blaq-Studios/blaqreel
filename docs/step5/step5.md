@@ -1,6 +1,6 @@
 # Step 5: sound and voice
 
-Date: 2026-10-22. Worktrees: BlaqReel `step5-sound` (`/Volumes/BlaqSSD/work/code/blaqreel-s5-sound`), Khumio `step5-sound` (`/Volumes/BlaqSSD/work/code/khumio-s5-sound`), both branched from `flutter-bridge` after the shared pass (BlaqReel `ba187c2`, Khumio `642e499`).
+Date: 2026-10-22. Worktrees: BlaqReel `step5-sound` (`<code>/blaqreel-s5-sound`), Khumio `step5-sound` (`<code>/khumio-s5-sound`), both branched from `flutter-bridge` after the shared pass (BlaqReel `ba187c2`, Khumio `642e499`).
 
 **Result: done.** This is the owner's Q12 choice ("Tracks B · Cues A"), built:
 

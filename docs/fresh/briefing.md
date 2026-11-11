@@ -75,7 +75,7 @@ four screens of its own beside the counter (`lib/features/tasks/…/tasks_screen
 `auth/…/sign_in_screen.dart`, each with a doc comment, three of them in a
 `routes` map), BlaqReel as a git dev dependency with a
 `pubspec_overrides.yaml` pointing at this worktree. Every command that
-renders took the lock `/Volumes/BlaqSSD/work/code/.blaqreel-render-lock`
+renders took the lock `<code>/.blaqreel-render-lock`
 by name. I played the agent following the new `SKILL.md`.
 
 ### Pass A: "You decide" on every question

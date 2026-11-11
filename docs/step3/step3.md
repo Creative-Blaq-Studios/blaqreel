@@ -1,6 +1,6 @@
 # Step 3: the scene script, two ways with the canvas, and editor fixes
 
-Date: 2026-10-21. Worktrees: BlaqReel `flutter-bridge` (`/Volumes/BlaqSSD/work/code/blaqreel-bridge`), Khumio `flutter-bridge` (`/Volumes/BlaqSSD/work/code/khumio-bridge`).
+Date: 2026-10-21. Worktrees: BlaqReel `flutter-bridge` (`<code>/blaqreel-bridge`), Khumio `flutter-bridge` (`<code>/khumio-bridge`).
 
 **Result: done.** These are the owner's Q9 choices, built:
 
@@ -456,10 +456,10 @@ I looked at the pictures over three rounds.
 | `khumio/app_reels/shots/say_it.reel` | The Say it scene, the project |
 | `docs/step3/` | This report, the pictures, `script-tour.json`, `say_it.reel` (as imported), `say_it-after-tour.reel`, `render/` |
 
-The launcher with a watchdog is `/private/tmp/claude-501/-Volumes-BlaqSSD-work-code-Khumio/d6c154db-383c-4c11-a133-df532ecdd4ea/scratchpad/step3/run.sh`. To run the tour:
+The launcher with a watchdog is `<scratch>/step3/run.sh`. To run the tour:
 
 ```bash
-cd /Volumes/BlaqSSD/work/code/khumio-bridge/khumio
+cd <code>/khumio-bridge/khumio
 flutter build macos --debug -t app_reels/editor_main.dart
 BLAQ_REEL_ROOT=$PWD BLAQ_REEL_SCRIPT_TOUR=<folder> BLAQ_REEL_FLOAT=1 \
   build/macos/Build/Products/Debug/khumio.app/Contents/MacOS/khumio

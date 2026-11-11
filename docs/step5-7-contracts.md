@@ -12,9 +12,9 @@ The grammar of all three is in `docs/scene-script.md` (Sound, Export, Notes). `t
 - **Every word comes from `ReelSchema`** (`blaq_reel/lib/src/script/schema.dart`). Add a word by adding it to your section there; the parser, writer, autocomplete, hover, quick fixes, the language server and the VS Code grammar follow. Rewrite the grammar after (`dart run tool/vscode_grammar.dart` in `blaq_reel/`); `test/vscode_grammar_test.dart` fails until you do. That generated file is the one expected conflict: on a merge, take either side and write it again.
 - **Round trips stay exact.** Writing a film and reading it back gives the same film, and canonical text writes back unchanged (the 300 random scenes in `test/scene_script_test.dart` and 200 random films in `test/film_test.dart`). Each step has its own random helper there (`randomSound`, `randomExport`, `randomNotes`): grow yours, leave the others.
 - **Defaults are left out** when written, as everywhere else in the script.
-- **Renders take turns**, never two at once. Before a render or a `repeat`, check no other one is running: `pgrep -fl 'khumio.app/Contents/MacOS/khumio'`. Keep raw frames on `/Volumes/BlaqSSD` and delete them after.
+- **Renders take turns**, never two at once. Before a render or a `repeat`, check no other one is running: `pgrep -fl 'khumio.app/Contents/MacOS/khumio'`. Keep raw frames on the external disk and delete them after.
 - **Pixels must repeat.** Anything drawn under a perspective transform goes through `FlatTransform` (`docs/step3/determinism.md`). `repeat` catches it.
-- Commits stay local; no Claude trailers; never push. Never touch the user's main checkouts (`/Volumes/BlaqSSD/work/code/BlaqReel`, `/Volumes/BlaqSSD/work/code/Khumio`).
+- Commits stay local; no Claude trailers; never push. Never touch the user's main checkouts (`<code>/BlaqReel`, `<code>/Khumio`).
 
 ## Shared files, and whose part is whose
 

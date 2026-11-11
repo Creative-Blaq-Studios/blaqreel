@@ -1,5 +1,5 @@
 {
-  "scene": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/shots/say_it.reel",
+  "scene": "<code>/khumio-bridge/khumio/app_reels/shots/say_it.reel",
   "app": "build/macos/Build/Products/Debug/khumio.app/Contents/MacOS/khumio",
   "runs": 6,
   "frames": 150,

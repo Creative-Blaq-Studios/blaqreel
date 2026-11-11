@@ -506,7 +506,7 @@
     "file": "docs/step2/part2/21-saved.png"
   },
   "render": {
-    "status": "Rendered: /Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/out/render/say-it-lift-rebuilt/say-it-lift-rebuilt.mp4",
+    "status": "Rendered: <code>/khumio-bridge/khumio/app_reels/out/render/say-it-lift-rebuilt/say-it-lift-rebuilt.mp4",
     "seconds": 37.122
   },
   "shot:22-rendered": {

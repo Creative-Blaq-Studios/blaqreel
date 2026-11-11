@@ -2,7 +2,7 @@
   "shot:01-open": {
     "t": 0.0,
     "selected": "part-0",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/01-open.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/01-open.png"
   },
   "scenes": [
     "invite",
@@ -16,7 +16,7 @@
   "shot:02-pin-tool-hover": {
     "t": 6.0,
     "selected": "part-0",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/02-pin-tool-hover.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/02-pin-tool-hover.png"
   },
   "draft": {
     "kind": "layer",
@@ -26,22 +26,22 @@
   "shot:03-pin-composer": {
     "t": 6.0,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/03-pin-composer.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/03-pin-composer.png"
   },
   "shot:04-pin-asking": {
     "t": 6.0,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/04-pin-asking.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/04-pin-asking.png"
   },
   "shot:05-pin-answered": {
     "t": 6.0,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/05-pin-answered.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/05-pin-answered.png"
   },
   "shot:06-pin-answered-canvas": {
     "t": 6.0,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/06-pin-answered-canvas.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/06-pin-answered-canvas.png"
   },
   "tint": {
     "note": {
@@ -103,7 +103,7 @@
   "shot:07-pin-undone": {
     "t": 6.0,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/07-pin-undone.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/07-pin-undone.png"
   },
   "tintRedone": {
     "tint": "b3ffd97a",
@@ -117,7 +117,7 @@
   "shot:08-pin-redone": {
     "t": 6.0,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/08-pin-redone.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/08-pin-redone.png"
   },
   "widgetsSeen": [
     "AppShotsStatusBar #1 · text [130, 250, 253, 43]",
@@ -165,27 +165,27 @@
   "shot:09-box-drawn": {
     "t": 7.6,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/09-box-drawn.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/09-box-drawn.png"
   },
   "shot:10-box-drawn-canvas": {
     "t": 7.6,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/10-box-drawn-canvas.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/10-box-drawn-canvas.png"
   },
   "shot:11-box-asking": {
     "t": 7.6,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/11-box-asking.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/11-box-asking.png"
   },
   "shot:12-box-answered": {
     "t": 7.6,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/12-box-answered.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/12-box-answered.png"
   },
   "shot:13-box-answered-canvas": {
     "t": 7.6,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/13-box-answered-canvas.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/13-box-answered-canvas.png"
   },
   "box": {
     "note": {
@@ -227,12 +227,12 @@
   "shot:14-moment-composer": {
     "t": 1.8,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/14-moment-composer.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/14-moment-composer.png"
   },
   "shot:15-moment-answered": {
     "t": 1.8,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/15-moment-answered.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/15-moment-answered.png"
   },
   "moment": {
     "note": {
@@ -282,7 +282,7 @@
   "shot:16-nonsense-answered": {
     "t": 3.0,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/16-nonsense-answered.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/16-nonsense-answered.png"
   },
   "nonsense": {
     "note": {
@@ -308,12 +308,12 @@
   "shot:17-cancel-working": {
     "t": 3.0,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/17-cancel-working.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/17-cancel-working.png"
   },
   "shot:18-cancelled": {
     "t": 3.0,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/18-cancelled.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/18-cancelled.png"
   },
   "cancel": {
     "note": {
@@ -336,7 +336,7 @@
   "shot:19-resolved": {
     "t": 3.0,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/19-resolved.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/19-resolved.png"
   },
   "reload": {
     "notesSame": true,
@@ -352,7 +352,7 @@
   "shot:20-reloaded": {
     "t": 6.0,
     "selected": "notes",
-    "file": "/Volumes/BlaqSSD/work/code/blaqreel-s7-notes/docs/step7/tour/20-reloaded.png"
+    "file": "<code>/blaqreel-s7-notes/docs/step7/tour/20-reloaded.png"
   },
   "answers": [
     {

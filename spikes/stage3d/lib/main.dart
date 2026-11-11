@@ -26,19 +26,21 @@ import 'package:vector_math/vector_math_64.dart' as vm64;
 import 'live_card.dart';
 import 'measure.dart';
 
-const outDir = String.fromEnvironment(
-  'OUT_DIR',
-  defaultValue: '/Volumes/BlaqSSD/work/code/blaqreel-bridge/docs/step1/stage3d',
-);
-const screenPng = String.fromEnvironment(
-  'SCREEN_PNG',
-  defaultValue: '/Volumes/BlaqSSD/work/code/Khumio/khumio/app_reels/out/studio/catalogue/screen-1-0.png',
-);
+// Both are absolute paths, given as dart-defines when the spike is built.
+const outDir = String.fromEnvironment('OUT_DIR');
+const screenPng = String.fromEnvironment('SCREEN_PNG');
 const autorun = bool.fromEnvironment('AUTORUN', defaultValue: true);
 const measureSeconds = int.fromEnvironment('MEASURE_SECONDS', defaultValue: 12);
 const sweepCount = int.fromEnvironment('SWEEP', defaultValue: 72);
 
 void main() {
+  if (outDir.isEmpty || screenPng.isEmpty) {
+    stderr.writeln(
+      'Build with --dart-define=OUT_DIR=<folder> '
+      '--dart-define=SCREEN_PNG=<a screen render>.',
+    );
+    exit(64);
+  }
   WidgetsFlutterBinding.ensureInitialized();
   runApp(
     const MaterialApp(debugShowCheckedModeBanner: false, home: SpikePage()),
