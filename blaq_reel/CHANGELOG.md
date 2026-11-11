@@ -89,6 +89,12 @@
   mark starts (0.45 s), so it no longer lands on the tab bar.
 - **`init` no longer notes that the starter shows `home`**: staging the
   kit is its next step on every fresh app anyway.
+- **`screens`: what staging a screen takes, in one read.** `dart run
+  blaq_reel screens wallet budgets` prints each matching screen's
+  constructor, the providers it and its widgets read (with their types),
+  where the app's own tests already override each one, the words on it,
+  and the constructors of the data types. A first film's host and kit
+  took about thirty reads of one fact each, most of five minutes.
 - **A host written from the app's fakes builds at once.** The first
   `init` gives the editor package the test packages those fakes import
   (`flutter_test`, `mocktail`, `mockito`, `fake_async`), where a second

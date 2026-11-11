@@ -25,6 +25,7 @@ import 'cutout_swift.dart';
 import 'doctor.dart';
 import 'app_fakes.dart';
 import 'build_command.dart';
+import 'screens_command.dart';
 import 'edit_command.dart';
 import 'files.dart';
 import 'hero.dart';
@@ -61,6 +62,7 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(ExportCommand())
         ..addCommand(EditCommand())
         ..addCommand(BuildCommand())
+        ..addCommand(ScreensCommand())
         ..addCommand(_Stills())
         ..addCommand(_Check())
         ..addCommand(_Studio())

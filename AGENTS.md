@@ -180,6 +180,9 @@ From an app that uses BlaqReel: `dart run blaq_reel <command>`; see
   - `board_command.dart`: `storyboard <film>.reel`, the page from
     `lib/src/board/` (pure Dart: the script's tree read into shots and
     sketches, and the page; nothing built or launched).
+  - `screens_command.dart` + `app_screens.dart`: `screens [words]`, what
+    staging a screen takes, read from the app's code with patterns (pure
+    Dart).
 
 ### Rules for the narration code
 

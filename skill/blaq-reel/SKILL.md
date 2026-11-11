@@ -485,10 +485,22 @@ it took three times as long over the host and kit.
 1. **Name the seams first**, in one line for yourself: one per thing the
    film makes the app do with data (`speech` for words heard, `amount` for
    a keypad, `ask` for a question), so the script and the host agree.
-2. **The host and the kit** (below), from the files `init` printed (`! the
-   app's tests already draw screens with fakes …`): read those first, then
-   the screens the brief names, and write the host, the kit and the seams
-   in one go. Then **start the build in the background**:
+2. **The host and the kit** (below). First, in one call, ask for what
+   staging the brief's screens takes:
+
+   ```bash
+   dart run blaq_reel screens <word> <word> …   # a word from each feature's screen: wallet budgets invite
+   ```
+
+   For each screen it prints its constructor, the providers it and its
+   widgets read (with their types), where the app's own tests already
+   override each one (copy those lines, and the fixtures they use), the
+   words on it (what a `tap` or a mark can name), and the constructors of
+   the types those providers give. Read the files `init` printed (`! the
+   app's tests already draw screens with fakes …`) in the same turn, open
+   a screen's own file only for what that left unclear, and write the
+   host, the kit and the seams in one go. Then **start the build in the
+   background**:
 
    ```bash
    dart run blaq_reel build   # incremental after the starter build: one to two minutes
