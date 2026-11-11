@@ -358,6 +358,16 @@ class _Render extends _ReelCommand {
             '`check` first, then this, then the real render once.',
       )
       ..addFlag(
+        'stills',
+        negatable: false,
+        help:
+            'For a .reel: draw the film\'s stills sheet first, in the same '
+            'launch (the moments `stills --also actions` draws, into '
+            'app_reels/out/stills/<film>/, unchanged ones kept), then render '
+            'the film. The sheet is ready a few seconds in: look at it while '
+            'the film renders, and `--cancel` on a fault.',
+      )
+      ..addFlag(
         'cancel',
         negatable: false,
         help:

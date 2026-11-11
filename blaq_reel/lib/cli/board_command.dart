@@ -48,6 +48,7 @@ Future<int> storyboardSceneScript(ArgResults r, String usage) async {
         screens: screens,
         root: up,
         draft: real.draft == null ? null : '$up${real.draft}',
+        isFinal: real.isFinal,
         stills: [
           for (final s in real.stills)
             {'t': s.t, 'src': '$up${s.src}', 'join': s.join},
@@ -65,7 +66,11 @@ Future<int> storyboardSceneScript(ArgResults r, String usage) async {
   final look = board.problems.where((p) => !p.fix).toList();
   if (real.draft != null || real.stills.isNotEmpty) {
     stdout.writeln(
-      'Real frames: ${real.draft == null ? 'no draft' : 'the draft'}'
+      'Real frames: ${real.draft == null
+          ? 'no film yet'
+          : real.isFinal
+          ? 'the film'
+          : 'the draft'}'
       '${real.stills.isEmpty ? '' : ', ${real.stills.length} stills'}.',
     );
   }
@@ -84,15 +89,18 @@ Future<int> storyboardSceneScript(ArgResults r, String usage) async {
   return fix.isEmpty ? 0 : 1;
 }
 
-/// The film's real frames, when they are newer than its [script]: the
-/// draft render (`render --draft`) and the stills sheet, as paths from the
-/// app's folder. A draft or a sheet older than the script shows a film
+/// The film's real frames, when they are newer than its [script]: a video
+/// (the final render once one is done and none is running, as `render
+/// --stills` makes it; else the draft, `render --draft`) and the stills
+/// sheet, as paths from the app's folder; [final] when the video is the
+/// film itself. A video or a sheet older than the script shows a film
 /// that has since changed, so it is left out.
-({String? draft, List<({double t, String src, bool join})> stills}) realFrames(
-  String root,
-  String film,
-  File script,
-) {
+({
+  String? draft,
+  bool isFinal,
+  List<({double t, String src, bool join})> stills,
+})
+realFrames(String root, String film, File script) {
   final since = script.lastModifiedSync();
   final abs = Directory(root).absolute.path;
   bool fresh(File f) => f.existsSync() && !f.lastModifiedSync().isBefore(since);
@@ -124,8 +132,26 @@ Future<int> storyboardSceneScript(ArgResults r, String usage) async {
       // A sheet being written: no stills this time.
     }
   }
+  // The film's own render, finished (its report written, no render of it
+  // running now: the MP4 is written in place while one runs).
+  final render = '$root/app_reels/out/render/$film';
+  final finished =
+      fresh(File('$render/$film.report.json')) &&
+      File('$render/$film.mp4').existsSync() &&
+      !File('$render/render.pid').existsSync();
+  final draftNewer =
+      fresh(draft) &&
+      (!finished ||
+          draft.lastModifiedSync().isAfter(
+            File('$render/$film.mp4').lastModifiedSync(),
+          ));
   return (
-    draft: fresh(draft) ? 'app_reels/out/drafts/$film/$film.mp4' : null,
+    draft: draftNewer
+        ? 'app_reels/out/drafts/$film/$film.mp4'
+        : finished
+        ? 'app_reels/out/render/$film/$film.mp4'
+        : null,
+    isFinal: finished && !draftNewer,
     stills: stills,
   );
 }

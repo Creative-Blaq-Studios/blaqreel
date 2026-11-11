@@ -49,9 +49,9 @@ Run every command from the app's folder as `dart run blaq_reel <command>`.
   packages, Python, whisper.cpp). Say what it is for and how big it is.
 - **The storyboard comes first.** The person sees the film first as its
   storyboard (`storyboard <film>.reel`) and says yes before the film is
-  rendered, for a new film and for an edit, under every `asks`. Stills and
-  a draft drawn while they read it reach them only on the board. Only the
-  person can skip it, in their own words.
+  rendered, for a new film and for an edit, under every `asks`. The stills
+  and the render drawn while they read it reach them only on the board.
+  Only the person can skip it, in their own words.
 - **Pure product.** The film shows the app: its screens, type, shapes and
   light. No people, presenters, faces, hands or characters, in generated
   media or anywhere else.
@@ -95,11 +95,13 @@ The flow is ordered so the person waits as little as possible:
   and the storyboard shown: a page made from the script in a moment, that
   plays. The starter build has been running since round 1, so this build
   is a quick one.
-- **Then the real frames**: the stills and a draft of the film are drawn,
-  and the board fills in with the app's real frames and plays the draft.
-  The final render starts in the background as soon as they pass your
-  checks, so the film is ready when the person says yes; a note stops it
-  (`render --cancel`) and is answered on the board the same way.
+- **Then the real frames**: the final render starts in the background as
+  soon as the board is shown, drawing the stills sheet first (`render
+  --stills`): the board fills in with the app's real frames in about
+  20 s, you check them while the film renders on, and the board plays the
+  film when it is done, so it is ready when the person says yes. A fault
+  or a note stops it (`render --cancel`) and is answered on the board the
+  same way.
 - **The film is rendered only after their yes** to the board, whatever
   the brief's `asks` says, for a new film and for an edit. The only way
   past it is the person saying so in their own words ("skip the
@@ -108,8 +110,7 @@ The flow is ordered so the person waits as little as possible:
 **Work in parallel and in batches.** Start a long command (a build, a
 render, `voice setup`) in the background and get on with the next thing.
 Chain short ones in one shell call (`brief`, `storyboard`, `stills
---changed`, `render --draft`), and read the files you need together, not
-one at a time.
+--changed`), and read the files you need together, not one at a time.
 
 ### 1. Install BlaqReel's skill
 
@@ -564,44 +565,42 @@ it took three times as long over the host and kit.
    the page shows them. To show it on another device, serve the app's
    folder (not the page's alone), so the page finds the music and frames.
 7. **Draw the film for real** as soon as the board is shown (the build is
-   done by then), in one shell call (the person sees none of this until it
+   done by then): the final render, with its stills sheet drawn first in
+   the same launch, in the background (the person sees none of it until it
    is on the board):
 
    ```bash
-   dart run blaq_reel stills app_reels/shots/<film>.reel --also actions   # the build is done by now; then the sheet and each action's moment
-   dart run blaq_reel render app_reels/shots/<film>.reel --draft          # half size, 15 fps, no blur: about 10 to 40 s
-   dart run blaq_reel storyboard app_reels/shots/<film>.reel
+   dart run blaq_reel render app_reels/shots/<film>.reel --stills   # the sheet in about 20 s, then the film: one to two minutes
    ```
 
-   `--also actions` adds each of the app's actions at the moment it shows
-   best (just into a tap, the end of typing), worked out from the script.
-   Start the final render now (item 8), then look at the sheet and fix
-   what fails without asking (step 7's checks,
-   **every word on every still read for a real company's name**): a part
-   that matches no widget, a screen that never settles, words over the
-   app, a press that lands wrong. A frame that never settles says which
-   platform channel it waits on (`… unanswered (on <channel>)`): a plugin
-   the host should fake. With a fresh sheet and draft the board **shows
-   the app's real frames** (the command prints `Real frames: the draft, N
-   stills`). Tell the person in one line that the board now shows the
-   real app.
-8. **Start the final render in the background as soon as the sheet and
-   draft are drawn** (step 8's `render`), then look at them: it takes one
-   to three minutes, so it runs while you check and while the person
-   reads. If your checks find something to fix, or the person gives notes,
-   stop it first:
+   `--stills` draws the sheet `stills --also actions` would: four moments a
+   scene, and each of the app's actions at the moment it shows best (just
+   into a tap, the end of typing), worked out from the script. As soon as
+   the command prints `contact sheet …`, run `storyboard` (the board now
+   **shows the app's real frames**: it prints `Real frames: … N stills`),
+   tell the person so in one line, and look at the sheet while the film
+   renders on. Fix what fails without asking (step 7's checks, **every
+   word on every still read for a real company's name**): a part that
+   matches no widget, a screen that never settles, words over the app, a
+   press that lands wrong. A frame that never settles says which platform
+   channel it waits on (`… unanswered (on <channel>)`): a plugin the host
+   should fake. When the render ends, run `storyboard` again: the board
+   plays the film itself (`Real frames: the film, …`).
+8. **On a fault of your own or a note from the person, stop the render
+   first**, then fix:
 
    ```bash
    dart run blaq_reel render app_reels/shots/<film>.reel --cancel   # stops it, its app and its lock, in a second or two
    ```
 
-9. **Turn each note into the smallest `.reel` edit**, then redraw and show
-   again: `stills --changed --also actions`, `render --draft`,
-   `storyboard` (a minute or less; chain them in one command), and start
-   the final render again once your checks pass. A note that needs the
+9. **Turn each note into the smallest `.reel` edit**, then `render
+   --stills` again (stills that did not change are kept, so the sheet is
+   back in seconds) and `storyboard` once it is. A note that needs the
    host or the kit changed: read the code that draws that state first, and
    make every host and kit change for the round at once (each change is a
-   rebuild). Repeat until they say yes.
+   rebuild). Repeat until they say yes. (`stills --changed --also actions`
+   and `render --draft` still draw a sheet or a draft alone, for a look
+   without a film.)
 
 This stop holds under every `asks`, `none` included: wait for their yes.
 Go on without it only when the person has said in their own words to
@@ -967,9 +966,10 @@ Show it again only when the film changed since the person said yes.
 
 ### 7. Stills: your checks, then after the yes
 
-The stills are drawn in step 5, while the person reads the board, and
-again after each note. `stills` and `render --draft` take seconds, so a
-busy Mac only gets a note from them. A final `render`, `export` and
+The stills are drawn in step 5 (first in `render --stills`), while the
+person reads the board, and again after each note. `stills` and `render
+--draft` alone take seconds, so a busy Mac only gets a note from them. A
+final `render` (with `--stills` too), `export` and
 `repeat` first check that the Mac is free: when other programs hold half
 its cores or more, they stop before drawing anything (exit 3) and print
 what those programs are and what frees each. **Show the person that list
@@ -1046,10 +1046,10 @@ to them at once.
 
 ### 8. Render, and export the rest
 
-**The film's render started in step 5**, once the board showed the real
-frames, so after the yes it is done or a minute from done: wait for it
-rather than starting another. Start it now only if notes came after it
-was cancelled and it has not been started again.
+**The film's render started in step 5** (`render --stills`, right after
+the board was shown), so after the yes it is done or a minute from done:
+wait for it rather than starting another. Start it now only if notes
+came after it was cancelled and it has not been started again.
 
 **Keep the person told while it runs.** A render or an export run in the
 background keeps `progress.json` beside its output (`app_reels/out/render/

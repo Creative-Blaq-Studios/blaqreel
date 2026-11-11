@@ -22,17 +22,19 @@ import 'board.dart';
 /// the page's folder to the app's (`../../../` for
 /// `app_reels/out/board/`): the player plays the film's music from there.
 ///
-/// [draft] (a `render --draft` of the film) and [stills] (its stills,
-/// each `{t: seconds, src}`), paths from the page's folder, put the app's
-/// real frames on the board: the player plays the draft, and each panel
-/// shows the still nearest its moment. Without them the board draws the
-/// film from the script, as before.
+/// [draft] (a `render --draft` of the film, or the film itself when
+/// [isFinal]) and [stills] (its stills, each `{t: seconds, src}`), paths
+/// from the page's folder, put the app's real frames on the board: the
+/// player plays the video, and each panel shows the still nearest its
+/// moment. Without them the board draws the film from the script, as
+/// before.
 String boardPage(
   Board board, {
   required String app,
   Map<String, Object?>? screens,
   String root = '../../../',
   String? draft,
+  bool isFinal = false,
   List<Map<String, Object?>> stills = const [],
 }) {
   String safe(Object? o) =>
@@ -43,7 +45,10 @@ String boardPage(
       .replaceAll('%FILM%', _html(_title(board.film)))
       .replaceAll('%SCREENS%', safe(screens ?? const <String, Object?>{}))
       .replaceAll('%ROOT%', safe(root))
-      .replaceAll('%REAL%', safe({'draft': draft, 'stills': stills}))
+      .replaceAll(
+        '%REAL%',
+        safe({'draft': draft, 'isFinal': isFinal, 'stills': stills}),
+      )
       .replaceAll('%DATA%', safe(board.toJson()));
 }
 
@@ -1109,7 +1114,9 @@ let shape = B.shapes[0];
 const missing = [...new Set(SC.flatMap(s => s.phones.filter(p => !p.hidden).map(p => p.screen)))].filter(id => id && !(S.screens || {})[id]);
 $('meta').innerHTML = [`${B.duration.toFixed(0)} s`, `${B.scenes.length} scene${B.scenes.length === 1 ? '' : 's'} · ${B.shots.length} shot${B.shots.length === 1 ? '' : 's'}`, B.shapes.map(s => s.name).join(' · ')].map(m => `<span>${esc(m)}</span>`).join('');
 $('foot').textContent = REAL.draft
-  ? 'The app itself, from a draft of the film: half size, 15 frames a second, no motion blur. The final is full size and smooth.'
+  ? (REAL.isFinal
+    ? 'The film itself, as rendered: the app\'s real frames, full size.'
+    : 'The app itself, from a draft of the film: half size, 15 frames a second, no motion blur. The final is full size and smooth.')
   : 'A sketch of the film, played from its script: the camera, the phones and the words move as written'
     + (missing.length ? `; screens are placeholders until the app's real frames are drawn` : ', the screens drawn from their sketches') + '.';
 

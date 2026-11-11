@@ -470,10 +470,38 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
     if (File(f).existsSync()) File(f).deleteSync();
   }
   final started = DateTime.now();
+  // `--stills`: the sheet `stills --also actions` draws, first, in this
+  // launch.
+  final stills = r.options.contains('stills') && r['stills'] as bool
+      ? (
+          out: '${run.root}/app_reels/out/stills/${run.film}',
+          pick: StillsPick.parse(
+            also: withActionMoments(
+              'actions',
+              File(run.script).readAsStringSync(),
+            ),
+          ),
+        )
+      : null;
+  if (stills != null) {
+    Directory(stills.out).createSync(recursive: true);
+    stdout.writeln(
+      '  stills first (${stills.pick.words}) into ${_rel(stills.out)}: the '
+      'sheet is ready a few seconds in, then the film renders on',
+    );
+  }
   // Which process renders this film now, for `render --cancel`.
   final pidFile = File('$out/render.pid')..writeAsStringSync('$pid\n');
   try {
-    return await _renderInto(run, r, out, watch, started, draft: draft);
+    return await _renderInto(
+      run,
+      r,
+      out,
+      watch,
+      started,
+      draft: draft,
+      stills: stills,
+    );
   } finally {
     if (pidFile.existsSync()) pidFile.deleteSync();
   }
@@ -486,6 +514,7 @@ Future<int> _renderInto(
   Stopwatch watch,
   DateTime started, {
   required bool draft,
+  ({String out, StillsPick pick})? stills,
 }) async {
   final app = await run.app();
   final progress = RenderProgress(run.film, file: '$out/progress.json');
@@ -496,6 +525,11 @@ Future<int> _renderInto(
       'BLAQ_REEL_RENDER': out,
       'BLAQ_REEL_SHOT': run.script,
       if (draft) 'BLAQ_REEL_DRAFT': '1',
+      if (stills != null) ...{
+        'BLAQ_REEL_STILLS_FIRST': stills.pick.words,
+        'BLAQ_REEL_STILLS_OUT': stills.out,
+        'BLAQ_REEL_STILLS_KEEP': '1',
+      },
       if (r.options.contains('audio') && !(r['audio'] as bool))
         'BLAQ_REEL_SOUND': '0',
     },
@@ -555,6 +589,16 @@ Future<int> _renderInto(
     stdout.writeln(
       '  (took ${result.attempts} launches: the first drew no frame)',
     );
+  }
+  if (stills != null) {
+    final json = File('${stills.out}/stills.json');
+    if (json.existsSync() && !json.lastModifiedSync().isBefore(started)) {
+      final j = jsonDecode(json.readAsStringSync()) as Map<String, Object?>;
+      stdout.writeln(
+        '  stills: ${j['contactSheet']} '
+        '(${(j['stills'] as List).length} stills, drawn first)',
+      );
+    }
   }
   if (r.options.contains('open') && r['open'] as bool) {
     await Process.run('open', [clip]);

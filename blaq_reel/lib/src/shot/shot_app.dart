@@ -140,6 +140,15 @@ class ShotConfig {
   /// Whether stills unchanged since the last sheet are kept, not drawn.
   final bool keepStills;
 
+  /// Stills to draw before the clip, in the same launch
+  /// (`BLAQ_REEL_STILLS_FIRST`, what `render --stills` sets): the sheet
+  /// is ready a few seconds in, while the film renders on, and no second
+  /// launch, warm-up or draft is needed for the board. Null for none.
+  final StillsPick? stillsFirst;
+
+  /// Where [stillsFirst]'s stills go (`BLAQ_REEL_STILLS_OUT`).
+  final String? stillsOut;
+
   /// Which encoder writes an H.264 film (`BLAQ_REEL_ENCODER`): FFmpeg's
   /// libx264 by default (as fast once motion blur is on the GPU, and files
   /// under half the size); the Mac's own when asked. See-through formats
@@ -178,6 +187,8 @@ class ShotConfig {
     this.fullWarmUp = false,
     this.draft = false,
     this.keepStills = false,
+    this.stillsFirst,
+    this.stillsOut,
     this.encoder = ClipEncoder.ffmpeg,
     this.bitrate,
     this.blurBlend = BlurBlend.gpu,
@@ -203,6 +214,8 @@ class ShotConfig {
     stills: stills,
     warmUp: warmUp,
     keepStills: keepStills,
+    stillsFirst: stillsFirst,
+    stillsOut: stillsOut,
     encoder: encoder,
     bitrate: bitrate,
     blurBlend: blurBlend,
@@ -279,6 +292,11 @@ class ShotConfig {
       fullWarmUp: get(warmUp, 'BLAQ_REEL_WARMUP') == 'full',
       draft: vars['BLAQ_REEL_DRAFT'] == '1',
       keepStills: get(keep, 'BLAQ_REEL_STILLS_KEEP') == '1',
+      stillsFirst: switch (vars['BLAQ_REEL_STILLS_FIRST']) {
+        final w? when w.isNotEmpty => StillsPick.fromWords(w),
+        _ => null,
+      },
+      stillsOut: vars['BLAQ_REEL_STILLS_OUT'],
       encoder:
           ClipEncoder.parse(vars['BLAQ_REEL_ENCODER']) ?? ClipEncoder.ffmpeg,
       bitrate: switch (double.tryParse(vars['BLAQ_REEL_BITRATE'] ?? '')) {
@@ -535,7 +553,18 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
         return;
       }
       final render = _ShotRender(this);
-      await (_config.stills == null ? render.run() : render.stills());
+      if (_config.stills != null) {
+        await render.stills();
+      } else {
+        // `render --stills`: the sheet first, then the film.
+        if (_config.stillsFirst case final pick?) {
+          await render.stills(
+            pick: pick,
+            out: _config.stillsOut ?? '${_config.out}/stills',
+          );
+        }
+        await render.run();
+      }
       exit(0);
     } on Object catch (e, st) {
       _say('failed: $e\n$st');
@@ -1398,14 +1427,18 @@ class _ShotRender {
   /// the frame a full render draws there), only as many frames drawn as
   /// that takes, the stills captured as PNGs into the render folder, with
   /// a contact sheet of them all and `stills.json`.
-  Future<void> stills() async {
-    final out = config.out!;
+  ///
+  /// [pick] and [out], when given, stand in for the launch's own: the
+  /// stills `render --stills` draws before the film.
+  Future<void> stills({StillsPick? pick, String? out}) async {
+    out ??= config.out!;
+    final asked = pick ?? config.stills!;
     Directory(out).createSync(recursive: true);
     final spans = [
       for (var i = 0; i < film.scenes.length; i++)
         SceneSpan(film.scenes[i].name, film.startFrame(i), film.endFrame(i)),
     ];
-    final picked = stillsOf(config.stills!, spans, film.fps);
+    final picked = stillsOf(asked, spans, film.fps);
     if (picked.isEmpty) throw StateError('no stills to draw');
     final stamps = launchStamps;
     final width = film.width, height = film.height;
@@ -1544,7 +1577,9 @@ class _ShotRender {
     final contact = '$out/contact.png';
     File(contact).writeAsBytesSync(sheet);
     stamps.add('contactSheet', sheetWatch.elapsed);
-    stamps.mark('done');
+    // Stills drawn before a film leave `done` to the film: the app's quit
+    // is timed from it.
+    if (pick == null) stamps.mark('done');
     final seconds = watch.elapsedMicroseconds / 1e6;
     File('$out/stills.json').writeAsStringSync(
       const JsonEncoder.withIndent('  ').convert({
@@ -1553,7 +1588,7 @@ class _ShotRender {
         'size': [width, height],
         'fps': film.fps,
         'filmFrames': film.frames,
-        'pick': config.stills!.words,
+        'pick': asked.words,
         'contactSheet': contact,
         'framesDrawn': drawing,
         'kept': kept.length,

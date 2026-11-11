@@ -4,6 +4,14 @@
 
 ### A first film in less time: the storyboard sooner, then real
 
+- **`render --stills`: the board's real frames and the film in one
+  launch.** The stills sheet `stills --also actions` draws is drawn first,
+  in the same launch, then the film: the sheet is ready about 20 s in and
+  is checked while the film renders on, where a separate stills run and a
+  draft took about 45 s before the film could start. The storyboard plays
+  the film itself once its render has finished (and none is running),
+  else the draft. The skill draws the film this way once the board is
+  shown.
 - **The skill's order waits less on the person's side.** The dependency,
   `doctor` and `init` run while round 1 is asked; straight after the last
   answer come the host and the kit, the build started in the background,

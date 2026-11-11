@@ -66,11 +66,11 @@ It takes a moment: nothing is built or launched. The page,
 
 At first the screens are placeholders with their names: the board is
 there to show the story and the movement, minutes after your last
-answer. While you read it, the agent builds a Mac copy of the app, draws
-its real stills and a quick draft of the film (`render --draft`: half
-size, 15 frames a second, no motion blur), and writes the board again:
-then it shows your app's real frames, its player plays the draft, and a
-click on a panel plays that shot. Before you see the page, the command
+answer. While you read it, the agent builds a Mac copy of the app and
+starts the film's render, which draws the real stills first (`render
+--stills`): about 20 seconds later the board shows your app's real
+frames, and once the film is done its player plays the film itself, and
+a click on a panel plays that shot. Before you see the page, the command
 checks it (typing with no field, words over the phone or off the frame,
 in every shape) and the agent fixes what it finds. You only see a board
 that works.
