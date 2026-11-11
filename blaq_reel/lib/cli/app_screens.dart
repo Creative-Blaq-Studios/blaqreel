@@ -499,13 +499,14 @@ List<String> screenDialogs(List<DartSource> files, {int most = 6}) {
         m.end,
         (m.end + 500).clamp(0, f.text.length),
       );
-      final title = screenWords([after], most: 1);
+      final title = _dialogTitle(after);
       final guard = dialogGuard(f.text, m.start);
       out.add(
         '${title.isEmpty ? m.group(0)!.replaceAll(RegExp(r'\s*\($'), '') : '"${title.first}"'}'
         ' (${f.path}:$line'
         '${guard.function == null ? '' : ', in ${guard.function}'}'
-        '${guard.unless.isEmpty ? '' : ', not when ${guard.unless.join(' or ')}'})',
+        '${guard.unless.isEmpty ? '' : ', not when ${guard.unless.join(' or ')}'}'
+        '${guard.providers.isEmpty ? '' : ': fake ${guard.providers.join(' and ')} so it holds'})',
       );
       if (out.length >= most) return out;
     }
@@ -513,10 +514,25 @@ List<String> screenDialogs(List<DartSource> files, {int most = 6}) {
   return out;
 }
 
+/// A dialog's name, from the text after its call: its `title:`, else the
+/// first words in it, in order (not ranked as a screen's words are, which
+/// would pick a sentence from its body).
+List<String> _dialogTitle(String after) {
+  final t = RegExp(
+    r'''title\s*:\s*(['"])([^'"\n]{2,90})\1''',
+  ).firstMatch(after);
+  if (t != null) return [t.group(2)!.trim()];
+  final first = _wordsIn([after]);
+  return first.isEmpty ? const [] : [first.first];
+}
+
 /// The function in [text] a call at [at] is made in, and the conditions
 /// that return before the call in it (`if (prefs.sharesFigures) return
 /// true;` gives `prefs.sharesFigures`).
-({String? function, List<String> unless}) dialogGuard(String text, int at) {
+({String? function, List<String> unless, List<String> providers}) dialogGuard(
+  String text,
+  int at,
+) {
   final before = text.substring(0, at);
   final head = RegExp(
     r'^[ \t]*(?:static\s+)?(?:Future<[^\n]*?>|FutureOr<[^\n]*?>|void|bool|'
@@ -532,7 +548,47 @@ List<String> screenDialogs(List<DartSource> files, {int most = 6}) {
     ).allMatches(body))
       g.group(1)!.trim(),
   ];
-  return (function: head?.group(1), unless: unless);
+  // Where each condition's value comes from: a provider read into it.
+  final providers = <String>[];
+  for (final u in unless) {
+    final name = RegExp(r'^!?\s*(\w+)').firstMatch(u)?.group(1);
+    if (name == null) continue;
+    final read = RegExp(
+      '\\b${RegExp.escape(name)}\\s*=\\s*(?:await\\s+)?ref\\s*\\.\\s*'
+      '(?:read|watch)\\s*\\(\\s*(\\w+Provider)',
+    ).firstMatch(body);
+    final provider = read?.group(1);
+    if (provider != null && !providers.contains(provider)) {
+      providers.add(provider);
+    }
+  }
+  return (function: head?.group(1), unless: unless, providers: providers);
+}
+
+/// The dialogs [files] open on their own, unless a condition holds: each
+/// one's title, the conditions and the providers they come from (a seam's
+/// in-between state set one off in three timed runs: a question shown
+/// before its answer, and the app asked for consent over the film).
+List<({String title, List<String> unless, List<String> providers})>
+guardedDialogs(List<DartSource> files) {
+  final out = <({String title, List<String> unless, List<String> providers})>[];
+  for (final f in files) {
+    for (final m in _opens.allMatches(f.text)) {
+      final guard = dialogGuard(f.text, m.start);
+      if (guard.providers.isEmpty) continue;
+      final after = f.text.substring(
+        m.end,
+        (m.end + 500).clamp(0, f.text.length),
+      );
+      final title = _dialogTitle(after);
+      out.add((
+        title: title.isEmpty ? 'a dialog' : '"${title.first}"',
+        unless: guard.unless,
+        providers: guard.providers,
+      ));
+    }
+  }
+  return out;
 }
 
 /// A list of overrides the app's tests share (`List<Override> appOverrides(…)`,
@@ -840,6 +896,12 @@ String describeScreens(String appRoot, List<String> words, {bool kit = false}) {
   final deps = providerDeps(sources, classes);
   // What a screen reads that no shared list fakes: the kit's to fake.
   final leftOver = <DartClass, List<String>>{};
+  // The dialogs a screen opens on its own unless a fake says otherwise.
+  final shut =
+      <
+        DartClass,
+        List<({String title, List<String> unless, List<String> providers})>
+      >{};
   final types = <String>[];
   void addTypes(String text) {
     for (final t in typeNames(text, classes)) {
@@ -904,6 +966,7 @@ String describeScreens(String appRoot, List<String> words, {bool kit = false}) {
     // the rest by name: a screen of many widgets read twenty, and the
     // whole answer ran to 26k tokens.
     leftOver[c] = stillToFake(read, faked, deps, providers);
+    shut[c] = guardedDialogs(files);
     for (final (i, id) in read.take(fullReads).indexed) {
       final p = providers[id]!;
       addTypes(p.kind);
@@ -968,6 +1031,7 @@ String describeScreens(String appRoot, List<String> words, {bool kit = false}) {
           appName: appName,
           riverpod: _riverpodOf(appRoot),
           leftOver: leftOver,
+          shut: shut,
           providers: providers,
           missing: [
             for (final w in words)
@@ -990,6 +1054,12 @@ String kitDraft(
   required String? riverpod,
   required Map<DartClass, List<String>> leftOver,
   required Map<String, ProviderDecl> providers,
+  Map<
+        DartClass,
+        List<({String title, List<String> unless, List<String> providers})>
+      >
+      shut =
+      const {},
   List<String> missing = const [],
 }) {
   final b = StringBuffer()
@@ -1004,7 +1074,10 @@ String kitDraft(
   b
     ..writeln()
     ..writeln('```dart');
-  final scoped = riverpod != null && leftOver.values.any((l) => l.isNotEmpty);
+  final scoped =
+      riverpod != null &&
+      (leftOver.values.any((l) => l.isNotEmpty) ||
+          shut.values.any((l) => l.isNotEmpty));
   if (scoped) b.writeln("import 'package:$riverpod/$riverpod.dart';");
   for (final path in {for (final c in named.values) c.path}..toList()) {
     if (path.startsWith('lib/')) {
@@ -1020,15 +1093,36 @@ String kitDraft(
         ? 'const ${c.name}()'
         : '${c.name}(${args.map((a) => '${a.name}: /* ${a.type} */').join(', ')})';
     final left = riverpod == null ? const <String>[] : leftOver[c] ?? const [];
+    final keep = riverpod == null
+        ? const <
+            ({String title, List<String> unless, List<String> providers})
+          >[]
+        : shut[c] ?? const [];
     b.writeln("    '$id': ReelScreen(");
-    if (left.isEmpty) {
+    if (left.isEmpty && keep.isEmpty) {
       b.writeln('      $make,');
     } else {
       b
         ..writeln('      ProviderScope(')
         ..writeln('        overrides: [');
-      for (final id in left) {
-        b.writeln('          // $id: ${providers[id]?.kind ?? ''}');
+      for (final d in keep) {
+        b.writeln(
+          '          // KEEP SHUT: ${d.title} opens over the film unless '
+          '${d.unless.join(' or ')}: fake ${d.providers.join(' and ')} so it '
+          'holds',
+        );
+      }
+      // The rest on one line, as a hint: in the timed runs none of them
+      // needed a fake, and a line each sent the agent checking each.
+      final rest = [
+        for (final id in left)
+          if (!keep.any((d) => d.providers.contains(id))) id,
+      ];
+      if (rest.isNotEmpty) {
+        b.writeln(
+          '          // the shared lists leave ${rest.join(', ')}: most need '
+          'nothing; fake one only if a still shows it failing',
+        );
       }
       b
         ..writeln('        ],')

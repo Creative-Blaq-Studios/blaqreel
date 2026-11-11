@@ -4,6 +4,18 @@
 
 ### A first film in less time: the storyboard sooner, then real
 
+- **The kit draft says how to keep a dialog shut.** For each dialog a
+  screen opens on its own unless a condition holds, `screens --kit`
+  writes a `// KEEP SHUT:` line in that screen's scope with the provider
+  the condition comes from (`fake intelligencePrefsProvider so it
+  holds`). The same consent dialog had cost three timed runs a fix round.
+- **`render --stills` prints the stills' warnings**, as `stills` does.
+- **The storyboard check reckons words wider** (0.56 of their size a
+  letter, from 0.5), and flags words over a tenth of whose box lies on a
+  phone's screen (a quarter before): a bold title it took for one line
+  wrapped onto the top of the phone in the render.
+- **The kit draft names what the shared lists leave in one comment**,
+  marked as a hint: in two timed runs none of them needed a fake.
 - **A lifted part follows the screen when a seam mounts it afresh.** A
   seam that keys its screen's scope (as the reference advises for a value
   that must arrive) left a part lifted before then showing the old screen

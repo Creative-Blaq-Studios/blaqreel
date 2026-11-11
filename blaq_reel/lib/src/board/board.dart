@@ -1245,7 +1245,10 @@ List<BoardProblem> _check(
           var lines = 0;
           var widest = 0.0;
           for (final line in plain.split('\n')) {
-            final width = line.length * 0.5 * words.size;
+            // Half an em a letter was too narrow for a bold display face:
+            // "Your money, explained." at 40 fitted here and wrapped onto
+            // the phone in the render.
+            final width = line.length * 0.56 * words.size;
             lines += (width / maxW).ceil().clamp(1, 99);
             widest = width > widest ? width : widest;
           }
@@ -1281,7 +1284,9 @@ List<BoardProblem> _check(
           final iy =
               (box.$4 < sc.$4 ? box.$4 : sc.$4) -
               (box.$2 > sc.$2 ? box.$2 : sc.$2);
-          if (ix > 0 && iy > 0 && ix * iy > area * 0.25) {
+          // A tenth: two lines whose second touched the phone's top (its
+          // status bar) read badly and were let through at a quarter.
+          if (ix > 0 && iy > 0 && ix * iy > area * 0.1) {
             add(
               '$short covers the phone\'s screen$where as the shot ends: '
               'move the words or the camera so both read.',

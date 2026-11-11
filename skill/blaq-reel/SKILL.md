@@ -500,10 +500,13 @@ it took three times as long over the host and kit.
    and the fixtures they use), the words on it (what a `tap` or a mark can
    name), the dialogs it can open, and the constructors of the types.
    Then **a kit to start from**: the imports and the `screens:` map, each
-   screen under its id, with a `ProviderScope` that lists (as comments)
-   only what is left to fake once the shared lists are in the host: the
-   providers at the root of it (a clock, a store, a platform), not the
-   ones worked out from them. Put the shared lists in the host's
+   screen under its id, with a `ProviderScope` that names (in one
+   comment) what the shared lists leave: the providers at the root of it
+   (a clock, a store, a platform), not the ones worked out from them. Most
+   need nothing: fake one only if a still shows it failing. A `// KEEP SHUT:` line names a dialog the
+   screen opens over the film on its own unless a condition holds, and
+   the provider to fake so it does (the same consent dialog cost three
+   timed runs a fix round): fake it before anything else. Put the shared lists in the host's
    `ProviderScope`, paste the map into init's kit, and fill what it marks.
    Read the files `init` printed (`! the app's tests already draw screens
    with fakes …`) in the same turn, open a screen's own file only for what

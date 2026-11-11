@@ -188,9 +188,18 @@ final greetingProvider = Provider<String>((ref) {
   return now.hour < 12 ? 'Good morning' : 'Good day';
 });
 final tabProvider = StateProvider<int>((ref) => 0);
+final settingsProvider = FutureProvider<Settings>((ref) => api.settings());
+''');
+      write('lib/menu/views/widgets/send_order.dart', '''
+Future<bool> sendOrder(BuildContext context, WidgetRef ref) async {
+  final settings = await ref.read(settingsProvider.future);
+  if (settings.sendsWithoutAsking) return true;
+  return AppAlert.show(context, title: 'Send this order to the kitchen?');
+}
 ''');
       write('lib/menu/views/screens/menu_screen.dart', '''
 import 'package:cafe/menu/providers.dart';
+import 'package:cafe/menu/views/widgets/send_order.dart';
 
 class MenuScreen extends ConsumerWidget {
   const MenuScreen({super.key, required this.tableId});
@@ -253,10 +262,22 @@ List<Override> _local() => [ordersProvider.overrideWithValue(const []), tabProvi
         contains("import 'package:cafe/menu/views/screens/menu_screen.dart';"),
       );
       expect(out, contains("'menu': ReelScreen("));
-      expect(out, contains('// clockProvider: Provider<DateTime Function()>'));
+      expect(
+        out,
+        contains('// the shared lists leave clockProvider: most need nothing'),
+      );
       expect(out, isNot(contains('// greetingProvider')));
       expect(out, contains('child: MenuScreen(tableId: /* String */),'));
       expect(out, contains("label: 'Menu',"));
+      // And the dialog it opens on its own, with the fake that keeps it shut
+      expect(
+        out,
+        contains(
+          '// KEEP SHUT: "Send this order to the kitchen?" opens over the '
+          'film unless settings.sendsWithoutAsking: fake settingsProvider so '
+          'it holds',
+        ),
+      );
     });
 
     test('given words, then each names its best screen, and a name reads as '

@@ -600,6 +600,14 @@ Future<int> _renderInto(
         '  stills: ${j['contactSheet']} '
         '(${(j['stills'] as List).length} stills, drawn first)',
       );
+      // What `stills` says under each still: words over a phone's screen.
+      for (final s in (j['stills'] as List).cast<Map<String, Object?>>()) {
+        for (final w in s['wordsOverScreen'] as List? ?? const []) {
+          stdout.writeln(
+            '    warning at ${s['seconds']}s (${(s['scenes'] as List).join(' → ')}): $w',
+          );
+        }
+      }
     }
   }
   if (r.options.contains('open') && r['open'] as bool) {
