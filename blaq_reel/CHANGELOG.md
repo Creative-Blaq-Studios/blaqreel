@@ -2,12 +2,12 @@
 
 ## Unreleased (render-3d)
 
-### A first film in less time
+### A first film in less time: the storyboard sooner, then real
 
 - **INSTALL links the skill into every agent's skills folder** (Claude
   Code, Codex, Gemini CLI, Copilot CLI, Cursor, OpenCode and the shared
   `~/.agents/skills`), all to the one `~/.blaqreel` clone, so one pull
-  updates them all.: the storyboard sooner, then real
+  updates them all.
 
 - **`remove` stops a build or render of the app still running** before
   it deletes `app_reels/`, not only the warm stills app: one would have
