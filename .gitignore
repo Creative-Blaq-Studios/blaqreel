@@ -36,6 +36,16 @@ migrate_working_dir/
 
 # ── Local-only / private (kept out of public history) ─────────────
 /blaq_reel/docs/
+# Timing runs and their logs, local to one machine
+/docs/render-speed/
+# Keys never go in a file; these never get committed
+.env
+.env.*
+*.pem
+*.p8
+*.p12
+# What an app's reels make, if one is ever set up inside this repository
+app_reels/out/
 
 # What a failed golden test leaves to look at
 blaq_reel/test/failures/
