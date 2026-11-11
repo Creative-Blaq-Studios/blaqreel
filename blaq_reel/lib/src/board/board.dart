@@ -973,7 +973,10 @@ List<BoardProblem> _check(
     final scene = scenes[shot.scene];
     final a = shot.from - starts[shot.scene], b = shot.to - starts[shot.scene];
     bool inShot(double t) => t >= a - 1e-6 && t < b - 1e-6;
-    if (shot.actions.isEmpty) {
+    // The film's opening and closing shots may hold words alone (a title,
+    // the end card): the skill keeps those, so they are not flagged.
+    final bookend = (k == 0 || k == shots.length - 1) && shot.words.isNotEmpty;
+    if (shot.actions.isEmpty && !bookend) {
       add(
         'Nothing happens in the app: give the shot its action (a seam and '
         'an action, a lift, pointing at what changed) or cut it.',

@@ -97,8 +97,9 @@ class FrameClock extends WidgetsFlutterBinding {
   BinaryMessenger createBinaryMessenger() => _messages;
 
   /// Channels the app's messages on are answered by the clock while it is
-  /// held, rather than reaching the OS: by default the text input system
-  /// and the mouse cursor (see [heldChannelMessages]). Add a channel (with
+  /// held, rather than reaching the OS: by default the text input system,
+  /// the mouse cursor and the platform's own calls (the clipboard, haptics,
+  /// system sounds; see [heldChannelMessages]). Add a channel (with
   /// its codec) to keep a plugin out of a render; remove one to let it
   /// through.
   Map<String, MethodCodec> get isolatedChannels => _messages.isolated;
@@ -251,7 +252,8 @@ class FrameClock extends WidgetsFlutterBinding {
         throw TimeoutException(
           'the frame at $_now did not settle: '
           '${imageCache.pendingImageCount} pictures still decoding, '
-          '${_messages.pending} platform messages unanswered',
+          '${_messages.pending} platform messages unanswered'
+          '${_messages.pending > 0 ? ' (on ${_messages.waitingWords})' : ''}',
           timeout,
         );
       }
@@ -463,6 +465,16 @@ class _CountingMessenger extends BinaryMessenger {
   final BinaryMessenger _inner;
   int pending = 0;
 
+  /// The messages waiting for their answer, by channel: what a frame that
+  /// will not settle is waiting for.
+  final waiting = <String, int>{};
+
+  /// [waiting] in words: `flutter/platform ×2, plugins.x/y`.
+  String get waitingWords => [
+    for (final e in waiting.entries)
+      if (e.value > 0) e.value == 1 ? e.key : '${e.key} ×${e.value}',
+  ].join(', ');
+
   /// Whether the isolated channels are answered here (while held).
   bool isolating = false;
 
@@ -478,6 +490,13 @@ class _CountingMessenger extends BinaryMessenger {
     SystemChannels.textInput.name: SystemChannels.textInput.codec,
     // The pointer's shape on screen: not part of a frame.
     SystemChannels.mouseCursor.name: SystemChannels.mouseCursor.codec,
+    // The platform's own calls: the clipboard a focused field asks about
+    // (`Clipboard.hasStrings`, whose answer the hidden render app never
+    // got, so the frame never settled), haptics, system sounds, the status
+    // bar's style. None changes a frame, and a frame must never depend on
+    // what the person's clipboard holds. Every caller takes no answer as
+    // "nothing there".
+    SystemChannels.platform.name: SystemChannels.platform.codec,
   };
 
   @override
@@ -500,7 +519,11 @@ class _CountingMessenger extends BinaryMessenger {
     final reply = _inner.send(channel, message);
     if (reply == null) return null;
     pending++;
-    return reply.whenComplete(() => pending--);
+    waiting[channel] = (waiting[channel] ?? 0) + 1;
+    return reply.whenComplete(() {
+      pending--;
+      waiting[channel] = waiting[channel]! - 1;
+    });
   }
 
   @override

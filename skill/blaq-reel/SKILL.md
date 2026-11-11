@@ -473,7 +473,10 @@ the last question, do these in this order. The build is the slow part
    ```
 
    Make the starter show a staged screen first (stage it as `home`, or
-   change `phone home` in `first.reel`).
+   change `phone home` in `first.reel`). **Then leave `host.dart` and
+   `kit.dart` alone until the build is done**: an edit during a build may
+   or may not be in it. Keep a list of what the screens still need, and
+   make it all at once after the first sheet (one rebuild).
 3. **Get the music** the brief names, while it builds: `find`, a free
    track (`reference.md` → Finding music: commercial use, its own licence
    page, a tempo for the pace, an entry in `app_reels/music/CREDITS.md`);
@@ -513,8 +516,8 @@ the last question, do these in this order. The build is the slow part
      phone out of the frame, in any shape. Fix the script and write the
      storyboard again until none are left.
    - **look**: a shot where nothing happens in the app (give it the
-     feature happening, or keep it only for a title or the end card), a
-     phone left small.
+     feature happening; the film's opening and closing shots with words,
+     a title and the end card, are not flagged), a phone left small.
 
    **Never show the person a board that still has something to fix.** The
    check is yours: it is printed for you and never shown on the page.
@@ -531,9 +534,12 @@ the last question, do these in this order. The build is the slow part
    dart run blaq_reel render app_reels/shots/<film>.reel --draft  # half size, 15 fps, no blur: about 20 to 40 s
    ```
 
-   Look at the sheet (step 7's checks) and fix what fails without asking:
-   a part that matches no widget, a screen that never settles, words over
-   the app. Then write the storyboard again: with a fresh sheet and draft
+   Look at the sheet and fix what fails without asking (step 7's checks,
+   **the action moments included**: one `stills --at` run of them before
+   the board, not after): a part that matches no widget, a screen that
+   never settles, words over the app. A frame that never settles says
+   which platform channel it waits on (`… unanswered (on <channel>)`): a
+   plugin the host should fake. Then write the storyboard again: with a fresh sheet and draft
    it **shows the app's real frames** (the command prints `Real frames: the
    draft, N stills`), its player plays the draft and a click on a panel
    plays that shot. Tell the person in one line that the board now shows
@@ -631,7 +637,7 @@ rounds, and write the answer to the brief.
 | `length` and `pace` | About length ÷ the pace's scene length scenes, each held, lifted and joined at the pace's numbers (`reference.md` → The brief). A 30 s steady film: about 4 scenes of 6 to 8 s. |
 | `features` | A scene each, in the brief's order, on the screen staged for it, showing the feature happening through the app's seams (below). |
 | `look` | `ground`: the app's page colour into a slightly deeper tone of it for `app colours`, else the named ground's two colours (`reference.md` → The brief), or `ground image "<path>"`. |
-| `joins` | That join between every scene, one direction all film (`push left`, `crossfade`, `zoom-through`); `morph` is a `morph <name>` on the part that carries over, across a short crossfade. |
+| `joins` | That join between every scene, one direction all film (`push left`, `crossfade`, `zoom-through`); `morph` is a `morph <name>` on the part that carries over, across a short crossfade; `varied`: a different join each time, picked in the beat plan (`TECHNIQUES.md` → the variety rules), no join twice running. |
 | `sound` | `voice and music`: `music` and a `voice` line a scene. `music only`: `music` and cues. `voice only`: the voice and cues. `none`: cues only. |
 | `music` | `find`: the free track you found (step 5), its licence in `app_reels/music/CREDITS.md`. Left out or `pad`: `dart run blaq_reel sfx --pad <length + 1>` and say it is a placeholder. A path: that file, kept in `app_reels/music/`. |
 | `title`, `line <scene>` | The film's `title`, and each scene's `voice` line (or its `text`, with no voice), word for word. |

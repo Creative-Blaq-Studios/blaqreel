@@ -240,7 +240,16 @@ const briefKeys = <String, List<String>?>{
 /// The keys round 1 answers, which every brief has.
 const briefRequired = ['asks', 'shape', 'length', 'sound'];
 
-const _joins = ['push', 'crossfade', 'morph', 'zoom-through', 'cut'];
+const _joins = [
+  'push',
+  'crossfade',
+  'morph',
+  'zoom-through',
+  'cut',
+  // A different join each time, chosen scene by scene (TECHNIQUES.md's
+  // variety rules): what most people mean when they do not pick one.
+  'varied',
+];
 const _extras = ['none', 'clips', 'alpha', 'layers'];
 
 /// `app_reels/brief.md`, read.

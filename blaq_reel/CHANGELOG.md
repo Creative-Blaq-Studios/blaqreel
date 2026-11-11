@@ -31,7 +31,20 @@
   app's own folder to the editor, over the root's. The editor had quietly
   built against BlaqReel's repository instead of a local copy.
 - **The brief's notes**: a line under `## Notes` that starts like an
-  answer (`- Music: from Mixkit`) is a note, not a mistake.
+  answer (`- Music: from Mixkit`) is a note, not a mistake. `joins:
+  varied` is an answer: a different join each time, from the beat plan.
+- **A field that takes the focus no longer stops a render.** A phone that
+  faded in or out remade the app's screen (losing its state), and a text
+  field that takes the focus as it opens asked the platform whether the
+  clipboard held text, an answer the hidden render app never got: the
+  frame never settled and the run stopped. The screen now keeps its place
+  and state whatever is wrapped round it, and the clock answers the
+  platform's own calls (the clipboard, haptics, system sounds) itself, as
+  it does the text input. A frame that does not settle names the channel
+  it waits on.
+- **The storyboard check** no longer asks you to look at the film's
+  opening and closing shots for doing nothing in the app when they hold
+  words (a title, the end card).
 
 ### Faster renders: motion blur on the GPU, the Mac's own encoder
 

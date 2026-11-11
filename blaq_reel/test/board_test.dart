@@ -216,8 +216,9 @@ void main() {
         'nothing to fix', () {
       final board = boardOf(calm, screens: screens);
       expect(board.problems.where((p) => p.fix), isEmpty);
-      // The opening and the receipt do nothing: things to look at.
-      expect(board.problems.map((p) => p.shot), [0, 2]);
+      // The receipt does nothing: a thing to look at. The opening does
+      // nothing either, but it holds the title, which the skill allows.
+      expect(board.problems.map((p) => p.shot), [2]);
       expect(
         board.problems.every(
           (p) => !p.fix && p.message.startsWith('Nothing happens in the app'),

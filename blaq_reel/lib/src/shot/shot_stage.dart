@@ -440,13 +440,21 @@ class _ShotStageState extends State<ShotStage> {
   );
   late final ui.Path _clip = _spec.screenPath();
   // Built once: the host's wrap holds the app's scopes, which must not be
-  // made again every frame.
-  late final Widget _mount = ScreenMount(
-    host: widget.host,
-    screen: _screen,
-    device: _device,
-    boundary: _screenKey,
-    statusBar: widget.kit.statusBar ?? const ReelStatusBar(),
+  // made again every frame. Keyed globally, so a change in what is wrapped
+  // round it (the phone fading out to nothing and back, a soft focus, a
+  // wireframe) moves the app's screen rather than making it again: made
+  // again, it would lose its state, and a field that takes the focus as it
+  // opens would ask the platform again.
+  final _mountKey = GlobalKey(debugLabel: 'screen mount');
+  late final Widget _mount = KeyedSubtree(
+    key: _mountKey,
+    child: ScreenMount(
+      host: widget.host,
+      screen: _screen,
+      device: _device,
+      boundary: _screenKey,
+      statusBar: widget.kit.statusBar ?? const ReelStatusBar(),
+    ),
   );
   late StageState _now = evaluate(
     widget.scene,

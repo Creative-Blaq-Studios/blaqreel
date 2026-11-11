@@ -329,7 +329,7 @@ ground stage #0B1020 #1E1B4B #6D7CFF #3B3F9E #C7D2FE
 
 ### Keys: `at <time> …`
 
-A key line keys every property it names at that time, arriving along its `ease` (smooth when left out). The editor writes one line per time and ease, its properties in this order:
+A key line keys every property it names at that time, arriving along its `ease` (smooth when left out). **A property's first key holds back to the start**, and its last holds on to the end: `at 3.5s opacity 0%` alone is invisible from 0 s, so a phone that should show first and fade later needs `at 0s opacity 100%` too. The editor writes one line per time and ease, its properties in this order:
 
 | Clause | Property | Value | Where |
 | --- | --- | --- | --- |

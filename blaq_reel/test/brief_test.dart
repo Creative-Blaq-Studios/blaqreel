@@ -167,6 +167,11 @@ void main() {
       expect(Brief.parse('- shape: all (agent)').shapes, briefShapes.keys);
     });
 
+    test('Given joins: varied, when read, then it is a join', () {
+      final b = Brief.parse('$_full\n- joins: varied (person)\n');
+      expect(b.problems.where((p) => p.error), isEmpty);
+    });
+
     test('Given notes under ## Notes that start like answers, when read, '
         'then they are left alone', () {
       final b = Brief.parse(_full);
