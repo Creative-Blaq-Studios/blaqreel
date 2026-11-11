@@ -47,6 +47,7 @@ import '../doc/touch.dart';
 import '../doc/words.dart'
     show
         LogoAppear,
+        WordEmphasis,
         countedWords,
         easeOutBack,
         easeOutCubic,
@@ -3565,6 +3566,24 @@ class TextOnFrame extends StatelessWidget {
   /// The kit's accent, for words in {braces} that set none of their own.
   final Color? accent;
 
+  /// [accent] as the words draw it: deepened (or lifted) until it reads
+  /// where they sit, judged from their own ink (dark words are set on a
+  /// light ground), as a mark's is. A pale brand accent (a butter yellow)
+  /// on a light studio ground was unreadable at full strength. Words that
+  /// name their own `accent` keep it as written, and so does a box behind
+  /// accent words (`emphasis box`): it is the brand's colour as a fill, and
+  /// the words on it take the page's colour.
+  Color get readableAccent {
+    final kit = accent ?? const Color(0xFFFF6B00);
+    if (state.words.emphasis == WordEmphasis.box) return kit;
+    return readableOn(
+      kit,
+      state.color.computeLuminance() < 0.4
+          ? const Color(0xFFF2F2F4)
+          : const Color(0xFF17181A),
+    );
+  }
+
   /// The colour accent words take on a box (the page's).
   final Color? onAccent;
 
@@ -3769,7 +3788,7 @@ class TextOnFrame extends StatelessWidget {
           state: state,
           accent: state.words.accent.isNotEmpty
               ? Color(state.words.accent.first)
-              : accent ?? const Color(0xFFFF6B00),
+              : readableAccent,
           style: styleOf(type, state),
           width: width,
           icons: icons,
@@ -3808,7 +3827,7 @@ class TextOnFrame extends StatelessWidget {
         look: state.words,
         t: state.t,
         from: state.from,
-        accent: [accent ?? const Color(0xFFFF6B00)],
+        accent: [readableAccent],
         onAccent: onAccent ?? const Color(0xFFFFFFFF),
         style: style,
         held: held,

@@ -32,6 +32,7 @@ String timingLine(Map<String, Duration> spent, Map<String, Object?>? timings) {
   }
 
   add('check', spent['check']);
+  add('build', spent['build']);
   add('warm start', spent['warm start']);
   if ((spent['lock'] ?? Duration.zero) > const Duration(milliseconds: 200)) {
     add('lock', spent['lock']);

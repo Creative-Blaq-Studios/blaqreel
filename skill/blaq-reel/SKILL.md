@@ -552,7 +552,9 @@ it took three times as long over the host and kit.
      the film's opening and closing shots with words are not flagged), a
      phone left small. Shots are cut at the camera's keys, so a camera key
      before a scene's first action makes a shot of its own: key the camera
-     at or after the action, or let the move run on into it.
+     at or after the action, or let the move run on into it. A key after a
+     scene's last action does the same at its end: let the last move run
+     to the scene's end.
 
    **Never show the person a board that still has something to fix.** The
    check is yours: it is printed for you and never shown on the page.
@@ -790,8 +792,9 @@ What to put in:
   phone's foot in the top 79% of the frame (captions sit 150 points above
   its foot): `distance` 23 or more with `aim y` about `-0.4`, as the
   starter does. `reference.md` → Framing has the numbers. Key the camera
-  at or after a scene's first action, not before it: shots are cut at
-  its keys, and a shot before the action has nothing happening in it.
+  at or after a scene's first action, not before it, and end its last
+  move at the scene's end: shots are cut at its keys, and a shot before
+  the first action or after the last has nothing happening in it.
 - **The app acting**: `type "<words>" at … for …` into a host seam (the
   speech seam by default), `tap ["<widget>"]` (a real press, with a touch
   mark drawn on it), `touch ["<widget>"]` (the mark alone, nothing
@@ -829,8 +832,9 @@ What to put in:
   part with a streak of light once, for the moment it is ready. `blur for
   <t>` is a join out of focus into the next scene. `motion blur` under
   `export` smears what moves fast in the final render (a whip of the
-  camera, a card flying in); it costs eight drawings a frame, so use it
-  when a film has fast moves. A ghost is soft by default, a space where the
+  camera, a card flying in); it costs eight drawings a frame where things
+  move fast (frames that hold still or move slowly are drawn once), so use
+  it when a film has fast moves. A ghost is soft by default, a space where the
   part was; keep it that way.
 - **One continuous take**: a scene can hold several beats (a lift, a
   tap, the camera going into a part) without a join. `becomes <part>`
@@ -924,6 +928,12 @@ script, before anything is drawn:
   screen as the mark starts (about half a second), so the mark's first
   moment is a scroll. For a calmer shot, `scroll … by <points>` (down is
   positive) a second before, then mark it.
+- **The app's own dialog over a screen** (a consent, a permission, "are
+  you sure?"): a seam's in-between state set off the app's own code (a
+  question shown without its answer made the app ask to send figures to an
+  AI). Make the seam land the whole state at once, or give the fake the
+  answer already (consent given). `screens` lists the dialogs each screen
+  can open.
 - **Brackets or a ring on a small label** ("INVITE CODE" over the code)
   frame the label: point at the value itself.
 - **`point` dims the whole screen** (about a third) while it shows, rings

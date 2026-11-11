@@ -293,17 +293,28 @@ class MacReelRun {
   void _say(String s) => stdout.writeln(s);
 
   /// How long each stage of the command took, in the command's own words
-  /// (`check`, `lock`, `launch`, `app`, `quit`), for the timing line.
+  /// (`check`, or `build` when it built, `lock`, `launch`, `app`, `quit`),
+  /// for the timing line.
   final spent = <String, Duration>{};
 
   /// The executable to launch: `--app`, else the app's build (made first
   /// when stale).
   Future<String> app() async {
     final w = Stopwatch()..start();
+    var built = false;
     try {
-      return await macAppOf(r, usage, root: root, log: (m) => _say('  $m'));
+      return await macAppOf(
+        r,
+        usage,
+        root: root,
+        log: (m) {
+          if (m.startsWith('built in')) built = true;
+          _say('  $m');
+        },
+      );
     } finally {
-      spent['check'] = w.elapsed;
+      // A build is named as one: it was "check 61.9 s" in the timing line.
+      spent[built ? 'build' : 'check'] = w.elapsed;
     }
   }
 

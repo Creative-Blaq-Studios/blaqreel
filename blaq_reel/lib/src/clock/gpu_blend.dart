@@ -165,3 +165,50 @@ Future<CapturedFrame> readImage(ui.Image image, {bool straight = false}) async {
   }
   return (most: most, pixels: pixels);
 }
+
+/// Whether [a] and [b] (opaque frames of one size) look the same: both
+/// drawn at a quarter of their size, averaged, the second as a difference
+/// over the first, no channel of any spot differs by more than
+/// [tolerance] of 255. A motion blur draws a frame once when nothing on it
+/// changed since the frame before: a still frame has nothing to smear,
+/// and its seven other drawings were most of a blurred render's time.
+/// Movement under a pixel or two is not seen, nor needs a smear.
+Future<bool> looksSame(ui.Image a, ui.Image b, {int tolerance = 4}) async {
+  if (a.width != b.width || a.height != b.height) return false;
+  final w = math.max(1, (a.width / 4).ceil());
+  final h = math.max(1, (a.height / 4).ceil());
+  final src = Rect.fromLTWH(0, 0, a.width.toDouble(), a.height.toDouble());
+  final dst = Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble());
+  final recorder = ui.PictureRecorder();
+  ui.Canvas(recorder)
+    ..drawImageRect(a, src, dst, Paint()..filterQuality = FilterQuality.medium)
+    ..drawImageRect(
+      b,
+      src,
+      dst,
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..blendMode = BlendMode.difference,
+    );
+  final picture = recorder.endRecording();
+  final small = await picture.toImage(w, h);
+  picture.dispose();
+  try {
+    final bytes = await small.toByteData();
+    if (bytes == null) return false;
+    final data = bytes.buffer.asUint8List(
+      bytes.offsetInBytes,
+      bytes.lengthInBytes,
+    );
+    for (var i = 0; i + 2 < data.length; i += 4) {
+      if (data[i] > tolerance ||
+          data[i + 1] > tolerance ||
+          data[i + 2] > tolerance) {
+        return false;
+      }
+    }
+    return true;
+  } finally {
+    small.dispose();
+  }
+}

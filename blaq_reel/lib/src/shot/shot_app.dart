@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'dart:typed_data';
 
 import 'package:flutter/scheduler.dart';
@@ -913,11 +914,22 @@ class _ShotRender {
   /// drawings, evenly; where things move fast, closer together, so nothing
   /// moves more than a few pixels from one drawing to the next (64 at
   /// most): a fast fall smears, and does not step.
+  ///
+  /// When [still] says the first drawing is the same as the frame before's
+  /// last, nothing is moving: that drawing is the frame. When [slow] says
+  /// the first two drawings look the same, and the phones and parts moved
+  /// under [slowest] pixels across the whole shutter, nothing moves fast
+  /// enough to smear (a drifting ground, a slow camera): the first drawing
+  /// is the frame (the second weighs nothing). A smear under a pixel or two
+  /// cannot be seen, and those frames were most of a blurred render.
   Future<({List<T> drawings, List<double> weights, int redraws})> _shutter<T>(
     int n,
     MotionBlur blur,
-    Future<T> Function() capture,
-  ) async {
+    Future<T> Function() capture, {
+    Future<bool> Function(T first)? still,
+    Future<bool> Function(T a, T b)? slow,
+  }) async {
+    const slowest = 2.0;
     const most = 64, apart = 3.0;
     final open = blur.shutter.clamp(0.0, 360.0) / 360;
     final a = -open / 2, b = open / 2;
@@ -930,6 +942,9 @@ class _ShotRender {
     redraws += await _frame(n, o);
     drawings.add(await capture());
     times.add(o);
+    if (still != null && await still(drawings.first)) {
+      return (drawings: drawings, weights: const [1.0], redraws: redraws);
+    }
     var before = app._handle.motionMarks();
     var step = widest;
     while (o < b - 1e-9 && drawings.length < most) {
@@ -950,6 +965,17 @@ class _ShotRender {
       final taken = o - times.last;
       times.add(o);
       before = marks;
+      if (drawings.length == 2 &&
+          slow != null &&
+          taken > 0 &&
+          moved * (b - a) / taken < slowest &&
+          await slow(drawings[0], drawings[1])) {
+        return (
+          drawings: drawings,
+          weights: const [1.0, 0.0],
+          redraws: redraws,
+        );
+      }
       step = moved <= 0 || taken <= 0
           ? widest
           : (apart * taken / moved).clamp(narrowest, widest);
@@ -1142,7 +1168,11 @@ class _ShotRender {
         '${gpu == null ? 'CPU' : 'GPU'}',
       );
     }
-    var mostDrawings = 1, allDrawings = 0;
+    var mostDrawings = 1, allDrawings = 0, stillFrames = 0;
+    // The last drawing of the frame before, kept to see whether anything
+    // moved since (an opaque film only: a see-through one draws every
+    // frame in full).
+    ui.Image? last;
     // The GPU's average against the CPU's, on the frames checked.
     var checked = 0, checkMost = 0, checkPixels = 0;
     final clockWatch = Stopwatch()..start();
@@ -1161,20 +1191,38 @@ class _ShotRender {
         redraws += await _frame(n);
         frame = await capture();
       } else if (gpu != null) {
+        final before = last;
         final shot = await _shutter(
           n,
           blur,
           () => captureImage(app._stageKey, pixelRatio: app._ratio),
+          still: before == null || straight || config.blurCheck > 0
+              ? null
+              : (ui.Image first) => looksSame(before, first),
+          slow: straight || config.blurCheck > 0
+              ? null
+              : (ui.Image a, ui.Image b) => looksSame(a, b, tolerance: 8),
         );
         redraws += shot.redraws;
         mostDrawings = math.max(mostDrawings, shot.drawings.length);
         allDrawings += shot.drawings.length;
+        // The one drawing that weighs anything, for a still or slow frame.
+        final only = shot.weights.where((w) => w > 0).length == 1
+            ? shot.drawings[shot.weights.indexWhere((w) => w > 0)]
+            : null;
+        if (only != null) stillFrames++;
+        before?.dispose();
+        last = shot.drawings.last.clone();
         try {
-          final mean = await gpu.blend(shot.drawings, shot.weights);
-          try {
-            frame = await readImage(mean, straight: straight);
-          } finally {
-            mean.dispose();
+          if (only != null) {
+            frame = await readImage(only, straight: straight);
+          } else {
+            final mean = await gpu.blend(shot.drawings, shot.weights);
+            try {
+              frame = await readImage(mean, straight: straight);
+            } finally {
+              mean.dispose();
+            }
           }
           if (config.blurCheck > 0 && (n - from) % config.blurCheck == 0) {
             final cpu = averageFrames([
@@ -1240,12 +1288,13 @@ class _ShotRender {
         '(${moved.first}); frames after it may not match another launch',
       );
     }
+    last?.dispose();
     clock.release();
     if (blur != null) {
       _note(
         'motion blur: at most $mostDrawings drawings in a frame, '
         '${(allDrawings / math.max(1, to - from)).toStringAsFixed(1)} on '
-        'average',
+        'average; $stillFrames frames still or slow, drawn once',
       );
       if (checked > 0) {
         _note(
@@ -1318,6 +1367,7 @@ class _ShotRender {
           'blend': gpu == null ? 'cpu' : 'gpu',
           'mostDrawings': mostDrawings,
           'meanDrawings': allDrawings / math.max(1, to - from),
+          'stillFrames': stillFrames,
           if (checked > 0)
             'check': {
               'frames': checked,

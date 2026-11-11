@@ -62,6 +62,11 @@ class BasketScreen extends HookConsumerWidget {
 class _Hidden extends StatelessWidget {}
 ''');
     write('lib/features/basket/views/widgets/basket_list.dart', '''
+Future<void> confirm(BuildContext context) => AppAlert.show(
+  context,
+  title: 'Empty your basket?',
+);
+
 class BasketList extends ConsumerWidget {
   const BasketList({super.key});
 
@@ -129,7 +134,12 @@ void main() {
       );
       expect(out, isNot(contains('storeProvider')));
       // And the words on it, and the item and the tag it names
-      expect(out, contains('"Your basket", "Pay now", "Nothing here yet"'));
+      expect(
+        out,
+        contains(
+          '"Your basket", "Pay now", "Empty your basket?", "Nothing here yet"',
+        ),
+      );
       expect(
         out,
         contains(
@@ -137,6 +147,14 @@ void main() {
         ),
       );
       expect(out, contains('Tag(String label)'));
+      // And the dialog its list can open, by its title
+      expect(
+        out,
+        contains(
+          'opens: "Empty your basket?" '
+          '(lib/features/basket/views/widgets/basket_list.dart:1)',
+        ),
+      );
     });
 
     test('given a word that names no screen, then it says how to list '

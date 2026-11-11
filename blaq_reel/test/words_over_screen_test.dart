@@ -101,4 +101,77 @@ void main() {
     );
     expect(wordsCover(_rect(70, 100, 470, 900), lines), isTrue);
   });
+
+  group('the accent words take', () {
+    TextState words(Color ink) => TextState(
+      id: 'text-0',
+      text: 'Shared money, {no awkward chats}.',
+      size: 40,
+      weight: 800,
+      color: ink,
+      visible: true,
+      pose: const Pose(),
+    );
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance(), lb = b.computeLuminance();
+      return (la > lb ? la + 0.05 : lb + 0.05) /
+          (la > lb ? lb + 0.05 : la + 0.05);
+    }
+
+    test('given a butter accent and dark words (a light ground), then it is '
+        'deepened until it reads on a light ground, in the same hue', () {
+      const butter = Color(0xFFF5D36B);
+      final drawn = TextOnFrame(
+        state: words(const Color(0xFF111114)),
+        centre: Offset.zero,
+        width: 400,
+        textKey: GlobalKey(),
+        accent: butter,
+      ).readableAccent;
+      expect(contrast(drawn, const Color(0xFFF2F2F4)), greaterThan(2.6));
+      expect(
+        (HSLColor.fromColor(drawn).hue - HSLColor.fromColor(butter).hue).abs(),
+        lessThan(2),
+      );
+    });
+
+    test('given a butter accent as a box behind the words, then the box '
+        'keeps the brand\'s butter', () {
+      const butter = Color(0xFFF5D36B);
+      final boxed = TextState(
+        id: 'text-0',
+        text: 'Shared money, {no awkward chats}.',
+        size: 40,
+        weight: 800,
+        color: const Color(0xFF111114),
+        visible: true,
+        pose: const Pose(),
+        words: const WordsLook(emphasis: WordEmphasis.box),
+      );
+      expect(
+        TextOnFrame(
+          state: boxed,
+          centre: Offset.zero,
+          width: 400,
+          textKey: GlobalKey(),
+          accent: butter,
+        ).readableAccent,
+        butter,
+      );
+    });
+
+    test('given an accent that already reads, then it is drawn as it is', () {
+      const deep = Color(0xFF9C6B00);
+      expect(
+        TextOnFrame(
+          state: words(const Color(0xFF111114)),
+          centre: Offset.zero,
+          width: 400,
+          textKey: GlobalKey(),
+          accent: deep,
+        ).readableAccent,
+        deep,
+      );
+    });
+  });
 }

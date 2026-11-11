@@ -461,6 +461,36 @@ List<String> screenWords(Iterable<String> texts, {int most = 14}) {
   return out.toList();
 }
 
+final _opens = RegExp(
+  r'\b(?:show\w*Dialog|showModalBottomSheet|showCupertinoModalPopup|'
+  r'showGeneralDialog|\w*(?:Alert|Dialog|Sheet|Popup|Modal)\w*\.show\w*)'
+  r'\s*(?:<[^>(]*>)?\s*\(',
+);
+
+/// The dialogs and sheets [files] can open, each named by the first words
+/// after its call (its title, most often) and where it is: a seam's
+/// in-between state can set one off over the film (a question shown before
+/// its answer, and the app asked for consent). At most [most].
+List<String> screenDialogs(List<DartSource> files, {int most = 6}) {
+  final out = <String>[];
+  for (final f in files) {
+    for (final m in _opens.allMatches(f.text)) {
+      final line = '\n'.allMatches(f.text.substring(0, m.start)).length + 1;
+      final after = f.text.substring(
+        m.end,
+        (m.end + 500).clamp(0, f.text.length),
+      );
+      final title = screenWords([after], most: 1);
+      out.add(
+        '${title.isEmpty ? m.group(0)!.replaceAll(RegExp(r'\s*\($'), '') : '"${title.first}"'}'
+        ' (${f.path}:$line)',
+      );
+      if (out.length >= most) return out;
+    }
+  }
+  return out;
+}
+
 /// Where the app's tests and harness ([fakes], paths and texts) override
 /// [provider]: how many times, and the first line that does.
 ({int count, String? first}) overridesOf(
@@ -607,6 +637,13 @@ String describeScreens(String appRoot, List<String> words) {
     final said = screenWords(files.map((f) => f.text));
     if (said.isNotEmpty) {
       b.writeln('  words: ${said.map((w) => '"$w"').join(', ')}');
+    }
+    final asks = screenDialogs(files);
+    if (asks.isNotEmpty) {
+      b.writeln(
+        '  opens: ${asks.join(', ')}: keep these shut in the film '
+        '(the fakes give the answer)',
+      );
     }
   }
   // The types, and the app's types their fields name, once each.

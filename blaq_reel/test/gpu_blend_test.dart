@@ -96,4 +96,38 @@ void main() {
       });
     }
   });
+
+  group('a still frame', () {
+    testWidgets('given the same frame twice, then it looks the same; given '
+        'a box moved four pixels, then it does not', (tester) async {
+      await tester.runAsync(() async {
+        // Given a grey frame with a dark box, the same again, and the box
+        // moved four pixels right
+        CapturedFrame boxAt(int x) {
+          const w = 96, h = 64;
+          final p = Uint8List(w * h * 4);
+          for (var y = 0; y < h; y++) {
+            for (var k = 0; k < w; k++) {
+              final inBox = k >= x && k < x + 20 && y >= 20 && y < 40;
+              final i = (y * w + k) * 4;
+              p[i] = p[i + 1] = p[i + 2] = inBox ? 20 : 200;
+              p[i + 3] = 255;
+            }
+          }
+          return CapturedFrame(w, h, p, true);
+        }
+
+        final a = await _image(boxAt(30));
+        final same = await _image(boxAt(30));
+        final moved = await _image(boxAt(34));
+
+        // Then the copy looks the same and the moved one does not
+        expect(await looksSame(a, same), isTrue);
+        expect(await looksSame(a, moved), isFalse);
+        for (final i in [a, same, moved]) {
+          i.dispose();
+        }
+      });
+    });
+  });
 }

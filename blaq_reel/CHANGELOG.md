@@ -93,7 +93,8 @@
   blaq_reel screens wallet budgets` prints each matching screen's
   constructor, the providers it and its widgets read (with their types),
   where the app's own tests already override each one, the words on it,
-  and the constructors of the data types. A first film's host and kit
+  the dialogs it can open (to keep shut: a consent dialog over a film's
+  answer cost a fix round), and the constructors of the data types. A first film's host and kit
   took about thirty reads of one fact each, most of five minutes.
 - **A host written from the app's fakes builds at once.** The first
   `init` gives the editor package the test packages those fakes import
@@ -102,6 +103,18 @@
 
 ### Faster renders: motion blur on the GPU, the Mac's own encoder
 
+- **Motion blur draws a slow frame once.** A frame where nothing changed
+  since the one before, or whose first two drawings look the same while no
+  phone or part moves 2 pixels across the shutter, is its first drawing:
+  a smear that small cannot be seen. A 60 s film's frames took 76 s
+  where they took 123 s (4.9 drawings a frame on average, not 8.4), and
+  frames where something jumped or popped mid-shutter are clean where
+  eight drawings had left a double image.
+- **Accent words read on any ground.** Words in `{braces}` take the
+  kit's accent deepened (or lifted) until it reads where they sit, as the
+  pointing marks already did: a butter yellow on a light ground was
+  unreadable and cost a fix round. An `accent` the words name, and the
+  box of `emphasis box`, keep the colour as it is.
 - **Motion blur is blended on the GPU.** A blurred frame's 8 or more
   drawings stay GPU images, a shader averages them eight at a time, and
   the frame is read back once, where each drawing was read back (8 MB at
