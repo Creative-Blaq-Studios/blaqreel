@@ -83,10 +83,11 @@ The flow is ordered so the person waits as little as possible:
 - **The questions come first** (steps 2 and 4). The dependency, the
   doctor, `init` and the starter build (`build`) run in the background
   while round 1 is on screen; they do not depend on the answers.
-- **Straight after the last answer** (step 5): the host and kit and the
-  script, written side by side (by a second agent where your environment
-  has one), and the storyboard shown: a page made from the script in a
-  moment, that plays. The starter build has been running since round 1.
+- **Straight after the last answer** (step 5): the host and kit, their
+  build started in the background, the script written while it builds,
+  and the storyboard shown: a page made from the script in a moment, that
+  plays. The starter build has been running since round 1, so this build
+  is a quick one.
 - **Then the real frames**: the stills and a draft of the film are drawn,
   and the board fills in with the app's real frames and plays the draft.
   The final render starts in the background as soon as they pass your
@@ -462,28 +463,33 @@ they approved, `(agent)` for what you chose.
 Read any line init printed with `!`: they are things to do (most often
 "the starter shows `home`, which kit.dart does not stage yet").
 
-### 5. The screens and the script side by side, then the storyboard
+### 5. The screens, then the script while they build, then the storyboard
 
 **The person sees the film's storyboard a few minutes after their last
-answer, and its real frames a few minutes after that.** Two pieces of
+answer, and its real frames a minute or two after that.** Two pieces of
 writing stand between them and the film: the host and kit (the app's
-screens with fakes) and the script. Neither needs the other, so write them
-at the same time. The starter build (`init && build`, step 4) is already
-running, so the build after the host is a quick incremental one.
+screens with fakes and seams) and the script. Write the host and kit
+first and start their build, then write the script while it builds. The
+starter build (`init && build`, step 4) is already done by then, so this
+build is an incremental one (about a minute). Write both yourself: a
+second agent starts with none of what you have read, and in a timed run
+it took three times as long over the host and kit.
 
 1. **Name the seams first**, in one line for yourself: one per thing the
    film makes the app do with data (`speech` for words heard, `amount` for
    a keypad, `ask` for a question), so the script and the host agree.
 2. **The host and the kit** (below), from the files `init` printed (`! the
    app's tests already draw screens with fakes …`): read those first, then
-   the screens the brief names. **If your environment can run a second
-   agent, give it this** (the files init printed, the brief's feature ids
-   as kit ids, the seam names, and The host and the kit below) and write
-   the script yourself meanwhile. Otherwise write the host and kit first,
-   start `dart run blaq_reel build` in the background, and write the
-   script while it builds. Either way, once the host and kit are written,
-   leave the Dart in `app_reels/` alone until the next build is done
-   (BlaqReel builds again when a source changed while a build ran).
+   the screens the brief names, and write the host, the kit and the seams
+   in one go. Then **start the build in the background**:
+
+   ```bash
+   dart run blaq_reel build   # incremental after the starter build: about a minute
+   ```
+
+   and leave the Dart in `app_reels/` alone until it is done (BlaqReel
+   builds again when a source changed while a build ran). Write the music
+   and the script (items 3 and 4) meanwhile.
 3. **Get the music** the brief names: `find`, a free track (`reference.md`
    → Finding music: commercial use, its own licence page, a tempo for the
    pace, an entry in `app_reels/music/CREDITS.md`); a path, the person's
@@ -534,9 +540,9 @@ running, so the build after the host is a quick incremental one.
    yes, or tell me what to change". Never list the beats in the message:
    the page shows them. To show it on another device, serve the app's
    folder (not the page's alone), so the page finds the music and frames.
-7. **Draw the film for real** as soon as the host and kit are written and
-   the board is shown, in one shell call (the person sees none of this
-   until it is on the board):
+7. **Draw the film for real** as soon as the board is shown (the build is
+   done by then), in one shell call (the person sees none of this until it
+   is on the board):
 
    ```bash
    dart run blaq_reel stills app_reels/shots/<film>.reel --also actions   # builds first (about a minute), then the sheet and each action's moment
@@ -546,7 +552,8 @@ running, so the build after the host is a quick incremental one.
 
    `--also actions` adds each of the app's actions at the moment it shows
    best (just into a tap, the end of typing), worked out from the script.
-   Look at the sheet and fix what fails without asking (step 7's checks,
+   Start the final render now (item 8), then look at the sheet and fix
+   what fails without asking (step 7's checks,
    **every word on every still read for a real company's name**): a part
    that matches no widget, a screen that never settles, words over the
    app, a press that lands wrong. A frame that never settles says which
@@ -555,10 +562,11 @@ running, so the build after the host is a quick incremental one.
    the app's real frames** (the command prints `Real frames: the draft, N
    stills`). Tell the person in one line that the board now shows the
    real app.
-8. **Start the final render now, in the background** (step 8's `render`),
-   as soon as your checks of the sheet pass: it takes one to three
-   minutes, so it is done or nearly done when they say yes. If they give
-   notes instead, stop it first:
+8. **Start the final render in the background as soon as the sheet and
+   draft are drawn** (step 8's `render`), then look at them: it takes one
+   to three minutes, so it runs while you check and while the person
+   reads. If your checks find something to fix, or the person gives notes,
+   stop it first:
 
    ```bash
    dart run blaq_reel render app_reels/shots/<film>.reel --cancel   # stops it, its app and its lock, in a second or two

@@ -57,9 +57,11 @@
   one run (the action moments with one warm-up). **`--also actions`**
   works out each of the app's actions' best moment from the script (just
   into a tap, the end of typing), so nobody adds up scene lengths.
-- **The host and kit and the script are written side by side** (by a
-  second agent where there is one), and the skill lists the first
-  sheet's usual faults to write out before anything is drawn.
+- **The script is written while the host's build runs**, and the final
+  render starts as soon as the sheet and draft are drawn, running while
+  the agent checks them; the skill lists the first sheet's usual faults
+  to write out before anything is drawn. (A second agent for the host and
+  kit was tried and dropped: starting cold, it took three times as long.)
 - **The storyboard check** no longer counts a faded-out phone as out of
   the frame, and counts an action in every shot it runs through.
 - **`doctor`** takes the starter film on a screen the kit does not stage
