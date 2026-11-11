@@ -101,12 +101,30 @@ git -C ~/.blaqreel checkout -t origin/main
 Then make the skill available to yourself, the way your agent loads
 instructions:
 
-| Agent | Do |
+Most agents now load skills from a folder in your home: link the skill
+into each one you use, so they all read the one clone and
+`git -C ~/.blaqreel pull` updates every one of them.
+
+| Agent | Skills folder |
 | --- | --- |
-| Claude Code | `mkdir -p ~/.claude/skills && ln -sfn ~/.blaqreel/skill/blaq-reel ~/.claude/skills/blaq-reel` |
-| Codex | add a line to `~/.codex/AGENTS.md` (create it if needed): `For promo videos of a Flutter app, follow ~/.blaqreel/skill/blaq-reel/SKILL.md and its reference.md.` |
-| Cursor | add `.cursor/rules/blaq-reel.mdc` in the app saying the same, with `alwaysApply: false` and a description mentioning promo videos |
-| Other | read `~/.blaqreel/skill/blaq-reel/SKILL.md` and `reference.md` now |
+| Claude Code | `~/.claude/skills` |
+| Codex | `~/.codex/skills` |
+| Gemini CLI | `~/.gemini/skills` |
+| GitHub Copilot CLI | `~/.copilot/skills` |
+| Cursor | `~/.cursor/skills` |
+| OpenCode | `~/.config/opencode/skills` |
+| Agents that read the shared folder | `~/.agents/skills` |
+
+```bash
+for d in ~/.claude/skills ~/.codex/skills ~/.gemini/skills ~/.copilot/skills ~/.cursor/skills ~/.config/opencode/skills ~/.agents/skills; do
+  [ -d "$(dirname "$d")" ] && mkdir -p "$d" && ln -sfn ~/.blaqreel/skill/blaq-reel "$d/blaq-reel"
+done
+```
+
+It links only for agents whose folder is there (installed). An agent with
+no skills folder: read `~/.blaqreel/skill/blaq-reel/SKILL.md` and
+`reference.md` now, or point its instructions file at them (Codex's
+`~/.codex/AGENTS.md`, a Cursor rule).
 
 **Check:** you can read `~/.blaqreel/skill/blaq-reel/SKILL.md`.
 
