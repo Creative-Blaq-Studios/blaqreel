@@ -1,6 +1,6 @@
 ---
 name: blaq-reel
-description: Use when someone wants a promo video, reel, Short, ad, launch film, product walkthrough or explainer of their Flutter app, made from the app's real screens (for social, YouTube or a website; not App Store previews). Works headless from the terminal. It installs BlaqReel, first asks the person a few rounds of questions (how much they want to decide, shape, length, sound, the features by name, pace, look, the words) and keeps the answers in app_reels/brief.md so it builds only what the brief needs, sets the app up (doctor, init, a host that draws the screens with no backend, a kit of the screens the brief names), writes the film as a .reel scene script (scenes, the 3D phone, lifted parts, camera, joins, titles, ground, music, cues, voice-over with captions, export), shows the person its storyboard right after the questions (a page that plays the film, made from the script in a moment) until they approve it, checks it on a contact sheet of stills, and renders the MP4 and the other shapes. The person opens the editor only if they want to. The 3D path needs a Mac with Xcode and a Metal GPU. Also for editing an existing .reel, exporting clips, shapes or see-through layers, older JSON reels, questions about how BlaqReel works, or taking everything BlaqReel added back out of an app (a clean start).
+description: Use when someone wants a promo video, reel, Short, ad, launch film, product walkthrough or explainer of their Flutter app, made from the app's real screens (for social, YouTube or a website; not App Store previews). Works headless from the terminal. It installs BlaqReel, first asks the person a few rounds of questions (how much they want to decide, shape, length, sound, the features by name, pace, look, the words) and keeps the answers in app_reels/brief.md so it builds only what the brief needs, sets the app up (doctor, init, a host that draws the screens with no backend, a kit of the screens the brief names), writes the film as a .reel scene script (scenes, the 3D phone, lifted parts, camera, joins, titles, ground, music, cues, voice-over with captions, export), checks it on a contact sheet of stills, shows the person a quick draft render on a review page where they pin notes to moments of the film, changes the script from the notes until they approve it, and renders the final MP4 and the other shapes. The person opens the editor only if they want to. The 3D path needs a Mac with Xcode and a Metal GPU. Also for editing an existing .reel, exporting clips, shapes or see-through layers, older JSON reels, questions about how BlaqReel works, or taking everything BlaqReel added back out of an app (a clean start).
 ---
 
 # BlaqReel: films from a Flutter app's real screens
@@ -13,8 +13,9 @@ rendered by a Mac build of the app, frame by frame on a fixed clock, and
 encoded with FFmpeg.
 
 You do all of it from the terminal. The person answers a few questions
-first (or says "decide everything for me"), sees a contact sheet of
-stills, gives notes in plain words, and gets the MP4. They open the editor
+first (or says "decide everything for me"), watches a quick draft on a
+review page, pins notes to the moments that should change, and gets the
+MP4. They open the editor
 only if they want to adjust by hand.
 
 This file is the flow and the decisions. **For a first film, read only
@@ -58,11 +59,10 @@ Run every command from the app's folder as `dart run blaq_reel <command>`.
   dev dependency. Everything BlaqReel adds lives in `app_reels/`.
 - **Ask before installing anything system-wide** (Xcode, FFmpeg, Homebrew
   packages, Python, whisper.cpp). Say what it is for and how big it is.
-- **The storyboard comes first.** The person sees the film first as its
-  storyboard (`storyboard <film>.reel`) and says yes before the film is
-  rendered, for a new film and for an edit, under every `asks`. The stills
-  and the render drawn while they read it reach them only on the board.
-  Only the person can skip it, in their own words.
+- **The draft comes first.** The person sees the film first as a draft
+  (`render --draft`, half size, 15 fps) on its review page and says yes
+  before the final is rendered, for a new film and for an edit, under
+  every `asks`. Only the person can skip it, in their own words.
 - **Pure product.** The film shows the app: its screens, type, shapes and
   light. No people, presenters, faces, hands or characters, in generated
   media or anywhere else.
@@ -103,24 +103,25 @@ The flow is ordered so the person waits as little as possible:
   while round 1 is on screen; they do not depend on the answers.
 - **Straight after the last answer** (step 5): the host and kit, their
   build started in the background, the script written while it builds,
-  and the storyboard shown: a page made from the script in a moment, that
-  plays. The starter build has been running since round 1, so this build
-  is a quick one.
-- **Then the real frames**: the final render starts in the background as
-  soon as the board is shown, drawing the stills sheet first (`render
-  --stills`): the board fills in with the app's real frames in about
-  20 s, you check them while the film renders on, and the board plays the
-  film when it is done, so it is ready when the person says yes. A fault
-  or a note stops it (`render --cancel`) and is answered on the board the
-  same way.
-- **The film is rendered only after their yes** to the board, whatever
+  and checked (`review`). The starter build has been running since round
+  1, so this build is a quick one.
+- **Then a draft**: `render --draft --stills` draws the stills sheet first
+  (about 20 s; you check it while the draft draws on) and then the whole
+  film at half size, 15 fps, with its sound (about 30 s for a 60-second
+  film). It writes the **review page**: the draft over a timeline of its
+  scenes and sound, where the person pins a note to any moment and copies
+  them all to you in one go. Fix your own faults before they see it.
+- **Notes, then a new draft**: each note names its time and scene. Make
+  the smallest edits, draw the draft again, and the page plays the new
+  one with the last round's notes beside it to check against.
+- **The final is rendered only after their yes** to a draft, whatever
   the brief's `asks` says, for a new film and for an edit. The only way
-  past it is the person saying so in their own words ("skip the
-  storyboard, just render").
+  past it is the person saying so in their own words ("skip the draft,
+  just render").
 
 **Work in parallel and in batches.** Start a long command (a build, a
 render, `voice setup`) in the background and get on with the next thing.
-Chain short ones in one shell call (`brief`, `storyboard`, `stills
+Chain short ones in one shell call (`brief`, `review`, `stills
 --changed`), and read the files you need together, not one at a time.
 
 ### 1. Install BlaqReel's skill
@@ -180,7 +181,7 @@ Every question follows these rules:
   by name, never as previews.
 - **Never ask about something the person cannot see.** A question picker
   shows a title and short options, nothing else, on every app. Drafted
-  words, a list of beats, a script: those are shown on the storyboard, or
+  words, a list of beats, a script: those are seen in the draft, or
   written out in full in a plain message the person replies to. Never "Use
   the words above?" in a picker.
 
@@ -234,11 +235,11 @@ they want none.
 
 **"Decide everything for me"** (`asks: none`) means no round 2 and no
 round 3. Choose every later answer yourself, write each `(agent)`, and
-ask no more questions. One stop stays: **the storyboard**. The person
-sees it and says yes before anything is drawn (step 5); after that, at
-the stills you look and fix on your own (up to three rounds), then render
-and export, and show the contact sheet and the film at the hand-over,
-where the person can still give notes. The other stops are the ones the
+ask no more questions. One stop stays: **the draft**. The person
+watches it on the review page and says yes before the final is rendered
+(step 5); before that, at the stills you look and fix on your own (up to
+three rounds), and after it you render and export, and show the film at
+the hand-over, where the person can still give notes. The other stops are the ones the
 rules require: a yes
 before installing anything system-wide (Xcode, FFmpeg, Homebrew packages,
 Python, whisper.cpp) or changing the global git configuration (`gh auth
@@ -401,7 +402,7 @@ Skip it under `asks: none`: choose the answers yourself and write them
 
    ```
    header "Music"     Where should the music come from?
-     a  Find a free track (Recommended)   One that is free to use in an ad, no credit needed, at the film's pace. You hear it in the storyboard.
+     a  Find a free track (Recommended)   One that is free to use in an ad, no credit needed, at the film's pace. You hear it in the draft.
      b  I have a file          Type its path in Other: a track you have the right to use.
      c  A placeholder for now  A soft pad to swap later.
      d  You decide             A free track, found for it.
@@ -475,9 +476,9 @@ a question's title and options, not the words, so the person is asked to
 approve words they cannot see. Instead:
 
 - `asks: none` and `asks: key`: no question. Write the words into the
-  brief `(agent)` and the film; the person reads every one on the
-  storyboard (step 5: each panel lists its words and voice, the player
-  shows them in place) and changes them with a note.
+  brief `(agent)` and the film; the person reads every one in the draft
+  (step 5: on screen and as captions, in place) and changes them with a
+  note.
 - `asks: all`: one plain message, not a picker: the title and each
   scene's line, numbered by scene, written out in full, ending "Reply OK,
   or tell me what to change." Wait for the reply. Make the changes, show
@@ -491,10 +492,10 @@ they approved, `(agent)` for what you chose.
 Read any line init printed with `!`: they are things to do (most often
 the app's own test fakes and demo data, to write the host from).
 
-### 5. The screens, then the script while they build, then the storyboard
+### 5. The screens, then the script while they build, then the draft
 
-**The person sees the film's storyboard a few minutes after their last
-answer, and its real frames a minute or two after that.** Two pieces of
+**The person watches a draft of the film a few minutes after their last
+answer.** Two pieces of
 writing stand between them and the film: the host and kit (the app's
 screens with fakes and seams) and the script. Write the host and kit
 first and start their build, then write the script while it builds. The
@@ -558,92 +559,96 @@ it took three times as long over the host and kit.
    and the join out of it (`TECHNIQUES.md` → the variety rules). No
    technique or join twice running, and at least four different
    techniques in a 30-second film.
-5. **Write its storyboard and check it:**
+5. **Check the script:**
 
    ```bash
-   dart run blaq_reel storyboard app_reels/shots/<film>.reel
+   dart run blaq_reel review app_reels/shots/<film>.reel
    ```
 
-   It reads the script and writes `app_reels/out/board/<film>.html` in a
-   moment: nothing is built or launched. A player at the top plays the
-   whole film, and a panel a shot (each scene cut at its camera's keys)
-   plays its shot when clicked: the camera's moves, the phones, the words
-   arriving, the app's actions, the joins, the voice as captions, and the
-   music. Each panel says what the app does, the camera, the words, the
-   voice, the sounds and how the scene ends. A switch shows each shape of
-   the film's `export`. Until the app's real frames are drawn, a screen is
-   a placeholder with its name; **do not sketch the screens** for it
-   (`screens.json` is optional and slow to write).
+   It reads the script in a moment (nothing is built or launched), writes
+   the film's review page (`app_reels/out/review/<film>.html`; it has no
+   video until the first draft) and checks the film. It exits 1 while
+   anything is left to fix:
+   - **fix**: typing with no field (seam) to land in, a scroll up past
+     the top, words over the phone's screen or off the frame, the phone
+     out of the frame (a phone faded out is not checked), in any shape.
+     Fix the script and run `review` again until none are left.
+   - **look**: a stretch where nothing happens in the app (give it the
+     feature happening; the film's opening and closing shots with words
+     are not flagged), a phone left small. A shot is a stretch between
+     the camera's keys (one under 1.2 s joins the next), so a camera key
+     before a scene's first action makes a shot of its own: key the
+     camera at or after the action, or let the move run on into it.
 
-   `storyboard` checks the board and exits 1 while anything is left to
-   fix:
-   - **fix**: typing with no field (seam) to land in, a part that lifts
-     with no block of that id (only checked against a sketch), a scroll up
-     past the top, words over the phone's screen or off the frame, the
-     phone out of the frame (a phone faded out is not checked), in any
-     shape. Fix the script and write the storyboard again until none are
-     left.
-   - **look**: a shot where nothing happens in the app (give it the
-     feature happening; an action counts in every shot it runs through;
-     the film's opening and closing shots with words are not flagged), a
-     phone left small. Shots are cut at the camera's keys (a stretch under
-     1.2 s joins the next), so a camera key
-     before a scene's first action makes a shot of its own: key the camera
-     at or after the action, or let the move run on into it. A key after a
-     scene's last action does the same at its end: let the last move run
-     to the scene's end.
-
-   **Never show the person a board that still has something to fix.** The
-   check is yours: it is printed for you and never shown on the page.
-6. **Show the person the page at once** (its path, or `--open`), in at
-   most three lines: what the film is in one sentence, the link, and "Say
-   yes, or tell me what to change". Never list the beats in the message:
-   the page shows them. To show it on another device, serve the app's
-   folder (not the page's alone), so the page finds the music and frames.
-7. **Draw the film for real** as soon as the board is shown (the build is
-   done by then): the final render, with its stills sheet drawn first in
-   the same launch, in the background (the person sees none of it until it
-   is on the board):
+   The check is yours: it is printed for you and never shown on the page.
+6. **Draw the draft, its stills first** (the build is done by then):
 
    ```bash
-   dart run blaq_reel render app_reels/shots/<film>.reel --stills   # the sheet in about 20 s, then the film: one to two minutes
+   dart run blaq_reel render app_reels/shots/<film>.reel --draft --stills   # the sheet in about 20 s, then the draft: about 30 s for a 60-second film
    ```
 
-   `--stills` draws the sheet `stills --also actions` would: four moments a
-   scene, and each of the app's actions at the moment it shows best (just
-   into a tap, the end of typing), worked out from the script. When the
-   sheet is drawn the command writes the board again itself (it prints
-   `board: … (the sheet is drawn: real frames, N stills)`): the board now
-   **shows the app's real frames**. Tell the person so in one line, and
-   look at the sheet while the film renders on. Fix what fails without asking (step 7's checks, **every
-   word on every still read for a real company's name**): a part that
-   matches no widget, a screen that never settles, words over the app, a
-   press that lands wrong. A frame that never settles says which platform
-   channel it waits on (`… unanswered (on <channel>)`): a plugin the host
-   should fake. When the film is done the command writes the board once
-   more (`board: … (the film is done: it plays the film)`).
-8. **On a fault of your own or a note from the person, stop the render
-   first if it is still running** (a film often finishes while you check
-   its sheet), then fix:
+   `--stills` draws the sheet `stills --also actions` would: four moments
+   a scene, and each of the app's actions at the moment it shows best
+   (just into a tap, the end of typing), worked out from the script. Look
+   at the sheet while the draft draws on, and fix what fails without
+   asking (step 7's checks, **every word on every still read for a real
+   company's name**): a part that matches no widget, a screen that never
+   settles, words over the app, a press that lands wrong. A frame that
+   never settles says which platform channel it waits on (`… unanswered
+   (on <channel>)`): a plugin the host should fake. On a fault, stop the
+   draft first if it is still running, fix, and draw it again:
 
    ```bash
-   dart run blaq_reel render app_reels/shots/<film>.reel --cancel   # stops it, its app and its lock, in a second or two
+   dart run blaq_reel render app_reels/shots/<film>.reel --draft --cancel   # stops it, its app and its lock, in a second or two
    ```
 
-9. **Turn each note into the smallest `.reel` edit**, then `render
-   --stills` again: the stills and the film's segments that did not
-   change are kept (a film keeps its frames between renders, cut where
-   scenes start and end), so a one-scene fix redraws that scene and its
-   joins, in seconds, and the board follows by itself. A note that needs the
-   host or the kit changed: read the code that draws that state first, and
-   make every host and kit change for the round at once (each change is a
-   rebuild). Repeat until they say yes. (`stills --changed --also actions`
-   and `render --draft` still draw a sheet or a draft alone, for a look
-   without a film.)
+   At most three rounds of your own. When the draft is done the command
+   writes the review page again (`review: … (it plays the draft: show it
+   to the person)`).
+7. **Show the person the review page at once** (its path, or `review
+   <film>.reel --open`), in at most three lines: what the film is in one
+   sentence, the link, and "Play it and pin a note wherever something
+   should change, then press Copy notes and paste them here. Or say yes."
+   Never list the beats in the message: the film shows them. To show it on
+   another device, serve the app's folder (not the page's alone), so the
+   page finds the draft and its stills.
 
-This stop holds under every `asks`, `none` included: wait for their yes.
-Go on without it only when the person has said in their own words to
-skip the storyboard.
+   The page plays the draft over one timeline: the sound's waveform, the
+   scenes as named bands, and a pin for each note. The person pauses
+   anywhere (or steps a frame at a time), writes a line, and it is pinned
+   to that moment; a box takes notes about the whole film. **Copy notes**
+   gives you every note in one block, each with its time, its scene and
+   how far into it:
+
+   ```
+   Notes on the draft of together.reel (rendered 12 Nov, 14:03):
+   - 0:09.4 (request, 2.4 s in): hold the request screen half a second longer
+   - 0:23.6 (scan, 1.4 s in): the pill covers the amount
+   - The whole film: more energy in the music
+   ```
+8. **Turn each note into the smallest `.reel` edit.** The scene and the
+   seconds into it name the lines to change: the scene's keys, actions
+   and words at about that time. To see what they saw, draw that moment
+   (`stills <film>.reel --at 9.4s`). Make every edit for the round at once,
+   then `review` (the check) and `render --draft --stills` again: unchanged
+   stills are kept, and the page plays the new draft, with the last
+   round's notes listed under the new ones (and grey pins on the
+   timeline) so the person can check each was answered. A note that needs
+   the host or the kit changed: read the code that draws that state
+   first, and make every host and kit change for the round at once (each
+   change is a rebuild). Repeat until they say yes.
+9. **After the yes, render the final** (step 8): full size, the film's
+   rate, motion blur if its `export` asks for it. Run `render --draft`
+   again first only if the script changed since the draft they approved.
+
+This stop holds under every `asks`, `none` included: wait for their yes
+to a draft. Go on without it only when the person has said in their own
+words to skip the draft.
+
+The older storyboard (`storyboard <film>.reel`: a page of panels with a
+sketch of each shot, played in the browser from the script before
+anything is built) is still there for a person who asks for a plan on
+paper first. It is not a step of the flow.
 
 **The host and the kit**
 
@@ -711,7 +716,7 @@ after each `stills`, so the next one skips its start. If a screen comes
 out blank, red or in the wrong fonts on the film's first sheet, see
 `reference.md` → When it goes wrong.
 
-**Check (before the board's real frames):** `doctor` exits 0, and the
+**Check (before the person sees the draft):** `doctor` exits 0, and the
 film's first sheet shows the app's real screens on the phone, in its own
 fonts and theme, with data, not an error or a blank.
 
@@ -1003,8 +1008,9 @@ script, before anything is drawn:
 - **Several phones in one frame** come out small: bring the camera in
   until each is at least a third of the frame's height. A phone's `x` is
   on the stage, about half as far in the frame (`reference.md` → Units):
-  side by side at distance 26 to 28 is `x ±235`; the storyboard check
-  flags phones that overlap, and a part shown `alone` with no `scale`.
+  side by side at distance 26 to 28 is `x ±235`; the script's check
+  (`review`) flags phones that overlap, and a part shown `alone` with no
+  `scale`.
 - **A title over the phones as they rise**: give the words their own
   space (`y` well above the phones' top), or start the phones later.
 - **Two phones turning back to back** (one turns away as the other turns
@@ -1023,16 +1029,16 @@ script, before anything is drawn:
   acts: keep the whole phone at `opacity 0%` until the seam's first
   result has replaced the example, then bring it in.
 
-**Then write the storyboard again** (step 5's first part, below): with
-the seams wired, every panel that was red should have its action now.
-Show it again only when the film changed since the person said yes.
+**Then check it again** (`review`, step 5): with the seams wired, every
+stretch flagged as doing nothing should have its action now. Show a new
+draft only when the film changed since the person said yes.
 
 ### 7. Stills: your checks, then after the yes
 
-The stills are drawn in step 5 (first in `render --stills`), while the
-person reads the board, and again after each note. `stills` and `render
---draft` alone take seconds, so a busy Mac only gets a note from them. A
-final `render` (with `--stills` too), `export` and
+The stills are drawn in step 5 (first in `render --draft --stills`),
+before the person sees the draft, and again after each note. `stills` and
+`render --draft` take seconds, so a busy Mac only gets a note from them.
+A final `render`, `export` and
 `repeat` first check that the Mac is free: when other programs hold half
 its cores or more, they stop before drawing anything (exit 3) and print
 what those programs are and what frees each. **Show the person that list
@@ -1065,7 +1071,7 @@ draws only the rest, so a note about one scene redraws that scene's stills
 byte what a full run draws; the list marks them `(kept)`. An edit to the
 film level, a scene's length or the build redraws everything, by itself.
 
-**Your checks, on every sheet, before the board shows it:**
+**Your checks, on every sheet, before the person sees the draft:**
 
 - **Look at `contact.png`** and fix what reads badly: a part that lifted
   the wrong widget, the camera inside the phone or too far, a join that
@@ -1079,7 +1085,7 @@ film level, a scene's length or the build redraws everything, by itself.
   --also 4.3s,17.4s,38.7s` (0.1 s after a tap, while its mark shows; the
   end of a `type`; just after a record arrives). Work each time out from
   the scene's start (the script's `scene` lengths and joins, or the
-  board's timeline), not by guessing. For one or two moments alone, `--at`
+  review page's timeline), not by guessing. For one or two moments alone, `--at`
   writes to its own folder and leaves the sheet whole. At full size (open the
   PNG), for every close-up and lift: the touch mark is on what was pressed
   and what it caused happened; **nothing disappears** (every value, row
@@ -1087,13 +1093,12 @@ film level, a scene's length or the build redraws everything, by itself.
   cut at a lifted part's edge); **nothing doubles** (a lifted part does
   not also show in its slot).
 
-At most three rounds of your own before the person sees the real frames
-on the board.
+At most three rounds of your own before the person sees the draft.
 
 **After the yes**, run `stills --changed` once more if anything changed
 since the last sheet, look, and go on to the render. Under `asks: none`,
-the board's yes is the only stop: when your own look passes, render
-without waiting, and show the sheet at the hand-over.
+the yes to the draft is the only stop: render the final as soon as it
+comes, and show the sheet at the hand-over.
 
 A note that changes an answer in the brief ("make it calmer", "drop the
 voice") is written to the brief too, `(person)`, so a later session keeps
@@ -1104,15 +1109,16 @@ Editing the `.reel` never rebuilds the app. Editing `host.dart`,
 `render` rebuilds first (a minute or more), so make each round's changes
 to them at once.
 
-**Check:** the person said yes to the board with its real frames (under
-`asks: none`: your own look finds nothing to fix).
+**Check:** the person said yes to a draft on the review page, and your
+own look at its stills finds nothing to fix.
 
 ### 8. Render, and export the rest
 
-**The film's render started in step 5** (`render --stills`, right after
-the board was shown), so after the yes it is done or a minute from done:
-wait for it rather than starting another. Start it now only if notes
-came after it was cancelled and it has not been started again.
+**Render the final after the yes to a draft.** Without motion blur it
+takes under a minute for a 60-second film; with it, one to three. When
+it is done the command writes the review page again, playing the film.
+The film keeps its frames between renders (cut where scenes start and
+end), so a note after the final redraws only the scenes it changed.
 
 **Keep the person told while it runs.** A render or an export run in the
 background keeps `progress.json` beside its output (`app_reels/out/render/
@@ -1253,10 +1259,11 @@ Read the `.reel` first. Make the smallest edit that does what is asked,
 keep its remarks (`//` lines) and its `note` blocks, and never edit a note
 someone pinned. A `note` block left open (`status open`) is a request: you
 may answer it by editing the script and adding a `reply`. Then `lsp
---check`, then the storyboard (step 5): show it and wait for the
-person's yes before `stills` or a render, unless they asked for the edit
-and the render in one breath ("make it calmer and render it"). Then
-`stills`, look, and show.
+--check` and `review`, then a draft (step 5: `render --draft --stills`):
+look at its sheet, show the review page and wait for the person's yes
+before the final, unless they asked for the edit and the render in one
+breath ("make it calmer and render it"). Notes they paste from the page
+(each with its time and scene) are answered the same way.
 
 ## Older JSON reels
 

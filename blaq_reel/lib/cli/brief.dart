@@ -481,12 +481,12 @@ class Brief {
       case 'none':
         out.add(
           'asks none: no more questions; decide the rest; the person sees '
-          'the storyboard, then the stills and the film at the end',
+          'a draft on the review page, then the film at the end',
         );
       case 'key':
         out.add(
           'asks key: round 2 features, pace, look and music; the words go '
-          'straight into the film, read and changed on the storyboard',
+          'straight into the film, read and changed in the draft',
         );
       case 'all':
         out.add(

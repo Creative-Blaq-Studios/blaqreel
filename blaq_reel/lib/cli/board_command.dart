@@ -24,7 +24,7 @@ Future<int> storyboardSceneScript(ArgResults r, String usage) async {
   final root = appRootOf(script.path, Directory.current.path);
   final Map<String, Object?>? screens;
   try {
-    screens = _screens(root);
+    screens = appScreens(root);
   } on FormatException catch (e) {
     stderr.writeln('app_reels/screens.json: ${e.message}');
     return 1;
@@ -93,14 +93,17 @@ writeBoard(
   Map<String, Object?>? screens,
   String? out,
 }) {
-  final up = _up(File(out ?? '$root/app_reels/out/board/x').parent.path, root);
+  final up = relativeWay(
+    File(out ?? '$root/app_reels/out/board/x').parent.path,
+    root,
+  );
   final real = realFrames(root, board.film, script);
   final page = File(out ?? '$root/app_reels/out/board/${board.film}.html')
     ..createSync(recursive: true)
     ..writeAsStringSync(
       boardPage(
         board,
-        app: _appName(root),
+        app: appName(root),
         screens: screens,
         root: up,
         draft: real.draft == null ? null : '$up${real.draft}',
@@ -117,12 +120,16 @@ writeBoard(
 /// Writes the board of the film at [scriptPath] again with its real frames
 /// now (what `render --stills` does when its sheet is drawn and when its
 /// film is done), and says so in a line; nothing when the script cannot
-/// be read.
+/// be read, or when the film has no board yet (`storyboard` was never
+/// run for it: the review page is how a render is shown now).
 void refreshBoard(String root, String scriptPath, {required String when}) {
   try {
     final script = File(scriptPath).absolute;
-    final board = boardOf(script.readAsStringSync(), screens: _screens(root));
-    final w = writeBoard(root, script, board, screens: _screens(root));
+    final board = boardOf(script.readAsStringSync(), screens: appScreens(root));
+    if (!File('$root/app_reels/out/board/${board.film}.html').existsSync()) {
+      return;
+    }
+    final w = writeBoard(root, script, board, screens: appScreens(root));
     stdout.writeln(
       '  board: ${w.page.path} ($when: '
       '${w.real.isFinal ? 'it plays the film' : 'real frames'}'
@@ -202,7 +209,7 @@ realFrames(String root, String film, File script) {
 
 /// The sketches of the app's screens the page draws, from
 /// `app_reels/screens.json`, or null when there is none.
-Map<String, Object?>? _screens(String root) {
+Map<String, Object?>? appScreens(String root) {
   final f = File('$root/app_reels/screens.json');
   if (!f.existsSync()) return null;
   final Object? json;
@@ -221,7 +228,7 @@ Map<String, Object?>? _screens(String root) {
 
 /// The way from folder [from] to folder [to], both absolute, as a
 /// relative URL ending in `/` (`../../../`).
-String _up(String from, String to) {
+String relativeWay(String from, String to) {
   List<String> parts(String p) => Directory(
     p,
   ).absolute.uri.pathSegments.where((s) => s.isNotEmpty).toList();
@@ -238,7 +245,7 @@ String _up(String from, String to) {
 }
 
 /// The app's name: its pubspec's `name`, else its folder's.
-String _appName(String root) {
+String appName(String root) {
   final pubspec = File('$root/pubspec.yaml');
   final name = pubspec.existsSync()
       ? RegExp(

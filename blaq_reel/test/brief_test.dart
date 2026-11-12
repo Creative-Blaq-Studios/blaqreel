@@ -113,7 +113,7 @@ void main() {
         'pace steady: scenes 6–8 s, hold the result 1.2–1.8 s, lifts 0.6–0.7 '
             's, joins 0.6 s; about 4 scenes in 30 s',
         'asks key: round 2 features, pace, look and music; the words go '
-            'straight into the film, read and changed on the storyboard',
+            'straight into the film, read and changed in the draft',
       ]);
     });
 

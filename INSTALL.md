@@ -291,8 +291,8 @@ has the error).
 
 If the person asked for a video, go straight on with `SKILL.md` step 5
 (the brief's rounds are done and the starter build has started): the
-host and the kit first, their build in the background, and the music, the
-script and the storyboard while it builds. Otherwise tell them BlaqReel is ready and how a film is made: ask you
+host and the kit first, their build in the background, and the music and
+the script while it builds, then a draft for their notes. Otherwise tell them BlaqReel is ready and how a film is made: ask you
 for one ("a 30-second vertical promo of sharing a wallet and Say it"), or
 open the editor themselves, on any film:
 

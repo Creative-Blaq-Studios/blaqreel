@@ -33,16 +33,16 @@ What happens next:
    features by name, the pace, the look and where the music comes from.
    "Decide everything for me" skips the rest. The answers are kept in
    `app_reels/brief.md`, so the next film starts from them.
-3. **It sets the app up and shows you the storyboard.** One dev
-   dependency, then `app_reels/`: a host that draws your screens with no
-   backend, and a kit of the screens the film shows. Minutes after your
-   last answer you get a page that plays the film, its camera, words and
-   music; while you read it, it fills in with your app's real frames and a
-   quick draft of the film. You say yes, or leave a note on any shot and
-   get a new board.
+3. **It sets the app up and writes the film.** One dev dependency, then
+   `app_reels/`: a host that draws your screens with no backend, and a kit
+   of the screens the film shows. The film is a `.reel` scene script.
 4. **It checks the stills.** The agent looks at a contact sheet of the
-   real app and fixes what reads badly before you see it.
-5. **It renders the film,** then the other shapes you asked for.
+   real app and fixes what reads badly before you see anything.
+5. **It shows you a draft.** A quick render of the whole film, with its
+   sound, on a review page: play it, pause wherever something should
+   change, pin a note to that moment, and copy your notes back to the
+   agent in one go. You get a new draft until you say yes.
+6. **It renders the film,** then the other shapes you asked for.
 
 [Making a film](making-a-film.md) goes through each step.
 
@@ -51,8 +51,9 @@ What happens next:
 ```bash
 dart run blaq_reel doctor                               # what is missing, each with its fix
 dart run blaq_reel init                                 # app_reels/, and app_reels/editor/ on a Mac
-dart run blaq_reel storyboard app_reels/shots/first.reel  # the film as a page that plays, in a moment
+dart run blaq_reel review app_reels/shots/first.reel      # checks the script, in a moment
 dart run blaq_reel stills app_reels/shots/first.reel      # builds the Mac app (minutes, once), then contact.png
+dart run blaq_reel render app_reels/shots/first.reel --draft  # a quick draft on the review page, for your notes
 dart run blaq_reel render app_reels/shots/first.reel      # app_reels/out/render/first/first.mp4
 dart run blaq_reel export app_reels/shots/first.reel      # the other shapes, clips, see-through layers
 ```

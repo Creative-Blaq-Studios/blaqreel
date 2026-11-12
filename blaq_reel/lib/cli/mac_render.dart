@@ -18,6 +18,7 @@ import '../src/export/warm.dart';
 import '../src/board/board.dart' show actionMoments;
 import '../src/ffmpeg_path.dart';
 import 'board_command.dart' show refreshBoard;
+import 'review_command.dart' show refreshReview;
 import 'build_watch.dart';
 import 'mac_app.dart';
 import 'render_progress.dart';
@@ -510,9 +511,14 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
   } finally {
     if (pidFile.existsSync()) pidFile.deleteSync();
   }
-  // The board plays the film now it is done.
+  // The board plays the film now it is done (when the film has one).
   if (stills != null && code == 0) {
     refreshBoard(run.root, run.script, when: 'the film is done');
+  }
+  // The review page plays the newest render, draft or film, with the notes
+  // the person pins to it.
+  if (code == 0 && r['out'] == null) {
+    await refreshReview(run.root, run.script);
   }
   return code;
 }

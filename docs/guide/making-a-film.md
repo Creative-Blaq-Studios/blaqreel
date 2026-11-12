@@ -7,8 +7,8 @@ one before.
 | Stage | You see | Made by |
 | --- | --- | --- |
 | 1. The brief | a few rounds of questions | `app_reels/brief.md` |
-| 2. The storyboard | a page that plays the film | `storyboard <film>.reel` |
-| 3. Stills | a contact sheet from the real app | `stills <film>.reel` |
+| 2. The draft | a quick render of the film on a page you leave notes on | `render <film>.reel --draft` |
+| 3. Stills | the agent's contact sheet from the real app | `stills <film>.reel` |
 | 4. The render | the MP4 | `render <film>.reel` |
 | 5. The rest | other shapes, clips, layers | `export <film>.reel` |
 
@@ -30,7 +30,7 @@ decide" option.
   the film, a file of your own, or a placeholder.
 - **The words** are never asked about in a question picker, which could
   not show them. With "the key choices" they go straight into the film and
-  you read them on the storyboard. With "everything" they come as a plain
+  you read them in the draft. With "everything" they come as a plain
   message, written out in full, for you to reply to.
 
 The answers stay in `app_reels/brief.md`, marked `(person)` or `(agent)`,
@@ -44,47 +44,57 @@ so the next film starts from them. `dart run blaq_reel brief` checks it.
 | a file | Your own track, copied into `app_reels/music/`. |
 | `pad` | A placeholder pad, `sfx --pad <seconds>`, to be replaced. |
 
-## 2. The storyboard
+## 2. The draft
 
-Straight after the questions, before anything is set up or built, the
-agent writes the film as a `.reel` scene script and its storyboard:
+Straight after the questions the agent sets the app up (`doctor`,
+`init`, the host and the kit, the seams that let a film type and tap),
+starts a Mac build of the app, writes the film as a `.reel` scene script
+while it builds, and checks the script:
 
 ```bash
-dart run blaq_reel storyboard app_reels/shots/launch.reel
+dart run blaq_reel review app_reels/shots/launch.reel
 ```
 
-It takes a moment: nothing is built or launched. The page,
-`app_reels/out/board/launch.html`, has:
+The check takes a moment (nothing is built or launched): typing with no
+field, words over the phone or off the frame, the phone out of the
+frame, in every shape. The agent fixes what it finds, then draws a quick
+draft of the whole film, its stills first:
 
-- **A player** for the whole film, with its music: the camera's moves,
-  the phones, the words arriving, the app's actions (typing, taps, lifts,
-  pills, scans), the joins and the voice as captions.
-- **A panel a shot** that plays when clicked, saying what the app does,
-  the camera, the words, the voice, the sounds and the join.
-- **A switch for each shape** the film is exported in.
-- **A note box on every panel** and a button that copies them all.
+```bash
+dart run blaq_reel render app_reels/shots/launch.reel --draft --stills
+```
 
-At first the screens are placeholders with their names: the board is
-there to show the story and the movement, minutes after your last
-answer. While you read it, the agent builds a Mac copy of the app and
-starts the film's render, which draws the real stills first (`render
---stills`): about 20 seconds later the board shows your app's real
-frames, and once the film is done its player plays the film itself, and
-a click on a panel plays that shot. Before you see the page, the command
-checks it (typing with no field, words over the phone or off the frame,
-in every shape) and the agent fixes what it finds. You only see a board
-that works.
+A draft is the real film at half size, 15 frames a second, without
+motion blur, with its sound: about 30 seconds for a 60-second film. When
+it is done the command writes the review page,
+`app_reels/out/review/launch.html`:
 
-You say yes, or leave notes and get a new board. The storyboard comes
-first for every film and every edit, whatever the brief's `asks` says;
-only you can skip it.
+- **The draft**, as large as the screen allows, with the timeline in
+  sight under it.
+- **One timeline**: the sound's waveform, the scenes as named bands and
+  a pin for each note. Scrub it, step a frame (←/→) or a second
+  (Shift+←/→), or play at half or a quarter speed; a hover shows the
+  time, the scene and a still of that moment.
+- **Notes pinned to moments.** Pause where something should change,
+  write a line in the box under the timeline and press Enter: the note
+  is pinned to that moment, and comes up over the timeline as the film
+  passes it. A box beside them takes notes about the whole film.
+- **Copy notes**, which copies them all for the agent, each with its
+  time and scene: `- 0:09.4 (request, 2.4 s in): hold this longer`.
+
+You say yes, or paste your notes and get a new draft. On the new one,
+your last round's notes stay listed (and grey on the timeline) so you can
+check each was answered. The draft comes first for every film and every
+edit, whatever the brief's `asks` says; only you can skip it.
+
+The older storyboard (`storyboard <film>.reel`, a page of panels that
+sketches each shot from the script before anything is built) is still
+there if you want a plan on paper first; ask for it.
 
 ## 3. Stills
 
-The agent sets the app up straight after the questions (`doctor`,
-`init`, the host and the kit, the seams that let a film type and tap),
-starts the build while it writes the script, and draws stills from the
-real app while you read the board:
+Before you see a draft, the agent checks the film on stills from the
+real app:
 
 ```bash
 dart run blaq_reel stills app_reels/shots/launch.reel
@@ -92,11 +102,10 @@ dart run blaq_reel stills app_reels/shots/launch.reel
 
 The first run builds a Mac copy of the app in `app_reels/editor/`, which
 takes minutes; after that only changes rebuild it. The stills, four a
-scene and the middle of each join, go to
+scene, each of the app's actions and the middle of each join, go to
 `app_reels/out/stills/launch/` with `contact.png`, the agent's check of
-the film (about 20 s for 60 s of film); the storyboard shows them. You
-give notes; the agent changes the script; `stills --changed` draws only
-the scenes that changed, and the board shows them again.
+the film (about 20 s for 60 s of film). After your notes, `stills
+--changed` draws only the scenes that changed.
 
 ## 4. The render
 

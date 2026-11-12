@@ -2,6 +2,33 @@
 
 ## Unreleased (render-3d)
 
+### A draft first, and notes pinned to its moments
+
+- **The person now sees a draft before the final, not a storyboard.**
+  The skill's flow checks the script (`review`), draws its stills and a
+  draft (`render --draft --stills`: the sheet first for the agent, then
+  the whole film at half size and 15 fps with its sound, about 30 s for a
+  60-second film), and shows the draft on a review page. The final is
+  rendered after the person's yes to a draft. The storyboard's sketch of
+  each shot, played in the browser from the script, could look unlike
+  the film; the draft is the film.
+- **`review <film>.reel`: the review page**, `app_reels/out/review/
+  <film>.html`. The newest draft or render plays over one timeline: the
+  sound's waveform, the scenes as named bands and a pin for each note.
+  Pause anywhere, write a line, and it is pinned to that moment; a note
+  comes up over the timeline as the film passes it. Step a frame or a
+  second, play at ½× or ¼×, hover for the time, scene and nearest still.
+  **Copy notes** gives the agent every note with its time, its scene and
+  how far into it. Notes are kept in the browser, a list for each render,
+  and the last round's stay beside the new one to check against. The
+  command also runs the script's check (what the storyboard checked) and
+  exits 1 while something is left to fix.
+- **`render` writes the review page** whenever a draft or the film
+  finishes. `render --draft --stills` draws the sheet and then the
+  draft. A film's storyboard page is written again only if it has one.
+- **`storyboard` stays**, for a person who asks for a plan on paper
+  before anything is built; it is no longer a step of the flow.
+
 ### Screens seen steeply draw whole
 
 - **A new recipe: phones line a tunnel.** Four phones as the walls of a

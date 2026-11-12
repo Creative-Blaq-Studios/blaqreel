@@ -56,13 +56,13 @@ technique that shows what the app did.
 | | You see | The command |
 | --- | --- | --- |
 | **1. The brief** | a few rounds of questions, each with "You decide" | `brief` |
-| **2. The storyboard** | a page that plays the film, made in a moment, before anything is built | `storyboard <film>.reel` |
-| **3. Stills** | a contact sheet drawn from the real app | `stills <film>.reel` |
+| **2. The draft** | a quick render of the film on a page where you pin notes to moments | `render <film>.reel --draft` |
+| **3. Stills** | the agent's contact sheet drawn from the real app | `stills <film>.reel` |
 | **4. The render** | the MP4, with a live count of frames, speed and time left | `render <film>.reel` |
 | **5. The rest** | every other shape, scene clips, see-through layers | `export <film>.reel` |
 
-Nothing heavy runs until you have seen the stage before it, and the
-storyboard comes first for every film and every edit.
+The final render waits for your yes to a draft, for every film and
+every edit.
 [Making a film](docs/guide/making-a-film.md) goes through each stage.
 
 ## Quick start
@@ -78,14 +78,15 @@ Cursor or another):
 > repos/Creative-Blaq-Studios/blaqreel/contents/INSTALL.md`). Then make a
 > 30-second vertical promo of sharing a wallet and Say it.
 
-It asks you a few questions, shows you the storyboard, and renders the
-film once you say yes. The same, by hand:
+It asks you a few questions, shows you a draft to leave notes on, and
+renders the film once you say yes. The same, by hand:
 
 ```bash
 dart run blaq_reel doctor                                 # what is missing, each with its fix
 dart run blaq_reel init                                   # app_reels/, and app_reels/editor/ on a Mac
-dart run blaq_reel storyboard app_reels/shots/first.reel  # the film as a page that plays
+dart run blaq_reel review app_reels/shots/first.reel      # checks the script, in a moment
 dart run blaq_reel stills app_reels/shots/first.reel      # builds the Mac app (minutes, once), then contact.png
+dart run blaq_reel render app_reels/shots/first.reel --draft  # a quick draft on the review page, for your notes
 dart run blaq_reel render app_reels/shots/first.reel      # app_reels/out/render/first/first.mp4
 dart run blaq_reel export app_reels/shots/first.reel      # the other shapes, clips, layers
 ```
@@ -137,7 +138,7 @@ The docs site renders everything below, with the technique gallery:
 | --- | --- |
 | [Quick start](docs/guide/quick-start.md) | what you need, and the prompt to give your agent |
 | [How it works](docs/guide/how-it-works.md) | the host, the kit, the 3D stage and the renderer |
-| [Making a film](docs/guide/making-a-film.md) | the brief, the storyboard, stills, the render and the rest |
+| [Making a film](docs/guide/making-a-film.md) | the brief, the draft and its notes, stills, the render and the rest |
 | [Set it up in an app](docs/guide/setup.md) | the dependency, `app_reels/`, the host and the kit, by hand |
 | [INSTALL.md](INSTALL.md) | the step by step an agent follows |
 

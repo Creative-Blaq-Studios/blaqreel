@@ -17,6 +17,7 @@ import '../src/sfx.dart';
 import 'ai.dart';
 import 'beats_command.dart';
 import 'board_command.dart';
+import 'review_command.dart';
 import 'brief.dart';
 import 'categories.dart';
 import 'claude_run.dart';
@@ -75,6 +76,7 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(BeatsCommand())
         ..addCommand(_Map())
         ..addCommand(_Looks())
+        ..addCommand(_Review())
         ..addCommand(_Storyboard())
         ..addCommand(_Inventory())
         ..addCommand(_Clean())
@@ -1625,6 +1627,40 @@ class _Looks extends _ReelCommand {
   }
 }
 
+class _Review extends Command<int> {
+  _Review() {
+    argParser
+      ..addOption(
+        'out',
+        valueHelp: 'file',
+        help:
+            'Write the page here (app_reels/out/review/<film>.html when left '
+            'out).',
+      )
+      ..addFlag('open', negatable: false, help: 'Open the page.');
+  }
+
+  @override
+  String get category => filmCategory;
+
+  @override
+  String get name => 'review';
+
+  @override
+  String get description =>
+      'The page a person watches a film (.reel) on: its newest render '
+      '(draft or film) over a timeline of its scenes and sound, with notes '
+      'pinned to moments and copied to the agent in one go. Checks the '
+      'script too (exit 1 while something is left to fix). `render` writes '
+      'it again by itself.';
+
+  @override
+  String get invocation => 'blaq_reel review <film.reel> [--open]';
+
+  @override
+  Future<int> run() => reviewSceneScript(argResults!, usage);
+}
+
 class _Storyboard extends _ReelCommand {
   _Storyboard() {
     argParser.addOption(
@@ -1646,8 +1682,9 @@ class _Storyboard extends _ReelCommand {
   String get description =>
       'The plan of a film (.reel), from its script alone in a moment: a '
       'panel a shot with a sketch of its framing, what happens, the camera, '
-      'the words, the voice, and room for notes. Approve it before '
-      'rendering. A JSON reel by name gets a rendered frame a scene.';
+      'the words, the voice, and room for notes: a sketch before anything '
+      'is built, when one is asked for (`review` shows the film itself). A '
+      'JSON reel by name gets a rendered frame a scene.';
 
   @override
   String get invocation => 'blaq_reel storyboard <film.reel> [--open] | <reel>';
