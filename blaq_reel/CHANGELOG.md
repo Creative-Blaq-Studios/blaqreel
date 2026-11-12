@@ -14,6 +14,21 @@
   moved by whole points and turned level); layers at ordinary angles draw
   exactly as before, and renders stay identical from launch to launch.
 
+### Tall screens draw whole in wide films
+
+- **A phone screen taller than the stage draws all of it.** In a 16:9
+  film (a 540-point-high stage) the lower part of an 852-point screen
+  came out empty, its cards drawn as blank boxes, at any angle and even
+  facing the camera: inside the pass a perspective layer is drawn into,
+  the engine culls every nested picture and pass to the stage's rect, and
+  the screen is drawn flat there before it is laid on the camera. A layer
+  that would run past the stage is now drawn smaller, by the most that
+  fits (a whole number of 200ths, so its text still snaps to pixels), and
+  moved by whole points so the part the camera shows lies on the stage
+  (a screen brought close, only part of it shown, keeps its full detail).
+  Layers that fit, and so every vertical film, draw byte for byte as
+  before, and renders stay identical from launch to launch.
+
 ### A first film in less time: the storyboard sooner, then real
 
 - **INSTALL links the skill into every agent's skills folder** (Claude

@@ -111,6 +111,123 @@ class FlatTransform extends SingleChildRenderObjectWidget {
   }
 }
 
+/// Where [RenderFlatTransform] draws its flat picture: the child's point p
+/// lands at `p × scale + offset` in this box's points.
+///
+/// Why: inside the pass a matrix image filter draws into, the engine limits
+/// every nested pass, and culls every nested picture, to the stage's rect in
+/// that pass's own points (`Canvas::GetLocalCoverageLimit` ends by cutting
+/// to the size of the frame being rendered). The flat picture lives in those
+/// points, so whatever of it falls past the stage loses its nested parts: a
+/// 852-point screen in a 16:9 film (a 540-point stage) drew its lower cards
+/// as empty boxes, at any angle. So a picture that would run past the stage
+/// is drawn smaller, by the most that fits, and moved by whole points until
+/// what the camera shows of it lies inside the stage; the transform it is
+/// laid on takes both back out.
+@immutable
+class FlatPlacement {
+  /// A placement.
+  const FlatPlacement({required this.scale, this.offset = Offset.zero});
+
+  /// How many times larger than its points the picture is drawn.
+  final double scale;
+
+  /// Where the child's top left is drawn, in this box's points: always
+  /// whole points, so the picture stays on the pixel grid.
+  final Offset offset;
+
+  /// Fractional scales are whole numbers of these, so the engine's text
+  /// (which rounds a scale to the nearest 1/200) is drawn at exactly the
+  /// size of its glyphs in the atlas and still snaps to pixels.
+  static const steps = 200;
+
+  /// The flat picture of a [size] child, in this box's points.
+  Rect rectOf(Size size) => offset & size * scale;
+
+  /// The child's points to the flat picture's.
+  Matrix4 get matrix => offset == Offset.zero
+      ? Matrix4.diagonal3Values(scale, scale, 1)
+      : (Matrix4.translationValues(offset.dx, offset.dy, 0)
+          ..scaleByDouble(scale, scale, 1, 1));
+
+  /// Where a [size] child drawn through [m] is drawn flat, given the [room]
+  /// from this box's top left to the far corner of the clip above and that
+  /// clip's rect [clip] in this box's points (see
+  /// [RenderFlatTransform]).
+  ///
+  /// A child that fits the room is drawn at this box's top left,
+  /// [FlatTransform.oversample] times its points, as it always was. One that
+  /// does not is drawn by the largest scale (a whole number from 1 up to
+  /// what [m] shows it at; below 1, a whole number of [steps]ths) at which
+  /// the part of it [m] brings onto the clip fits the clip, moved by whole
+  /// points so that part lies inside the clip.
+  static FlatPlacement of(Matrix4 m, Size size, {Size? room, Rect? clip}) {
+    final k = FlatTransform.oversample(m, size, room: room).toDouble();
+    if (room == null ||
+        clip == null ||
+        size.isEmpty ||
+        (size.width <= room.width && size.height <= room.height)) {
+      return FlatPlacement(scale: k);
+    }
+    // What the clip shows of the child, in its own points: the child cut to
+    // where it is in front of the eye, then to each edge of the clip (the
+    // homography's rows x, y and w are linear, so every cut is a line).
+    final s = m.storage;
+    double x(Offset p) => s[0] * p.dx + s[4] * p.dy + s[12];
+    double y(Offset p) => s[1] * p.dx + s[5] * p.dy + s[13];
+    double w(Offset p) => s[3] * p.dx + s[7] * p.dy + s[15];
+    final wc = w(size.center(Offset.zero));
+    if (!(wc > 0)) return FlatPlacement(scale: k);
+    var part = HorizonPlan._cut([
+      Offset.zero,
+      Offset(size.width, 0),
+      Offset(size.width, size.height),
+      Offset(0, size.height),
+    ], (p) => w(p) - wc * 1e-4);
+    for (final edge in <double Function(Offset)>[
+      (p) => x(p) - clip.left * w(p),
+      (p) => clip.right * w(p) - x(p),
+      (p) => y(p) - clip.top * w(p),
+      (p) => clip.bottom * w(p) - y(p),
+    ]) {
+      part = HorizonPlan._cut(part, edge);
+    }
+    if (part.length < 3) return FlatPlacement(scale: k);
+    // A little round it for the filter's sampling, in whole points.
+    final shown = HorizonPlan._bounds(
+      part,
+    ).inflate(2).intersect(Offset.zero & size);
+    final src = Rect.fromLTRB(
+      shown.left.floorToDouble(),
+      shown.top.floorToDouble(),
+      shown.right.ceilToDouble(),
+      shown.bottom.ceilToDouble(),
+    );
+    if (src.isEmpty) return FlatPlacement(scale: k);
+    // A point short each way: the move is rounded up to whole points.
+    final fit = math.min(
+      (clip.width - 1) / src.width,
+      (clip.height - 1) / src.height,
+    );
+    final most = FlatTransform.oversample(m, size).toDouble();
+    final double scale;
+    if (fit >= 1) {
+      scale = math.min(most, fit.floorToDouble());
+    } else {
+      final n = (fit * steps).floor();
+      if (n < 1) return FlatPlacement(scale: k);
+      scale = n / steps;
+    }
+    return FlatPlacement(
+      scale: scale,
+      offset: Offset(
+        (clip.left - src.left * scale).ceilToDouble(),
+        (clip.top - src.top * scale).ceilToDouble(),
+      ),
+    );
+  }
+}
+
 /// How [RenderFlatTransform] lays a picture whose plane is seen so steeply
 /// that its horizon (the line its far distance converges on) crosses the
 /// clip above it: see [HorizonPlan.of].
@@ -155,12 +272,11 @@ class HorizonPlan {
   static const margin = 1.0;
 
   /// The plan for a [size] layer drawn through [m], under a clip of
-  /// [clip] (both in this box's points), its flat picture drawn [flat]
-  /// large (its size by default) at this box's top left; or null when
-  /// nothing needs doing: the clip is already clear of the horizon, or [m]
-  /// has none.
-  static HorizonPlan? of(Matrix4 m, Size size, Rect clip, {Size? flat}) {
-    flat ??= size;
+  /// [clip] (both in this box's points), its flat picture drawn over the
+  /// rect [flat] (by default its own size at this box's top left; see
+  /// [FlatPlacement]); or null when nothing needs doing: the clip is
+  /// already clear of the horizon, or [m] has none.
+  static HorizonPlan? of(Matrix4 m, Size size, Rect clip, {Rect? flat}) {
     final s = m.storage;
     double wAt(Offset p) => s[3] * p.dx + s[7] * p.dy + s[15];
     // The horizon: where the inverse of the 3 × 3 homography (rows x, y, w
@@ -205,7 +321,7 @@ class HorizonPlan {
     if (part.length < 3) return const HorizonPlan(clip: Rect.zero);
 
     final shown = _bounds(part);
-    final picture = Offset.zero & flat;
+    final picture = flat ?? Offset.zero & size;
 
     // Straight: the shown part's bounds, a little wider for anti-aliased
     // edges when the horizon allows.
@@ -330,8 +446,9 @@ class HorizonPlan {
 
 /// The render object of [FlatTransform]: a [RenderTransform] (so layout,
 /// hit testing and paint transforms are Flutter's own) that paints its
-/// child flat, [FlatTransform.oversample] times its points, and lays that
-/// picture on the transform.
+/// child flat, where [FlatPlacement.of] puts it (most often at its top left,
+/// [FlatTransform.oversample] times its points), and lays that picture on
+/// the transform.
 class RenderFlatTransform extends RenderTransform {
   /// The room from this box's top left to the far corner of the nearest
   /// clip above it, in this box's points: what the engine keeps of a
@@ -411,19 +528,15 @@ class RenderFlatTransform extends RenderTransform {
       _open.layer = null;
       return;
     }
-    final k = FlatTransform.oversample(
-      effective,
-      size,
-      room: _room(),
-    ).toDouble();
     final clip = _clipRect();
+    final place = FlatPlacement.of(effective, size, room: _room(), clip: clip);
     final plan = clip == null
         ? null
-        : HorizonPlan.of(effective, size, clip, flat: size * k);
+        : HorizonPlan.of(effective, size, clip, flat: place.rectOf(size));
     if (plan == null) {
       _clip.layer = null;
       _moveBack.layer = null;
-      _lay(context, offset, effective, k);
+      _lay(context, offset, effective, place);
       return;
     }
     final turn = plan.turn;
@@ -433,7 +546,7 @@ class RenderFlatTransform extends RenderTransform {
         true,
         offset,
         plan.clip,
-        (context, offset) => _lay(context, offset, onto, k),
+        (context, offset) => _lay(context, offset, onto, place),
         oldLayer: _clip.layer,
       );
     }
@@ -459,13 +572,22 @@ class RenderFlatTransform extends RenderTransform {
         ..multiply(m)
         ..translateByDouble(-offset.dx, -offset.dy, 0, 1);
 
-  // Paints the child flat, [k] times its points, and lays that picture on
+  // Paints the child flat where [place] puts it, and lays that picture on
   // [onto] (the child's points to this box's).
-  void _lay(PaintingContext context, Offset offset, Matrix4 onto, double k) {
+  void _lay(
+    PaintingContext context,
+    Offset offset,
+    Matrix4 onto,
+    FlatPlacement place,
+  ) {
     final child = this.child!;
-    // The picture is drawn k times larger, by a pure scale (so it stays
-    // pixel-aligned), and the matrix it is laid on takes the k back out.
-    final m = _about(offset, onto.clone()..scaleByDouble(1 / k, 1 / k, 1, 1));
+    // The picture is drawn larger or smaller by a pure scale and moved by
+    // whole points (so it stays pixel-aligned), and the matrix it is laid
+    // on takes both back out.
+    final k = place.scale, t = place.offset;
+    final back = onto.clone()..scaleByDouble(1 / k, 1 / k, 1, 1);
+    if (t != Offset.zero) back.translateByDouble(-t.dx, -t.dy, 0, 1);
+    final m = _about(offset, back);
     final filter = ui.ImageFilter.matrix(
       m.storage,
       filterQuality: FilterQuality.medium,
@@ -491,7 +613,7 @@ class RenderFlatTransform extends RenderTransform {
         _scale.layer = context.pushTransform(
           true,
           offset,
-          Matrix4.diagonal3Values(k, k, 1),
+          place.matrix,
           (context, offset) => context.paintChild(child, offset),
           oldLayer: _scale.layer,
         );

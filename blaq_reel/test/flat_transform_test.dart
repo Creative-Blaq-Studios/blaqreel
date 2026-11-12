@@ -171,6 +171,149 @@ void main() {
       // filter before it culls the picture's parts
       expect(open.clipRect!.contains(const Offset(-1e5, 1e5)), isTrue);
     });
+
+    testWidgets('draws a screen taller than a wide stage small enough to fit', (
+      tester,
+    ) async {
+      // Given a 393 × 852 screen facing the camera on a 960 × 540 stage
+      tester.view.physicalSize = const Size(960, 540);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Stack(
+            children: [
+              Positioned(
+                left: 0,
+                top: 0,
+                child: FlatTransform(
+                  key: key,
+                  transform: Matrix4.translationValues(300, 45, 0)
+                    ..scaleByDouble(0.53, 0.53, 1, 1),
+                  child: const SizedBox(width: 393, height: 852),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      // When its layers are read
+      final r = key.currentContext!.findRenderObject()! as RenderFlatTransform;
+      final filter = r.debugLayer! as ImageFilterLayer;
+      final open = filter.firstChild! as ClipRectLayer;
+      final scale = open.firstChild! as TransformLayer;
+
+      // Then its flat picture is drawn smaller than its points, by a whole
+      // number of 200ths, so all of it lies inside the stage
+      final k = scale.transform!.storage[0];
+      expect(k, lessThan(1));
+      expect(
+        k * FlatPlacement.steps,
+        closeTo((k * FlatPlacement.steps).roundToDouble(), 1e-9),
+      );
+      expect(852 * k, lessThanOrEqualTo(540));
+    });
+  });
+
+  group('FlatPlacement', () {
+    const screen = Size(393, 852);
+    const wide = Rect.fromLTWH(0, 0, 960, 540);
+
+    // Where [place] puts the child's point [p].
+    Offset at(FlatPlacement place, Offset p) => p * place.scale + place.offset;
+
+    // Checks that every point of [screen] that [m] shows on [clip] is drawn
+    // inside [clip] where [place] puts it.
+    void keepsShown(FlatPlacement place, Matrix4 m, Rect clip) {
+      for (var y = 0.0; y <= screen.height; y += screen.height / 40) {
+        for (var x = 0.0; x <= screen.width; x += screen.width / 20) {
+          final p = Offset(x, y);
+          if (!clip.contains(MatrixUtils.transformPoint(m, p))) continue;
+          expect(
+            clip.contains(at(place, p)),
+            isTrue,
+            reason: '$p drawn at ${at(place, p)}',
+          );
+        }
+      }
+    }
+
+    test('a layer that fits its room is drawn as it always was', () {
+      // Given a screen in a 540 × 960 frame
+      final m = Matrix4.diagonal3Values(0.6, 0.6, 1);
+
+      // When it is placed
+      final place = FlatPlacement.of(
+        m,
+        screen,
+        room: const Size(540, 960),
+        clip: const Rect.fromLTWH(0, 0, 540, 960),
+      );
+
+      // Then it is drawn at its top left, at its own size
+      expect(place.scale, 1);
+      expect(place.offset, Offset.zero);
+    });
+
+    test('a whole screen on a wide stage is drawn small enough to fit', () {
+      // Given a screen facing the camera, all of it on a 960 × 540 stage
+      final m = Matrix4.translationValues(200, 20, 0)
+        ..scaleByDouble(0.55, 0.55, 1, 1);
+
+      // When it is placed
+      final place = FlatPlacement.of(m, screen, room: wide.size, clip: wide);
+
+      // Then it is drawn smaller than its points, by a whole number of
+      // 200ths, moved by whole points, and all of it lies on the stage
+      expect(place.scale, lessThan(1));
+      expect(place.scale, greaterThanOrEqualTo(0.55));
+      expect(
+        place.scale * FlatPlacement.steps,
+        closeTo((place.scale * FlatPlacement.steps).roundToDouble(), 1e-9),
+      );
+      expect(place.offset.dx, place.offset.dx.roundToDouble());
+      expect(place.offset.dy, place.offset.dy.roundToDouble());
+      expect(wide.inflate(1e-9).contains(place.rectOf(screen).topLeft), isTrue);
+      expect(
+        wide.inflate(1e-9).contains(place.rectOf(screen).bottomRight),
+        isTrue,
+      );
+    });
+
+    test('a screen brought close keeps its detail for the part shown', () {
+      // Given a screen at twice its size, its lower rows shown on the stage
+      final m = Matrix4.translationValues(100, -900, 0)
+        ..scaleByDouble(2, 2, 1, 1);
+
+      // When it is placed
+      final place = FlatPlacement.of(m, screen, room: wide.size, clip: wide);
+
+      // Then the part shown is drawn at full size or more, moved up by
+      // whole points onto the stage
+      expect(place.scale, greaterThanOrEqualTo(1));
+      expect(place.offset.dy, lessThan(0));
+      expect(place.offset.dy, place.offset.dy.roundToDouble());
+      keepsShown(place, m, wide);
+    });
+
+    test('a tilted screen keeps all it shows on the stage', () {
+      // Given a screen turned and seen in perspective on a wide stage
+      final m = Matrix4.identity()
+        ..setEntry(3, 0, 0.0004)
+        ..setEntry(3, 1, -0.0003)
+        ..translateByDouble(250, 10, 0, 1)
+        ..rotateZ(0.15)
+        ..scaleByDouble(0.6, 0.6, 1, 1);
+
+      // When it is placed
+      final place = FlatPlacement.of(m, screen, room: wide.size, clip: wide);
+
+      // Then every point the stage shows is drawn inside it
+      keepsShown(place, m, wide);
+    });
   });
 
   group('HorizonPlan', () {
@@ -231,16 +374,17 @@ void main() {
       r.bottomRight,
     ];
 
-    // Checks [plan] for a [screen] layer drawn through [h] under [clip].
-    void holds(HorizonPlan plan, Matrix4 h, Rect clip) {
+    // Checks [plan] for a [screen] layer drawn through [h] under [clip],
+    // its flat picture drawn over [flat] (at the top left by default).
+    void holds(HorizonPlan plan, Matrix4 h, Rect clip, {Rect? flat}) {
       final turn = plan.turn ?? Matrix4.identity();
       final onto = turn.clone()..multiply(h);
       // Every corner of its clip maps back in front of the eye.
       for (final q in corners(plan.clip)) {
         expect(backW(onto, q), greaterThan(0), reason: 'corner $q');
       }
-      // It overlaps the flat picture, drawn at the top left.
-      expect(plan.clip.overlaps(Offset.zero & screen), isTrue);
+      // It overlaps the flat picture.
+      expect(plan.clip.overlaps(flat ?? Offset.zero & screen), isTrue);
       // And every point of the layer the stage shows, but for a hair at
       // the horizon.
       for (var y = 0.0; y <= screen.height; y += screen.height / 40) {
@@ -302,6 +446,21 @@ void main() {
           expect(s[13], s[13].roundToDouble());
         }
         holds(plan, h, wide);
+      }
+    });
+
+    test('the walls of a tunnel hold where their picture is placed', () {
+      for (final h in [hinged68, ...walls]) {
+        // Given a wall whose flat picture is placed to fit the wide stage
+        final place = FlatPlacement.of(h, screen, room: wide.size, clip: wide);
+        final flat = place.rectOf(screen);
+        expect(wide.inflate(1e-9).contains(flat.topLeft), isTrue);
+
+        // When it is planned round that picture
+        final plan = HorizonPlan.of(h, screen, wide, flat: flat)!;
+
+        // Then it holds
+        holds(plan, h, wide, flat: flat);
       }
     });
 
