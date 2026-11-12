@@ -4,6 +4,15 @@
 
 ### Screens seen steeply draw whole
 
+- **A new recipe: phones line a tunnel.** Four phones as the walls of a
+  tunnel, each pointing at the frame's centre (the vanishing point), the
+  words in the hole and the camera doing the moving: in `TECHNIQUES.md`
+  with how it is built (the turns from upright, depth and size, rolling
+  the set as one, turning a wide plan into a tall frame and its lens) and
+  how to fit it to a reference film, and in the docs site's gallery.
+  `docs/scene-script.md` now says which way `turn x` and `turn z` go and
+  the order the turns are applied.
+
 - **A phone turned steeply away from the camera keeps its whole screen.**
   From about 68° (a phone lying along the wall of a tunnel, say) most of
   its screen dropped out and the phone's back showed instead: the engine

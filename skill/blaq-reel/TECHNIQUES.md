@@ -477,7 +477,7 @@ screen. Swap them at edge on: the first fades to `opacity 0%` as it passes
 90° and the second up from it, or the dark back of one shows over the
 other.
 
-**Two devices, an open book, variants, a ring, a cascade** — several
+**Two devices, an open book, variants, a ring, a cascade, a tunnel** — several
 phones placed with `x`, `y`, `z` and `turn` keys. Each is a recipe below.
 
 ## Rhythm and the end
@@ -703,6 +703,85 @@ phone budgets
   at 1.4s x 150 y 0 z 160 ease cinematic
   type "xxxxxxxxxx" into budgets at 0s for 0.1s
 ```
+
+**Phones line a tunnel** — four phones are the walls of a tunnel running
+away from the camera, each pointing at the frame's centre, and the words
+sit in the hole at its far end. The phones hold still; the camera moves:
+it starts in the tunnel's mouth, pulls back so the walls slide in from
+the frame's edges, drifts while the words build, then flies down the
+tunnel into the next scene (a `blur` join out of it). Suits: the moment
+the film names what the app does, all at once. Spoils it: a phone that
+does not point at the centre; walls that overlap or cross into the hole;
+words wider than the hole.
+
+```
+camera
+  at 0s turn 0° tilt 0° distance 6 fov 59.3° aim x 0 aim y 0 ease cinematic
+  at 1.2s turn 0° tilt 0° distance 15.2 fov 59.3° aim x 0 aim y 0 ease cinematic
+  at 3.3s turn 0° tilt 0° distance 14 fov 59.3° aim x 0 aim y 0
+  at 4s turn 0° tilt 0° distance 4.5 fov 59.3° aim x 0 aim y 0
+phone wallet-detail
+  at 0s x -260 y -40 z 615 turn x 87° turn z 100° scale 121%
+phone budgets
+  at 0s x 95 y -585 z -205 turn x 90° turn z 190° scale 210%
+  type "xxxxxxxxxx" into budgets at 0s for 0.1s
+phone monthly-checkin
+  at 0s x -85 y 560 z -80 turn x 90° turn z 10° scale 197%
+phone say-it
+  at 0s x 455 y 85 z -330 turn x 90° turn z 277° scale 223%
+text "Bills.\nBudgets.\n{Goals.}"
+  size 36
+  shows from 1.0s
+  reveal word at 1.0s each 0.35s
+```
+
+How it is built, so another tunnel (or a wide one) comes out right:
+
+- **One-point perspective.** A camera looking straight down its axis
+  (`turn 0°`, `tilt 0°`, `aim x 0 aim y 0`) makes the frame's centre the
+  vanishing point: every line running along the view meets there, and
+  what is nearer the camera is larger. Every phone's middle line passes
+  through that point, like the spokes of a wheel.
+- **Each phone from upright.** Start from the phone standing, facing you.
+  `turn x` tips its top edge (the notch, 9:41) away from the camera:
+  85–90° lays it along the tunnel, so its notch end is the far end, on
+  the rim round the words, and its bottom end is near the camera, off the
+  frame. `turn z` then rolls it clockwise into place: a floor 0°, a left
+  wall 90°, a ceiling 180°, a right wall −90° (270°). The turns are applied
+  x, then y, then z.
+- **Roll the tunnel as one.** The camera cannot roll, so to tilt the whole
+  tunnel add the same angle to every phone's `turn z` and turn its `x`
+  and `y` about the centre by it (the recipe's set is rolled 10°). Keyed
+  over the scene, a few degrees, it turns slowly as it flies.
+- **Depth and size.** The walls sit back (`z` −80 to −330) at about twice
+  their size (`scale` 200–220%), so each runs from the rim out past the
+  frame; the near side sits forward (`z` 600) at about its own size.
+  Leave a gap at each corner: walls that overlap read as a pile, not a
+  tunnel.
+- **Wide to tall.** These numbers are for 9:16. A tunnel planned on a wide
+  frame (a 16:9 reference) turns into the tall one by turning the set a
+  quarter: (`x`, `y`) → (−`y`, `x`) and `turn z` + 90°, with a wider lens,
+  so the tall frame sees down its height what the wide one saw across:
+  fov(9:16) = 2 · atan(tan(fov(16:9) ÷ 2) × 16/9), so 35.5° becomes 59.3°.
+  The words stay upright.
+
+**Matching a reference's tunnel.** Fit the set in the reference's own
+shape (`size 1920×1080` for a 16:9 film), then turn it.
+
+1. Take its frame (`ffmpeg -ss 8.6 -i ref.mp4 -frames:v 1 ref.png`) and
+   draw a vanishing-point grid over it (rays from the centre, rectangles
+   nested on it). Note each phone's notch edge (how far from the centre,
+   how tilted) and which way its 9:41 reads: that is its roll.
+2. Draw the set with flat colour boxes for screens (a kit screen
+   `ReelScreen(ColoredBox(color: …))`), threshold both pictures' dark
+   bezels (luma under 70) and compare: where the two outlines part is
+   where a phone must move. Fit one phone at a time, the floor first.
+3. Or draw each phone's outline over the frame with the stage's own
+   projection, on a page with a slider for each value, and let the person
+   line them up by eye: a point at (`x`, `y`, `z`) lands at the frame's
+   centre plus (`x`, `y`) · f ÷ (D − `z`), in frame points, with D the
+   camera's `distance` × 100 and f half the frame's height ÷ tan(fov ÷ 2).
+   The values carry straight into the script.
 
 **The palette turns between acts** — the problem plays in one palette (a
 warm plain ground), the answer in another (a cool moving one); the ground

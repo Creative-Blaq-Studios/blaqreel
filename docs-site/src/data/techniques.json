@@ -1065,6 +1065,17 @@
    "ar": "360 / 640"
   },
   {
+   "id": "d-tunnel",
+   "name": "Phones line a tunnel",
+   "kind": "device",
+   "step": 7,
+   "what": "Four phones are the walls of a tunnel, each pointing at the frame's centre (the vanishing point). The phones hold still; the camera pulls back out of the mouth, then flies down the tunnel.",
+   "line": "camera\n  at 0s turn 0° tilt 0° distance 6 fov 59.3° aim x 0 aim y 0 ease cinematic\n  at 1.2s turn 0° tilt 0° distance 15.2 fov 59.3° aim x 0 aim y 0 ease cinematic\n  at 4s turn 0° tilt 0° distance 4.5 fov 59.3° aim x 0 aim y 0\nphone wallet-detail\n  at 0s x -260 y -40 z 615 turn x 87° turn z 100° scale 121%\nphone budgets\n  at 0s x 95 y -585 z -205 turn x 90° turn z 190° scale 210%\n(two more: a floor at turn z 10°, a wall at turn z 277°)\ntext \"Bills.\\nBudgets.\\n{Goals.}\"\n  size 36\n  reveal word at 1.0s each 0.35s",
+   "eg": "Everything the app does, named at once.",
+   "clip": "r-tunnel",
+   "ar": "360 / 640"
+  },
+  {
    "id": "c-context",
    "name": "Pull back to context",
    "kind": "camera",
