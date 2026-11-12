@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:blaq_reel/stage3d.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -157,13 +159,224 @@ void main() {
       // When its layers are read
       final r = key.currentContext!.findRenderObject()! as RenderFlatTransform;
       final filter = r.debugLayer! as ImageFilterLayer;
-      final scale = filter.firstChild! as TransformLayer;
+      final open = filter.firstChild! as ClipRectLayer;
+      final scale = open.firstChild! as TransformLayer;
 
       // Then the child is drawn three times larger by a pure scale inside
       // an image filter that lays the picture on the transform
       expect(scale.transform!.storage[0], 3);
       expect(scale.transform!.storage[5], 3);
       expect(filter.imageFilter, isNotNull);
+      // under a clip that cuts nothing but makes the engine apply the
+      // filter before it culls the picture's parts
+      expect(open.clipRect!.contains(const Offset(-1e5, 1e5)), isTrue);
     });
   });
+
+  group('HorizonPlan', () {
+    const screen = Size(393, 852);
+    const wide = Rect.fromLTWH(0, 0, 960, 540);
+    Matrix4 m(List<double> s) => Matrix4.fromList(s);
+    // Camera homographies of a phone screen hinged 68° (a test reel) and of
+    // the four walls of a tunnel (hinged 87–90°), on a 960 × 540 stage.
+    final hinged68 = m([
+      -0.1343553268310164, 1.0205300986386427, 0, 0, //
+      -0.9172593295975342, -0.35124649274338987, 0, -0.0011145041045508997,
+      0, 0, 1, 0, //
+      435.37644293906015, 158.18505417358242, 0, 1.4747787485386832,
+    ]);
+    final walls = [
+      m([
+        -0.18340227345783824, 1.0083378827975318, 0, -0.00001062360704549078,
+        -0.5827695030713339, -0.3375077839476674, 0, -0.0012173449040498638,
+        0, 0, 1, 0, //
+        478.4509498711095, 168.88078018736667, 0, 1.520676467909681,
+      ]),
+      m([
+        -1.0239564550250286, -0.13238589181597712, 0, -0.000031553833412751335,
+        -0.5519796565860955, -0.3221043609862344, 0, -0.00120499230876564,
+        0, 0, 1, 0, //
+        955.5363764801066, 226.4376473038385, 0, 1.5195270517997683,
+      ]),
+      m([
+        0.16624366762369938, -1.0271534897836894, 0, -0.000010744544491654166,
+        -0.5924731984843848, -0.3234862898920905, 0, -0.0012312029430207355,
+        0, 0, 1, 0, //
+        994.2125289781966, 653.36204436104, 0, 1.5266037567194435,
+      ]),
+      m([
+        1.1066527665974841, 0.18297707554793524, 0, -0.000011667685833764084,
+        -0.6603076961391942, -0.30390009053894085, 0, -0.0013351520625050543,
+        0, 0, 1, 0, //
+        505.6574487805486, 605.6133674080002, 0, 1.5710674788934877,
+      ]),
+    ];
+
+    // The w the engine finds at [q] mapping it back through [h] (signed
+    // so the layer's own points are positive): what must not go negative.
+    double backW(Matrix4 h, Offset q) {
+      final s = h.storage;
+      final n0 = s[1] * s[7] - s[5] * s[3];
+      final n1 = s[4] * s[3] - s[0] * s[7];
+      final n2 = s[0] * s[5] - s[4] * s[1];
+      final c = MatrixUtils.transformPoint(h, screen.center(Offset.zero));
+      final sign = (n0 * c.dx + n1 * c.dy + n2).sign;
+      return sign * (n0 * q.dx + n1 * q.dy + n2);
+    }
+
+    List<Offset> corners(Rect r) => [
+      r.topLeft,
+      r.topRight,
+      r.bottomLeft,
+      r.bottomRight,
+    ];
+
+    // Checks [plan] for a [screen] layer drawn through [h] under [clip].
+    void holds(HorizonPlan plan, Matrix4 h, Rect clip) {
+      final turn = plan.turn ?? Matrix4.identity();
+      final onto = turn.clone()..multiply(h);
+      // Every corner of its clip maps back in front of the eye.
+      for (final q in corners(plan.clip)) {
+        expect(backW(onto, q), greaterThan(0), reason: 'corner $q');
+      }
+      // It overlaps the flat picture, drawn at the top left.
+      expect(plan.clip.overlaps(Offset.zero & screen), isTrue);
+      // And every point of the layer the stage shows, but for a hair at
+      // the horizon.
+      for (var y = 0.0; y <= screen.height; y += screen.height / 40) {
+        for (var x = 0.0; x <= screen.width; x += screen.width / 20) {
+          final p = Offset(x, y);
+          final seen = MatrixUtils.transformPoint(h, p);
+          if (!clip.contains(seen)) continue;
+          if (backW(h, seen) < 2e-3) continue;
+          final laid = MatrixUtils.transformPoint(onto, p);
+          expect(
+            plan.clip.inflate(1e-6).contains(laid),
+            isTrue,
+            reason: '$p laid at $laid, outside ${plan.clip}',
+          );
+          // and, laid into a pass of its own, inside the stage's rect
+          if (plan.turn != null) {
+            expect(clip.inflate(1).contains(laid), isTrue, reason: '$laid');
+          }
+        }
+      }
+    }
+
+    test('a layer whose horizon is off the stage needs nothing', () {
+      // Given a phone tilted gently back (its horizon far above the stage)
+      final h = Matrix4.identity()
+        ..setEntry(3, 1, -0.0002)
+        ..translateByDouble(280, 40, 0, 1);
+
+      // When it is planned
+      final plan = HorizonPlan.of(h, screen, wide);
+
+      // Then it is drawn as before
+      expect(plan, isNull);
+    });
+
+    test('a screen hinged 68° is clipped clear of its horizon', () {
+      // Given the stage's corners past the screen's horizon
+      expect(corners(wide).where((q) => backW(hinged68, q) <= 0), isNotEmpty);
+
+      // When it is planned
+      final plan = HorizonPlan.of(hinged68, screen, wide)!;
+
+      // Then the engine's clip is clear of it, and holds all it shows
+      holds(plan, hinged68, wide);
+    });
+
+    test('the walls of a tunnel are clipped straight or moved whole', () {
+      for (final h in walls) {
+        // Given a wall seen almost edge on
+        // When it is planned
+        final plan = HorizonPlan.of(h, screen, wide)!;
+
+        // Then it is laid straight, or moved by whole points (so its
+        // pass maps pixels one to one)
+        if (plan.turn case final turn?) {
+          final s = turn.storage;
+          expect([s[0], s[1], s[4], s[5]], [1, 0, 0, 1]);
+          expect(s[12], s[12].roundToDouble());
+          expect(s[13], s[13].roundToDouble());
+        }
+        holds(plan, h, wide);
+      }
+    });
+
+    test('a wall seen slanted is turned until its horizon is level', () {
+      // Given a phone on a tunnel wall turned 30° about the view, its
+      // horizon slanting across the stage close to its far end
+      final h = _wall(30, 150);
+
+      // When it is planned
+      final plan = HorizonPlan.of(h, screen, wide)!;
+
+      // Then it is turned by other than a quarter, and still holds
+      final s = plan.turn!.storage;
+      expect(s[1], isNot(s[1].roundToDouble()));
+      holds(plan, h, wide);
+    });
+
+    test('any steep wall the camera can see is planned to hold', () {
+      for (final turn in <double>[0, 10, 30, 45, 60, 80, 120, 200, 300]) {
+        for (final away in <double>[150, 300, 600]) {
+          for (final near in <double>[300, 800]) {
+            // Given a wall at that turn, distance and depth
+            final h = _wall(turn, away, near: near);
+            // When it is planned
+            final plan = HorizonPlan.of(h, screen, wide);
+            // Then nothing needs doing, or the plan holds
+            if (plan == null) {
+              for (final q in corners(wide)) {
+                expect(backW(h, q), greaterThan(0));
+              }
+            } else if (plan.clip.isEmpty) {
+              // (none of it on the stage: nothing to draw)
+              for (var y = 0.0; y <= 852; y += 21.3) {
+                for (var x = 0.0; x <= 393; x += 19.65) {
+                  final seen = MatrixUtils.transformPoint(h, Offset(x, y));
+                  final w = h.storage[3] * x + h.storage[7] * y + h.storage[15];
+                  expect(w > 0 && wide.contains(seen), isFalse);
+                }
+              }
+            } else {
+              holds(plan, h, wide);
+            }
+          }
+        }
+      }
+    });
+  });
+}
+
+/// The homography of a 393 × 852 screen lying along a tunnel wall [away]
+/// points from the view axis, turned [degrees] about it, its near end
+/// [near] points from the eye, on a 960 × 540 stage with a 35° lens.
+Matrix4 _wall(double degrees, double away, {double near = 300}) {
+  final t = degrees * math.pi / 180;
+  final f = 270 / math.tan(35 * math.pi / 360);
+  // In the eye's space (x right, y down, z ahead): the wall's normal,
+  // the screen's across (x) and its length (y, straight ahead).
+  final nx = math.cos(t), ny = math.sin(t);
+  final ax = -ny, ay = nx;
+  final ox = nx * away - ax * 196.5, oy = ny * away - ay * 196.5;
+  // Columns: across, along, origin; rows x, y, w of the projection.
+  List<double> project(double x, double y, double z) => [
+    f * x + 480 * z,
+    f * y + 270 * z,
+    z,
+  ];
+  final a = project(ax, ay, 0);
+  final b = project(0, 0, 1);
+  final o = project(ox, oy, near);
+  // Normalised so w is 1 at the screen's centre.
+  final wc = a[2] * 196.5 + b[2] * 426 + o[2];
+  return Matrix4.fromList([
+    a[0] / wc, a[1] / wc, 0, a[2] / wc, //
+    b[0] / wc, b[1] / wc, 0, b[2] / wc,
+    0, 0, 1, 0, //
+    o[0] / wc, o[1] / wc, 0, o[2] / wc,
+  ]);
 }

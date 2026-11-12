@@ -2,6 +2,18 @@
 
 ## Unreleased (render-3d)
 
+### Screens seen steeply draw whole
+
+- **A phone turned steeply away from the camera keeps its whole screen.**
+  From about 68° (a phone lying along the wall of a tunnel, say) most of
+  its screen dropped out and the phone's back showed instead: the engine
+  sizes a perspective layer's offscreen pass by mapping the clip back
+  through the matrix, which goes wrong once the screen's horizon crosses
+  the stage. Such a layer is now clipped clear of its horizon (and, when
+  that clip would miss the flat picture, laid into a pass of its own,
+  moved by whole points and turned level); layers at ordinary angles draw
+  exactly as before, and renders stay identical from launch to launch.
+
 ### A first film in less time: the storyboard sooner, then real
 
 - **INSTALL links the skill into every agent's skills folder** (Claude
