@@ -389,17 +389,14 @@ Board boardOf(String source, {Map<String, Object?>? screens}) {
   final (w, h) = _size(root) ?? (1080, 1920);
   final filmGround = _ground(root);
   final sceneLines = film ? root.childrenOf('scene').toList() : [root];
-  final joins = [
-    for (final c in root.children)
-      if (c.form.id.startsWith('join:')) c,
-  ];
+  final joins = _joinsAfter(root, sceneLines);
   // The scenes' starts: each after the last, less the join's overlap.
   final starts = <double>[];
   var at = 0.0;
   for (var i = 0; i < sceneLines.length; i++) {
     starts.add(at);
     final length = _d(sceneLines[i].values['length']) ?? 6;
-    final join = i < joins.length ? joins[i] : null;
+    final join = joins[i];
     final overlap = join == null || join.form.id == 'join:cut'
         ? 0.0
         : (_d(join.values['for']) ?? 0);
@@ -467,9 +464,7 @@ Board boardOf(String source, {Map<String, Object?>? screens}) {
       }
     }
     kept.add(length);
-    final join = i < joins.length && i + 1 < sceneLines.length
-        ? joins[i]
-        : null;
+    final join = i + 1 < sceneLines.length ? joins[i] : null;
     final ground = _ground(s) ?? filmGround ?? _defaultGround;
     for (var k = 0; k + 1 < kept.length; k++) {
       final a = kept[k], b = kept[k + 1];
@@ -684,10 +679,7 @@ List<double> actionMoments(String source) {
   if (root == null || doc.errors.isNotEmpty) return const [];
   final film = root.form.id == 'film';
   final sceneLines = film ? root.childrenOf('scene').toList() : [root];
-  final joins = [
-    for (final c in root.children)
-      if (c.form.id.startsWith('join:')) c,
-  ];
+  final joins = _joinsAfter(root, sceneLines);
   final out = <double>{};
   var start = 0.0;
   for (var i = 0; i < sceneLines.length; i++) {
@@ -716,7 +708,7 @@ List<double> actionMoments(String source) {
     }
 
     walk(scene);
-    final join = i < joins.length ? joins[i] : null;
+    final join = joins[i];
     final overlap = join == null || join.form.id == 'join:cut'
         ? 0.0
         : (_d(join.values['for']) ?? 0);
@@ -930,6 +922,27 @@ List<BoardPhone> _phones(
         opacity: opacity ?? 1,
       ),
     );
+  }
+  return out;
+}
+
+/// The join after each of [scenes] (the lines of [root], a film), in the
+/// script's order: the join line between it and the next scene, or null
+/// for none (a cut), as the film reads them. Never paired by counting the
+/// join lines alone: a scene with no join after it would hand its next
+/// scene's join to itself, and every join after it would land a scene
+/// early.
+List<ScriptLine?> _joinsAfter(ScriptLine root, List<ScriptLine> scenes) {
+  final out = List<ScriptLine?>.filled(scenes.length, null);
+  var scene = -1;
+  for (final c in root.children) {
+    if (c.form.id == 'scene') {
+      scene++;
+    } else if (c.form.id.startsWith('join:') &&
+        scene >= 0 &&
+        scene < out.length) {
+      out[scene] = c;
+    }
   }
   return out;
 }

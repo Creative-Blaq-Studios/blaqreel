@@ -28,6 +28,12 @@
   draft. A film's storyboard page is written again only if it has one.
 - **`storyboard` stays**, for a person who asks for a plan on paper
   before anything is built; it is no longer a step of the flow.
+- **The check, the review page's scenes and `--also actions` place joins
+  as the film plays them.** They paired the n-th join line with the n-th
+  scene, so a scene with no join after it (a cut) moved every later join
+  one scene early, with the scenes' starts and the action moments after
+  it. A join now belongs to the scene before it in the script, as the
+  render has always read it.
 
 ### Screens seen steeply draw whole
 

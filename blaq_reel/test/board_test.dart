@@ -407,4 +407,46 @@ film "f"
     // Scene b starts at 4 - 0.5 = 3.5 s.
     expect(actionMoments(film), [1.1, 4.95, 5.86]);
   });
+
+  group('joins in the script\'s order', () {
+    // Scene "a" ends in a cut (no join line); the blur hands "b" to "c".
+    const film = '''
+film "joins"
+  size 1080×1920
+  scene "a" 4s
+    camera
+      at 0s turn 0° tilt 0° distance 23
+    phone a
+  scene "b" 5s
+    camera
+      at 0s turn 0° tilt 0° distance 23
+    phone b
+      tap "Pay" at 1s for 0.3s
+  blur for 1s
+  scene "c" 6s
+    camera
+      at 0s turn 0° tilt 0° distance 23
+    phone c
+''';
+
+    test(
+      'given no join after the first scene and a blur after the second, '
+      'then the blur overlaps the second and third, as the film plays it',
+      () {
+        final board = boardOf(film);
+
+        expect(board.starts, [0, 4, 8]);
+        expect(board.duration, 14);
+        expect(
+          board.shots.where((s) => s.then != null).map((s) => s.sceneName),
+          ['b'],
+        );
+      },
+    );
+
+    test('given the same film, then a tap in the second scene is drawn '
+        'at its time on the film\'s clock', () {
+      expect(actionMoments(film), [5.1]);
+    });
+  });
 }
