@@ -718,23 +718,35 @@ it took three times as long over the host and kit.
    another device, serve the app's folder (not the page's alone), so the
    page finds the draft and its stills.
 
-   The page plays the draft over one timeline: the sound's waveform, the
-   scenes as named bands, and a pin for each note. The person pauses
-   anywhere (or steps a frame at a time), writes a line, and it is pinned
-   to that moment; a box takes notes about the whole film. **Copy notes**
-   gives you every note in one block, each with its time, its scene and
-   how far into it:
+   The page plays the draft on a stage (16:9 on a wide screen, so a film
+   of any shape plays whole; 9:16, 4:5 and 1:1 beside it) over one
+   timeline: a strip of the film's frames cut into its scenes, the
+   sound's waveform under it, and a pin for each note. The person pauses
+   anywhere (or steps a frame at a time) and writes a line, pinned to
+   that moment; or comments on the frame (a spot or a box over what they
+   mean, at that moment); or clips a stretch (between a green and a red
+   handle on the strip) for a note on all of it. A box takes notes about
+   the whole film. **Copy notes** gives you every note in one numbered
+   block, each with its time (or stretch), its scene, how far into it,
+   and where on the frame:
 
    ```
-   Notes on the draft of together.reel (rendered 12 Nov, 14:03):
-   - 0:09.4 (request, 2.4 s in): hold the request screen half a second longer
-   - 0:23.6 (scan, 1.4 s in): the pill covers the amount
+   Notes on the draft of together.reel (rendered 12 Nov, 14:03); places are shares of the 1080×1920 frame from its top left:
+   1. 0:09.4 (request, 2.4 s in): hold the request screen half a second longer
+   2. 0:23.6 (scan, 1.4 s in), a box on the frame from x 12% y 40% to x 88% y 52%: the pill covers the amount
+   3. 0:31.0–0:36.5 (goals, 0.5 s in to goals, 6.0 s in): this stretch drags
    - The whole film: more energy in the music
+   To see each moment as it was marked, save these notes to a file and run: dart run blaq_reel review app_reels/shots/together.reel --notes <file>
    ```
-8. **Turn each note into the smallest `.reel` edit.** The scene and the
-   seconds into it name the lines to change: the scene's keys, actions
-   and words at about that time. To see what they saw, draw that moment
-   (`stills <film>.reel --at 9.4s`). Make every edit for the round at once,
+8. **See each note, then turn it into the smallest `.reel` edit.** Save
+   the block to a file and run `review <film>.reel --notes <file>`: it
+   draws each note's moment from the draft the page plays, with its spot
+   or box marked in orange (a stretch as its first, middle and last
+   frames side by side), into `app_reels/out/review/<film>-notes/`, and
+   prints each one's path. Look at every one before you edit. The scene
+   and the seconds into it name the lines to change: the scene's keys,
+   actions and words at about that time; the spot or box names the
+   layer. Make every edit for the round at once,
    then `review` (the check) and `render --draft --stills` again: unchanged
    stills are kept, and the page plays the new draft, with the last
    round's notes listed under the new ones (and grey pins on the

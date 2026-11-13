@@ -1637,6 +1637,14 @@ class _Review extends Command<int> {
             'Write the page here (app_reels/out/review/<film>.html when left '
             'out).',
       )
+      ..addOption(
+        'notes',
+        valueHelp: 'file',
+        help:
+            'Draw the moment of each note copied from the page (a file of '
+            'them, or - to read them in) with its spot or box marked, into '
+            'app_reels/out/review/<film>-notes/, instead of writing the page.',
+      )
       ..addFlag('open', negatable: false, help: 'Open the page.');
   }
 
@@ -1655,7 +1663,8 @@ class _Review extends Command<int> {
       'it again by itself.';
 
   @override
-  String get invocation => 'blaq_reel review <film.reel> [--open]';
+  String get invocation =>
+      'blaq_reel review <film.reel> [--open] [--notes <file>]';
 
   @override
   Future<int> run() => reviewSceneScript(argResults!, usage);

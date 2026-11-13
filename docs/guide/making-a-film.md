@@ -88,18 +88,34 @@ motion blur, with its sound: about 30 seconds for a 60-second film. When
 it is done the command writes the review page,
 `app_reels/out/review/launch.html`:
 
-- **The draft**, as large as the screen allows, with the timeline in
-  sight under it.
-- **One timeline**: the sound's waveform, the scenes as named bands and
-  a pin for each note. Scrub it, step a frame (←/→) or a second
-  (Shift+←/→), or play at half or a quarter speed; a hover shows the
-  time, the scene and a still of that moment.
-- **Notes pinned to moments.** Pause where something should change,
-  write a line in the box under the timeline and press Enter: the note
-  is pinned to that moment, and comes up over the timeline as the film
-  passes it. A box beside them takes notes about the whole film.
-- **Copy notes**, which copies them all for the agent, each with its
-  time and scene: `- 0:09.4 (request, 2.4 s in): hold this longer`.
+- **The draft on a stage**, as large as the screen allows, with the
+  timeline in sight under it. On a wide screen the stage is 16:9, so a
+  film of any shape plays on it whole; the switch over it makes the
+  stage 9:16, 4:5 or 1:1 (the film always whole, a blur of it round the
+  edges where an export would grow its ground). A shape the film was
+  exported in plays that export. Full screen (F) keeps the stage's
+  controls over the picture.
+- **One timeline**: a strip of the film's frames cut into its scenes,
+  the sound's waveform under it, the acts as chips, and a pin for each
+  note. Scrub it, step a frame (←/→) or a second (Shift+←/→), or play at
+  half or a quarter speed; a hover shows the time, the scene and that
+  frame. Mute (M) or set the volume beside it (the browser keeps the
+  level; on an iPhone or iPad the device's buttons set it).
+- **Notes, three ways.** Pause where something should change, write a
+  line in the box under the timeline and press Enter: the note is pinned
+  to that moment. **Comment on the frame** (the speech bubble, or C):
+  click the spot you mean, or drag a box round it, and write the note
+  there; its numbered pin shows on the film whenever it reaches that
+  moment. **Clip a stretch** (the brackets, or R): drag the green and
+  red handles on the strip round the part you mean (it plays on a loop)
+  and write one note for all of it. A box beside them takes notes about
+  the whole film; the plan the script opens with is in the tab beside
+  the notes.
+- **Copy notes**, which copies them all for the agent, numbered, each
+  with its time and scene and where on the frame: `2. 0:23.6 (scan, 1.4
+  s in), a box on the frame from x 12% y 40% to x 88% y 52%: the pill
+  covers the amount`. The agent draws each moment with your mark on it
+  (`review --notes`) before it changes anything.
 
 You say yes, or paste your notes and get a new draft. On the new one,
 your last round's notes stay listed (and grey on the timeline) so you can

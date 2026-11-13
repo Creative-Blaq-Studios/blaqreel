@@ -148,6 +148,28 @@ from the defaults. This changes them.
   Pause anywhere, write a line, and it is pinned to that moment; a note
   comes up over the timeline as the film passes it. Step a frame or a
   second, play at ½× or ¼×, hover for the time, scene and nearest still.
+  Mute (M), set the volume (kept in the browser; an iPhone or iPad sets
+  it with its own buttons) or watch full screen (F).
+- **The review page is laid out like an editor.** The film plays on a
+  stage: 16:9 on a wide screen, so a film of any shape plays on it whole,
+  or 9:16, 4:5 or 1:1 from the switch over it, the film always whole and
+  a blur of it round the edges (an export in that shape plays when there
+  is one). The timeline is a strip of the film's frames, cut into its
+  scenes, with a slim waveform under it and the acts as chips; the plan
+  sits in a tab beside the notes. Light or dark follows the system, with
+  a switch. Full screen keeps the controls over the picture.
+- **Notes on the frame and on a stretch.** Comment on the frame (C):
+  click a spot or drag a box over what you mean, and its numbered pin
+  shows on the film at that moment. Clip a stretch (R): drag a green and
+  a red handle on the strip and write one note for all of it. Copy notes
+  numbers them and gives each its place on the frame.
+- **Copy notes works on a page opened from another device** (served
+  over plain http, where the clipboard API is off): it copies the older
+  way, and only if that is blocked too do the notes open in a box to copy
+  by hand, which its ×, Close, Esc or a click outside closes.
+- **`review <film>.reel --notes <file>`** draws each copied note's
+  moment from the draft, its spot or box marked (a stretch as three
+  frames), so the agent sees what the person meant before it edits.
   **Copy notes** gives the agent every note with its time, its scene and
   how far into it. Notes are kept in the browser, a list for each render,
   and the last round's stay beside the new one to check against. The
