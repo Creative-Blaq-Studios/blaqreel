@@ -603,9 +603,30 @@ it took three times as long over the host and kit.
    - the same phone staying while its screen changes, or turning over
      into another.
 
-   Use at least three kinds of hand-on, none for more than half the
-   changes. A row that hands on nothing is a join: keep joins for the
-   change of act and the drop of the music. Then draft the words (round 3)
+   Use at least three kinds of hand-on, none for more than a third of
+   the changes. A row that hands on nothing is a join: keep joins for the
+   change of act and the drop of the music.
+
+   **Give each act its own shape**, so the film is not one move repeated:
+   - a **words-led chain**: words alone carry the idea, a part held in a
+     sentence goes on alone and becomes the next (`TECHNIQUES.md`'s first
+     example);
+   - a **device-led act**: phones turned apart as scenery, a screen laid
+     back with no phone, the camera flying between them, a pull-back and
+     a push into a part (its second example);
+   - a **held moment**: one result holds 3 to 5 s while the camera moves
+     round it or the app keeps acting on it (a count running, a list
+     filling), the music given room.
+
+   No two acts running take the same shape. Inside each act, one beat is
+   held (3 to 5 s) and one run of two or three beats is quick (under
+   1.2 s each): even beats read as a metronome. **No move more than twice
+   a film**: a move is how a subject enters, what it does and how it hands
+   on (a part lifting, going alone to the centre and growing is one move;
+   a third time it is a formula). The examples show a method; take their
+   hand-ons, not their order. Open on what the film is about: a question
+   is one hook among several (the app at work, a number, the result
+   first), not the default. Then draft the words (round 3)
    from the rows, then write the script under the plan (step 6 says how,
    and its list of the first sheet's usual faults: write them out before
    they happen). Name the screens by the brief's feature ids and the seams
@@ -637,7 +658,9 @@ it took three times as long over the host and kit.
    - **look**: the house reference's shares (a phone the subject over
      35 %, words over a phone over 10 %, words and parts alone under
      35 %), more whole-frame joins than one per 8 s, under 70 % of the
-     film on a moving ground, a phone left small, and a stretch a phone
+     film on a moving ground, beats all about the same length, the same
+     move more than twice (a part alone at the centre, growing), a phone
+     left small, and a stretch a phone
      leads where nothing happens in the app (give it the feature
      happening). A shot is a stretch between the camera's keys (one under
      1.2 s joins the next), so a camera key before a scene's first action

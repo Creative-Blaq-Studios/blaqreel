@@ -250,6 +250,7 @@ film "g"
           isEmpty,
         );
         expect(shape.carryShare, greaterThanOrEqualTo(0.6));
+        expect(shape.centreGrows, lessThanOrEqualTo(2));
       });
     }
 
@@ -260,6 +261,60 @@ film "g"
         dotAll: true,
       ).firstMatch(guide)!.group(1)!;
       expect(parseScript(first).errors, isEmpty);
+    });
+  });
+
+  group('a new formula', () {
+    test('given seven scenes of the same length, then the beats are all '
+        'alike: something to look at', () {
+      final film = StringBuffer('film "even"\n  size 1080×1920\n');
+      for (var i = 0; i < 7; i++) {
+        film.write('''
+  scene "s$i" 4s
+    camera
+      at 0s turn 0° distance 20
+      at 4s turn 10° distance 18
+    phone home
+    text "Line $i."
+      at 0s y -420
+
+''');
+      }
+      final looks = shapeProblems(
+        filmShapeOf('$film'),
+      ).where((p) => !p.fix).map((p) => p.message);
+
+      expect(
+        looks,
+        contains(startsWith('Beats are all about the same length')),
+      );
+    });
+
+    test('given three parts that each go alone to the centre and grow, and '
+        'one that a becomes brings in, then the move is counted three '
+        'times: something to look at', () {
+      String part(String type, double at, {String? becomes}) =>
+          '''
+      part $type
+        alone at ${at}s for 0.4s place centre
+        at ${at}s scale 180%
+${becomes == null ? '' : '        becomes $becomes at ${at + 0.5}s for 0.8s\n'}''';
+      final film = '''
+film "lifts"
+  size 1080×1920
+  scene "a" 9s
+    camera
+      at 0s turn 0° distance 20
+      at 9s turn 20° distance 18
+    phone home
+${part('AppCard', 1)}${part('GoalCard', 3)}${part('BudgetCard', 5, becomes: 'part-3')}${part('BillCard', 6)}''';
+      final shape = filmShapeOf(film);
+
+      expect(shape.centreGrows, 3);
+      expect(
+        shapeProblems(shape).map((p) => p.message),
+        contains(startsWith('The same move 3 times')),
+      );
     });
   });
 }

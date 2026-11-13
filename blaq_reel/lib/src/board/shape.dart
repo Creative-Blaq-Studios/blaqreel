@@ -63,7 +63,17 @@ class FilmShape {
     required this.movingGround,
     required this.hasIdea,
     required this.hasActs,
+    this.beatSpread = 1,
+    this.centreGrows = 0,
   });
+
+  /// How much beat lengths vary: their standard deviation over their mean
+  /// (the house reference about 0.6; beats all alike, near 0).
+  final double beatSpread;
+
+  /// How many times a part goes alone to the centre and grows: one move,
+  /// the one cold-start agents repeat.
+  final int centreGrows;
 
   /// How long the film runs, in seconds.
   final double duration;
@@ -142,6 +152,8 @@ class FilmShape {
     'movingGround': _r(movingGround),
     'hasIdea': hasIdea,
     'hasActs': hasActs,
+    'beatSpread': _r(beatSpread),
+    'centreGrows': centreGrows,
   };
 }
 
@@ -438,7 +450,53 @@ FilmShape filmShapeOf(String source) {
     ground(s, 'scene "${s.values['name'] ?? ''}"');
   }
 
+  // How much beat lengths vary.
+  final lengthsOf = [for (final b in beats) (b.to - b.from) * step];
+  var spread = 1.0;
+  if (lengthsOf.length > 1) {
+    final mean = lengthsOf.reduce((a, b) => a + b) / lengthsOf.length;
+    final variance =
+        lengthsOf.map((l) => (l - mean) * (l - mean)).reduce((a, b) => a + b) /
+        lengthsOf.length;
+    spread = mean == 0 ? 0 : math.sqrt(variance) / mean;
+  }
+
+  // The move cold starts repeat: a part alone, glided to the centre, grown.
+  // A part another becomes arrives through that hand-on: not counted.
+  var centreGrows = 0;
+  for (final scene in scenes) {
+    // A part's id: its own `id`, else `part-<n>`, its place among the
+    // scene's parts from 0.
+    final parts = [
+      for (final phone in scene.childrenOf('phone'))
+        ...phone.childrenOf('part'),
+    ];
+    String idOf(ScriptLine pt) =>
+        '${pt.child('id')?.values['id'] ?? 'part-${parts.indexOf(pt)}'}';
+    final targets = {
+      for (final pt in parts)
+        if (pt.child('becomes') case final b?) '${b.values['into']}',
+    };
+    for (final phone in scene.childrenOf('phone')) {
+      for (final pt in phone.childrenOf('part')) {
+        if (targets.contains(idOf(pt))) continue;
+        final alone = pt.child('alone');
+        final at = _d(alone?.values['at']);
+        if (at == null || '${alone!.values['place']}' != 'centre') continue;
+        final grows = pt.childrenOf('at').any((k) {
+          final t = _d(k.values['t']) ?? 0;
+          return (_d(k.values['scale']) ?? 1) > 1.2 &&
+              t >= at - 0.2 &&
+              t <= at + 1.5;
+        });
+        if (grows) centreGrows++;
+      }
+    }
+  }
+
   return FilmShape(
+    beatSpread: spread,
+    centreGrows: centreGrows,
     duration: board.duration,
     shares: shares,
     captionOverPhone: captions / n,
@@ -527,6 +585,28 @@ List<BoardProblem> shapeProblems(
       BoardProblem(
         'Words alone and parts alone fill ${pc(shape.alone)} of the film '
         '(35 % or more is the aim).',
+        fix: false,
+      ),
+    );
+  }
+  if (shape.beats >= 6 && shape.beatSpread < 0.4) {
+    out.add(
+      BoardProblem(
+        'Beats are all about the same length (they vary by '
+        '${(shape.beatSpread * 100).round()} %; the house reference by about '
+        '60 %): hold one beat 3 to 5 s in each act, and run two or three '
+        'under 1.2 s.',
+        fix: false,
+      ),
+    );
+  }
+  if (shape.centreGrows > 2) {
+    out.add(
+      BoardProblem(
+        'The same move ${shape.centreGrows} times: a part going alone to the '
+        'centre and growing. Twice a film at most: let other beats enter, '
+        'act and hand on another way (a flat screen laid back, phones as '
+        'scenery, the camera into a part, words that become a part).',
         fix: false,
       ),
     );

@@ -55,8 +55,13 @@ the beat.
   screen (SKILL.md → step 5's hand-ons: a part that becomes the next,
   words that hold a part, the camera into a part, an iris or a wipe from
   a part, a blur hand-over, the same phone staying). Use at least three
-  kinds of hand-on, none for more than half. Whole-frame joins (`push`,
+  kinds of hand-on, none for more than a third. Whole-frame joins (`push`,
   `whip`, `zoom-through`, `cut`) go only between acts.
+- **No move more than twice a film.** A move is how a subject enters,
+  what it does and how it hands on: a part lifting, going alone to the
+  centre and growing is one move. A third time it is a formula. Give
+  each act its own shape (`SKILL.md` → step 5, item 4) and let beat
+  lengths differ: one held 3 to 5 s an act, one quick run under 1.2 s.
 - **Nothing parks.** A phone or a part on screen keeps moving: no two of
   its keys alike more than 1.5 s apart unless the camera moves. Several
   phones never share an angle: turn one 25° or more.
@@ -431,7 +436,11 @@ is on one screen. Once a film.
 <t> [each 0.2s]` (landing in turn, a feed filling).
 
 **Flip** — `becomes part-1 … as flip`: a card turns over to its other side
-(a code, and who used it).
+(a code, and who used it). The other part stays where the first was, at
+its width, and keeps no keys of its own from then: move it on with the
+camera, or let it go alone and become the next. A flip onto a part of a
+phone you are about to use covers that phone's screen there; when that
+phone matters next, use a morph instead.
 
 **Hand-off** — `becomes` a part of another phone: a record travels from one
 phone into the other's list. Two people, one wallet.
@@ -963,7 +972,11 @@ phone receipt-review
 ## Two worked examples
 
 Two films of Khumio, the studio's own app, made two different ways. Read
-both. Then plan your own film from its brief, not from either of these.
+both. Then plan your own film from its brief, not from either of these:
+two agents given only the first copied its opening, its act order and its
+one lift move almost beat for beat. Take the hand-ons, mix the shapes
+(SKILL.md → step 5, item 4: a words-led chain, a device-led act, a held
+moment), and use no move more than twice.
 
 ### A words-led chain (16 s)
 

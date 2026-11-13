@@ -2,6 +2,19 @@
 
 ## Unreleased (render-3d)
 
+### A render that keeps segments starts each again as a still does
+
+- **Two failures on a render that redraws only some segments are gone.**
+  After kept frames, the render took the stage down and put it back but
+  held on to the clock, still at the last drawn frame's time. When the
+  next scene to draw had begun before that time (a join across the kept
+  frames' edge, as when two scenes apart were changed), it was replayed
+  backwards and the render stopped with "before the last frame"; and what
+  a scene set going as it mounted (a seam's typing) ran from the stale
+  time, so a part due on it "matched no widget" though the whole render
+  found it. The clock is now let go and held again from zero there, as a
+  still's run does.
+
 ### Films planned in acts and beats, not a scene a feature
 
 A regression study found every agent writing one template: a caption at
@@ -32,6 +45,15 @@ from the defaults. This changes them.
   the camera still, or a moving ground under 15 L* apart. The thresholds
   pass the best film a person approved and fail every template film
   measured. The house reference's shares are warnings.
+- **A guard against a new formula.** Two cold-start agents given the new
+  skill broke the template (scored 3.5 and 3.6 of 5 blind, against 2.7
+  and 2.9) but wrote nearly the same film as each other: the same
+  opening question, act order and one lift move used six and nine times.
+  The plan now gives each act its own shape (a words-led chain, a
+  device-led act, a held moment), one held beat and one quick run an
+  act, and no move more than twice; hand-ons, no kind over a third.
+  `review` warns at beats all of a length and at a part going alone to
+  the centre and growing a third time.
 - **The review page shows the plan**: the idea, the first moment and the
   thread above the film, the acts as bands on the timeline.
 - **`screens` lists each screen's parts**: the app's cards, tiles, rows,
@@ -49,6 +71,12 @@ from the defaults. This changes them.
   not a shape to copy". A test reads both from `TECHNIQUES.md` and checks
   they parse and pass `review`. The scene-script guide's and SKILL.md's
   example scripts are the words-led chain's first act.
+- **The check reads a phone turned edge-on as scenery.** It placed every
+  phone as if it faced the camera, so the tunnel recipe failed `review`
+  as written: its walls "mostly out of the frame", its words "over the
+  phone's screen". A phone turned 55° or more (`turn x` or `turn y`) is
+  now left out of those checks; one facing the camera off to the side is
+  still caught. A test runs the recipe's own lines.
 - **The skill's text.** Framing's "titles go above the phone" is now
   "words lead beats of their own"; TECHNIQUES.md → Variety is about the
   subject, not the trim; MOTION.md's default join is carry; the fault

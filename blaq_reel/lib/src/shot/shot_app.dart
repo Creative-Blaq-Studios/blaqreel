@@ -1320,12 +1320,20 @@ class _ShotRender {
           if (skipped) {
             // After kept frames, the scenes start again from where they
             // mount, as a still's run does, so the frames match a whole
-            // render's.
+            // render's: the stage taken down, the clock let go and held
+            // again from zero, the stage put back. Held on, the clock kept
+            // the last drawn frame's time: a scene that began before it (a
+            // join running across the kept frames' edge) was replayed
+            // backwards ("before the last frame"), and what a scene set
+            // going as it mounted (a seam's typing) ran from that stale
+            // time, so a part due on it was looked for too soon.
             last?.dispose();
             last = null;
             app._mount(false);
             await clock.redraw();
+            clock.release();
             await FrameClock.realPause(const Duration(milliseconds: 300));
+            clock.hold();
             app._mount(true);
             for (var k = replayFrom(n, spans); k < n; k++) {
               redraws += await _frame(k);
