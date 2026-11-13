@@ -4,6 +4,16 @@
 
 ### A render that keeps segments starts each again as a still does
 
+- **Renders repeat after a tap.** Material's sparkle ink seeds each
+  splash from a random number outside a debug build, so three renders of
+  a Khumio keypad scene differed in the pressed key for a quarter second
+  after every tap, and `repeat` failed. Every screen and part BlaqReel
+  draws now gets Flutter's sparkle from a fixed seed (`SteadyInk`, under
+  the app's theme in the host's wrap): the same look, the same every
+  launch. An app on `package:material_ui` has its own copy, out of
+  BlaqReel's reach: `init` now writes `steadyInk(…)` round its host's
+  theme. With it, three renders of that scene came out byte for byte.
+
 - **Two failures on a render that redraws only some segments are gone.**
   After kept frames, the render took the stage down and put it back but
   held on to the clock, still at the last drawn frame's time. When the

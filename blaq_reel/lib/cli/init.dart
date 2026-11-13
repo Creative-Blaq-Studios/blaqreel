@@ -627,6 +627,8 @@ String hostTemplate(AppSurvey s) {
   String app(String pad) {
     final themeLine = theme == null
         ? "$pad  // TODO: the app's theme, as its MaterialApp has it.\n"
+        : s.materialUi
+        ? '$pad  theme: steadyInk(${theme.expression}),\n'
         : '$pad  theme: ${theme.expression},\n';
     final screen = s.materialUi
         ? '$pad  // ignore: deprecated_member_use\n'
@@ -683,7 +685,7 @@ String hostTemplate(AppSurvey s) {
 // mocktail), run `dart run blaq_reel init` again: it adds those packages to
 // app_reels/editor/.
 ${([_materialImport(s), imports, _themeImport(theme), "import 'package:blaq_reel/blaq_reel.dart';\n"]..sort()).join()}
-final host = ReelHost(
+${s.materialUi ? _steadyInkTemplate : ''}final host = ReelHost(
 $wrap
   // Runs once in the Mac editor and renderer, before anything is drawn:
   // whatever the screens need first (fakes registered, a clock pinned,
@@ -693,6 +695,22 @@ $wrap
 );
 ''';
 }
+
+/// What a material_ui host adds so a tap's ink repeats: BlaqReel makes
+/// Flutter's own sparkle steady by itself, but material_ui draws with its
+/// own copy, which BlaqReel cannot reach.
+const _steadyInkTemplate = '''
+// Material's sparkle ink seeds each tap from a random number outside a
+// debug build, so a render would not repeat: the same sparkle from a fixed
+// seed. Any other ink is left as the app draws it.
+ThemeData steadyInk(ThemeData theme) =>
+    identical(theme.splashFactory, InkSparkle.splashFactory)
+    ? theme.copyWith(
+        splashFactory: InkSparkle.constantTurbulenceSeedSplashFactory,
+      )
+    : theme;
+
+''';
 
 String _renderTest(AppSurvey s) => '''
 // The older renderer (JSON reels in specs/, Dart reels in cuts/), run

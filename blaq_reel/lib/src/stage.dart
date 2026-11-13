@@ -22,6 +22,7 @@ import 'reel.dart';
 import 'scene.dart';
 import 'time.dart';
 import 'words.dart';
+import 'steady_ink.dart';
 
 /// Where a layer is: its scene and its index in that scene.
 typedef LayerKey = (int scene, int layer);
@@ -225,7 +226,7 @@ class ReelStageState extends State<ReelStage> {
         _contents[(i, j)] = layer.isScreen
             ? MediaQuery(
                 data: layer.device!.media,
-                child: widget.host.wrap(layer.child),
+                child: steadyWrap(widget.host, layer.child),
               )
             : layer.child;
       }
@@ -499,7 +500,8 @@ class ReelStageState extends State<ReelStage> {
             // does after it was found: text typed, a figure that changed.
             MediaQuery(
               data: media,
-              child: widget.host.wrap(
+              child: steadyWrap(
+                widget.host,
                 _CopyProbe(
                   onBuilt: (e) => _copies[key] = e,
                   child: SizedBox.fromSize(
@@ -575,7 +577,8 @@ class ReelStageState extends State<ReelStage> {
                 // With the themes over the part where it sits (its text
                 // style under a Material, its icon theme), so the copy
                 // reads as the screen does.
-                child: widget.host.wrap(
+                child: steadyWrap(
+                  widget.host,
                   InheritedTheme.captureAll(
                     match,
                     SizedBox.fromSize(
@@ -644,7 +647,7 @@ class ReelStageState extends State<ReelStage> {
             offset: -rect.topLeft,
             child: MediaQuery(
               data: media,
-              child: widget.host.wrap(layer.child),
+              child: steadyWrap(widget.host, layer.child),
             ),
           ),
         ),
@@ -1984,7 +1987,8 @@ class ReelStageState extends State<ReelStage> {
         // where it sits.
         MediaQuery(
           data: media,
-          child: widget.host.wrap(
+          child: steadyWrap(
+            widget.host,
             InheritedTheme.captureAll(
               source,
               SizedBox.fromSize(

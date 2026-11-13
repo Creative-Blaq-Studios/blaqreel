@@ -167,7 +167,10 @@ final app = MaterialApp(theme: ThemeData(colorScheme: myScheme));
       expect(host, contains('MaterialUiCompatibilityBridge('));
       expect(host, contains('Material(type: MaterialType.transparency'));
       expect(host, contains("import 'package:hooks_riverpod/"));
-      expect(host, contains('theme: AppTheme.light,'));
+      // material_ui's own sparkle ink, made steady so a render repeats.
+      expect(host, contains('theme: steadyInk(AppTheme.light),'));
+      expect(host, contains('ThemeData steadyInk(ThemeData theme)'));
+      expect(host, contains('InkSparkle.constantTurbulenceSeedSplashFactory'));
       expect(
         host,
         contains(

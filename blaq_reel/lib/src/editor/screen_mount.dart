@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../layer.dart';
 import '../reel.dart';
 import '../spec.dart';
+import '../steady_ink.dart';
 
 /// One of an app's screens, mounted live: what a reel's phone shows, drawn
 /// in a running app instead of inside `flutter test`. The screen goes
@@ -68,7 +69,7 @@ class ScreenMount extends StatelessWidget {
                           viewPadding: EdgeInsets.zero,
                         )
                       : device.media,
-                  child: host.wrap(screen.widget),
+                  child: steadyWrap(host, screen.widget),
                 ),
               ),
               if (!component && device.frame && statusBar != null)
