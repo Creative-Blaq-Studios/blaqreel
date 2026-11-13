@@ -24,6 +24,14 @@
   time, so a part due on it "matched no widget" though the whole render
   found it. The clock is now let go and held again from zero there, as a
   still's run does.
+- **A segment redraw now matches a whole render, byte for byte.** It
+  warmed only the frames it drew, which left the app's own state (what
+  its screens had been through) elsewhere than a whole render leaves it,
+  and the first frames of a redrawn join came out unlike a whole
+  render's. It now warms the whole film first, as a whole render does
+  (about 8 s on 60 s): with two scenes apart changed, 19 of 25 segments
+  kept, all 1,800 frames matched a whole render's (21 s against about
+  2.5 minutes).
 
 ### Films planned in acts and beats, not a scene a feature
 

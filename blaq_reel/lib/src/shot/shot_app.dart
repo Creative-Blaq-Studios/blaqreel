@@ -1173,12 +1173,13 @@ class _ShotRender {
         'segments: ${segs.length - dirty.length} of ${segs.length} kept '
         'from the last render, ${dirty.length} to draw',
       );
-      // Warm only what is drawn (from the first scene's start it needs).
+      // Warm the whole film, as a whole render does, so what is drawn
+      // starts from the same state: warming only the frames drawn left the
+      // app's own state (what its screens had been through) elsewhere, and
+      // the first frames of a redrawn join came out unlike a whole
+      // render's (14 of 1,800 on a 60 s Khumio film). About 8 s more.
       if (dirty.isNotEmpty) {
-        await launchStamps.time(
-          'warmUp',
-          () => _warmUp(replayFrom(dirty.first.from, spans), dirty.last.to),
-        );
+        await launchStamps.time('warmUp', _warmUp);
       }
     } else {
       await launchStamps.time('warmUp', _warmUp);
