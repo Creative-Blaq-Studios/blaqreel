@@ -766,7 +766,8 @@ the app's theme when it finds one (`AppTheme.light`, or main.dart's
 `ThemeData(…)`), and for an app that draws with `package:material_ui`, with
 material_ui's `MaterialApp` and `Material` inside its
 `MaterialUiCompatibilityBridge` (never `package:flutter/material.dart`
-there). What is left to you is the fakes and demo data.
+there), and its theme through `steadyInk(…)` so a tap's ink repeats from
+one render to the next. What is left to you is the fakes and demo data.
 
 - **`prepare`** runs once before anything is drawn in the Mac build, where
   there is no test. `ready` and `settle` take a `WidgetTester`, so they

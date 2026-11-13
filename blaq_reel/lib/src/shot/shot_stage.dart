@@ -78,6 +78,7 @@ import 'callout_view.dart';
 import 'cursor.dart';
 import 'figures_view.dart';
 import 'touch_mark.dart';
+import '../steady_ink.dart';
 
 /// A shot is laid out at half its frame's pixels and captured at 2×.
 const double shotPixelRatio = 2;
@@ -1764,7 +1765,8 @@ class _ShotStageState extends State<ShotStage> {
       height: box.height + (ghost ? 2 : 0),
       child: MediaQuery(
         data: _device.media,
-        child: widget.host.wrap(
+        child: steadyWrap(
+          widget.host,
           Align(
             alignment: Alignment.topLeft,
             child: Padding(

@@ -919,17 +919,16 @@ on the first display; its frames are identical to a visible window's.
 `--visible` (or `BLAQ_REEL_VISIBLE=1`) shows it.
 
 **Repeats.** A render is the same, byte for byte, on the same machine and
-display, but for one known case: for about a quarter second after a
-`tap` on a widget with Material ink (a keypad key, a button), the
-pressed widget's highlight can differ by 1 or 2 levels of 255 in a few
-hundred pixels from one launch to the next (measured 13 Nov 2026: three
-renders of a Khumio keypad scene differed only there, 5 to 8 frames
-after each of three taps; the taps themselves run on the frame clock).
-It cannot be seen, and the H.264 encoder spreads it into small
-differences across that part of the frame, so `repeat` reports those
-frames. A difference anywhere else, or larger, is a fault: run once more,
-and report it if it comes back. One launch once differed at frame 0 only
-and passed when run again.
+display. Material's sparkle ink (`InkSparkle`, which an app may set as its
+theme's `splashFactory`) seeds each tap from a random number outside a
+debug build, which made the pressed widget differ by a level or two for a
+quarter second after every tap: BlaqReel now draws Flutter's sparkle from
+a fixed seed by itself. An app that draws with `package:material_ui` has
+its own copy, which BlaqReel cannot reach: its host sets
+`theme: steadyInk(<the app's theme>)`, the function `init` writes into
+it (a host written before 13 Nov 2026: add the function and the line as
+`init` writes them now). A difference at frame 0 alone means run once
+more; any other is a fault to report.
 
 **Environment a render passes on** to the app: `BLAQ_REEL_FFMPEG` (the
 FFmpeg to use; else reel.yaml's `ffmpeg` when that file is there, else
