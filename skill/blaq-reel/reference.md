@@ -918,13 +918,18 @@ is drawn out of sight (`NSApp.setActivationPolicy(.prohibited)`, alpha 0),
 on the first display; its frames are identical to a visible window's.
 `--visible` (or `BLAQ_REEL_VISIBLE=1`) shows it.
 
-**Repeats.** A render is meant to be the same, byte for byte, on the same
-machine and display. One launch once differed at frame 0 only and passed
-when run again: a difference at frame 0 alone means run once more. On 13
-Nov 2026 two full renders of a 60 s Khumio film differed in five short
-stretches (42 frames, in scenes with typing and a keypad): `repeat` finds
-such a film; treat a difference that comes back in the same frames as a
-fault to report.
+**Repeats.** A render is the same, byte for byte, on the same machine and
+display, but for one known case: for about a quarter second after a
+`tap` on a widget with Material ink (a keypad key, a button), the
+pressed widget's highlight can differ by 1 or 2 levels of 255 in a few
+hundred pixels from one launch to the next (measured 13 Nov 2026: three
+renders of a Khumio keypad scene differed only there, 5 to 8 frames
+after each of three taps; the taps themselves run on the frame clock).
+It cannot be seen, and the H.264 encoder spreads it into small
+differences across that part of the frame, so `repeat` reports those
+frames. A difference anywhere else, or larger, is a fault: run once more,
+and report it if it comes back. One launch once differed at frame 0 only
+and passed when run again.
 
 **Environment a render passes on** to the app: `BLAQ_REEL_FFMPEG` (the
 FFmpeg to use; else reel.yaml's `ffmpeg` when that file is there, else
