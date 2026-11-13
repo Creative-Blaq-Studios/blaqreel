@@ -81,7 +81,14 @@ class BoardPhone {
     required this.yaw,
     required this.pitch,
     this.opacity = 1,
+    this.turn = 0,
   });
+
+  /// How far the phone itself is turned from facing the camera's axis, in
+  /// degrees (the larger of its `turn x` and `turn y`). From 55° it is
+  /// seen edge-on or laid flat (a tunnel's wall, a phone lying down): the
+  /// board's flat box for it is not where it shows.
+  final double turn;
 
   /// How much of it shows at the shot's moment, 0 to 1 (its `opacity`
   /// keys): a phone faded out is not looked at.
@@ -899,7 +906,7 @@ List<BoardPhone> _phones(
   final view = 2 * camera.distance * math.tan(camera.fov / 2 * math.pi / 180);
   for (final p in scene.childrenOf('phone')) {
     if (p.child('hidden') != null) continue;
-    var x = 0.0, y = 0.0, scale = 1.0;
+    var x = 0.0, y = 0.0, scale = 1.0, rx = 0.0, ry = 0.0;
     double? opacity;
     for (final k in p.childrenOf('at')) {
       final o = _d(k.values['opacity']);
@@ -911,6 +918,8 @@ List<BoardPhone> _phones(
       x = _d(k.values['x']) ?? x;
       y = _d(k.values['y']) ?? y;
       scale = _d(k.values['scale']) ?? scale;
+      rx = _d(k.values['rotateX']) ?? rx;
+      ry = _d(k.values['rotateY']) ?? ry;
       opacity = o ?? opacity;
     }
     out.add(
@@ -922,10 +931,18 @@ List<BoardPhone> _phones(
         yaw: camera.yaw,
         pitch: camera.pitch,
         opacity: opacity ?? 1,
+        turn: math.max(_folded(rx), _folded(ry)),
       ),
     );
   }
   return out;
+}
+
+/// How far [degrees] turns a phone from facing the camera's axis, 0 to
+/// 90: a half turn faces it again.
+double _folded(double degrees) {
+  final d = degrees.abs() % 180;
+  return d > 90 ? 180 - d : d;
 }
 
 /// The join after each of [scenes] (the lines of [root], a film), in the
@@ -1223,6 +1240,10 @@ List<BoardProblem> _check(
         );
         // Faded out at this moment: not on screen, so not where it is.
         if (p.opacity < 0.1) continue;
+        // Seen edge-on or laid flat (a tunnel's wall): scenery, and not
+        // where the flat box says. Its screen is not read, and words may
+        // pass over it.
+        if (p.turn >= 55) continue;
         screensAt.add(box);
         final cx = (box.$1 + box.$3) / 2, cy = (box.$2 + box.$4) / 2;
         if (cx < 0 || cx > 1 || cy < 0 || cy > 1) {

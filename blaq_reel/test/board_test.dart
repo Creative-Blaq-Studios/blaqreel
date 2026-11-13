@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:blaq_reel/src/board/board.dart';
 import 'package:blaq_reel/src/board/board_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -447,6 +449,47 @@ film "joins"
     test('given the same film, then a tap in the second scene is drawn '
         'at its time on the film\'s clock', () {
       expect(actionMoments(film), [5.1]);
+    });
+  });
+
+  group('phones turned edge-on', () {
+    test('given the tunnel recipe from TECHNIQUES.md, its walls laid along '
+        'the tunnel, then the check finds nothing to fix: walls out at the '
+        'edges and words in the hole are the recipe', () {
+      final techniques = File(
+        '../skill/blaq-reel/TECHNIQUES.md',
+      ).readAsStringSync();
+      final at = techniques.indexOf('**Phones line a tunnel**');
+      final lines = RegExp(
+        r'```\n(.*?)```',
+        dotAll: true,
+      ).firstMatch(techniques.substring(at))!.group(1)!;
+      final film =
+          'film "tunnel"\n  size 1080×1920\n  scene "tunnel" 4.5s\n'
+          '${lines.trimRight().split('\n').map((l) => '    $l').join('\n')}\n';
+
+      final board = boardOf(film);
+
+      expect(board.problems.where((p) => p.fix), isEmpty);
+    });
+
+    test('given a phone facing the camera far off to one side, then it is '
+        'still out of the frame', () {
+      final board = boardOf('''
+film "off"
+  size 1080×1920
+  scene "off" 3s
+    camera
+      at 0s turn 0° tilt 0° distance 23
+    phone home
+      at 0s x 2400
+      tap "Pay" at 1s for 0.3s
+''');
+
+      expect(
+        board.problems.map((p) => p.message),
+        contains(startsWith('The phone is mostly out of the frame')),
+      );
     });
   });
 }
