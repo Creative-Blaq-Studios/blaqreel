@@ -71,8 +71,8 @@ class FilmShape {
   /// (the house reference about 0.6; beats all alike, near 0).
   final double beatSpread;
 
-  /// How many times a part goes alone to the centre and grows: one move,
-  /// the one cold-start agents repeat.
+  /// How many times a part goes alone and grows (to the centre or not):
+  /// one move, the one cold-start agents repeat.
   final int centreGrows;
 
   /// How long the film runs, in seconds.
@@ -461,7 +461,8 @@ FilmShape filmShapeOf(String source) {
     spread = mean == 0 ? 0 : math.sqrt(variance) / mean;
   }
 
-  // The move cold starts repeat: a part alone, glided to the centre, grown.
+  // The move cold starts repeat: a part alone, grown (glided to the
+  // centre or not).
   // A part another becomes arrives through that hand-on: not counted.
   var centreGrows = 0;
   for (final scene in scenes) {
@@ -482,7 +483,9 @@ FilmShape filmShapeOf(String source) {
         if (targets.contains(idOf(pt))) continue;
         final alone = pt.child('alone');
         final at = _d(alone?.values['at']);
-        if (at == null || '${alone!.values['place']}' != 'centre') continue;
+        // Glided to the centre or left in its slot: the same move when it
+        // grows.
+        if (at == null) continue;
         final grows = pt.childrenOf('at').any((k) {
           final t = _d(k.values['t']) ?? 0;
           return (_d(k.values['scale']) ?? 1) > 1.2 &&
@@ -603,8 +606,8 @@ List<BoardProblem> shapeProblems(
   if (shape.centreGrows > 2) {
     out.add(
       BoardProblem(
-        'The same move ${shape.centreGrows} times: a part going alone to the '
-        'centre and growing. Twice a film at most: let other beats enter, '
+        'The same move ${shape.centreGrows} times: a part going alone and '
+        'growing. Twice a film at most: let other beats enter, '
         'act and hand on another way (a flat screen laid back, phones as '
         'scenery, the camera into a part, words that become a part).',
         fix: false,

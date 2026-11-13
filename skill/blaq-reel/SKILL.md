@@ -97,8 +97,10 @@ Nine steps. Each ends in a check: do not go on until it passes. Tell the
 person in a line what each step did, never more.
 
 The flow is ordered so the person waits as little as possible, **except
-for the plan**: step 5's plan of the film takes two to four minutes and is
-never hurried. It decides the film; every wait is cut everywhere else.
+for the plan**: step 5's plan of the film takes the time it needs, about
+two to four minutes for a 30 s film and five to ten for a 60 s film of
+many features, and is never hurried. It decides the film; every wait is
+cut everywhere else.
 
 
 - **The questions come first** (steps 2 and 4). The dependency, the
@@ -570,8 +572,9 @@ it took three times as long over the host and kit.
    pace, an entry in `app_reels/music/CREDITS.md`); a path, the person's
    file copied into `app_reels/music/`; `pad`, `dart run blaq_reel sfx
    --pad <length + 1>`.
-4. **Plan the film, then write it.** Give this two to four minutes: it
-   decides the film, and nothing else in the flow is worth more time.
+4. **Plan the film, then write it.** Give this the time it needs (two to
+   four minutes for a 30 s film, five to ten for 60 s of many features):
+   it decides the film, and nothing else in the flow is worth more time.
    Read `TECHNIQUES.md` → Variety and the two worked examples first, and
    the parts `screens` listed (item 2): component beats are planned from
    that list, never guessed. Write the plan as remarks at the top of the
@@ -589,7 +592,9 @@ it took three times as long over the host and kit.
    **Features are the film's material, not its scenes.** Group them into
    the acts `brief` names (one or two for 30 s, three or four for 60 s);
    each act is one take (one `scene`), and a feature gets one to three
-   beats inside it. Write one row a beat: its time, its subject (words,
+   beats inside it. A set-piece (a recipe, a scene the person names) may
+   be a take of its own inside an act, joined to the next by a join that
+   carries (a `blur`, an `iris`). Write one row a beat: its time, its subject (words,
    part, phone, phones, screen, mark), what the app does, and **what it
    hands to the next beat**. A hand-on is one of these:
    - a part that `becomes` the next, or a `morph`;
@@ -617,6 +622,13 @@ it took three times as long over the host and kit.
    - a **held moment**: one result holds 3 to 5 s while the camera moves
      round it or the app keeps acting on it (a count running, a list
      filling), the music given room.
+
+   **Order the acts by the story**, what the viewer needs first, not by
+   the brief's list of features. Choose each join between acts from what
+   ends the act (a card that can open the next, words that can wipe it
+   away); the examples' joins are theirs, not a set to reuse. End on the
+   idea's payoff, and let the mark come out of that. Notes the person gave
+   on earlier films (the brief's `## Notes`) are rules for this one.
 
    No two acts running take the same shape. Inside each act, one beat is
    held (3 to 5 s) and one run of two or three beats is quick (under
@@ -659,7 +671,7 @@ it took three times as long over the host and kit.
      35 %, words over a phone over 10 %, words and parts alone under
      35 %), more whole-frame joins than one per 8 s, under 70 % of the
      film on a moving ground, beats all about the same length, the same
-     move more than twice (a part alone at the centre, growing), a phone
+     move more than twice (a part going alone and growing), a phone
      left small, and a stretch a phone
      leads where nothing happens in the app (give it the feature
      happening). A shot is a stretch between the camera's keys (one under
@@ -1095,6 +1107,14 @@ screen is staged in `kit.dart`), and `doctor` still exits 0.
 **The first sheet's usual faults: write them out now.** Each of these
 came up on a first sheet and cost a round of fixes; avoid them in the
 script, before anything is drawn.
+
+- **A part on a hidden phone shows from the scene's start.** A part
+  lifts at 0 s unless it says otherwise, so a part of a `hidden` phone
+  (held in words later, or going alone later) sits in its slot over the
+  ground from the first frame. Give it `lift at` the moment its beat
+  starts.
+- **Words hold a part of a `hidden` phone**, not of a phone faded to
+  `opacity 0%`: a faded phone's part is not drawn in the words.
 
 **These fix a beat; they never replace it.** When a planned beat
 misbehaves, keep its subject and its hand-on, and fix its timing, its

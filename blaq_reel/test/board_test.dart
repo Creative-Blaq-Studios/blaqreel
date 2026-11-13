@@ -492,4 +492,70 @@ film "off"
       );
     });
   });
+
+  group('words and phones at the same moment', () {
+    bool covers(Board b) =>
+        b.problems.any((p) => p.message.contains('covers the phone'));
+
+    test('given words in the middle that go before the phone rises into '
+        'their place, then they do not cover it', () {
+      final board = boardOf('''
+film "rise"
+  size 1080×1920
+  scene "rise" 4s
+    camera
+      at 0s turn 0° tilt 0° distance 23
+    phone home
+      at 0s y 1600
+      at 1.6s y 1600
+      at 2.4s y 0 ease cinematic
+      tap "Pay" at 3s for 0.3s
+    text "Words first."
+      size 64
+      shows from 0.2s to 1.5s
+''');
+
+      expect(covers(board), isFalse);
+    });
+
+    test('given the same words still showing as the phone arrives, then they '
+        'cover it', () {
+      final board = boardOf('''
+film "rise"
+  size 1080×1920
+  scene "rise" 4s
+    camera
+      at 0s turn 0° tilt 0° distance 23
+    phone home
+      at 0s y 1600
+      at 1.6s y 1600
+      at 2.4s y 0 ease cinematic
+      tap "Pay" at 3s for 0.3s
+    text "Words first."
+      size 64
+''');
+
+      expect(covers(board), isTrue);
+    });
+
+    test('given words over a phone whose part has gone alone, then the '
+        'faded phone is not covered', () {
+      final board = boardOf('''
+film "alone"
+  size 1080×1920
+  scene "alone" 4s
+    camera
+      at 0s turn 0° tilt 0° distance 23
+    phone home
+      part AppCard
+        alone at 0.5s for 0.4s
+      tap "Pay" at 0.2s for 0.2s
+    text "Just the card."
+      size 64
+      shows from 1.2s
+''');
+
+      expect(covers(board), isFalse);
+    });
+  });
 }

@@ -33,7 +33,9 @@ from the defaults. This changes them.
   reference with no `reference motion:` note.
 - **The plan in the script.** A film opens with `// Idea:`, `// Hook:`,
   `// Thread:` and `// Act …` remarks with a row a beat saying what it
-  hands to the next. The skill gives it two to four unhurried minutes.
+  hands to the next. The skill gives it the time it needs, unhurried:
+  two to four minutes for 30 s, five to ten for 60 s of many features
+  (what four cold starts took).
   The words are drafted from it, never one per feature.
 - **`review` measures the film's shape**, sampled every 0.1 s: what fills
   the frame (the mark, a part, a flat screen, phones, words, the ground),
@@ -52,8 +54,14 @@ from the defaults. This changes them.
   The plan now gives each act its own shape (a words-led chain, a
   device-led act, a held moment), one held beat and one quick run an
   act, and no move more than twice; hand-ons, no kind over a third.
-  `review` warns at beats all of a length and at a part going alone to
-  the centre and growing a third time.
+  `review` warns at beats all of a length and at a part going alone and
+  growing a third time. Two more cold starts with the guard scored 4.0
+  and 3.7 (moves and beat lengths varied like the house reference's) but
+  still shared one skeleton, from the brief's order, the tunnel recipe's
+  camera keys and the examples' joins: the plan now orders acts by the
+  story, picks each join from what ends the act, ends on the idea's
+  payoff and keeps the person's notes on earlier films; the tunnel recipe
+  says to bring the words in first and to work out its own camera.
 - **The review page shows the plan**: the idea, the first moment and the
   thread above the film, the acts as bands on the timeline.
 - **`screens` lists each screen's parts**: the app's cards, tiles, rows,
@@ -71,6 +79,13 @@ from the defaults. This changes them.
   not a shape to copy". A test reads both from `TECHNIQUES.md` and checks
   they parse and pass `review`. The scene-script guide's and SKILL.md's
   example scripts are the words-led chain's first act.
+- **The check reads words against the phones of their own moment.** It
+  compared every line with the phones as the shot ended, so words that
+  left before a phone rose into their place "covered" it, and a phone
+  whose part had gone `alone` still counted as seen: two cold starts
+  added camera and opacity keys only to satisfy it. Words are now judged
+  at the last moment they show in the shot, and a part alone fades its
+  phone for the check.
 - **The check reads a phone turned edge-on as scenery.** It placed every
   phone as if it faced the camera, so the tunnel recipe failed `review`
   as written: its walls "mostly out of the frame", its words "over the

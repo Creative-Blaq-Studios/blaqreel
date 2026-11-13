@@ -741,7 +741,10 @@ the frame's edges, drifts while the words build, then flies down the
 tunnel into the next scene (a `blur` join out of it). Suits: the moment
 the film names what the app does, all at once. Spoils it: a phone that
 does not point at the centre; walls that overlap or cross into the hole;
-words wider than the hole.
+words wider than the hole; the film opening on the tunnel already built
+at its first frame (words first, then the walls slide in: a person asked
+for exactly that). The camera keys below are this tunnel's: work out your
+own from your walls and your moment, never copy them.
 
 ```
 camera

@@ -121,6 +121,7 @@ class BoardPhone {
 class BoardWords {
   /// Words in a frame.
   const BoardWords({
+    this.until,
     required this.text,
     required this.x,
     required this.y,
@@ -133,6 +134,12 @@ class BoardWords {
 
   /// What they say (a logo's name for a logo), braces kept for the accent.
   final String text;
+
+  /// The last moment in its shot the words show, on the scene's clock:
+  /// the check reads them against the phones then, not as the shot ends
+  /// (words gone before a phone rises do not cover it). Null: the shot's
+  /// end.
+  final double? until;
 
   /// Their middle, as fractions of the frame.
   final double x, y;
@@ -518,9 +525,16 @@ Board boardOf(String source, {Map<String, Object?>? screens}) {
               for (final c in s.children)
                 if (ReelSchema.overFrame.contains(c.form.id)) c,
             ])
-              if (_shows(t, a, b, length)) _drawn(t, w, h),
+              if (_shows(t, a, b, length))
+                _drawn(t, w, h, until: math.min(b, _showsTo(t, length))),
             for (final (t, _) in titles)
-              if (_shows(t, start + a, start + b, duration)) _drawn(t, w, h),
+              if (_shows(t, start + a, start + b, duration))
+                _drawn(
+                  t,
+                  w,
+                  h,
+                  until: math.min(b, _showsTo(t, duration) - start),
+                ),
           ],
           move: into.isNotEmpty ? 'into' : _move(ca, cb),
           then: last && join != null ? _join(join) : null,
@@ -841,6 +855,10 @@ List<String> _actions(
   return [for (final l in lines) l.$2];
 }
 
+/// When [words] stop showing on their clock ([length] when they never do).
+double _showsTo(ScriptLine words, double length) =>
+    _d(words.child('shows')?.values['to']) ?? length;
+
 bool _shows(ScriptLine words, double a, double b, double length) {
   final shows = words.child('shows');
   final from = _d(shows?.values['from']) ?? 0;
@@ -870,7 +888,7 @@ String _plain(ScriptLine words) {
       .trim();
 }
 
-BoardWords _drawn(ScriptLine words, int w, int h) {
+BoardWords _drawn(ScriptLine words, int w, int h, {double? until}) {
   final pw = w / 2, ph = h / 2;
   final key = words.childrenOf('at').lastOrNull?.values ?? const {};
   final logo = words.form.id == 'logo';
@@ -878,6 +896,7 @@ BoardWords _drawn(ScriptLine words, int w, int h) {
   final colour = words.child('colour')?.values['colour'];
   final accent = words.child('accent')?.values['accent'];
   return BoardWords(
+    until: until,
     text: logo
         ? '${words.values['logo']}'
         : const {'icon', 'clock', 'curve', 'ribbon'}.contains(words.form.id)
@@ -922,6 +941,15 @@ List<BoardPhone> _phones(
       ry = _d(k.values['rotateY']) ?? ry;
       opacity = o ?? opacity;
     }
+    // A part gone alone fades the rest of its phone out round it.
+    final alone = p.childrenOf('part').any((part) {
+      final a = part.child('alone');
+      final at = _d(a?.values['at']);
+      if (at == null) return false;
+      final until = _d(a!.values['until']) ?? double.infinity;
+      return t >= at + (_d(a.values['for']) ?? 0.6) - 1e-6 && t < until;
+    });
+    if (alone) opacity = 0;
     out.add(
       BoardPhone(
         screen: '${p.values['screen'] ?? ''}',
@@ -1229,6 +1257,20 @@ List<BoardProblem> _check(
         0.5 + (y1 - 0.5) * s * fh + ny,
       );
       final where = shapes.length > 1 ? ' in ${shape.name}' : '';
+      // The screens a set of phones shows, in this shape: the ones seen,
+      // facing the camera.
+      List<(double, double, double, double)> screensOf(
+        List<BoardPhone> phones,
+      ) => [
+        for (final p in phones)
+          if (p.opacity >= 0.1 && p.turn < 55)
+            inShape(
+              p.x - p.height * (417 / 876) / ar / 2 * 0.94,
+              p.y - p.height / 2 * 0.97,
+              p.x + p.height * (417 / 876) / ar / 2 * 0.94,
+              p.y + p.height / 2 * 0.97,
+            ),
+      ];
       final screensAt = <(double, double, double, double)>[];
       for (final p in shot.phones) {
         final ph = p.height, pw = p.height * (417 / 876) / ar;
@@ -1327,7 +1369,20 @@ List<BoardProblem> _check(
         // Going onto a part, it is meant to lie over the phone.
         if (words.ontoPart) continue;
         final area = (box.$3 - box.$1) * (box.$4 - box.$2);
-        for (final sc in screensAt) {
+        // The phones at the last moment the words show in the shot: words
+        // that go before a phone rises into their place do not cover it.
+        final until = words.until;
+        final screens = until == null || until >= b - 1e-6
+            ? screensAt
+            : screensOf(
+                _phones(
+                  scene,
+                  _cameraAt(_cameras(scene), until - 0.02),
+                  until - 0.02,
+                  ar,
+                ),
+              );
+        for (final sc in screens) {
           final ix =
               (box.$3 < sc.$3 ? box.$3 : sc.$3) -
               (box.$1 > sc.$1 ? box.$1 : sc.$1);
@@ -1338,7 +1393,7 @@ List<BoardProblem> _check(
           // status bar) read badly and were let through at a quarter.
           if (ix > 0 && iy > 0 && ix * iy > area * 0.1) {
             add(
-              '$short covers the phone\'s screen$where as the shot ends: '
+              '$short covers the phone\'s screen$where while both show: '
               'move the words or the camera so both read.',
               shot: k,
             );
