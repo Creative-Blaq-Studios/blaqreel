@@ -1579,7 +1579,10 @@ class _ShotRender {
     final picked = stillsOf(asked, spans, film.fps);
     if (picked.isEmpty) throw StateError('no stills to draw');
     final stamps = launchStamps;
-    final width = film.width, height = film.height;
+    // The stills are the size the stage is drawn at: the film's own, or a
+    // draft's half of it when `render --draft --stills` draws them first.
+    var width = (film.width * app._ratio / shotPixelRatio).round(),
+        height = (film.height * app._ratio / shotPixelRatio).round();
     final launch = app._stillLaunch();
     final keys = {
       for (final s in picked) s.frame: stillKey(film, s.frame, launch: launch),
@@ -1646,7 +1649,9 @@ class _ShotRender {
               _note('frame $drawn of $drawing ($done of $toDraw stills)');
             }
           },
-          onStill: (n, bytes) {
+          onStill: (n, frame) {
+            final bytes = frame.rgba;
+            (width, height) = (frame.width, frame.height);
             rgba[n] = bytes;
             hashes[n] = frameSha256(bytes);
             over[n] = app._handle.wordsOverScreens();
@@ -1656,7 +1661,13 @@ class _ShotRender {
             pending.add(
               stamps.time(
                 'pngEach',
-                () => _writePng(config.ffmpeg, bytes, width, height, file),
+                () => _writePng(
+                  config.ffmpeg,
+                  bytes,
+                  frame.width,
+                  frame.height,
+                  file,
+                ),
               ),
             );
             if (attempt == 1) done++;
@@ -1775,7 +1786,7 @@ class _ShotRender {
   Future<String?> _stillsRun(
     StillRun run, {
     required void Function() onFrame,
-    required void Function(int frame, Uint8List rgba) onStill,
+    required void Function(int frame, CapturedFrame captured) onStill,
   }) async {
     final stamps = launchStamps;
     await stamps.time('warmUp', () => _warmUp(run.from, run.to));
@@ -1799,7 +1810,7 @@ class _ShotRender {
             pixelRatio: app._ratio,
             straight: straight,
           );
-          onStill(n, frame.rgba);
+          onStill(n, frame);
           stamps.add('capture', w.elapsed);
         }
       }
@@ -1950,10 +1961,15 @@ Future<void> _writePng(
     file,
   ]);
   p.stdout.drain<void>().ignore();
-  p.stderr.drain<void>().ignore();
+  final why = p.stderr.transform(const SystemEncoding().decoder).join();
   p.stdin.add(rgba);
   await p.stdin.close();
-  if (await p.exitCode != 0) throw StateError('FFmpeg could not write $file');
+  if (await p.exitCode != 0) {
+    throw StateError(
+      'FFmpeg could not write $file (${width}x$height, '
+      '${rgba.length} bytes): ${(await why).trim()}',
+    );
+  }
 }
 
 /// Frames as PNGs, in `<stem>.frames/f<n>.png` (by their place in the

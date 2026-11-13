@@ -167,6 +167,12 @@ from the defaults. This changes them.
   over plain http, where the clipboard API is off): it copies the older
   way, and only if that is blocked too do the notes open in a box to copy
   by hand, which its ×, Close, Esc or a click outside closes.
+- **`render --draft --stills` writes its stills again.** The stills were
+  written as if at the film's full size while a draft draws at half of
+  it, so FFmpeg had a quarter of the pixels it was told to expect and
+  every still failed (`FFmpeg could not write …`). Each still is now
+  written at the size it was drawn, and a still FFmpeg cannot write says
+  why.
 - **Notes about the whole film are notes.** Enter adds each one to the
   list (Shift+Enter starts a new line), where it can be edited or
   deleted; before, Enter only broke the line and nothing showed the note
