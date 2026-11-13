@@ -11,6 +11,7 @@ import 'package:args/command_runner.dart';
 import '../src/board/board.dart';
 import '../src/review/review_page.dart';
 import 'board_command.dart' show appName, appScreens, realFrames, relativeWay;
+import 'brief.dart';
 import 'files.dart';
 import 'mac_app.dart' show appRootOf;
 
@@ -41,9 +42,19 @@ Future<int> reviewSceneScript(ArgResults r, String usage) async {
       '${board.scenes.length} scenes, ${board.duration.toStringAsFixed(1)} s.',
     )
     ..writeln(w.page.path);
-  final fix = board.problems.where((p) => p.fix).toList();
-  final look = board.problems.where((p) => !p.fix).toList();
-  if (board.problems.isEmpty) {
+  // The film's shape against the brief's pace and style: beats, what fills
+  // the frame, what carries, what parks, the grounds.
+  final brief = File('$root/app_reels/brief.md');
+  final b = brief.existsSync() ? Brief.parse(brief.readAsStringSync()) : null;
+  final shape = filmShapeOf(script.readAsStringSync());
+  final problems = [
+    ...board.problems,
+    ...shapeProblems(shape, pace: b?['pace'], style: b?['style']),
+  ];
+  stdout.writeln(shapeLine(shape));
+  final fix = problems.where((p) => p.fix).toList();
+  final look = problems.where((p) => !p.fix).toList();
+  if (problems.isEmpty) {
     stdout.writeln('The check found nothing.');
   } else {
     stdout.writeln(
@@ -96,6 +107,7 @@ Future<({File page, String? video, bool isFinal})> writeReview(
         ],
         peaks: video == null ? const [] : await _peaks(video.path),
         command: 'dart run blaq_reel render $rel --draft',
+        plan: reviewPlanOf(script.readAsStringSync()),
       ),
     );
   return (page: page, video: real.draft, isFinal: real.isFinal);
@@ -178,4 +190,18 @@ String _clock(double t) {
   final m = t ~/ 60;
   final s = t - m * 60;
   return '$m:${s < 10 ? '0' : ''}${s.toStringAsFixed(1)}';
+}
+
+/// [shape] in one line for the agent: the numbers the check works from.
+String shapeLine(FilmShape shape) {
+  String pc(double v) => '${(v * 100).round()} %';
+  final grounds = shape.grounds.map((g) => g.gap.round()).toSet().toList()
+    ..sort();
+  return 'Shape: ${shape.beats} beats of '
+      '${shape.meanBeat.toStringAsFixed(1)} s · words or parts alone '
+      '${pc(shape.alone)} · a phone ${pc(shape.phone)} · words over a phone '
+      '${pc(shape.captionOverPhone)} · ${shape.carried} of '
+      '${shape.boundaries} changes carry · ${shape.wholeFrameJoins} '
+      'whole-frame joins · '
+      '${grounds.isEmpty ? 'no moving ground' : 'grounds ${grounds.join('/')} L* apart'}.';
 }

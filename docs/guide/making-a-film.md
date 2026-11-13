@@ -29,12 +29,31 @@ decide" option.
   `walkthrough`, `mixed`), the look, and the music: a free track found for
   the film, a file of your own, or a placeholder.
 - **The words** are never asked about in a question picker, which could
-  not show them. With "the key choices" they go straight into the film and
-  you read them in the draft. With "everything" they come as a plain
-  message, written out in full, for you to reply to.
+  not show them. They are written after the film is planned: a few lines
+  in the film's order, never one per feature. With "the key choices" they
+  go straight into the film and you read them in the draft. With
+  "everything" they come as a plain message, written out in full, for you
+  to reply to.
 
 The answers stay in `app_reels/brief.md`, marked `(person)` or `(agent)`,
 so the next film starts from them. `dart run blaq_reel brief` checks it.
+
+### How a film is planned
+
+Your features are the film's material, not its scenes. The agent groups
+them into acts (one or two for 30 s, three or four for 60 s), each act one
+continuous take, and gives each feature one to three beats of about 2 s
+(at a punchy pace) inside it. Words lead some beats on their own, a piece
+of the app goes on alone in others, and each beat grows out of the last:
+a card becomes the next, words hold a piece of the app, the camera goes
+into a part. Slides and cuts come only between acts.
+
+The plan sits at the top of the film's script: what the film says in one
+sentence, what the first moment shows, what travels through it, and a row
+a beat. `review` checks the script against it: beats that run too long, a
+phone with a caption over it most of the film, changes that carry nothing,
+phones that park, a background you can't see move. The review page shows
+you the plan above the draft.
 
 ### Music
 

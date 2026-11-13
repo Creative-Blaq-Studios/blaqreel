@@ -110,8 +110,8 @@ void main() {
             'is a placeholder)',
         'cues taps: a tick on each tap and nothing else (no key clicks, '
             'rises, whooshes or chimes)',
-        'pace steady: scenes 6–8 s, hold the result 1.2–1.8 s, lifts 0.6–0.7 '
-            's, joins 0.6 s; about 4 scenes in 30 s',
+        'pace steady: a beat every 2.5–4 s, hold the result 1.2–1.8 s, lifts '
+            '0.6–0.7 s, joins 0.6 s; about 9 beats in 2 acts in 30 s',
         'asks key: round 2 features, pace, look and music; the words go '
             'straight into the film, read and changed in the draft',
       ]);
@@ -120,7 +120,8 @@ void main() {
     test('Given a reference film in round 2, when what it means is asked, '
         'then it says to match how the film moves', () {
       final b = Brief.parse(
-        '$_full\n- reference: app_reels/reference/launch.mp4 (person)\n',
+        '$_full\n- reference motion: 17 beats, 1.9 s each, 0 hard cuts\n'
+        '## Round 2b\n- reference: app_reels/reference/launch.mp4 (person)\n',
       );
 
       expect(b.problems, isEmpty);
@@ -170,6 +171,65 @@ void main() {
     test('Given joins: varied, when read, then it is a join', () {
       final b = Brief.parse('$_full\n- joins: varied (person)\n');
       expect(b.problems.where((p) => p.error), isEmpty);
+    });
+
+    test('Given the old defaults chosen by the agent, when read, then they '
+        'read as words lead and carry, each with a warning saying why', () {
+      final b = Brief.parse(
+        '$_full\n- titles: words each scene (agent)\n- joins: varied (agent)\n',
+      );
+
+      expect(b['titles'], 'words lead');
+      expect(b['joins'], 'carry');
+      expect(b.problems.where((p) => p.error), isEmpty);
+      expect(
+        b.problems.map((p) => p.message),
+        containsAll([
+          startsWith('titles: words each scene is read as words lead'),
+          startsWith('joins: varied is read as carry'),
+        ]),
+      );
+    });
+
+    test('Given the old defaults chosen by the person, when read, then they '
+        'are kept, with a warning to mention the new ones', () {
+      final b = Brief.parse('$_full\n- titles: words each scene (person)\n');
+
+      expect(b['titles'], 'words each scene');
+      expect(
+        b.problems.single.message,
+        startsWith('titles: words each scene is kept, as the person chose it'),
+      );
+    });
+
+    test('Given 11 features in 60 s, when read, then it warns to group them '
+        'into 4 acts, not a scene each', () {
+      final b = Brief.parse('''
+- asks: key (person)
+- shape: 9:16 (person)
+- length: 60s (person)
+- sound: music only (person)
+- pace: punchy (person)
+- features: a, b, c, d, e, f, g, h, i, j, k (person)
+''');
+
+      expect(
+        b.problems.single.message,
+        startsWith('11 features in 60 s: group them into the 4 acts'),
+      );
+      expect(b.meaning, contains(endsWith('about 30 beats in 4 acts in 60 s')));
+    });
+
+    test('Given a reference film and no motion note, when read, then it '
+        'warns to write the reference\'s beats, cuts and shares first', () {
+      final b = Brief.parse(
+        '$_full\n- reference: app_reels/reference/launch.mp4 (person)\n',
+      );
+
+      expect(
+        b.problems.single.message,
+        startsWith('the reference has no motion note'),
+      );
     });
 
     test('Given notes under ## Notes that start like answers, when read, '

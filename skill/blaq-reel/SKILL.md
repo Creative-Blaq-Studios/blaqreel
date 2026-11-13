@@ -34,7 +34,7 @@ questions and add its answers below the last film's in `brief.md` (the
 last answer to a key counts: `reference.md` → The brief), add to the
 kit only the screens it does not have yet, then write the script (step
 5 from item 3). No Dart changed means no build: `render` uses the build
-as it is. A second 30 s film on Khumio took 3 min 54 s to its MP4.
+as it is.
 
 The files:
 
@@ -46,7 +46,7 @@ The files:
   you write a camera key or a part's path.
 - `TECHNIQUES.md` (beside this file): everything a film can do, as a
   repertoire: each technique, the moment it suits, its lines, and what
-  spoils it; the styles as mixes; the variety rules; a worked example. Read
+  spoils it; the styles as mixes; the variety rules; two worked examples. Read
   it before you choose how each beat looks.
 - `docs/scene-script.md` in the BlaqReel clone (`~/.blaqreel` after
   install): the full `.reel` grammar, every line and value.
@@ -96,7 +96,10 @@ those, or to finish the film on a Mac.
 Nine steps. Each ends in a check: do not go on until it passes. Tell the
 person in a line what each step did, never more.
 
-The flow is ordered so the person waits as little as possible:
+The flow is ordered so the person waits as little as possible, **except
+for the plan**: step 5's plan of the film takes two to four minutes and is
+never hurried. It decides the film; every wait is cut everywhere else.
+
 
 - **The questions come first** (steps 2 and 4). The dependency, the
   doctor, `init` and the starter build (`build`) run in the background
@@ -418,21 +421,28 @@ Skip it under `asks: none`: choose the answers yourself and write them
    beats only (`TECHNIQUES.md` → How to choose); the pace sets the timing.
 
    A reference goes in the brief as `reference: <file or link>`. Keep a
-   file in `app_reels/reference/`. Look at it before writing the film:
-   frames every half second (`ffmpeg -i <film> -vf fps=2,scale=270:-1,tile=8x8
+   file in `app_reels/reference/`. Look at the **whole** film before
+   writing, even when the person names one scene of it: frames three a
+   second (`ffmpeg -i <film> -vf fps=3,scale=270:-1,tile=10x10
    app_reels/out/reference.png`), or the person's words for it if it is a
-   link you cannot open. Write down how it moves (camera moves, kinds and
-   lengths of scene changes, how long things hold, how fast) under `##
-   Notes` in the brief, and match that, not what it shows.
+   link you cannot open. Write one note under `## Notes` in the brief:
+
+   ```
+   - reference motion: 17 beats of about 2 s, 0 hard cuts, words alone 17 %, parts alone 27 %, phones 19 %, hand-offs: one object becomes the next, blur between; ground: alive throughout
+   ```
+
+   Plan to those numbers and match how it moves, not what it shows. A scene
+   the person names is a set-piece inside that film, not the film.
+   (`brief` warns while a reference has no `reference motion:` note.)
 
    Under `asks: all`, add to that call:
 
    ```
-   header "Changes"   How should one scene change to the next?
-     a  Push (Recommended)     The next screen slides in, one way all film.
-     b  Crossfade              One phone; its screen dissolves into the next.
-     c  Morph                  A card flies from one screen into the next.
-     d  You decide             Push, with a morph where a part carries over.
+   header "Changes"   How should one moment lead to the next?
+     a  Carry (Recommended)    Each moment grows out of the last: a card becomes the next, words hold a piece of the app. Slides only between acts.
+     b  Push                   The next screen slides in, one way all film.
+     c  Crossfade              One phone; its screen dissolves into the next.
+     d  You decide             Carry.
    header "Captions"  Show the voice's words?   (only with a voice)
      a  On (Recommended)       The words, each lit as it is said.
      b  Off                    The voice alone; a cleaner frame.
@@ -442,11 +452,11 @@ Skip it under `asks: none`: choose the answers yourself and write them
    and one more call:
 
    ```
-   header "Titles"    How should words appear on screen?
-     a  One big title (Recommended)   A headline over the opening, then the app.
-     b  Words each scene       The title, then a short line over each feature.
+   header "Words"     How should words appear on screen?
+     a  Words lead (Recommended)   Short lines as beats of their own, alone or holding a piece of the app.
+     b  One big title          A headline over the opening, then the app.
      c  No words               Just the app (and the voice, if any).
-     d  You decide             A title, and a line a scene when there is no voice.
+     d  You decide             Words lead: a few lines, never one over every scene.
    header "End card"  How should it end?
      a  Name and address (Recommended)   The app's name and website, held 2 s.
      b  Home screen            Pull back to the phone on the app's home.
@@ -459,17 +469,21 @@ Skip it under `asks: none`: choose the answers yourself and write them
      d  You decide             None: the film in its shapes.
    ```
 
-   Under `asks: key`, choose the scene changes, titles, end card and
-   extras yourself, `(agent)`, and captions `on` only when there is a
-   voice (with none, leave `captions` out).
+   Under `asks: key`, write `titles: words lead (agent)` and `joins:
+   carry (agent)`, choose the end card and extras yourself, `(agent)`, and
+   captions `on` only when there is a voice (with none, leave `captions`
+   out).
 
 #### Round 3: the words
 
 First write `app_reels/copy.md`: what the app does, in its own words,
-from its store listing, README and screens. Then draft the title and a
-line for each scene (the voice lines with a voice, else the words on
-screen) from the store listing, `app_reels/copy.md` or the app's own
-copy: only what the app really does.
+from its store listing, README and screens. Draft the words **after the
+plan** (step 5, item 4), from its rows: the title and the lines the beats
+need, in the film's order, as `line 1`, `line 2`, …: four to eight for
+60 s (with a voice, the voice lines). Each is a few words in the viewer's
+terms ("Is the line up?"), not a feature's name. **Never one line per
+feature**: a line over every scene puts a caption over a phone the whole
+film. Only what the app really does.
 
 **The words are never asked about in a question picker.** A picker shows
 a question's title and options, not the words, so the person is asked to
@@ -479,13 +493,15 @@ approve words they cannot see. Instead:
   brief `(agent)` and the film; the person reads every one in the draft
   (step 5: on screen and as captions, in place) and changes them with a
   note.
-- `asks: all`: one plain message, not a picker: the title and each
-  scene's line, numbered by scene, written out in full, ending "Reply OK,
-  or tell me what to change." Wait for the reply. Make the changes, show
-  the new words once, and go on.
+- `asks: all`: once the plan is written (step 5, item 4), one plain
+  message, not a picker: the idea in a sentence, then the title and each
+  line, numbered in the film's order, written out in full, ending "Reply
+  OK, or tell me what to change." Wait for the reply. Make the changes,
+  show the new words once, and go on.
 
-Write `title` and a `line <scene>` each to the brief, `(person)` for what
-they approved, `(agent)` for what you chose.
+Write `title` and each `line <n>` to the brief, `(person)` for what they
+approved, `(agent)` for what you chose. (An older brief's `line <scene>`
+still reads.)
 
 **Check:** `dart run blaq_reel brief` exits 0 and lists the features;
 `app_reels/editor/pubspec.yaml` and `app_reels/shots/first.reel` exist.
@@ -519,7 +535,10 @@ it took three times as long over the host and kit.
    the override lists the app's tests share (`appOverrides(…)`) and which
    reads they fake, where the tests fake the others (copy those lines,
    and the fixtures they use), the words on it (what a `tap` or a mark can
-   name), the dialogs it can open, and the constructors of the types.
+   name), the dialogs it can open, the constructors of the types, and
+   **its parts**: the widgets a `part`, `alone`, `becomes` or `[part-n]`
+   can name, in source order (`#n` counts them on the screen as drawn:
+   check it on the first sheet).
    Then **a kit to start from**: the imports and the `screens:` map, each
    screen under its id, with a `ProviderScope` that names (in one
    comment) what the shared lists leave: the providers at the root of it
@@ -551,14 +570,47 @@ it took three times as long over the host and kit.
    pace, an entry in `app_reels/music/CREDITS.md`); a path, the person's
    file copied into `app_reels/music/`; `pad`, `dart run blaq_reel sfx
    --pad <length + 1>`.
-4. **Plan the beats, then write the film** (step 6 says how, and its list
-   of the first sheet's usual faults: write them out before they happen).
-   Name the screens by the brief's feature ids and the seams by the names
-   from item 1. Before the script, write the beat plan as a short table for
-   yourself: each scene's feature, its technique, how it reveals its words
-   and the join out of it (`TECHNIQUES.md` → the variety rules). No
-   technique or join twice running, and at least four different
-   techniques in a 30-second film.
+4. **Plan the film, then write it.** Give this two to four minutes: it
+   decides the film, and nothing else in the flow is worth more time.
+   Read `TECHNIQUES.md` → Variety and the two worked examples first, and
+   the parts `screens` listed (item 2): component beats are planned from
+   that list, never guessed. Write the plan as remarks at the top of the
+   script:
+
+   ```
+   // Idea: <what the film says, in one sentence>
+   // Hook: <what the first 1.5 s shows, moving by 0.5 s>
+   // Thread: <the one thing that travels through: an object, a word, a colour>
+   // Act 1 "<name>" 0–15s: <features> · ground <pattern>
+   //   0.0  words  "Is the line up?"         → the words hold the speed card
+   //   1.8  part   the speed card, alone     → becomes the result
+   ```
+
+   **Features are the film's material, not its scenes.** Group them into
+   the acts `brief` names (one or two for 30 s, three or four for 60 s);
+   each act is one take (one `scene`), and a feature gets one to three
+   beats inside it. Write one row a beat: its time, its subject (words,
+   part, phone, phones, screen, mark), what the app does, and **what it
+   hands to the next beat**. A hand-on is one of these:
+   - a part that `becomes` the next, or a `morph`;
+   - words that hold a part (`[part-0]`), or words replaced by words in
+     place;
+   - a part `alone … until` its phone comes back;
+   - the camera `into` a part or the screen, or `out of` it;
+   - `flows into`, `dock into`, `appear from`, or a ribbon `into` a bar;
+   - `iris through` or `wipe … from` a part;
+   - a blur hand-over (`blur out` into `blur in`, or a `blur` join);
+   - the same phone staying while its screen changes, or turning over
+     into another.
+
+   Use at least three kinds of hand-on, none for more than half the
+   changes. A row that hands on nothing is a join: keep joins for the
+   change of act and the drop of the music. Then draft the words (round 3)
+   from the rows, then write the script under the plan (step 6 says how,
+   and its list of the first sheet's usual faults: write them out before
+   they happen). Name the screens by the brief's feature ids and the seams
+   by the names from item 1. `review` reads the plan: it fails a script
+   with no `// Idea:` or `// Act` remark.
 5. **Check the script:**
 
    ```bash
@@ -567,18 +619,35 @@ it took three times as long over the host and kit.
 
    It reads the script in a moment (nothing is built or launched), writes
    the film's review page (`app_reels/out/review/<film>.html`; it has no
-   video until the first draft) and checks the film. It exits 1 while
-   anything is left to fix:
-   - **fix**: typing with no field (seam) to land in, a scroll up past
-     the top, words over the phone's screen or off the frame, the phone
-     out of the frame (a phone faded out is not checked), in any shape.
-     Fix the script and run `review` again until none are left.
-   - **look**: a stretch where nothing happens in the app (give it the
-     feature happening; the film's opening and closing shots with words
-     are not flagged), a phone left small. A shot is a stretch between
-     the camera's keys (one under 1.2 s joins the next), so a camera key
-     before a scene's first action makes a shot of its own: key the
-     camera at or after the action, or let the move run on into it.
+   video until the first draft), prints the film's shape in one line
+   (`Shape: 28 beats of 2.1 s · words or parts alone 41 % · a phone 30 % ·
+   words over a phone 8 % · 19 of 27 changes carry · …`) and checks it.
+   It exits 1 while anything is left to fix:
+   - **fix, the plan**: no `// Idea:` or `// Act` remark at the top.
+   - **fix, the shape**: beats longer on average than the pace allows
+     (2.5 s punchy, 4 s steady, 6 s calm); a phone the subject 75 % of the
+     film or more (not for a device showcase or a walkthrough); words over
+     a phone 55 % or more; fewer than 60 % of the changes carrying; a
+     phone holding still more than 1.5 s with the camera still; a moving
+     ground whose colours are under 15 L* apart.
+   - **fix, the frame**: typing with no field (seam) to land in, a scroll
+     up past the top, words over the phone's screen or off the frame, the
+     phone out of the frame (a phone faded out is not checked), in any
+     shape.
+   - **look**: the house reference's shares (a phone the subject over
+     35 %, words over a phone over 10 %, words and parts alone under
+     35 %), more whole-frame joins than one per 8 s, under 70 % of the
+     film on a moving ground, a phone left small, and a stretch a phone
+     leads where nothing happens in the app (give it the feature
+     happening). A shot is a stretch between the camera's keys (one under
+     1.2 s joins the next), so a camera key before a scene's first action
+     makes a shot of its own: key the camera at or after the action, or
+     let the move run on into it.
+
+   A fix in the shape is answered in the plan first, then in the script:
+   split a long beat, give words a beat of their own, carry a change,
+   key a parked phone to keep moving. Never answer one by trimming the
+   check's numbers (a 0.1 s flicker of words is not a beat).
 
    The check is yours: it is printed for you and never shown on the page.
 6. **Draw the draft, its stills first** (the build is done by then):
@@ -731,66 +800,103 @@ rounds, and write the answer to the brief.
 | The brief says | In the film |
 | --- | --- |
 | `shape` | The first shape is the film's `size` (9:16 `1080×1920`, 16:9 `1920×1080`, 1:1 `1080×1080`, 4:5 `1080×1350`); each other one a `format` line under `export`, with `output film`. |
-| `length` and `pace` | About length ÷ the pace's scene length scenes, each held, lifted and joined at the pace's numbers (`reference.md` → The brief). A 30 s steady film: about 4 scenes of 6 to 8 s. |
-| `features` | A scene each, in the brief's order, on the screen staged for it, showing the feature happening through the app's seams (below). |
-| `look` | `ground`: the app's page colour into a slightly deeper tone of it for `app colours`, else the named ground's two colours (`reference.md` → The brief), or `ground image "<path>"`. |
-| `joins` | That join between every scene, one direction all film (`push left`, `crossfade`, `zoom-through`); `morph` is a `morph <name>` on the part that carries over, across a short crossfade; `varied`: a different join each time, picked in the beat plan (`TECHNIQUES.md` → the variety rules), no join twice running. |
+| `length` and `pace` | Beats inside takes. A beat is one subject (words, a part, a phone, phones, a flat screen, the mark) and lasts 1.5 to 2.5 s at punchy, 2.5 to 4 s at steady, 4 to 6 s at calm. A take is one scene and one act, and holds three to eight beats. `brief` prints both counts: a 60 s punchy film is about 30 beats in 4 acts. |
+| `features` | The film's material, not its scenes. Group them into the acts `brief` names; a feature gets one to three beats inside its act's take, showing the feature happening through the app's seams (below), never a scene of its own. With more features than the beats hold, show the area (phones as scenery, cards fanning, screens bursting out of one), not each screen. |
+| `look` | `app colours`: a moving ground in the app's palette (`drift`, `mesh`, `silk` or `aurora`), the page colour as its base and the accent among its moving colours, at least 15 L* apart (`review` checks it), a new ground at each act where it helps. A named ground: its colours, moving. `studio`, `set` and `stage` are lit, not coloured: fine as they are. `image "<path>"`: that picture. A plain colour only for one beat over a busy screen. |
+| `joins` | `carry` (the default): every change of subject grows out of what is on screen (step 5's hand-ons); a whole-frame join (`push`, `whip`, `zoom-through`, `cut`, `rings`, `pour`) only between acts, three a film at most, of two kinds at most. A kind by name (`push left`, `crossfade`, `morph`) is that join between acts, with carries inside them. A person's own `varied` is kept: a different join between acts. |
 | `sound` | `voice and music`: `music` and a `voice` line a scene. `music only`: `music` and cues. `voice only`: the voice and cues. `none`: cues only. |
 | `music` | `find`: the free track you found (step 5), its licence in `app_reels/music/CREDITS.md`. Left out or `pad`: `dart run blaq_reel sfx --pad <length + 1>` and say it is a placeholder. A path: that file, kept in `app_reels/music/`. |
-| `title`, `line <scene>` | The film's `title`, and each scene's `voice` line (or its `text`, with no voice), word for word. |
-| `titles` | `one title`: the title over the opening only. `words each scene`: the title, then a `text` a scene from its `line`. `none`: no words but the captions. |
+| `title`, `line <n>` | The film's `title`, and the lines in the film's order: each a `voice` line, or (with no voice) words as a beat of their own, word for word. |
+| `titles` | `words lead` (the default): the title, then the lines as beats of their own: alone in the frame's middle, large, while the phone is hidden or not yet in, or holding a part between them (`text "Share [part-0] one code."`). Over a phone that is the subject, words are a label of 1.5 s at most. `one title`: the title over the opening only. `none`: no words but the captions. A person's own `words each scene` is kept: a short line over each act. |
 | `captions` | `off`: `captions off` under each `voice`. |
 | `end card` | `name and address`: a last scene of 2 s with the app's name and the kit's `url` as `text`, the phone hidden. `home screen`: a last scene pulling back from the home screen with the name. `none`: end on the last feature. |
 | `extras` | `clips`: `output clips handles 1s`. `alpha`: `output alpha prores`. `layers`: `output layers ground phone app text`. |
 | `reference` | How the film moves: its camera, its scene changes and its holds follow the notes you took from it, over `MOTION.md`'s defaults. |
 | `style` | The mix of beats: how many are the phone, words leading, or pieces of the app alone, and the techniques it leans on (`TECHNIQUES.md` → How to choose). |
 
-**Choose how each beat looks.** Write the beats first, a line each: what
-happens in the app, in order. Then give each beat the technique from
-`TECHNIQUES.md` that shows that action best, keeping to the style's mix
-and the variety rules (no technique twice in a row; vary the joins, the
-reveals and the camera; one dolly zoom and one celebration a film at
-most). `dart run blaq_reel lsp --check <film>` warns where the script can
-see a rule broken. A technique that explains nothing the app did is cut.
+**Choose how each beat looks** (the plan's rows, step 5 item 4). Give
+each beat the technique from `TECHNIQUES.md` that shows its action best,
+keeping to the style's mix and the variety rules: vary the subject, not
+the trim; keep one reveal language; carry, don't join; nothing parks; one
+dolly zoom and one celebration a film at most. A technique that explains
+nothing the app did is cut. `dart run blaq_reel review <film>` measures
+the film the plan made (step 5, item 5).
 
-Write `app_reels/shots/<film>.reel`. A sketch (the full grammar is
+Write `app_reels/shots/<film>.reel`, the plan at its top. A sketch, the
+first act of `TECHNIQUES.md`'s words-led example (the full grammar is
 `docs/scene-script.md`; `reference.md` has the lines in brief):
 
 ```
+// Idea: money you share: someone asks to join, you let them in, and you save for it together.
+// Hook: "Money, together." arriving word by word on a dark moving ground, moving by 0.1 s.
+// Thread: one shape that keeps changing: their initial, the request, the wallet's balance, the goal, the mark.
+// Act 1 "the request" 0–7.6s: join-request · ground silk
+//   0.1  words  "Money, together."                 → it blurs out as the next line rises in its place
+//   1.8  words  "[who] wants to join."             → the initial held in the line goes on alone
+//   3.4  part   the initial, alone, growing        → becomes the request card
+//   4.2  part   the code they used; "You let them in." → the iris opens out of the card
+// Act 2 "the wallet" 6.8–16s: wallet-detail, goals · ground drift
+//   6.8  phone  the shared wallet, turning         → the lens racks onto its balance; it lifts and goes alone
+//   8.4  part   the balance card, alone            → turns over to the goal, as flip
+//  10.0  part   the goal card; "Save for it together." → the mark grows out of the card
+//  12.8  mark   the mark and the name              → (the end)
 film "launch"
   size 1080×1920
   fps 30
-  ground #F4F1EA #E4DED2
-
-  title "Share a wallet.\nThen just say it."
-    shows from 0.8s to 9s
-    at 0s y -350
-    rise in at 0.8s for 0.6s
 
   music "app_reels/music/bed.m4a"
-    fade in 1.6s
-  voice "Share a wallet with the people you live with." at 1s
+    fade in 1.2s
 
   export
     format 9:16
     format 16:9
     output film
 
-  scene "invite" 10s
+  scene "the request" 7.6s
+    ground silk #0E0F11 #1B1D22 #FFD97A #B07D00 #3B3F4A speed 0.7 grain 20%
     camera
-      at 0s turn 28° tilt 14° distance 28 fov 35° aim x 0 aim y -0.3 ease cinematic
-      at 10s turn 0° tilt 4° distance 23.5 fov 35° aim x 0 aim y -0.45
-
-    phone invite
+      at 0s turn -8° tilt 4° distance 24 fov 35° aim x 0 aim y 0 ease cinematic
+      at 7.6s turn 10° tilt 8° distance 21 fov 35° aim x 0 aim y 0 ease cinematic
+    phone join-request
+      hidden
       part AppCard
+        id request
         kind card
-        lift at 1.6s
-        at 1.6s move 0 0 0 out 0 -20 80
-        at 3.2s move 0 -40 150 ease spring
+        alone at 4.2s for 0s place centre
+        at 4.2s scale 200%
+        at 5.2s move 0 0 0
+        at 7.6s move 0 -20 160 ease cinematic
+      part AppAvatar
+        id who
+        kind photo
+        lift at 1.8s
+        alone at 3.4s for 0s place centre
+        at 3.4s scale 150%
+        at 4.2s scale 400% ease cinematic
+        becomes request at 4.2s for 0.9s
+    text "Money, {together}."
+      size 64
+      colour #FFFFFF
+      accent #FFD97A
+      shows from 0.1s to 1.8s
+      reveal word at 0.1s each 0.22s
+      blur out at 1.4s for 0.4s
+    text "[who] wants to join."
+      size 46
+      colour #FFFFFF
+      shows from 1.8s to 3.4s
+      reveal word at 1.8s each 0.2s
+    text "You {let them in}."
+      size 36
+      colour #FFFFFF
+      accent #FFD97A
+      at 0s y 220
+      shows from 5.3s to 6.8s
+      reveal word at 5.3s
 
-  push left for 0.6s
+  iris through request for 0.8s
 
-  scene "say-it" 12s
+  scene "the wallet" 9.2s
     …
 ```
 
@@ -804,20 +910,20 @@ What to put in:
   grows, `type … into <seam>` for words, `tap` for a press), then write
   the scene around that moment. A screen already in its end state, or a
   card lifting under the same orbit in every scene, is not a scene.
-- **Timing from the action.** Each scene is as long as its action and the
+- **Timing from the action.** Each beat is as long as its action and the
   hold after it: speech at a speaking pace, typing at a typing pace, a
-  short beat short (`MOTION.md` → Durations, the action table). Scene
+  short beat short (`MOTION.md` → Durations, the action table). Beat
   lengths, staggers and holds should differ through the film.
-- **Scenes**, one a feature, each on its own clock from 0 s, joined by
-  `cut` (no line), `crossfade`, `push left|right|up|down` or
-  `zoom-through`. Two or three kinds of join a film, one direction, but
-  not the same join every time: let the kind and length follow the story
-  (a morph where a part carries over, a zoom-through into a detail, a cut
-  on a beat). When the person has no preference, join with `push` (one
-  way for the whole film), or with a `morph` flying a part across a short
-  crossfade. A plain crossfade carries the camera from one scene's
-  framing to the next and dissolves the screen; use it when asked for, not
-  as the default. A `reference` in the brief sets all of this.
+- **Takes**, one an act, each a `scene` on its own clock from 0 s. Inside
+  a take the beats hand over (step 5's hand-ons): a phone hidden for a
+  beat of words, a part alone, a part that becomes the next, the camera
+  into a part. Between takes comes a join: `iris through` or `wipe …
+  from` a part, or a `morph`, when something carries; else `blur`, `push`
+  or `cut`. Three whole-frame joins a film at most, two kinds at most,
+  one direction. A plain `crossfade` carries the camera from one take's
+  framing to the next and dissolves the screen: it carries only when the
+  same phone and screen stay in place. A `reference` in the brief sets
+  all of this.
 - **The phone**: `phone <kit screen id>`. A **part** (`part <WidgetType>
   [#n]`) is a widget of that screen lifted off the glass: the widget's
   class name as the app's source writes it, `#2` for the second of that
@@ -920,7 +1026,7 @@ What to put in:
   each` for a word that changes in place. Pick the reveal from the beat:
   `type` for something typed or asked, `spoken` under a voice, `mask` or
   `word` for a calm title, `drop` or `turn` for one word that must land.
-  Vary it through the film.
+  Keep one through the film; change it once, for the word that must land.
 - **Ground**: colours top to bottom, `ground image "<path>"`, or a moving
   ground (`ground silk|mesh|aurora|drift|studio|horizon|edge|corners|…
   <top> <bottom> <moving colours>`, `docs/scene-script.md` → Moving
@@ -965,7 +1071,14 @@ screen is staged in `kit.dart`), and `doctor` still exits 0.
 
 **The first sheet's usual faults: write them out now.** Each of these
 came up on a first sheet and cost a round of fixes; avoid them in the
-script, before anything is drawn:
+script, before anything is drawn.
+
+**These fix a beat; they never replace it.** When a planned beat
+misbehaves, keep its subject and its hand-on, and fix its timing, its
+part, its scale or its keys. A swap to `pulse`, `glow`, `orbit` or
+`crossfade` is the last resort: write it into the plan's row with the
+reason.
+
 
 - **A mark on a row below the fold** (a ring, brackets, a pulse on the
   latest row of a long list): the list scrolls it to the middle of the
@@ -1008,7 +1121,9 @@ script, before anything is drawn:
 - **Several phones in one frame** come out small: bring the camera in
   until each is at least a third of the frame's height. A phone's `x` is
   on the stage, about half as far in the frame (`reference.md` → Units):
-  side by side at distance 26 to 28 is `x ±235`; the script's check
+  side by side at distance 26 to 28 is `x ±235`. Turn them apart (one
+  `turn y 20°`, one `-30°`) and key them to keep moving: phones parked
+  side by side, facing the same way, read as a slide. The script's check
   (`review`) flags phones that overlap, and a part shown `alone` with no
   `scale`.
 - **A title over the phones as they rise**: give the words their own

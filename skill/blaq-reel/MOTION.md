@@ -18,9 +18,8 @@ are the frame's points, half its pixels (540 across a 1080 frame), and a
 part's `move` is from its slot, z above the glass. Joins are `cut`,
 `crossfade`, `push` and `zoom-through`; the narrated `hear` is a `type`
 into a host seam. Which join, when nobody has asked for one, is section 8's
-rule: `push`, or a morph across a short crossfade. A crossfade the person
-asks for is fine: it keeps one phone (both scenes share the camera through
-it) and dissolves what is on it. While a part is lifted, the rest of the
+rule: carry. A crossfade the person asks for is fine: it keeps one phone
+(both scenes share the camera through it) and dissolves what is on it. While a part is lifted, the rest of the
 screen stays as it is unless you add `focus blur` (section 6).
 
 ## 1. The thesis
@@ -159,16 +158,20 @@ holds differ through the film:
 
 ## 8. Transitions between screens
 
-- **Two or three kinds a reel, repeated.** Pick from `push`, `morph`,
-  `zoomThrough`, `cut` and `fly`, and keep to them; a new kind on every
-  screen reads as a demo of transitions.
-- **One direction for the reel.** If screens push left, they keep pushing
+- **Carry first.** The next beat grows out of this one: a part becomes
+  the next, words hold a part, the camera goes into a part, an iris opens
+  out of one, the same phone stays while its screen changes. A blur hands
+  over where nothing else can. The house reference (LangEase, 33 s) has
+  no hard cut at all.
+- **Whole-frame joins mark acts.** `push`, `whip`, `zoom-through`, `cut`:
+  only between acts, three a film at most, two kinds at most; a new kind
+  on every screen reads as a demo of transitions.
+- **One direction for the reel.** If acts push left, they keep pushing
   left; a change of direction means something (going back, a result).
-- **Vary them within that.** Not every join the same: let the kind follow
-  the story (a morph where a part carries over, a zoom-through into a
-  detail, a push to the next feature, a cut on a beat), and let lengths
-  differ (0.3 s for a quick change, 0.6 s for a calm one). A film of one
-  push after another reads as repetitive, however good each push is.
+- **With no reference, move like the house one:** a beat about every 2 s
+  at punchy, no hard cuts, words alone about a sixth of the time, a part
+  alone about a quarter, a phone as the subject about a fifth, phones
+  tilted as scenery, the ground alive throughout.
 - **A reference film wins.** When the brief names a `reference`, its
   camera, joins and holds set the film's movement over these defaults
   (match how it moves, not what it shows).
@@ -176,9 +179,9 @@ holds differ through the film:
   the axis, the direction and the speed.
 - A tap that leads to a screen lands first; the screen follows 0.34 s
   later (`go` on the tap's anchor does this).
-- **When nobody asked for a kind:** `push`, one way for the whole film, or
-  a morph where a part carries from one screen to the next. A crossfade
-  only when it is asked for, or under a morph, and short (0.5 to 0.8 s).
+- **When nobody asked for a kind:** carry (the brief's `joins: carry`),
+  with a `push` one way between acts. A crossfade only when it is asked
+  for, or under a morph, and short (0.5 to 0.8 s).
   In a `.reel` it reads as one phone whose screen dissolves into the next,
   because the camera is carried from one framing to the other through it;
   two scenes framed far apart make that a fast camera move, so frame them
@@ -217,8 +220,8 @@ holds differ through the film:
 - Focus rings drawn as hand-measured rectangles over a part the app names:
   name the part.
 - A screen staged in its end state while the voice describes it being made.
-- Uniform speed for everything; a crossfade picked when nobody asked for
-  one (section 8).
+- Uniform speed for everything; a whole-frame join inside an act, or a
+  crossfade picked when nobody asked for one (section 8).
 - The same camera orbit and part lift, scene after scene; a lift of a part
   that is not what changed.
 - A dark wash (`focus dim`) over a light app's screen for a whole scene.

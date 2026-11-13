@@ -2,6 +2,58 @@
 
 ## Unreleased (render-3d)
 
+### Films planned in acts and beats, not a scene a feature
+
+A regression study found every agent writing one template: a caption at
+the top over an upright phone, a scene for each feature, a new join
+between every pair of scenes, nothing carried from one to the next. Old
+and new versions of the skill wrote it alike when judged blind; it came
+from the defaults. This changes them.
+
+- **The brief.** `titles: words lead` (the default): words as beats of
+  their own, alone or holding a part, a label over a phone 1.5 s at
+  most. `joins: carry` (the default): each change grows out of what is on
+  screen, whole-frame joins only between acts. An agent's `words each
+  scene` and `varied` read as these, with a warning; a person's own choice
+  is kept. The pace counts beats and acts (`about 30 beats in 4 acts in
+  60 s`), and `brief` warns at more than one feature per 6 s and at a
+  reference with no `reference motion:` note.
+- **The plan in the script.** A film opens with `// Idea:`, `// Hook:`,
+  `// Thread:` and `// Act …` remarks with a row a beat saying what it
+  hands to the next. The skill gives it two to four unhurried minutes.
+  The words are drafted from it, never one per feature.
+- **`review` measures the film's shape**, sampled every 0.1 s: what fills
+  the frame (the mark, a part, a flat screen, phones, words, the ground),
+  how long beats last, how many changes carry, what parks, how far apart
+  a moving ground's colours are. It prints the numbers in a line and
+  fails a film with no plan, beats longer on average than the pace
+  allows, a phone the subject 75 % of the film or words over one 55 %,
+  under 60 % of changes carrying, a phone holding still over 1.5 s with
+  the camera still, or a moving ground under 15 L* apart. The thresholds
+  pass the best film a person approved and fail every template film
+  measured. The house reference's shares are warnings.
+- **The review page shows the plan**: the idea, the first moment and the
+  thread above the film, the acts as bands on the timeline.
+- **`screens` lists each screen's parts**: the app's cards, tiles, rows,
+  charts and buttons a film can name, in order and counted, so component
+  beats are planned, never guessed.
+- **The lints no longer reward rotation.** The warnings at a third join
+  of one kind in a row and at one reveal in three scenes running are
+  gone: a film keeps one reveal language and carries its changes. The
+  check no longer calls a beat of words alone or a part alone empty.
+- **Two worked examples, of different shapes**, replace the one that
+  taught six beats as six scenes and a different join each time: a
+  words-led chain (16 s, every change carried, a phone the subject for
+  1.6 s) and a device-led film (20 s, phones as angled scenery, a flat
+  screen tilted, a pull-back), each drawn on Khumio, each "the method,
+  not a shape to copy". A test reads both from `TECHNIQUES.md` and checks
+  they parse and pass `review`. The scene-script guide's and SKILL.md's
+  example scripts are the words-led chain's first act.
+- **The skill's text.** Framing's "titles go above the phone" is now
+  "words lead beats of their own"; TECHNIQUES.md → Variety is about the
+  subject, not the trim; MOTION.md's default join is carry; the fault
+  list fixes a beat instead of swapping it for something safe.
+
 ### A draft first, and notes pinned to its moments
 
 - **The person now sees a draft before the final, not a storyboard.**

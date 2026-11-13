@@ -484,6 +484,61 @@ final _opens = RegExp(
   r'\s*(?:<[^>(]*>)?\s*\(',
 );
 
+/// The widgets a film can lift, show alone or turn into another, in
+/// [texts] (a screen's file and its feature's widgets): the classes they
+/// construct whose names end like a component (a card, a tile, a row, a
+/// chart, a gauge, a meter, a bar, a panel, a summary, a banner, a badge, a
+/// chip, a button), in order of first use, with a count when used more
+/// than once (`AppCard ×3`), [most] at most. Flutter's own (`Card`,
+/// `ListTile`, `AppBar`, `ElevatedButton`) are left out: name the app's.
+List<String> screenParts(Iterable<String> texts, {int most = 14}) {
+  final made = RegExp(
+    r'(?<![\w.])(?:const\s+|new\s+)?([A-Z_][A-Za-z0-9_]*?'
+    r'(?:Card|Tile|Row|Chart|Gauge|Meter|Bar|Panel|Summary|Banner|Badge|'
+    r'Chip|Button|Btn))(?:<[^>()]*>)?(?:\.\w+)?\(',
+  );
+  final declared = RegExp(r'class\s+([A-Z_]\w*)');
+  final counts = <String, int>{};
+  for (final t in texts) {
+    for (final m in made.allMatches(t)) {
+      final name = m.group(1)!;
+      if (_flutterParts.contains(name)) continue;
+      counts[name] = (counts[name] ?? 0) + 1;
+    }
+    // A widget's own constructor (`const FooCard({super.key, …})`) is a
+    // declaration, not a use.
+    for (final c in declared.allMatches(t)) {
+      final name = c.group(1)!;
+      final own = RegExp(
+        '^\\s*(?:const\\s+)?${RegExp.escape(name)}\\s*\\(\\s*\\{?\\s*(?:super\\.key|this\\.|Key\\?|required)',
+        multiLine: true,
+      ).allMatches(t).length;
+      if (counts.containsKey(name)) {
+        counts[name] = counts[name]! - own;
+        if (counts[name]! <= 0) counts.remove(name);
+      }
+    }
+  }
+  return [
+    for (final e in counts.entries.take(most))
+      e.value > 1 ? '${e.key} ×${e.value}' : e.key,
+  ];
+}
+
+const _flutterParts = {
+  'AppBar', 'SliverAppBar', 'SnackBar', 'TabBar', 'BottomAppBar', //
+  'NavigationBar', 'BottomNavigationBar', 'SearchBar', 'ButtonBar',
+  'ListTile', 'CheckboxListTile', 'SwitchListTile', 'RadioListTile',
+  'ExpansionTile', 'GridTile', 'ElevatedButton', 'TextButton',
+  'OutlinedButton', 'FilledButton', 'IconButton', 'FloatingActionButton',
+  'BackButton', 'CloseButton', 'DropdownButton', 'PopupMenuButton',
+  'ToggleButton', 'SegmentedButton', 'MenuItemButton', 'RawMaterialButton',
+  'CupertinoButton', 'ActionChip', 'FilterChip', 'ChoiceChip', 'InputChip',
+  'RawChip', 'LinearProgressBar', 'Scrollbar', 'RawScrollbar',
+  'CupertinoNavigationBar', 'CupertinoTabBar', 'TableRow', 'DataRow',
+  'MaterialBanner', 'ProgressBar',
+};
+
 /// The dialogs and sheets [files] can open, each named by the first words
 /// after its call (its title, most often) and where it is, with the
 /// function it is opened in and the conditions that return before it
@@ -997,6 +1052,13 @@ String describeScreens(String appRoot, List<String> words, {bool kit = false}) {
     final said = screenWords(files.map((f) => f.text), most: 10);
     if (said.isNotEmpty) {
       b.writeln('  words: ${said.map((w) => '"$w"').join(', ')}');
+    }
+    final parts = screenParts(files.map((f) => f.text));
+    if (parts.isNotEmpty) {
+      b.writeln(
+        '  parts: ${parts.join(', ')} (what part, alone, becomes and '
+        '[part-n] can name; #n counts them on the screen as drawn)',
+      );
     }
     final asks = screenDialogs(files);
     if (asks.isNotEmpty) {

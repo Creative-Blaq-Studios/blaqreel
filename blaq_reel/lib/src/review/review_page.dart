@@ -17,6 +17,45 @@ import 'dart:convert';
 /// ends on the film's clock, in seconds.
 typedef ReviewScene = ({String name, double from, double to});
 
+/// The plan a script opens with (SKILL.md → step 5, item 4): what the film
+/// says, what the first moment shows, what travels through it, and its
+/// acts on the film's clock. Empty strings and no acts when it has none.
+typedef ReviewPlan = ({
+  String idea,
+  String hook,
+  String thread,
+  List<ReviewScene> acts,
+});
+
+/// The plan in the remarks at the top of [source] (a `.reel`):
+/// `// Idea: …`, `// Hook: …`, `// Thread: …` and `// Act 1 "name"
+/// 0–15s: …`.
+ReviewPlan reviewPlanOf(String source) {
+  String remark(String name) =>
+      RegExp(
+        '^\\s*//\\s*$name\\s*:\\s*(.+)\$',
+        multiLine: true,
+      ).firstMatch(source)?.group(1)?.trim() ??
+      '';
+  final acts = [
+    for (final m in RegExp(
+      r'^\s*//\s*Act\b[^"\n]*"([^"]+)"\s*([\d.]+)\s*s?\s*[–-]\s*([\d.]+)\s*s',
+      multiLine: true,
+    ).allMatches(source))
+      (
+        name: m.group(1)!,
+        from: double.parse(m.group(2)!),
+        to: double.parse(m.group(3)!),
+      ),
+  ];
+  return (
+    idea: remark('Idea'),
+    hook: remark('Hook'),
+    thread: remark('Thread'),
+    acts: acts,
+  );
+}
+
 /// The review page of the film [film] of the app [app]: [video] (a path
 /// from the page's folder to its MP4, or null when the film has no render
 /// newer than its script) played over a timeline of [scenes], [duration]
@@ -46,6 +85,7 @@ String reviewPage({
   List<Map<String, Object?>> stills = const [],
   List<double> peaks = const [],
   String command = '',
+  ReviewPlan? plan,
 }) {
   String safe(Object? o) =>
       const JsonEncoder().convert(o).replaceAll('</', r'<\/');
@@ -69,6 +109,17 @@ String reviewPage({
     'stills': stills,
     'peaks': [for (final p in peaks) (p * 1000).round() / 1000],
     'command': command,
+    'plan': plan == null
+        ? null
+        : {
+            'idea': plan.idea,
+            'hook': plan.hook,
+            'thread': plan.thread,
+            'acts': [
+              for (final a in plan.acts)
+                {'name': a.name, 'from': _r(a.from), 'to': _r(a.to)},
+            ],
+          },
   };
   return _page
       .replaceAll('%TITLE%', _html('$title review'))
@@ -212,6 +263,12 @@ h1 i{color:var(--accent);font-style:normal}
 .tl .bands{position:relative;height:22px;margin-top:4px}
 .tl .band{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);padding:0 6px;font:600 11px/22px var(--sans);color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tl .band.on{color:var(--fg);background:#1d1d21}
+.tl .acts{position:relative;height:18px;margin-top:2px}
+.tl .act{position:absolute;top:0;bottom:0;border-radius:4px;background:#2a1a0c;color:var(--accent);font:600 10.5px/18px var(--sans);letter-spacing:.04em;text-transform:uppercase;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:2px solid var(--accent)}
+.plan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.plan div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:4px;align-content:start}
+.plan b{font:600 14.5px/1.4 var(--sans);color:var(--fg)}
+@media (max-width:879px){.plan{grid-template-columns:minmax(0,1fr)}}
 .tl .head{position:absolute;top:18px;bottom:26px;width:2px;margin-left:-1px;background:var(--fg);pointer-events:none}
 .tl .pin{position:absolute;top:0;width:16px;height:16px;margin-left:-8px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--accent);border:2px solid var(--panel);cursor:pointer;padding:0}
 .tl .pin.old{background:var(--fg3)}
@@ -260,6 +317,8 @@ body.landscape .list{max-height:420px}
     <div class="act"><span class="toast" id="toast" aria-live="polite"></span><button class="b" id="copy">Copy notes</button></div>
   </header>
 
+  <section class="plan" id="plan" hidden aria-label="The plan"></section>
+
   <section class="stage">
     <div class="screen" id="screen">
       <video id="v" playsinline preload="auto" hidden></video>
@@ -279,7 +338,8 @@ body.landscape .list{max-height:420px}
       </div>
       <div class="tl" id="tl" role="slider" aria-label="Timeline" tabindex="0" aria-valuemin="0">
         <canvas id="wave"></canvas>
-        <div class="bands" id="bands"></div>
+        <div class="acts" id="acts" hidden></div>
+      <div class="bands" id="bands"></div>
         <div class="head" id="head"></div>
       </div>
       <form class="compose" id="compose" autocomplete="off">
@@ -326,6 +386,19 @@ meta.push(`<span>${D.width}×${D.height}</span>`);
 if (D.scenes.length) meta.push(`<span>${D.scenes.length} scene${D.scenes.length == 1 ? '' : 's'}</span>`);
 if (D.made) meta.push(`<span>rendered ${esc(D.made)}</span>`);
 $('meta').innerHTML = meta.join('');
+
+// ---- the plan the script opens with ----
+const plan = D.plan;
+if (plan && (plan.idea || plan.hook || plan.thread)) {
+  $('plan').hidden = false;
+  $('plan').innerHTML = [['The idea', plan.idea], ['The first moment', plan.hook], ['What travels through', plan.thread]]
+    .filter(([, v]) => v).map(([k, v]) => `<div><span class="lab">${k}</span><b>${esc(v)}</b></div>`).join('');
+}
+function drawActs() {
+  const acts = (plan && plan.acts) || [];
+  $('acts').hidden = !acts.length;
+  $('acts').innerHTML = acts.map(a => `<div class="act" style="left:${a.from / length * 100}%;width:${Math.max(0, Math.min(a.to, length) - a.from) / length * 100}%" title="${esc(a.name)} · ${fmt(a.from)}–${fmt(a.to)}">${esc(a.name)}</div>`).join('');
+}
 
 // ---- notes, kept in the browser: a list for each render ----
 const key = 'blaqreel.review.' + D.app + '.' + D.film;
@@ -393,7 +466,7 @@ const fps = D.fps || 30;
 if (D.video) {
   v.hidden = false;
   v.src = D.video;
-  v.addEventListener('loadedmetadata', () => { if (isFinite(v.duration) && v.duration > 0) length = v.duration; tick(); drawBands(); drawPins(); });
+  v.addEventListener('loadedmetadata', () => { if (isFinite(v.duration) && v.duration > 0) length = v.duration; tick(); drawBands(); drawActs(); drawPins(); });
 } else {
   $('empty').hidden = false;
   $('big').hidden = true;
@@ -599,6 +672,7 @@ $('copy').addEventListener('click', () => {
 
 addEventListener('resize', () => { drawWave(); fitBands(); });
 drawBands();
+drawActs();
 drawNotes();
 tick();
 </script>

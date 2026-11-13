@@ -144,7 +144,7 @@ The docs site renders everything below, with the technique gallery:
 
 | Films | |
 | --- | --- |
-| [Choosing techniques](skill/blaq-reel/TECHNIQUES.md) | every technique, the styles as mixes, the variety rules, a worked example |
+| [Choosing techniques](skill/blaq-reel/TECHNIQUES.md) | every technique, the styles as mixes, the variety rules, two worked examples |
 | [How a film moves](skill/blaq-reel/MOTION.md) | eases, durations, the camera, what never to do |
 | [The scene script](docs/scene-script.md) | every `.reel` line and value |
 

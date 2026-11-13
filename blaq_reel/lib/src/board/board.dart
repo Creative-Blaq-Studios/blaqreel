@@ -13,6 +13,8 @@ import '../script/parser.dart';
 import '../script/schema.dart';
 import '../script/tree.dart';
 
+part 'shape.dart';
+
 /// The shortest shot the board shows on its own, in seconds: a stretch
 /// between camera keys shorter than this joins the shot after it.
 const double boardShortestShot = 1.2;
@@ -1067,7 +1069,21 @@ List<BoardProblem> _check(
     // The film's opening and closing shots may hold words alone (a title,
     // the end card): the skill keeps those, so they are not flagged.
     final bookend = (k == 0 || k == shots.length - 1) && shot.words.isNotEmpty;
-    if (shot.actions.isEmpty && !bookend) {
+    // A beat of words alone or a part alone is a beat, not an empty shot:
+    // only a shot a phone leads (seen, and nothing of it shown alone) has
+    // to show the app acting.
+    final phoneLed =
+        shot.phones.any((p) => p.opacity >= 0.5) &&
+        !scene.childrenOf('phone').expand((p) => p.childrenOf('part')).any((
+          part,
+        ) {
+          final alone = _d(part.child('alone')?.values['at']);
+          if (alone == null) return false;
+          final until =
+              _d(part.child('alone')?.values['until']) ?? double.infinity;
+          return alone < b - 1e-6 && until > a + 1e-6;
+        });
+    if (shot.actions.isEmpty && !bookend && phoneLed) {
       add(
         'Nothing happens in the app: give the shot its action (a seam and '
         'an action, a lift, pointing at what changed) or cut it.',

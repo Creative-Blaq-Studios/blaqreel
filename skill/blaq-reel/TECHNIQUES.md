@@ -13,8 +13,9 @@ the beat.
 
 ## How to choose
 
-1. **Start from the beat, not the technique.** Write the beats first:
-   what happens in the app, in order, in a line each ("a spoken expense is
+1. **Start from the beat, not the technique.** Write the plan first
+   (`SKILL.md` → step 5, item 4): the idea, the acts, and the beats in
+   each, what happens in the app, in a line each ("a spoken expense is
    written down", "the budget fills"). Then give each beat the technique
    that shows that action best. A technique that explains nothing is cut.
 2. **Let the style set the mix** (the brief's `style`):
@@ -28,8 +29,8 @@ the beat.
    | `mixed` | about a third | about a third | about a third | whatever each beat needs |
 
    The pace (`calm`, `steady`, `punchy`) sets the timing; the style never
-   does. A brisk film is short scenes (1.6 s to 2.4 s) and short joins
-   (0.3 s to 0.5 s), not faster moves.
+   does. A brisk film is short beats (1.5 s to 2.5 s) handing over fast,
+   not faster moves.
 3. **Keep the variety rules** (below).
 4. **Look before keeping.** Render stills at each beat and look at them
    (`SKILL.md` → step 7): a technique that does not read in a still will
@@ -37,14 +38,33 @@ the beat.
 
 ## Variety
 
-- **No technique twice in a row**, and not the same one three times in a
-  film unless the film is about it.
-- **Vary the joins**: a cut, a push, a blur, a morph, an iris. The script
-  warns at a third join of one kind in a row.
-- **Vary how words arrive**: the script warns at the same reveal on words
-  in three scenes in a row.
-- **Vary the camera**: in, out, across, round; still sometimes. One dolly
-  zoom a film at most (the script warns at a second).
+- **Vary the subject, not the trim.** What fills the frame changes about
+  every 2 s at punchy (3 s steady, 5 s calm): words alone, a part alone,
+  a phone, phones as scenery, a flat screen, the mark. Over a film, words
+  and parts alone fill about a third or more, and a phone as the subject
+  about a third or less (a device showcase leans to the phone). A run of
+  one subject must develop: each beat a new object or a new move, never
+  the same shot again. Changing the join or the reveal under the same
+  caption over the same phone is not variety.
+- **A technique counts when it changes the subject** for a second or
+  more. A one-second flourish under the same caption is a trim.
+- **One reveal language.** Pick one way words arrive (by default `reveal
+  word`: each word sharp out of a blur) and keep it. Change it once, for
+  the one word that must land (`reveal impact` or `drop`).
+- **Carry, don't join.** Most changes of subject grow out of what is on
+  screen (SKILL.md → step 5's hand-ons: a part that becomes the next,
+  words that hold a part, the camera into a part, an iris or a wipe from
+  a part, a blur hand-over, the same phone staying). Use at least three
+  kinds of hand-on, none for more than half. Whole-frame joins (`push`,
+  `whip`, `zoom-through`, `cut`) go only between acts.
+- **Nothing parks.** A phone or a part on screen keeps moving: no two of
+  its keys alike more than 1.5 s apart unless the camera moves. Several
+  phones never share an angle: turn one 25° or more.
+- **Vary the camera**: in, out, across, round. One dolly zoom a film at
+  most (the script warns at a second).
+- **One recipe as written, at most.** A recipe below is a set-piece:
+  one a film, named in the plan (a scene the person names is the
+  exception). Build the rest from the techniques.
 - **One hero motion at a time** (`MOTION.md`): while a part lifts, the
   camera may ease and the ground may drift; nothing else starts.
 - **One celebration a film**, on its one true completion, and none in a
@@ -940,128 +960,302 @@ phone receipt-review
   at 1.6s turn y 0° ease cinematic
 ```
 
-## A worked example
+## Two worked examples
 
-A 20-second words-led launch of an app that shares a wallet between people
-(Khumio, the studio's own app; its kit stages `home`, `invite-partner`,
-`join-request` and `goals`).
+Two films of Khumio, the studio's own app, made two different ways. Read
+both. Then plan your own film from its brief, not from either of these.
 
-**The brief.** `style: words-led launch`, `pace: steady`, `length: 20s`,
-`sound: music only`, `features: invite-partner, home, goals`.
+### A words-led chain (16 s)
 
-**The beats, and the technique each takes.**
+A 16-second launch, led by words. It has two acts, one take each, and one
+join between them: an iris out of a card. Khumio's kit stages
+`join-request`, `wallet-detail` and `goals`. The brief is
+`style: words-led launch`, `pace: punchy`, `length: 16s`,
+`titles: words lead` and `joins: carry`.
 
-| Beat | What the app does | Technique | Why this one |
-| --- | --- | --- | --- |
-| 1 | (the promise) | words alone over a moving ground, a word that matters | words-led: open on words |
-| 2 | a code is shared | the code card held in the sentence | names the feature by showing it |
-| 3 | someone asks to join with it | flip from the code to who used it | before and after, one object |
-| 4 | the wallet is shared | the home screen, lens racking to the shared wallet | the phone, for what is on it |
-| 5 | a goal fills | the goal card alone, a light ringing it, a soft word behind | one piece, ready |
-| 6 | (the name) | a circle wipe to the mark blooming in | the end |
+**The method, not a shape to copy.** Pick one thing the film can pass
+along (here a shape: their initial, then a card), and let each beat hand
+it to the next: a sentence holds it, it goes alone, it grows into a card,
+it opens the next act, it turns over, it becomes the mark. Keep the phone
+for the one beat that needs a whole screen, and let the words carry the
+idea between.
 
-No technique repeats, the joins are a push, a blur, a cut, a crossfade and
-a wipe, and the words arrive three different ways (and once not at all,
-behind the card).
+The plan, as remarks at the top of the script:
 
 ```
-film "launch"
+// Idea: money you share: someone asks to join, you let them in, and you save for it together.
+// Hook: "Money, together." arriving word by word on a dark moving ground, moving by 0.1 s.
+// Thread: one shape that keeps changing: their initial, the request, the wallet's balance, the goal, the mark.
+// Act 1 "the request" 0–7.6s: join-request · ground silk
+//   0.1  words  "Money, together."                 → it blurs out as the next line rises in its place
+//   1.8  words  "[who] wants to join."             → the initial held in the line goes on alone
+//   3.4  part   the initial, alone, growing        → becomes the request card
+//   4.2  part   the code they used; "You let them in." → the iris opens out of the card
+// Act 2 "the wallet" 6.8–16s: wallet-detail, goals · ground drift
+//   6.8  phone  the shared wallet, turning         → the lens racks onto its balance; it lifts and goes alone
+//   8.4  part   the balance card, alone            → turns over to the goal, as flip
+//  10.0  part   the goal card; "Save for it together." → the mark grows out of the card
+//  12.8  mark   the mark and the name              → (the end)
+```
+
+Every change of subject carries (7 of 7), each a different way: a blur
+hand-over, a part held in the words, a morph, an iris, a rack of focus, a
+flip, the mark growing out of a card. Words arrive one way (`reveal word`).
+A phone is the subject for 1.6 s of 16; words and parts alone hold 11 s.
+The grounds are a dark `silk` (its moving colours up to 84 L\* from its
+first) and a light `drift` (25 L\*). Under the plan, the script:
+
+```
+film "example-words"
   size 1080×1920
   fps 30
-  ground studio #F4F4F6 #E3E3E8
 
-  scene "promise" 3s
-    ground silk #0B1020 #1E1B4B #4338CA #DB2777 #22D3EE speed 0.6 grain 20%
-    phone home
-      hidden
-    text "Money, {together}."
-      size 58
-      colour #FFFFFF
-      accent #FFD97A
-      reveal word
-      emphasis underline at 1.3s
-
-  push left for 0.5s
-
-  scene "share" 3.4s
-    ground drift #F4F4F6 #E3E3E8
+  scene "the request" 7.6s
+    ground silk #0E0F11 #1B1D22 #FFD97A #B07D00 #3B3F4A speed 0.7 grain 20%
     camera
-      at 0s turn -4° tilt 4° distance 16 fov 35° aim x 0 aim y 0 ease cinematic
-    phone invite-partner
-      hidden
-      part AppCard
-        kind card
-        at 0s move 0 0 60
-    text "Share [part-0] one code"
-      size 40
-      shows from 0.2s to 2.6s
-      reveal mask
-
-  blur for 0.5s
-
-  scene "joined" 3s
-    camera
-      at 0s turn -6° tilt 6° distance 13 fov 35° aim x 0 aim y 0 ease cinematic
-    phone invite-partner
-      part AppCard
-        kind card
-        alone at 0s for 0s place centre
-        at 0s move 0 0 80
-        becomes part-1 at 0.8s for 1s as flip
+      at 0s turn -8° tilt 4° distance 24 fov 35° aim x 0 aim y 0 ease cinematic
+      at 7.6s turn 10° tilt 8° distance 21 fov 35° aim x 0 aim y 0 ease cinematic
     phone join-request
       hidden
       part AppCard
+        id request
         kind card
+        alone at 4.2s for 0s place centre
+        at 4.2s scale 200%
+        at 5.2s move 0 0 0
+        at 7.6s move 0 -20 160 ease cinematic
+      part AppAvatar
+        id who
+        kind photo
+        lift at 1.8s
+        alone at 3.4s for 0s place centre
+        at 3.4s scale 150%
+        at 4.2s scale 400% ease cinematic
+        becomes request at 4.2s for 0.9s
+    text "Money, {together}."
+      size 64
+      colour #FFFFFF
+      accent #FFD97A
+      shows from 0.1s to 1.8s
+      reveal word at 0.1s each 0.22s
+      blur out at 1.4s for 0.4s
+    text "[who] wants to join."
+      size 46
+      colour #FFFFFF
+      shows from 1.8s to 3.4s
+      reveal word at 1.8s each 0.2s
+    text "You {let them in}."
+      size 36
+      colour #FFFFFF
+      accent #FFD97A
+      at 0s y 220
+      shows from 5.3s to 6.8s
+      reveal word at 5.3s
 
-  scene "wallet" 3.6s
+  iris through request for 0.8s
+
+  scene "the wallet" 9.2s
+    ground drift #F6F1E4 #EADFC4 #E0A100 #F5C842 #FFFFFF speed 0.8
     camera
-      at 0s turn -18° tilt 10° distance 15 fov 35° aim x 0 aim y -0.6 ease cinematic
-      at 3.6s turn -10° tilt 8° distance 13 fov 35° aim x 0 aim y -0.6 ease cinematic
-      focus on phone at 0s for 0s blur 10
-      focus on part-0 at 1.4s for 0.7s blur 10
-    phone home
-      part WalletSummaryCard
-        kind card
-        lift at 1.1s
-        at 1.1s move 0 0 0
-        at 1.9s move 0 -10 170 ease spring
-
-  crossfade for 0.5s
-
-  scene "goal" 3.6s
-    camera
-      at 0s turn -8° tilt 8° distance 13 fov 35° aim x 0 aim y 0 ease cinematic
-      at 3.6s turn 6° tilt 5° distance 12 fov 35° aim x 0 aim y 0 ease cinematic
-      focus on part-0 at 0s for 0s blur 6
-    text "Saving"
-      behind
-      size 150
-      colour #A9AEBB
-      at 0s y -300 z -300
+      at 0s turn -26° tilt 8° distance 22 fov 35° aim x 0 aim y 0 ease cinematic
+      at 6.2s turn 4° tilt 5° distance 19 fov 35° aim x 0 aim y -0.6 ease cinematic
+      at 9.2s turn 12° tilt 4° distance 19.5 fov 35° aim x 0 aim y -0.6 ease cinematic
+      focus on wallet at 0s for 0s blur 10
+      focus on balance at 0.9s for 0.6s blur 10
+      focus off at 2.4s for 0.4s
     phone goals
-      part _LeadGoalCard
-        kind card
-        alone at 0s for 0s place centre
-        turn in at 0.1s for 0.8s
-        at 0s move 0 0 100
-        orbit at 1.3s for 1.4s
-
-  wipe circle for 0.7s
-
-  scene "name" 2.6s
-    ground silk #0B1020 #1E1B4B #4338CA #DB2777 #22D3EE speed 0.6 grain 20%
-    phone home
       hidden
+      part _LeadGoalCard
+        id goal
+        kind card
+        at 5.6s opacity 100%
+        at 6.2s opacity 0%
+        orbit at 4.3s for 1.2s
+    phone wallet-detail
+      id wallet
+      at 4.3s opacity 100%
+      at 4.5s opacity 0%
+      part _BalanceCard
+        id balance
+        kind card
+        lift at 1.2s
+        alone at 1.6s for 0.6s place centre
+        at 1.6s scale 100%
+        at 2.6s scale 170% ease cinematic
+        becomes goal at 3.2s for 1s as flip
+    text "Save for it {together}."
+      size 44
+      colour #17181A
+      accent #B07D00
+      at 0s y 300
+      shows from 4.4s to 5.9s
+      reveal word at 4.4s
     logo mark
       size 130
-      colour #FFFFFF
-      appear bloom at 0.2s
+      colour #17181A
+      at 0s y -60
+      appear from goal at 6s
     text "Khumio"
-      size 56
-      colour #FFFFFF
-      shows from 1s
-      at 0s y 150
-      reveal letter
+      size 60
+      colour #17181A
+      at 0s y 110
+      shows from 6.8s
+      reveal word at 6.8s
 ```
 
-Render stills at each beat first; then the film.
+### A device-led film (20 s)
+
+A 20-second showcase of what a shared wallet plans. It has two acts. The
+phones are scenery, then a stage, then the subject. The one whole-frame
+join is between the acts. Khumio's kit stages `wallet-detail`, `budgets`
+and `goals`. The brief is `style: device showcase`, `pace: punchy`,
+`length: 20s`, `titles: words lead` and `joins: carry`.
+
+**The method, not a shape to copy.** Move the phones as a set: they arrive
+turned apart, frame the words, and leave, and the one that stays is the
+subject. Change what the viewer sees with the camera (a push into a part,
+a pull back to its screen), the app's own press, and blur, so the one
+whole-frame join marks the change of act.
+
+The plan:
+
+```
+// Idea: one wallet's plans, on the phone of everyone in it.
+// Hook: three phones, turned apart, sliding in from the frame's edges, moving by 0.2 s.
+// Thread: the wallet's phone: one of the ring, it stays, opens its budgets; the ring comes back round the mark.
+// Act 1 "every phone" 0–9.4s: wallet-detail, goals, budgets · ground aurora
+//   0.0  phones  three phones fly in, turned apart          → the words build in the space between them
+//   0.7  words   "Plans you both can see."                  → they blur out as two phones slide off soft; the wallet phone stays
+//   2.8  phone   the wallet phone swings to the middle      → the camera pushes into its balance card
+//   3.6  part    the balance fills the frame, counting      → the camera pulls back out of it
+//   5.0  phone   the same phone: Budgets is pressed         → the goals phone slides back in beside it
+//   6.2  phones  two phones turned apart; a light rings the goal → zoom-through (the one join)
+// Act 2 "the plan" 8.9–20s: goals, budgets · ground mesh
+//   8.9  part    close on the shared goal                   → the camera pulls back to its screen
+//  10.7  screen  the goals screen, no phone, laid back; "Who put in what." → the camera glides down it
+//  12.9  phone   the budgets phone comes sharp as the screen goes soft; its bars fill → the three spread to the corners
+//  15.1  mark    the mark comes up between them             → (the end)
+```
+
+Eight of nine changes carry; the ninth is the zoom-through between the
+acts, the film's one whole-frame join. Words arrive one way (`reveal
+mask`), and none sits over a screen. Phones are the subject for 7.6 s of
+20, and nothing parks: in every beat the phones, the screen or the camera
+move. The grounds are an `aurora` (22 L\*) and a `mesh` (26 L\*). Under the
+plan, the script:
+
+```
+film "example-device"
+  size 1080×1920
+  fps 30
+
+  scene "every phone" 9.4s
+    ground aurora #EEF0F4 #D9DDE5 #9FB4D9 #FFD97A #FFFFFF speed 0.8
+    camera
+      at 0s turn -6° tilt 4° distance 30 fov 35° aim x 0 aim y 0 ease cinematic
+      at 2.8s turn 2° tilt 5° distance 28 fov 35° aim x 0 aim y 0 ease cinematic
+      into balance at 3.6s for 1s to fit
+      out of balance at 5s for 0.9s
+      at 6.2s turn 4° tilt 6° distance 27 fov 35° aim x 0 aim y 0 ease cinematic
+      at 9.4s turn -8° tilt 5° distance 26 fov 35° aim x 0 aim y 0 ease cinematic
+    phone budgets
+      id budgets
+      at 0s x -60 y 1350 turn x 24° turn y 18° turn z 8° scale 120%
+      at 1s x -40 y 760 turn x 24° turn y 18° turn z 8° scale 120% ease cinematic
+      at 2.8s x -30 y 730 turn x 20° turn y 14° turn z 6° scale 120% blur 0 opacity 100%
+      at 3.5s x -300 y 1450 turn x 20° turn y 14° turn z 6° scale 120% blur 18 opacity 0%
+    phone goals
+      id goals
+      at 0s x 600 y -1100 turn y -32° turn z 12° scale 115%
+      at 0.9s x 350 y -680 turn y -32° turn z 12° scale 115% ease cinematic
+      at 2.8s x 340 y -660 turn y -28° turn z 10° scale 115% blur 0 opacity 100%
+      at 3.5s x 900 y -1150 turn y -28° turn z 10° scale 115% blur 18 opacity 0%
+      at 6.2s x 800 y 80 turn y -34° turn z 0° scale 92% blur 18 opacity 0%
+      at 7.2s x 215 y 50 turn y -24° turn z 0° scale 92% blur 0 opacity 100% ease cinematic
+      at 9.4s x 235 y 30 turn x -4° turn y -16° turn z 0° scale 92%
+      part _LeadGoalCard
+        id goal
+        kind card
+        orbit at 7.5s for 1.2s
+    phone wallet-detail
+      id wallet
+      at 0s x -560 y -1100 turn y 30° turn z -12° scale 120%
+      at 0.8s x -330 y -700 turn y 30° turn z -12° scale 120% ease cinematic
+      at 2.8s x -310 y -680 turn y 26° turn z -10° scale 120%
+      at 3.6s x 0 y 0 turn y 10° turn z 0° scale 100% ease cinematic
+      at 6.2s x 0 y 0 turn y 4° turn z 0° scale 100%
+      at 7.2s x -215 y -30 turn x 4° turn y 28° turn z 0° scale 92% ease cinematic
+      at 9.4s x -235 y -10 turn x 2° turn y 20° turn z 0° scale 92%
+      part _BalanceCard
+        id balance
+        kind card
+        lift at 9.3s
+      count "R12,480.00" to 12480 from 0 as "R#,##0.00" at 3.9s for 1.1s
+      tap "Budgets" at 5.9s for 0.15s
+    text "Plans you\n{both} can see."
+      size 56
+      colour #17181A
+      accent #B07D00
+      shows from 0.7s to 2.8s
+      reveal mask at 0.7s
+      blur out at 2.4s for 0.4s
+
+  zoom-through for 0.5s
+
+  scene "the plan" 11.1s
+    ground mesh #FFF6DC #FFE3A3 #E0A100 #F5C842 #FFFFFF speed 0.7
+    camera
+      at 0s turn 0° tilt 4° distance 11 fov 35° aim x 0 aim y 1.15 ease cinematic
+      at 1.8s turn -10° tilt 12° distance 22 fov 35° aim x 0 aim y 0.4 ease cinematic
+      at 3.4s turn -14° tilt 16° distance 21 fov 35° aim x 0 aim y -1.6 ease cinematic
+      at 6s turn -6° tilt 8° distance 24 fov 35° aim x 0 aim y 0 ease cinematic
+      at 11.1s turn 6° tilt 4° distance 27 fov 35° aim x 0 aim y 0 ease cinematic
+    phone wallet-detail
+      id wallet
+      at 0s x -700 y -1300 turn y 30° turn z -12° scale 120% opacity 0%
+      at 6.2s x -700 y -1300 turn y 30° turn z -12° scale 120% opacity 0%
+      at 6.3s x -700 y -1300 turn y 30° turn z -12° scale 120% opacity 100%
+      at 7.3s x -330 y -700 turn y 30° turn z -12° scale 120% ease cinematic
+      at 11.1s x -340 y -720 turn y 24° turn z -10° scale 120%
+    phone budgets
+      id budgets
+      at 0s x 700 y 440 turn y -30° scale 135% blur 16 opacity 0%
+      at 4s x 700 y 440 turn y -30° scale 135% blur 16 opacity 0%
+      at 4.9s x 170 y 440 turn y -22° scale 135% blur 0 opacity 100% ease cinematic
+      at 6.4s x 180 y 420 turn y -16° scale 135% ease cinematic
+      at 7.4s x -40 y 800 turn x 24° turn y 18° turn z 8° scale 120% ease cinematic
+      at 11.1s x -30 y 780 turn x 20° turn y 14° turn z 6° scale 120%
+      type "xxxxxxxxxx" into budgets at 4.6s for 1.6s
+    phone goals
+      id plan
+      frame none
+      at 0s x 0 y 0 turn x 28° turn y -8° blur 0 opacity 100%
+      at 4s x 0 y 0 turn x 24° turn y -2° blur 0 opacity 100%
+      at 4.9s x -300 y 40 turn x 20° turn y 10° blur 14 opacity 60% ease cinematic
+      at 6.2s x -320 y 40 turn x 18° turn y 14° blur 14 opacity 60%
+      at 7.4s x 350 y -680 turn y -30° turn z 12° scale 115% blur 0 opacity 100% ease cinematic
+      at 11.1s x 340 y -660 turn y -26° turn z 10° scale 115%
+      mark "R3,000" at 2.1s for 0.7s
+    text "Who put in {what}."
+      size 40
+      colour #17181A
+      accent #B07D00
+      at 0s y 400
+      shows from 2s to 3.4s
+      reveal mask at 2s
+    logo mark
+      size 120
+      colour #17181A
+      shows from 7.2s
+      at 0s y -80
+      appear echo at 7.2s
+    text "Khumio"
+      size 56
+      colour #17181A
+      at 0s y 60
+      shows from 7.9s
+      reveal mask at 7.9s
+```
+
+Draw stills at every beat before the film (`stills <film>.reel --also
+actions`), and look at each one.

@@ -1151,56 +1151,24 @@ class _Parser {
     }
   }
 
-  /// The variety rules the script can see in a film (`TECHNIQUES.md` →
-  /// Variety): a join of one kind a third time in a row, a second dolly
-  /// zoom, and words revealed the same way in three scenes in a row are
-  /// warnings.
+  /// The variety rule the script can see in a film (`TECHNIQUES.md` →
+  /// Variety): a second dolly zoom is a warning. Joins and reveals are no
+  /// longer counted: a film keeps one reveal language and carries most of
+  /// its changes, as the house reference does, and warning on a repeat
+  /// pushed films to rotate joins instead.
   void _variety(ScriptLine film) {
-    void warn(ScriptLine at, String message) => diagnostics.add(
-      Diagnostic(at.span, message, severity: Severity.warning),
-    );
-    String? lastJoin;
-    var joinRun = 0;
-    String? lastReveal;
-    var revealRun = 0;
     var dollies = 0;
-    void dolly(ScriptLine l) {
+    for (final l in film.childrenOf('scene')) {
       for (final d
           in l.childrenOf('camera').expand((c) => c.childrenOf('dolly'))) {
         dollies++;
         if (dollies == 2) {
-          warn(d, 'A dolly zoom is once a film, at most: it wears off fast.');
-        }
-      }
-    }
-
-    for (final l in film.children) {
-      final id = l.form.id;
-      if (id.startsWith('join:') && id != 'join:cut') {
-        joinRun = id == lastJoin ? joinRun + 1 : 1;
-        lastJoin = id;
-        if (joinRun == 3) {
-          warn(
-            l,
-            'A third ${id.substring(5)} in a row: vary how scenes change '
-            '(a cut, a push, a blur, a morph).',
-          );
-        }
-      } else if (id == 'scene') {
-        dolly(l);
-        final reveal = l
-            .childrenOf('text')
-            .map((t) => t.child('reveal')?.values['reveal'])
-            .whereType<String>()
-            .firstOrNull;
-        if (reveal == null) continue;
-        revealRun = reveal == lastReveal ? revealRun + 1 : 1;
-        lastReveal = reveal;
-        if (revealRun == 3) {
-          warn(
-            l.childrenOf('text').first,
-            'Words revealed by $reveal in a third scene in a row: vary '
-            'how they arrive.',
+          diagnostics.add(
+            Diagnostic(
+              d.span,
+              'A dolly zoom is once a film, at most: it wears off fast.',
+              severity: Severity.warning,
+            ),
           );
         }
       }

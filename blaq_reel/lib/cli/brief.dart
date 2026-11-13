@@ -72,6 +72,7 @@ class BriefPace {
   /// A pace.
   const BriefPace(
     this.name, {
+    required this.beat,
     required this.scene,
     required this.hold,
     required this.lift,
@@ -81,7 +82,13 @@ class BriefPace {
   /// `calm`, `steady` or `punchy`.
   final String name;
 
-  /// How long a scene runs.
+  /// How long a beat lasts: one subject on screen (words, a part, a
+  /// phone, phones, a flat screen, the mark) before the next takes over.
+  final (double, double) beat;
+
+  /// How long a scene runs when a film is cut into scenes. A film is
+  /// planned in beats inside takes (one take an act); this is kept for
+  /// the scene-by-scene films a person asks for.
   final (double, double) scene;
 
   /// How long the result of a feature holds still before the next move.
@@ -97,6 +104,7 @@ class BriefPace {
   static const all = {
     'calm': BriefPace(
       'calm',
+      beat: (4, 6),
       scene: (8, 12),
       hold: (2, 3),
       lift: (0.9, 1.1),
@@ -104,6 +112,7 @@ class BriefPace {
     ),
     'steady': BriefPace(
       'steady',
+      beat: (2.5, 4),
       scene: (6, 8),
       hold: (1.2, 1.8),
       lift: (0.6, 0.7),
@@ -111,6 +120,7 @@ class BriefPace {
     ),
     'punchy': BriefPace(
       'punchy',
+      beat: (1.5, 2.5),
       scene: (3, 5),
       hold: (0.6, 0.9),
       lift: (0.4, 0.5),
@@ -122,13 +132,22 @@ class BriefPace {
   int scenesIn(double seconds) =>
       (seconds / ((scene.$1 + scene.$2) / 2)).round().clamp(1, 99);
 
+  /// About how many beats a film of [seconds] holds at this pace.
+  int beatsIn(double seconds) =>
+      (seconds / ((beat.$1 + beat.$2) / 2)).round().clamp(1, 999);
+
+  /// How many acts a film of [seconds] falls into: one a quarter of a
+  /// minute, one to four. Each act is one take, and its features are its
+  /// beats.
+  static int actsIn(double seconds) => (seconds / 15).round().clamp(1, 4);
+
   static String _r((double, double) r) =>
       r.$1 == r.$2 ? '${_n(r.$1)} s' : '${_n(r.$1)}–${_n(r.$2)} s';
 
-  /// In words: `scenes 6–8 s, hold the result 1.2–1.8 s, …`.
+  /// In words: `a beat every 2.5–4 s, hold the result 1.2–1.8 s, …`.
   String get words =>
-      'scenes ${_r(scene)}, hold the result ${_r(hold)}, lifts ${_r(lift)}, '
-      'joins ${_r(join)}';
+      'a beat every ${_r(beat)}, hold the result ${_r(hold)}, lifts '
+      '${_r(lift)}, joins ${_r(join)}';
 }
 
 String _n(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
@@ -226,7 +245,7 @@ const briefKeys = <String, List<String>?>{
   ],
   'look': null,
   'joins': null,
-  'titles': ['one title', 'words each scene', 'none'],
+  'titles': ['words lead', 'one title', 'none', 'words each scene'],
   'end card': ['name and address', 'home screen', 'none'],
   'captions': ['on', 'off'],
   'cues': ['taps', 'some', 'full', 'none'],
@@ -241,26 +260,41 @@ const briefKeys = <String, List<String>?>{
 const briefRequired = ['asks', 'shape', 'length', 'sound'];
 
 const _joins = [
+  // Each beat grows out of the last (a part becomes the next, words hold a
+  // part, an iris opens out of one); whole-frame joins only between acts.
+  // What most people mean when they do not pick one.
+  'carry',
   'push',
   'crossfade',
   'morph',
   'zoom-through',
   'cut',
-  // A different join each time, chosen scene by scene (TECHNIQUES.md's
-  // variety rules): what most people mean when they do not pick one.
+  // A different join each time. An agent's `varied` reads as `carry`: a
+  // new join between every pair of scenes is the template the skill moved
+  // away from.
   'varied',
 ];
+
+/// The answers the skill moved away from, and what an agent's choice of
+/// each now reads as (a person's own choice is kept, with a warning).
+const _readAs = {
+  'titles': {'words each scene': 'words lead'},
+  'joins': {'varied': 'carry'},
+};
 const _extras = ['none', 'clips', 'alpha', 'layers'];
 
 /// `app_reels/brief.md`, read.
 class Brief {
-  Brief._(this.answers, this.problems);
+  Brief._(this.answers, this.problems, [this.notes = const []]);
 
   /// The answers, in the file's order.
   final List<BriefAnswer> answers;
 
   /// What is wrong with it.
   final List<BriefProblem> problems;
+
+  /// The bullets under `## Notes`, as written (without the `- `).
+  final List<String> notes;
 
   /// The file in [project].
   static File fileOf(Project project) => File('${project.reels}/brief.md');
@@ -278,6 +312,7 @@ class Brief {
   factory Brief.parse(String text) {
     final answers = <BriefAnswer>[];
     final problems = <BriefProblem>[];
+    final notes = <String>[];
     final bullet = RegExp(r'^\s*[-*]\s+([A-Za-z][\w -]*?)\s*:\s*(.*)$');
     final by = RegExp(r'^(.*?)\s*\((person|agent)\)\s*$');
     final lines = const LineSplitter().convert(text);
@@ -293,6 +328,10 @@ class Brief {
       if (h != null) {
         inNotes = h.group(1)!.trim().toLowerCase().startsWith('notes');
         continue;
+      }
+      if (inNotes) {
+        final n = RegExp(r'^\s*[-*]\s+(.*)$').firstMatch(l);
+        if (n != null) notes.add(n.group(1)!.trim());
       }
       final m = bullet.firstMatch(l);
       if (m == null) continue;
@@ -346,7 +385,56 @@ class Brief {
         ),
       );
     }
-    final brief = Brief._(answers, problems);
+    final brief = Brief._(answers, problems, notes);
+    BriefAnswer last(String key) =>
+        answers.lastWhere((a) => a.key == key, orElse: () => _none);
+    for (final e in _readAs.entries) {
+      final a = last(e.key);
+      if (identical(a, _none)) continue;
+      final v = _canon(e.key, a.value);
+      final now = e.value[v];
+      if (now == null) continue;
+      problems.add(
+        BriefProblem(
+          a.line,
+          a.by == Chooser.agent
+              ? '${e.key}: $v is read as $now (${_why[e.key]})'
+              : '${e.key}: $v is kept, as the person chose it; it '
+                    '${_why[e.key]}, so mention $now to them',
+          error: false,
+        ),
+      );
+    }
+    final s = brief.seconds;
+    final features = brief['features'];
+    if (s != null && features != null) {
+      final n = _list(features).length;
+      final acts = BriefPace.actsIn(s);
+      if (n > s / 6) {
+        problems.add(
+          BriefProblem(
+            last('features').line,
+            '$n features in ${_n(s)} s: group them into the $acts '
+            'act${acts == 1 ? '' : 's'}; a feature gets one to three beats '
+            'inside its act, not a scene of its own (SKILL.md → step 5)',
+            error: false,
+          ),
+        );
+      }
+    }
+    final reference = brief['reference'];
+    if (reference != null &&
+        reference != 'none' &&
+        !notes.any((n) => n.toLowerCase().startsWith('reference motion:'))) {
+      problems.add(
+        BriefProblem(
+          last('reference').line,
+          'the reference has no motion note: write its beats, cuts and '
+          'shares under ## Notes ("- reference motion: …") before planning',
+          error: false,
+        ),
+      );
+    }
     if (brief.voice == false && brief['captions'] == 'on') {
       problems.add(
         BriefProblem(
@@ -363,7 +451,10 @@ class Brief {
   /// read as their names), or null.
   String? operator [](String key) {
     for (final a in answers.reversed) {
-      if (a.key == key) return _canon(key, a.value);
+      if (a.key != key) continue;
+      final v = _canon(key, a.value);
+      final readAs = _readAs[key];
+      return a.by == Chooser.agent && readAs != null ? readAs[v] ?? v : v;
     }
     return null;
   }
@@ -460,9 +551,11 @@ class Brief {
     final p = pace;
     if (p != null) {
       final s = seconds;
+      final acts = s == null ? 0 : BriefPace.actsIn(s);
       out.add(
         'pace ${p.name}: ${p.words}'
-        '${s == null ? '' : '; about ${p.scenesIn(s)} scenes in ${_n(s)} s'}',
+        '${s == null ? '' : '; about ${p.beatsIn(s)} beats in $acts '
+                  'act${acts == 1 ? '' : 's'} in ${_n(s)} s'}',
       );
     }
     final style = this['style'];
@@ -515,6 +608,15 @@ class Brief {
     'meaning': meaning,
   };
 }
+
+final _none = BriefAnswer('', '', Chooser.agent, 0);
+
+/// Why each answer in [_readAs] gave way.
+const _why = {
+  'titles':
+      'a line over every scene puts a caption over a phone the whole film',
+  'joins': 'a new join between every pair of scenes reads as cut after cut',
+};
 
 String _canon(String key, String value) {
   final v = value.toLowerCase().trim();

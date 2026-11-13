@@ -313,4 +313,36 @@ List<Override> _local() => [ordersProvider.overrideWithValue(const []), tabProvi
       expect(featureDir('lib/screens/home/home.dart'), 'lib/screens');
     });
   });
+
+  group('a screen\'s parts', () {
+    test('given a screen that builds its own cards and Flutter\'s widgets, '
+        'then the parts are the app\'s components, in order, counted, '
+        'never its own constructors or Flutter\'s', () {
+      const screen = '''
+class BalanceCard extends StatelessWidget {
+  const BalanceCard({super.key, required this.amount});
+  final int amount;
+}
+
+class HomeScreen extends StatelessWidget {
+  Widget build(BuildContext context) => Column(children: [
+    const BalanceCard(amount: 3),
+    AppCard(child: Text('Goals')),
+    AppCard(child: Text('Budgets')),
+    ListTile(title: Text('x')),
+    ElevatedButton(onPressed: null, child: Text('Pay')),
+    SpendChart.weekly(data),
+    PrimaryBtn(label: 'Add'),
+    Row(children: []),
+  ]);
+}
+''';
+      expect(screenParts([screen]), [
+        'BalanceCard',
+        'AppCard ×2',
+        'SpendChart',
+        'PrimaryBtn',
+      ]);
+    });
+  });
 }

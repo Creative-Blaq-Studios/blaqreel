@@ -210,7 +210,8 @@ scene "clip" 4s
 
   group('variety', () {
     test('given three pushes in a row, two dolly zooms and the same reveal '
-        'in three scenes in a row, then the script warns at each', () {
+        'in three scenes in a row, then only the second dolly zoom is '
+        'warned about: one reveal language and repeated joins are fine', () {
       String scene(String name, String reveal, {bool dolly = false}) =>
           """
   scene "$name" 2s
@@ -231,12 +232,7 @@ ${dolly ? '      dolly to 70° at 0.5s for 1s\n' : ''}    text "Words."
       );
       expect(doc.errors, isEmpty);
       final messages = doc.diagnostics.map((d) => d.message).toList();
-      expect(messages, contains(startsWith('A third push in a row')));
-      expect(messages, contains(startsWith('A dolly zoom is once a film')));
-      expect(
-        messages,
-        contains(startsWith('Words revealed by word in a third scene')),
-      );
+      expect(messages, [startsWith('A dolly zoom is once a film')]);
     });
   });
 }

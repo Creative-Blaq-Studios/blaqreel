@@ -7,32 +7,52 @@ Every word the script knows comes from one list, `ReelSchema` (`blaq_reel/lib/sr
 ## An example
 
 ```
-// The Say it shot: the transcript card lifts off the glass as the words arrive.
-scene "say-it-lift" 5s
+// The request: words alone on a moving ground, then the asker's initial
+// held in the line goes on alone and grows into the request card.
+scene "the-request" 7.6s
   size 1080×1920
   fps 30
-  ground #E9ECF1 #CDD2DB
+  ground silk #0E0F11 #1B1D22 #FFD97A #B07D00 #3B3F4A speed 0.7 grain 20%
 
   camera
-    at 0s turn -40° tilt 24° distance 30 fov 35° aim x 0 aim y 0.6 ease cinematic
-    at 1.2s turn -22° tilt 8° distance 22.5 fov 35° aim x 0.15 aim y 0.9 ease cinematic
-
-  text "Spend, say it, done."
-    shows from 1s
-    at 0s y -330
-    rise in at 1s for 0.6s
-
-  phone say-it-live
-    focus blur
-    part SayItTranscript
+    at 0s turn -8° tilt 4° distance 24 fov 35° aim x 0 aim y 0 ease cinematic
+    at 7.6s turn 10° tilt 8° distance 21 fov 35° aim x 0 aim y 0 ease cinematic
+  phone join-request
+    hidden
+    part AppCard
+      id request
       kind card
-      lift at 1.2s
-      leave ghost
-      at 1.2s move 0 0 0 out 0 -10 120
-      at 2.8s move -40 -110 170 bend 70 -60 40 ease spring
-      at 4.4s move 30 -200 230 in -40 30 -20
-      lift off at 4.4s for 0.8s
-      type "Fynbos Market R842 for groceries, …" at 1.8s for 1.8s
+      alone at 4.2s for 0s place centre
+      at 4.2s scale 200%
+      at 5.2s move 0 0 0
+      at 7.6s move 0 -20 160 ease cinematic
+    part AppAvatar
+      id who
+      kind photo
+      lift at 1.8s
+      alone at 3.4s for 0s place centre
+      at 3.4s scale 150%
+      at 4.2s scale 400% ease cinematic
+      becomes request at 4.2s for 0.9s
+  text "Money, {together}."
+    size 64
+    colour #FFFFFF
+    accent #FFD97A
+    shows from 0.1s to 1.8s
+    reveal word at 0.1s each 0.22s
+    blur out at 1.4s for 0.4s
+  text "[who] wants to join."
+    size 46
+    colour #FFFFFF
+    shows from 1.8s to 3.4s
+    reveal word at 1.8s each 0.2s
+  text "You {let them in}."
+    size 36
+    colour #FFFFFF
+    accent #FFD97A
+    at 0s y 220
+    shows from 5.3s to 6.8s
+    reveal word at 5.3s
 ```
 
 ## A film of scenes
@@ -516,7 +536,7 @@ The parser places every problem on the words it is about, says it plainly, and o
 - `The path's keys go in time order: …` · `“bend” bends the path, so it goes on a line with move.`
 - `A scene needs its phone: …` · `Two layers have the id “same” …`
 - Warnings, which do not stop the scene being read: a key after the scene ends; corners on the phone or on words; `leave original` on a part that moves off its slot; a figure's play on another kind of layer (`working` on words); a `stretch` of a letter the words do not have; a `callout` to an id no layer has; a `converge on` that names no part, or a `flows into` or `flows out of` that names no words or logo; an `into` or `dock` that names no part; `appear from` with no layer; a second `reveal light` in a film; a wipe `from` that names nothing in the scene before.
-- The variety rules the script can see (`skill/blaq-reel/TECHNIQUES.md` → Variety), as warnings: a join of one kind a third time in a row, a second dolly zoom in a film, words revealed the same way in three scenes in a row, a second `burst` in a film.
+- The variety rules the script can see (`skill/blaq-reel/TECHNIQUES.md` → Variety), as warnings: a second dolly zoom in a film, a second `burst` in a film. Repeated joins and one way of revealing words are not warned about: a film keeps one reveal language and carries most of its changes.
 
 ## Tools
 
