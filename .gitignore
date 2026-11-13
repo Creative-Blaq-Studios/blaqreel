@@ -46,3 +46,8 @@ blaq_reel/test/failures/
 /render-lock
 /rendering/
 /bin/
+
+# Local copies of every published artifact (research pages, mock-ups,
+# prototypes), saved here by a hook so they can be reopened offline.
+# Generated and large; they are not part of the package or the docs.
+/docs/artifacts/
