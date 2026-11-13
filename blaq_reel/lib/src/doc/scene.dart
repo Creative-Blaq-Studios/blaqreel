@@ -320,7 +320,13 @@ class SceneDoc {
             FollowMove.fromJson(_map(m)!),
         ],
       ),
-      phone: _readPhone(j['screen']! as String, phoneJson, 'phone'),
+      // The first phone's own id, when the script gave it one (`id
+      // track`): its parts name it, so it must come back the same.
+      phone: _readPhone(
+        j['screen']! as String,
+        phoneJson,
+        phoneJson?['id'] as String? ?? 'phone',
+      ),
       morePhones: [
         for (final raw in j['phones'] as List? ?? const [])
           () {
@@ -356,7 +362,10 @@ class SceneDoc {
 
   /// The scene file's JSON.
   Map<String, Object?> toJson() {
-    final phoneJson = _writePhone(phone);
+    final phoneJson = {
+      if (phone.id != 'phone') 'id': phone.id,
+      ..._writePhone(phone),
+    };
     final g = ground;
     return {
       'format': format,

@@ -167,6 +167,17 @@ from the defaults. This changes them.
   over plain http, where the clipboard API is off): it copies the older
   way, and only if that is blocked too do the notes open in a box to copy
   by hand, which its ×, Close, Esc or a click outside closes.
+- **A draft draws the parts of a phone with an id of its own.** A draft
+  draws a 30 fps film at 15 fps from a copy of it, and the copy dropped
+  the first phone's own id (`id track`): its parts named a phone no
+  longer in the scene, were never looked for, and never drawn, so a
+  draft could show only the ground where a card goes alone (seconds of
+  it in one test). The id is now kept. The film itself, drawn at its
+  own rate, was never affected.
+- **A render names a part it never found.** Its report now says, frame
+  by frame, whether each part was found on its screen, and `render`
+  prints a `warning:` for a part found on no frame of its scene: it is
+  never drawn.
 - **The render app's BlaqReel follows the app's.** The editor package
   (`app_reels/editor/`) keeps a lock of its own, which `flutter pub
   upgrade blaq_reel` in the app never touched, so the render app went on

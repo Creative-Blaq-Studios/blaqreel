@@ -620,6 +620,9 @@ Future<int> _renderInto(
       '  (took ${result.attempts} launches: the first drew no frame)',
     );
   }
+  for (final w in unseenParts(report)) {
+    stdout.writeln('  warning: $w');
+  }
   if (stills != null) {
     final json = File('${stills.out}/stills.json');
     if (json.existsSync() && !json.lastModifiedSync().isBefore(started)) {
@@ -884,4 +887,34 @@ String _size(File f) {
   return b > 1 << 20
       ? '${(b / (1 << 20)).toStringAsFixed(1)} MB'
       : '${(b / 1024).toStringAsFixed(0)} KB';
+}
+
+/// The parts a render's [report] says were never found on any frame their
+/// scene drew, one line each: such a part is never drawn (its scene shows
+/// what is left, often only the ground). A report from before parts said
+/// whether they were found gives none.
+List<String> unseenParts(Map<String, Object?> report) {
+  final found = <(String, String), bool>{};
+  for (final c
+      in (report['checks'] as List? ?? const [])
+          .whereType<Map<String, Object?>>()) {
+    for (final s
+        in (c['scenes'] as List? ?? const [])
+            .whereType<Map<String, Object?>>()) {
+      final parts = s['parts'];
+      if (parts is! Map) continue;
+      parts.forEach((id, v) {
+        if (v is! Map || !v.containsKey('found')) return;
+        final key = ('${s['scene']}', '$id');
+        found[key] = (found[key] ?? false) || v['found'] == true;
+      });
+    }
+  }
+  return [
+    for (final MapEntry(key: (scene, part), :value) in found.entries)
+      if (!value)
+        'part $part in scene "$scene" was never found on its screen, so '
+            'it is never drawn: check its type and #n against `screens`, '
+            'and the phone it is on',
+  ];
 }

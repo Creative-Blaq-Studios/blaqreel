@@ -589,4 +589,51 @@ void main() {
       }
     });
   });
+
+  group('a draft\'s copy of the film', () {
+    // A draft draws a 30 fps film at 15 fps from a copy made through
+    // JSON. The first phone's own id was dropped there: its parts named a
+    // phone that was no longer in the scene, and were never drawn.
+    const source = '''
+film "copy"
+  size 1080×1920
+  fps 30
+  scene "help" 6s
+    camera
+      at 0s turn 0° distance 20
+    phone request-detail
+      id track
+      hidden
+      part AppBrandedPanel
+        id status
+        alone at 2s for 0s
+    phone new-request
+      id ask
+''';
+
+    test('given a first phone with an id of its own, when the film is '
+        'copied at 15 fps, then the phone keeps its id and its parts', () {
+      final film = FilmDoc.fromScript(source);
+      final copy = film.copy()
+        ..fps = 15
+        ..tidy();
+      final scene = copy.scenes.single;
+
+      expect(scene.phones.map((p) => p.id), ['track', 'ask']);
+      expect(scene.view(scene.phones.first).parts.map((p) => p.id), ['status']);
+    });
+
+    test('given a first phone left with the default id, when the film is '
+        'copied, then no id is written for it', () {
+      final film = FilmDoc.fromScript(
+        source
+            .replaceFirst('      id track\n', '')
+            .replaceAll('phone=track', ''),
+      );
+      final json = film.scenes.single.toJson();
+
+      expect((json['phone'] as Map?)?.containsKey('id') ?? false, isFalse);
+      expect(film.copy().scenes.single.phones.first.id, 'phone');
+    });
+  });
 }

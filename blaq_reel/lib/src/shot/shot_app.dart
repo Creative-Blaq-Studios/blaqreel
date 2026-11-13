@@ -1862,6 +1862,8 @@ class _ShotRender {
                   return {
                     'quad': quad(h?.quad(part.id)),
                     'same': texts == null ? null : texts.$1 == texts.$2,
+                    // Matched to a widget on its screen yet.
+                    'found': h?.kindOf(i) != null,
                   };
                 }(),
             },
