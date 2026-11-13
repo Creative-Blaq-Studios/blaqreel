@@ -397,7 +397,11 @@ h1 i{color:var(--accent);font-style:normal}
 .last .note{opacity:.6}
 .last .note .no{background:var(--fg3)}
 .whole{border-top:1px solid var(--line);padding:12px 14px 14px;display:grid;gap:6px}
-.whole textarea{width:100%;min-height:54px;resize:vertical;background:var(--raise);border:1px solid transparent;border-radius:10px;color:var(--fg);font:400 13.5px/1.45 var(--sans);padding:8px 10px}
+.whole .wrow{display:flex;gap:8px;align-items:flex-end}
+.whole textarea{flex:1;min-width:0;min-height:40px;max-height:140px;resize:none;background:var(--raise);border:1px solid transparent;border-radius:12px;color:var(--fg);font:400 13.5px/1.45 var(--sans);padding:9px 12px}
+.whole .b{padding:10px 14px}
+.note .no.all{width:auto;padding:0 7px;border-radius:11px;background:var(--fg2);color:var(--panel);font-size:10px;letter-spacing:.02em}
+.note .sc.wide{grid-column:2/span 2}
 .whole textarea:focus{outline:none;border-color:var(--accent)}
 .plan{overflow:auto;padding:14px 16px;display:grid;align-content:start;gap:16px}
 .plan p{margin:4px 0 0;font:500 14px/1.45 var(--sans);color:var(--fg)}
@@ -544,10 +548,10 @@ h1 i{color:var(--accent);font-style:normal}
       </div>
       <div class="pane" id="paneNotes">
         <div class="list" id="list"></div>
-        <div class="whole">
+        <form class="whole" id="wholeform" autocomplete="off">
           <label class="lab" for="whole">About the whole film</label>
-          <textarea id="whole" placeholder="Pace, music, mood, anything not at one moment"></textarea>
-        </div>
+          <div class="wrow"><textarea id="whole" rows="1" placeholder="Pace, music, mood: Enter adds it"></textarea><button class="b sm" type="submit">Add</button></div>
+        </form>
       </div>
       <div class="pane plan" id="panePlan" hidden></div>
     </aside>
@@ -648,7 +652,12 @@ function drawActs() {
 const key = 'blaqreel.review.' + D.app + '.' + D.film;
 let store = { rounds: {} };
 try { const s = JSON.parse(localStorage.getItem(key) || 'null'); if (s && s.rounds) store = s; } catch (e) {}
-const round = store.rounds[D.version] || (store.rounds[D.version] = { made: D.made, at: Date.now(), notes: [], whole: '' });
+const round = store.rounds[D.version] || (store.rounds[D.version] = { made: D.made, at: Date.now(), notes: [], wholes: [] });
+// Notes about the whole film, each added with Enter (a page from before
+// kept them as one text).
+const wholesOf = r => r.wholes || (r.whole && r.whole.trim() ? [{ id: 'w0', text: r.whole.trim() }] : []);
+round.wholes = wholesOf(round);
+delete round.whole;
 const prev = Object.entries(store.rounds).filter(([k]) => k !== D.version).sort((a, b) => (b[1].at || 0) - (a[1].at || 0))[0];
 function save() {
   const keep = Object.entries(store.rounds).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 6);
@@ -656,8 +665,43 @@ function save() {
   if (!store.rounds[D.version]) store.rounds[D.version] = round;
   try { localStorage.setItem(key, JSON.stringify(store)); } catch (e) {}
 }
-$('whole').value = round.whole || '';
-$('whole').addEventListener('input', e => { round.whole = e.target.value; save(); });
+const wholeBox = $('whole');
+const fitWhole = () => { wholeBox.style.height = 'auto'; wholeBox.style.height = Math.min(140, wholeBox.scrollHeight + 2) + 'px'; };
+wholeBox.value = round.wholeDraft || '';
+fitWhole();
+wholeBox.addEventListener('input', () => { round.wholeDraft = wholeBox.value; save(); fitWhole(); });
+wholeBox.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); addWhole(); }
+});
+$('wholeform').addEventListener('submit', e => { e.preventDefault(); addWhole(); });
+function addWhole() {
+  const text = wholeBox.value.trim();
+  if (!text) return false;
+  round.wholes.push({ id: 'w' + Date.now() + Math.random(), text });
+  wholeBox.value = '';
+  round.wholeDraft = '';
+  save();
+  fitWhole();
+  drawNotes();
+  return true;
+}
+function wholeRow(w, old) {
+  const el = document.createElement('div');
+  el.className = 'note';
+  el.dataset.id = w.id;
+  el.innerHTML = `<span class="no all">Film</span><span class="sc wide">About the whole film</span>` +
+    `<div class="tx"${old ? '' : ' contenteditable="plaintext-only" spellcheck="true"'}>${esc(w.text)}</div>` +
+    (old ? '' : '<button class="x" aria-label="Delete note" title="Delete">×</button>');
+  if (!old) {
+    const tx = el.querySelector('.tx');
+    tx.addEventListener('input', () => { w.text = tx.innerText.trim(); save(); });
+    tx.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); tx.blur(); } });
+    el.querySelector('.x').addEventListener('click', () => {
+      round.wholes = round.wholes.filter(x => x !== w); save(); drawNotes();
+    });
+  }
+  return el;
+}
 const sorted = () => [...round.notes].sort((a, b) => a.t - b.t);
 const when = n => n.end ? `${fmt(n.t)}–${fmt(n.end)}` : fmt(n.t);
 
@@ -683,11 +727,11 @@ function noteRow(n, i, old) {
 function drawNotes() {
   const list = $('list');
   list.innerHTML = '';
-  const notes = sorted();
-  $('count').hidden = !notes.length;
-  $('count').textContent = notes.length;
-  $('clear').hidden = !notes.length;
-  if (!notes.length) {
+  const notes = sorted(), all = notes.length + round.wholes.length;
+  $('count').hidden = !all;
+  $('count').textContent = all;
+  $('clear').hidden = !all;
+  if (!all) {
     const p = document.createElement('div');
     p.className = 'none';
     p.innerHTML = D.video
@@ -696,11 +740,14 @@ function drawNotes() {
     list.appendChild(p);
   }
   notes.forEach((n, i) => list.appendChild(noteRow(n, i + 1, false)));
-  if (prev && prev[1].notes && prev[1].notes.length) {
+  for (const w of round.wholes) list.appendChild(wholeRow(w, false));
+  const before = prev ? [...(prev[1].notes || [])].sort((a, b) => a.t - b.t) : [], beforeWholes = prev ? wholesOf(prev[1]) : [];
+  if (before.length + beforeWholes.length) {
     const d = document.createElement('details');
     d.className = 'last';
-    d.innerHTML = `<summary>Last round's notes (${prev[1].notes.length}${prev[1].made ? ', render of ' + esc(prev[1].made) : ''})</summary>`;
-    for (const n of [...prev[1].notes].sort((a, b) => a.t - b.t)) d.appendChild(noteRow(n, 0, true));
+    d.innerHTML = `<summary>Last round's notes (${before.length + beforeWholes.length}${prev[1].made ? ', render of ' + esc(prev[1].made) : ''})</summary>`;
+    for (const n of before) d.appendChild(noteRow(n, 0, true));
+    for (const w of beforeWholes) d.appendChild(wholeRow(w, true));
     list.appendChild(d);
   }
   drawPins();
@@ -717,7 +764,7 @@ function focusNote(n) {
 }
 $('clear').addEventListener('click', () => {
   if (!confirm('Delete every note on this render?')) return;
-  round.notes = []; round.whole = ''; $('whole').value = ''; save(); drawNotes();
+  round.notes = []; round.wholes = []; round.wholeDraft = ''; wholeBox.value = ''; fitWhole(); save(); drawNotes();
 });
 
 // ---- the player ----
@@ -1246,8 +1293,11 @@ say.addEventListener('focus', () => { resume = !v.paused; v.pause(); $('at').tex
 say.addEventListener('blur', updateAt);
 $('compose').addEventListener('submit', e => {
   e.preventDefault();
+  if (addSay()) { say.blur(); if (resume) v.play(); }
+});
+function addSay() {
   const text = say.value.trim();
-  if (!text || !D.video) return;
+  if (!text || !D.video) return false;
   const n = { id: Date.now() + Math.random(), t: Math.round(now() * 100) / 100, text };
   if (mode === 'clip' && range) { n.t = Math.round(range.a * 100) / 100; n.end = Math.round(range.b * 100) / 100; }
   round.notes.push(n);
@@ -1255,9 +1305,8 @@ $('compose').addEventListener('submit', e => {
   say.value = '';
   if (mode === 'clip') setMode('watch');
   drawNotes();
-  say.blur();
-  if (resume) v.play();
-});
+  return true;
+}
 say.addEventListener('keydown', e => { if (e.key === 'Escape') { say.value = ''; say.blur(); if (resume) v.play(); } });
 
 document.addEventListener('keydown', e => {
@@ -1281,16 +1330,22 @@ function placeOf(n) {
     ? `, a box on the frame from x ${pc(n.x)}% y ${pc(n.y)}% to x ${pc(n.x + n.w)}% y ${pc(n.y + n.h)}%`
     : `, on the frame at x ${pc(n.x)}% y ${pc(n.y)}%`;
 }
+const oneLine = t => String(t).replace(/\s*\n\s*/g, ' / ');
 $('copy').addEventListener('click', () => {
-  const notes = sorted();
-  const whole = (round.whole || '').trim();
+  // Words still in either box go in too: nothing typed is left behind.
+  addSay();
+  addWhole();
+  const notes = sorted(), wholes = round.wholes.filter(w => w.text.trim());
   const head = `Notes on ${D.isFinal ? 'the render' : 'the draft'} of ${D.film}.reel` + (D.made ? ` (rendered ${D.made})` : '') +
     (notes.some(n => n.x != null) ? `; places are shares of the ${D.width}×${D.height} frame from its top left` : '') + ':';
-  const lines = notes.map((n, i) => `${i + 1}. ${when(n)} (${where(n.t) || 'film'}${n.end ? ' to ' + (where(n.end) || 'film') : ''})${placeOf(n)}: ${n.text}`);
-  if (whole) lines.push(`- The whole film: ${whole}`);
+  const lines = notes.map((n, i) => `${i + 1}. ${when(n)} (${where(n.t) || 'film'}${n.end ? ' to ' + (where(n.end) || 'film') : ''})${placeOf(n)}: ${oneLine(n.text)}`);
+  for (const w of wholes) lines.push(`- The whole film: ${oneLine(w.text)}`);
   if (notes.length && D.script) lines.push(`To see each moment as it was marked, save these notes to a file and run: dart run blaq_reel review ${D.script} --notes <file>`);
   const txt = lines.length ? [head, ...lines].join('\n') : `No notes on ${D.film}.reel: it is right as it is.`;
-  const done = notes.length ? `Copied ${notes.length} note${notes.length == 1 ? '' : 's'}` : 'Copied';
+  const parts = [];
+  if (notes.length) parts.push(`${notes.length} note${notes.length == 1 ? '' : 's'}`);
+  if (wholes.length) parts.push(`${wholes.length} on the whole film`);
+  const done = parts.length ? `Copied ${parts.join(' + ')}` : 'Copied: no notes';
   const settle = ok => (ok ? tell(done) : openCopy(txt, done));
   // A page served over plain http (another device, over the network) has
   // no clipboard API; the older copy works there from a click.
@@ -1303,18 +1358,21 @@ function tell(words) {
   clearTimeout(tell.t);
   tell.t = setTimeout(() => { toast.textContent = ''; }, 3000);
 }
+// The text sits in a real, full-size box off the screen while it is
+// copied: Safari copies nothing from an invisible one-pixel box, yet says
+// it did. (The way clipboard.js copies.)
 function oldCopy(txt) {
   const ta = document.createElement('textarea');
   ta.value = txt;
   ta.setAttribute('readonly', '');
-  ta.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+  ta.style.cssText = 'position:absolute;left:-9999px;top:' + (window.pageYOffset || document.documentElement.scrollTop || 0) + 'px;font-size:12pt;border:0;padding:0;margin:0';
   document.body.appendChild(ta);
-  ta.focus();
   ta.select();
-  ta.setSelectionRange(0, txt.length);
+  ta.setSelectionRange(0, ta.value.length);
   let ok = false;
   try { ok = document.execCommand('copy'); } catch (e) {}
   ta.remove();
+  try { window.getSelection().removeAllRanges(); } catch (e) {}
   return ok;
 }
 // When no way of copying works, the notes open in a box to copy by hand,

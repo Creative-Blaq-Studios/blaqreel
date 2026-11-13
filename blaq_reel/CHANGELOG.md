@@ -167,6 +167,13 @@ from the defaults. This changes them.
   over plain http, where the clipboard API is off): it copies the older
   way, and only if that is blocked too do the notes open in a box to copy
   by hand, which its ×, Close, Esc or a click outside closes.
+- **Notes about the whole film are notes.** Enter adds each one to the
+  list (Shift+Enter starts a new line), where it can be edited or
+  deleted; before, Enter only broke the line and nothing showed the note
+  was kept. Copy notes takes in words still typed in either box, and says
+  what it copied (`Copied 3 notes + 1 on the whole film`). On Safari the
+  older copy now goes through a full-size box off the screen: from an
+  invisible one-pixel box Safari copied nothing yet said it had.
 - **`review <film>.reel --notes <file>`** draws each copied note's
   moment from the draft, its spot or box marked (a stretch as three
   frames), so the agent sees what the person meant before it edits.

@@ -725,8 +725,8 @@ it took three times as long over the host and kit.
    anywhere (or steps a frame at a time) and writes a line, pinned to
    that moment; or comments on the frame (a spot or a box over what they
    mean, at that moment); or clips a stretch (between a green and a red
-   handle on the strip) for a note on all of it. A box takes notes about
-   the whole film. **Copy notes** gives you every note in one numbered
+   handle on the strip) for a note on all of it. A box takes notes about the whole film,
+   each added with Enter. **Copy notes** gives you every note in one numbered
    block, each with its time (or stretch), its scene, how far into it,
    and where on the frame:
 

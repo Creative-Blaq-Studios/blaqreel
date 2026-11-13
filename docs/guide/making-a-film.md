@@ -108,14 +108,15 @@ it is done the command writes the review page,
   there; its numbered pin shows on the film whenever it reaches that
   moment. **Clip a stretch** (the brackets, or R): drag the green and
   red handles on the strip round the part you mean (it plays on a loop)
-  and write one note for all of it. A box beside them takes notes about
-  the whole film; the plan the script opens with is in the tab beside
-  the notes.
+  and write one note for all of it. The box under the notes takes notes about the whole
+  film: Enter adds each one to the list (Shift+Enter starts a new line).
+  The plan the script opens with is in the tab beside the notes.
 - **Copy notes**, which copies them all for the agent, numbered, each
   with its time and scene and where on the frame: `2. 0:23.6 (scan, 1.4
   s in), a box on the frame from x 12% y 40% to x 88% y 52%: the pill
   covers the amount`. The agent draws each moment with your mark on it
-  (`review --notes`) before it changes anything.
+  (`review --notes`) before it changes anything. Words still typed in
+  either box when you press it go in too.
 
 You say yes, or paste your notes and get a new draft. On the new one,
 your last round's notes stay listed (and grey on the timeline) so you can

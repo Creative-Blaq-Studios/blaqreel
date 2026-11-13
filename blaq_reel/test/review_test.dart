@@ -384,4 +384,33 @@ To see each moment as it was marked, save these notes to a file and run: …
       expect(page, contains("if (e.key === 'Escape')"));
     });
   });
+
+  group('notes about the whole film', () {
+    test('given the box under the notes, then Enter adds each note to the '
+        'list, and Copy notes takes in words still typed in either box', () {
+      final page = reviewPage(
+        film: 'promo',
+        app: 'Khumio',
+        duration: 15,
+        width: 1080,
+        height: 1920,
+        scenes: const [],
+        video: 'promo.mp4',
+      );
+
+      expect(page, contains('<form class="whole" id="wholeform"'));
+      expect(
+        page,
+        contains(
+          "if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) "
+          '{ e.preventDefault(); addWhole(); }',
+        ),
+      );
+      expect(page, contains('  addSay();\n  addWhole();\n'));
+      expect(
+        page,
+        contains('lines.push(`- The whole film: \${oneLine(w.text)}`)'),
+      );
+    });
+  });
 }
