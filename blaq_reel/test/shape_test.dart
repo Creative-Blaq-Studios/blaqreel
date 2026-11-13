@@ -317,4 +317,51 @@ ${part('AppCard', 1)}${part('GoalCard', 3)}${part('BudgetCard', 5, becomes: 'par
       );
     });
   });
+
+  group('parts as subjects', () {
+    test('given two cards of the same type alone one after the other, then '
+        'they are two beats, not one', () {
+      final shape = filmShapeOf('''
+film "cards"
+  size 1080×1920
+  scene "a" 4s
+    camera
+      at 0s turn 0° distance 20
+      at 4s turn 20° distance 18
+    phone home
+      hidden
+      part AppCard
+        alone at 0s for 0s until 2s
+      part AppCard #2
+        alone at 2s for 0s
+''');
+
+      expect(shape.beats, 2);
+    });
+  });
+
+  group('a favourite move', () {
+    test('given five parts that each go alone, then the technique is used '
+        'five times: something to look at', () {
+      final parts = [
+        for (var k = 0; k < 5; k++)
+          '      part Card$k\n        alone at ${k + 0.5}s for 0.4s\n',
+      ].join();
+      final shape = filmShapeOf('''
+film "alone"
+  size 1080×1920
+  scene "a" 6s
+    camera
+      at 0s turn 0° distance 20
+      at 6s turn 20° distance 18
+    phone home
+$parts''');
+
+      expect(shape.techniques['a part alone'], 5);
+      expect(
+        shapeProblems(shape).map((p) => p.message),
+        contains(startsWith('A part alone 5 times')),
+      );
+    });
+  });
 }

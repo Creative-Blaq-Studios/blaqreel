@@ -558,4 +558,32 @@ film "alone"
       expect(covers(board), isFalse);
     });
   });
+
+  group('a part alone, framed by the camera', () {
+    String film(String camera) =>
+        '''
+film "alone"
+  size 1080×1920
+  scene "alone" 4s
+    camera
+      at 0s turn 0° tilt 0° distance 23
+$camera    phone home
+      part AppCard
+        alone at 0.5s for 0.4s
+      tap "Pay" at 0.2s for 0.2s
+''';
+    bool small(Board b) =>
+        b.problems.any((p) => p.message.contains('shown alone at its size'));
+
+    test('given a part alone at its size, then it is something to look at', () {
+      expect(small(boardOf(film(''))), isTrue);
+    });
+
+    test('given the camera going into it, then it is framed, not small', () {
+      expect(
+        small(boardOf(film('      into part-0 at 0.9s for 0.8s\n'))),
+        isFalse,
+      );
+    });
+  });
 }
