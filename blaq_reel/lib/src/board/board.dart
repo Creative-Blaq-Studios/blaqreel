@@ -1151,15 +1151,29 @@ List<BoardProblem> _check(
             // Alone, a part keeps its size in the app: a card, a photo or a
             // row comes out small in the frame unless it is scaled.
             final alone = _d(c.child('alone')?.values['at']);
+            // The camera going into the part frames it: not small.
+            final parts = [
+              for (final ph in scene.childrenOf('phone'))
+                ...ph.childrenOf('part'),
+            ];
+            final id =
+                '${c.child('id')?.values['id'] ?? 'part-${parts.indexOf(c)}'}';
+            final framed =
+                (scene.child('camera')?.childrenOf('into') ??
+                        const <ScriptLine>[])
+                    .any((m) => m.values.values.any((v) => '$v' == id));
             if (alone != null &&
                 inShot(alone) &&
+                !framed &&
                 !c
                     .childrenOf('at')
                     .any((key) => (_d(key.values['scale']) ?? 1) > 1.3)) {
               add(
                 '$type is shown alone at its size in the app: a card, a '
-                'photo or a row reads small on its own. Give it `scale` 250% '
-                'to 300% on a key at or after the `alone`.',
+                'photo or a row reads small on its own. Bring the camera in to '
+                'it, or give it `scale` (150% to 250%, as wide as the frame '
+                'allows) on a key at or after the `alone`: growing it is the '
+                'move to use twice a film at most.',
                 shot: k,
                 fix: false,
               );

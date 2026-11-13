@@ -65,7 +65,12 @@ class FilmShape {
     required this.hasActs,
     this.beatSpread = 1,
     this.centreGrows = 0,
+    this.techniques = const {},
   });
+
+  /// How many times each technique is used: a part alone, the camera into
+  /// a part, a becomes, a focus pull, an orbit, an explode, a fan, a dock.
+  final Map<String, int> techniques;
 
   /// How much beat lengths vary: their standard deviation over their mean
   /// (the house reference about 0.6; beats all alike, near 0).
@@ -154,6 +159,7 @@ class FilmShape {
     'hasActs': hasActs,
     'beatSpread': _r(beatSpread),
     'centreGrows': centreGrows,
+    'techniques': techniques,
   };
 }
 
@@ -220,6 +226,9 @@ FilmShape filmShapeOf(String source) {
     final visible = <String>[];
     var flat = false;
     final phones = scene.childrenOf('phone').toList();
+    // A part by its id: its own `id`, else `part-<n>`, its place among the
+    // scene's parts. Two parts of one type are two subjects.
+    final sceneParts = [for (final ph in phones) ...ph.childrenOf('part')];
     for (var p = 0; p < phones.length; p++) {
       final phone = phones[p];
       for (final pt in phone.childrenOf('part')) {
@@ -231,7 +240,8 @@ FilmShape filmShapeOf(String source) {
         final bf = _d(b?.values['for']) ?? 0.8;
         if ((a != null && local >= a && local < u) ||
             (ba != null && local >= ba && local < ba + bf)) {
-          part ??= '${pt.values['type']}';
+          part ??=
+              '${pt.child('id')?.values['id'] ?? 'part-${sceneParts.indexOf(pt)}'}';
         }
       }
       if (phone.child('hidden') != null) continue;
@@ -497,7 +507,47 @@ FilmShape filmShapeOf(String source) {
     }
   }
 
+  // How often each technique is used, film-wide.
+  final techniques = <String, int>{};
+  void count(String name) => techniques[name] = (techniques[name] ?? 0) + 1;
+  for (final scene in scenes) {
+    for (final m
+        in scene.child('camera')?.childrenOf('into') ?? const <ScriptLine>[]) {
+      if (!m.values.values.any(
+        (v) => '$v' == 'screen' || '$v'.startsWith('phone'),
+      )) {
+        count('the camera into a part');
+      }
+    }
+    for (final f
+        in scene.child('camera')?.childrenOf('focus') ?? const <ScriptLine>[]) {
+      if (f.values.isNotEmpty) count('a focus pull');
+    }
+    void walk(ScriptLine l) {
+      for (final c in l.children) {
+        switch (c.form.id) {
+          case 'alone':
+            count('a part alone');
+          case 'becomes':
+            count('a part becoming another');
+          case 'orbit':
+            count('an orbit');
+          case 'explode':
+            count('an explode');
+          case 'fan':
+            count('a fan');
+          case 'dock':
+            count('a dock');
+        }
+        walk(c);
+      }
+    }
+
+    walk(scene);
+  }
+
   return FilmShape(
+    techniques: techniques,
     beatSpread: spread,
     centreGrows: centreGrows,
     duration: board.duration,
@@ -613,6 +663,18 @@ List<BoardProblem> shapeProblems(
         fix: false,
       ),
     );
+  }
+  for (final e in shape.techniques.entries) {
+    if (e.value > 4) {
+      out.add(
+        BoardProblem(
+          '${e.key[0].toUpperCase()}${e.key.substring(1)} ${e.value} times: a '
+          'favourite move becomes the film. Four times at most; give those '
+          'beats another way in or out.',
+          fix: false,
+        ),
+      );
+    }
   }
   if (shape.boundaries > 0 && shape.carryShare < 0.6) {
     out.add(

@@ -57,6 +57,23 @@ from the defaults. This changes them.
   the camera still, or a moving ground under 15 L* apart. The thresholds
   pass the best film a person approved and fail every template film
   measured. The house reference's shares are warnings.
+- **A favourite move, and one set of joins.** Two more cold starts with
+  the skeleton fixes scored 4.2 and 4.3 of 5 blind, each with its own
+  opening, act order and ending, but all four recent films used the same
+  three joins between acts (the ones SKILL.md listed), and a favourite
+  move shifted to whatever the counter did not count (a part alone eight
+  times, the camera into a part five). The joins between acts are now
+  one each, chosen from what ends the act, from a wider list; `review`
+  warns at any one technique used more than four times.
+- **Beats counted as a viewer counts them.** Two parts of one type
+  (`AppCard`, then `AppCard #2`) were one subject to `review`, so a film
+  of card after card read as long beats; a part is now its own subject.
+  The "alone at its size" look no longer fires on a part the camera goes
+  `into`.
+- **A part alone that reads small: the camera, or a scale.** The check
+  asked for `scale` 250 % to 300 % on every part shown alone, which the
+  guard below counts as the one move to use twice a film: it now offers
+  bringing the camera in first, and a scale of 150 % to 250 %.
 - **A guard against a new formula.** Two cold-start agents given the new
   skill broke the template (scored 3.5 and 3.6 of 5 blind, against 2.7
   and 2.9) but wrote nearly the same film as each other: the same

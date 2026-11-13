@@ -671,7 +671,8 @@ it took three times as long over the host and kit.
      35 %, words over a phone over 10 %, words and parts alone under
      35 %), more whole-frame joins than one per 8 s, under 70 % of the
      film on a moving ground, beats all about the same length, the same
-     move more than twice (a part going alone and growing), a phone
+     move more than twice (a part going alone and growing), one technique
+     more than four times (a part alone, the camera into a part, …), a phone
      left small, and a stretch a phone
      leads where nothing happens in the app (give it the feature
      happening). A shot is a stretch between the camera's keys (one under
@@ -953,10 +954,12 @@ What to put in:
 - **Takes**, one an act, each a `scene` on its own clock from 0 s. Inside
   a take the beats hand over (step 5's hand-ons): a phone hidden for a
   beat of words, a part alone, a part that becomes the next, the camera
-  into a part. Between takes comes a join: `iris through` or `wipe …
-  from` a part, or a `morph`, when something carries; else `blur`, `push`
-  or `cut`. Three whole-frame joins a film at most, two kinds at most,
-  one direction. A plain `crossfade` carries the camera from one take's
+  into a part. Between takes comes a join, a different one at each change
+  of act, chosen from what ends the act: a part that `becomes` or
+  `morph`s into the next take, `iris through` or `wipe … from` a part,
+  the camera `into` a part and out of the next, a match cut on the same
+  screen, words that hold a part across, a `blur`. Three whole-frame
+  joins a film at most, two kinds at most, one direction. A plain `crossfade` carries the camera from one take's
   framing to the next and dissolves the screen: it carries only when the
   same phone and screen stay in place. A `reference` in the brief sets
   all of this.
@@ -998,8 +1001,9 @@ What to put in:
   cleaner shot, or a web or tablet look). `alone at <t> [until <t>] [place
   centre]` on a part fades everything else of its phone (body, screen,
   other parts) and keeps the part, on a soft shadow of its own, at its
-  size in the app: give a small one (a photo, a chip, one row) `scale`
-  250% to 300% so it fills the frame; `until`
+  size in the app: bring the camera in to a small one (a photo, a chip,
+  one row), or give it `scale` (150% to 250%) so it fills the frame;
+  going alone and growing is one move, twice a film at most; `until`
   brings the phone back round it, so a scene can start on one card and
   pull back to where it lives. `turn in` (a preset) brings a part in from
   the side, edge first. On the camera, `into screen at <t> for <t> [to
