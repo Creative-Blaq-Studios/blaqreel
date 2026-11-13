@@ -167,6 +167,13 @@ from the defaults. This changes them.
   over plain http, where the clipboard API is off): it copies the older
   way, and only if that is blocked too do the notes open in a box to copy
   by hand, which its ×, Close, Esc or a click outside closes.
+- **The render app's BlaqReel follows the app's.** The editor package
+  (`app_reels/editor/`) keeps a lock of its own, which `flutter pub
+  upgrade blaq_reel` in the app never touched, so the render app went on
+  being built with the BlaqReel it was first given: a fix pulled into the
+  app never reached its renders. Before every build check, a command that
+  uses the build now upgrades the editor package's BlaqReel when its git
+  revision differs from the app's, and says so.
 - **`render --draft --stills` writes its stills again.** The stills were
   written as if at the film's full size while a draft draws at half of
   it, so FFmpeg had a quarter of the pixels it was told to expect and

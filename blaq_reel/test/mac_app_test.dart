@@ -231,4 +231,75 @@ void main() {
       expect(isSceneScript('promo'), isFalse);
     });
   });
+
+  group('the render app\'s BlaqReel', () {
+    String lock(String blaqReel) =>
+        '''
+packages:
+  args:
+    dependency: transitive
+    description:
+      name: args
+      sha256: "abc"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.7.0"
+$blaqReel  boolean_selector:
+    dependency: transitive
+    source: hosted
+    version: "2.1.2"
+''';
+    const git = '''
+  blaq_reel:
+    dependency: "direct main"
+    description:
+      path: blaq_reel
+      ref: main
+      resolved-ref: "9a5556693f43f2c8ac6d5da9c55106fb1c741d7c"
+      url: "https://github.com/Creative-Blaq-Studios/blaqreel.git"
+    source: git
+    version: "0.6.0"
+''';
+
+    test('given a lock that takes BlaqReel from git, then its revision is '
+        'read', () {
+      expect(
+        lockedBlaqReelRevision(lock(git)),
+        '9a5556693f43f2c8ac6d5da9c55106fb1c741d7c',
+      );
+    });
+
+    test('given a lock that takes BlaqReel from a path or by version, or '
+        'not at all, then there is no revision to match', () {
+      expect(
+        lockedBlaqReelRevision(
+          lock('''
+  blaq_reel:
+    dependency: "direct main"
+    description:
+      path: "../../BlaqReel/blaq_reel"
+      relative: true
+    source: path
+    version: "0.6.0"
+'''),
+        ),
+        isNull,
+      );
+      expect(lockedBlaqReelRevision(lock('')), isNull);
+    });
+
+    test('given an editor package whose lock names the app\'s revision, '
+        'then nothing is upgraded', () async {
+      Directory('$root/app_reels/editor').createSync(recursive: true);
+      File('$root/app_reels/editor/pubspec.yaml').writeAsStringSync('name: e');
+      File('$root/pubspec.lock').writeAsStringSync(lock(git));
+      File('$root/app_reels/editor/pubspec.lock').writeAsStringSync(lock(git));
+      final said = <String>[];
+
+      final did = await MacAppBuild(root).matchBlaqReel(log: said.add);
+
+      expect(did, isNull);
+      expect(said, isEmpty);
+    });
+  });
 }

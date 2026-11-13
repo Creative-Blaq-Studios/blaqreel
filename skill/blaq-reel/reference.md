@@ -807,6 +807,17 @@ them once hung a build). An app without the editor package (one that keeps
 with `-t app_reels/editor_main.dart`. The build's log goes to
 `app_reels/out/build/`.
 
+**The render app's BlaqReel follows the app's.** The editor package has a
+`pubspec.lock` of its own, which `flutter pub upgrade blaq_reel` in the
+app never touches. So before it judges the build, every command that uses
+it (`render`, `stills`, `export`, `repeat`, `edit`) compares the git
+revision of `blaq_reel` in the two locks (the workspace's, when the app is
+a member of one). When they differ it runs `flutter pub upgrade
+blaq_reel` in `app_reels/editor/` and says so (`the render app takes
+BlaqReel 9a55566 and the app 7a9bbe0: …`); the changed lock makes the
+build stale, so it is built again with the app's BlaqReel. A path
+dependency (a local BlaqReel) is left as it is.
+
 **One build of an app at a time.** A build takes a lock
 (`app_reels/out/build/.building-<mode>`, holding its process id), and
 whatever uses the build (`render`, `stills`, another `build`) waits while

@@ -170,6 +170,52 @@ class MacAppBuild {
     return sets;
   }
 
+  /// Brings the editor package's BlaqReel to the git revision the app's
+  /// own lock names, when both take it from git and the two differ. The
+  /// editor package has a lock of its own, which `flutter pub upgrade` in
+  /// the app never touches: without this the render app goes on being
+  /// built with the BlaqReel it was first given, whatever the app moves
+  /// to. Runs `flutter pub upgrade blaq_reel` in it and says so through
+  /// [log]; the changed lock then makes the build stale. Returns the
+  /// revision the editor package takes after, or null when there was
+  /// nothing to do.
+  Future<String?> matchBlaqReel({void Function(String message)? log}) async {
+    if (buildRoot == root) return null;
+    final appLock = File('${_workspaceRoot() ?? root}/pubspec.lock');
+    final editorLock = File('$buildRoot/pubspec.lock');
+    if (!appLock.existsSync() || !editorLock.existsSync()) return null;
+    final want = lockedBlaqReelRevision(appLock.readAsStringSync());
+    final have = lockedBlaqReelRevision(editorLock.readAsStringSync());
+    if (want == null || have == null || want == have) return null;
+    String short(String r) => r.length > 7 ? r.substring(0, 7) : r;
+    log?.call(
+      'the render app takes BlaqReel ${short(have)} and the app '
+      '${short(want)}: flutter pub upgrade blaq_reel in '
+      '$editorPackageFolder',
+    );
+    final r = await Process.run('flutter', [
+      'pub',
+      'upgrade',
+      'blaq_reel',
+    ], workingDirectory: buildRoot);
+    if (r.exitCode != 0) {
+      log?.call(
+        '  it failed, so the render app keeps ${short(have)}: '
+        '${'${r.stderr}'.trim().split('\n').last}',
+      );
+      return have;
+    }
+    final now = lockedBlaqReelRevision(editorLock.readAsStringSync()) ?? have;
+    if (now != want) {
+      log?.call(
+        '  the render app now takes ${short(now)}, the newest on its '
+        'branch; the app takes ${short(want)}: flutter pub upgrade '
+        'blaq_reel in the app too, so the two match',
+      );
+    }
+    return now;
+  }
+
   /// The folder holding the workspace's pubspec (`workspace:`), when the
   /// app is a workspace member.
   String? _workspaceRoot() {
@@ -323,6 +369,25 @@ class MacAppBuild {
   ];
 }
 
+/// The git revision [lock] (a `pubspec.lock`'s text) takes `blaq_reel`
+/// at; null when it takes it some other way (a path, a version) or not at
+/// all.
+String? lockedBlaqReelRevision(String lock) {
+  final m = RegExp(
+    r'^  blaq_reel:\n((?:    .*(?:\n|$))+)',
+    multiLine: true,
+  ).firstMatch(lock);
+  if (m == null) return null;
+  final block = m.group(1)!;
+  if (!RegExp(r'^    source: git\s*$', multiLine: true).hasMatch(block)) {
+    return null;
+  }
+  return RegExp(
+    r'^\s+resolved-ref: "?([0-9a-f]+)"?\s*$',
+    multiLine: true,
+  ).firstMatch(block)?.group(1);
+}
+
 /// Files a build is made from: a folder walked (skipping hidden folders,
 /// `build` and the names in [skip]), keeping files with one of [endings]
 /// (all, when empty); or a list of single files.
@@ -400,6 +465,7 @@ Future<String> ensureMacApp({
   // A build of this app running now rewrites the bundle: never launch it
   // half made, nor judge it, until that build is done.
   await BuildLock.waitWhileHeld(BuildLock.pathFor(root, mode), waiting: log);
+  if (build) await b.matchBlaqReel(log: log);
   final why = b.staleBecause();
   if (why != null) {
     if (!build) {
