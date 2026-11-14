@@ -15,6 +15,7 @@ import 'brief.dart';
 import 'files.dart';
 import 'mac_app.dart' show appRootOf;
 import 'project.dart' show CliError;
+import 'review_serve.dart';
 
 /// Checks the `.reel` named in [r], writes its review page and says where;
 /// opens it with `--open`. Exits 1 while the check has something to fix.
@@ -70,6 +71,13 @@ Future<int> reviewSceneScript(ArgResults r, String usage) async {
     }
   }
   if (r['open'] as bool) await openFile(w.page.path);
+  if (r['serve'] as bool) {
+    final port = int.tryParse(r['port'] as String);
+    if (port == null || port < 0 || port > 65535) {
+      throw UsageException('--port takes a number, 0 to 65535.', usage);
+    }
+    await serveReview(root, w.page, port: port);
+  }
   return fix.isEmpty ? 0 : 1;
 }
 

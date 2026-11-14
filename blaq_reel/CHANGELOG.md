@@ -167,6 +167,16 @@ from the defaults. This changes them.
   over plain http, where the clipboard API is off): it copies the older
   way, and only if that is blocked too do the notes open in a box to copy
   by hand, which its ×, Close, Esc or a click outside closes.
+- **`review <film>.reel --serve` shows the page on an iPad or a phone.**
+  It serves the app's `app_reels/` folder (nothing else, read-only) to
+  every network the Mac is on and prints a link for each: its Tailscale
+  name first when it has one, then its addresses on the Wi-Fi. It answers
+  byte ranges, which Safari on an iPhone or iPad needs to play the draft
+  (a plain `python -m http.server` does not, so the page loaded and the
+  film never played). Leave it running for the whole review: when
+  `render` writes the page again, reloading it there shows the new draft.
+  `--port` picks the port (4457 by default; the next 20 are tried when it
+  is taken).
 - **A draft draws the parts of a phone with an id of its own.** A draft
   draws a 30 fps film at 15 fps from a copy of it, and the copy dropped
   the first phone's own id (`id track`): its parts named a phone no

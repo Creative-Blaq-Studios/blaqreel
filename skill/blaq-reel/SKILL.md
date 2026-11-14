@@ -714,9 +714,19 @@ it took three times as long over the host and kit.
    <film>.reel --open`), in at most three lines: what the film is in one
    sentence, the link, and "Play it and pin a note wherever something
    should change, then press Copy notes and paste them here. Or say yes."
-   Never list the beats in the message: the film shows them. To show it on
-   another device, serve the app's folder (not the page's alone), so the
-   page finds the draft and its stills.
+   Never list the beats in the message: the film shows them. When the
+   person watches on an iPad or a phone (or says they are away from the
+   Mac), serve the page instead of giving its path, and leave it running
+   in the background for the whole review:
+
+   ```bash
+   dart run blaq_reel review app_reels/shots/<film>.reel --serve   # prints a link for each network; the Tailscale one first
+   ```
+
+   Give them the first link it prints. It serves only `app_reels/`, with
+   the byte ranges Safari needs to play the draft; a plain file server
+   loads the page but never plays the film. After each new draft, say
+   "reload the page"; the link stays the same.
 
    The page plays the draft on a stage (16:9 on a wide screen, so a film
    of any shape plays whole; 9:16, 4:5 and 1:1 beside it) over one

@@ -86,7 +86,9 @@ dart run blaq_reel render app_reels/shots/launch.reel --draft --stills
 A draft is the real film at half size, 15 frames a second, without
 motion blur, with its sound: about 30 seconds for a 60-second film. When
 it is done the command writes the review page,
-`app_reels/out/review/launch.html`:
+`app_reels/out/review/launch.html` (on an iPad or a phone, the agent
+serves it with `review launch.reel --serve` and gives you a link: the
+Mac's Tailscale name, or its address on your Wi-Fi):
 
 - **The draft on a stage**, as large as the screen allows, with the
   timeline in sight under it. On a wide screen the stage is 16:9, so a

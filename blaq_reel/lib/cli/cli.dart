@@ -18,6 +18,7 @@ import 'ai.dart';
 import 'beats_command.dart';
 import 'board_command.dart';
 import 'review_command.dart';
+import 'review_serve.dart' show reviewPort;
 import 'brief.dart';
 import 'categories.dart';
 import 'claude_run.dart';
@@ -1645,7 +1646,22 @@ class _Review extends Command<int> {
             'them, or - to read them in) with its spot or box marked, into '
             'app_reels/out/review/<film>-notes/, instead of writing the page.',
       )
-      ..addFlag('open', negatable: false, help: 'Open the page.');
+      ..addFlag('open', negatable: false, help: 'Open the page.')
+      ..addFlag(
+        'serve',
+        negatable: false,
+        help:
+            'Serve the page to another device (an iPad or a phone on the same '
+            'Wi-Fi or Tailscale network) until stopped, and print its links: '
+            'app_reels/ only, read-only, with the byte ranges Safari needs to '
+            'play the draft.',
+      )
+      ..addOption(
+        'port',
+        valueHelp: 'n',
+        defaultsTo: '$reviewPort',
+        help: 'The port --serve tries first (the next 20 after it if taken).',
+      );
   }
 
   @override
@@ -1664,7 +1680,8 @@ class _Review extends Command<int> {
 
   @override
   String get invocation =>
-      'blaq_reel review <film.reel> [--open] [--notes <file>]';
+      'blaq_reel review <film.reel> [--open] [--serve [--port <n>]] '
+      '[--notes <file>]';
 
   @override
   Future<int> run() => reviewSceneScript(argResults!, usage);
