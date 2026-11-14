@@ -336,12 +336,14 @@ List<DoctorCheck> editorChecks(Project project) {
   final pubspecFile = File('${dir.path}/pubspec.yaml');
   if (!pubspecFile.existsSync()) {
     return [
-      const DoctorCheck(
+      DoctorCheck(
         g,
         'editor-package',
         'the editor package, $editorPackage/ (its own pubspec and macOS '
             'target, so the app\'s stay as they are)',
         ok: false,
+        // Before init, init makes it: not a failure. After, it is.
+        required: project.initialized,
         fix: init,
       ),
     ];
@@ -670,6 +672,8 @@ Future<List<DoctorCheck>> doctorChecks(
             ? 'app_reels/ in ${project.name}'
             : 'no app_reels/ in ${project.name}',
         ok: project.initialized,
+        // Before init, init makes it: not a failure (○, and exit 0).
+        required: false,
         fix: 'dart run blaq_reel init',
       ),
     );

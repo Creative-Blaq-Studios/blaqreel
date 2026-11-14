@@ -167,6 +167,11 @@ from the defaults. This changes them.
   over plain http, where the clipboard API is off): it copies the older
   way, and only if that is blocked too do the notes open in a box to copy
   by hand, which its ×, Close, Esc or a click outside closes.
+- **`doctor` passes on a new app before `init`.** It counted `app_reels/`
+  and the editor package, which `init` makes, as required and missing, so
+  it exited 1 with "2 required things are missing" on the first run in an
+  app, where `INSTALL.md` says it exits 0. Before `init` they show ○ with
+  `init` as their fix; after it, a missing editor package still fails.
 - **`review <film>.reel --serve` shows the page on an iPad or a phone.**
   It serves the app's `app_reels/` folder (nothing else, read-only) to
   every network the Mac is on and prints a link for each: its Tailscale

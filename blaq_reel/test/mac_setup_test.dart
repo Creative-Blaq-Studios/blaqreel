@@ -913,12 +913,27 @@ final kit = ReelKit(
     });
 
     test('Given an app before init, then the editor package is missing, with '
-        'init as the fix', () {
+        'init as the fix, and does not fail doctor (init makes it)', () {
       final project = Project(app);
       File('${app.path}/pubspec.yaml').writeAsStringSync('name: shop\n');
       final checks = editorChecks(project);
       expect(checks.single.ok, isFalse);
       expect(checks.single.fix, 'dart run blaq_reel init');
+      expect(checks.single.required, isFalse);
+      expect(doctorOk(checks), isTrue);
+      expect(doctorReport(checks), contains(startsWith('  ○ the editor')));
+    });
+
+    test('Given an app after init with its editor package gone, then doctor '
+        'fails', () {
+      final project = Project(app);
+      File('${app.path}/pubspec.yaml').writeAsStringSync('name: shop\n');
+      File('${app.path}/app_reels/reel.yaml')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('format: wide\n');
+      final checks = editorChecks(project);
+      expect(checks.single.ok, isFalse);
+      expect(doctorOk(checks), isFalse);
     });
 
     test('Given an app after init, then every editor line is ok but the '
