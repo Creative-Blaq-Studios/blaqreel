@@ -10,24 +10,20 @@ what it needs.
 - A Mac with Xcode and a Metal GPU (any Apple silicon Mac).
 - Flutter 3.47 or newer.
 - FFmpeg with libx264 (`brew install ffmpeg`).
-- Access to the repository, `Creative-Blaq-Studios/blaqreel` on GitHub (it
-  is private).
 
 ## Ask your agent
 
 In your Flutter app's folder, ask:
 
-> Install BlaqReel in this Flutter app. Its install guide is INSTALL.md in
-> the private GitHub repository Creative-Blaq-Studios/blaqreel (read it
-> with `gh api -H "Accept: application/vnd.github.raw"
-> repos/Creative-Blaq-Studios/blaqreel/contents/INSTALL.md`). Then make a
-> 30-second vertical promo of sharing a wallet and Say it.
+> Install BlaqReel in this Flutter app. Its install guide is
+> https://github.com/Creative-Blaq-Studios/blaqreel/blob/main/INSTALL.md
+> (or `curl -fsSL https://raw.githubusercontent.com/Creative-Blaq-Studios/blaqreel/main/INSTALL.md`).
+> Then make a 30-second vertical promo of the app's main feature.
 
 What happens next:
 
-1. **It installs the skill.** The agent signs `git` in through the GitHub
-   CLI and clones BlaqReel to `~/.blaqreel`. Nothing is added to your app
-   yet.
+1. **It installs the skill.** The agent clones BlaqReel to
+   `~/.blaqreel`. Nothing is added to your app yet.
 2. **It asks a few questions,** each with a "You decide" option: how much
    you want to decide, the shape and length, voice and music; then the
    features by name, the pace, the look and where the music comes from.

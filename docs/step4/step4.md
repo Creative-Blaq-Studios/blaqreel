@@ -1,6 +1,6 @@
 # Step 4: films of scenes, joins, the film level and morphs
 
-Date: 2026-10-21. Worktrees: BlaqReel `flutter-bridge` (`/Volumes/BlaqSSD/work/code/blaqreel-bridge`), Khumio `flutter-bridge` (`/Volumes/BlaqSSD/work/code/khumio-bridge`).
+Date: 2026-10-21. Worktrees: BlaqReel `flutter-bridge` (`<code>/blaqreel-bridge`), Khumio `flutter-bridge` (`<code>/khumio-bridge`).
 
 **Result: done.** These are the owner's Q7 and Q8 choices, built:
 
@@ -420,14 +420,14 @@ The tour itself also turned up two editor faults:
 To run the tour, then check the render:
 
 ```bash
-cd /Volumes/BlaqSSD/work/code/khumio-bridge/khumio
+cd <code>/khumio-bridge/khumio
 flutter build macos --debug -t app_reels/editor_main.dart
 BLAQ_REEL_ROOT=$PWD BLAQ_REEL_FILM_TOUR=<folder> BLAQ_REEL_WINDOW=1800x1030 BLAQ_REEL_TOUR_RENDER=1 \
   build/macos/Build/Products/Debug/khumio.app/Contents/MacOS/khumio
 dart run blaq_reel repeat app_reels/shots/promo.reel --runs 4
 ```
 
-The launcher with a watchdog is `/private/tmp/claude-501/-Volumes-BlaqSSD-work-code-Khumio/d6c154db-383c-4c11-a133-df532ecdd4ea/scratchpad/step4/run.sh`.
+The launcher with a watchdog is `<scratch>/step4/run.sh`.
 
 ## Commits
 

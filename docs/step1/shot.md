@@ -1,6 +1,6 @@
 # Step 1 · The joined shot: Say it on the real 3D phone, rendered on our own clock
 
-Date: 2026-10-21. Worktrees: BlaqReel `flutter-bridge` (`/Volumes/BlaqSSD/work/code/blaqreel-bridge`), Khumio `flutter-bridge` (`/Volumes/BlaqSSD/work/code/khumio-bridge`). Nothing committed.
+Date: 2026-10-21. Worktrees: BlaqReel `flutter-bridge` (`<code>/blaqreel-bridge`), Khumio `flutter-bridge` (`<code>/khumio-bridge`). Nothing committed.
 
 **Result:** the three parts work as one. Khumio's real Say it screen runs live on the flutter_scene phone. Its transcript card lifts off the glass along a curved path and types the sentence through the app's own speech seam. The whole thing renders on the frame clock, in a launch of the Mac app, to H.264 and to see-through ProRes 4444, and two renders match byte for byte.
 
@@ -46,7 +46,7 @@ All under `docs/step1/shot/`:
 ## How to run it
 
 ```bash
-cd /Volumes/BlaqSSD/work/code/khumio-bridge/khumio
+cd <code>/khumio-bridge/khumio
 
 # Live, looping, hot-reloadable:
 flutter run -d macos -t app_reels/shot_main.dart
@@ -66,7 +66,7 @@ BLAQ_REEL_ROOT=$PWD BLAQ_REEL_RENDER=/tmp/shot \
   - `BLAQ_REEL_SHOT`: another shot JSON.
   - `BLAQ_REEL_FFMPEG`: the FFmpeg to use.
 - **Profile, not release.** Release uses `Release.entitlements`, which are sandboxed: no FFmpeg, no reading the app folder.
-- **Comparing two renders.** Compare `frameSha256` in their reports. The script used here is `/private/tmp/claude-501/-Volumes-BlaqSSD-work-code-Khumio/d6c154db-383c-4c11-a133-df532ecdd4ea/scratchpad/compare.py`, and the launcher with its watchdog is `shot.sh` beside it.
+- **Comparing two renders.** Compare `frameSha256` in their reports. The script used here is `<scratch>/compare.py`, and the launcher with its watchdog is `shot.sh` beside it.
 - **What a render writes.** `<out>/say-it-lift.mp4` (or `-alpha.mov`), `.report.json` and `.log.txt`. Every launch quits by itself.
 
 ## What was built

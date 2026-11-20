@@ -7,8 +7,8 @@ don't go on until it passes. Tell the person briefly what each step did,
 and ask before anything that installs software system-wide or needs their
 decision.
 
-BlaqReel lives in the private repository
-`Creative-Blaq-Studios/blaqreel`: `blaq_reel/` is the Dart package,
+BlaqReel lives in the public repository
+`Creative-Blaq-Studios/blaqreel` on GitHub: `blaq_reel/` is the Dart package,
 `skill/blaq-reel/` is the skill that tells you how to make a film. It adds
 nothing to the app's `lib/` or platforms: everything goes in `app_reels/`,
 plus one dev dependency in the app's `pubspec.yaml`. The Mac editor and 3D
@@ -24,7 +24,6 @@ xcode-select -p             # its command line tools
 flutter --version           # Flutter 3.47.0 or newer
 ffmpeg -hide_banner -encoders 2>/dev/null | grep libx264    # FFmpeg with libx264
 git --version
-gh --version                # the GitHub CLI, for access to the private repository
 ```
 
 - The 3D phone needs **a Mac with a Metal GPU** (any Apple silicon Mac) and
@@ -33,49 +32,26 @@ gh --version                # the GitHub CLI, for access to the private reposito
   test` renderer with a 2D phone, the browser studio, narration), and
   writing and checking `.reel` files. Carry on only if they want that.
 - Missing tools, each after asking: Xcode from the App Store; FFmpeg with
-  `brew install ffmpeg`; the GitHub CLI with `brew install gh`; Flutter with
-  `flutter upgrade`.
+  `brew install ffmpeg`; Flutter with `flutter upgrade`.
 
 **Check:** each command prints a version (FFmpeg's line names `libx264`).
 
-## 2. Get access to the private repository
+## 2. Check the repository can be reached
 
 Git (for the clone) and pub (for the dependency) both fetch
-`Creative-Blaq-Studios/blaqreel`, so both need GitHub credentials. Use the
-GitHub CLI:
+`Creative-Blaq-Studios/blaqreel` from GitHub. It is public, so no sign-in
+is needed:
 
 ```bash
-gh auth status || gh auth login      # the person signs in, in their browser
-gh auth setup-git                    # lets git, and so pub, use that sign-in for github.com
-gh repo view Creative-Blaq-Studios/blaqreel --json name,visibility
 git ls-remote https://github.com/Creative-Blaq-Studios/blaqreel.git HEAD
 ```
 
-`gh auth login` is interactive: ask the person to run it if you can't
-answer its prompts. Choose GitHub.com, HTTPS, and sign in with the browser.
+If the person prefers SSH and their GitHub account has a key on this
+machine, `git@github.com:Creative-Blaq-Studios/blaqreel.git` works too:
+use it wherever this guide writes the `https:` URL (steps 3 and 5).
 
-`gh auth setup-git` changes the person's **global** git configuration: it
-adds a credential helper for `github.com` to `~/.gitconfig`, so every git
-command on this machine (not only BlaqReel's) signs in through `gh`. Say so
-and ask before running it. Skip it if `git ls-remote` above already prints
-a hash (a credential helper or SSH is set up), or use SSH instead (below).
-To undo it later: `git config --global --unset-all
-credential.https://github.com.helper`.
-
-Or use SSH, if the person's GitHub account has an SSH key on this machine:
-
-```bash
-ssh -T git@github.com                # "Hi <user>! You've successfully authenticated"
-git ls-remote git@github.com:Creative-Blaq-Studios/blaqreel.git HEAD
-```
-
-Then use the `git@github.com:` URL wherever this guide writes the `https:`
-one (steps 3 and 5).
-
-**Check:** `gh repo view` prints the repository, and `git ls-remote`
-prints a commit hash. "Could not resolve to a Repository" or "Repository
-not found" means this GitHub account has no access: stop, and tell the
-person to ask Creative Blaq Studios to add them to the repository.
+**Check:** `git ls-remote` prints a commit hash. If it can't reach
+github.com, stop and tell the person: a proxy or firewall is in the way.
 
 ## 3. Get BlaqReel's skill
 
@@ -177,7 +153,8 @@ workspace.
 `doctor`, `init`, `render`, `stills` and `export` among them, and for a
 video `dart run blaq_reel brief` exits 0. (The first run compiles
 the tool for a minute.) If `pub get` asks for a password or says
-"Repository not found", go back to step 2.
+"Repository not found", check the URL in the app's `pubspec.yaml`
+against step 2.
 
 ## 6. Doctor
 

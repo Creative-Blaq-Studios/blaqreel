@@ -1,6 +1,6 @@
 # Step 1 · The Mac host: Khumio's screens in a native editor window
 
-Date: 2026-10-21. Worktrees: Khumio `flutter-bridge` (`/Volumes/BlaqSSD/work/code/khumio-bridge`), BlaqReel `flutter-bridge` (`/Volumes/BlaqSSD/work/code/blaqreel-bridge`). Nothing committed.
+Date: 2026-10-21. Worktrees: Khumio `flutter-bridge` (`<code>/khumio-bridge`), BlaqReel `flutter-bridge` (`<code>/blaqreel-bridge`). Nothing committed.
 
 **Result:** both proofs pass.
 
@@ -39,10 +39,10 @@ All plugins build for macOS with no guards needed: speech_to_text, local_auth, f
 ## How to run it
 
 ```bash
-cd /Volumes/BlaqSSD/work/code/khumio-bridge/khumio
+cd <code>/khumio-bridge/khumio
 flutter run -d macos -t app_reels/editor_main.dart \
   --dart-define=BLAQ_REEL_SCREENS=say-it,scan,invite \
-  --dart-define=BLAQ_REEL_CAPTURE=/Volumes/BlaqSSD/work/code/blaqreel-bridge/docs/step1
+  --dart-define=BLAQ_REEL_CAPTURE=<code>/blaqreel-bridge/docs/step1
 ```
 
 - Without `BLAQ_REEL_SCREENS` it shows Say it.
@@ -65,7 +65,7 @@ Say it re-mounted (`say-it-again.png`) matches the first mount exactly: 0 pixels
 
 The catalogue image the brief named (`Khumio/khumio/app_reels/out/studio/catalogue/screen-1-0.png`, 18 Oct) is stale. Against it, 4.4% of pixels differ, almost all of them at the foot: that image predates the change that drew the phone with nothing at its foot (bottom inset 34 → 0), so the dock sits 20 px higher in it. That is why a fresh reference was drawn from the same code.
 
-The comparison script decodes through ffmpeg (there is no Pillow) and is at `/private/tmp/claude-501/-Volumes-BlaqSSD-work-code-Khumio/d6c154db-383c-4c11-a133-df532ecdd4ea/scratchpad/pixdiff.py`.
+The comparison script decodes through ffmpeg (there is no Pillow) and is at `<scratch>/pixdiff.py`.
 
 ## Proof 4 · Hot reload reaches it
 

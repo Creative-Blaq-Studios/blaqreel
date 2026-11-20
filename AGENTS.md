@@ -247,10 +247,11 @@ changelog.
   invented claims.
 - Commits: plain, imperative subject; a body that says why. **No AI
   attribution or co-author trailers.**
-- The repository, `Creative-Blaq-Studios/blaqreel`, is MIT licensed and
-  is being made private; its history was public, so write every file as
-  if it may be read outside the studio. Ordinary pushes to `main` are fine;
-  ask before anything that changes its visibility, creates releases, or
-  publishes the package. Nothing private goes in: no keys, no machine
-  paths, no client app's code or screens (Khumio, the studio's own app, is
-  the one example).
+- The repository, `Creative-Blaq-Studios/blaqreel`, is public and MIT
+  licensed: every file, commit message, branch and tag is read outside the
+  studio, and so is the history. Ordinary pushes to `main` are fine; ask
+  before anything that changes its visibility, creates releases, or
+  publishes the package. Nothing private goes in: no keys or tokens, no
+  `.env` files, no machine paths (`/Volumes/...`, `/Users/...`, an
+  agent's scratch folder), no personal data, and no client app's code,
+  screens or name (Khumio, the studio's own app, is the one example).

@@ -1,6 +1,6 @@
 # Step 2 · Part 2: handles, paths you bend, and the shot rebuilt by hand
 
-Date: 2026-10-21. Worktrees: BlaqReel `flutter-bridge` (`/Volumes/BlaqSSD/work/code/blaqreel-bridge`), Khumio `flutter-bridge` (`/Volumes/BlaqSSD/work/code/khumio-bridge`, unchanged in this part).
+Date: 2026-10-21. Worktrees: BlaqReel `flutter-bridge` (`<code>/blaqreel-bridge`), Khumio `flutter-bridge` (`<code>/khumio-bridge`, unchanged in this part).
 
 **Result: done.** A script started from an empty scene that held only the Say it phone and its live screen. Using real pointer events and typed values in the editor, it rebuilt the step-1 shot:
 
@@ -67,13 +67,13 @@ When a press lands on several things, it picks in this order: the handle's squar
 Run it like this:
 
 ```bash
-cd /Volumes/BlaqSSD/work/code/khumio-bridge/khumio
+cd <code>/khumio-bridge/khumio
 flutter build macos --debug -t app_reels/editor_main.dart
 BLAQ_REEL_ROOT=$PWD BLAQ_REEL_REBUILD=<folder> BLAQ_REEL_TOUR_RENDER=1 BLAQ_REEL_FRAMES=1 BLAQ_REEL_FLOAT=1 \
   build/macos/Build/Products/Debug/khumio.app/Contents/MacOS/khumio
 ```
 
-It writes `<folder>/say_it-rebuilt.json` (an empty scene like `say_it.json`), edits only that file, writes a picture per step and `rebuild.json`, and quits. The launcher with a watchdog is `/private/tmp/claude-501/-Volumes-BlaqSSD-work-code-Khumio/d6c154db-383c-4c11-a133-df532ecdd4ea/scratchpad/step2p2/rebuild.sh`. The run took about 2½ minutes, including the 37 s render.
+It writes `<folder>/say_it-rebuilt.json` (an empty scene like `say_it.json`), edits only that file, writes a picture per step and `rebuild.json`, and quits. The launcher with a watchdog is `<scratch>/step2p2/rebuild.sh`. The run took about 2½ minutes, including the 37 s render.
 
 The steps (pictures in `part2/`):
 

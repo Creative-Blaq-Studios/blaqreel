@@ -1,7 +1,7 @@
 {
   "shot": "say-it-lift",
   "script": "app_reels/shots/say_it.json",
-  "clip": "/private/tmp/claude-501/-Volumes-BlaqSSD-work-code-Khumio/d6c154db-383c-4c11-a133-df532ecdd4ea/scratchpad/final-b/say-it-lift.mp4",
+  "clip": "<scratch>/final-b/say-it-lift.mp4",
   "size": [
     1080,
     1920

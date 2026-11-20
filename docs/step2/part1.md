@@ -1,6 +1,6 @@
 # Step 2 · Part 1: the scene document, the evaluator, and the editor shell
 
-Date: 2026-10-21. Worktrees: BlaqReel `flutter-bridge` (`/Volumes/BlaqSSD/work/code/blaqreel-bridge`), Khumio `flutter-bridge` (`/Volumes/BlaqSSD/work/code/khumio-bridge`).
+Date: 2026-10-21. Worktrees: BlaqReel `flutter-bridge` (`<code>/blaqreel-bridge`), Khumio `flutter-bridge` (`<code>/khumio-bridge`).
 
 **Result:** the editor opens on Say it as a Mac app with Layers, a live Viewport, an Inspector and a Timeline. A scripted run used real pointer events to do every step on the "done when" list:
 
@@ -126,12 +126,12 @@ Keys: Space plays and pauses; ⌘S saves; ⌘R reads the file again; ← and →
 ## How to run it
 
 ```bash
-cd /Volumes/BlaqSSD/work/code/khumio-bridge/khumio
+cd <code>/khumio-bridge/khumio
 flutter run -d macos -t app_reels/editor_main.dart          # the editor on app_reels/shots/say_it.json
 ```
 
 - The window is 1600×960 (`BLAQ_REEL_WINDOW=WxH` to change it). `BLAQ_REEL_FLOAT=1` keeps it above other windows for scripted runs.
-- **The tour:** build once with `flutter build macos --debug -t app_reels/editor_main.dart`, then launch `build/macos/Build/Products/Debug/khumio.app/Contents/MacOS/khumio` with `BLAQ_REEL_ROOT=$PWD BLAQ_REEL_TOUR=<folder> BLAQ_REEL_FLOAT=1`. Add `BLAQ_REEL_TOUR_RENDER=1 BLAQ_REEL_FRAMES=1` to also press Render and keep the render's frames. The tour edits a copy of the scene (in `<folder>`), writes a picture per step and `tour.json`, and quits. The launcher with a watchdog is `/private/tmp/claude-501/-Volumes-BlaqSSD-work-code-Khumio/d6c154db-383c-4c11-a133-df532ecdd4ea/scratchpad/step2/tour.sh`.
+- **The tour:** build once with `flutter build macos --debug -t app_reels/editor_main.dart`, then launch `build/macos/Build/Products/Debug/khumio.app/Contents/MacOS/khumio` with `BLAQ_REEL_ROOT=$PWD BLAQ_REEL_TOUR=<folder> BLAQ_REEL_FLOAT=1`. Add `BLAQ_REEL_TOUR_RENDER=1 BLAQ_REEL_FRAMES=1` to also press Render and keep the render's frames. The tour edits a copy of the scene (in `<folder>`), writes a picture per step and `tour.json`, and quits. The launcher with a watchdog is `<scratch>/step2/tour.sh`.
 - `app_reels/shot_main.dart` still plays or renders a scene on its own, as in step 1.
 
 ## Evidence (this folder)

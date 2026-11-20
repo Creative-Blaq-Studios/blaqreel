@@ -22,9 +22,7 @@ your platforms or your pubspec changes beyond that one line. Everything
 lives in the app's own `app_reels/` folder.
 
 > Status: 0.6, early. In use on Khumio, Creative Blaq Studios' finance app.
-> MIT licensed. The repository is private: you need access to
-> `Creative-Blaq-Studios/blaqreel` on GitHub. Expect the formats to change
-> before 1.0.
+> MIT licensed. Expect the formats to change before 1.0.
 
 ## What a film can do
 
@@ -68,15 +66,13 @@ every edit.
 ## Quick start
 
 You need a Mac with Xcode and a Metal GPU (any Apple silicon Mac),
-Flutter 3.47 or newer, FFmpeg with libx264, and access to the repository.
-In your Flutter app's folder, ask your AI agent (Claude Code, Codex,
-Cursor or another):
+Flutter 3.47 or newer, and FFmpeg with libx264. In your Flutter app's
+folder, ask your AI agent (Claude Code, Codex, Cursor or another):
 
-> Install BlaqReel in this Flutter app. Its install guide is INSTALL.md in
-> the private GitHub repository Creative-Blaq-Studios/blaqreel (read it
-> with `gh api -H "Accept: application/vnd.github.raw"
-> repos/Creative-Blaq-Studios/blaqreel/contents/INSTALL.md`). Then make a
-> 30-second vertical promo of sharing a wallet and Say it.
+> Install BlaqReel in this Flutter app. Its install guide is
+> https://github.com/Creative-Blaq-Studios/blaqreel/blob/main/INSTALL.md
+> (or `curl -fsSL https://raw.githubusercontent.com/Creative-Blaq-Studios/blaqreel/main/INSTALL.md`).
+> Then make a 30-second vertical promo of the app's main feature.
 
 It asks you a few questions, shows you a draft to leave notes on, and
 renders the film once you say yes. The same, by hand:
@@ -172,7 +168,7 @@ The docs site renders everything below, with the technique gallery:
 | [`docs-site/`](docs-site) | The docs site, built from the Markdown above and the technique gallery. |
 | [`AGENTS.md`](AGENTS.md) | The rules for AI agents working on BlaqReel itself. |
 
-## Developing
+## Developing and contributing
 
 ```bash
 cd blaq_reel
@@ -184,6 +180,9 @@ flutter test      # must pass
 Every change to what BlaqReel can do ships with its documentation in the
 same commit; [`AGENTS.md`](AGENTS.md) says which files go with which
 code, and [Developing BlaqReel](docs/guide/developing.md) has the rest.
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to report a bug or send a
+change, and [SECURITY.md](SECURITY.md) how to report a security problem
+privately.
 
 ## Licence
 

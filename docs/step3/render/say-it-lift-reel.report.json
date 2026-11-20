@@ -1,7 +1,7 @@
 {
   "shot": "say-it-lift",
-  "script": "/Volumes/BlaqSSD/work/code/khumio-bridge/khumio/app_reels/shots/say_it.reel",
-  "clip": "/private/tmp/claude-501/-Volumes-BlaqSSD-work-code-Khumio/d6c154db-383c-4c11-a133-df532ecdd4ea/scratchpad/step3/render-reel2/say-it-lift.mp4",
+  "script": "<code>/khumio-bridge/khumio/app_reels/shots/say_it.reel",
+  "clip": "<scratch>/step3/render-reel2/say-it-lift.mp4",
   "size": [
     1080,
     1920

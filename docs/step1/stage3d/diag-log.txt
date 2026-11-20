@@ -6,4 +6,4 @@ flutter: The Dart VM service is listening on http://127.0.0.1:55081/unCVaU1etfc=
 [stage3d] cardFrozen: fps 117.9  build p50 0.88  p90 1.05  p99 2.09  max 3.19 ms (n=1416)  raster p50 1.38  p90 2.88  p99 15.45  max 45.34 ms (n=1416)
 [stage3d] measuring screenOnly…
 [stage3d] screenOnly: fps 116.3  build p50 0.88  p90 1.46  p99 2.66  max 31.41 ms (n=1397)  raster p50 0.33  p90 0.62  p99 1.05  max 3.76 ms (n=1397)
-[stage3d] done: /Volumes/BlaqSSD/work/code/blaqreel-bridge/docs/step1/stage3d
+[stage3d] done: <code>/blaqreel-bridge/docs/step1/stage3d

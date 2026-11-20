@@ -14,7 +14,7 @@ Date: 2026-10-22. Worktree `blaqreel-fast-stills`, branch `fast-stills` (off `or
   - a 0.8 s `crossfade` (one camera through it);
   - `stats` 7.4 s: words, the second `StatCard` lifted and moved;
   - a film-level title over the first scene, and a music pad (`sfx --pad 21`), no voice.
-- Every command took the lock `/Volumes/BlaqSSD/work/code/.blaqreel-render-lock` by name. No voice-over, so nothing reached `~/.blaqreel`.
+- Every command took the lock `<code>/.blaqreel-render-lock` by name. No voice-over, so nothing reached `~/.blaqreel`.
 
 **The machine:** an M4 Mac mini (10 cores, 24 GB), load average 12.7–15.8 for every number below until the last batch (19.8–28.8): another account's Dart tooling kept about seven cores busy all along. Each case was run two or three times; the spread was under 1.3 s for stills and 6 s for renders.
 

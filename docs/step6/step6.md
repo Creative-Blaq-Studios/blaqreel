@@ -1,6 +1,6 @@
 # Step 6: export
 
-Date: 2026-10-22. Worktrees: BlaqReel `step6-export` (`/Volumes/BlaqSSD/work/code/blaqreel-s6-export`), Khumio `step6-export` (`/Volumes/BlaqSSD/work/code/khumio-s6-export`). Both have flutter-bridge merged in, with steps 5 and 7.
+Date: 2026-10-22. Worktrees: BlaqReel `step6-export` (`<code>/blaqreel-s6-export`), Khumio `step6-export` (`<code>/khumio-s6-export`). Both have flutter-bridge merged in, with steps 5 and 7.
 
 **Result: done.** This is the owner's Q11 choice (Export A · Formats A), built:
 
@@ -210,10 +210,10 @@ The 13 files themselves are in Khumio's `app_reels/out/export/khumio-promo/`, wh
 To run them again:
 
 ```bash
-cd /Volumes/BlaqSSD/work/code/khumio-s6-export/khumio
+cd <code>/khumio-s6-export/khumio
 flutter build macos --debug -t app_reels/editor_main.dart
 dart run blaq_reel export app_reels/shots/promo.reel --list
-dart run blaq_reel export app_reels/shots/promo.reel --lock /Volumes/BlaqSSD/work/code/.blaqreel-render-lock
+dart run blaq_reel export app_reels/shots/promo.reel --lock <code>/.blaqreel-render-lock
 dart run blaq_reel repeat app_reels/shots/promo.reel --runs 2 --job clip-03-9x16   # under the lock
 ```
 

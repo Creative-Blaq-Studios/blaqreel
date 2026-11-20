@@ -1,6 +1,6 @@
 # Step 7: Claude and notes
 
-Date: 2026-10-22. Worktrees: BlaqReel `step7-notes` (`/Volumes/BlaqSSD/work/code/blaqreel-s7-notes`), Khumio `step7-notes` (`/Volumes/BlaqSSD/work/code/khumio-s7-notes`). Both branches have `flutter-bridge` merged in, with the shared pass (BlaqReel `3686614`, `ba187c2`; Khumio `642e499`).
+Date: 2026-10-22. Worktrees: BlaqReel `step7-notes` (`<code>/blaqreel-s7-notes`), Khumio `step7-notes` (`<code>/khumio-s7-notes`). Both branches have `flutter-bridge` merged in, with the shared pass (BlaqReel `3686614`, `ba187c2`; Khumio `642e499`).
 
 **Result: done.** This is the owner's Q10 choice (Where A · Changes A), built:
 
@@ -131,13 +131,13 @@ Edits are applied to the full script, notes included. Because a `find` must matc
 To run it:
 
 ```bash
-cd /Volumes/BlaqSSD/work/code/khumio-s7-notes/khumio
+cd <code>/khumio-s7-notes/khumio
 flutter build macos --debug -t app_reels/editor_main.dart
 BLAQ_REEL_ROOT=$PWD BLAQ_REEL_NOTES_TOUR=<folder> BLAQ_REEL_WINDOW=1800x1030 \
   build/macos/Build/Products/Debug/khumio.app/Contents/MacOS/khumio
 ```
 
-The launcher with a watchdog is `/private/tmp/claude-501/-Volumes-BlaqSSD-work-code-Khumio/d6c154db-383c-4c11-a133-df532ecdd4ea/scratchpad/s7/run.sh`.
+The launcher with a watchdog is `<scratch>/s7/run.sh`.
 
 ### Review rounds
 

@@ -130,10 +130,10 @@ All in Khumio's `app_reels/seams.dart`, `host.dart`, `kit.dart`.
 ## 5. Where things are
 
 - This branch: `fix-close-cull` (`ec68a66`, `f662c64`, this file), in the
-  main checkout `/Volumes/BlaqSSD/work/code/BlaqReel`. Local only.
+  main checkout `<code>/BlaqReel`. Local only.
 - The work that sat uncommitted on `render-3d` since 18 Oct (37 files) is
   kept on `render-3d-wip` (`cad1e96`), untouched.
-- Khumio worktree `/Volumes/BlaqSSD/work/code/khumio-fresh` (branch
+- Khumio worktree `<code>/khumio-fresh` (branch
   `reel-fresh`, uncommitted `khumio/app_reels/`): its
   `app_reels/editor/pubspec_overrides.yaml` points `blaq_reel` at this
   checkout. Local only, git-ignored; delete it once these fixes are on
@@ -179,7 +179,7 @@ in 4 min, the touch marks on every press in the MP4; `repeat --runs 2
 - From `khumio/`, `dart run blaq_reel` resolves BlaqReel from git `main`
   (only `app_reels/editor` is overridden to this checkout), so its `lsp`
   and `stills` commands do not know this branch's grammar. Run
-  `dart run /Volumes/BlaqSSD/work/code/BlaqReel/blaq_reel/bin/blaq_reel.dart
+  `dart run <code>/BlaqReel/blaq_reel/bin/blaq_reel.dart
   <command>` from `khumio/` until this is on `main`.
 
 ### Still open

@@ -2,6 +2,17 @@
 
 ## Unreleased (render-3d)
 
+### Ready for a public repository
+
+- **Installing needs no GitHub sign-in.** INSTALL.md step 2 now only
+  checks that GitHub can be reached, the GitHub CLI is no longer needed,
+  and the README, the quick start, the skill and the reference no longer
+  ask for access to a private repository.
+- **A licence, a security policy and a contributing guide** at the top of
+  the repository (`LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`), and the
+  package's pubspec names its repository, home page and issue tracker.
+- The build reports in `docs/` no longer name folders on one machine.
+
 ### A render that keeps segments starts each again as a still does
 
 - **Renders repeat after a tap.** Material's sparkle ink seeds each

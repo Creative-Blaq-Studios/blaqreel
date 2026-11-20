@@ -31,11 +31,13 @@ Evidence is in `docs/step1/stage3d/`: `results.json` (every number and all 285 d
 
 ```bash
 cd spikes/stage3d
-flutter build macos --profile                       # add --dart-define=DIAG=true for the diagnostic runs
+flutter build macos --profile \
+  --dart-define=OUT_DIR=$PWD/../../docs/step1/stage3d \
+  --dart-define=SCREEN_PNG=<a Khumio screen render>  # add --dart-define=DIAG=true for the diagnostic runs
 build/macos/Build/Products/Profile/stage3d.app/Contents/MacOS/stage3d
 ```
 
-It measures each mode for 12 s, runs the drift sweep, saves the PNGs and `results.json` to `docs/step1/stage3d/`, and quits (about 2 minutes). The settings are dart-defines: `OUT_DIR`, `SCREEN_PNG` (defaults to Khumio's Say it render, which it only reads), `MEASURE_SECONDS`, `SWEEP` (number of angles), `AUTORUN=false` (just orbit) and `DIAG`. The Flutter screen layer uses the real Khumio render; the live widget is the spike's own card.
+It measures each mode for 12 s, runs the drift sweep, saves the PNGs and `results.json` to `OUT_DIR`, and quits (about 2 minutes). The settings are dart-defines: `OUT_DIR` and `SCREEN_PNG` (Khumio's Say it render, which it only reads), both absolute paths and both needed, `MEASURE_SECONDS`, `SWEEP` (number of angles), `AUTORUN=false` (just orbit) and `DIAG`. The Flutter screen layer uses the real Khumio render; the live widget is the spike's own card.
 
 ## How the lock works
 

@@ -86,4 +86,4 @@ flutter: The Dart VM service is listening on http://127.0.0.1:57008/Jo_yLw1a3Ws=
 [stage3d] evidence left
 [stage3d] evidence front
 [stage3d] evidence right
-[stage3d] done: /Volumes/BlaqSSD/work/code/blaqreel-bridge/docs/step1/stage3d
+[stage3d] done: <code>/blaqreel-bridge/docs/step1/stage3d
