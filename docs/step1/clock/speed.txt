@@ -1,9 +1,0 @@
-load: 42.53 31.33 29.63
-setting                 wall s (3 runs)          × real time   ms/frame: draw  capture  to ffmpeg
-clock-only-direct        0.65  0.54  0.56   median  0.56   5.38×        0.9      5.3       0.0
-clock-only-vsync         1.02  0.83  0.86   median  0.86   3.47×        3.7      5.9       0.0
-stdin-medium             3.25  5.26  4.32   median  4.32   0.69×        0.9     10.6      29.6
-fifo-medium             10.29 12.22 12.04   median 12.04   0.25×        2.2    114.0       8.0
-fifo-medium-4-threads    8.62 11.12 13.60   median 11.12   0.27×        2.5    107.4       5.2
-stdin-veryfast           4.05  3.64  4.09   median  4.05   0.74×        0.8     11.6      31.3
-fifo-veryfast           11.77 11.06 13.44   median 11.77   0.25×        9.1    116.6       2.6

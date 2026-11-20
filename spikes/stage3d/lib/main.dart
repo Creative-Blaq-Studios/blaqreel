@@ -8,7 +8,7 @@
 //          WidgetComponent, casting a real shadow on the screen.
 //
 // With AUTORUN (the default) it runs every measurement, writes PNGs and
-// results.json to OUT_DIR, and quits. See docs/step1/stage3d.md.
+// results.json to OUT_DIR, and quits.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;

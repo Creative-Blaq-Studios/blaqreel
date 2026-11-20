@@ -2,7 +2,7 @@
 // of the built Mac app (as the editor's Render button does), and fails if
 // any frame differs by a single byte between launches. The guard step 1
 // asked for: a difference means something outside the frame clock reached
-// a frame (docs/step3/determinism.md has the case that made it necessary).
+// a frame (a 3D scene whose text drew differently each launch made it necessary).
 import 'dart:convert';
 import 'dart:io';
 

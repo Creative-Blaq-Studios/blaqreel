@@ -224,7 +224,7 @@ What an export makes, and where (`app_reels/out/export/<film>/`):
 
 ## Notes (step 7)
 
-Note pins, under `film` (pinned to the film level, on its clock, naming its titles) or under a `scene` (on its clock, naming its layers). Read, written, kept in the JSON, placed on the film's clock (`FilmDoc.pinnedNotes`) and shown as pins over the film ruler, on the canvas and in the Notes inspector. The editor writes them: you pin a note on a layer, a box or a moment, and Claude answers it by editing the script (see `docs/step7/step7.md`). Its reply goes in the thread with the id of the change it made, and the note's `change` names the latest.
+Note pins, under `film` (pinned to the film level, on its clock, naming its titles) or under a `scene` (on its clock, naming its layers). Read, written, kept in the JSON, placed on the film's clock (`FilmDoc.pinnedNotes`) and shown as pins over the film ruler, on the canvas and in the Notes inspector. The editor writes them: you pin a note on a layer, a box or a moment, and Claude answers it by editing the script. Its reply goes in the thread with the id of the change it made, and the note's `change` names the latest.
 
 ```
     note "The card lands too hard." by dan

@@ -2,10 +2,10 @@
 # Runs every proof for the frame clock spike: fresh launches of the built app,
 # then byte-for-byte comparisons of their frames.
 #   flutter build macos --release && tool/proofs.sh
-# Evidence goes to docs/step1/clock/; raw frames (330 MB a run) to build/raw/.
+# Evidence goes to build/proofs/; raw frames (330 MB a run) to build/raw/.
 set -uo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
-docs="$(cd "$here/../.." && pwd)/docs/step1/clock"
+docs="$here/build/proofs"
 raw="$here/build/raw"
 runs="$docs/runs"; cmp="$docs/compare"
 mkdir -p "$runs" "$cmp" "$raw"

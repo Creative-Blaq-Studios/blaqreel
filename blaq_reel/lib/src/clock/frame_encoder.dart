@@ -67,7 +67,7 @@ List<String> encoderArgs(
 enum FrameTransport {
   /// Through FFmpeg's stdin, written by this isolate's `IOSink`, the next
   /// frame drawn while the last one is written. The faster of the two in
-  /// the spike (docs/step1/clock.md): about 30 ms for a 1280×720 frame.
+  /// the clock spike (spikes/clock): about 30 ms for a 1280×720 frame.
   stdin,
 
   /// Through a named pipe that a second isolate writes with blocking

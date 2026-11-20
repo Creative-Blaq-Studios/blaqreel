@@ -8,4 +8,4 @@ tool/proofs.sh     # every proof run and comparison
 tool/speed.sh      # the speed table
 ```
 
-The findings, numbers and how to run each part: `../../docs/step1/clock.md`.
+The findings and numbers were written up in `docs/step1/clock.md`, since removed; the repository's history has it.

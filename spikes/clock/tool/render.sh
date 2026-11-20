@@ -2,7 +2,7 @@
 # Launches the built spike once, fresh, to render on its own clock, and waits
 # for it to quit (killing it after 10 minutes).
 #   tool/render.sh <out dir> [<raw frames dir>] [KEY=VALUE ...]
-# e.g. tool/render.sh ../../docs/step1/clock/run-a /tmp/raw-a CLOCK_CUBE=1
+# e.g. tool/render.sh build/proofs/run-a /tmp/raw-a CLOCK_CUBE=1
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 out="$1"; shift

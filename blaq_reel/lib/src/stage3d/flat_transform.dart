@@ -8,7 +8,7 @@
 // so a glyph's anti-aliased edge picks up whatever bytes that memory last
 // held. Text under the camera's perspective therefore came out 1 to 3
 // levels in 255 different from launch to launch
-// (docs/step3/determinism.md). Flat text does not have the problem: its
+// (found when renders of one 3D scene differed). Flat text does not have the problem: its
 // glyphs snap to pixels and are read at texel centres, which is why the
 // step-1 clock proof repeated.
 //

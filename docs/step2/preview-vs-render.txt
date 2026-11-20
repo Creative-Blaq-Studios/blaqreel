@@ -1,8 +1,0 @@
-f036.png vs stage-f036.png: 1080x1920, 0 px (0.000%) differ by >16/255, max 2; rows (logical px): 
-f036.png vs stage-f036.png: 1080x1920, 0 px (0.000%) differ by >2/255, max 2; rows (logical px): 
-f072.png vs stage-f072.png: 1080x1920, 0 px (0.000%) differ by >16/255, max 2; rows (logical px): 
-f072.png vs stage-f072.png: 1080x1920, 0 px (0.000%) differ by >2/255, max 2; rows (logical px): 
-f096.png vs stage-f096.png: 1080x1920, 0 px (0.000%) differ by >16/255, max 2; rows (logical px): 
-f096.png vs stage-f096.png: 1080x1920, 0 px (0.000%) differ by >2/255, max 2; rows (logical px): 
-f132.png vs stage-f132.png: 1080x1920, 0 px (0.000%) differ by >16/255, max 2; rows (logical px): 
-f132.png vs stage-f132.png: 1080x1920, 0 px (0.000%) differ by >2/255, max 2; rows (logical px): 

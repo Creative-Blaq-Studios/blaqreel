@@ -12,6 +12,11 @@
   the repository (`LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`), and the
   package's pubspec names its repository, home page and issue tracker.
 - The build reports in `docs/` no longer name folders on one machine.
+- **The agents' build notes are gone from the tree** (`docs/HANDOFF.md`,
+  `docs/fresh/`, `docs/step1/` to `step7/`): about 135 MB of reports and
+  test media on how the Mac path was built, written for the agents doing
+  it. The history keeps them; the guides and the skill never needed them.
+- The docs site's packages are updated (`npm audit fix`).
 
 ### A render that keeps segments starts each again as a still does
 

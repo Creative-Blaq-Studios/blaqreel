@@ -1,7 +1,7 @@
 #!/bin/bash
 # Times the render three times over for each setting, interleaved (the
 # machine's load changes as it goes), with no hashing, raw dumps or PNGs.
-#   tool/speed.sh > ../../docs/step1/clock/speed.txt
+#   tool/speed.sh > build/speed.txt
 set -uo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 out="$here/build/speed"
