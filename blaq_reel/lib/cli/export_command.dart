@@ -61,7 +61,7 @@ class ExportCommand extends Command<int> {
     // The app is the film's (as render and stills find it), and its build
     // is made again first when anything it is made from has changed.
     final root = appRootOf(script.path, Directory.current.path);
-    final app = await macAppOf(
+    final app = await renderAppOf(
       r,
       usage,
       root: root,

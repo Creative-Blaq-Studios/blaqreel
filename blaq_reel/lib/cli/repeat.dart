@@ -139,7 +139,7 @@ class RepeatCommand extends Command<int> {
     // The app is the script's (as render and stills find it), and its build
     // is made again first when anything it is made from has changed.
     final root = appRootOf(scene.path, Directory.current.path);
-    final app = await macAppOf(
+    final app = await renderAppOf(
       r,
       usage,
       root: root,
@@ -288,7 +288,7 @@ class RepeatCommand extends Command<int> {
 
 /// The executable to launch: [given] (a .app is opened to its binary), or
 /// the one app in the [mode]'s build folder against the current folder, as
-/// it is (no staleness check: the commands use [macAppOf]).
+/// it is (no staleness check: the commands use [renderAppOf]).
 String builtAppExecutable(String? given, String mode, String usage) {
   // The bundle's executable, as its Info.plist names it (a debug build
   // keeps dylibs beside it).

@@ -1,0 +1,17 @@
+name: headless_spike
+description: "Spike: BlaqReel's 3D stage drawn in Flutter's headless runner, with no Xcode and no desktop build, on a Mac and on Linux."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.2
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  blaq_reel:
+    path: ../../blaq_reel
+
+flutter:
+  uses-material-design: true

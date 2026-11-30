@@ -2,6 +2,77 @@
 
 ## Unreleased (render-3d)
 
+### A film renders with no Xcode build
+
+- **A headless lane, and it is the default.** `render`, `stills`,
+  `export`, `repeat` and `build` now draw a film in the app's headless
+  build unless told otherwise: the app's Dart and assets as a bundle
+  (`flutter build bundle`), started in the runner every Flutter SDK
+  carries with Impeller, Metal and Flutter GPU on. No Xcode project is
+  built, nothing is signed and there is no window. Khumio's headless
+  build takes about half a minute where its Mac app takes two; its launch
+  film (996 frames, sound) renders in under a minute once built, and
+  two renders match on every frame, byte for byte. Stills, the warm app,
+  drafts, motion blur, every kind of export (shapes, clips, see-through
+  ProRes and WebM, layers) and `repeat` all run in it.
+- **`--lane headless|app`** picks, on `render`, `stills`, `export`,
+  `repeat` and `build`. Without it: `--mode` alone means the Mac app (a
+  mode names one of its builds), then `BLAQ_REEL_LANE`, then `lane:` in
+  `app_reels/reel.yaml`, then headless. `edit` always uses the Mac app:
+  the editor has a window. Scripts that pass `--mode` render as before.
+- **What differs headless.** It is a debug build (frames took the same
+  time; assertions are on). A plugin's native side is not there, as in a
+  widget test. Frames are alike but not the same bytes as the Mac app's
+  (0.995 SSIM on average over a 996-frame film), so keep one film in one
+  lane. A package with native code still needs a C compiler during the
+  build (the Command Line Tools have one). The reference has each of
+  these under "The build, the lock and the watchdog".
+- **Shaders are made right for a Mac.** A bundle build packs its assets
+  as Android's whatever platform is named. After it, the headless build
+  copies flutter_scene's Metal shaders in from the package and compiles
+  every fragment shader again for Metal with Flutter's own compiler, and
+  says how many; one whose source it cannot find is named.
+- **A warm app is told apart by its build in both lanes.** A headless
+  build's launcher names its build, and the render app reads that name
+  (its own executable is Flutter's runner, the same for every app).
+
+### Xcode is optional
+
+- **`doctor` no longer fails without Xcode.** Its first heading is now
+  "Rendering a film on this Mac": macOS, a Metal GPU and the command line
+  tools. Xcode, its first launch and CocoaPods have a heading of their
+  own, "The Mac app: the editor and --lane app", and are ○ when missing,
+  never ✗. In `--json` those checks are in the group `mac-app` with
+  `required: false`; their ids are the same.
+- **`doctor` checks the headless runner.** A new required line under
+  "This machine" says whether this Flutter holds `flutter_tester` (and on
+  a Mac the shader compiler), with `flutter precache --universal` as its
+  fix.
+- **"built" counts either lane.** The film package's last line is ✓ when
+  the headless build or the Mac app's profile build is there, and its fix
+  is `dart run blaq_reel build`.
+- **The setup guides say what a film needs.** INSTALL.md, the README, the
+  quick start, the setup guide, the skill and the reference now ask for a
+  Mac with a Metal GPU, the command line tools, Flutter and FFmpeg, and
+  name Xcode as optional: for the editor and `--lane app`. Rendering
+  without Xcode has so far been run on Macs that also have Xcode;
+  INSTALL.md says so.
+
+### Found by rendering a film in a debug build
+
+- **A scene with a pointer over a screen draws in a debug build.** The
+  stage asked what shape the pointer takes with `visitChildElements`
+  while it was building, which a debug build's framework refuses: the
+  whole scene drew as an error box (Khumio's sharing scene, at
+  `--mode debug` and in the headless runner). It walks with
+  `visitChildren` now. The profile build never checked, so its films are
+  the same.
+- **A render says why a screen drew as an error.** Flutter prints its
+  errors through a throttled printer that waits on a timer, and a render
+  holds the clock, so the error never reached the log. A render and an
+  export job now write each kind of framework error to the log at once,
+  as `blaq_reel shot: error: …` with its stack.
+
 ### Ready for a public repository
 
 - **Installing needs no GitHub sign-in.** INSTALL.md step 2 now only

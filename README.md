@@ -14,7 +14,7 @@
 BlaqReel puts your app's real widgets, running live, on a 3D phone. A
 camera moves round it, parts of the screen lift off the glass, and words,
 music and a voice-over play over it. The film is a plain-text script
-that your AI agent writes for you, and a Mac build of your app renders it
+that your AI agent writes for you, and your app itself renders it on a Mac,
 frame by frame. Change the app, render again, and the film follows.
 
 It is a dev dependency: nothing ships in your app, and nothing in `lib/`,
@@ -65,8 +65,9 @@ every edit.
 
 ## Quick start
 
-You need a Mac with Xcode and a Metal GPU (any Apple silicon Mac),
-Flutter 3.47 or newer, and FFmpeg with libx264. In your Flutter app's
+You need a Mac with a Metal GPU (any Apple silicon Mac), Flutter 3.47 or
+newer, and FFmpeg with libx264. Xcode is optional: films render without
+it, and only the Mac editor is built with it. In your Flutter app's
 folder, ask your AI agent (Claude Code, Codex, Cursor or another):
 
 > Install BlaqReel in this Flutter app. Its install guide is
@@ -115,7 +116,8 @@ any text editor or in the Mac editor (`dart run blaq_reel edit`), and
 
 | Needed | For |
 | --- | --- |
-| A Mac with Xcode and a Metal GPU (any Apple silicon Mac) | rendering films, the editor |
+| A Mac with a Metal GPU (any Apple silicon Mac) and Apple's command line tools (`xcode-select --install`) | rendering films |
+| Xcode (optional) | the Mac editor, and rendering in the Mac app (`--lane app`) |
 | Flutter 3.47 or newer (Dart 3.12+) | everything |
 | FFmpeg with libx264 (`brew install ffmpeg`) | encoding and sound |
 | Kokoro, optional (`dart run blaq_reel voice setup`) | a free local voice-over |

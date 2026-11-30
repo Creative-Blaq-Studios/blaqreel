@@ -1,8 +1,8 @@
-// `blaq_reel build`: makes the app's Mac build (when it is missing or
-// stale) and nothing else, so it can start in the background straight
-// after `init`, while the host, the kit and the film are written. The
-// build after the host and kit is then an incremental one: about a minute,
-// where a first build takes two to four.
+// `blaq_reel build`: makes the app's build in its lane (the headless
+// bundle, or the Mac app) when it is missing or stale, and nothing else,
+// so it can start in the background straight after `init`, while the
+// host, the kit and the film are written. The build after the host and
+// kit is then an incremental one.
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
@@ -27,11 +27,11 @@ class BuildCommand extends Command<int> {
 
   @override
   String get description =>
-      'Make the Mac build of the app (when it is missing or stale) and '
+      'Make the build a film renders in (when it is missing or stale) and '
       'nothing else: start it in the background straight after init.';
 
   @override
-  String get invocation => 'blaq_reel build [--mode debug]';
+  String get invocation => 'blaq_reel build [--lane app [--mode debug]]';
 
   @override
   Future<int> run() async {
@@ -47,14 +47,19 @@ class BuildCommand extends Command<int> {
     }
     if (memoryNote(memoryPressure()) case final note?) stderr.writeln(note);
     final watch = Stopwatch()..start();
-    final app = await macAppOf(
+    final app = await renderAppOf(
       r,
       usage,
       root: root,
       log: (m) => stdout.writeln('  $m'),
     );
     final secs = (watch.elapsedMilliseconds / 1000).toStringAsFixed(1);
-    stdout.writeln('The Mac build is ready ($secs s): $app');
+    final what = r['app'] != null
+        ? 'build'
+        : laneOf(r, usage, root: root) == headlessLane
+        ? 'headless build'
+        : 'Mac build';
+    stdout.writeln('The $what is ready ($secs s): $app');
     return 0;
   }
 }

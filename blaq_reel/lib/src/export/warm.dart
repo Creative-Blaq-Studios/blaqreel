@@ -98,11 +98,19 @@ class WarmState {
   }
 }
 
+/// The environment variable a headless build's launcher names its build
+/// in, with the `=` that follows it: the launcher's line is
+/// `export BLAQ_REEL_BUILD_ID='…'`.
+const buildIdMark = 'BLAQ_REEL_BUILD_ID=';
+
 /// Which build the executable [exe] is: its own and its compiled Dart's
-/// paths, sizes and times. The app works out the same for itself, so a
-/// warm app of another build (rebuilt since) is never asked.
+/// paths, sizes and times; or, for a headless build's launcher (a small
+/// script), the build it names ([buildIdMark]). The app works out the
+/// same for itself ([ownBuildIdentity]), so a warm app of another build
+/// (rebuilt since) is never asked.
 String buildIdentityOf(String exe) {
   final f = File(exe).absolute;
+  if (_launcherBuild(f) case final named?) return named;
   final contents = f.parent.parent.path;
   return [
         f.path,
@@ -116,6 +124,35 @@ String buildIdentityOf(String exe) {
         return '$path:${st.size}:${st.modified.millisecondsSinceEpoch}';
       })
       .join(';');
+}
+
+/// The build a headless launcher [f] names, or null when [f] is not one
+/// (a Mac app's executable is no short script).
+String? _launcherBuild(File f) {
+  try {
+    if (!f.existsSync() || f.lengthSync() > 16 * 1024) return null;
+    final text = f.readAsStringSync();
+    if (!text.startsWith('#!')) return null;
+    final m = RegExp(
+      "^export ${RegExp.escape(buildIdMark)}'([^']*)'\\s*\$",
+      multiLine: true,
+    ).firstMatch(text);
+    return m?.group(1);
+  } on Object {
+    // Not text: an executable.
+    return null;
+  }
+}
+
+/// Which build this process is: the one its launcher named (a headless
+/// build, whose executable is Flutter's runner, the same for every app),
+/// else [buildIdentityOf] its own executable.
+String ownBuildIdentity([Map<String, String>? environment]) {
+  final key = buildIdMark.substring(0, buildIdMark.length - 1);
+  final named = (environment ?? Platform.environment)[key];
+  return named != null && named.isNotEmpty
+      ? named
+      : buildIdentityOf(Platform.resolvedExecutable);
 }
 
 /// Whether process [pid] is running.

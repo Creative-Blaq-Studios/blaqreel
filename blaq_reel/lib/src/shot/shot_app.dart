@@ -32,7 +32,7 @@ import '../doc/film.dart';
 import '../export/job.dart';
 import '../export/plan.dart';
 import '../export/still_keys.dart';
-import '../export/launch.dart' show RenderLock;
+import '../export/launch.dart' show RenderLock, appLineMark;
 import '../export/stills.dart';
 import '../export/warm.dart';
 import '../time.dart';
@@ -318,6 +318,23 @@ class ShotConfig {
   }
 }
 
+/// Sends the framework's errors to the render's log at once, each kind
+/// once: its own printer is throttled on a timer the held frame clock
+/// never runs, so a screen that drew as an error (a debug build's red
+/// box) left no line saying why.
+void _reportErrorsAtOnce() {
+  final said = <String>{};
+  FlutterError.onError = (details) {
+    final what = details.exceptionAsString();
+    if (!said.add(what) || said.length > 20) return;
+    stdout.writeln(
+      '[${DateTime.now().toIso8601String()}] ${appLineMark}error: $what'
+      '${details.context == null ? '' : ' (${details.context})'}\n'
+      '${details.stack ?? ''}',
+    );
+  };
+}
+
 /// Opens the shot [script] (a JSON file, against the app's folder) in a
 /// window: the app's `app_reels/shot_main.dart` is only
 ///
@@ -341,6 +358,7 @@ void blaqReelShot({
     final dir = reelAppFolder(root);
     if (dir != null) Directory.current = dir;
     var config = ShotConfig.read(script);
+    if (config.out != null || config.job != null) _reportErrorsAtOnce();
     var film = FilmDoc.load(config.script)..swapGrounds(config.grounds);
     final draftOut = config.out;
     if (config.draft && config.job == null && draftOut != null) {
@@ -604,7 +622,7 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
       pid: pid,
       port: server.port,
       token: WarmState.newToken(),
-      build: buildIdentityOf(Platform.resolvedExecutable),
+      build: ownBuildIdentity(),
       protocol: warmProtocol,
     );
     _serveLog = File('$statePath.log').openWrite();
@@ -762,7 +780,7 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
   /// [stillKey]): this build, the grounds swapped for this launch, the
   /// frame's alpha and ratio, and the voice-over's captions.
   Map<String, Object?> _stillLaunch() => {
-    'build': buildIdentityOf(Platform.resolvedExecutable),
+    'build': ownBuildIdentity(),
     'grounds': {for (final e in _config.grounds.entries) e.key: e.value.words},
     'alpha': _config.alpha,
     'ratio': _ratio,

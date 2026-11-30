@@ -7,7 +7,9 @@ what it needs.
 
 ## What you need
 
-- A Mac with Xcode and a Metal GPU (any Apple silicon Mac).
+- A Mac with a Metal GPU (any Apple silicon Mac) and Apple's command
+  line tools (`xcode-select --install`). Xcode is optional: films render
+  without it, and only the Mac editor is built with it.
 - Flutter 3.47 or newer.
 - FFmpeg with libx264 (`brew install ffmpeg`).
 

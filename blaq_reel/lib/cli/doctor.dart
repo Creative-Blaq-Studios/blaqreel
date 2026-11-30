@@ -3,12 +3,14 @@
 // with the exact fix; the command fails when something required is
 // missing. `--json` gives the same for an agent.
 //
-// On a Mac the editor and the 3D renderer come first: macOS with a Metal
-// GPU, Xcode, a Flutter new enough for flutter_scene, FFmpeg with libx264,
-// and the app's editor package (`app_reels/editor/`: its dependency on
-// blaq_reel, its macOS target with Flutter GPU on, the renderer's
-// entitlements, the launcher and a scene). Elsewhere it says plainly that
-// 3D rendering needs a Mac, and checks what still works there.
+// On a Mac what a film needs comes first: macOS with a Metal GPU, the
+// command line tools, a Flutter new enough for flutter_scene with its
+// headless runner, FFmpeg with libx264, and the app's film package
+// (`app_reels/editor/`: its dependency on blaq_reel, the launcher and a
+// scene; and, for the Mac app, its macOS target with Flutter GPU on and the
+// renderer's entitlements). Xcode is apart and optional: only the Mac app
+// (the editor, `--lane app`) is built with it. Elsewhere it says plainly
+// that 3D rendering needs a Mac, and checks what still works there.
 import 'dart:convert';
 import 'dart:io';
 
@@ -20,6 +22,7 @@ import '../src/narration/deliver_ffmpeg.dart';
 import 'brief.dart';
 import 'categories.dart';
 import 'clips.dart';
+import 'headless_app.dart' show HeadlessHost;
 import 'hero.dart';
 import 'mac_app.dart' show defaultBuildMode;
 import 'mac_setup.dart';
@@ -76,10 +79,13 @@ class DoctorCheck {
 
 /// Group headings, in the order they print.
 const doctorGroups = {
-  'mac': 'The Mac editor and 3D renderer',
+  'mac': 'Rendering a film on this Mac',
   'machine': 'This machine',
+  'mac-app':
+      'The Mac app: the editor and --lane app (optional; films render '
+      'without it)',
   'app': 'The app',
-  'editor': "The app's Mac editor (app_reels/editor/)",
+  'editor': "The app's film package (app_reels/editor/)",
   'warnings': 'Hand-measured boxes (warnings only)',
   'narration': 'Narration (optional, unless the brief wants a voice-over)',
   'loops': 'Loops (optional)',
@@ -116,8 +122,10 @@ bool atLeast(String version, (int, int, int) floor) {
   return !version.substring(m.end).startsWith('-');
 }
 
-/// What this machine has for the Mac editor and renderer: macOS, a Metal
-/// GPU, Xcode and its command line tools (and CocoaPods, optional).
+/// What this Mac has for rendering a film (macOS, a Metal GPU, the command
+/// line tools), then, optional and under a heading of their own, what the
+/// Mac app is built with: Xcode, its first launch, CocoaPods. A film
+/// renders headless without them; the editor and `--lane app` need them.
 /// [isMac] false gives one line saying 3D rendering needs a Mac.
 Future<List<DoctorCheck>> machineChecks({
   required RunProcess run,
@@ -136,7 +144,7 @@ Future<List<DoctorCheck>> machineChecks({
             '2D phone).',
         ok: false,
         required: false,
-        fix: 'Set up and render 3D scenes on a Mac with Xcode.',
+        fix: 'Set up and render 3D scenes on a Mac.',
       ),
     ];
   }
@@ -189,18 +197,35 @@ Future<List<DoctorCheck>> machineChecks({
           'virtual machine without one cannot draw the 3D phone.',
     ),
   );
+  final tools = await _try(run, 'xcode-select', ['-p']);
+  out.add(
+    DoctorCheck(
+      g,
+      'command-line-tools',
+      tools?.exitCode == 0
+          ? 'command line tools (git, and clang for a package with native '
+                'code): ${_first(tools!.stdout)}'
+          : 'command line tools (git, and clang for a package with native '
+                'code)',
+      ok: tools?.exitCode == 0,
+      fix: 'xcode-select --install',
+    ),
+  );
+  const a = 'mac-app';
   final xcode = await _try(run, 'xcodebuild', ['-version']);
   final hasXcode = xcode != null && xcode.exitCode == 0;
   out.add(
     DoctorCheck(
-      g,
+      a,
       'xcode',
       hasXcode
           ? '${_first(xcode.stdout)} (xcodebuild)'
-          : 'Xcode (xcodebuild builds the Mac editor)',
+          : 'Xcode (builds the Mac app: the editor, `edit`, and --lane app)',
       ok: hasXcode,
+      required: false,
       fix:
-          'Install Xcode from the App Store, then: sudo xcode-select -s '
+          'Only for the editor or --lane app. Install Xcode from the App '
+          'Store, then: sudo xcode-select -s '
           '/Applications/Xcode.app/Contents/Developer && sudo xcodebuild '
           '-runFirstLaunch',
     ),
@@ -209,33 +234,22 @@ Future<List<DoctorCheck>> machineChecks({
     final first = await _try(run, 'xcodebuild', ['-checkFirstLaunchStatus']);
     out.add(
       DoctorCheck(
-        g,
+        a,
         'xcode-setup',
         first?.exitCode == 0
             ? "Xcode's first launch done, licence accepted"
             : "Xcode's first launch (its components and licence)",
         ok: first?.exitCode == 0,
+        required: false,
         fix:
             'sudo xcodebuild -license accept && sudo xcodebuild -runFirstLaunch',
       ),
     );
   }
-  final tools = await _try(run, 'xcode-select', ['-p']);
-  out.add(
-    DoctorCheck(
-      g,
-      'command-line-tools',
-      tools?.exitCode == 0
-          ? 'Xcode command line tools: ${_first(tools!.stdout)}'
-          : 'Xcode command line tools',
-      ok: tools?.exitCode == 0,
-      fix: 'xcode-select --install',
-    ),
-  );
   final pod = await _try(run, 'pod', ['--version']);
   out.add(
     DoctorCheck(
-      g,
+      a,
       'cocoapods',
       pod?.exitCode == 0
           ? 'CocoaPods ${_first(pod!.stdout)}'
@@ -248,20 +262,31 @@ Future<List<DoctorCheck>> machineChecks({
   return out;
 }
 
-/// Flutter, new enough for flutter_scene, and FFmpeg with libx264 and the
-/// filters the mixes use.
+/// Flutter, new enough for flutter_scene, with the headless runner films
+/// render in (for [host], this machine's; no line where there is none or
+/// Flutter does not say where it is), and FFmpeg with libx264 and the
+/// filters the mixes use. [exists] says whether a file is there (a seam
+/// for tests).
 Future<List<DoctorCheck>> toolChecks({
   required RunProcess run,
   required String ffmpeg,
+  HeadlessHost? host,
+  bool Function(String path)? exists,
 }) async {
   const g = 'machine';
   final out = <DoctorCheck>[];
   final flutter = Platform.environment['FLUTTER'] ?? 'flutter';
   final f = await _try(run, flutter, ['--version', '--machine']);
   String? version;
+  String? flutterRoot;
   try {
     final j = jsonDecode('${f?.stdout}');
-    if (j is Map) version = '${j['frameworkVersion']}';
+    if (j is Map) {
+      version = '${j['frameworkVersion']}';
+      if (j['flutterRoot'] case final String r when r.isNotEmpty) {
+        flutterRoot = r;
+      }
+    }
   } on FormatException {
     version = RegExp(
       r'Flutter (\d+\.\d+\.\d+\S*)',
@@ -284,6 +309,28 @@ Future<List<DoctorCheck>> toolChecks({
           : 'flutter channel stable && flutter upgrade',
     ),
   );
+  final runs = host ?? HeadlessHost.current();
+  if (flutterRoot != null && runs != null) {
+    final engine = '$flutterRoot/bin/cache/artifacts/engine/${runs.engine}';
+    final there = exists ?? (String p) => File(p).existsSync();
+    final missing = [
+      for (final tool in ['flutter_tester', if (runs.metal) 'impellerc'])
+        if (!there('$engine/$tool')) tool,
+    ];
+    out.add(
+      DoctorCheck(
+        g,
+        'headless-runner',
+        missing.isEmpty
+            ? "Flutter's headless runner (films render in it, with no Xcode "
+                  'build)'
+            : "Flutter's headless runner: ${missing.join(' and ')} "
+                  'missing from $engine',
+        ok: missing.isEmpty,
+        fix: 'flutter precache --universal',
+      ),
+    );
+  }
   final v = await _try(run, ffmpeg, ['-hide_banner', '-version']);
   if (v == null) {
     out.add(
@@ -326,8 +373,8 @@ Future<List<DoctorCheck>> toolChecks({
   return out;
 }
 
-/// What [project]'s editor package has of what the Mac editor needs, from
-/// its files alone.
+/// What [project]'s film package (`app_reels/editor/`) has of what a
+/// render and the Mac editor need, from its files alone.
 List<DoctorCheck> editorChecks(Project project) {
   const g = 'editor';
   const init = 'dart run blaq_reel init';
@@ -616,20 +663,26 @@ List<DoctorCheck> editorChecks(Project project) {
     for (final m in ['profile', 'debug', 'release'])
       if (builtIn(m[0].toUpperCase() + m.substring(1))) m,
   ];
-  final built = builds.contains(defaultBuildMode);
+  // Either lane's build will do: headless is what a render takes unless
+  // told otherwise, the Mac app in $defaultBuildMode what --lane app does.
+  final headless = File('${dir.path}/build/headless/render').existsSync();
+  final built = headless || builds.contains(defaultBuildMode);
+  final made = [
+    if (headless) 'headless',
+    for (final m in builds) 'the Mac app in $m',
+  ];
   out.add(
     DoctorCheck(
       g,
       'built',
       built
-          ? 'built (${builds.join(', ')})'
-          : 'not built in $defaultBuildMode yet'
-                '${builds.isEmpty ? '' : ' (built in ${builds.join(', ')})'} '
-                '(stills, render and edit build it when needed)',
+          ? 'built (${made.join(', ')})'
+          : 'not built yet'
+                '${made.isEmpty ? '' : ' (only ${made.join(', ')})'} '
+                '(stills and render build it when needed)',
       ok: built,
       required: false,
-      fix:
-          'cd $editorPackage && flutter build macos --$defaultBuildMode -t ../editor_main.dart',
+      fix: 'dart run blaq_reel build',
     ),
   );
   return out;
@@ -846,8 +899,9 @@ class DoctorCommand extends Command<int> {
 
   @override
   String get description =>
-      'Check what the Mac editor and 3D renderer need (macOS, a Metal GPU, '
-      'Xcode, Flutter, FFmpeg, the app\'s editor package), and the rest.';
+      'Check what rendering a film needs (macOS, a Metal GPU, Flutter, '
+      'FFmpeg, the app\'s film package), what the Mac editor adds (Xcode), '
+      'and the rest.';
 
   @override
   Future<int> run() async {

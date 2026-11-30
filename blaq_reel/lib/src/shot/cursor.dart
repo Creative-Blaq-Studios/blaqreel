@@ -64,14 +64,17 @@ CursorShape cursorShapeOver(Element? e) {
 
   // The widget itself and what is inside it (a field's EditableText sits
   // deep in a TextField), then what holds it.
+  // visitChildren, not visitChildElements: the stage asks while it is
+  // building (the screen under the cursor is built already), and a debug
+  // build refuses visitChildElements during any build.
   void down(Element x) {
     if (found != CursorShape.arrow) return;
     if (!look(x.widget)) return;
-    x.visitChildElements(down);
+    x.visitChildren(down);
   }
 
   if (look(e.widget)) {
-    e.visitChildElements(down);
+    e.visitChildren(down);
   }
   if (found == CursorShape.arrow) {
     var depth = 0;

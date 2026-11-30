@@ -11,28 +11,36 @@ BlaqReel lives in the public repository
 `Creative-Blaq-Studios/blaqreel` on GitHub: `blaq_reel/` is the Dart package,
 `skill/blaq-reel/` is the skill that tells you how to make a film. It adds
 nothing to the app's `lib/` or platforms: everything goes in `app_reels/`,
-plus one dev dependency in the app's `pubspec.yaml`. The Mac editor and 3D
-renderer are built from a package of their own, `app_reels/editor/`, so the
-app's own builds never carry the 3D engine.
+plus one dev dependency in the app's `pubspec.yaml`. The 3D renderer and
+the Mac editor are built from a package of their own, `app_reels/editor/`,
+so the app's own builds never carry the 3D engine.
 
 ## 1. Check the machine
 
 ```bash
 sw_vers -productVersion     # macOS 12 or newer
-xcodebuild -version         # Xcode
-xcode-select -p             # its command line tools
+xcode-select -p             # the command line tools (or Xcode)
 flutter --version           # Flutter 3.47.0 or newer
 ffmpeg -hide_banner -encoders 2>/dev/null | grep libx264    # FFmpeg with libx264
 git --version
 ```
 
-- The 3D phone needs **a Mac with a Metal GPU** (any Apple silicon Mac) and
-  Xcode. On Linux and Windows, tell the person now: a `.reel` film cannot
+- The 3D phone needs **a Mac with a Metal GPU** (any Apple silicon Mac).
+  **Xcode is optional.** A film renders headless, in the runner Flutter
+  itself carries, with no Xcode build; that needs only Apple's command
+  line tools (`xcode-select --install`), for git and for clang when a
+  package the app uses carries native code. Xcode builds the Mac app,
+  which only the editor (`edit`) and `--lane app` use: do not install it
+  for a film alone. (Rendering without Xcode has so far been run on Macs
+  that also have Xcode. If the build fails on a Mac with the command line
+  tools alone, say so to the person, and offer Xcode.)
+- On Linux and Windows, tell the person now: a `.reel` film cannot
   be rendered there. What works there is the older JSON path (the `flutter
   test` renderer with a 2D phone, the browser studio, narration), and
   writing and checking `.reel` files. Carry on only if they want that.
-- Missing tools, each after asking: Xcode from the App Store; FFmpeg with
-  `brew install ffmpeg`; Flutter with `flutter upgrade`.
+- Missing tools, each after asking: the command line tools with
+  `xcode-select --install`; FFmpeg with `brew install ffmpeg`; Flutter with
+  `flutter upgrade`.
 
 **Check:** each command prints a version (FFmpeg's line names `libx264`).
 
@@ -163,12 +171,15 @@ dart run blaq_reel doctor          # --json for the same as JSON
 ```
 
 Each line is ✓, ✗ (required and missing) or ○ (optional, or made later by
-itself, such as the Mac build); under each is its fix. It exits 1 only when
+itself, such as the build); under each is its fix. It exits 1 only when
 a required check fails. Before `init`, the lines for `app_reels/` and the
 editor package show ○ with `init` as their fix and do not count (it
 exits 0): `init` makes them. Fix the rest.
+Xcode has a heading of its own, "The Mac app": its lines are ○ when it is
+missing and never fail the doctor; leave them unless the person wants the
+editor.
 Ask before anything system-wide, and ask the person to run anything with
-`sudo` themselves (Xcode's licence and first launch:
+`sudo` themselves (Xcode's licence and first launch, when they have Xcode:
 `sudo xcodebuild -license accept && sudo xcodebuild -runFirstLaunch`).
 
 With a brief, "Narration" follows it: one ✓ line, not needed, when its
@@ -177,14 +188,14 @@ when it has one. Then start step 10's `voice setup` now, in the
 background if you can (it touches only `~/.blaqreel`), so it is done by
 the first `stills`.
 
-**Check:** every line under "The Mac editor and 3D renderer" and "This
-machine" has a ✓ (CocoaPods is optional).
+**Check:** every line under "Rendering a film on this Mac" and "This
+machine" has a ✓.
 
 ## 7. Init
 
 ```bash
 dart run blaq_reel init
-dart run blaq_reel build   # the Mac build alone: start it in the background
+dart run blaq_reel build   # the build a film renders in, alone: start it in the background
 ```
 
 It writes `app_reels/` (the host, the kit, a guide, `reel.yaml` and the

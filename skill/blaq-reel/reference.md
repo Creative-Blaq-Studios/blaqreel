@@ -1,7 +1,7 @@
 # BlaqReel reference
 
 The facts behind `SKILL.md`: the brief, every command, the scene script in brief, the
-host and the kit, how the Mac build, the render lock and the watchdog
+host and the kit, how the build, the render lock and the watchdog
 behave, what is written where, and what to do when it goes wrong. Paths
 are relative to the app's folder; commands run there as `dart run
 blaq_reel <command>`.
@@ -89,7 +89,8 @@ the `.reel` flow: the host, the kit, `doctor`, `stills`, `render`, `edit`.
 Why it exists: flutter_scene's shaders are assets of flutter_scene, and
 Flutter bundles a package's assets into a build only when the package is a
 regular dependency. A dev dependency's assets reach `flutter test` and
-nothing else. So the Mac build is made from a small package of its own:
+nothing else. So both builds a film renders in (the headless one and the
+Mac app) are made from a small package of its own:
 
 - its `pubspec.yaml` depends on Flutter, on the app by path, on
   `blaq_reel` exactly as the app's pubspec names it, and on any of the
@@ -261,7 +262,7 @@ final host = ReelHost(
     child: MaterialApp(theme: AppTheme.light, debugShowCheckedModeBanner: false,
       home: Material(type: MaterialType.transparency, child: screen)),
   ),
-  prepare: () async {},          // the Mac build: once, before anything is drawn
+  prepare: () async {},          // a render: once, before anything is drawn
   cues: {'speech': speech.hear}, // the app's seams a `type` action (or `hear`) feeds
 );
 ```
@@ -290,7 +291,7 @@ and wraps the screen in its bridge, as `init` writes it:
   `settle` do not run. If the app's screenshot harness only opens inside a
   test, write a test-free version of its set-up here.
 - Fonts the app's pubspec declares (and its path packages', as
-  `packages/<package>/<Family>`) load by themselves in the Mac build.
+  `packages/<package>/<Family>`) load by themselves in a render.
 - **`cues`** are the app's own seams, by name. A `.reel` `type "<words>"
   into <seam>` (`speech` when left out) feeds the words to that seam a
   character at a time, so the app's own code makes what follows.
@@ -742,41 +743,45 @@ as above), never a caption that lasts the scene. `review` measures both.
 ## Commands for a scene script
 
 All take the script's path; the app is found from it (the nearest folder
-above it with a `pubspec.yaml` and `app_reels/`), and so is its Mac build,
-made first when it is missing or stale, so they run from anywhere.
+above it with a `pubspec.yaml` and `app_reels/`), and so is its build,
+made first when it is missing or stale, so they run from anywhere. A film
+is drawn in one of two lanes, [headless or the Mac
+app](#the-build-the-lock-and-the-watchdog); headless unless something
+names the other.
 `dart run blaq_reel --help` lists them under "Films"; the older JSON reels'
 commands have a heading of their own.
 
 | Command | |
 | --- | --- |
 | `brief [--features] [--json]` | [The brief](#the-brief): prints and checks `app_reels/brief.md` (exit 1 when it is missing or has an error), or lists the app's candidate features by area from its source. Pure Dart: nothing is built. |
-| `doctor [--json]` | What the Mac path needs, each line ✓, ✗ (required, missing) or ○ (optional, or made later by itself, such as the build), with its fix, grouped: this Mac (macOS 12+, a Metal GPU, Xcode, its first launch and licence, the command line tools, CocoaPods optional), this machine (Flutter ≥ 3.47.0, FFmpeg, libx264, the filters `tmix`, `noise`, `loudnorm`, `sidechaincompress`), the app (`app_reels/`), the editor package (its dependencies, its `blaq_reel` taken as the app's is, links, macOS target, Flutter GPU, entitlements, launcher, every `shots/*.reel` read with no errors and each phone's screen staged, packages resolved, built), then the narration tools (as the brief wants them: one ✓ line, not needed, when its sound has no voice; Python and the Kokoro voice required when it has one; all optional with no brief), loop, hero and device-clip tools. Exits 1 when a required line is missing. `--json`: `ok`, `platform`, `app`, and each check's `group`, `id`, `name`, `ok`, `required`, `fix`. |
+| `doctor [--json]` | What a film needs, each line ✓, ✗ (required, missing) or ○ (optional, or made later by itself, such as the build), with its fix, grouped: rendering a film on this Mac (macOS 12+, a Metal GPU, the command line tools), this machine (Flutter ≥ 3.47.0, its headless runner `flutter_tester` and, on a Mac, the shader compiler `impellerc`: `flutter precache --universal` fetches them; FFmpeg, libx264, the filters `tmix`, `noise`, `loudnorm`, `sidechaincompress`), the Mac app (group `mac-app`, every line optional: Xcode, its first launch and licence, CocoaPods; only the editor and `--lane app` need them, so a Mac without Xcode passes), the app (`app_reels/`), the film package `app_reels/editor/` (its dependencies, its `blaq_reel` taken as the app's is, links, macOS target, Flutter GPU, entitlements, launcher, every `shots/*.reel` read with no errors and each phone's screen staged, packages resolved, built: ✓ when the headless build or the Mac app's profile build is there, else ○ with `dart run blaq_reel build`), then the narration tools (as the brief wants them: one ✓ line, not needed, when its sound has no voice; Python and the Kokoro voice required when it has one; all optional with no brief), loop, hero and device-clip tools. Exits 1 when a required line is missing. `--json`: `ok`, `platform`, `app`, and each check's `group`, `id`, `name`, `ok`, `required`, `fix`. |
 | `init [--no-mac] [--no-pub] [--force]` | [Setting up](#setting-up). It also prints the files where the app's tests already draw its screens with fakes and demo data (a test harness, a fakes file many tests import, a store-screenshot set-up), best first: what the host is written from. |
 | `screens [--kit] [<word> …]` | The app's screens, read from its code (its `lib/` and the packages it depends on by path), from the app's folder. With no words, every screen class (`…Screen`, `…Page`) on a line with its constructor. With words (part of a screen's name or folder, any case), each matching screen in full: its constructor without the key; the providers it and its own view files read (`ref.watch`, `read`, `listen`), with each one's kind and type and the first place the app's tests override it (its shared harness and fixtures first), or that they never do; up to 14 words written on it; its **parts**, the app's widgets a film can name in `part`, `alone`, `becomes` and `[part-n]` (the classes the screen and its views construct whose names end like a component: `…Card`, `…Tile`, `…Row`, `…Chart`, `…Gauge`, `…Meter`, `…Bar`, `…Panel`, `…Summary`, `…Banner`, `…Badge`, `…Chip`, `…Button`, `…Btn`; Flutter's own left out), in order, counted (`AppCard ×3`), 14 at most; the dialogs and sheets its views can open (`showDialog`, `showModalBottomSheet`, an `…Alert.show` or `…Sheet.show`), each by its first words and where it is, with the function it is opened in and the conditions that return before it (`in askToSendFigures, not when prefs.sharesFigures`: the fake that keeps it shut); and then, once each, the constructors of the app's types those providers give, two levels deep. It finds the override lists the app's tests share (a top-level `List<Override>` function or variable that fakes two providers or more, with the lists it spreads; private ones left out), says which reads they fake (`faked by appOverrides(…)`), and gives the others' first override in the tests. `--kit`: each word names one screen (the kit id: an exact name, else the shortest that holds it), and a kit to start from follows: the Riverpod and screen imports and the `screens:` map, each screen labelled from its name (`JoinRequestScreen` → `Join request`), its required arguments marked `/* Type */`, inside a `ProviderScope` whose overrides list (as comments) a `// KEEP SHUT:` line for each dialog the screen opens on its own unless a condition holds (named by its `title:`, with the provider the condition comes from: `fake intelligencePrefsProvider so it holds`), and one comment naming the providers at the root of what the shared lists leave (most need nothing; fake one only if a still shows it failing): one that works out its value from faked ones, or holds a screen's own state and reads nothing, needs nothing, and one short only through another gives that one. Read with patterns, not an analyzer: a reading aid for the host and the kit. |
-| `build [--mode debug] [--app …] [--no-build] [--build-stall …]` | Makes the app's Mac build (when it is missing or stale) and nothing else, and prints where it is. Start it in the background straight after `init`, so the build after the host and kit is an incremental one (about a minute where a first takes two to four). |
+| `build [--lane headless\|app] [--mode debug] [--app …] [--no-build] [--build-stall …]` | Makes the build a film renders in (when it is missing or stale) and nothing else, and prints where it is: the headless build, or with `--lane app` (or `--mode`) the Mac app. Start it in the background straight after `init`, so the build after the host and kit is an incremental one (headless: about half a minute where a first takes about a minute and a half; the Mac app: about a minute where a first takes two to four). |
 | `lsp --check <file.reel> …` | Prints each file's problems (or `no problems`), exits 1 on an error: the grammar, and, for a script in an app with a `kit.dart`, a `phone` whose screen the kit does not stage. Pure Dart: it runs anywhere and needs no build. Without `--check`: the language server on stdin and stdout (VS Code: `editors/vscode/` in the BlaqReel repository). |
 | `review <film.reel> [--open] [--serve [--port <n>]] [--out <file>] [--notes <file>]` | The page the person watches the film on and leaves notes on, and the script's check, in a moment (nothing is built or launched). Writes `app_reels/out/review/<film>.html`: the film's newest render newer than its script (its draft, `render --draft`, or the film itself once a render of it has finished and none is running, whichever is newer; none yet: the page names the command that draws a draft) played on a stage over one timeline. The stage's shape is picked over it: 16:9 (where a wide page opens, since a film of any shape plays on it whole), 9:16, 4:5, 1:1 (a narrow page opens on the film's own); the film is always whole inside it, a blur of its picture round it standing in for the ground an export grows, and a shape with an export of the film newer than its script (`app_reels/out/export/<film>/<film>-1x1.mp4`, …) plays that export. The timeline: a strip of the film's frames (one a second, 12 to 120, cut with FFmpeg into `<film>.strip.jpg` beside the page) in a clip for each scene, the sound's waveform (read with FFmpeg) under it, the playhead, the acts as chips, and a pin for each note. Play, pause, scrub, step a frame (←/→) or a second (Shift), play at 1×, ½× or ¼×, mute (M) or set the volume (kept in the browser; an iPhone or iPad sets it with its own buttons), watch full screen (F); over the timeline a hover shows the time, the scene and the nearest still of the film's sheet. A note is written in the box under the timeline and pinned to the moment the film is at (the film pauses while it is written); **comment on the frame** (C) pins it to a spot (a click) or a box (a drag) on the frame at that moment, its numbered pin shown on the film round that moment; **clip a stretch** (R) pins it to the stretch between a green and a red handle dragged on the strip (it plays on a loop); the notes list beside the film plays from each, lets each be edited or deleted, and a box under it takes notes about the whole film, each added with Enter (Shift+Enter starts a new line) and listed with the others. Notes are kept in the browser, one list for each render: on a new render the last one's notes are listed under the new ones and shown as grey pins, to check each was answered. **Copy notes** copies them all for the agent, numbered, one line each: `1. 0:09.4 (request, 2.4 s in): …`, `2. 0:23.6 (scan, 1.4 s in), on the frame at x 50% y 12%: …` (or `a box on the frame from x 12% y 40% to x 88% y 52%`; shares of the frame from its top left), `3. 0:31.0–0:36.5 (goals, 0.5 s in to goals, 6.0 s in): …`, then `- The whole film: …` for each note about the whole film and the line that draws them; words still typed in either box when it is pressed are added first. Over plain http (a page opened from another device) it copies the older way, and only when that is blocked too do the notes open in a box to copy by hand. **`--notes <file>`** (`-` reads them in) draws each numbered note's moment from the render the page plays, at most 960 pixels tall, its spot or box marked in orange round white, a stretch as its first, middle and last frames side by side, into `app_reels/out/review/<film>-notes/<n>.png` (emptied first), prints each path and writes no page; exit 1 when there are no numbered notes, no render or a frame fails. `render` writes the page again by itself whenever a render or a draft finishes. **`--serve`** shows the page on another device: after the check it serves the app's `app_reels/` folder (only that, read-only, no folder listings, no hidden files, no links leading out) to every network the Mac is on, answering the byte ranges Safari on an iPhone or iPad needs to play a video, and prints the page's link for each way in: the Mac's Tailscale name first when Tailscale is installed and connected, then its Tailscale and Wi-Fi addresses (not the bridges virtual machines make), then `localhost`. It runs until stopped (Ctrl-C), so start it in the background and leave it for the whole review: `render` writes the page again, and a reload there plays the new draft. `--port` is the port tried first (4457; the next 20 after it when taken); the page must be in `app_reels/` (no `--out` elsewhere). macOS may ask once to let the command take incoming connections. **The check** runs each time and prints its findings for the agent (never on the page); the command exits 1 while one is left to fix. To fix: an action on a widget a screen sketch does not have (when there are sketches), typing into a seam no field has, a part that lifts with no block of its id (sketches only), a scroll up past the top of the screen, words covering the phone's screen (judged at the last moment the words show in the shot, so words that go before a phone rises into their place are not flagged; a phone whose part has gone `alone` counts as faded) or running off the frame, the phone out of the frame, each in every shape. To look at: a shot (a stretch between camera keys; one under 1.2 s joins the next) a phone leads where nothing happens in the app (a beat of words alone or a part alone is not flagged, nor the film's first or last shot when it holds words), a phone under 30 % of the frame's height. **The film's shape**, sampled every 0.1 s, each moment's subject the first that fits: the mark, a part (alone, becoming another, or held in words), a flat screen (`frame none`), one phone or several (seen: not `hidden`, 50 % or more opaque, in the frame), words, the ground; a beat is a stretch of one subject with the same words on screen: another part (two cards of one type are two), another phone or a new line of words starts a new one, and a stretch under 0.5 s joins the next. It prints one line of numbers (`Shape: 28 beats of 2.1 s · words or parts alone 41 % · a phone 30 % · words over a phone 8 % · 19 of 27 changes carry · 2 whole-frame joins · grounds 29/73 L* apart`) and checks them against the brief's `pace` and `style`. To fix: no plan (no `// Idea:` remark, or no `// Act` remark); beats longer on average than 2.5 s (punchy), 4 s (steady) or 6 s (calm); a phone the subject 75 % of the film or more (not for a device showcase or a walkthrough); words over a phone 55 % or more; fewer than 60 % of the changes carrying (a change carries when the same phone or part is on both sides, words follow words, a line hands over within about half a second: `becomes`, `alone`, `flows`, `dock`, `into`/`out of`, `focus`, `morph`, `appear from`, `[part-n]` words, a `blur in`/`out`, `turn in`, `step in`; or a join that carries: `iris`, `blur`, `morph`, `wipe … from`, or a `crossfade` or cut with the same screen on both sides); a phone that holds still more than 1.5 s with the camera still (its keys alike, no preset moving it; the film's last 2.5 s left out); a moving ground whose colours are under 15 L* apart (`studio`, `set` and `stage` are lit, not coloured, and left out). To look at: a phone the subject over 35 % (60 % for a device showcase or walkthrough), words over a phone over 10 % or a stretch of it over 1.5 s, words and parts alone under 35 %, more whole-frame joins than one per 8 s or of more than three kinds, under 70 % of the film on a moving ground, beats all about the same length (their lengths varying by under 40 % of the mean, from six beats; the house reference about 60 %), the same move more than twice (a part going `alone` and growing within 1.5 s, glided to the centre or not; a part another `becomes` is not counted), one technique more than four times (a part alone, the camera into a part, a part becoming another, a focus pull, an orbit, an explode, a fan, a dock). The page shows the plan: the idea, the first moment and what travels through it above the film, and the acts (`// Act 1 "name" 0–15s:`) as bands on the timeline. |
 | `storyboard <film.reel> [--open] [--out <file>]` | Optional, when a person asks for a plan on paper before anything is built (the skill's flow shows a draft on `review` instead). The film's plan as one page that plays, from its script (and the screen sketches in `app_reels/screens.json` when there are any: [Screen sketches](#screen-sketches); they are optional, a screen without one is a placeholder): nothing is built or launched, so it takes a moment. **Real frames:** when the film has a stills sheet and a video newer than its script, the page shows each panel's nearest still and plays the video in its player, and a click on a panel plays that shot; the command prints `Real frames: …`. The video is the film itself once a render of it has finished and none is running (`render --stills` makes both), else a draft (`render --draft`). A video or sheet older than the script is left out, so write them again after an edit. A player at the top runs the whole film (play, pause, scrub) and a panel a shot (each scene cut at its camera's keys; a stretch under 1.2 s joins the next) plays its shot when clicked: the camera's keys and eases, moves into the screen and dolly zooms, the phones' keys and presets, lifted parts and their paths, the words and their reveals, the app's actions drawn on the sketched screen, the joins, the voice as captions. A sketch of the motion worked out in the browser, not the render. Each panel shows its frame with the camera's move drawn on it as arrows, what the app does, the camera in words, the words on screen, the voice lines and cues that start in it, and how the scene ends. A shot where the app does nothing has no app line; a screen with no sketch is a placeholder. A switch shows each shape of the film's `export`, made as BlaqReel makes it (the film's frame kept whole, the ground grown round it, each scene's nudge applied). A note box on every panel, kept in the browser, and a button that copies them all, one line a shot. Writes `app_reels/out/board/<film>.html`. **The check** runs each time and prints its findings for the agent (the page never shows them: the person sees only the film); the command exits 1 while one is left to fix. To fix: an action on a widget the screen's sketch does not have (found as the render finds widgets), typing into a seam no field of the sketch has, a part that lifts with no block of its id, a scroll up past the top of the screen, words covering the phone's screen or running off the frame, the phone out of the frame, each in every shape. To look at: a shot where nothing happens in the app (not the film's first or last shot when it holds words: a title, the end card), a phone under 30 % of the frame's height, a screen with no sketch. |
 | `stills <film.reel> [--at 2s,4.5s,45f \| --every 1s] [--changed] [--warm 10\|off]` | PNG stills and a contact sheet. By default four a scene (6 %, 35 %, 65 %, 94 % of the way through) and the middle of each join. Only the frames needed are drawn: each still is replayed from the start of the earliest scene showing on it. Writes `app_reels/out/stills/<film>/`; `--also 4.3s,17.4s` adds those moments to the default sheet in the same run (with `actions` too: `--also actions,12.9s`) (the action moments with one warm-up; not with `--at` or `--every`), and `--also actions` adds every one of the app's actions at the moment it shows best, worked out from the script (0.1 s into a tap or touch, the end of typing, a scroll, a drag or a count, well into a ring or a highlighter); `--at` replaces the last `at/` folder's stills; `--at` writes its few moments to `<film>/at/`, so the film's sheet is kept whole (for `--changed` and the review page's previews). `--changed` keeps each still of the last sheet whose key is unchanged and draws only the rest (below). Under a still it warns when words over the frame (a `text` or `title`, line by line as drawn) run onto a phone's screen, and `stills.json` lists them as `wordsOverScreen`. The render app stays up out of sight for `--warm` minutes (10) after, so the next call skips its start; `--warm off` launches it for this call alone and tells a warm one to quit. The last line says where the time went. `--format`, `--fps`, `--lang` and `--hooks` are the JSON reels': given for a `.reel`, each is named as doing nothing. |
 | `render <film.reel>` | The film's MP4 with its sound mixed under it, at the film's own size and rate: `app_reels/out/render/<film>/<film>.mp4`. While it runs, its progress (the stage: starting, warming up, drawing, finishing; frames done of all, the share, frames a second, the time left and so far) is one line kept up to date on a terminal, or a line every 15 s and at each new stage when run out of sight, and is kept in `progress.json` beside the MP4; a build says it is still going every 30 s. Prints the path, frames, length, size, time taken, its speed (frames a second, ms a frame, × real time), the sound (music, cues, voice lines, LUFS) and the report's path, and a `warning:` line for each part never found on its screen on any frame its scene drew (such a part is never drawn: its type, its `#n` or its phone is wrong). `--no-audio` renders it silent; `--open` and `--reveal` show the MP4. **The film keeps its frames between renders:** its own MP4 is drawn in segments, cut where a scene starts or ends, each kept in `app_reels/out/render/<film>/segments/` under the key a still there would have (the film level, the scenes showing with their joins, the build, swapped grounds) with the render's settings (motion blur, preset); the next render draws only the segments whose key changed, starting each again from its scenes' first frame as a still's run does, with the clock held again from zero and the whole film warmed first as a whole render warms it (about 8 s for 60 s), so its frames match a whole render's, byte for byte (two scenes apart changed on a 60 s Khumio film: 0 of 1,800 frames differed, 13 Nov 2026), and joins them all without encoding again. A 60 s film with two scenes changed rendered in 21 s where every frame took about 2.5 minutes. Segments the film no longer uses are deleted. `BLAQ_REEL_SEGMENTS=0` draws every frame; exports, drafts, see-through films and the Mac's own encoder always do. `--stills` draws the film's stills sheet first, in the same launch, before the film: the moments `stills --also actions` draws (four a scene, and each of the app's actions where it shows best), into `app_reels/out/stills/<film>/` with `contact.png` and `stills.json`, stills that did not change since the last sheet kept; it prints `contact sheet …` when the sheet is written (about 20 s in), the film renders on, and the summary ends with the sheet's path. The stills' warnings (words over a phone's screen) are printed under the sheet's path, as `stills` prints them, and, when the film has a storyboard page (`storyboard` was run for it), the command writes it again when the sheet is drawn and when the film is done. `--stills` goes with `--draft` too: the sheet first, then the draft, which is how the skill draws each round (the sheet is checked while the draft draws). **Every render that finishes (the film or its draft, without `--out`) writes the film's review page again** (`review: … (it plays the draft: show it to the person)`): [`review`](#commands-for-a-scene-script) below. `--cancel` stops the render of this film that is running now (the film's, else its draft's), whatever the busy check would say: its app is stopped and the render lock let go in a second or two, so a fix's stills start at once; exit 1 when none is running. `--draft` makes the quick look instead: the whole film at half its size, 15 frames a second, no motion blur, the encoder's quick settings, with its sound, into `app_reels/out/drafts/<film>/<film>.mp4`, never in place of the film (the review page plays it; never send it as the film). A 60-second film's draft drew in 29 s; a draft draws every frame each time (it keeps no segments). The other JSON-reel options (`--format`, `--4k`, `--quick`, `--fps`, `--loudness`, `--jobs`, …) do nothing for a `.reel`, and the command says so for each one given: a film's size and rate are its own, and other shapes come from `export`. |
-| `export <film.reel> [--list] [--only id,id] [--out <dir>]` | Everything the film's `export` block lists, each file in its own launch, one at a time, each checked with ffprobe (size, frames, length, alpha); writes `export.json`. `--list` prints the files and their ids and makes none. Builds the Mac app first when it is stale, as `render` does. |
-| `repeat <film.reel> [--runs 6] [--job <id>] [--out <dir>] [--preset ultrafast]` | Renders it in several fresh launches and exits 1 if any frame or the decoded sound differs; `--job` checks one export file instead. Writes `app_reels/out/repeat/<film>/`. Builds the Mac app first when it is stale. |
-| `edit <film.reel> [--wait]` | Opens the Mac editor on that film, building the Mac app first when it is stale (the film itself never needs a build). A film not there yet starts as the starter. It returns once the editor is open; `--wait` stays attached and prints what the editor prints. |
+| `export <film.reel> [--list] [--only id,id] [--out <dir>]` | Everything the film's `export` block lists, each file in its own launch, one at a time, each checked with ffprobe (size, frames, length, alpha); writes `export.json`. `--list` prints the files and their ids and makes none. Makes the build first when it is stale, as `render` does. |
+| `repeat <film.reel> [--runs 6] [--job <id>] [--out <dir>] [--preset ultrafast]` | Renders it in several fresh launches and exits 1 if any frame or the decoded sound differs; `--job` checks one export file instead. Writes `app_reels/out/repeat/<film>/`. Makes the build first when it is stale. Each lane repeats itself exactly; the two lanes' frames are alike, not the same bytes. |
+| `edit <film.reel> [--wait]` | Opens the Mac editor on that film, building the Mac app first when it is missing or stale (the editor has a window, so it is always the Mac app, made with Xcode; the film itself never needs a build). A film not there yet starts as the starter. It returns once the editor is open; `--wait` stays attached and prints what the editor prints. |
 
-Options `render` and `stills` share (`a .reel` in their help); `export`,
-`repeat` and `edit` take the first three:
+Options `render` and `stills` share (`a .reel` in their help); `build`,
+`export` and `repeat` take the first five, and `edit` those but `--lane`:
 
 | Option | |
 | --- | --- |
-| `--app <.app or executable>` | Launch that build as it is. |
-| `--mode debug\|profile\|release` | Which build to find or make (profile). |
+| `--lane headless\|app` | What draws the film: the headless build (no Xcode build, no window) or the app's Mac build. Default: `$BLAQ_REEL_LANE`, else `lane:` in `app_reels/reel.yaml`, else `headless`. |
+| `--app <.app, executable or launcher>` | Launch that build as it is: a built Mac app, or a headless build's launcher (`…/build/headless/render`). |
+| `--mode debug\|profile\|release` | Which Mac build to find or make (profile). Given alone it means `--lane app`; with `--lane headless` it is refused (that lane has one build). |
 | `--no-build` | Use the build that is there, even when stale (it says so). A build that finds a source changed while it ran builds once more, so an edit made during it is never left out. |
 | `--build-stall <s>\|off` | Stop a build that does nothing (no CPU in any of its processes, no output) for this long, and build once more; stuck twice, give up with where it stood (300). |
 | `--out <dir>` | Write there instead. |
 | `--lock <dir>\|none` | The render lock (default: the machine's, below). |
 | `--start-timeout <s>\|off` | Kill a launch that draws no first frame in this long, and launch once more (120). |
 | `--stall-timeout <s>\|off` | Kill a launch that prints nothing for this long (180). |
-| `--visible` | Show the render's window. |
+| `--visible` | Show the render's window (the Mac app's; the headless lane has none, and says so). |
 | `--busy stop\|go` | When other programs keep the Mac busy (half its cores, or three), say what they are and stop before anything is built or drawn, exit 3 (`stop`, the default); or go on anyway (`go`). `stills` and `render --draft` only print a note and go on. |
 | `--open` | Open the MP4, or the contact sheet. |
 
@@ -796,15 +801,68 @@ Also useful with a `.reel`:
 
 ## The build, the lock and the watchdog
 
-**Where the build is.** The editor package's
+**Two lanes.** A film is drawn by the app itself, built with BlaqReel
+inside, in one of two ways:
+
+| Lane | What it is | Needs | Build |
+| --- | --- | --- | --- |
+| `headless` (the default) | The app's Dart and assets as a bundle, started in the runner every Flutter SDK carries (`flutter_tester`) with Impeller, Metal and Flutter GPU on. No window. | Flutter. No Xcode project is built and nothing is signed. | About half a minute; a first one about a minute and a half. |
+| `app` | The app's Mac build, its window kept out of sight. The editor is this build. | Xcode. | About a minute; a first one two to four. |
+
+The lane is, in order: `--lane`; the Mac app when `--mode` is given (a
+mode names one of its builds); `$BLAQ_REEL_LANE`; `lane:` in
+`app_reels/reel.yaml`; `headless`. `edit` always takes the Mac app. Both
+lanes draw the same film with the same code, take the same environment
+and write the same files; a warm app, the render lock and the watchdog
+work the same in both. Where they differ:
+
+- **A headless build is a debug build.** The runner has no ahead-of-time
+  mode. A film's frames took the same time in both lanes (996 frames:
+  24 s), but assertions are on: an `assert` the app fails draws that
+  screen as an error, and the render's log says which (`error: …`).
+- **A plugin's native side is not there headless**, as in a widget test:
+  a screen that calls one while it is drawn gets a
+  `MissingPluginException`. The host should stage the screen without it
+  (it draws with no backend anyway); else render with `--lane app`, or set
+  `lane: app` in `app_reels/reel.yaml` for every render of that app.
+- **The frames are alike, not the same bytes.** Each lane repeats itself
+  exactly (`repeat`: every frame byte for byte); between the lanes a
+  996-frame film measured 0.995 SSIM on average, 0.990 at worst. Make one
+  film's stills, draft and final in one lane.
+- **Native code in a package still needs a compiler.** When a package the
+  app uses carries native code (`objective_c`, which `path_provider`
+  brings on a Mac), Flutter compiles it during the bundle build with
+  clang: Apple's Command Line Tools have it (`xcode-select --install`),
+  Xcode itself is not needed. This has been run on Macs with Xcode
+  installed; a Mac with the Command Line Tools alone is not yet tried.
+
+**Where the headless build is.** The editor package's
+`app_reels/editor/build/headless/`: `flutter_assets/` (the compiled Dart,
+`kernel_blob.bin`, and the assets), `render` (the launcher: a shell script
+that becomes the runner, so the process a command starts, watches and
+stops is the runner itself) and `build.json` (the Flutter it was made
+with). It is made with `flutter build bundle --debug --target-platform
+darwin --asset-dir … -t ../editor_main.dart` in `app_reels/editor/` (an
+app without the editor package: its own `build/headless/`, `-t
+app_reels/editor_main.dart`). A bundle build packs its assets as
+Android's whatever platform is named, so on a Mac the build then puts two
+things right and says so: flutter_scene's Metal shaders are copied in
+from the package, and every fragment shader in the bundle is compiled
+again for Metal with Flutter's own `impellerc` (`7 shaders compiled for
+Metal`; one whose source is not found is named and kept as built, and
+draws nothing on Metal if the film uses it). It is made again when a
+source changes, as the Mac build is, and when the Flutter SDK changes
+(its launcher names that SDK's runner).
+
+**Where the Mac build is.** The editor package's
 `app_reels/editor/build/macos/Build/Products/<Mode>/*.app`, made with
 `flutter build macos --<mode> --no-tree-shake-icons -t
 ../editor_main.dart` in `app_reels/editor/` (the icon fonts are left
 whole: the render app needs no smaller one, and the step that shrinks
 them once hung a build). An app without the editor package (one that keeps
 `blaq_reel` in its own `dependencies`) uses its own `build/macos/…`, made
-with `-t app_reels/editor_main.dart`. The build's log goes to
-`app_reels/out/build/`.
+with `-t app_reels/editor_main.dart`. Each build's log goes to
+`app_reels/out/build/` (`headless.log`, `macos-<mode>.log`).
 
 **The render app's BlaqReel follows the app's.** The editor package has a
 `pubspec.lock` of its own, which `flutter pub upgrade blaq_reel` in the
@@ -818,7 +876,8 @@ build stale, so it is built again with the app's BlaqReel. A path
 dependency (a local BlaqReel) is left as it is.
 
 **One build of an app at a time.** A build takes a lock
-(`app_reels/out/build/.building-<mode>`, holding its process id), and
+(`app_reels/out/build/.building-<mode>`, holding its process id;
+`<mode>` is `headless` for that lane), and
 whatever uses the build (`render`, `stills`, another `build`) waits while
 one runs, even when the bundle looks current: a render once launched a
 half-built app, and its launch broke the build's code signing. A build
@@ -835,14 +894,15 @@ another: two builds of one package fight, and each takes minutes longer.
 **When `render`, `stills`, `export`, `repeat` and `edit` rebuild.** When the build is missing, or
 anything it is made from is newer than it: the app's `lib/`,
 `app_reels/**/*.dart` and `assets/`; the building package's `macos/` (not
-`Pods`, `ephemeral`, `xcuserdata`); the pubspecs, locks and overrides of
+`Pods`, `ephemeral`, `xcuserdata`; both lanes, though only the Mac app is
+made from it); the pubspecs, locks and overrides of
 the app, the editor package and the workspace; and every package taken from
 a folder of its own (a path dependency). The check takes under a second.
 What a render reads at run time never rebuilds: `.reel` files, sounds,
-media, `app_reels/out/`. The build is a profile build unless `--mode`
+media, `app_reels/out/`. The Mac build is a profile build unless `--mode`
 names another: its Dart is compiled ahead of time, so frames draw about
-three times faster than in a debug build, with the same pixels (a test
-film's 600 frames were byte for byte the same in both). A build takes minutes (2 to 15 on a busy
+three times faster than in a debug Mac build, with the same pixels (a test
+film's 600 frames were byte for byte the same in both). A Mac build takes minutes (2 to 15 on a busy
 machine), and the first launch of a fresh build is slower than the next.
 `--no-build` uses the build as it is (saying it is stale), and `--app`
 names another build to use as it is.
@@ -973,10 +1033,10 @@ app themselves.
 | `progress.json` (in `out/render/<film>/`, `out/stills/<film>/`, an export's folder) | how far the run has got, kept up to date: `what`, `stage` (`starting`, `warming up`, `drawing`, `finishing`, `done`), `done`, `total`, `percent`, `framesPerSecond`, `secondsLeft`, `secondsSoFar`, `updated`, and for an export `detail` (`file 2 of 6: 9x16`) |
 | `app_reels/out/review/<film>.html` | the review page: one page, its data inside it, playing the newest draft or film from `../drafts/` or `../render/`; written again by `review` and by each finished `render` (notes stay in the browser) |
 | `app_reels/out/board/<film>.html` | the storyboard, when asked for: one page, its data inside it; written again by each `storyboard` |
-| `app_reels/out/warm/` | the warm app's state file and log |
+| `app_reels/out/warm/` | the warm app's state file and log, one per lane and Mac build mode (`stills-headless.json`, `stills-profile.json`) |
 | `app_reels/out/export/<film>/` | `<film>-9x16.mp4`, `-16x9`, `-1x1`, `-4x5` (`<film>.mp4` with no `format`), `clips/<film>-01-<scene>-9x16.mp4`, `<film>-9x16-alpha.mov\|webm`, `layers/<film>[-<scene>]-9x16-<layer>.mov\|webm`, each with `.report.json`, `.job.json`, `.log.txt`; `export.json` |
 | `app_reels/out/repeat/<film>/` | each run's MP4 and report, and `repeat.json` |
-| `app_reels/out/build/` | the Mac build's log |
+| `app_reels/out/build/` | the builds' logs (`headless.log`, `macos-<mode>.log`) |
 | `app_reels/voice/film/<film>/lines/` | voiced lines (`<key>.wav`) and their word times (`<key>.words.json`); commit them so a render needs no voice tools |
 
 A shape keeps the film's whole frame: the stage grows around it (16:9 of a
@@ -1049,6 +1109,12 @@ test` renderer with the 2D phone, the browser studio, `check`, narration.
 | `pub get` fails: "Repository not found", "Authentication failed", a password prompt | The URL in the app's `pubspec.yaml`: it must be `https://github.com/Creative-Blaq-Studios/blaqreel.git` (no sign-in needed), or the SSH URL with a key on the GitHub account; check with `git ls-remote <url> HEAD`. `INSTALL.md` step 2. |
 | `doctor`: Flutter older than 3.47.0, or a 3.47.0 pre-release | `flutter upgrade` (ask first). |
 | `doctor`: no GPU with Metal | A virtual machine or a Mac without one cannot draw the 3D phone. |
+| `doctor`: Flutter's headless runner missing | `flutter precache --universal` fetches `flutter_tester` and `impellerc` into the SDK. |
+| `doctor`: Xcode ○ under "The Mac app" | Nothing to do for a film: it renders headless. Xcode is for `edit` and `--lane app` (ask before installing it). |
+| The headless build fails with `Building native assets failed`, or clang is not found | A package the app uses carries native code, and there is no compiler: `xcode-select --install` (ask first). If it still fails on a Mac with the command line tools alone, tell the person; `--lane app` with Xcode is the way round. |
+| `The headless build left no AssetManifest.bin …` | Flutter cleared the bundle's folder: delete `app_reels/editor/build/headless` and run the command again. |
+| Headless, a screen draws as an error box, and `launch.txt` has `blaq_reel shot: error: MissingPluginException…` | The screen called a plugin's native side, which is not there headless: fake that plugin in the host, or render with `--lane app` (`lane: app` in `app_reels/reel.yaml` keeps it). |
+| Headless, `launch.txt` has `blaq_reel shot: error: … Failed assertion …` | The headless build is a debug build, so an `assert` the Mac app's profile build skips now fails and draws that screen as an error. Give the screen what the assert asks for in the host; `--lane app` renders as before. |
 | `doctor`: blaq_reel is a dev dependency of the editor package | It must be under `dependencies` there, or its shaders are left out ("The engine shader bundle is missing" at run time). |
 | `doctor` or `lsp --check`: a screen a scene shows is not staged | Stage it in `kit.dart` under that id, or change the scene's `phone` line. |
 | `doctor`: blaq_reel taken otherwise than the app's pubspec takes it | The app's `blaq_reel` changed (HTTPS to SSH, another `ref`, a path): `dart run blaq_reel init` brings the editor's in line. |

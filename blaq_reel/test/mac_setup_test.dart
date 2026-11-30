@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:blaq_reel/cli/doctor.dart';
+import 'package:blaq_reel/cli/headless_app.dart';
 import 'package:blaq_reel/cli/init.dart';
 import 'package:blaq_reel/cli/mac_setup.dart';
 import 'package:blaq_reel/cli/project.dart';
@@ -829,15 +830,45 @@ final kit = ReelKit(
           [
             'macos',
             'gpu',
+            'command-line-tools',
             'xcode',
             'xcode-setup',
-            'command-line-tools',
             'cocoapods',
           ],
         );
         expect(checks.every((c) => c.ok), isTrue);
         expect(checks[1].name, 'GPU with Metal: Apple M4 (Metal 4)');
-        expect(checks[2].name, 'Xcode 26.3 (xcodebuild)');
+        expect(checks[3].name, 'Xcode 26.3 (xcodebuild)');
+        // What a film needs, then what only the Mac app is built with.
+        expect(
+          [for (final c in checks) c.group],
+          ['mac', 'mac', 'mac', 'mac-app', 'mac-app', 'mac-app'],
+        );
+      },
+    );
+
+    test(
+      'Given a Mac with the command line tools and no Xcode, then a '
+      'film still renders: Xcode is optional, named with what it is for',
+      () async {
+        final answers = _goodMac()
+          ..['xcodebuild -version'] = ('xcode-select: error: requires Xcode', 1)
+          ..['xcode-select -p'] = ('/Library/Developer/CommandLineTools\n', 0)
+          ..remove('pod --version');
+        final checks = await machineChecks(
+          run: _Fake(answers).call,
+          isMac: true,
+        );
+        final byId = {for (final c in checks) c.id: c};
+        expect(byId['xcode']!.ok, isFalse);
+        expect(byId['xcode']!.required, isFalse);
+        expect(byId['xcode']!.name, contains('--lane app'));
+        expect(byId['command-line-tools']!.ok, isTrue);
+        expect(doctorOk(checks), isTrue);
+        final report = doctorReport(checks);
+        expect(report, contains('Rendering a film on this Mac'));
+        expect(report.any((l) => l.startsWith('  ○ Xcode')), isTrue);
+        expect(report.last, startsWith('Everything required is there.'));
       },
     );
 
@@ -863,6 +894,55 @@ final kit = ReelKit(
       expect(byId['cocoapods']!.ok, isFalse);
       expect(byId['cocoapods']!.required, isFalse);
       expect(doctorOk(checks), isFalse);
+    });
+
+    test('Given a Flutter that says where it is, then the headless runner '
+        'films render in is checked there, with the shader compiler on a '
+        'Mac; missing, it is required and its fix fetches it', () async {
+      const mac = HeadlessHost(
+        engine: 'darwin-x64',
+        target: 'darwin',
+        backend: 'metal',
+      );
+      final answers = _goodMac()
+        ..['flutter --version --machine'] = (
+          jsonEncode({'frameworkVersion': '3.47.2', 'flutterRoot': '/sdk'}),
+          0,
+        );
+      const engine = '/sdk/bin/cache/artifacts/engine/darwin-x64';
+      final asked = <String>[];
+      final all = await toolChecks(
+        run: _Fake(answers).call,
+        ffmpeg: 'ffmpeg',
+        host: mac,
+        exists: (p) {
+          asked.add(p);
+          return true;
+        },
+      );
+      final runner = all.firstWhere((c) => c.id == 'headless-runner');
+      expect(runner.ok, isTrue);
+      expect(asked, ['$engine/flutter_tester', '$engine/impellerc']);
+
+      final none = await toolChecks(
+        run: _Fake(answers).call,
+        ffmpeg: 'ffmpeg',
+        host: mac,
+        exists: (p) => !p.endsWith('flutter_tester'),
+      );
+      final missing = none.firstWhere((c) => c.id == 'headless-runner');
+      expect(missing.ok, isFalse);
+      expect(missing.required, isTrue);
+      expect(missing.name, contains('flutter_tester missing from $engine'));
+      expect(missing.fix, 'flutter precache --universal');
+
+      // A Flutter too old to say where it is: no line, never a false miss.
+      final old = await toolChecks(
+        run: _Fake(_goodMac()).call,
+        ffmpeg: 'ffmpeg',
+        host: mac,
+      );
+      expect(old.any((c) => c.id == 'headless-runner'), isFalse);
     });
 
     test('Given Linux, then it says 3D rendering needs a Mac, and that is '
@@ -1043,9 +1123,9 @@ final kit = ReelKit(
       ];
       final report = doctorReport(checks);
       expect(report, [
-        'The Mac editor and 3D renderer',
+        'Rendering a film on this Mac',
         '  ✓ GPU with Metal: M4',
-        "The app's Mac editor (app_reels/editor/)",
+        "The app's film package (app_reels/editor/)",
         '  ✗ Flutter GPU off',
         '      set it',
         'Hero clips (optional)',

@@ -240,17 +240,23 @@ class MacAppBuild {
   /// `package_config.json` names outside the pub cache and the Flutter
   /// SDK.
   List<String> pathPackages() {
-    final configs = [
+    final f = packageConfig;
+    return f == null ? const [] : packageFolders(f.readAsStringSync(), f.uri);
+  }
+
+  /// The `package_config.json` the build's packages are found with: the
+  /// editor package's, else the app's, else the workspace's; null before a
+  /// `pub get`.
+  File? get packageConfig {
+    for (final c in [
       if (buildRoot != root) '$buildRoot/.dart_tool/package_config.json',
       '$root/.dart_tool/package_config.json',
       if (_workspaceRoot() case final w?) '$w/.dart_tool/package_config.json',
-    ];
-    for (final c in configs) {
+    ]) {
       final f = File(c);
-      if (!f.existsSync()) continue;
-      return packageFolders(f.readAsStringSync(), f.uri);
+      if (f.existsSync()) return f;
     }
-    return const [];
+    return null;
   }
 
   /// The folders [json] (a `package_config.json` at [at]) names outside
@@ -495,7 +501,20 @@ Future<String> ensureMacApp({
         if (still == null) {
           log?.call('the build that was running made it current');
         } else {
-          await _build(b, root, mode, still, stall, log, lock);
+          await runFlutterBuild(
+            what: 'the Mac app',
+            name: 'Mac build',
+            arguments: b.buildArguments,
+            workingDirectory: b.buildRoot,
+            unfinishedMark: b.unfinishedMark,
+            logFile: File('$root/app_reels/out/build/macos-$mode.log'),
+            why: still,
+            changedSince: b.changedSince,
+            lock: lock,
+            stall: stall,
+            log: log,
+            stuckAdvice: 'Close Xcode and other builds, then run it again',
+          );
         }
       } finally {
         lock.release();
@@ -509,22 +528,35 @@ Future<String> ensureMacApp({
   return executableOf(app);
 }
 
-/// Builds [b] (stale because of [why]) under [lock], again while a source
-/// changes during it (three rounds at most).
-Future<void> _build(
-  MacAppBuild b,
-  String root,
-  String mode,
-  String why,
+/// One `flutter build` ([arguments], run in [workingDirectory]) under
+/// [lock]: [what] it makes (`the Mac app`) and its [name] (`Mac build`)
+/// word the messages, [why] says what made it stale, and its output goes
+/// to [logFile]. It is built again while [changedSince] names a source
+/// changed during it (three rounds at most), stopped and made once more
+/// when it does nothing for [stall], and [after] runs once it is made
+/// (what the build leaves to do). [unfinishedMark] stands until all of it
+/// is done. A failed build throws [StateError] with the end of its output.
+Future<void> runFlutterBuild({
+  required String what,
+  required String name,
+  required List<String> arguments,
+  required String workingDirectory,
+  required String unfinishedMark,
+  required File logFile,
+  required String why,
+  required String? Function(DateTime started) changedSince,
+  required BuildLock lock,
   Duration? stall,
   void Function(String message)? log,
-  BuildLock lock,
-) async {
-  final logFile = File('$root/app_reels/out/build/macos-$mode.log')
-    ..createSync(recursive: true);
-  File(b.unfinishedMark).writeAsStringSync('$pid\n');
+  Future<void> Function()? after,
+  String stuckAdvice = 'Stop other builds, then run it again',
+}) async {
+  logFile.createSync(recursive: true);
+  File(unfinishedMark)
+    ..createSync(recursive: true)
+    ..writeAsStringSync('$pid\n');
   log?.call(
-    'building the Mac app ($why): flutter ${b.buildArguments.join(' ')}; '
+    'building $what ($why): flutter ${arguments.join(' ')}; '
     'log ${logFile.path}',
   );
   final watch = Stopwatch()..start();
@@ -540,8 +572,8 @@ Future<void> _build(
       // else on a busy Mac (a 60 s build took 4 to 15 minutes).
       final p = await Process.start(
         'flutter',
-        b.buildArguments,
-        workingDirectory: b.buildRoot,
+        arguments,
+        workingDirectory: workingDirectory,
       );
       lock.build = p;
       final watchdog = stall == null ? null : BuildWatch(p, stall: stall);
@@ -599,10 +631,9 @@ Future<void> _build(
         }
         await sink.close();
         throw StateError(
-          'The Mac build got stuck twice: nothing happened for '
-          '${stall.inSeconds} s$where (${logFile.path}). Close Xcode and '
-          'other builds, then run it again; --build-stall off waits '
-          'forever.',
+          'The $name got stuck twice: nothing happened for '
+          '${stall.inSeconds} s$where (${logFile.path}). $stuckAdvice; '
+          '--build-stall off waits forever.',
         );
       }
       watchdog?.done();
@@ -614,19 +645,20 @@ Future<void> _build(
       if (code != 0) {
         await sink.close();
         throw StateError(
-          'The Mac build failed (exit $code; ${logFile.path}):\n'
+          'The $name failed (exit $code; ${logFile.path}):\n'
           '${tail.join('\n')}',
         );
       }
       break;
     }
-    final during = b.changedSince(started);
+    final during = changedSince(started);
     if (during == null || round == 3) break;
     log?.call('$during changed during the build: building again');
   }
   await sink.close();
   lock.build = null;
-  File(b.unfinishedMark).deleteSync();
+  await after?.call();
+  File(unfinishedMark).deleteSync();
   log?.call(
     'built in ${(watch.elapsedMilliseconds / 1000).toStringAsFixed(0)} s',
   );

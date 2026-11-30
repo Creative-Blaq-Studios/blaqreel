@@ -15,10 +15,11 @@
 
 ## How it works
 
-A film, a `.reel` scene script, renders through a Mac build of the app:
+A film, a `.reel` scene script, renders through a build of the app with
+BlaqReel inside:
 
 ```
- your app's screens ──► host.dart ──► the 3D stage ──► the app's Mac build ──► FFmpeg ──► MP4
+ your app's screens ──► host.dart ──► the 3D stage ──► the app's own build ──► FFmpeg ──► MP4
  (real widgets,         (theme,       (the phone,       (app_reels/editor/,     (encode, the
   staged in kit.dart)   fakes)        camera, parts,     a frame clock, one      mixed sound,
                                       words)             frame at a time)        every shape)
@@ -38,10 +39,14 @@ The older JSON reels render inside `flutter test`, with a 2D phone:
 3. **A film** is a run of scenes. Each scene puts a screen on the 3D phone,
    points a camera at it, lifts parts of the screen toward the viewer,
    types into real fields, taps real buttons, and sets words over it all.
-4. **The renderer** is the app's Mac build (made by `render` itself when it
-   is missing or stale), run with its window out of sight. It moves a frame
-   clock one frame at a time, captures each frame and pipes it to FFmpeg,
-   then mixes the music, voice and sound cues.
+4. **The renderer** is the app itself, built by `render` when its build
+   is missing or stale. By default that build is headless: the app's Dart
+   and assets, started in the runner every Flutter install carries, drawing
+   on the Mac's GPU with no Xcode build and no window. `--lane app` uses
+   the app's Mac build instead (made with Xcode, its window out of sight),
+   which is also what the editor is. Either way it moves a frame clock one
+   frame at a time, captures each frame and pipes it to FFmpeg, then mixes
+   the music, voice and sound cues.
 
 Because it is the real widget tree, a lifted card is the real card, an
 amount typed into a money field is formatted by the app, and a reel never

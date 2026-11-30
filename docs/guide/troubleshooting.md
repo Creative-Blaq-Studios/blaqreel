@@ -48,6 +48,8 @@ about 2.8 times as long a frame, Orbit Rings 2, Neon Tech 1.7.
 | Problem | Fix |
 | --- | --- |
 | `doctor` says FFmpeg is missing or lacks libx264 | `brew install ffmpeg`, and set `ffmpeg:` in reel.yaml to its path (the Mac app uses that path too) |
+| `doctor` shows Xcode with ○ | Nothing to do: films render without Xcode. It is only for the Mac editor and `--lane app` |
+| A screen draws as an error box in a film, and the launch's log says `MissingPluginException` or `Failed assertion` | Films render headless by default: a debug build with no plugins' native side. Stage the screen without the plugin in the host, or render with `--lane app` (needs Xcode) |
 | `--format does nothing for a .reel` | A film's shapes are its `export` block's `format` lines: `dart run blaq_reel export <film.reel>` |
 | A render hangs with no error | Something awaits real I/O inside the fake clock: wrap it in `tester.runAsync` |
 | A screen draws blank or throws | The host's wrap is missing a provider, theme or demo data that screen needs; the full error is in `app_reels/out/last.log` |

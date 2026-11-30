@@ -35,7 +35,7 @@ class EditCommand extends Command<int> {
 
   /// The command and its options.
   EditCommand() {
-    addBuildOptions(argParser);
+    addBuildOptions(argParser, lanes: false);
     argParser.addFlag(
       'wait',
       negatable: false,
@@ -76,7 +76,7 @@ class EditCommand extends Command<int> {
         usage,
       );
     }
-    final app = await macAppOf(
+    final app = await renderAppOf(
       r,
       usage,
       root: root,

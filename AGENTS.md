@@ -154,8 +154,10 @@ From an app that uses BlaqReel: `dart run blaq_reel <command>`; see
   `audio.dart`, why the narration core, `catalogue.dart` and the delivery
   maths are pure Dart, and why the CLI reaches the engine only by running
   `flutter test` on the app's `render_test.dart` (the older path) or by
-  launching the app's Mac build in render mode (`lib/cli/mac_app.dart`,
-  `mac_render.dart`, `lib/src/export/launch.dart`).
+  launching the app in render mode: its headless build in Flutter's own
+  runner (`lib/cli/headless_app.dart`), or its Mac build
+  (`lib/cli/mac_app.dart`); `mac_render.dart` picks the lane and
+  `lib/src/export/launch.dart` watches the launch.
   - `studio.dart`: the studio's server, its render worker and endpoints
     (`/api/n/*` for narration).
   - `editor_page.dart`: the hand-written narration editor, served at

@@ -67,7 +67,7 @@ you the plan above the draft.
 
 Straight after the questions the agent sets the app up (`doctor`,
 `init`, the host and the kit, the seams that let a film type and tap),
-starts a Mac build of the app, writes the film as a `.reel` scene script
+starts the build the film renders in, writes the film as a `.reel` scene script
 while it builds, and checks the script:
 
 ```bash
@@ -151,7 +151,7 @@ the film (about 20 s for 60 s of film). After your notes, `stills
 dart run blaq_reel render app_reels/shots/launch.reel
 ```
 
-The Mac build plays the film on a fixed clock, frame by frame, out of
+The build plays the film on a fixed clock, frame by frame, out of
 sight, and FFmpeg encodes it with the music, voice and sound cues mixed.
 The film is `app_reels/out/render/launch/launch.mp4`.
 

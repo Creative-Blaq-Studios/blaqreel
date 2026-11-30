@@ -1,9 +1,11 @@
 // `blaq_reel render <film.reel>` and `blaq_reel stills <film.reel>`: a
 // scene script rendered from the terminal, never opening the editor. The
-// app's Mac build (found, or built when stale) is launched in render mode,
-// its window kept out of sight, under the machine's render lock and a
-// watchdog; the MP4 (with the film's mixed sound) or the stills and their
-// contact sheet land at a path printed at the end.
+// app's build (found, or built when stale) is launched in render mode,
+// under the machine's render lock and a watchdog; the MP4 (with the film's
+// mixed sound) or the stills and their contact sheet land at a path
+// printed at the end. The build is one of two lanes: the headless bundle
+// in Flutter's own runner (no Xcode build, no window), or the Mac app (its
+// window kept out of sight).
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -17,9 +19,11 @@ import '../src/export/timings.dart';
 import '../src/export/warm.dart';
 import '../src/board/board.dart' show actionMoments;
 import '../src/ffmpeg_path.dart';
+import 'package:yaml/yaml.dart';
 import 'board_command.dart' show refreshBoard;
 import 'review_command.dart' show refreshReview;
 import 'build_watch.dart';
+import 'headless_app.dart';
 import 'mac_app.dart';
 import 'render_progress.dart';
 import 'machine_load.dart';
@@ -28,28 +32,59 @@ import 'machine_load.dart';
 /// (a reel's JSON spec keeps the `flutter test` path).
 bool isSceneScript(String path) => path.endsWith('.reel');
 
-/// Which Mac build a command launches, added to [p]: `--app`, `--mode`
-/// and `--[no-]build` (`render`, `stills`, `export`, `repeat`, `edit`).
-void addBuildOptions(ArgParser p, {String prefix = ''}) {
+/// The lane that draws a `.reel` in the app's headless bundle, started in
+/// Flutter's own runner: no Xcode build and no window.
+const headlessLane = 'headless';
+
+/// The lane that draws a `.reel` in the app's Mac build.
+const appLane = 'app';
+
+/// The lane a command takes when nothing names one.
+const defaultLane = headlessLane;
+
+/// Which build a command launches, added to [p]: `--lane`, `--app`,
+/// `--mode` and `--[no-]build` (`render`, `stills`, `export`, `repeat`,
+/// `build`). With [lanes] false there is no `--lane` and the build is the
+/// Mac app's (`edit`, whose editor needs a window).
+void addBuildOptions(ArgParser p, {String prefix = '', bool lanes = true}) {
+  if (lanes) {
+    p.addOption(
+      'lane',
+      allowed: [headlessLane, appLane],
+      allowedHelp: {
+        headlessLane:
+            'the app\'s Dart and assets in Flutter\'s own runner: no Xcode '
+            'build, no window',
+        appLane: 'the app\'s Mac build, made with Xcode',
+      },
+      help:
+          '${prefix}what draws the film. Default: \$BLAQ_REEL_LANE, else '
+          '`lane:` in app_reels/reel.yaml, else $defaultLane; --mode alone '
+          'means $appLane.',
+    );
+  }
   p
     ..addOption(
       'app',
       help:
-          '${prefix}the built Mac app to launch (a .app or its executable), '
-          'used as it is. Default: the app\'s own build, made first when it '
-          'is missing or older than its sources.',
+          '${prefix}the build to launch, used as it is: a built Mac app (a '
+          '.app or its executable) or a headless build\'s launcher. '
+          'Default: the app\'s own build, made first when it is missing or '
+          'older than its sources.',
     )
     ..addOption(
       'mode',
       allowed: ['debug', 'profile', 'release'],
       defaultsTo: defaultBuildMode,
-      help: '${prefix}which Mac build to find or make.',
+      help:
+          '${prefix}which Mac build to find or make (the headless lane has '
+          'one build).',
     )
     ..addFlag(
       'build',
       defaultsTo: true,
       help:
-          '${prefix}build the Mac app when it is missing or stale. '
+          '${prefix}make the build when it is missing or stale. '
           '--no-build uses whatever build is there.',
     )
     ..addOption(
@@ -62,10 +97,69 @@ void addBuildOptions(ArgParser p, {String prefix = ''}) {
     );
 }
 
+/// The lane [r] asks for, for the app in [root]: `--lane`; else the Mac
+/// app when `--mode` names one of its builds; else `BLAQ_REEL_LANE` from
+/// [environment]; else `lane:` in `app_reels/reel.yaml`; else
+/// [defaultLane]. A command with no `--lane` takes the Mac app.
+String laneOf(
+  ArgResults r,
+  String usage, {
+  required String root,
+  Map<String, String>? environment,
+}) {
+  final String? asked;
+  try {
+    asked = r['lane'] as String?;
+  } on ArgumentError {
+    // The command has no --lane (`options` would not say: it leaves out
+    // an option that was not given and has no default).
+    return appLane;
+  }
+  final modeGiven = r.options.contains('mode') && r.wasParsed('mode');
+  if (asked case final given?) {
+    if (given == headlessLane && modeGiven) {
+      throw UsageException(
+        '--mode names a Mac build, and the headless lane has one build: '
+        'leave out --mode, or pass --lane $appLane.',
+        usage,
+      );
+    }
+    return given;
+  }
+  if (modeGiven) return appLane;
+  String? known(Object? word, String where) {
+    if (word == null) return null;
+    final w = '$word'.trim();
+    if (w.isEmpty) return null;
+    if (w == headlessLane || w == appLane) return w;
+    throw UsageException(
+      '$where names the lane "$w": it is $headlessLane or $appLane.',
+      usage,
+    );
+  }
+
+  final env = environment ?? Platform.environment;
+  if (known(env['BLAQ_REEL_LANE'], 'BLAQ_REEL_LANE') case final w?) return w;
+  final yaml = File('$root/app_reels/reel.yaml');
+  if (yaml.existsSync()) {
+    Object? doc;
+    try {
+      doc = loadYaml(yaml.readAsStringSync());
+    } on YamlException {
+      // A reel.yaml that does not read says nothing about the lane.
+    }
+    if (doc is YamlMap) {
+      if (known(doc['lane'], 'app_reels/reel.yaml') case final w?) return w;
+    }
+  }
+  return defaultLane;
+}
+
 /// The executable a command launches for the app in [root]: `--app` as it
-/// is, else the app's Mac build, made first when it is missing or stale
-/// (unless `--no-build`). [log] hears what the build does.
-Future<String> macAppOf(
+/// is, else the app's build in its lane ([laneOf]), made first when it is
+/// missing or stale (unless `--no-build`). [log] hears what the build
+/// does.
+Future<String> renderAppOf(
   ArgResults r,
   String usage, {
   required String root,
@@ -74,13 +168,22 @@ Future<String> macAppOf(
   final given = r['app'] as String?;
   try {
     if (given != null) {
-      if (given.endsWith('.app') || Directory(given).existsSync()) {
+      if (given.endsWith('.app') ||
+          (Directory(given).existsSync() && !File(given).existsSync())) {
         return executableOf(Directory(given).absolute);
       }
       if (!File(given).existsSync()) {
         throw UsageException('No app at $given.', usage);
       }
       return File(given).absolute.path;
+    }
+    if (laneOf(r, usage, root: root) == headlessLane) {
+      return await ensureHeadlessApp(
+        root: root,
+        build: r['build'] as bool,
+        stall: buildStallOf(r, usage),
+        log: log,
+      );
     }
     return await ensureMacApp(
       root: root,
@@ -303,13 +406,16 @@ class MacReelRun {
   /// for the timing line.
   final spent = <String, Duration>{};
 
-  /// The executable to launch: `--app`, else the app's build (made first
-  /// when stale).
+  /// The lane the film is drawn in ([laneOf]).
+  late final String lane = laneOf(r, usage, root: root);
+
+  /// The executable to launch: `--app`, else the app's build in its lane
+  /// (made first when stale).
   Future<String> app() async {
     final w = Stopwatch()..start();
     var built = false;
     try {
-      return await macAppOf(
+      return await renderAppOf(
         r,
         usage,
         root: root,
@@ -324,9 +430,12 @@ class MacReelRun {
     }
   }
 
-  /// Where the warm app of this folder and build mode keeps its state.
+  /// Where the warm app of this folder and build (the headless one, or a
+  /// Mac build's mode) keeps its state.
   String get warmState =>
-      '$root/app_reels/out/warm/stills-${r['mode'] ?? defaultBuildMode}.json';
+      '$root/app_reels/out/warm/stills-'
+      '${lane == headlessLane ? headlessMode : r['mode'] ?? defaultBuildMode}'
+      '.json';
 
   /// Hands [environment]'s job to the warm app of [app] (starting it when
   /// none is up), which stays up [idle] after; it takes the lock while it
@@ -398,6 +507,12 @@ class MacReelRun {
     final lock = lockOf(r);
     final watchdog = watchdogOf(r, usage);
     final waited = Stopwatch()..start();
+    if (r['visible'] as bool && r['app'] == null && lane == headlessLane) {
+      _say(
+        '  --visible shows nothing in the headless lane (it has no window): '
+        '--lane $appLane has one',
+      );
+    }
     return RenderLock.around(lock, () async {
       spent['lock'] = waited.elapsed;
       final launched = Stopwatch()..start();

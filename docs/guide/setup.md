@@ -4,7 +4,9 @@
 
 | Needed | For | Install |
 | --- | --- | --- |
-| A Mac with Xcode and a Metal GPU (any Apple silicon Mac) | films (`.reel`) and the editor; the older JSON reels work anywhere | the App Store |
+| A Mac with a Metal GPU (any Apple silicon Mac) | films (`.reel`); the older JSON reels work anywhere | |
+| Apple's command line tools | git, and clang for an app whose packages carry native code | `xcode-select --install` |
+| Xcode (optional) | the Mac editor (`edit`) and rendering in the Mac app (`--lane app`); films render without it | the App Store |
 | Flutter 3.47 or newer (Dart 3.12+) | everything | flutter.dev |
 | FFmpeg with libx264 | encoding, sound | `brew install ffmpeg` |
 | Claude Code (`claude`), signed in (optional) | the AI features: drafting a script or a promo, translating, writing an intro, finding and staging screens | claude.com/claude-code |

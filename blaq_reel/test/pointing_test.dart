@@ -204,6 +204,40 @@ void main() {
       expect(cursorShapeOver(of(find.text('Plain'))), CursorShape.arrow);
     });
 
+    testWidgets('Given a stage that is building, when it asks for the shape '
+        'over a screen built already, then a debug build answers', (
+      tester,
+    ) async {
+      // The headless renderer runs a debug build, whose framework refuses
+      // visitChildElements during any build (it drew the scene as an error).
+      final field = GlobalKey();
+      CursorShape? asked;
+      Widget stage(bool ask) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(
+          children: [
+            Expanded(
+              child: MaterialApp(
+                home: Material(child: TextField(key: field)),
+              ),
+            ),
+            Builder(
+              builder: (context) {
+                if (ask) {
+                  asked = cursorShapeOver(field.currentContext! as Element);
+                }
+                return const SizedBox();
+              },
+            ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(stage(false));
+      await tester.pumpWidget(stage(true));
+      expect(tester.takeException(), isNull);
+      expect(asked, CursorShape.text);
+    });
+
     test('given a tap then a drag, then the pointer glides into each in time, '
         'presses on the tap, grabs through the drag and moves with it', () {
       final tap = ActionClip(kind: ActionKind.tap, at: 1, length: 0.15);
