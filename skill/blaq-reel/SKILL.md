@@ -1,6 +1,6 @@
 ---
 name: blaq-reel
-description: Use when someone wants a promo video, reel, Short, ad, launch film, product walkthrough or explainer of their Flutter app, made from the app's real screens (for social, YouTube or a website; not App Store previews). Works headless from the terminal. It installs BlaqReel, first asks the person a few rounds of questions (how much they want to decide, shape, length, sound, the features by name, pace, look, the words) and keeps the answers in app_reels/brief.md so it builds only what the brief needs, sets the app up (doctor, init, a host that draws the screens with no backend, a kit of the screens the brief names), writes the film as a .reel scene script (scenes, the 3D phone, lifted parts, camera, joins, titles, ground, music, cues, voice-over with captions, export), checks it on a contact sheet of stills, shows the person a quick draft render on a review page where they pin notes to moments of the film, changes the script from the notes until they approve it, and renders the final MP4 and the other shapes. The person opens the editor only if they want to. The 3D path needs a Mac with a Metal GPU; Xcode is needed only for the editor. Also for editing an existing .reel, exporting clips, shapes or see-through layers, older JSON reels, questions about how BlaqReel works, or taking everything BlaqReel added back out of an app (a clean start).
+description: Use when someone wants a promo video, reel, Short, ad, launch film, product walkthrough or explainer of their Flutter app, made from the app's real screens (for social, YouTube or a website; not App Store previews). Works headless from the terminal. It installs BlaqReel, first asks the person a few rounds of questions (how much they want to decide, shape, length, sound, the features by name, pace, look, the words) and keeps the answers in app_reels/brief.md so it builds only what the brief needs, sets the app up (doctor, init, a host that draws the screens with no backend, a kit of the screens the brief names), writes the film as a .reel scene script (scenes, the 3D phone, lifted parts, camera, joins, titles, ground, music, cues, voice-over with captions, export), checks it on a contact sheet of stills, shows the person a quick draft render on a review page where they pin notes to moments of the film, changes the script from the notes until they approve it, and renders the final MP4 and the other shapes. The person opens the editor only if they want to. The 3D path runs on a Mac with a Metal GPU (Xcode only for the editor) or on Linux (slower with no GPU). Also for editing an existing .reel, exporting clips, shapes or see-through layers, older JSON reels, questions about how BlaqReel works, or taking everything BlaqReel added back out of an app (a clean start).
 ---
 
 # BlaqReel: films from a Flutter app's real screens
@@ -77,13 +77,13 @@ Run every command from the app's folder as `dart run blaq_reel <command>`.
   voices must be disclosed to viewers. ElevenLabs' free plan is not for
   commercial use.
 
-## It needs a Mac
+## Where it runs
 
-The 3D phone is drawn with Flutter GPU on Metal. `render`, `stills`,
-`export` and `repeat` of a `.reel` need **a Mac (macOS 12 or newer) with
-a Metal GPU** (any Apple silicon Mac; a virtual machine without a GPU
-cannot draw the phone), Apple's command line tools (`xcode-select
---install`), Flutter 3.47 or newer, and FFmpeg with libx264.
+The 3D phone is drawn with Flutter GPU. On a Mac, `render`, `stills`,
+`export` and `repeat` of a `.reel` need **macOS 12 or newer with a Metal
+GPU** (any Apple silicon Mac; a virtual machine without a GPU cannot draw
+the phone), Apple's command line tools (`xcode-select --install`),
+Flutter 3.47 or newer, and FFmpeg with libx264.
 
 **Xcode is optional.** A film renders headless, in the runner Flutter
 itself carries, with no Xcode build. Xcode builds the Mac app, which only
@@ -92,11 +92,18 @@ alone; offer it only when the person wants the editor, or when a screen
 cannot be drawn headless (`reference.md` → The build, the lock and the
 watchdog).
 
-On Linux or Windows, say so plainly at the start. What still works there:
-`init --no-mac`, writing a `.reel` and checking it with `lsp --check`, and
-the older JSON reels (the `flutter test` renderer with a 2D phone, the
-browser studio, narration; see `reference.md` → Older JSON reels). Offer
-those, or to finish the film on a Mac.
+**On Linux** a film renders the same way, headless, with Flutter 3.47 or
+newer and FFmpeg with libx264 (`apt install ffmpeg`). With no GPU the
+frames are drawn on the CPU: the same film, much slower (in a Debian container with no GPU, Khumio's 33-second film took about 23 minutes), so say so
+before the first render and lean on stills and drafts. A machine with no
+fonts draws text the app does not bundle blank: `apt install
+fonts-roboto`. The editor (`edit`) and `--lane app` need a Mac.
+
+On Windows, say so plainly at the start: a film cannot be rendered there
+yet. What works is `init --no-mac`, writing a `.reel` and checking it with
+`lsp --check`, and the older JSON reels (the `flutter test` renderer with a
+2D phone, the browser studio, narration; see `reference.md` → Older JSON
+reels). Offer those, or to finish the film on a Mac or Linux.
 
 ## The flow
 
@@ -303,8 +310,8 @@ missing Python is a system-wide install, so that one still needs a yes.
 **Check:** `dart run blaq_reel --help` lists `brief`, `doctor`, `init`,
 `render`, `stills`, `export` and `edit` (a film's commands are grouped
 under "Films"; the older JSON reels' under their own heading), `brief`
-exits 0, and every required line in "Rendering a film on this Mac" and
-"This machine" has a ✓.
+exits 0, and every required line in "Rendering a film on this Mac" (on
+Linux, "Rendering a film on Linux") and "This machine" has a ✓.
 
 ### 4. Init, then rounds 2 and 3
 
@@ -316,7 +323,7 @@ dart run blaq_reel init && dart run blaq_reel build   # in the background, durin
 build: about a minute and a half the first time, nothing else), so the
 build after the host and kit is a quick incremental one.
 `init` writes `app_reels/`: the host (`host.dart`), the kit (`kit.dart`),
-`reel.yaml`, a guide, the older renderer's files, and on a Mac:
+`reel.yaml`, a guide, the older renderer's files, and on a Mac or Linux:
 
 - `app_reels/editor/`, a small package of its own with its own macOS
   target and Flutter GPU on. It depends on the app by path and on
@@ -1408,9 +1415,9 @@ Tell the person:
   cause a rebuild. `--no-build` uses the build as it is.
 - **Two lanes.** By default the build is the **headless** one
   (`app_reels/editor/build/headless/`): the app's Dart and assets, started
-  in Flutter's own runner on the Mac's GPU. No Xcode build, no window,
-  about half a minute to make. `--lane app` renders in the app's **Mac
-  build** instead (`app_reels/editor/build/macos/…`, a profile build,
+  in Flutter's own runner on the GPU (on Linux with none, the CPU). No
+  Xcode build, no window, about half a minute to make. `--lane app`
+  renders in the app's **Mac build** instead (`app_reels/editor/build/macos/…`, a profile build,
   made with Xcode in minutes), which `edit` always uses. Stay in one lane
   for a film's stills, draft and final: the two draw alike, not the same
   bytes. Take `--lane app` when a screen calls a plugin's native side

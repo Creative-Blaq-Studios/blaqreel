@@ -4,11 +4,12 @@
 
 | Needed | For | Install |
 | --- | --- | --- |
-| A Mac with a Metal GPU (any Apple silicon Mac) | films (`.reel`); the older JSON reels work anywhere | |
+| A Mac with a Metal GPU (any Apple silicon Mac), or Linux | films (`.reel`); on Linux with no GPU the CPU draws them, much more slowly; the older JSON reels work anywhere | |
 | Apple's command line tools | git, and clang for an app whose packages carry native code | `xcode-select --install` |
 | Xcode (optional) | the Mac editor (`edit`) and rendering in the Mac app (`--lane app`); films render without it | the App Store |
 | Flutter 3.47 or newer (Dart 3.12+) | everything | flutter.dev |
-| FFmpeg with libx264 | encoding, sound | `brew install ffmpeg` |
+| FFmpeg with libx264 | encoding, sound | `brew install ffmpeg`; `apt install ffmpeg` |
+| A font (Linux only) | text the app does not bundle | `apt install fonts-roboto` |
 | Claude Code (`claude`), signed in (optional) | the AI features: drafting a script or a promo, translating, writing an intro, finding and staging screens | claude.com/claude-code |
 | Kokoro (optional) | a free local voice that times its own words, for captions | `dart run blaq_reel voice setup` (into `~/.blaqreel`, nothing system-wide) |
 | whisper.cpp (optional) | listening to a recording, or a voice that does not time its words | `brew install whisper.cpp`, or the user-space build in INSTALL.md §10 |
@@ -18,8 +19,9 @@
 | Maestro and a simulator or emulator (optional) | device clips | maestro.mobile.dev; Xcode or the Android SDK |
 | macOS speech voices | placeholder voice-over and draft voices only | built in |
 
-Everything works wherever Flutter and FFmpeg do; it is built and used on
-macOS, so other platforms are less tried. Without Claude Code, reels are
+Films render on a Mac and on Linux (tried in a Debian container with no
+GPU); the editor is the Mac's. The rest works wherever Flutter and FFmpeg
+do. It is built and used on macOS, so other platforms are less tried. Without Claude Code, reels are
 made by hand in the studio, as specs or as Dart.
 
 `dart run blaq_reel doctor` checks all of it, the optional parts in their
@@ -59,14 +61,14 @@ Then `flutter pub get`.
 
 ```bash
 cd my_app
-dart run blaq_reel init      # app_reels/: reel.yaml, host.dart, kit.dart, REELS.md; on a Mac the editor package and shots/first.reel
-dart run blaq_reel doctor    # the Mac, Flutter, FFmpeg, app_reels/, the editor package, and the optional tools
+dart run blaq_reel init      # app_reels/: reel.yaml, host.dart, kit.dart, REELS.md; on a Mac or Linux the film package and shots/first.reel
+dart run blaq_reel doctor    # the Mac or Linux, Flutter, FFmpeg, app_reels/, the film package, and the optional tools
 ```
 
 `init` reads the app first: its state management, whether it draws with
 `package:material_ui`, its theme, its fonts and its colours (from the app
 and the packages it takes by path). It writes a host and a kit from them,
-and on a Mac the editor package `app_reels/editor/` (a package of its own
+and on a Mac or Linux the film package `app_reels/editor/` (a package of its own
 with a macOS target, so the app's pubspec and platforms stay as they are),
 its launcher `app_reels/editor_main.dart`, and a five-second starter film,
 `app_reels/shots/first.reel`. It ends with the next steps. It keeps files

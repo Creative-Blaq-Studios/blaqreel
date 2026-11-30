@@ -58,6 +58,28 @@
   without Xcode has so far been run on Macs that also have Xcode;
   INSTALL.md says so.
 
+### A film renders on Linux
+
+- **Linux renders films.** `init` writes the film package there, and
+  `render`, `stills`, `export` and `repeat` run in the headless lane on a
+  Vulkan GPU or, with none, on the CPU. Khumio's launch film (996 frames,
+  music) rendered whole in a Debian container with no GPU: about 23
+  minutes, 0.992 SSIM against the Mac's film; there the command line set
+  the app up with `init` and drew its stills and a draft. The
+  editor and `--lane app` still need a Mac; Windows is not done yet.
+- **`doctor` on Linux** says how films render there and whether a font
+  is installed (text an app does not bundle draws blank without one),
+  and checks the film package as on a Mac. `init`'s next steps there
+  leave the editor to a Mac.
+- **A `reel.yaml` written on a Mac works elsewhere.** Its `ffmpeg:`
+  path is passed over where it is not there (Linux, a CI runner), as the
+  Mac app already did, so `doctor` and every command find the FFmpeg on
+  the PATH.
+- **No `ps`, `kill` or `pgrep` needed.** A slim Linux container has none:
+  the build's watchdog then watches its output alone, and the build lock
+  and the render's stop read `/proc`. `render --open` and `--reveal` use
+  the system's opener (`xdg-open` on Linux) instead of the Mac's `open`.
+
 ### Found by rendering a film in a debug build
 
 - **A scene with a pointer over a screen draws in a debug build.** The

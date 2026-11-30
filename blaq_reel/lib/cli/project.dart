@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:yaml/yaml.dart';
 
+import '../src/ffmpeg_path.dart';
 import '../src/palette/derive.dart';
 
 /// The app the CLI is run in: its root, its `app_reels/`, and what
@@ -49,8 +50,11 @@ class Project {
   /// Where output goes, absolute.
   String get out => _abs('${_yaml['out'] ?? 'app_reels/out'}');
 
-  /// The FFmpeg binary.
-  String get ffmpeg => '${_yaml['ffmpeg'] ?? 'ffmpeg'}';
+  /// The FFmpeg binary: `BLAQ_REEL_FFMPEG`, else reel.yaml's `ffmpeg`
+  /// when that file is there, else Homebrew's, else `ffmpeg` on the PATH
+  /// (see [reelFfmpeg]). A path written on one machine (a Mac's Homebrew)
+  /// is passed over on another (Linux, a CI runner) where it is not.
+  String get ffmpeg => reelFfmpeg(root: root.path);
 
   /// Where synthesized sounds go, absolute.
   String get sound => _abs('${_yaml['sound'] ?? 'app_reels/sound'}');

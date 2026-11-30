@@ -23,6 +23,7 @@ import 'package:yaml/yaml.dart';
 import 'board_command.dart' show refreshBoard;
 import 'review_command.dart' show refreshReview;
 import 'build_watch.dart';
+import 'files.dart' show openFile, revealFile;
 import 'headless_app.dart';
 import 'mac_app.dart';
 import 'render_progress.dart';
@@ -757,10 +758,10 @@ Future<int> _renderInto(
     }
   }
   if (r.options.contains('open') && r['open'] as bool) {
-    await Process.run('open', [clip]);
+    await openFile(clip);
   }
   if (r.options.contains('reveal') && r['reveal'] as bool) {
-    await Process.run('open', ['-R', clip]);
+    await revealFile(clip);
   }
   return 0;
 }
@@ -852,7 +853,7 @@ Future<int> cancelRenders(List<String> pidFiles) async {
   return 1;
 }
 
-bool _alive(int id) => Process.runSync('kill', ['-0', '$id']).exitCode == 0;
+bool _alive(int id) => processAlive(id);
 
 /// `blaq_reel stills <film.reel>`: the moments asked for as PNGs, and a
 /// contact sheet of them all.
@@ -978,7 +979,7 @@ Future<int> stillsSceneScript(ArgResults r, String usage) async {
     '${run.warmed == null ? '' : ' (${run.warmed}: the render app stays up ${_minutes(warmOf(r, usage)!)} idle)'}',
   );
   if (r.options.contains('open') && r['open'] as bool) {
-    await Process.run('open', ['${j['contactSheet']}']);
+    await openFile('${j['contactSheet']}');
   }
   return 0;
 }

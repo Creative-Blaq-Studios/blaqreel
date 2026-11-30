@@ -108,10 +108,23 @@ class BuildWatch {
     if (line.trim().isNotEmpty) _last = line.trim();
   }
 
+  /// Every process now, from `ps`; null where there is no `ps` (a slim
+  /// Linux container) or it fails. Then only the build's output says it is
+  /// moving, and stopping it stops the build alone.
+  static Future<Map<int, ({int parent, double cpu})>?> _processes() async {
+    try {
+      final ps = await Process.run('ps', ['-A', '-o', 'pid=,ppid=,time=']);
+      if (ps.exitCode != 0) return null;
+      return parseProcesses('${ps.stdout}');
+    } on ProcessException {
+      return null;
+    }
+  }
+
   Future<void> _look() async {
     if (_hung.isCompleted) return;
-    final ps = await Process.run('ps', ['-A', '-o', 'pid=,ppid=,time=']);
-    final cpu = treeCpu(parseProcesses('${ps.stdout}'), process.pid);
+    final processes = await _processes();
+    final cpu = processes == null ? _cpu : treeCpu(processes, process.pid);
     if (cpu > _cpu + 0.5) {
       _cpu = cpu;
       _moved = DateTime.now();
@@ -124,8 +137,10 @@ class BuildWatch {
   /// Stops the build and everything it started: asked first, then made.
   Future<void> stop() async {
     _timer.cancel();
-    final ps = await Process.run('ps', ['-A', '-o', 'pid=,ppid=,time=']);
-    final tree = treeOf(parseProcesses('${ps.stdout}'), process.pid);
+    final processes = await _processes();
+    final tree = processes == null
+        ? [process.pid]
+        : treeOf(processes, process.pid);
     for (final pid in tree) {
       Process.killPid(pid);
     }

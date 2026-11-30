@@ -14,8 +14,8 @@
 BlaqReel puts your app's real widgets, running live, on a 3D phone. A
 camera moves round it, parts of the screen lift off the glass, and words,
 music and a voice-over play over it. The film is a plain-text script
-that your AI agent writes for you, and your app itself renders it on a Mac,
-frame by frame. Change the app, render again, and the film follows.
+that your AI agent writes for you, and your app itself renders it on a Mac
+or on Linux, frame by frame. Change the app, render again, and the film follows.
 
 It is a dev dependency: nothing ships in your app, and nothing in `lib/`,
 your platforms or your pubspec changes beyond that one line. Everything
@@ -65,9 +65,10 @@ every edit.
 
 ## Quick start
 
-You need a Mac with a Metal GPU (any Apple silicon Mac), Flutter 3.47 or
-newer, and FFmpeg with libx264. Xcode is optional: films render without
-it, and only the Mac editor is built with it. In your Flutter app's
+You need a Mac with a Metal GPU (any Apple silicon Mac) or Linux, Flutter
+3.47 or newer, and FFmpeg with libx264. Xcode is optional: films render
+without it, and only the Mac editor is built with it. Linux with no GPU
+draws the same film on the CPU, much more slowly. In your Flutter app's
 folder, ask your AI agent (Claude Code, Codex, Cursor or another):
 
 > Install BlaqReel in this Flutter app. Its install guide is
@@ -80,9 +81,9 @@ renders the film once you say yes. The same, by hand:
 
 ```bash
 dart run blaq_reel doctor                                 # what is missing, each with its fix
-dart run blaq_reel init                                   # app_reels/, and app_reels/editor/ on a Mac
+dart run blaq_reel init                                   # app_reels/, and app_reels/editor/ (a Mac or Linux)
 dart run blaq_reel review app_reels/shots/first.reel      # checks the script, in a moment
-dart run blaq_reel stills app_reels/shots/first.reel      # builds the Mac app (minutes, once), then contact.png
+dart run blaq_reel stills app_reels/shots/first.reel      # builds the film (a minute or so, once), then contact.png
 dart run blaq_reel render app_reels/shots/first.reel --draft  # a quick draft on the review page, for your notes
 dart run blaq_reel render app_reels/shots/first.reel      # app_reels/out/render/first/first.mp4
 dart run blaq_reel export app_reels/shots/first.reel      # the other shapes, clips, layers

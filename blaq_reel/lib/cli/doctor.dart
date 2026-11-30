@@ -80,6 +80,7 @@ class DoctorCheck {
 /// Group headings, in the order they print.
 const doctorGroups = {
   'mac': 'Rendering a film on this Mac',
+  'linux': 'Rendering a film on Linux',
   'machine': 'This machine',
   'mac-app':
       'The Mac app: the editor and --lane app (optional; films render '
@@ -126,12 +127,42 @@ bool atLeast(String version, (int, int, int) floor) {
 /// line tools), then, optional and under a heading of their own, what the
 /// Mac app is built with: Xcode, its first launch, CocoaPods. A film
 /// renders headless without them; the editor and `--lane app` need them.
-/// [isMac] false gives one line saying 3D rendering needs a Mac.
+/// On Linux ([isLinux]), what rendering there is like, and whether it has
+/// fonts ([hasFonts]); elsewhere, one line saying 3D rendering needs a Mac.
 Future<List<DoctorCheck>> machineChecks({
   required RunProcess run,
   required bool isMac,
+  bool isLinux = false,
+  bool Function() hasFonts = systemFonts,
   String os = '',
 }) async {
+  if (!isMac && isLinux) {
+    final fonts = hasFonts();
+    return [
+      const DoctorCheck(
+        'linux',
+        'linux',
+        'Linux: films render headless, in Flutter\'s own runner, on a '
+            'Vulkan GPU or, with none, on the CPU (in a Debian container '
+            'with no GPU, about 0.8 s a full-size frame). The editor and '
+            '`--lane app` need a Mac.',
+        ok: true,
+        required: false,
+      ),
+      DoctorCheck(
+        'linux',
+        'fonts',
+        fonts
+            ? 'fonts installed, for text the app does not bundle'
+            : 'no fonts installed: text the app does not bundle draws blank',
+        ok: fonts,
+        required: false,
+        fix:
+            'apt install fonts-roboto (an app that bundles its fonts needs '
+            'none)',
+      ),
+    ];
+  }
   if (!isMac) {
     return [
       DoctorCheck(
@@ -694,12 +725,14 @@ Future<List<DoctorCheck>> doctorChecks(
   Project? project, {
   RunProcess? run,
   bool? isMac,
+  bool? isLinux,
   bool optional = true,
 }) async {
   final runner = run ?? _processRun;
   final mac = isMac ?? Platform.isMacOS;
+  final linux = !mac && (isLinux ?? Platform.isLinux);
   final out = <DoctorCheck>[
-    ...await machineChecks(run: runner, isMac: mac),
+    ...await machineChecks(run: runner, isMac: mac, isLinux: linux),
     ...await toolChecks(
       run: runner,
       ffmpeg: project != null && project.initialized
@@ -730,7 +763,7 @@ Future<List<DoctorCheck>> doctorChecks(
         fix: 'dart run blaq_reel init',
       ),
     );
-    if (mac) out.addAll(editorChecks(project));
+    if (mac || linux) out.addAll(editorChecks(project));
   }
   if (!optional) return out;
   if (project != null && project.initialized) {
@@ -971,4 +1004,31 @@ List<String> handBoxNotes(Project project) {
     }
   }
   return out;
+}
+
+/// Whether this machine has a font file where Linux keeps them: the
+/// headless runner draws text the app does not bundle in one of these.
+bool systemFonts() {
+  final home = Platform.environment['HOME'];
+  for (final path in [
+    '/usr/share/fonts',
+    '/usr/local/share/fonts',
+    if (home != null) ...['$home/.fonts', '$home/.local/share/fonts'],
+  ]) {
+    final dir = Directory(path);
+    if (!dir.existsSync()) continue;
+    try {
+      for (final f in dir.listSync(recursive: true)) {
+        final name = f.path.toLowerCase();
+        if (name.endsWith('.ttf') ||
+            name.endsWith('.otf') ||
+            name.endsWith('.ttc')) {
+          return true;
+        }
+      }
+    } on FileSystemException {
+      // Unreadable: look in the next.
+    }
+  }
+  return false;
 }

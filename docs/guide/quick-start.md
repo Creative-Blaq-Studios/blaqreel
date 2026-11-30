@@ -10,8 +10,10 @@ what it needs.
 - A Mac with a Metal GPU (any Apple silicon Mac) and Apple's command
   line tools (`xcode-select --install`). Xcode is optional: films render
   without it, and only the Mac editor is built with it.
+- Or Linux. With no GPU it draws the same film on the CPU, much more
+  slowly, and the editor needs a Mac.
 - Flutter 3.47 or newer.
-- FFmpeg with libx264 (`brew install ffmpeg`).
+- FFmpeg with libx264 (`brew install ffmpeg`; `apt install ffmpeg`).
 
 ## Ask your agent
 
@@ -48,9 +50,9 @@ What happens next:
 
 ```bash
 dart run blaq_reel doctor                               # what is missing, each with its fix
-dart run blaq_reel init                                 # app_reels/, and app_reels/editor/ on a Mac
+dart run blaq_reel init                                 # app_reels/, and app_reels/editor/ (a Mac or Linux)
 dart run blaq_reel review app_reels/shots/first.reel      # checks the script, in a moment
-dart run blaq_reel stills app_reels/shots/first.reel      # builds the Mac app (minutes, once), then contact.png
+dart run blaq_reel stills app_reels/shots/first.reel      # builds the film (a minute or so, once), then contact.png
 dart run blaq_reel render app_reels/shots/first.reel --draft  # a quick draft on the review page, for your notes
 dart run blaq_reel render app_reels/shots/first.reel      # app_reels/out/render/first/first.mp4
 dart run blaq_reel export app_reels/shots/first.reel      # the other shapes, clips, see-through layers

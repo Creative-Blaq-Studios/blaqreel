@@ -254,6 +254,21 @@ class MyHomePage {}
       );
     });
 
+    test('Given init on Linux, then its next steps are the .reel flow, with '
+        'the editor left to a Mac', () {
+      final s = AppSurvey.of(shared());
+      final lines = nextSteps(
+        s,
+        mac: true,
+        editor: false,
+        staged: false,
+      ).join('\n');
+      expect(lines, contains('blaq_reel stills app_reels/shots/first.reel'));
+      expect(lines, contains('blaq_reel render'));
+      expect(lines, isNot(contains('blaq_reel edit')));
+      expect(lines, contains('opens on a Mac'));
+    });
+
     test('Given init, then REELS.md walks the .reel flow, and names the '
         'browser studio only among the older JSON reels', () {
       final project = shared();
@@ -380,6 +395,19 @@ final kit = ReelKit(screens: {
         reelFfmpeg(root: app.path, environment: {}),
         anyOf('ffmpeg', '/opt/homebrew/bin/ffmpeg'),
       );
+    });
+
+    test('Given a reel.yaml written on a Mac, on a machine without that '
+        'FFmpeg (Linux, a CI runner), then the command line passes the path '
+        'over too', () {
+      write('app/pubspec.yaml', 'name: wallet\n');
+      write('app/app_reels/reel.yaml', 'ffmpeg: /no/such/ffmpeg\n');
+      final ffmpeg = Project(app).ffmpeg;
+      expect(ffmpeg, isNot('/no/such/ffmpeg'));
+      write('app/app_reels/reel.yaml', 'ffmpeg: /bin/ls\n');
+      if (Platform.environment['BLAQ_REEL_FFMPEG'] == null) {
+        expect(Project(app).ffmpeg, '/bin/ls');
+      }
     });
   });
 }

@@ -15,7 +15,7 @@ blaq_reel <command>`.
 - [The build, the lock and the watchdog](#the-build-the-lock-and-the-watchdog)
 - [Output of a scene script](#output-of-a-scene-script)
 - [The editor](#the-editor)
-- [Off a Mac](#off-a-mac)
+- [On Linux, and off both](#on-linux-and-off-both)
 - [When it goes wrong](#when-it-goes-wrong)
 - [Older JSON reels](#older-json-reels): specs, narrated reels, looks,
   media, their commands and output, reels in Dart, and how to work
@@ -50,9 +50,9 @@ Then `flutter pub get` (from the workspace root in a pub workspace).
 | --- | --- |
 | `host.dart` | How a screen is drawn: theme, fonts, no backend ([below](#the-host-and-the-kit)). Written for the Mac path: a `prepare`, the screen on `Material(type: MaterialType.transparency)`, the app's theme when init finds one (a public `static ThemeData` such as `AppTheme.light`, in the app or a package it takes by path, else main.dart's `theme: ThemeData(…)` when that is made of Flutter's own names), `ProviderScope` (from `hooks_riverpod` when the app has it) or `MultiRepositoryProvider` for riverpod or bloc. An app that imports `package:material_ui` and depends on it gets material_ui's `MaterialApp` and `Material` inside its `MaterialUiCompatibilityBridge`, and no `package:flutter/material.dart`. |
 | `kit.dart` | The screens a film can show, the app's type, palette, logos and address. When `lib/main.dart` has `home: [const] Widget(literals…)` and the widget is public, it is staged as `home`. `type` is set from the fonts the app's pubspec and its path packages' declare (the first as the headline: check it), `palette` from the theme init found (`fromTheme`, or `fromTokens` of its colours for a material_ui theme). |
-| `editor/` | On a Mac: the package the editor and the renderer are built from (below). |
-| `editor_main.dart` | On a Mac: the launcher, `blaqReelStudio(host: host, kit: kit)`. It names no film: the editor opens the one it is launched on ([The editor](#the-editor)). |
-| `shots/first.reel` | On a Mac: the starter. One scene, 5 s, 1080×1920 at 30 fps, the kit's first screen on the 3D phone, the camera from turn -22° tilt 10° distance 24 to turn 10° tilt 4° distance 21.5, `ease cinematic`. |
+| `editor/` | On a Mac or Linux: the package the renderer and the Mac editor are built from (below). |
+| `editor_main.dart` | On a Mac or Linux: the launcher, `blaqReelStudio(host: host, kit: kit)`. It names no film: the editor opens the one it is launched on ([The editor](#the-editor)). |
+| `shots/first.reel` | On a Mac or Linux: the starter. One scene, 5 s, 1080×1920 at 30 fps, the kit's first screen on the 3D phone, the camera from turn -22° tilt 10° distance 24 to turn 10° tilt 4° distance 21.5, `ease cinematic`. |
 | `reel.yaml`, `render_test.dart`, `REELS.md`, `specs/`, `cuts/`, `scenes/`, `music/`, `voice/` | For the [older JSON reels](#older-json-reels) and their tools. `music/` is the home for a film's music too: git keeps it, so a clone renders with it. |
 
 It also appends `app_reels/out/` and `app_reels/sound/` to the app's
@@ -63,7 +63,7 @@ The app's `lib/`, platforms and pubspec are not changed.
 
 | Option | |
 | --- | --- |
-| `--[no-]mac` | Set up the Mac editor and renderer (on by default on a Mac). |
+| `--[no-]mac` | Set up the film package the renderer and the Mac editor are built from (on by default on a Mac and on Linux). |
 | `--[no-]pub` | Run `flutter pub get` in the editor package afterwards (on). |
 | `--force` | Overwrite `app_reels/`'s first files (`host.dart`, `kit.dart`, …) when they are there. |
 
@@ -754,7 +754,7 @@ commands have a heading of their own.
 | Command | |
 | --- | --- |
 | `brief [--features] [--json]` | [The brief](#the-brief): prints and checks `app_reels/brief.md` (exit 1 when it is missing or has an error), or lists the app's candidate features by area from its source. Pure Dart: nothing is built. |
-| `doctor [--json]` | What a film needs, each line ✓, ✗ (required, missing) or ○ (optional, or made later by itself, such as the build), with its fix, grouped: rendering a film on this Mac (macOS 12+, a Metal GPU, the command line tools), this machine (Flutter ≥ 3.47.0, its headless runner `flutter_tester` and, on a Mac, the shader compiler `impellerc`: `flutter precache --universal` fetches them; FFmpeg, libx264, the filters `tmix`, `noise`, `loudnorm`, `sidechaincompress`), the Mac app (group `mac-app`, every line optional: Xcode, its first launch and licence, CocoaPods; only the editor and `--lane app` need them, so a Mac without Xcode passes), the app (`app_reels/`), the film package `app_reels/editor/` (its dependencies, its `blaq_reel` taken as the app's is, links, macOS target, Flutter GPU, entitlements, launcher, every `shots/*.reel` read with no errors and each phone's screen staged, packages resolved, built: ✓ when the headless build or the Mac app's profile build is there, else ○ with `dart run blaq_reel build`), then the narration tools (as the brief wants them: one ✓ line, not needed, when its sound has no voice; Python and the Kokoro voice required when it has one; all optional with no brief), loop, hero and device-clip tools. Exits 1 when a required line is missing. `--json`: `ok`, `platform`, `app`, and each check's `group`, `id`, `name`, `ok`, `required`, `fix`. |
+| `doctor [--json]` | What a film needs, each line ✓, ✗ (required, missing) or ○ (optional, or made later by itself, such as the build), with its fix, grouped: rendering a film on this Mac (macOS 12+, a Metal GPU, the command line tools) or on Linux (one line on how it renders there, and whether a font is installed; both optional), this machine (Flutter ≥ 3.47.0, its headless runner `flutter_tester` and, on a Mac, the shader compiler `impellerc`: `flutter precache --universal` fetches them; FFmpeg, libx264, the filters `tmix`, `noise`, `loudnorm`, `sidechaincompress`), the Mac app (group `mac-app`, every line optional: Xcode, its first launch and licence, CocoaPods; only the editor and `--lane app` need them, so a Mac without Xcode passes), the app (`app_reels/`), the film package `app_reels/editor/` (its dependencies, its `blaq_reel` taken as the app's is, links, macOS target, Flutter GPU, entitlements, launcher, every `shots/*.reel` read with no errors and each phone's screen staged, packages resolved, built: ✓ when the headless build or the Mac app's profile build is there, else ○ with `dart run blaq_reel build`), then the narration tools (as the brief wants them: one ✓ line, not needed, when its sound has no voice; Python and the Kokoro voice required when it has one; all optional with no brief), loop, hero and device-clip tools. Exits 1 when a required line is missing. `--json`: `ok`, `platform`, `app`, and each check's `group`, `id`, `name`, `ok`, `required`, `fix`. |
 | `init [--no-mac] [--no-pub] [--force]` | [Setting up](#setting-up). It also prints the files where the app's tests already draw its screens with fakes and demo data (a test harness, a fakes file many tests import, a store-screenshot set-up), best first: what the host is written from. |
 | `screens [--kit] [<word> …]` | The app's screens, read from its code (its `lib/` and the packages it depends on by path), from the app's folder. With no words, every screen class (`…Screen`, `…Page`) on a line with its constructor. With words (part of a screen's name or folder, any case), each matching screen in full: its constructor without the key; the providers it and its own view files read (`ref.watch`, `read`, `listen`), with each one's kind and type and the first place the app's tests override it (its shared harness and fixtures first), or that they never do; up to 14 words written on it; its **parts**, the app's widgets a film can name in `part`, `alone`, `becomes` and `[part-n]` (the classes the screen and its views construct whose names end like a component: `…Card`, `…Tile`, `…Row`, `…Chart`, `…Gauge`, `…Meter`, `…Bar`, `…Panel`, `…Summary`, `…Banner`, `…Badge`, `…Chip`, `…Button`, `…Btn`; Flutter's own left out), in order, counted (`AppCard ×3`), 14 at most; the dialogs and sheets its views can open (`showDialog`, `showModalBottomSheet`, an `…Alert.show` or `…Sheet.show`), each by its first words and where it is, with the function it is opened in and the conditions that return before it (`in askToSendFigures, not when prefs.sharesFigures`: the fake that keeps it shut); and then, once each, the constructors of the app's types those providers give, two levels deep. It finds the override lists the app's tests share (a top-level `List<Override>` function or variable that fakes two providers or more, with the lists it spreads; private ones left out), says which reads they fake (`faked by appOverrides(…)`), and gives the others' first override in the tests. `--kit`: each word names one screen (the kit id: an exact name, else the shortest that holds it), and a kit to start from follows: the Riverpod and screen imports and the `screens:` map, each screen labelled from its name (`JoinRequestScreen` → `Join request`), its required arguments marked `/* Type */`, inside a `ProviderScope` whose overrides list (as comments) a `// KEEP SHUT:` line for each dialog the screen opens on its own unless a condition holds (named by its `title:`, with the provider the condition comes from: `fake intelligencePrefsProvider so it holds`), and one comment naming the providers at the root of what the shared lists leave (most need nothing; fake one only if a still shows it failing): one that works out its value from faked ones, or holds a screen's own state and reads nothing, needs nothing, and one short only through another gives that one. Read with patterns, not an analyzer: a reading aid for the host and the kit. |
 | `build [--lane headless\|app] [--mode debug] [--app …] [--no-build] [--build-stall …]` | Makes the build a film renders in (when it is missing or stale) and nothing else, and prints where it is: the headless build, or with `--lane app` (or `--mode`) the Mac app. Start it in the background straight after `init`, so the build after the host and kit is an incremental one (headless: about half a minute where a first takes about a minute and a half; the Mac app: about a minute where a first takes two to four). |
@@ -1094,13 +1094,23 @@ still works, as the film opened when none is named.
 - A screen the kit lacks shows on the phone as "No screen “x” in the kit.
   Stage it in app_reels/kit.dart: …".
 
-## Off a Mac
+## On Linux, and off both
 
-`doctor` prints one line, not a failure: 3D rendering needs a Mac. `init`
-skips the editor package (as `--no-mac`). A `.reel` can be written and
-checked with `lsp --check`; `render`, `stills`, `export` and `repeat` of it
-cannot run. The [older JSON reels](#older-json-reels) work: the `flutter
-test` renderer with the 2D phone, the browser studio, `check`, narration.
+On Linux, `init` writes the film package as on a Mac, and `render`,
+`stills`, `export` and `repeat` run in the headless lane: Flutter's runner
+on a Vulkan GPU or, with none, on the CPU (SwiftShader). The CPU draws the
+same film much more slowly: in a Debian container with no GPU, Khumio's 33-second film took about 23 minutes, about 0.8 s a full-size frame, half of it
+the warm-up. `doctor` says how it renders there and whether a font is
+installed: text the app does not bundle draws blank with none (`apt
+install fonts-roboto`). `edit` and `--lane app` need a Mac. No compiler is
+needed unless a package the app uses carries native code.
+
+On Windows, `doctor` prints one line, not a failure: 3D rendering needs a
+Mac. `init` skips the film package (as `--no-mac`). A `.reel` can be
+written and checked with `lsp --check`; `render`, `stills`, `export` and
+`repeat` of it cannot run. The [older JSON reels](#older-json-reels) work:
+the `flutter test` renderer with the 2D phone, the browser studio,
+`check`, narration.
 
 ## When it goes wrong
 

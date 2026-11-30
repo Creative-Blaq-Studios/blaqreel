@@ -945,16 +945,39 @@ final kit = ReelKit(
       expect(old.any((c) => c.id == 'headless-runner'), isFalse);
     });
 
-    test('Given Linux, then it says 3D rendering needs a Mac, and that is '
+    test('Given Linux, then films render there headless, the editor is '
+        'the Mac\'s, and missing fonts are a note, not a failure', () async {
+      final checks = await machineChecks(
+        run: _Fake().call,
+        isMac: false,
+        isLinux: true,
+        hasFonts: () => false,
+      );
+      expect(checks.map((c) => c.group).toSet(), {'linux'});
+      expect(checks.first.name, contains('films render headless'));
+      expect(checks.first.name, contains('need a Mac'));
+      final fonts = checks.singleWhere((c) => c.id == 'fonts');
+      expect(fonts.ok, isFalse);
+      expect(fonts.fix, contains('fonts-roboto'));
+      expect(doctorOk(checks), isTrue);
+      final withFonts = await machineChecks(
+        run: _Fake().call,
+        isMac: false,
+        isLinux: true,
+        hasFonts: () => true,
+      );
+      expect(withFonts.every((c) => c.ok), isTrue);
+    });
+
+    test('Given Windows, then it says 3D rendering needs a Mac, and that is '
         'not a failure', () async {
       final checks = await machineChecks(
         run: _Fake().call,
         isMac: false,
-        os: 'linux',
+        os: 'windows',
       );
       expect(checks.single.name, contains('3D rendering needs a Mac'));
-      expect(checks.single.name, contains('this is linux'));
-      expect(checks.single.name, contains('`render`'));
+      expect(checks.single.name, contains('this is windows'));
       expect(doctorOk(checks), isTrue);
     });
 

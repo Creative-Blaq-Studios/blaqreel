@@ -6,6 +6,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../src/export/warm.dart' show processAlive;
+
 /// A lock on one app's Mac build, in [path]: a folder made with `mkdir`
 /// (which fails when it is there), holding the builder's process id so a
 /// build that was stopped does not hold it for ever.
@@ -113,8 +115,7 @@ class BuildLock {
     }
   }
 
-  static bool _alive(int id) =>
-      Process.runSync('kill', ['-0', '$id']).exitCode == 0;
+  static bool _alive(int id) => processAlive(id);
 
   /// The build process this lock's holder runs now: stopped, with its
   /// children (`xcodebuild` and the rest), when the holder is.
@@ -145,10 +146,36 @@ class BuildLock {
 /// build` left running after its command was stopped kept `xcodebuild`
 /// building beside the next build.
 void killTree(int id) {
-  final kids = Process.runSync('pgrep', ['-P', '$id']).stdout as String;
-  for (final k in kids.split('\n')) {
-    final child = int.tryParse(k.trim());
-    if (child != null) killTree(child);
+  for (final child in _childrenOf(id)) {
+    killTree(child);
   }
   Process.killPid(id, ProcessSignal.sigterm);
+}
+
+/// The processes [id] started: from `pgrep`, or on Linux with none (a slim
+/// container) from each process's parent in `/proc`.
+List<int> _childrenOf(int id) {
+  try {
+    final kids = Process.runSync('pgrep', ['-P', '$id']).stdout as String;
+    return [for (final k in kids.split('\n')) ?int.tryParse(k.trim())];
+  } on ProcessException {
+    if (!Platform.isLinux) return const [];
+    final out = <int>[];
+    for (final e in Directory('/proc').listSync()) {
+      final pid = int.tryParse(
+        e.uri.pathSegments.lastWhere((s) => s.isNotEmpty),
+      );
+      if (pid == null) continue;
+      try {
+        final stat = File('/proc/$pid/stat').readAsStringSync();
+        // pid (name) state ppid ...: the name may hold spaces, so read
+        // after its closing bracket.
+        final rest = stat.substring(stat.lastIndexOf(')') + 2).split(' ');
+        if (int.tryParse(rest[1]) == id) out.add(pid);
+      } on FileSystemException {
+        // Gone since the listing.
+      }
+    }
+    return out;
+  }
 }

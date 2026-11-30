@@ -34,13 +34,18 @@ git --version
   for a film alone. (Rendering without Xcode has so far been run on Macs
   that also have Xcode. If the build fails on a Mac with the command line
   tools alone, say so to the person, and offer Xcode.)
-- On Linux and Windows, tell the person now: a `.reel` film cannot
-  be rendered there. What works there is the older JSON path (the `flutter
-  test` renderer with a 2D phone, the browser studio, narration), and
-  writing and checking `.reel` files. Carry on only if they want that.
+- On Linux a film renders too, headless, with Flutter and FFmpeg alone
+  (skip `xcode-select`). With no GPU the frames are drawn on the CPU: the
+  same film, much slower (in a Debian container with no GPU, Khumio's 33-second film took about 23 minutes). Tell the person before the first render.
+  Text the app does not bundle needs a font installed (`apt install
+  fonts-roboto`). The editor needs a Mac.
+- On Windows, tell the person now: a `.reel` film cannot be rendered
+  there yet. What works there is the older JSON path (the `flutter test`
+  renderer with a 2D phone, the browser studio, narration), and writing
+  and checking `.reel` files. Carry on only if they want that.
 - Missing tools, each after asking: the command line tools with
-  `xcode-select --install`; FFmpeg with `brew install ffmpeg`; Flutter with
-  `flutter upgrade`.
+  `xcode-select --install`; FFmpeg with `brew install ffmpeg` (Linux:
+  `apt install ffmpeg`); Flutter with `flutter upgrade`.
 
 **Check:** each command prints a version (FFmpeg's line names `libx264`).
 
@@ -188,8 +193,8 @@ when it has one. Then start step 10's `voice setup` now, in the
 background if you can (it touches only `~/.blaqreel`), so it is done by
 the first `stills`.
 
-**Check:** every line under "Rendering a film on this Mac" and "This
-machine" has a ✓.
+**Check:** every required line under "Rendering a film on this Mac" (on
+Linux, "Rendering a film on Linux") and "This machine" has a ✓.
 
 ## 7. Init
 
@@ -199,7 +204,7 @@ dart run blaq_reel build   # the build a film renders in, alone: start it in the
 ```
 
 It writes `app_reels/` (the host, the kit, a guide, `reel.yaml` and the
-older renderer's files) and, on a Mac:
+older renderer's files) and, on a Mac or Linux:
 
 - `app_reels/editor/`: a small package that depends on the app (by path)
   and on `blaq_reel` (as the app's pubspec names it), with its own macOS
@@ -390,8 +395,8 @@ dart run blaq_reel init                                   # adds anything new th
 dart run blaq_reel voice setup                            # if voice-over is set up: fetches anything new
 ```
 
-The next `stills` or `render` rebuilds the Mac app, since its packages
-changed.
+The next `stills` or `render` rebuilds the film's build, since its
+packages changed.
 
 If you change how the app's pubspec fetches `blaq_reel` (HTTPS to SSH,
 another `ref`, a local path), run `dart run blaq_reel init` again: the

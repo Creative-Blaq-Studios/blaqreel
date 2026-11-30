@@ -155,9 +155,11 @@ String ownBuildIdentity([Map<String, String>? environment]) {
       : buildIdentityOf(Platform.resolvedExecutable);
 }
 
-/// Whether process [pid] is running.
+/// Whether process [pid] is running: its folder in `/proc` on Linux (a
+/// slim container has no `kill` program), else `kill -0`.
 bool processAlive(int pid) {
   if (pid <= 0) return false;
+  if (Platform.isLinux) return Directory('/proc/$pid').existsSync();
   try {
     // Signal 0: no signal, only the check.
     return Process.runSync('kill', ['-0', '$pid']).exitCode == 0;

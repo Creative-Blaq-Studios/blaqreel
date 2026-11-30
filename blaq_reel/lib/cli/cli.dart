@@ -117,11 +117,12 @@ class _Init extends Command<int> {
       ..addFlag('ai', hide: true)
       ..addFlag(
         'mac',
-        defaultsTo: Platform.isMacOS,
+        defaultsTo: Platform.isMacOS || Platform.isLinux,
         help:
-            'Set up the Mac editor and 3D renderer: app_reels/editor/ (a '
-            'package of its own, with a macOS target and Flutter GPU on), '
-            'the launcher and a starter scene. On by default on a Mac.',
+            'Set up the film package the 3D renderer and the Mac editor are '
+            'built from: app_reels/editor/ (a package of its own, with a '
+            'macOS target and Flutter GPU on), the launcher and a starter '
+            'scene. On by default on a Mac and on Linux.',
       )
       ..addFlag(
         'pub',
@@ -188,15 +189,16 @@ class _Init extends Command<int> {
       );
       stdout.writeln('  ✓ .gitignore: app_reels/out/, app_reels/sound/');
     }
-    final mac = Platform.isMacOS && argResults!['mac'] as bool;
-    if (!Platform.isMacOS) {
+    final films = Platform.isMacOS || Platform.isLinux;
+    final mac = films && argResults!['mac'] as bool;
+    if (!films) {
       stdout.writeln(
-        'The Mac editor and 3D renderer need a Mac with a GPU: run init '
-        'there to set them up.',
+        'Films render on a Mac or on Linux: run init there to set up the '
+        'film package.',
       );
     } else if (mac) {
       final setup = await setUpMac(project, pub: argResults!['pub'] as bool);
-      stdout.writeln('The Mac editor and 3D renderer ($editorPackage/):');
+      stdout.writeln('The film package ($editorPackage/):');
       for (final f in setup.done) {
         stdout.writeln('  ✓ $f');
       }
@@ -221,6 +223,7 @@ class _Init extends Command<int> {
     nextSteps(
       survey,
       mac: mac,
+      editor: Platform.isMacOS,
       staged: kitScreens(project).isNotEmpty,
     ).forEach(stdout.writeln);
     return 0;

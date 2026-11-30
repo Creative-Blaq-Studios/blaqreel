@@ -539,18 +539,26 @@ List<String> initReels(Project project, {bool force = false}) {
 }
 
 /// What `init` prints after it has set [s]'s app up: the next steps, a
-/// line each, for the `.reel` flow (on a Mac, [mac]) or for the older
-/// JSON reels off one. [staged] is whether the kit stages a screen yet.
-List<String> nextSteps(AppSurvey s, {required bool mac, required bool staged}) {
+/// line each, for the `.reel` flow (where the film package was set up,
+/// [mac]: a Mac or Linux) or for the older JSON reels elsewhere. [editor]
+/// is whether the Mac editor can open here; [staged] is whether the kit
+/// stages a screen yet.
+List<String> nextSteps(
+  AppSurvey s, {
+  required bool mac,
+  bool editor = true,
+  required bool staged,
+}) {
   if (!mac) {
     return [
-      'Next (no Mac here, so no 3D editor or renderer):',
+      'Next (no film package here, so no 3D renderer):',
       '  1. app_reels/host.dart: the app\'s theme and demo data, no backend.',
       '  2. app_reels/kit.dart: stage the screens a film shows.',
       '  3. Write a film in app_reels/shots/<film>.reel and check it: '
           '`dart run blaq_reel lsp --check app_reels/shots/<film>.reel`.',
-      '  Render it on a Mac (`dart run blaq_reel render <film.reel>`), or '
-          'use the older JSON reels here (reference.md → Older JSON reels).',
+      '  Render it on a Mac or on Linux (`dart run blaq_reel render '
+          '<film.reel>`), or use the older JSON reels here (reference.md → '
+          'Older JSON reels).',
     ];
   }
   return [
@@ -561,10 +569,16 @@ List<String> nextSteps(AppSurvey s, {required bool mac, required bool staged}) {
         "the screens a film shows ('<id>': ReelScreen(TheScreen(), label: '…')).",
     '  3. dart run blaq_reel doctor',
     '  4. dart run blaq_reel stills app_reels/shots/first.reel   '
-        '(builds the Mac app the first time: minutes), then open its contact.png',
+        '(builds the film the first time: a minute or so), then open its '
+        'contact.png',
     '  5. Write app_reels/shots/<film>.reel; '
         '`dart run blaq_reel render app_reels/shots/<film>.reel` makes the MP4.',
-    '  To adjust by hand: dart run blaq_reel edit app_reels/shots/<film>.reel',
+    if (editor)
+      '  To adjust by hand: dart run blaq_reel edit app_reels/shots/<film>.reel'
+    else
+      '  The editor, to adjust by hand, opens on a Mac; here the frames are '
+          'drawn on the CPU unless there is a Vulkan GPU: slower, the same '
+          'film.',
   ];
 }
 
