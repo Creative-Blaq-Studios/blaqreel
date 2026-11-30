@@ -51,9 +51,7 @@ The software and Metal frames match to the eye: SSIM 0.9997, PSNR 52.7 dB.
 
 ## Not covered
 
-Windows. A Linux film from start to end (stills draw; one scene of the
-test film hangs reading a screen's pixels back). A Mac with the Command
-Line Tools and no Xcode.
+Windows. A Mac with the Command Line Tools and no Xcode.
 
 ## Since the spike
 
@@ -63,3 +61,12 @@ line: `render`, `stills`, `export` and `repeat` take `--lane headless`
 launcher are in `blaq_reel/lib/cli/headless_app.dart`; the reference's
 "The build, the lock and the watchdog" says how the lanes differ. The
 Metal pack ships inside the flutter_scene package, so every Mac has it.
+
+Khumio's launch film (996 frames, sound) then rendered whole in the
+Debian container: 23 minutes on the software GPU, 0.992 SSIM against the
+Mac's film on average. It first stopped at one scene, reading a screen's
+pixels back: the warm-up had queued far more 3D drawing than the
+software GPU could keep up with, and a read waits behind all of it. The
+frame clock now lets at most two frames' drawing wait on the GPU
+(`FrameClock.gpuAhead`). Half of those 23 minutes is the warm-up pass,
+which on a software GPU now waits for every frame to be drawn.

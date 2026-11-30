@@ -72,6 +72,16 @@
   holds the clock, so the error never reached the log. A render and an
   export job now write each kind of framework error to the log at once,
   as `blaq_reel shot: error: …` with its stack.
+- **A slow GPU no longer stalls a render.** Each frame's 3D drawing goes
+  to the GPU without waiting, and reading pixels back (a frame captured,
+  the colour under a part) waits behind everything sent before it. On a
+  software GPU (Linux with no graphics card) the warm-up pass sent
+  frames far faster than they were drawn, so the next reading waited
+  minutes and the render stopped with "a scene never found its parts in
+  20 s" (Khumio's sharing scene, after the three-phone scene before it).
+  The frame clock now lets at most two frames' drawing wait on the GPU
+  before the next frame starts. Khumio's film now renders whole on
+  Linux; on a Mac its frames are the same bytes as before.
 
 ### Ready for a public repository
 

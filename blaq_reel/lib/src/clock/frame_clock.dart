@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:ui' show ViewFocusEvent;
+import 'dart:ui' as ui show Image, PictureRecorder, ViewFocusEvent;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -264,6 +264,42 @@ class FrameClock extends WidgetsFlutterBinding {
     return redraws;
   }
 
+  /// How many held frames' GPU work may still be queued, not yet done,
+  /// before the next frame waits for the oldest; null for no bound.
+  ///
+  /// A frame's 3D drawing is sent to the GPU and not waited for, and a
+  /// reading of pixels (a frame captured, the colour under a part) waits
+  /// behind everything sent before it. A software GPU (a machine with no
+  /// graphics card) draws a 3D frame slower than frames are stepped, so
+  /// with no bound a warm-up pass queues minutes of drawing and the next
+  /// reading waits for all of it. A real GPU keeps up, so it rarely waits.
+  static int? gpuAhead = 2;
+
+  final _gpuMarks = <Future<void>>[];
+
+  /// Marks where the frame just drawn ends in the GPU's queue (a one-pixel
+  /// picture read back, done once everything sent before it is), and waits
+  /// for the oldest mark while more than [gpuAhead] are pending.
+  Future<void> _paceGpu() async {
+    final ahead = gpuAhead;
+    if (ahead == null) return;
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder).drawRect(
+      const Rect.fromLTWH(0, 0, 1, 1),
+      Paint()..color = const Color(0xFF000000),
+    );
+    final ui.Image image = recorder.endRecording().toImageSync(1, 1);
+    _gpuMarks.add(
+      image
+          .toByteData()
+          .then<void>((_) {}, onError: (Object _) {})
+          .whenComplete(image.dispose),
+    );
+    while (_gpuMarks.length > ahead) {
+      await _gpuMarks.removeAt(0);
+    }
+  }
+
   Future<void> _frame(FrameDrive drive) async {
     _wantsFrame = false;
     final raw = _rawBase + _now;
@@ -273,6 +309,7 @@ class FrameClock extends WidgetsFlutterBinding {
       ensureFrameCallbacksRegistered();
       platformDispatcher.scheduleFrame();
       await done.future;
+      await _paceGpu();
       return;
     }
     inApp(() {
@@ -284,6 +321,7 @@ class FrameClock extends WidgetsFlutterBinding {
     // halves of a frame; so does this.
     await realPause();
     inApp(handleDrawFrame);
+    await _paceGpu();
   }
 
   /// Sends [event] to the app as if it were real input, while held: a
@@ -327,7 +365,7 @@ class FrameClock extends WidgetsFlutterBinding {
   }
 
   @override
-  void handleViewFocusChanged(ViewFocusEvent event) {
+  void handleViewFocusChanged(ui.ViewFocusEvent event) {
     // The window becoming key or not (the person clicking elsewhere, or
     // macOS answering a field's focus request) would move focus in the app
     // at a wall-clock moment: a field losing focus, or regaining it and
@@ -342,7 +380,7 @@ class FrameClock extends WidgetsFlutterBinding {
     super.handleViewFocusChanged(event);
   }
 
-  final _heldViewFocus = <ViewFocusEvent>[];
+  final _heldViewFocus = <ui.ViewFocusEvent>[];
 
   /// Window focus changes held back while held.
   int get heldViewFocusEvents => _heldViewFocus.length;
