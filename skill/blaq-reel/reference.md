@@ -1018,8 +1018,9 @@ default, or each read back and averaged in Dart),
 and report how far apart they are, under `motionBlur.check` in the report),
 `BLAQ_REEL_HASH=0` (skip
 each frame's SHA-256), `BLAQ_REEL_FRAMES=75,149` (keep those frames as PNGs
-in `<film>.frames/`), `BLAQ_REEL_WARMUP=0` (skip the warm-up pass) or `=full` (pause on every
-frame of it, the slower first way),
+in `<film>.frames/`), `BLAQ_REEL_WARMUP=0` (skip the warm-up pass) or `=full` (the slower
+first way: the phones rendered and a pause on every frame of it; the pass
+otherwise plays the app's screens through without rendering the phones),
 `BLAQ_REEL_VISIBLE`. The commands set `BLAQ_REEL_STILLS_KEEP=1` for
 `--changed` and `BLAQ_REEL_SERVE` (with `BLAQ_REEL_SERVE_IDLE`) for a warm
 app themselves.
@@ -1099,8 +1100,9 @@ still works, as the film opened when none is named.
 On Linux, `init` writes the film package as on a Mac, and `render`,
 `stills`, `export` and `repeat` run in the headless lane: Flutter's runner
 on a Vulkan GPU or, with none, on the CPU (SwiftShader). The CPU draws the
-same film much more slowly: in a Debian container with no GPU, Khumio's 33-second film took about 23 minutes, about 0.8 s a full-size frame, half of it
-the warm-up. `doctor` says how it renders there and whether a font is
+same film much more slowly: in a Debian container with no GPU, Khumio's
+33-second film drew at about 0.8 s a full-size frame (its warm-up pass, which
+does not render the phones, takes seconds). `doctor` says how it renders there and whether a font is
 installed: text the app does not bundle draws blank with none (`apt
 install fonts-roboto`). `edit` and `--lane app` need a Mac. No compiler is
 needed unless a package the app uses carries native code.

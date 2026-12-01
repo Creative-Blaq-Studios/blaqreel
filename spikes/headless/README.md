@@ -68,5 +68,9 @@ Mac's film on average. It first stopped at one scene, reading a screen's
 pixels back: the warm-up had queued far more 3D drawing than the
 software GPU could keep up with, and a read waits behind all of it. The
 frame clock now lets at most two frames' drawing wait on the GPU
-(`FrameClock.gpuAhead`). Half of those 23 minutes is the warm-up pass,
-which on a software GPU now waits for every frame to be drawn.
+(`FrameClock.gpuAhead`). Half of those 23 minutes was the warm-up pass,
+which on a software GPU waited for every frame to be drawn. The pass no
+longer renders the phones (what it is for happens in the app's screens):
+584 s became 9 to 16 s, and all 996 frames after it came out the same to
+the byte. On the Mac, 8 of the draft's 498 frames differ from before by
+one pixel at a phone's edge, one step of 255.

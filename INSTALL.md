@@ -36,7 +36,8 @@ git --version
   tools alone, say so to the person, and offer Xcode.)
 - On Linux a film renders too, headless, with Flutter and FFmpeg alone
   (skip `xcode-select`). With no GPU the frames are drawn on the CPU: the
-  same film, much slower (in a Debian container with no GPU, Khumio's 33-second film took about 23 minutes). Tell the person before the first render.
+  same film, much slower (in a Debian container with no GPU, about 0.8 s a
+  full-size frame: some 13 minutes of drawing for Khumio's 33-second film). Tell the person before the first render.
   Text the app does not bundle needs a font installed (`apt install
   fonts-roboto`). The editor needs a Mac.
 - On Windows, tell the person now: a `.reel` film cannot be rendered

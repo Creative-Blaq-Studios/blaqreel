@@ -173,7 +173,14 @@ class Stage3D extends StatefulWidget {
     this.hideLive = false,
     this.sceneOpacity = 1,
     this.sceneBlur = 0,
+    this.drawScene = true,
   });
+
+  /// Whether the 3D scene is rendered at all. False keeps it laid out and
+  /// ticking but renders nothing: a render's warm-up pass, which needs what
+  /// the app's screens go through and not the phone's pixels. On a machine
+  /// with no GPU, rendering the phone was nearly all of the pass's time.
+  final bool drawScene;
 
   /// How out of focus the 3D scene is: a blur's sigma in the view's points
   /// (the lens focused nearer or further than the phone).
@@ -374,12 +381,17 @@ class _Stage3DState extends State<Stage3D> {
                     sigmaY: widget.sceneBlur,
                     tileMode: TileMode.decal,
                   ),
-                  child: SceneView(
-                    widget.stage.scene,
-                    cameraBuilder: (_) => widget.camera.value.sceneCamera,
-                    pixelRatio: widget.pixelRatio,
-                    clock: widget.clock,
-                    onTick: widget.onTick,
+                  // flutter_scene renders when it paints: unpainted,
+                  // nothing is rendered.
+                  child: PaintSkipped(
+                    skip: !widget.drawScene,
+                    child: SceneView(
+                      widget.stage.scene,
+                      cameraBuilder: (_) => widget.camera.value.sceneCamera,
+                      pixelRatio: widget.pixelRatio,
+                      clock: widget.clock,
+                      onTick: widget.onTick,
+                    ),
                   ),
                 ),
               ),

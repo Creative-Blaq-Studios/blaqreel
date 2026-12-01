@@ -268,6 +268,7 @@ class ShotStage extends StatefulWidget {
     this.transparent = false,
     this.pixelRatio,
     this.onClock = false,
+    this.drawPhone = true,
     this.frozen = false,
     this.viewCamera,
     this.onion,
@@ -337,6 +338,10 @@ class ShotStage extends StatefulWidget {
   /// Whether the 3D layer runs on the frame clock (a render): its ticks then
   /// read [FrameClock.now] and advance the scene by the clock's own deltas.
   final bool onClock;
+
+  /// Whether the phone's 3D body is rendered (see [Stage3D.drawScene]):
+  /// false on a render's warm-up pass.
+  final bool drawPhone;
 
   /// Holds the app's own animations still (its tickers muted): the editor
   /// does this while a moment is shown, so it stays the exact frame.
@@ -3343,6 +3348,7 @@ class _ShotStageState extends State<ShotStage> {
       // screen: a solid body round a faint screen reads as a black slab.
       sceneOpacity: s.phoneVisible ? s.body * s.phone.opacity : 1,
       sceneBlur: screenSoft,
+      drawScene: widget.drawPhone,
       hideLive: !widget.shows(ExportLayer.app),
       background: backdrop,
     );

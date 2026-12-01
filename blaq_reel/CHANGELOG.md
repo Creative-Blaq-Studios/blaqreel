@@ -63,10 +63,18 @@
 - **Linux renders films.** `init` writes the film package there, and
   `render`, `stills`, `export` and `repeat` run in the headless lane on a
   Vulkan GPU or, with none, on the CPU. Khumio's launch film (996 frames,
-  music) rendered whole in a Debian container with no GPU: about 23
-  minutes, 0.992 SSIM against the Mac's film; there the command line set
+  music) rendered whole in a Debian container with no GPU: about 13
+  minutes of drawing (0.8 s a frame), 0.992 SSIM against the Mac's film; there the command line set
   the app up with `init` and drew its stills and a draft. The
   editor and `--lane app` still need a Mac; Windows is not done yet.
+- **The warm-up pass no longer renders the phones.** What it is for (the
+  app's screens played through once, their pictures and icons loaded)
+  happens in the app; rendering the 3D phones was nearly all of its time
+  on a machine with no GPU. Khumio's film on Linux: 584 s of warm-up
+  became 9 to 16 s, every frame after it the same to the byte. On a Mac
+  the pass is a little shorter, and a few frames can differ from one
+  rendered before by a pixel at a phone's edge (one step of 255).
+  `BLAQ_REEL_WARMUP=full` still renders them.
 - **`doctor` on Linux** says how films render there and whether a font
   is installed (text an app does not bundle draws blank without one),
   and checks the film package as on a Mac. `init`'s next steps there

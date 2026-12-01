@@ -302,6 +302,7 @@ class FilmStage extends StatefulWidget {
     this.transparent = false,
     this.pixelRatio,
     this.onClock = false,
+    this.drawPhones = true,
     this.frozen = false,
     this.viewCamera,
     this.onion,
@@ -371,6 +372,10 @@ class FilmStage extends StatefulWidget {
 
   /// Whether the 3D layers run on the frame clock.
   final bool onClock;
+
+  /// Whether the phones' 3D bodies are rendered: false on a render's
+  /// warm-up pass, which needs the app's screens and not the phones' pixels.
+  final bool drawPhones;
 
   /// Holds the apps' own animations still.
   final bool frozen;
@@ -775,6 +780,7 @@ class _FilmStageState extends State<FilmStage> {
             transparent: widget.transparent,
             pixelRatio: widget.pixelRatio,
             onClock: widget.onClock,
+            drawPhone: widget.drawPhones,
             frozen: widget.frozen,
             viewCamera: focus ? widget.viewCamera : null,
             onion: focus ? widget.onion : null,

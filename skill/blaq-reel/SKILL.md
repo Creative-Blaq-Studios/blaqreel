@@ -94,7 +94,9 @@ watchdog).
 
 **On Linux** a film renders the same way, headless, with Flutter 3.47 or
 newer and FFmpeg with libx264 (`apt install ffmpeg`). With no GPU the
-frames are drawn on the CPU: the same film, much slower (in a Debian container with no GPU, Khumio's 33-second film took about 23 minutes), so say so
+frames are drawn on the CPU: the same film, much slower (in a Debian container
+with no GPU, about 0.8 s a full-size frame: some 13 minutes of drawing for a
+33-second film), so say so
 before the first render and lean on stills and drafts. A machine with no
 fonts draws text the app does not bundle blank: `apt install
 fonts-roboto`. The editor (`edit`) and `--lane app` need a Mac.

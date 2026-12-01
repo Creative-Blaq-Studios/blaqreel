@@ -134,8 +134,9 @@ class ShotConfig {
   /// `render --draft` sets): [draftJob]'s half size, 15 fps, no blur.
   final bool draft;
 
-  /// Whether that pass pauses on every frame (`BLAQ_REEL_WARMUP=full`, the
-  /// first way: 12 ms of real time a frame) in place of once at its end.
+  /// Whether that pass is the first way (`BLAQ_REEL_WARMUP=full`): the
+  /// phones rendered on every frame, and 12 ms of real time a frame in place
+  /// of one pause at its end.
   final bool fullWarmUp;
 
   /// Whether stills unchanged since the last sheet are kept, not drawn.
@@ -469,6 +470,9 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
   Stage3DPool? _pool;
   int _generation = 0;
   bool _shown = false;
+
+  /// Whether the stage shown is the warm-up pass's: its phones not rendered.
+  bool _warming = false;
   String? _status;
   Ticker? _ticker;
   FilmSound? _sound;
@@ -766,9 +770,10 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
     return code == 0;
   }
 
-  void _mount(bool shown) => FrameClock.instance.inApp(
+  void _mount(bool shown, {bool warming = false}) => FrameClock.instance.inApp(
     () => setState(() {
       _shown = shown;
+      _warming = shown && warming;
       if (shown) {
         _generation++;
         _handle = FilmStageHandle();
@@ -814,6 +819,7 @@ class _ShotAppState extends State<ShotApp> with SingleTickerProviderStateMixin {
             transparent: _config.alpha || _job?.kind == OutputKind.alpha,
             pixelRatio: _rendering ? _ratio : null,
             onClock: _rendering,
+            drawPhones: !_warming,
             frameSize: _job == null ? null : _stageSize,
             solo: _job?.scene,
             layers: _job?.layers,
@@ -1088,6 +1094,11 @@ class _ShotRender {
   /// ([ShotConfig.fullWarmUp]); one wait at the end leaves the same frames
   /// (checked on a film with SVG icons, with the Mac idle and overloaded)
   /// in about a third of the time.
+  ///
+  /// The phones' 3D bodies are not rendered on the pass: what it is for
+  /// happens in the app's screens, and rendering the phones was nearly all
+  /// of its time on a machine with no GPU (Khumio's draft on Linux: 115 s
+  /// to 7 s, every frame after the same to the byte).
   Future<void> _warmUp([int? first, int? end]) async {
     final watch = Stopwatch()..start();
     final a = first ?? from, b = end ?? to;
@@ -1096,9 +1107,9 @@ class _ShotRender {
       return;
     }
     clock.hold();
-    app._mount(true);
-    var told = 0;
     final quick = !config.fullWarmUp;
+    app._mount(true, warming: quick);
+    var told = 0;
     for (var n = a; n < b; n++) {
       await _frame(n);
       if (!quick) {
