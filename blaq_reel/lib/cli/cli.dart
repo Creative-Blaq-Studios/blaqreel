@@ -25,6 +25,7 @@ import 'claude_run.dart';
 import 'clips.dart';
 import 'cutout_swift.dart';
 import 'doctor.dart';
+import 'setup_check.dart';
 import 'app_fakes.dart';
 import 'build_command.dart';
 import 'screens_command.dart';
@@ -56,6 +57,7 @@ Future<int> runCli(List<String> args) async {
           'Promo videos from your Flutter app\'s real screens.',
         )
         ..addCommand(_Init())
+        ..addCommand(SetupCommand())
         ..addCommand(DoctorCommand())
         ..addCommand(BriefCommand())
         ..addCommand(_List())

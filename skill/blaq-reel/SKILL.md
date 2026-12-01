@@ -93,8 +93,9 @@ cannot be drawn headless (`reference.md` → The build, the lock and the
 watchdog).
 
 **On Linux** a film renders the same way, headless, with Flutter 3.47 or
-newer and FFmpeg with libx264 (`apt install ffmpeg`). With no GPU the
-frames are drawn on the CPU: the same film, much slower (in a Debian container
+newer and FFmpeg with libx264 (`apt install ffmpeg`). The frames are drawn
+on the CPU, graphics card or not (Flutter's runner carries its own software
+GPU): the same film, much slower (in a Debian container
 with no GPU, about 0.8 s a full-size frame: some 13 minutes of drawing for a
 33-second film), so say so
 before the first render and lean on stills and drafts. A machine with no
@@ -166,10 +167,10 @@ in the app's `dev_dependencies` (step 3), the rest is one line, from the
 app's folder (`flutter pub get` there resolves a whole pub workspace):
 
 ```bash
-(flutter pub get && dart run blaq_reel doctor; dart run blaq_reel init && dart run blaq_reel build) > app_reels/setup.log 2>&1 &
+(flutter pub get && dart run blaq_reel setup --json > app_reels/setup.json; dart run blaq_reel init && dart run blaq_reel build) > app_reels/setup.log 2>&1 &
 ```
 
-`doctor` fails its `app_reels/` lines before `init`: expected. Read the
+`setup --json` checks the machine and installs nothing (step 3 asks). Read the
 log when the build ends (`The headless build is ready`). The answers go in **`app_reels/brief.md`**, each
 with who chose it (make `app_reels/` for it; `init` keeps the file), and
 they decide what gets built: only the features the brief names are
@@ -275,10 +276,33 @@ needed.
 **Check:** `app_reels/brief.md` holds `asks`, `shape`, `length` and
 `sound`, each marked `(person)` or `(agent)`.
 
-### 3. The dependency and the doctor
+### 3. The dependency, the setup check and the doctor
 
 Add `blaq_reel` as a git `dev_dependency` of the app and run `flutter pub
 get` (from the workspace root in a pub workspace): `INSTALL.md` step 5.
+
+**Check first, then ask, once.** Read `app_reels/setup.json` (from step
+2's background line; else run `dart run blaq_reel setup --json`). Tell the
+person in a few lines, before anything installs:
+
+- how a film will draw here (`draws.says`), and roughly how long a
+  30-second film and its draft take (`draws.film30sSeconds`,
+  `draft30sSeconds`). On the CPU that is minutes: say so now;
+- each missing item (`missing`): its name, what it is for, its download
+  and disk size (`upTo`: at most);
+- the totals and the wait (`totals`: MB, minutes, the measured Mbit/s).
+
+Then ask one question: install them now? (Claude Code: the
+AskUserQuestion picker, "Install (Recommended)" and "Not now"; any other
+agent: in the chat.) On a yes, run `dart run blaq_reel setup --yes`. It
+installs with the machine's own package manager. An item marked
+`password` (`sudo apt-get`) does not run from your shell: give the person
+its command to run themselves. One marked `window` (Apple's command line
+tools) opens Apple's installer: the person finishes it, then run `setup`
+again. With nothing missing, there is nothing to ask: say in one line how
+a film draws here and go on. When `draws.on` is `none` (Windows, or a Mac
+with no Metal GPU), say plainly that a film cannot render on this machine
+(below).
 
 ```bash
 dart run blaq_reel brief           # the brief, checked, and what it means for the film
@@ -295,8 +319,8 @@ build): leave it. Xcode's lines are under "The Mac app" and are ○ when it
 is missing: leave those too, unless the person wants the editor. Before
 `init`, the lines about `app_reels/` and the editor package are expected
 to fail.
-Installing the command line tools (`xcode-select --install`) or FFmpeg
-(`brew install ffmpeg`) is system-wide: ask first. A fix that needs
+Anything system-wide is installed by `setup --yes` after the person's
+yes, never before. A fix that needs
 `sudo` (Xcode's licence and first launch, on a Mac that has Xcode:
 `sudo xcodebuild -license accept && sudo xcodebuild -runFirstLaunch`):
 ask the person to run it themselves.

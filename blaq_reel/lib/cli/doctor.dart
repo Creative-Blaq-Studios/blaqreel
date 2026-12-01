@@ -142,10 +142,10 @@ Future<List<DoctorCheck>> machineChecks({
       const DoctorCheck(
         'linux',
         'linux',
-        'Linux: films render headless, in Flutter\'s own runner, on a '
-            'Vulkan GPU or, with none, on the CPU (in a Debian container '
-            'with no GPU, about 0.8 s a full-size frame). The editor and '
-            '`--lane app` need a Mac.',
+        'Linux: films render headless, in Flutter\'s own runner, on the '
+            'CPU: the runner carries its own software GPU (SwiftShader) and '
+            'does not use a graphics card here (about 0.8 s a full-size '
+            'frame on 10 cores). The editor and `--lane app` need a Mac.',
         ok: true,
         required: false,
       ),

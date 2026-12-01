@@ -2,6 +2,29 @@
 
 ## Unreleased (render-3d)
 
+### Check first, then ask
+
+- **`setup`, before anything installs.** It says how a film will draw on
+  this machine, on the GPU (a Mac with Metal) or the CPU (Linux), with the
+  time a frame and a 30-second film take: from the app's last render here,
+  else from machines we measured, scaled by the cores. Then it lists only
+  what is missing for a film, each with its download and disk size
+  (measured against each installer: the command line tools 852 MB and
+  1.9 GB; FFmpeg from Homebrew up to 47 MB and 152 MB, from apt up to
+  162 MB and 546 MB, from winget 110 MB and 314 MB), the totals and the
+  wait from a 4 MB speed check. It asks once and installs with the
+  machine's own package manager on a yes; `--yes` is for an agent that
+  asked the person, `--json` gives the plan. A step that needs a password
+  runs only from a terminal the person is at. Tried in a Debian container
+  with FFmpeg and fonts removed: one yes put both back.
+- **The skill and `INSTALL.md` ask once.** The agent reads the plan while
+  the first questions are on screen, tells the person what is missing and
+  what it costs, and asks one question before installing anything.
+- **Off the Mac, films draw on the CPU, graphics card or not.** Flutter's
+  headless runner on Linux and on Windows has SwiftShader built in and
+  does not load the system's Vulkan, so `doctor`, `init` and the docs no
+  longer say a Vulkan GPU is used where there is one.
+
 ### A film renders with no Xcode build
 
 - **A headless lane, and it is the default.** `render`, `stills`,
@@ -61,8 +84,9 @@
 ### A film renders on Linux
 
 - **Linux renders films.** `init` writes the film package there, and
-  `render`, `stills`, `export` and `repeat` run in the headless lane on a
-  Vulkan GPU or, with none, on the CPU. Khumio's launch film (996 frames,
+  `render`, `stills`, `export` and `repeat` run in the headless lane on
+  the CPU: Flutter's runner carries its own software GPU (SwiftShader) and
+  does not use a graphics card off the Mac, on Linux or Windows. Khumio's launch film (996 frames,
   music) rendered whole in a Debian container with no GPU: about 13
   minutes of drawing (0.8 s a frame), 0.992 SSIM against the Mac's film; there the command line set
   the app up with `init` and drew its stills and a draft. The

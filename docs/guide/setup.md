@@ -4,7 +4,7 @@
 
 | Needed | For | Install |
 | --- | --- | --- |
-| A Mac with a Metal GPU (any Apple silicon Mac), or Linux | films (`.reel`); on Linux with no GPU the CPU draws them, much more slowly; the older JSON reels work anywhere | |
+| A Mac with a Metal GPU (any Apple silicon Mac), or Linux | films (`.reel`); on Linux the CPU draws them (Flutter's runner has its own software GPU), much more slowly; the older JSON reels work anywhere | |
 | Apple's command line tools | git, and clang for an app whose packages carry native code | `xcode-select --install` |
 | Xcode (optional) | the Mac editor (`edit`) and rendering in the Mac app (`--lane app`); films render without it | the App Store |
 | Flutter 3.47 or newer (Dart 3.12+) | everything | flutter.dev |
@@ -24,8 +24,12 @@ GPU); the editor is the Mac's. The rest works wherever Flutter and FFmpeg
 do. It is built and used on macOS, so other platforms are less tried. Without Claude Code, reels are
 made by hand in the studio, as specs or as Dart.
 
-`dart run blaq_reel doctor` checks all of it, the optional parts in their
-own sections. API keys are read from the environment and never written to
+`dart run blaq_reel setup` checks this machine first: how a film will draw
+here (GPU or CPU) and how long it takes, and only what is missing, each
+with its download and disk size, the totals and the wait. It asks once,
+then installs with the machine's package manager (`brew`, `apt-get`,
+`winget`). `dart run blaq_reel doctor` checks all of it in detail, the
+optional parts in their own sections. API keys are read from the environment and never written to
 a file.
 
 ## Set it up in an app

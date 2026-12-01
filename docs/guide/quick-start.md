@@ -10,8 +10,10 @@ what it needs.
 - A Mac with a Metal GPU (any Apple silicon Mac) and Apple's command
   line tools (`xcode-select --install`). Xcode is optional: films render
   without it, and only the Mac editor is built with it.
-- Or Linux. With no GPU it draws the same film on the CPU, much more
-  slowly, and the editor needs a Mac.
+- Or Linux. It draws the same film on the CPU, much more slowly
+  (Flutter's runner has its own software GPU), and the editor needs a Mac.
+- `dart run blaq_reel setup` says which of these this machine lacks, with
+  sizes, and installs them after one yes.
 - Flutter 3.47 or newer.
 - FFmpeg with libx264 (`brew install ffmpeg`; `apt install ffmpeg`).
 

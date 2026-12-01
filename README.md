@@ -67,8 +67,8 @@ every edit.
 
 You need a Mac with a Metal GPU (any Apple silicon Mac) or Linux, Flutter
 3.47 or newer, and FFmpeg with libx264. Xcode is optional: films render
-without it, and only the Mac editor is built with it. Linux with no GPU
-draws the same film on the CPU, much more slowly. In your Flutter app's
+without it, and only the Mac editor is built with it. Linux draws the same
+film on the CPU, much more slowly. In your Flutter app's
 folder, ask your AI agent (Claude Code, Codex, Cursor or another):
 
 > Install BlaqReel in this Flutter app. Its install guide is
@@ -80,7 +80,8 @@ It asks you a few questions, shows you a draft to leave notes on, and
 renders the film once you say yes. The same, by hand:
 
 ```bash
-dart run blaq_reel doctor                                 # what is missing, each with its fix
+dart run blaq_reel setup                                  # how a film draws here, what is missing with its size; asks once
+dart run blaq_reel doctor                                 # every check in detail, each with its fix
 dart run blaq_reel init                                   # app_reels/, and app_reels/editor/ (a Mac or Linux)
 dart run blaq_reel review app_reels/shots/first.reel      # checks the script, in a moment
 dart run blaq_reel stills app_reels/shots/first.reel      # builds the film (a minute or so, once), then contact.png

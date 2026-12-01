@@ -577,8 +577,8 @@ List<String> nextSteps(
       '  To adjust by hand: dart run blaq_reel edit app_reels/shots/<film>.reel'
     else
       '  The editor, to adjust by hand, opens on a Mac; here the frames are '
-          'drawn on the CPU unless there is a Vulkan GPU: slower, the same '
-          'film.',
+          "drawn on the CPU (Flutter's runner has its own software GPU): "
+          'slower, the same film.',
   ];
 }
 

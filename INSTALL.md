@@ -35,7 +35,8 @@ git --version
   that also have Xcode. If the build fails on a Mac with the command line
   tools alone, say so to the person, and offer Xcode.)
 - On Linux a film renders too, headless, with Flutter and FFmpeg alone
-  (skip `xcode-select`). With no GPU the frames are drawn on the CPU: the
+  (skip `xcode-select`). The frames are drawn on the CPU, graphics card or
+  not (Flutter's runner carries its own software GPU): the
   same film, much slower (in a Debian container with no GPU, about 0.8 s a
   full-size frame: some 13 minutes of drawing for Khumio's 33-second film). Tell the person before the first render.
   Text the app does not bundle needs a font installed (`apt install
@@ -44,9 +45,9 @@ git --version
   there yet. What works there is the older JSON path (the `flutter test`
   renderer with a 2D phone, the browser studio, narration), and writing
   and checking `.reel` files. Carry on only if they want that.
-- Missing tools, each after asking: the command line tools with
-  `xcode-select --install`; FFmpeg with `brew install ffmpeg` (Linux:
-  `apt install ffmpeg`); Flutter with `flutter upgrade`.
+- Flutter and git must be there now (BlaqReel is fetched with them). Leave
+  anything else that is missing to step 6: `setup` lists it with its sizes
+  and installs it after one yes.
 
 **Check:** each command prints a version (FFmpeg's line names `libx264`).
 
@@ -170,7 +171,29 @@ the tool for a minute.) If `pub get` asks for a password or says
 "Repository not found", check the URL in the app's `pubspec.yaml`
 against step 2.
 
-## 6. Doctor
+## 6. Setup, then doctor
+
+```bash
+dart run blaq_reel setup --json    # the plan: how a film draws here, and what is missing
+```
+
+`setup` checks first and installs nothing. Tell the person, in a few lines:
+how a film will draw on this machine (`draws.says`, and roughly how long
+a 30-second film takes), and each missing item with its size, then the
+totals and the wait (`totals`). Ask once whether to install them (Claude
+Code: the AskUserQuestion picker; any other agent: in the chat). On a yes:
+
+```bash
+dart run blaq_reel setup --yes
+```
+
+A step that asks for a password (`sudo apt-get`, marked `password`) does
+not run from an agent's shell: give the person the command to run
+themselves. Apple's command line tools open Apple's installer window
+(`window`): the person finishes there, then run `setup` again. With
+nothing missing, `setup` exits 0 and there is nothing to ask. When
+`draws.on` is `cpu`, say that a film takes minutes, not seconds, before
+the first render.
 
 ```bash
 dart run blaq_reel doctor          # --json for the same as JSON
