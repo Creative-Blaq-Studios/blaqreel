@@ -21,7 +21,17 @@ class Directive {
     required this.uri,
     required this.line,
     this.when = const [],
+    this.prefix,
+    this.show = const [],
+    this.hide = const [],
   });
+
+  /// The name it is imported as (`as p`), or null.
+  final String? prefix;
+
+  /// The names it shows, and the names it hides; empty when it has no
+  /// such list.
+  final List<String> show, hide;
 
   /// `import`, `export` or `part`.
   final String kind;
@@ -228,6 +238,9 @@ List<Directive> directivesOf(String source) {
       continue;
     }
     final when = <({String key, String equals, String uri})>[];
+    String? prefix;
+    final show = <String>[], hide = <String>[];
+    var list = '';
     while (true) {
       r.trivia();
       if (r.done) break;
@@ -241,7 +254,20 @@ List<Directive> directivesOf(String source) {
         r.i++;
         continue;
       }
-      if (word != 'if') continue;
+      if (word == 'as') {
+        r.trivia();
+        prefix = r.word();
+        continue;
+      }
+      if (word == 'show' || word == 'hide') {
+        list = word;
+        continue;
+      }
+      if (word != 'if') {
+        if (list == 'show') show.add(word);
+        if (list == 'hide') hide.add(word);
+        continue;
+      }
       r.trivia();
       if (!r.at('(')) continue;
       final open = r.i;
@@ -253,7 +279,17 @@ List<Directive> directivesOf(String source) {
         when.add((key: m[1]!, equals: m[3] ?? 'true', uri: target));
       }
     }
-    out.add(Directive(kind: w!, uri: uri, line: lineAt(start), when: when));
+    out.add(
+      Directive(
+        kind: w!,
+        uri: uri,
+        line: lineAt(start),
+        when: when,
+        prefix: prefix,
+        show: show,
+        hide: hide,
+      ),
+    );
   }
   return out;
 }
@@ -342,7 +378,17 @@ class WebBlocker {
     this.file,
     this.line,
     this.imports,
+    this.uses = const [],
+    this.hint,
   });
+
+  /// The names [file] takes from [imports], each with the lines that use
+  /// it: what a web side has to give. Found by reading, so it can miss a
+  /// name or add one; empty when none was found.
+  final List<({String name, List<int> lines})> uses;
+
+  /// What is known about a web side for [imports], in a sentence.
+  final String? hint;
 
   /// The library a browser lacks: `dart:ffi`.
   final String library;
@@ -366,6 +412,11 @@ class WebBlocker {
     'file': ?file,
     'line': ?line,
     'imports': ?imports,
+    if (uses.isNotEmpty)
+      'uses': [
+        for (final u in uses) {'name': u.name, 'lines': u.lines},
+      ],
+    'hint': ?hint,
     'chain': chain,
   };
 }
@@ -397,7 +448,12 @@ class WebScan {
     required this.platformReads,
     required this.files,
     required this.ms,
-  });
+    int? filesRead,
+  }) : filesRead = filesRead ?? files;
+
+  /// How many of [files] were opened now: the rest were read by an
+  /// earlier scan and do not change.
+  final int filesRead;
 
   /// What stops a web compile; empty when nothing does.
   final List<WebBlocker> blockers;
@@ -405,7 +461,7 @@ class WebScan {
   /// Lines to check: they throw in a browser if the film runs them.
   final List<PlatformRead> platformReads;
 
-  /// How many files were read.
+  /// How many files the film's imports lead through.
   final int files;
 
   /// How long the reading took, in milliseconds.
@@ -418,6 +474,7 @@ class WebScan {
   Map<String, Object?> toJson() => {
     'ready': ready,
     'files': files,
+    'filesRead': filesRead,
     'ms': ms,
     'blockers': [for (final b in blockers) b.toJson()],
     'platformReads': [for (final p in platformReads) p.toJson()],
@@ -448,14 +505,23 @@ class WebScan {
           '${b.imports ?? b.library}',
         );
       }
+      if (b.uses.isNotEmpty) {
+        out.add(
+          '    it uses: ${[for (final u in b.uses) '${u.name} (line${u.lines.length == 1 ? '' : 's'} ${u.lines.join(', ')})'].join(', ')}',
+        );
+      }
       out.add('    the way there: ${_short(b.chain)}');
+      if (b.hint != null) out.add('    ${b.hint}');
     }
     out
       ..add('')
       ..add(
         'Give ${blockers.length == 1 ? 'that import' : 'each of those imports'} '
-        'a web path (a conditional import: the same names, from a file a '
-        'browser can compile), or render with --lane headless.',
+        'a web path: move what uses it into a file of its own, write a '
+        'second file with the same names that a browser can compile, and '
+        'import the pair conditionally (`import \'x_native.dart\' if '
+        '(dart.library.js_interop) \'x_web.dart\';`). Or render with '
+        '--lane headless.',
       );
     return out;
   }
@@ -483,9 +549,12 @@ class WebScan {
 }
 
 class _Edge {
-  _Edge(this.line, this.written, {this.to, this.dart});
+  _Edge(this.line, this.written, {this.to, this.dart, this.directive});
   final int line;
   final String written;
+
+  /// The line it comes from.
+  final Directive? directive;
 
   /// The file it leads to, or null for a `dart:` library.
   final Uri? to;
@@ -498,6 +567,65 @@ class _Package {
   _Package(this.name, this.root, this.lib);
   final String name;
   final Uri root, lib;
+}
+
+final _declaration = RegExp(
+  r'^(?:(?:abstract|final|base|sealed|interface|mixin)\s+)*'
+  r'(?:class|mixin|enum|typedef|extension type(?:\s+const)?)\s+([A-Za-z_$][\w$]*)',
+  multiLine: true,
+);
+final _topLevelValue = RegExp(
+  r'^(?:late\s+)?(?:final|const|var)\s+(?:[\w<>?,. ]+\s+)?([A-Za-z_$][\w$]*)\s*[=;]',
+  multiLine: true,
+);
+final _topLevelFunction = RegExp(
+  r'^(?:external\s+)?[A-Za-z_$][\w<>?,.\[\] ]*\s+(?:get\s+)?([A-Za-z_$][\w$]*)\s*(?:<[^>(]*>)?\(',
+  multiLine: true,
+);
+final _topLevelGetter = RegExp(
+  r'^(?:external\s+)?(?:[A-Za-z_$][\w<>?,.\[\] ]*\s+)?get\s+([A-Za-z_$][\w$]*)',
+  multiLine: true,
+);
+const _notNames = {
+  'if', 'for', 'while', 'switch', 'return', 'class', 'enum', 'mixin', //
+  'typedef', 'extension', 'import', 'export', 'part', 'library', 'on',
+  'get', 'set', 'operator', 'new', 'const', 'final', 'var', 'void',
+};
+
+/// The public top-level names the Dart file [source] declares: classes,
+/// mixins, enums, typedefs, functions, getters and values. Read with
+/// patterns from the lines that start at the margin, so it can miss one.
+Set<String> declaredNames(String source) => {
+  for (final pattern in [
+    _declaration,
+    _topLevelValue,
+    _topLevelFunction,
+    _topLevelGetter,
+  ])
+    for (final m in pattern.allMatches(source))
+      if (!m[1]!.startsWith('_') && !_notNames.contains(m[1])) m[1]!,
+};
+
+/// What is known about a web side for the import [uri], in a sentence.
+String webSideHint(String uri) {
+  if (uri.startsWith('package:drift/native.dart')) {
+    return 'drift has a web side: `package:drift/wasm.dart` (`WasmDatabase`, '
+        'over `package:sqlite3/wasm.dart`). It loads `sqlite3.wasm` from '
+        'beside the page, and only when a screen in the film reads the '
+        'database.';
+  }
+  if (uri.startsWith('package:sqlite3/')) {
+    return 'sqlite3 has a web side: `package:sqlite3/wasm.dart` '
+        '(`WasmSqlite3`), which loads `sqlite3.wasm` from beside the page.';
+  }
+  if (uri.startsWith('dart:')) {
+    return 'This file is native code itself: keep it as the native side, '
+        'and import it conditionally where it is used, beside a web file '
+        'that gives the same names.';
+  }
+  return 'A web side has to compile; it has to work only if the film calls '
+      'it. Where the host already replaces this part, the same names '
+      'throwing `UnsupportedError` is enough.';
 }
 
 final _platformRead = RegExp(
@@ -515,6 +643,13 @@ final _platformRead = RegExp(
 /// [packageConfigAt]. A conditional import takes the side a web build
 /// takes, as [libraries] has it. [read] reads a file's text (null when it
 /// is not there); it defaults to the disk.
+///
+/// [kept] is what earlier scans read of the files that do not change (a
+/// package from the pub cache, the Flutter SDK), by file: such a file's
+/// imports are taken from it when they are there and added to it when
+/// they are not, so a later scan opens only the app's own files. It holds
+/// for one resolution of the app's packages: start an empty one when
+/// `package_config.json` or [libraries] changes.
 WebScan scanForWeb({
   required String root,
   required List<String> entries,
@@ -522,6 +657,7 @@ WebScan scanForWeb({
   required Uri packageConfigAt,
   WebLibraries libraries = WebLibraries.fallback,
   String? Function(Uri file)? read,
+  Map<String, Object?>? kept,
 }) {
   final watch = Stopwatch()..start();
   read ??= (f) {
@@ -619,12 +755,35 @@ WebScan scanForWeb({
     parent[u] = null;
     queue.add(u);
   }
-  var files = 0;
+  var files = 0, fresh = 0;
   while (queue.isNotEmpty) {
     final f = queue.removeFirst();
+    // A file that does not change (a package from the pub cache, the
+    // Flutter SDK) is read once: its imports are kept from then on.
+    final keeps = kept != null && cached(f);
+    if (keeps ? kept['$f'] : null case final List<Object?> before) {
+      files++;
+      final mine = edges[f] = [];
+      for (final e in before) {
+        if (e is! List || e.length != 3) continue;
+        final line = e[0] as int, written = '${e[1]}', to = '${e[2]}';
+        if (to.startsWith('dart:')) {
+          mine.add(_Edge(line, written, dart: to.substring(5)));
+          continue;
+        }
+        final uri = Uri.parse(to);
+        mine.add(_Edge(line, written, to: uri));
+        if (!parent.containsKey(uri)) {
+          parent[uri] = f;
+          queue.add(uri);
+        }
+      }
+      continue;
+    }
     final text = read(f);
     if (text == null) continue;
     files++;
+    fresh++;
     final mine = edges[f] = [];
     for (final d in directivesOf(text)) {
       final uri = pick(d);
@@ -633,16 +792,22 @@ WebScan scanForWeb({
         continue;
       }
       if (uri.startsWith('dart:')) {
-        mine.add(_Edge(d.line, uri, dart: uri.substring(5)));
+        mine.add(_Edge(d.line, uri, dart: uri.substring(5), directive: d));
         continue;
       }
       final to = resolve(f, uri);
       if (to == null) continue;
-      mine.add(_Edge(d.line, uri, to: to));
+      mine.add(_Edge(d.line, uri, to: to, directive: d));
       if (!parent.containsKey(to)) {
         parent[to] = f;
         queue.add(to);
       }
+    }
+    if (keeps) {
+      kept['$f'] = [
+        for (final e in mine)
+          [e.line, e.written, '${e.to ?? 'dart:${e.dart}'}'],
+      ];
     }
   }
 
@@ -703,6 +868,67 @@ WebScan scanForWeb({
     return 'dart:${at.dart}';
   }
 
+  // The names a library gives: its own top-level ones and its exports'.
+  final declared = <Uri, Set<String>>{};
+  Set<String> namesOf(Uri lib, [int depth = 0]) {
+    if (declared[lib] case final known?) return known;
+    final names = declared[lib] = <String>{};
+    final text = read!(lib);
+    if (text == null || depth > 6) return names;
+    names.addAll(declaredNames(text));
+    for (final d in directivesOf(text)) {
+      final to = resolve(lib, pick(d));
+      if (to == null) continue;
+      if (d.kind == 'part') {
+        if (read(to) case final part?) names.addAll(declaredNames(part));
+      } else if (d.kind == 'export') {
+        final theirs = namesOf(to, depth + 1);
+        names.addAll(
+          d.show.isNotEmpty
+              ? theirs.where(d.show.contains)
+              : theirs.where((n) => !d.hide.contains(n)),
+        );
+      }
+    }
+    return names;
+  }
+
+  // What a file takes from one of its imports, with the lines.
+  List<({String name, List<int> lines})> usesOf(Uri f, _Edge e) {
+    final d = e.directive;
+    final text = read!(f);
+    if (d == null || e.to == null || text == null) return const [];
+    final names = d.show.isNotEmpty
+        ? d.show.toSet()
+        : namesOf(e.to!).where((n) => !d.hide.contains(n)).toSet();
+    final lines = const LineSplitter().convert(text);
+    final at = <String, List<int>>{};
+    final word = d.prefix == null
+        ? RegExp(r'(?<![\w.$])([A-Za-z_$][\w$]*)')
+        : RegExp(
+            '(?<![\\w.\$])${RegExp.escape(d.prefix!)}\\.([A-Za-z_\$][\\w\$]*)',
+          );
+    for (var n = 0; n < lines.length; n++) {
+      final l = lines[n].trimLeft();
+      if (l.startsWith('//') ||
+          l.startsWith('*') ||
+          l.startsWith('import ') ||
+          l.startsWith('export ') ||
+          l.startsWith('part ')) {
+        continue;
+      }
+      for (final m in word.allMatches(lines[n])) {
+        final name = m[1]!;
+        if (d.prefix == null && !names.contains(name)) continue;
+        final list = at[name] ??= [];
+        if (list.length < 6 && (list.isEmpty || list.last != n + 1)) {
+          list.add(n + 1);
+        }
+      }
+    }
+    return [for (final e in at.entries.take(12)) (name: e.key, lines: e.value)];
+  }
+
   // Where the app's own code leaves for it: the place a web path goes.
   final found = <(int, WebBlocker)>[];
   final seen = <String>{};
@@ -721,6 +947,8 @@ WebScan scanForWeb({
           file: label(f),
           line: e.line,
           imports: e.written,
+          uses: usesOf(f, e),
+          hint: webSideHint(e.written),
           chain: [...way.map(label), ...wayOn(e)],
         ),
       ));
@@ -776,6 +1004,7 @@ WebScan scanForWeb({
     blockers: [for (final (_, b) in found) b],
     platformReads: reads,
     files: files,
+    filesRead: fresh,
     ms: watch.elapsedMilliseconds,
   );
 }

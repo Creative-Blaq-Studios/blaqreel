@@ -10,6 +10,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
+
 import 'build_lock.dart';
 import 'build_watch.dart';
 import 'headless_app.dart' show HeadlessHost, flutterOf, packageRoots;
@@ -390,7 +392,20 @@ WebScan? scanAppForWeb(String root) {
     entries.add('$pkg/lib/web.dart');
   }
   final sdk = b.flutter;
-  return scanForWeb(
+  // What earlier scans read of the packages, which do not change while
+  // the app resolves the same ones: a cold disk reads thousands of files
+  // slowly, and all but the app's own are the same every time.
+  final keptIn = File('${b.buildRoot}/.dart_tool/blaq_reel/web_scan.json');
+  final key = '${sha1.convert(utf8.encode(text))} ${sdk?.version}';
+  var kept = <String, Object?>{};
+  try {
+    final j = jsonDecode(keptIn.readAsStringSync()) as Map<String, Object?>;
+    if (j['key'] == key) kept = (j['files'] as Map).cast<String, Object?>();
+  } on Object {
+    // None yet, or one that does not read: this scan makes it.
+  }
+  final had = kept.length;
+  final scan = scanForWeb(
     root: root,
     entries: entries,
     packageConfig: text,
@@ -398,7 +413,18 @@ WebScan? scanAppForWeb(String root) {
     libraries: sdk == null
         ? WebLibraries.fallback
         : WebLibraries.read(sdk.root),
+    kept: kept,
   );
+  if (kept.length != had) {
+    try {
+      keptIn
+        ..createSync(recursive: true)
+        ..writeAsStringSync(jsonEncode({'key': key, 'files': kept}));
+    } on Object {
+      // Not kept this time: the next scan reads them again.
+    }
+  }
+  return scan;
 }
 
 /// Why a web build failed, in a sentence, from its [log]: the native-only
@@ -466,6 +492,7 @@ Future<String> ensureBrowserApp({
           if (!scan.ready) throw StateError(scan.blockedLines().join('\n'));
           log?.call(
             'read the film\'s imports (${scan.files} files, '
+            '${scan.filesRead} opened, '
             '${(scan.ms / 1000).toStringAsFixed(1)} s): nothing a browser '
             'lacks',
           );

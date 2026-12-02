@@ -25,8 +25,16 @@
   stops in a second and not a minute and a half into a compile, and
   `setup` says, off a Mac, whether this app compiles for the web. On
   Khumio: 4,600 files read in one to two seconds, one line named, the one
-  the compiler names. It also lists the app's lines that read `dart:io`'s
+  the compiler names. What it reads of the packages is kept until they
+  change, so a later run opens only the app's own files: 600 of them, in
+  0.1 s, where a cold disk took 6 to 97 s to open them all. It also lists the app's lines that read `dart:io`'s
   `Platform`, which compile and then throw in a browser.
+- **And how to give that line a web path.** For each blocker `web-check`
+  also says which names the file takes from the blocked import, with
+  their lines (what a web side has to give), and what is known about a
+  web side (drift and sqlite3 have one). The skill has the steps an agent
+  follows, asking the person first since the fix edits their app, and the
+  reference shows the three small files of a conditional import.
 - **Stand-ins for the app's plugins: `dart run blaq_reel fakes`.** A film
   has no phone behind it: headless and in a browser a plugin's native side
   is not there, and in a Mac build it would open a real dialog. The
@@ -47,6 +55,13 @@
   Flutter's headless runner mid-film, where a Mac build only logged it.
   The render now logs it (`error: … (not caught by the app)`), names the
   plugin, and goes on.
+- **A build that fails says why and stops there.** `render`, `stills`,
+  `export` and `build` printed the command's whole usage after the
+  reason (an app that does not compile for the web, a compile error), so
+  the reason scrolled away; they now print the reason alone and exit 1.
+- **The browser lane's time line names its start.** Chrome starting and
+  the page loading the app were counted as `quit`; they are `Chrome` and
+  `page` now, and the quit is the few milliseconds it takes.
 - **`setup` offers the lane** on Linux and Windows, and says whether
   Chrome is there.
 - **The frame clock no longer waits on a browser's own messages**, and

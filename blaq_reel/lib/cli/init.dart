@@ -732,7 +732,7 @@ String _renderTest(AppSurvey s) => '''
 // The older renderer (JSON reels in specs/, Dart reels in cuts/), run
 // inside `flutter test`. Outside test/, so the app's own `flutter test` run
 // never picks it up. A film in shots/*.reel never comes here: it renders
-// through the Mac app (`dart run blaq_reel render app_reels/shots/<film>.reel`).
+// in the app's own build (`dart run blaq_reel render app_reels/shots/<film>.reel`).
 //
 //   dart run blaq_reel render <reel>
 import 'package:blaq_reel/blaq_reel.dart';

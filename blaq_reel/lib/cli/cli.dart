@@ -384,8 +384,10 @@ class _Render extends _ReelCommand {
         help:
             'A draft to find faults with: half size, 15 frames a second, no '
             'motion blur, the Mac\'s hardware encoder when FFmpeg has it '
-            '(else libx264 ultrafast), into <out>/drafts/. Never a final: run '
-            '`check` first, then this, then the real render once.',
+            '(else libx264 ultrafast). A .reel\'s draft goes into '
+            'app_reels/out/drafts/<film>/ (--out names another folder); a '
+            'JSON reel\'s into <out>/drafts/. Never a final: run `check` '
+            'first, then this, then the real render once.',
       )
       ..addFlag(
         'stills',
@@ -474,12 +476,13 @@ class _Render extends _ReelCommand {
 
   @override
   String get description =>
-      'Render a film (.reel) to MP4 through the Mac app; a JSON reel by '
-      'name takes the older flutter test path.';
+      'Render a film (.reel) to MP4 in the app\'s own build: headless by '
+      'default, the Mac app or a browser with --lane. A JSON reel by name '
+      'takes the older flutter test path.';
 
   @override
   String get invocation =>
-      'blaq_reel render <reel> [--format all] | <film.reel> [--mode debug]';
+      'blaq_reel render <reel> [--format all] | <film.reel> [--draft] [--lane browser]';
 
   @override
   Future<int> run() async {

@@ -165,6 +165,27 @@ void main() {
       );
     });
 
+    test('Given the browser lane\'s timings, then Chrome\'s start and the '
+        'page\'s load are named, not counted as the quit', () {
+      // When
+      final line = timingLine(
+        {
+          'launch': const Duration(milliseconds: 100),
+          'app': const Duration(milliseconds: 20100),
+        },
+        {
+          'at': {
+            'firstFrame': '2026-12-02T22:00:00.000',
+            'done': '2026-12-02T22:00:20.000',
+          },
+          'ms': {'chrome': 700.0, 'pageLoad': 3100.0, 'frames': 14600.0},
+        },
+      );
+
+      // Then
+      expect(line, 'launch 0.1 s · Chrome 0.7 s · page 3.1 s · frames 14.6 s');
+    });
+
     test('without the app\'s timings, the command\'s alone', () {
       expect(
         timingLine({'check': const Duration(seconds: 2)}, null),

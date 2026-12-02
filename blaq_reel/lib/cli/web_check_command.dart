@@ -72,7 +72,7 @@ class WebCheckCommand extends Command<int> {
     }
     stdout.writeln('');
     stdout.writeln(
-      '(${scan.files} files read in '
+      '(${scan.files} files followed, ${scan.filesRead} opened, in '
       '${(scan.ms / 1000).toStringAsFixed(1)} s)',
     );
     return scan.ready ? 0 : 1;

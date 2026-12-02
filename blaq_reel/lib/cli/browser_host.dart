@@ -190,7 +190,9 @@ class BrowserHost {
       final waiting = <int, Uint8List>{};
       var next = 0;
       var writing = Future<void>.value();
-      DateTime? firstFrame;
+      // When Chrome first asked for something (the page is open), and
+      // when the app in it did (its code is loaded and running).
+      DateTime? pageOpen, appUp;
 
       // What a render before this one left of its talk with its sound
       // host; then this render's, started now so it is ready by the time
@@ -239,6 +241,7 @@ class BrowserHost {
           final what = path.substring(base.length);
           if (req.method == 'GET') {
             if (what == 'job.json') {
+              appUp ??= DateTime.now();
               _json(
                 res,
                 jsonEncode({
@@ -273,6 +276,7 @@ class BrowserHost {
           final bytes = body.takeBytes();
           switch (what) {
             case 'gpu':
+              pageOpen ??= DateTime.now();
               gpu = utf8.decode(bytes);
               _say(
                 softwareGpu(gpu!)
@@ -299,7 +303,6 @@ class BrowserHost {
               );
               _say('encoding with ffmpeg');
             case 'frame':
-              firstFrame ??= DateTime.now();
               final n = int.parse(req.uri.queryParameters['n']!);
               waiting[n] = bytes;
               while (waiting.containsKey(next)) {
@@ -435,10 +438,20 @@ class BrowserHost {
           'timings': {
             'at': {
               'main': _launched.toIso8601String(),
-              'firstFrame': (firstFrame ?? _launched).toIso8601String(),
+              // The launch's own first moment: Chrome's start and the
+              // page's load are stretches of it, named below.
+              'firstFrame': _launched.toIso8601String(),
               'done': done.toIso8601String(),
             },
-            'ms': {...ms, 'encoderClose': closed, 'soundMix': ?mixed},
+            'ms': {
+              if (pageOpen case final open?)
+                'chrome': open.difference(_launched).inMicroseconds / 1000,
+              if ((pageOpen, appUp) case (final open?, final up?))
+                'pageLoad': up.difference(open).inMicroseconds / 1000,
+              ...ms,
+              'encoderClose': closed,
+              'soundMix': ?mixed,
+            },
           },
           'frameSha256': const <String>[],
         }),

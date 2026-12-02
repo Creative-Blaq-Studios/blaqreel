@@ -29,6 +29,7 @@ import 'fakes.dart' show pluginHint;
 import 'files.dart' show openFile, revealFile;
 import 'headless_app.dart';
 import 'mac_app.dart';
+import 'project.dart' show CliError;
 import 'render_progress.dart';
 import 'machine_load.dart';
 
@@ -226,7 +227,9 @@ Future<String> renderAppOf(
       log: log,
     );
   } on StateError catch (e) {
-    throw UsageException(e.message, usage);
+    // A build that failed, or an app that cannot be built for this lane:
+    // what it says is the whole message, not a reason to print the usage.
+    throw CliError(e.message);
   }
 }
 

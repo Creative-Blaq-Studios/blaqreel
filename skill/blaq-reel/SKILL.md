@@ -107,20 +107,65 @@ installed, `render <film>.reel --lane browser` (and `--draft`) draws the
 film in headless Chrome, on the GPU where Chrome reaches one: about ten
 times the CPU's speed. `setup` says when it is on offer (`draws.browserLane`).
 It needs the app to compile for the web, and only the part the film
-reaches. `dart run blaq_reel web-check` reads the film's imports in about
-a second and says (`setup` runs it off a Mac: `draws.webCheck`; `render
---lane browser` runs it before a web build). When it names a blocker, it
-names the line of the app's own code where the film leaves for a package
-that needs what a browser lacks (a native database's `dart:ffi`, say).
-Tell the person which line and why, and ask before changing it: the fix
-edits their app, a conditional import at that line with a web side that
-gives the same names. On a no, render headless. A plugin with no web side
-(permissions, the camera, biometrics) is not a blocker: it compiles, and
-the host already stages its screens without it. Stills and `export` stay in the
-headless lane. The log's `drawing on the GPU: …` line says what Chrome
-drew with; a `warning: Chrome is drawing on the CPU` means the lane gains
-nothing there. It has been run on a Mac only: say so before relying on it
-on Windows or Linux.
+reaches. A plugin with no web side (permissions, the camera, biometrics)
+is not a blocker: it compiles, and the host stages its screens without it
+(`dart run blaq_reel fakes`). What blocks is code a browser cannot
+compile, such as a native database's `dart:ffi`. Stills and `export` stay
+in the headless lane. The log's `drawing on the GPU: …` line says what
+Chrome drew with; a `warning: Chrome is drawing on the CPU` means the lane
+gains nothing there. It has been run on a Mac only: say so before relying
+on it on Windows or Linux.
+
+**When the app does not compile for the web**, do this, in order:
+
+1. **Read what blocks.** `dart run blaq_reel web-check --json` (a second
+   or so, a few on a busy machine; `setup` runs it off a Mac as
+   `draws.webCheck`, and `render --lane browser` runs it before a web
+   build). Each blocker has the
+   `file` and `line` of the app's own code where the film leaves for a
+   package a browser cannot compile, what that line `imports`, the names
+   the file `uses` from it with their lines, a `hint` when the package
+   has a web side, and the whole `chain`.
+2. **Ask the person, once, before touching the app.** The fix edits their
+   code, so say it plainly: which file and line, that the change keeps
+   their phone builds as they are (the code there moves into a file of
+   its own, unchanged), and that it adds two small files. Say what uses
+   the line when that is plain from the `chain` (only a constructor the
+   tests and the film's host call, say): it tells the person how little
+   is touched. For example:
+   "Rendering in a browser needs one change to your app: `lib/data/
+   store.dart` line 4 imports a native database a browser cannot compile.
+   I would move that one use into its own file and add a web stand-in
+   beside it. Your iOS and Android builds keep the code they have. Go
+   ahead, or render on the CPU instead (slower)?" On a no, render with
+   `--lane headless` and say how long it takes there.
+3. **Make the web path** as `reference.md` → Giving an import a web path
+   shows: the native file (the lines that were there, behind one function
+   or class), the web file (the same names; the package's own web side
+   when the `hint` names one, else the names throwing `UnsupportedError`),
+   and one conditional import in place of the blocked one. Change nothing
+   else in the file. If the draft's log later shows that
+   `UnsupportedError`, the film does call that part: replace it in the
+   host with a fake.
+4. **Check it against a baseline.** Before the change, run `dart
+   analyze` on the file and the app's tests that use what the line gives
+   (search `test/` for the names in `uses`, or for what calls them; the
+   folder that tests this part of the app is enough) and note the result.
+   After it: `dart run blaq_reel web-check` until it says the app compiles
+   (a second blocker can sit behind the first); `dart analyze` on the
+   three files, with no error or warning that was not there before; the
+   same tests, with the same result: they run the native side. Then
+   `render <film>.reel --lane browser --draft`. The render prints the
+   app's `error:` lines as it goes and keeps them in `<out>/launch.txt`
+   (the draft's folder: `app_reels/out/drafts/<film>/`, or `--out`).
+5. **`Platform` lines.** `web-check` also lists the app's lines that read
+   `dart:io`'s `Platform` (`Platform.isIOS`). They compile, and throw in
+   a browser only if a screen in the film runs one: leave them unless
+   the draft's `launch.txt` shows `Unsupported operation:
+   Platform._operatingSystem`, then ask the same way and use
+   `defaultTargetPlatform`.
+6. **Tell the person what changed**: the three files, by name, and that
+   their own builds take the native side as before.
 
 On Windows, say so plainly at the start: a film cannot be rendered there
 yet. What works is `init --no-mac`, writing a `.reel` and checking it with

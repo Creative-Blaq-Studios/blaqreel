@@ -5,6 +5,9 @@
 
 /// The app's stages, in the order they are shown, with their words.
 const _appStages = [
+  // The browser lane: Chrome starting, then the page loading the app.
+  ('chrome', 'Chrome'),
+  ('pageLoad', 'page'),
   ('fonts', 'fonts'),
   ('hostPrepare', 'host'),
   ('soundPrepare', 'sound'),
@@ -50,7 +53,7 @@ String timingLine(Map<String, Duration> spent, Map<String, Object?>? timings) {
   final app = spent['app'], launch = spent['launch'];
   if (first != null && done != null && app != null && launch != null) {
     final quit = app - launch - done.difference(first);
-    if (quit > Duration.zero) add('quit', quit);
+    if (quit >= const Duration(milliseconds: 50)) add('quit', quit);
   }
   return parts.join(' · ');
 }

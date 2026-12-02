@@ -268,6 +268,192 @@ final b = kIsWeb || Platform.isAndroid;
     });
   });
 
+  group('what a web side has to give', () {
+    test('Given an import with a prefix, a show list and a hide list, then '
+        'the directive carries them', () {
+      // When
+      final d = directivesOf('''
+import 'a.dart' as a;
+import 'b.dart' show One, Two;
+export 'c.dart' hide Three;
+''');
+
+      // Then
+      expect(d[0].prefix, 'a');
+      expect(d[1].show, ['One', 'Two']);
+      expect(d[2].hide, ['Three']);
+    });
+
+    test('Given a Dart file, then its public top-level names are read: '
+        'classes, enums, typedefs, functions, getters and values', () {
+      // When
+      final names = declaredNames('''
+abstract class Store {}
+final class _Hidden {}
+mixin Loud {}
+enum Kind { a, b }
+typedef Open = Store Function();
+extension type Id(int value) {}
+const limit = 3;
+final Store shared = open();
+Store open({bool memory = false}) => throw 0;
+Future<List<Store>> all() async => [];
+String get label => '';
+void _private() {}
+class Inner {
+  void method() {}
+}
+''');
+
+      // Then
+      expect(names, {
+        'Store', 'Loud', 'Kind', 'Open', 'Id', 'limit', 'shared', 'open', //
+        'all', 'label', 'Inner',
+      });
+    });
+
+    test('Given a blocked import, then the names the file takes from it are '
+        'listed with their lines, through the library\'s exports', () {
+      // Given
+      app(
+        db:
+            "import 'package:native_db/native_db.dart';\n"
+            '\n'
+            '// NativeStore in a comment\n'
+            'class Db {\n'
+            '  final store = NativeStore.memory();\n'
+            '  void again() => openNative(NativeStore.memory());\n'
+            '}\n',
+      );
+      write(
+        '.pub-cache/hosted/pub.dev/native_db-1.0.0/lib/src/open.dart',
+        "import 'dart:ffi';\n"
+            'class NativeStore {\n  NativeStore.memory();\n}\n'
+            'void openNative(NativeStore s) {}\n'
+            'class Unused {}\n',
+      );
+
+      // When
+      final b = scan().blockers.single;
+
+      // Then
+      expect(b.uses.map((u) => '${u.name} ${u.lines}'), [
+        'NativeStore [7, 8]',
+        'openNative [8]',
+      ]);
+      expect(b.toJson()['uses'], [
+        {
+          'name': 'NativeStore',
+          'lines': [7, 8],
+        },
+        {
+          'name': 'openNative',
+          'lines': [8],
+        },
+      ]);
+      expect(
+        scan().blockedLines().join('\n'),
+        contains('it uses: NativeStore (lines 7, 8), openNative (line 8)'),
+      );
+    });
+
+    test('Given a blocked import with a prefix, then the names used through '
+        'the prefix are listed', () {
+      // Given
+      app(
+        db:
+            "import 'package:native_db/native_db.dart' as native;\n"
+            'final a = native.NativeStore.memory();\n'
+            'final b = other.Thing();\n',
+      );
+
+      // When
+      final b = scan().blockers.single;
+
+      // Then
+      expect(b.uses.map((u) => '${u.name} ${u.lines}'), ['NativeStore [4]']);
+    });
+
+    test('Given an import BlaqReel knows a web side for, then the hint names '
+        'it; for any other, it says what a web side needs', () {
+      expect(
+        webSideHint('package:drift/native.dart'),
+        contains('package:drift/wasm.dart'),
+      );
+      expect(
+        webSideHint('package:sqlite3/sqlite3.dart'),
+        contains('package:sqlite3/wasm.dart'),
+      );
+      expect(webSideHint('dart:ffi'), contains('native code itself'));
+      expect(
+        webSideHint('package:native_db/native_db.dart'),
+        contains('UnsupportedError'),
+      );
+    });
+  });
+
+  group('what a scan keeps', () {
+    test('Given what an earlier scan kept, then a package from the pub cache '
+        'is not opened again, the app\'s own files are, and the answer is '
+        'the same', () {
+      // Given
+      app();
+      final kept = <String, Object?>{};
+      final opened = <String>[];
+      WebScan again() => scanForWeb(
+        root: root,
+        entries: ['$root/app_reels/web_main.dart'],
+        packageConfig: config(),
+        packageConfigAt: Uri.file('$root/.dart_tool/package_config.json'),
+        kept: kept,
+        read: (f) {
+          opened.add(f.path);
+          final file = File.fromUri(f);
+          return file.existsSync() ? file.readAsStringSync() : null;
+        },
+      );
+
+      // When
+      final first = again();
+      final firstOpened = [...opened];
+      opened.clear();
+      final second = again();
+
+      // Then
+      expect(firstOpened.any((p) => p.contains('/.pub-cache/')), true);
+      expect(
+        opened.where((p) => p.endsWith('.dart') && p.contains('/.pub-cache/')),
+        // Only to say what the blocked import gives: its names.
+        everyElement(contains('native_db-1.0.0')),
+      );
+      expect(second.filesRead, lessThan(first.filesRead));
+      expect(second.files, first.files);
+      expect(second.toJson()['blockers'], first.toJson()['blockers']);
+      expect(kept.keys.every((k) => k.contains('/.pub-cache/')), true);
+    });
+
+    test('Given the app\'s own file changed after a scan, then the change '
+        'is seen: only what does not change is kept', () {
+      // Given
+      app();
+      final kept = <String, Object?>{};
+      WebScan again() => scanForWeb(
+        root: root,
+        entries: ['$root/app_reels/web_main.dart'],
+        packageConfig: config(),
+        packageConfigAt: Uri.file('$root/.dart_tool/package_config.json'),
+        kept: kept,
+      );
+      expect(again().ready, false);
+
+      // When
+      write('app/lib/db.dart', 'class Db {}\n');
+
+      // Then
+      expect(again().ready, true);
+    });
+  });
+
   group('WebLibraries', () {
     test('Given the SDK\'s list, then what a web build has is read from it, '
         'includes followed; dart:io is there but not for a condition', () {

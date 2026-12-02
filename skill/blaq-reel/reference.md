@@ -781,7 +781,7 @@ commands have a heading of their own.
 | `brief [--features] [--json]` | [The brief](#the-brief): prints and checks `app_reels/brief.md` (exit 1 when it is missing or has an error), or lists the app's candidate features by area from its source. Pure Dart: nothing is built. |
 | `setup [--yes] [--json] [--offline]` | [Setting up](#setting-up): before anything installs, the machine (system, cores, free disk), how a film draws here (GPU or CPU, why, and ms a full-size frame, seconds for a 30-second film and its draft: from the app's newest `app_reels/out/render/*/*.report.json`, else from measured machines, the CPU's scaled by the cores), and only what is missing for a film: the command line tools, Flutter or its headless runner, FFmpeg with libx264, a font on Linux, the Kokoro voice when the brief wants a voice-over; each with its download and disk size (up to, for a package manager's), its install command and whether it asks for a password or opens a window; the totals and the minutes the downloads take at the measured speed (else at 10 to 100 Mbit/s); and, when the film package is not set up, that `init` comes next. Then it asks once (only at a terminal); `--yes` installs what it can without asking; `--json` prints the plan (`machine`, `draws`, `missing`, `totals`, `appSteps`) and installs only with `--yes`; `--offline` skips the speed check. Exits 1 while something is missing or films cannot draw here. |
 | `doctor [--json]` | What a film needs, each line ✓, ✗ (required, missing) or ○ (optional, or made later by itself, such as the build), with its fix, grouped: rendering a film on this Mac (macOS 12+, a Metal GPU, the command line tools) or on Linux (one line on how it renders there, and whether a font is installed; both optional), this machine (Flutter ≥ 3.47.0, its headless runner `flutter_tester` and, on a Mac, the shader compiler `impellerc`: `flutter precache --universal` fetches them; FFmpeg, libx264, the filters `tmix`, `noise`, `loudnorm`, `sidechaincompress`), the Mac app (group `mac-app`, every line optional: Xcode, its first launch and licence, CocoaPods; only the editor and `--lane app` need them, so a Mac without Xcode passes), the app (`app_reels/`), the film package `app_reels/editor/` (its dependencies, its `blaq_reel` taken as the app's is, links, macOS target, Flutter GPU, entitlements, launcher, every `shots/*.reel` read with no errors and each phone's screen staged, packages resolved, built: ✓ when the headless build or the Mac app's profile build is there, else ○ with `dart run blaq_reel build`), then the narration tools (as the brief wants them: one ✓ line, not needed, when its sound has no voice; Python and the Kokoro voice required when it has one; all optional with no brief), loop, hero and device-clip tools. Exits 1 when a required line is missing. `--json`: `ok`, `platform`, `app`, and each check's `group`, `id`, `name`, `ok`, `required`, `fix`. |
-| `web-check [--json]` | Whether the app compiles for the web, which [the browser lane](#the-build-the-lock-and-the-watchdog) needs, read from the film's imports in about a second: nothing is built. It follows what a web compile follows, from `app_reels/web_main.dart` (before that is written, from `host.dart` and `kit.dart`), taking the web side of every conditional import, so only what the film reaches counts, not the whole app. When something a browser lacks is reached (`dart:ffi`), it names each place the app's own code leaves for it, the file and line and what that line imports, with every step from the launcher to the library: that line is where a web path goes. It also lists the app's own lines that read `dart:io`'s `Platform` (`Platform.isIOS`), which compile and then throw in a browser when run. `--json`: `ready`, `blockers` (`library`, `file`, `line`, `imports`, `chain`), `platformReads` (`file`, `line`, `text`), `files`, `ms`. Exits 1 when the app does not compile for the web. |
+| `web-check [--json]` | Whether the app compiles for the web, which [the browser lane](#the-build-the-lock-and-the-watchdog) needs, read from the film's imports in a second or so (a few on a busy machine): nothing is built. It follows what a web compile follows, from `app_reels/web_main.dart` (before that is written, from `host.dart` and `kit.dart`), taking the web side of every conditional import, so only what the film reaches counts, not the whole app. When something a browser lacks is reached (`dart:ffi`), it names each place the app's own code leaves for it, the file and line and what that line imports, with every step from the launcher to the library: that line is where a web path goes. It also lists the app's own lines that read `dart:io`'s `Platform` (`Platform.isIOS`), which compile and then throw in a browser when run. `--json`: `ready`, `blockers` (`library`, `file`, `line`, `imports`, `uses`: the names the file takes from that import, each with its `lines`, found by reading so it can miss one; `hint`: what is known about a web side; `chain`), `platformReads` (`file`, `line`, `text`), `files`, `filesRead`, `ms`. Exits 1 when the app does not compile for the web. The first run opens every file the film's imports lead through (thousands, most of them packages); what it reads of the packages, which do not change, is kept in the film package's `.dart_tool/blaq_reel/web_scan.json` until the app's packages change, so later runs open only the app's own files (`filesRead`). |
 | `fakes [--force] [--json]` | Stand-ins for the app's plugins, written into `app_reels/fakes.dart`: a film has no phone behind it, so a plugin's native side is not there (headless, or in a browser) or would open a real dialog (the Mac app). It lists the plugins the app has, each with what a film gets from it (✓) or that BlaqReel has no ready-made stand-in (○), and writes one function, `reelFakes()`, for the ones it knows: `permission_handler` (every permission granted), `connectivity_plus` (online, on Wi-Fi), `local_auth` (biometrics there, and they pass), `shared_preferences` and `flutter_secure_storage` (kept in memory, empty), `url_launcher` (a link counts as opened), `share_plus` (no sheet; the share counts as done), `image_picker` (nothing picked), `package_info_plus` (the app's name and version from its pubspec). Each replaces the plugin's own platform instance, so it holds in every lane. The host calls it in `prepare` (`import 'fakes.dart';` … `prepare: () async => reelFakes(),`). The file is the app's to edit: change an answer to draw another state of a screen (a permission denied, offline). A file that is there is left as it is (`--force` writes it again), and the command says which of the app's plugins it has nothing for. A stand-in is written only for a version it fits (the line says which it needs otherwise). `--json`: `plugins` (`plugin`, `version`, `fake`, `direct`, `says`, `note`), `file`, `wrote`, `notInFile`. See [The host and the kit](#the-host-and-the-kit). |
 | `init [--no-mac] [--no-pub] [--force]` | [Setting up](#setting-up). It also prints the files where the app's tests already draw its screens with fakes and demo data (a test harness, a fakes file many tests import, a store-screenshot set-up), best first: what the host is written from. |
 | `screens [--kit] [<word> …]` | The app's screens, read from its code (its `lib/` and the packages it depends on by path), from the app's folder. With no words, every screen class (`…Screen`, `…Page`) on a line with its constructor. With words (part of a screen's name or folder, any case), each matching screen in full: its constructor without the key; the providers it and its own view files read (`ref.watch`, `read`, `listen`), with each one's kind and type and the first place the app's tests override it (its shared harness and fixtures first), or that they never do; up to 14 words written on it; its **parts**, the app's widgets a film can name in `part`, `alone`, `becomes` and `[part-n]` (the classes the screen and its views construct whose names end like a component: `…Card`, `…Tile`, `…Row`, `…Chart`, `…Gauge`, `…Meter`, `…Bar`, `…Panel`, `…Summary`, `…Banner`, `…Badge`, `…Chip`, `…Button`, `…Btn`; Flutter's own left out), in order, counted (`AppCard ×3`), 14 at most; the dialogs and sheets its views can open (`showDialog`, `showModalBottomSheet`, an `…Alert.show` or `…Sheet.show`), each by its first words and where it is, with the function it is opened in and the conditions that return before it (`in askToSendFigures, not when prefs.sharesFigures`: the fake that keeps it shut); and then, once each, the constructors of the app's types those providers give, two levels deep. It finds the override lists the app's tests share (a top-level `List<Override>` function or variable that fakes two providers or more, with the lists it spreads; private ones left out), says which reads they fake (`faked by appOverrides(…)`), and gives the others' first override in the tests. `--kit`: each word names one screen (the kit id: an exact name, else the shortest that holds it), and a kit to start from follows: the Riverpod and screen imports and the `screens:` map, each screen labelled from its name (`JoinRequestScreen` → `Join request`), its required arguments marked `/* Type */`, inside a `ProviderScope` whose overrides list (as comments) a `// KEEP SHUT:` line for each dialog the screen opens on its own unless a condition holds (named by its `title:`, with the provider the condition comes from: `fake intelligencePrefsProvider so it holds`), and one comment naming the providers at the root of what the shared lists leave (most need nothing; fake one only if a still shows it failing): one that works out its value from faked ones, or holds a screen's own state and reads nothing, needs nothing, and one short only through another gives that one. Read with patterns, not an analyzer: a reading aid for the host and the kit. |
@@ -907,8 +907,8 @@ with a graphics card.**
   reaches: the host and the kit's screens, with what they import. A
   browser has no `dart:ffi`, so a native database on the way (SQLite, say)
   stops the compile wherever the import sits. Before a web build is made,
-  the command reads the film's imports (about a second, the same reading
-  as `web-check`) and stops there when one leads to such a library, with
+  the command reads the film's imports (a second or so, a few on a busy
+  machine; the same reading as `web-check`) and stops there when one leads to such a library, with
   the line of the app's own code where the chain leaves for a package:
 
   ```text
@@ -918,13 +918,93 @@ with a graphics card.**
       the way there: app_reels/web_main.dart → app_reels/host.dart → … → package:drift/native.dart → … → dart:ffi
   ```
 
-  Give that import a web path: a conditional import at that line (`import
-  'db_web.dart' if (dart.library.io) 'db_native.dart';`), the two files
-  giving the same names (for a database, its WebAssembly build on the web
-  side). Or render with `--lane headless`. `BLAQ_REEL_WEB_SCAN=off` skips
-  the reading and lets the compiler say. A plugin's native side is not
-  there, as headless: a plugin compiles for the web whether or not it has
-  a web side, and the host stages its screens without it.
+  The message also says which names the file takes from that import
+  (`it uses: NativeDatabase (line 516)`) and, when the package has a web
+  side, what it is. Give the import a web path (below), or render with
+  `--lane headless`. `BLAQ_REEL_WEB_SCAN=off` skips the reading and lets
+  the compiler say. A plugin's native side is not there, as headless: a
+  plugin compiles for the web whether or not it has a web side, and the
+  host stages its screens without it (`fakes`).
+- **Giving an import a web path.** It edits the app's own code, so the
+  person is asked first. Three small steps, and the app's own builds are
+  left as they were:
+
+  1. Move what uses the blocked import into a file of its own, behind one
+     function or class, unchanged. This is the native side:
+
+     ```dart
+     // lib/data/memory_db_native.dart
+     import 'package:drift/drift.dart';
+     import 'package:drift/native.dart';
+
+     QueryExecutor memoryDatabase() => NativeDatabase.memory();
+     ```
+
+  2. Write a second file that gives the same names with the same types,
+     from code a browser can compile. Use the package's own web side when
+     it has one (`web-check` says so for drift and sqlite3):
+
+     ```dart
+     // lib/data/memory_db_web.dart
+     import 'package:drift/drift.dart';
+     import 'package:drift/wasm.dart';
+     // drift brings sqlite3 in; the app's pubspec need not name it.
+     // ignore: depend_on_referenced_packages
+     import 'package:sqlite3/wasm.dart';
+
+     QueryExecutor memoryDatabase() => DatabaseConnection.delayed(
+       Future(() async {
+         final sqlite = await WasmSqlite3.loadFromUrl(Uri.parse('sqlite3.wasm'));
+         return DatabaseConnection(WasmDatabase.inMemory(sqlite));
+       }),
+     );
+     ```
+
+     When the package has none, the same names that throw are enough as
+     long as nothing in the film calls them: the web side has to compile,
+     and a host with no backend usually replaces this part. If the draft's
+     log then shows your `UnsupportedError`, the film does call it:
+     replace that part in the host with a fake, or make the web side lazy
+     (as the one above is: it loads nothing until a query runs).
+
+     ```dart
+     // lib/data/memory_db_web.dart
+     import 'package:drift/drift.dart';
+
+     QueryExecutor memoryDatabase() =>
+         throw UnsupportedError('The native database is not there in a browser.');
+     ```
+
+  3. In the file `web-check` named, import the pair in place of the
+     blocked import, and call the function:
+
+     ```dart
+     // lib/data/store.dart
+     import 'memory_db_native.dart'
+         if (dart.library.js_interop) 'memory_db_web.dart';
+
+     AppDatabase.inMemory() : super(memoryDatabase());
+     ```
+
+  `dart.library.js_interop` is true only in a browser, so iOS, Android
+  and desktop builds, and the app's tests, take the native file: the code
+  they had. The names the two files share must not use a type from the
+  blocked library (`QueryExecutor` comes from `package:drift/drift.dart`,
+  which compiles everywhere; `NativeDatabase` does not). Then check:
+  `web-check` again (a second blocker can sit behind the first), `dart
+  analyze` on the three files, the app's tests for that file, and a
+  draft in the lane. Take the checks against a baseline: run `dart
+  analyze` and those tests before the change too, and expect the same
+  result after, with no new error or warning.
+
+  A web side that loads a file finds it beside the page. The one above
+  loads `sqlite3.wasm` only when a query runs, so a film whose screens
+  read fixtures needs no file at all. Render the draft first: if
+  `<out>/launch.txt` shows the load failing, the film does read the
+  database. Then take `sqlite3.wasm` from the `sqlite3` Dart package's
+  release for the version the app resolves (its `pubspec.lock` has it)
+  and put it in `app_reels/editor/web/`, which the web build copies
+  beside the page.
 - **`dart:io`'s `Platform` throws in a browser.** A line such as
   `Platform.isIOS` compiles for the web and throws when it runs.
   `web-check` lists the app's own lines that read it; where a screen in
@@ -1236,7 +1316,7 @@ the `flutter test` renderer with the 2D phone, the browser studio,
 | The headless build fails with `Building native assets failed`, or clang is not found | A package the app uses carries native code, and there is no compiler: `xcode-select --install` (ask first). If it still fails on a Mac with the command line tools alone, tell the person; `--lane app` with Xcode is the way round. |
 | `The headless build left no AssetManifest.bin …` | Flutter cleared the bundle's folder: delete `app_reels/editor/build/headless` and run the command again. |
 | Headless, a screen draws as an error box, and `launch.txt` has `blaq_reel shot: error: MissingPluginException…` (the render adds `note: a screen called the plugin …`) | The screen called a plugin's native side, which is not there headless. `dart run blaq_reel fakes` writes a stand-in for the common plugins into `app_reels/fakes.dart`; call `reelFakes()` in the host's `prepare`. For a plugin it has none for, replace what calls it in the host (the provider or service the screen reads), or render with `--lane app` (`lane: app` in `app_reels/reel.yaml` keeps it). |
-| `render --lane browser` stops with `This app does not compile for the web yet: the film reaches dart:ffi…` | Something the film imports needs a library a browser does not have. The message names the line of the app's own code where the chain leaves for it: give that import a web side with a conditional import (`import 'x_web.dart' if (dart.library.io) 'x_native.dart';`, both files giving the same names), then `dart run blaq_reel web-check` until it says the app compiles. Or render with `--lane headless`. If the reading is wrong for an app, `BLAQ_REEL_WEB_SCAN=off` skips it and the compiler decides. |
+| `render --lane browser` stops with `This app does not compile for the web yet: the film reaches dart:ffi…` | Something the film imports needs a library a browser does not have. The message names the line of the app's own code where the chain leaves for it: give that import a web side with a conditional import (`import 'x_native.dart' if (dart.library.js_interop) 'x_web.dart';`, both files giving the same names: The browser lane → Giving an import a web path), then `dart run blaq_reel web-check` until it says the app compiles. Or render with `--lane headless`. If the reading is wrong for an app, `BLAQ_REEL_WEB_SCAN=off` skips it and the compiler decides. |
 | Headless, `launch.txt` has `blaq_reel shot: error: … Failed assertion …` | The headless build is a debug build, so an `assert` the Mac app's profile build skips now fails and draws that screen as an error. Give the screen what the assert asks for in the host; `--lane app` renders as before. |
 | `doctor`: blaq_reel is a dev dependency of the editor package | It must be under `dependencies` there, or its shaders are left out ("The engine shader bundle is missing" at run time). |
 | `doctor` or `lsp --check`: a screen a scene shows is not staged | Stage it in `kit.dart` under that id, or change the scene's `phone` line. |
