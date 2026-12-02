@@ -13,8 +13,10 @@
   and its draft in 25 s; the CPU on Linux took 765 s for the same frames.
   0.984 SSIM against the headless lane's film. A film and its draft only:
   stills, `export`, `repeat`, motion blur and the warm-up pass stay in
-  the headless lane. Run on a Mac only so far: not yet on Windows, or on
-  Linux with a graphics card.
+  the headless lane. Run on a Mac's GPU, and on Linux in a container
+  with no graphics card (Chromium's software renderer: the runner's pace
+  there, 0.988 SSIM against the runner's draft); not yet on Windows, or
+  on Linux with a graphics card.
 - **An app that does not compile for the web is told why, in a second.**
   `dart run blaq_reel web-check` reads the film's imports as a web compile
   follows them (the web side of every conditional import; only what the
@@ -55,6 +57,28 @@
   Flutter's headless runner mid-film, where a Mac build only logged it.
   The render now logs it (`error: … (not caught by the app)`), names the
   plugin, and goes on.
+- **`--lane auto`: the lane that fits the machine, with the runner as
+  the one that always draws.** It looks first: on a Mac, Flutter's runner
+  (on the GPU there); off a Mac, the browser when Chrome is here, Chrome
+  really draws on a GPU, and the app compiles for the web; else the
+  runner on the CPU, saying which of the three is missing and what would
+  change it. A final whose script asks for motion blur stays in the
+  runner, since a browser draws none; stills, `export` and `repeat` too.
+  What Chrome draws with is asked (headless Chrome for a second and a
+  half, kept for a day), not assumed: a container or a remote desktop
+  gives it a software renderer, or none. `setup` says which lane a film
+  takes here and why (`draws.lane`), and `lane: auto` in reel.yaml keeps
+  it. Tried on a Mac, and in a Linux container with no graphics card,
+  where it fell back to the runner and drew the draft; not yet on a
+  Linux or Windows machine with a GPU, so it is not the default.
+- **The browser lane's sound builds on Linux, and on a Mac with no
+  Android SDK.** Its sound host was built for Flutter's default platform
+  (Android), so the build ran the packages' build hooks for Android and
+  stopped where there is no Android SDK. It is built for the machine it
+  runs on now, as the headless bundle is.
+- **Chrome starts in a container.** As root on Linux Chrome refuses to
+  run with its sandbox on; the lane and the probe add `--no-sandbox`
+  there.
 - **A build that fails says why and stops there.** `render`, `stills`,
   `export` and `build` printed the command's whole usage after the
   reason (an app that does not compile for the web, a compile error), so

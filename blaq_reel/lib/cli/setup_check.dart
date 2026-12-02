@@ -14,10 +14,10 @@ import 'dart:math' as math;
 import 'package:args/command_runner.dart';
 
 import 'brief.dart';
-import 'browser_app.dart' show scanAppForWeb;
 import 'categories.dart';
 import 'doctor.dart';
 import 'hero.dart' show findChrome;
+import 'lane_choice.dart';
 import 'project.dart';
 import 'voice/voice.dart';
 import 'web_scan.dart';
@@ -225,8 +225,13 @@ class SetupFacts {
     this.lastRender,
     this.mbps,
     this.chrome = false,
+    this.chromeGpu,
     this.web,
   });
+
+  /// What Chrome draws with, as it says itself when asked (off a Mac);
+  /// null when it was not asked or did not say.
+  final String? chromeGpu;
 
   /// `macos`, `linux` or `windows`.
   final String os;
@@ -265,18 +270,13 @@ class SetupFacts {
   final WebScan? web;
 }
 
-/// How a sentence about the browser lane ends, given what the scan of the
-/// app's imports found ([web]; null when it was not read).
-String webEnding(WebScan? web) {
-  if (web == null) return ', when the app compiles for the web.';
-  if (web.ready) return '. This app compiles for the web.';
-  final b = web.blockers.first;
-  final where = b.file == null
-      ? 'it reaches ${b.library}'
-      : '${b.file}:${b.line} imports ${b.imports}, which reaches ${b.library}';
-  return '. This app does not compile for the web yet: $where (`dart run '
-      'blaq_reel web-check` shows the way there and what to change).';
-}
+/// The facts of [facts] that decide the lane.
+LaneFacts laneFactsOf(SetupFacts facts) => LaneFacts(
+  os: facts.os,
+  chrome: facts.chrome,
+  chromeGpu: facts.chromeGpu,
+  web: facts.web,
+);
 
 /// Where a film is drawn on this machine.
 enum DrawsOn {
@@ -301,10 +301,15 @@ class Drawing {
     this.measured,
     this.browser,
     this.web,
+    this.lane,
   });
 
   /// What the scan of the app's imports found, where it was read.
   final WebScan? web;
+
+  /// The lane `--lane auto` takes for a film's draft here, and why; null
+  /// where it was not worked out.
+  final LaneChoice? lane;
 
   /// What the browser lane would add here (`render --lane browser`: the
   /// film drawn in headless Chrome, on the GPU where Chrome reaches one);
@@ -341,6 +346,7 @@ class Drawing {
     'film30sSeconds': ?film30s?.round(),
     'draft30sSeconds': ?draft30s?.round(),
     'browserLane': ?browser,
+    'lane': ?lane?.toJson(),
     if (web case final w?)
       'webCheck': {
         'ready': w.ready,
@@ -395,6 +401,7 @@ Drawing drawingFor(SetupFacts facts, List<DoctorCheck> checks) {
         fullMs: scale(frameTimes.gpuFullMs, frameTimes.gpuDraftMs, false),
         draftMs: scale(frameTimes.gpuFullMs, frameTimes.gpuDraftMs, true),
         measured: last,
+        lane: chooseLane(laneFactsOf(facts), film: true, draft: true),
       );
     case 'linux':
       final k = frameTimes.cpuCores / math.max(1, facts.cores);
@@ -416,15 +423,9 @@ Drawing drawingFor(SetupFacts facts, List<DoctorCheck> checks) {
           true,
         ),
         measured: last,
-        browser: facts.chrome
-            ? 'Chrome is here: `render <film>.reel --lane browser` draws '
-                  'the film in it, on the GPU where Chrome reaches one '
-                  '(about 55 ms a full-size frame on a Mac\'s)'
-                  '${webEnding(facts.web)}'
-            : 'With Chrome installed, `render <film>.reel --lane browser` '
-                  'draws the film in it, on the GPU where Chrome reaches '
-                  'one${webEnding(facts.web)}',
+        browser: browserLaneNote(laneFactsOf(facts)),
         web: facts.web,
+        lane: chooseLane(laneFactsOf(facts), film: true, draft: true),
       );
     default:
       return Drawing(
@@ -435,12 +436,12 @@ Drawing drawingFor(SetupFacts facts, List<DoctorCheck> checks) {
             "comes, Flutter's runner will draw on the CPU here too (its own "
             'software GPU), as on Linux.',
         browser: facts.os == 'windows'
-            ? '${facts.chrome ? 'Chrome is here' : 'With Chrome installed'}: '
-                  '`render <film>.reel --lane browser` draws the film in '
-                  'it, on the GPU${webEnding(facts.web)} Not yet tried on '
-                  'Windows.'
+            ? browserLaneNote(laneFactsOf(facts))
             : null,
         web: facts.os == 'windows' ? facts.web : null,
+        lane: facts.os == 'windows'
+            ? chooseLane(laneFactsOf(facts), film: true, draft: true)
+            : null,
       );
   }
 }
@@ -950,6 +951,9 @@ Future<SetupFacts> gatherFacts(Project? project, {required bool speed}) async {
       root = false;
     }
   }
+  // What decides the lane off a Mac: what Chrome draws with (asked: a
+  // second, kept for a day) and whether the app compiles for the web.
+  final lane = laneFactsHere(project?.root.path);
   return SetupFacts(
     os: Platform.operatingSystem,
     osVersion: version,
@@ -965,20 +969,9 @@ Future<SetupFacts> gatherFacts(Project? project, {required bool speed}) async {
         : null,
     mbps: speed ? await measureMbps() : null,
     chrome: findChrome() != null,
-    web: _webScanOf(project),
+    chromeGpu: lane.chromeGpu,
+    web: lane.web,
   );
-}
-
-/// The scan of [project]'s imports for the browser lane, where that lane
-/// is the way to a GPU (not on a Mac); null when there is nothing to read
-/// or it does not read.
-WebScan? _webScanOf(Project? project) {
-  if (project == null || Platform.isMacOS) return null;
-  try {
-    return scanAppForWeb(project.root.path);
-  } on Object {
-    return null;
-  }
 }
 
 /// The checks and facts for [project] (null outside an app), and the plan
@@ -1006,6 +999,7 @@ Future<SetupPlan> planHere(Project? project, {bool offline = false}) async {
       lastRender: facts.lastRender,
       mbps: await measureMbps(),
       chrome: facts.chrome,
+      chromeGpu: facts.chromeGpu,
       web: facts.web,
     );
     plan = setupPlan(facts, checks, voice: voice);

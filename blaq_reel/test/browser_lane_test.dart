@@ -210,6 +210,35 @@ Info: The unavailable library 'dart:ffi' is imported through these packages:
       expect(args.last, 'http://127.0.0.1:4000/');
     });
 
+    test('Given the sound host, then its bundle is built for this '
+        'machine, not for Flutter\'s default platform', () {
+      // When
+      final args = SoundHostBuild(app.path).buildArguments;
+
+      // Then
+      final at = args.indexOf('--target-platform');
+      expect(at, greaterThan(0));
+      expect(args[at + 1], SoundHostBuild.target);
+      expect(args[at + 1], isNot(startsWith('android')));
+    });
+
+    test('Given BLAQ_REEL_CHROME_ARGS, then its arguments are added; as '
+        'root on Linux, --no-sandbox too, once', () {
+      // When
+      final plain = chromeExtraArguments({
+        'BLAQ_REEL_CHROME_ARGS': '--use-angle=vulkan  --mute-audio',
+      }, asRoot: false);
+      final root = chromeExtraArguments(const {}, asRoot: true);
+      final both = chromeExtraArguments({
+        'BLAQ_REEL_CHROME_ARGS': '--no-sandbox',
+      }, asRoot: true);
+
+      // Then
+      expect(plain, ['--use-angle=vulkan', '--mute-audio']);
+      expect(root, ['--no-sandbox']);
+      expect(both, ['--no-sandbox']);
+    });
+
     test('Given the host and the build, then neither reaches Flutter: the '
         'command line runs with plain Dart', () {
       for (final file in [
@@ -252,7 +281,7 @@ Info: The unavailable library 'dart:ffi' is imported through these packages:
       );
 
       // Then
-      expect(linux.browser, contains('--lane browser'));
+      expect(linux.browser, contains('--lane auto'));
       expect(linux.toJson()['browserLane'], isNotNull);
       expect(mac.browser, isNull);
     });
@@ -266,7 +295,7 @@ Info: The unavailable library 'dart:ffi' is imported through these packages:
       );
 
       // Then
-      expect(d.browser, contains('--lane browser'));
+      expect(d.browser, contains('--lane auto'));
       expect(d.browser, contains('Not yet tried on Windows'));
     });
   });

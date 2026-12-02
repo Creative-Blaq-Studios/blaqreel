@@ -47,17 +47,20 @@ class BuildCommand extends Command<int> {
     }
     if (memoryNote(memoryPressure()) case final note?) stderr.writeln(note);
     final watch = Stopwatch()..start();
+    // With `auto`, the build a film's draft takes here.
+    final lane = laneOf(r, usage, root: root, film: true, draft: true);
     final app = await renderAppOf(
       r,
       usage,
       root: root,
       browser: true,
+      lane: lane,
       log: (m) => stdout.writeln('  $m'),
     );
     final secs = (watch.elapsedMilliseconds / 1000).toStringAsFixed(1);
     final what = r['app'] != null
         ? 'build'
-        : switch (laneOf(r, usage, root: root)) {
+        : switch (lane) {
             headlessLane => 'headless build',
             browserLane => 'web build',
             _ => 'Mac build',

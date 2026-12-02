@@ -28,6 +28,7 @@ import 'build_watch.dart';
 import 'fakes.dart' show pluginHint;
 import 'files.dart' show openFile, revealFile;
 import 'headless_app.dart';
+import 'lane_choice.dart';
 import 'mac_app.dart';
 import 'project.dart' show CliError;
 import 'render_progress.dart';
@@ -60,8 +61,13 @@ void addBuildOptions(ArgParser p, {String prefix = '', bool lanes = true}) {
   if (lanes) {
     p.addOption(
       'lane',
-      allowed: [headlessLane, appLane, browserLane],
+      allowed: [headlessLane, appLane, browserLane, autoLane],
       allowedHelp: {
+        autoLane:
+            'the fastest lane that works here, found by looking: '
+            'Flutter\'s runner on a Mac; off a Mac a browser when Chrome '
+            'draws on a GPU and the app compiles for the web, else the '
+            'runner, with the reason said',
         headlessLane:
             'the app\'s Dart and assets in Flutter\'s own runner: no Xcode '
             'build, no window',
@@ -111,11 +117,67 @@ void addBuildOptions(ArgParser p, {String prefix = '', bool lanes = true}) {
     );
 }
 
-/// The lane [r] asks for, for the app in [root]: `--lane`; else the Mac
-/// app when `--mode` names one of its builds; else `BLAQ_REEL_LANE` from
-/// [environment]; else `lane:` in `app_reels/reel.yaml`; else
-/// [defaultLane]. A command with no `--lane` takes the Mac app.
+/// The lane a command draws in, for the app in [root]: what [laneWordOf]
+/// says, or, when that is `auto`, what [autoChoiceOf] picks for this
+/// machine and this kind of command.
 String laneOf(
+  ArgResults r,
+  String usage, {
+  required String root,
+  Map<String, String>? environment,
+  bool film = false,
+  bool draft = false,
+  String? script,
+}) =>
+    autoChoiceOf(
+      r,
+      usage,
+      root: root,
+      environment: environment,
+      film: film,
+      draft: draft,
+      script: script,
+    )?.lane ??
+    laneWordOf(r, usage, root: root, environment: environment);
+
+final _laneFacts = <String, LaneFacts>{};
+final _laneChoices = <String, LaneChoice>{};
+
+/// What `--lane auto` picks here, and why; null when the lane was named.
+/// [film] is whether the command can draw in a browser (a film or its
+/// draft), [draft] whether it is a draft, and [script] the film's script,
+/// read for whether it asks for motion blur. The machine is looked at
+/// once for each app in a run.
+LaneChoice? autoChoiceOf(
+  ArgResults r,
+  String usage, {
+  required String root,
+  Map<String, String>? environment,
+  bool film = false,
+  bool draft = false,
+  String? script,
+}) {
+  if (laneWordOf(r, usage, root: root, environment: environment) != autoLane) {
+    return null;
+  }
+  final blur =
+      script != null &&
+      File(script).existsSync() &&
+      asksForMotionBlur(File(script).readAsStringSync());
+  return _laneChoices['$root $film $draft $blur'] ??= chooseLane(
+    _laneFacts[root] ??= laneFactsHere(root, environment: environment),
+    film: film,
+    draft: draft,
+    motionBlur: blur,
+  );
+}
+
+/// The lane [r] asks for, for the app in [root], as a word: `--lane`;
+/// else the Mac app when `--mode` names one of its builds; else
+/// `BLAQ_REEL_LANE` from [environment]; else `lane:` in
+/// `app_reels/reel.yaml`; else [defaultLane]. A command with no `--lane`
+/// takes the Mac app. The word may be `auto`: [laneOf] settles it.
+String laneWordOf(
   ArgResults r,
   String usage, {
   required String root,
@@ -145,10 +207,15 @@ String laneOf(
     if (word == null) return null;
     final w = '$word'.trim();
     if (w.isEmpty) return null;
-    if (w == headlessLane || w == appLane || w == browserLane) return w;
+    if (w == headlessLane ||
+        w == appLane ||
+        w == browserLane ||
+        w == autoLane) {
+      return w;
+    }
     throw UsageException(
-      '$where names the lane "$w": it is $headlessLane, $appLane or '
-      '$browserLane.',
+      '$where names the lane "$w": it is $headlessLane, $appLane, '
+      '$browserLane or $autoLane.',
       usage,
     );
   }
@@ -180,6 +247,7 @@ Future<String> renderAppOf(
   String usage, {
   required String root,
   bool browser = false,
+  String? lane,
   void Function(String message)? log,
 }) async {
   final given = r['app'] as String?;
@@ -194,7 +262,7 @@ Future<String> renderAppOf(
       }
       return File(given).absolute.path;
     }
-    final lane = laneOf(r, usage, root: root);
+    lane ??= laneOf(r, usage, root: root, film: browser);
     if (lane == browserLane) {
       if (!browser) {
         throw UsageException(
@@ -454,8 +522,21 @@ class MacReelRun {
   /// for the timing line.
   final spent = <String, Duration>{};
 
+  bool _flag(String name) => r.options.contains(name) && r[name] == true;
+
+  /// What `--lane auto` picked for this command, and why; null when the
+  /// lane was named. Stills are never drawn in a browser.
+  late final LaneChoice? choice = autoChoiceOf(
+    r,
+    usage,
+    root: root,
+    film: browser && !_flag('stills'),
+    draft: _flag('draft'),
+    script: script,
+  );
+
   /// The lane the film is drawn in ([laneOf]).
-  late final String lane = laneOf(r, usage, root: root);
+  late final String lane = choice?.lane ?? laneWordOf(r, usage, root: root);
 
   /// The executable to launch: `--app`, else the app's build in its lane
   /// (made first when stale).
@@ -468,6 +549,7 @@ class MacReelRun {
         usage,
         root: root,
         browser: browser,
+        lane: lane,
         log: (m) {
           if (m.startsWith('built in')) built = true;
           _say('  $m');
@@ -652,6 +734,12 @@ Future<int> renderSceneScript(ArgResults r, String usage) async {
   final watch = Stopwatch()..start();
   stdout.writeln('Rendering ${run.film} (${_rel(run.script)})');
   if (draft) stdout.writeln('  a draft: half size, 15 fps, no motion blur');
+  if (run.choice case final c?) {
+    stdout.writeln('  lane: ${c.lane} (auto). ${c.why}');
+    for (final line in c.instead) {
+      stdout.writeln('    $line');
+    }
+  }
   Directory(out).createSync(recursive: true);
   for (final f in ['$out/error.txt']) {
     if (File(f).existsSync()) File(f).deleteSync();

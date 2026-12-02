@@ -10,7 +10,7 @@
 | Flutter 3.47 or newer (Dart 3.12+) | everything | flutter.dev |
 | FFmpeg with libx264 | encoding, sound | `brew install ffmpeg`; `apt install ffmpeg` |
 | A font (Linux only) | text the app does not bundle | `apt install fonts-roboto` |
-| Chrome or Chromium (optional) | the browser lane (`render --lane browser`): a film drawn on the GPU off a Mac, for an app that compiles for the web | google.com/chrome |
+| Chrome or Chromium (optional) | the browser lane: a film drawn on the GPU off a Mac, for an app that compiles for the web (`render --lane auto` takes it when it can, and Flutter's runner when it cannot) | google.com/chrome |
 | Claude Code (`claude`), signed in (optional) | the AI features: drafting a script or a promo, translating, writing an intro, finding and staging screens | claude.com/claude-code |
 | Kokoro (optional) | a free local voice that times its own words, for captions | `dart run blaq_reel voice setup` (into `~/.blaqreel`, nothing system-wide) |
 | whisper.cpp (optional) | listening to a recording, or a voice that does not time its words | `brew install whisper.cpp`, or the user-space build in INSTALL.md §10 |

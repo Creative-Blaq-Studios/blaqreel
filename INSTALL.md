@@ -40,11 +40,12 @@ git --version
   same film, much slower (in a Debian container with no GPU, about 0.8 s a
   full-size frame: some 13 minutes of drawing for Khumio's 33-second film). Tell the person before the first render.
   Text the app does not bundle needs a font installed (`apt install
-  fonts-roboto`). The editor needs a Mac. With Chrome installed, `render
-  --lane browser` draws a film on the GPU instead, when the app compiles
-  for the web (`setup` says when it is on offer and, once the app has its
-  host and kit, whether it does; `dart run blaq_reel web-check` names the
-  line to change when it does not).
+  fonts-roboto`). The editor needs a Mac. `render --lane auto` takes
+  the fastest lane that works there: headless Chrome on the GPU when
+  Chrome is installed, draws on a real GPU and the app compiles for the
+  web, else the runner on the CPU, with the reason said. `setup` says
+  which it will be (`draws.lane`); `dart run blaq_reel web-check` names
+  the line to change when the app does not compile for the web.
 - On Windows, tell the person now: a `.reel` film cannot be rendered
   there yet. What works there is the older JSON path (the `flutter test`
   renderer with a 2D phone, the browser studio, narration), and writing

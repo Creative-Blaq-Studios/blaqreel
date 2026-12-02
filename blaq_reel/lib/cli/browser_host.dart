@@ -38,6 +38,34 @@ bool softwareGpu(String renderer) {
       r.startsWith('none');
 }
 
+/// Whether this runs as root on Linux (a container): Chrome does not
+/// start there with its sandbox on.
+bool get _linuxRoot {
+  if (!Platform.isLinux) return false;
+  try {
+    return '${Process.runSync('id', ['-u']).stdout}'.trim() == '0';
+  } on Object {
+    return false;
+  }
+}
+
+/// The arguments Chrome is started with on top of BlaqReel's own: those
+/// `BLAQ_REEL_CHROME_ARGS` in [env] names, and `--no-sandbox` when
+/// [asRoot] (by default: running as root on Linux, as in a container,
+/// where Chrome refuses to start with its sandbox). The page it opens is
+/// BlaqReel's own, served from this machine.
+List<String> chromeExtraArguments(Map<String, String> env, {bool? asRoot}) {
+  final given = [
+    for (final a in (env['BLAQ_REEL_CHROME_ARGS'] ?? '').split(' '))
+      if (a.isNotEmpty) a,
+  ];
+  return [
+    ...given,
+    if ((asRoot ?? _linuxRoot) && !given.contains('--no-sandbox'))
+      '--no-sandbox',
+  ];
+}
+
 /// The MIME type a served file is sent as, by its name.
 String mimeOf(String path) {
   final dot = path.lastIndexOf('.');
@@ -341,10 +369,7 @@ class BrowserHost {
           profile: profile.path,
           width: 1080,
           height: 1920,
-          extra: [
-            for (final a in (env['BLAQ_REEL_CHROME_ARGS'] ?? '').split(' '))
-              if (a.isNotEmpty) a,
-          ],
+          extra: chromeExtraArguments(env),
         ),
       );
       killed.add(chrome);

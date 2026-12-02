@@ -256,6 +256,29 @@ class SoundHostBuild {
       HeadlessHost.current()?.engine ??
       (Platform.isWindows ? 'windows-x64' : null);
 
+  /// The platform the sound host's bundle is built for: this machine's,
+  /// as the headless lane's is. Left to Flutter's default (Android), the
+  /// build runs the packages' build hooks for Android and stops where
+  /// there is no Android SDK.
+  static String? get target =>
+      HeadlessHost.current()?.target ??
+      (Platform.isWindows ? 'windows-x64' : null);
+
+  /// The `flutter build` arguments: a debug bundle for this machine.
+  List<String> get buildArguments => [
+    'build',
+    'bundle',
+    '--debug',
+    '--no-pub',
+    if (target case final t?) ...['--target-platform', t],
+    '--asset-dir',
+    assets,
+    '--depfile',
+    '$folder/bundle.d',
+    '-t',
+    entry,
+  ];
+
   /// Flutter's runner for this machine in the SDK at [flutterRoot].
   static String? runnerIn(String flutterRoot) {
     final e = engine;
@@ -331,18 +354,7 @@ class SoundHostBuild {
     log?.call('building the sound host (${staleBecause() ?? 'again'})');
     final r = await Process.run(
       flutter,
-      [
-        'build',
-        'bundle',
-        '--debug',
-        '--no-pub',
-        '--asset-dir',
-        assets,
-        '--depfile',
-        '$folder/bundle.d',
-        '-t',
-        entry,
-      ],
+      buildArguments,
       workingDirectory: from.buildRoot,
       runInShell: Platform.isWindows,
     );

@@ -559,14 +559,20 @@ class Inner {
 
       // When
       Drawing linux(WebScan? web) => drawingFor(
-        SetupFacts(os: 'linux', cores: 8, chrome: true, web: web),
+        SetupFacts(
+          os: 'linux',
+          cores: 8,
+          chrome: true,
+          chromeGpu: 'ANGLE (NVIDIA, Vulkan 1.3)',
+          web: web,
+        ),
         const <DoctorCheck>[],
       );
 
       // Then
-      expect(linux(null).browser, contains('when the app compiles'));
+      expect(linux(null).browser, contains('is not known yet'));
       expect(linux(null).toJson().containsKey('webCheck'), false);
-      expect(linux(ready).browser, contains('This app compiles for the web'));
+      expect(linux(ready).browser, contains('this app compiles for the web'));
       expect(
         linux(blocked).browser,
         contains('lib/db.dart:3 imports package:native_db/native_db.dart'),

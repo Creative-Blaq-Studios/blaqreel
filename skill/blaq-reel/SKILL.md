@@ -102,10 +102,15 @@ before the first render and lean on stills and drafts. A machine with no
 fonts draws text the app does not bundle blank: `apt install
 fonts-roboto`. The editor (`edit`) and `--lane app` need a Mac.
 
-**Off a Mac, try the browser lane for the film itself.** With Chrome
-installed, `render <film>.reel --lane browser` (and `--draft`) draws the
-film in headless Chrome, on the GPU where Chrome reaches one: about ten
-times the CPU's speed. `setup` says when it is on offer (`draws.browserLane`).
+**Off a Mac, render with `--lane auto`.** It looks at the machine and
+takes the fastest lane that works: headless Chrome on the GPU (the
+browser lane, about ten times the CPU's speed) when Chrome is here,
+really draws on a GPU and the app compiles for the web; Flutter's runner
+on the CPU when not, saying which of the three is missing and what would
+change it. `setup` says the same before anything is rendered
+(`draws.lane`), and `lane: auto` in `app_reels/reel.yaml` keeps it. Tell
+the person which lane their film takes and why, in a line. `--lane
+browser` asks for the browser outright and stops when it cannot draw.
 It needs the app to compile for the web, and only the part the film
 reaches. A plugin with no web side (permissions, the camera, biometrics)
 is not a blocker: it compiles, and the host stages its screens without it
@@ -113,8 +118,9 @@ is not a blocker: it compiles, and the host stages its screens without it
 compile, such as a native database's `dart:ffi`. Stills and `export` stay
 in the headless lane. The log's `drawing on the GPU: …` line says what
 Chrome drew with; a `warning: Chrome is drawing on the CPU` means the lane
-gains nothing there. It has been run on a Mac only: say so before relying
-on it on Windows or Linux.
+gains nothing there. It has been run on a Mac's GPU and, on the CPU, in a
+Linux container: not yet on a Linux or Windows machine with a graphics
+card, so say so before relying on its speed there.
 
 **When the app does not compile for the web**, do this, in order:
 
