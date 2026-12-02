@@ -25,6 +25,7 @@ import 'review_command.dart' show refreshReview;
 import 'browser_app.dart';
 import 'browser_host.dart' show browserHostLaunch;
 import 'build_watch.dart';
+import 'fakes.dart' show pluginHint;
 import 'files.dart' show openFile, revealFile;
 import 'headless_app.dart';
 import 'mac_app.dart';
@@ -436,6 +437,15 @@ class MacReelRun {
 
   void _say(String s) => stdout.writeln(s);
 
+  final _hinted = <String>{};
+
+  /// Says, once for each plugin, what to do when a line of the launch's
+  /// log shows a screen called a plugin with nothing behind it.
+  void _hintAt(String line) {
+    final hint = pluginHint(line);
+    if (hint != null && _hinted.add(hint)) _say('  note: $hint');
+  }
+
   /// How long each stage of the command took, in the command's own words
   /// (`check`, or `build` when it built, `lock`, `launch`, `app`, `quit`),
   /// for the timing line.
@@ -515,6 +525,7 @@ class MacReelRun {
             (show?.call(l) ?? false)) {
           _say('  ${l.substring(i + appLineMark.length)}');
         }
+        _hintAt(l);
       },
     );
     if (result == null) return null;
@@ -578,6 +589,7 @@ class MacReelRun {
           if (i >= 0 && (show?.call(l) ?? false)) {
             _say('  ${l.substring(i + appLineMark.length)}');
           }
+          _hintAt(l);
         },
       );
       final result = await launch.run();

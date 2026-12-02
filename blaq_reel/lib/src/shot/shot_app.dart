@@ -323,16 +323,30 @@ class ShotConfig {
 /// once: its own printer is throttled on a timer the held frame clock
 /// never runs, so a screen that drew as an error (a debug build's red
 /// box) left no line saying why.
+///
+/// An error nothing caught (a plugin called with no one behind it, whose
+/// answer no one awaited) is logged the same way and the render goes on:
+/// Flutter's headless runner ends at one otherwise, where a Mac build only
+/// logs it, and the film is the same film in both.
 void _reportErrorsAtOnce() {
   final said = <String>{};
-  FlutterError.onError = (details) {
-    final what = details.exceptionAsString();
+  void say(String what, String? context, Object? stack) {
     if (!said.add(what) || said.length > 20) return;
     stdout.writeln(
       '[${DateTime.now().toIso8601String()}] ${appLineMark}error: $what'
-      '${details.context == null ? '' : ' (${details.context})'}\n'
-      '${details.stack ?? ''}',
+      '${context == null ? '' : ' ($context)'}\n'
+      '${stack ?? ''}',
     );
+  }
+
+  FlutterError.onError = (details) => say(
+    details.exceptionAsString(),
+    details.context?.toString(),
+    details.stack,
+  );
+  ui.PlatformDispatcher.instance.onError = (error, stack) {
+    say('$error', 'not caught by the app', stack);
+    return true;
   };
 }
 

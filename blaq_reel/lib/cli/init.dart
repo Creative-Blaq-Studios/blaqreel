@@ -704,7 +704,9 @@ $wrap
   // Runs once in the Mac editor and renderer, before anything is drawn:
   // whatever the screens need first (fakes registered, a clock pinned,
   // pictures put in the image cache, a gate the test harness opens). The
-  // fonts the app's pubspec declares load by themselves there.
+  // fonts the app's pubspec declares load by themselves there. For the
+  // app's plugins, `dart run blaq_reel fakes` writes stand-ins into
+  // fakes.dart: import it and call `reelFakes()` here.
   prepare: () async {},
 );
 ''';

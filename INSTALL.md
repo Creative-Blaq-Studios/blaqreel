@@ -280,6 +280,10 @@ The host and the kit):
   `package:material_ui` and its bridge when the app draws with it; fill in
   the fakes. Base them on the app's own widget tests or store-screenshot
   set-up. Whatever must happen before the first frame goes in `prepare`.
+  For the app's plugins, `dart run blaq_reel fakes` writes stand-ins
+  (permissions granted, online, biometrics passing, preferences in memory)
+  into `app_reels/fakes.dart`: import it and call `reelFakes()` in
+  `prepare`. `init` says when the app has plugins it covers.
 - `app_reels/kit.dart` stages, for a video, every feature the brief
   names, under the ids `brief --features` gave, and nothing else. Without
   a video in view, stage the screen `first.reel` shows (`home`, unless you

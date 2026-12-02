@@ -27,6 +27,26 @@
   Khumio: 4,600 files read in one to two seconds, one line named, the one
   the compiler names. It also lists the app's lines that read `dart:io`'s
   `Platform`, which compile and then throw in a browser.
+- **Stand-ins for the app's plugins: `dart run blaq_reel fakes`.** A film
+  has no phone behind it: headless and in a browser a plugin's native side
+  is not there, and in a Mac build it would open a real dialog. The
+  command lists the plugins the app has and writes `app_reels/fakes.dart`,
+  one function (`reelFakes()`) the host calls in `prepare`, with an answer
+  behind each plugin it knows: `permission_handler` (every permission
+  granted), `connectivity_plus` (online), `local_auth` (biometrics pass),
+  `shared_preferences` and `flutter_secure_storage` (in memory),
+  `url_launcher` and `share_plus` (counted as done, nothing leaves the
+  film), `image_picker` (nothing picked), `package_info_plus` (the app's
+  version). Each replaces the plugin's own platform instance, so it holds
+  in every lane, a browser's included, and the file is the app's to edit
+  for another state (a permission denied, offline). `init` says when the
+  app has plugins it covers, and a render that meets a plugin with
+  nothing behind it now says which plugin and what to do.
+- **A headless render no longer ends at an error nothing caught.** A
+  plugin called with nothing behind it, its answer never awaited, ended
+  Flutter's headless runner mid-film, where a Mac build only logged it.
+  The render now logs it (`error: … (not caught by the app)`), names the
+  plugin, and goes on.
 - **`setup` offers the lane** on Linux and Windows, and says whether
   Chrome is there.
 - **The frame clock no longer waits on a browser's own messages**, and

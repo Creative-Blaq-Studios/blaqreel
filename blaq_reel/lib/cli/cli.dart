@@ -42,6 +42,7 @@ import 'pages.dart';
 import 'parallel.dart';
 import 'project.dart';
 import 'export_command.dart';
+import 'fakes.dart';
 import 'remove_command.dart';
 import 'repeat.dart';
 import 'studio.dart';
@@ -62,6 +63,7 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(SetupCommand())
         ..addCommand(DoctorCommand())
         ..addCommand(WebCheckCommand())
+        ..addCommand(FakesCommand())
         ..addCommand(BriefCommand())
         ..addCommand(_List())
         ..addCommand(_Render())
@@ -184,6 +186,22 @@ class _Init extends Command<int> {
       );
       for (final f in fakes) {
         stdout.writeln('      $f');
+      }
+    }
+    // The app's plugins BlaqReel has stand-ins for: a film has no phone
+    // behind it.
+    if (!File('${project.root.path}/$fakesFile').existsSync()) {
+      final standIns = [
+        for (final l
+            in appPlugins(project.root.path)?.$2 ?? const <PluginLine>[])
+          if (l.fake != null) l.plugin,
+      ];
+      if (standIns.isNotEmpty) {
+        stdout.writeln(
+          '  ! the app uses plugins a film has ready-made stand-ins for '
+          '(${standIns.join(', ')}): `dart run blaq_reel fakes` writes '
+          '$fakesFile, which the host calls in `prepare`',
+        );
       }
     }
     final ignore = File('${project.root.path}/.gitignore');

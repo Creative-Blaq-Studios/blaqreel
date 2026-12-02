@@ -764,7 +764,8 @@ it took three times as long over the host and kit.
    company's name**): a part that matches no widget, a screen that never
    settles, words over the app, a press that lands wrong. A frame that
    never settles says which platform channel it waits on (`… unanswered
-   (on <channel>)`): a plugin the host should fake. On a fault, stop the
+   (on <channel>)`): a plugin the host should fake (`dart run blaq_reel
+   fakes` has stand-ins for the common ones). On a fault, stop the
    draft first if it is still running, fix, and draw it again:
 
    ```bash
@@ -847,7 +848,13 @@ paper first. It is not a step of the flow.
 does, with **no backend**: its theme, its fonts, the providers that would
 reach a server, a database or a platform plugin replaced by fakes with
 demo data. Base it on the app's own widget tests, golden tests or
-store-screenshot set-up: they already do this. It must put screens on
+store-screenshot set-up: they already do this. For the plugins themselves,
+run `dart run blaq_reel fakes`: it lists the app's plugins and writes
+`app_reels/fakes.dart` with stand-ins for the common ones (permissions
+granted, online, biometrics passing, preferences in memory); import it in
+the host and call `reelFakes()` in `prepare`. Change an answer there to
+stage another state (a permission denied). A plugin it lists with no
+stand-in needs what calls it replaced in the host. It must put screens on
 `Material(type: MaterialType.transparency)`. `init` writes it that way, with
 the app's theme when it finds one (`AppTheme.light`, or main.dart's
 `ThemeData(…)`), and for an app that draws with `package:material_ui`, with
