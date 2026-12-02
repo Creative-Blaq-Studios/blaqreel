@@ -106,9 +106,17 @@ fonts-roboto`. The editor (`edit`) and `--lane app` need a Mac.
 installed, `render <film>.reel --lane browser` (and `--draft`) draws the
 film in headless Chrome, on the GPU where Chrome reaches one: about ten
 times the CPU's speed. `setup` says when it is on offer (`draws.browserLane`).
-It needs the app to compile for the web: when it does not, the command
-names the package in the way; tell the person, and render headless unless
-they want that part given a web path. Stills and `export` stay in the
+It needs the app to compile for the web, and only the part the film
+reaches. `dart run blaq_reel web-check` reads the film's imports in about
+a second and says (`setup` runs it off a Mac: `draws.webCheck`; `render
+--lane browser` runs it before a web build). When it names a blocker, it
+names the line of the app's own code where the film leaves for a package
+that needs what a browser lacks (a native database's `dart:ffi`, say).
+Tell the person which line and why, and ask before changing it: the fix
+edits their app, a conditional import at that line with a web side that
+gives the same names. On a no, render headless. A plugin with no web side
+(permissions, the camera, biometrics) is not a blocker: it compiles, and
+the host already stages its screens without it. Stills and `export` stay in the
 headless lane. The log's `drawing on the GPU: …` line says what Chrome
 drew with; a `warning: Chrome is drawing on the CPU` means the lane gains
 nothing there. It has been run on a Mac only: say so before relying on it

@@ -14,6 +14,7 @@ import 'build_lock.dart';
 import 'build_watch.dart';
 import 'headless_app.dart' show HeadlessHost, flutterOf, packageRoots;
 import 'mac_app.dart';
+import 'web_scan.dart';
 
 /// The lane's build mode, as locks, logs and marks name it.
 const browserMode = 'browser';
@@ -364,6 +365,42 @@ class SoundHostBuild {
   }
 }
 
+/// Reads the imports a web build of the app at [root] would follow, from
+/// the film's launcher (the host and the kit, before the launcher is
+/// written), and says what stops that build: about a second, where the
+/// build takes a minute and a half to say the same. Null when there is
+/// nothing to read yet: no `pub get`, or neither a host nor a kit.
+WebScan? scanAppForWeb(String root) {
+  final b = BrowserBuild(root);
+  final config = b.from.packageConfig;
+  if (config == null) return null;
+  final launcher = File('$root/$webLauncher');
+  final entries = [
+    if (launcher.existsSync())
+      launcher.path
+    else
+      for (final f in ['$root/app_reels/host.dart', '$root/app_reels/kit.dart'])
+        if (File(f).existsSync()) f,
+  ];
+  if (entries.isEmpty) return null;
+  final text = config.readAsStringSync();
+  // BlaqReel's own web side, which the launcher imports once it is written.
+  if (packageRoots(text, config.uri)['blaq_reel'] case final pkg?
+      when !launcher.existsSync()) {
+    entries.add('$pkg/lib/web.dart');
+  }
+  final sdk = b.flutter;
+  return scanForWeb(
+    root: root,
+    entries: entries,
+    packageConfig: text,
+    packageConfigAt: config.uri,
+    libraries: sdk == null
+        ? WebLibraries.fallback
+        : WebLibraries.read(sdk.root),
+  );
+}
+
 /// Why a web build failed, in a sentence, from its [log]: the native-only
 /// library the app reaches and the packages it reaches it through, when the
 /// compiler says so; null when it says nothing of the kind.
@@ -422,6 +459,25 @@ Future<String> ensureBrowserApp({
       }
       log?.call('the build is stale ($why); using it anyway (--no-build)');
     } else {
+      // A second of reading before a minute and a half of building: what
+      // a browser lacks stops the compile wherever the app reaches it.
+      if (Platform.environment['BLAQ_REEL_WEB_SCAN'] != 'off') {
+        if (scanAppForWeb(root) case final scan?) {
+          if (!scan.ready) throw StateError(scan.blockedLines().join('\n'));
+          log?.call(
+            'read the film\'s imports (${scan.files} files, '
+            '${(scan.ms / 1000).toStringAsFixed(1)} s): nothing a browser '
+            'lacks',
+          );
+          if (scan.platformReads.length case final n when n > 0) {
+            log?.call(
+              '${n == 1 ? 'one line reads' : '$n lines read'} dart:io\'s '
+              'Platform, which throws in a browser when run: dart run '
+              'blaq_reel web-check lists ${n == 1 ? 'it' : 'them'}',
+            );
+          }
+        }
+      }
       final lock = await BuildLock.take(lockPath, waiting: log);
       try {
         final still = b.staleBecause();

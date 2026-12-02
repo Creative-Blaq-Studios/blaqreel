@@ -42,7 +42,9 @@ git --version
   Text the app does not bundle needs a font installed (`apt install
   fonts-roboto`). The editor needs a Mac. With Chrome installed, `render
   --lane browser` draws a film on the GPU instead, when the app compiles
-  for the web (`setup` says when it is on offer).
+  for the web (`setup` says when it is on offer and, once the app has its
+  host and kit, whether it does; `dart run blaq_reel web-check` names the
+  line to change when it does not).
 - On Windows, tell the person now: a `.reel` film cannot be rendered
   there yet. What works there is the older JSON path (the `flutter test`
   renderer with a 2D phone, the browser studio, narration), and writing

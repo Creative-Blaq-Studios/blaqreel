@@ -15,9 +15,18 @@
   stills, `export`, `repeat`, motion blur and the warm-up pass stay in
   the headless lane. Run on a Mac only so far: not yet on Windows, or on
   Linux with a graphics card.
-- **An app that does not compile for the web is told why.** The command
-  names the native-only library the app reaches and the packages it comes
-  through, and what to do: give that part a web path, or render headless.
+- **An app that does not compile for the web is told why, in a second.**
+  `dart run blaq_reel web-check` reads the film's imports as a web compile
+  follows them (the web side of every conditional import; only what the
+  film reaches, not the whole app) and names the line of the app's own
+  code where the chain leaves for something a browser lacks, such as a
+  native database's `dart:ffi`: that line is where a web path goes.
+  `render --lane browser` reads them before a web build, so a blocked app
+  stops in a second and not a minute and a half into a compile, and
+  `setup` says, off a Mac, whether this app compiles for the web. On
+  Khumio: 4,600 files read in one to two seconds, one line named, the one
+  the compiler names. It also lists the app's lines that read `dart:io`'s
+  `Platform`, which compile and then throw in a browser.
 - **`setup` offers the lane** on Linux and Windows, and says whether
   Chrome is there.
 - **The frame clock no longer waits on a browser's own messages**, and

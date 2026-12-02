@@ -14,11 +14,13 @@ import 'dart:math' as math;
 import 'package:args/command_runner.dart';
 
 import 'brief.dart';
+import 'browser_app.dart' show scanAppForWeb;
 import 'categories.dart';
 import 'doctor.dart';
 import 'hero.dart' show findChrome;
 import 'project.dart';
 import 'voice/voice.dart';
+import 'web_scan.dart';
 
 /// How a missing thing is installed: one command, and what it asks of the
 /// person while it runs.
@@ -223,6 +225,7 @@ class SetupFacts {
     this.lastRender,
     this.mbps,
     this.chrome = false,
+    this.web,
   });
 
   /// `macos`, `linux` or `windows`.
@@ -255,6 +258,24 @@ class SetupFacts {
 
   /// Whether Chrome or Chromium is here: what the browser lane draws in.
   final bool chrome;
+
+  /// Whether the app compiles for the web, read from the film's imports
+  /// (`web-check`); null where it was not read: outside an app, before its
+  /// host and kit, or on a Mac, whose own lane is on the GPU already.
+  final WebScan? web;
+}
+
+/// How a sentence about the browser lane ends, given what the scan of the
+/// app's imports found ([web]; null when it was not read).
+String webEnding(WebScan? web) {
+  if (web == null) return ', when the app compiles for the web.';
+  if (web.ready) return '. This app compiles for the web.';
+  final b = web.blockers.first;
+  final where = b.file == null
+      ? 'it reaches ${b.library}'
+      : '${b.file}:${b.line} imports ${b.imports}, which reaches ${b.library}';
+  return '. This app does not compile for the web yet: $where (`dart run '
+      'blaq_reel web-check` shows the way there and what to change).';
 }
 
 /// Where a film is drawn on this machine.
@@ -279,7 +300,11 @@ class Drawing {
     this.draftMs,
     this.measured,
     this.browser,
+    this.web,
   });
+
+  /// What the scan of the app's imports found, where it was read.
+  final WebScan? web;
 
   /// What the browser lane would add here (`render --lane browser`: the
   /// film drawn in headless Chrome, on the GPU where Chrome reaches one);
@@ -316,6 +341,11 @@ class Drawing {
     'film30sSeconds': ?film30s?.round(),
     'draft30sSeconds': ?draft30s?.round(),
     'browserLane': ?browser,
+    if (web case final w?)
+      'webCheck': {
+        'ready': w.ready,
+        'blockers': [for (final b in w.blockers) b.toJson()],
+      },
     'basis': measured == null
         ? 'estimate'
         : 'measured: ${measured!.film}, ${measured!.width}x${measured!.height}',
@@ -389,11 +419,12 @@ Drawing drawingFor(SetupFacts facts, List<DoctorCheck> checks) {
         browser: facts.chrome
             ? 'Chrome is here: `render <film>.reel --lane browser` draws '
                   'the film in it, on the GPU where Chrome reaches one '
-                  '(about 55 ms a full-size frame on a Mac\'s), when the app '
-                  'compiles for the web.'
+                  '(about 55 ms a full-size frame on a Mac\'s)'
+                  '${webEnding(facts.web)}'
             : 'With Chrome installed, `render <film>.reel --lane browser` '
                   'draws the film in it, on the GPU where Chrome reaches '
-                  'one, when the app compiles for the web.',
+                  'one${webEnding(facts.web)}',
+        web: facts.web,
       );
     default:
       return Drawing(
@@ -406,9 +437,10 @@ Drawing drawingFor(SetupFacts facts, List<DoctorCheck> checks) {
         browser: facts.os == 'windows'
             ? '${facts.chrome ? 'Chrome is here' : 'With Chrome installed'}: '
                   '`render <film>.reel --lane browser` draws the film in '
-                  'it, on the GPU, when the app compiles for the web. Not '
-                  'yet tried on Windows.'
+                  'it, on the GPU${webEnding(facts.web)} Not yet tried on '
+                  'Windows.'
             : null,
+        web: facts.os == 'windows' ? facts.web : null,
       );
   }
 }
@@ -933,7 +965,20 @@ Future<SetupFacts> gatherFacts(Project? project, {required bool speed}) async {
         : null,
     mbps: speed ? await measureMbps() : null,
     chrome: findChrome() != null,
+    web: _webScanOf(project),
   );
+}
+
+/// The scan of [project]'s imports for the browser lane, where that lane
+/// is the way to a GPU (not on a Mac); null when there is nothing to read
+/// or it does not read.
+WebScan? _webScanOf(Project? project) {
+  if (project == null || Platform.isMacOS) return null;
+  try {
+    return scanAppForWeb(project.root.path);
+  } on Object {
+    return null;
+  }
 }
 
 /// The checks and facts for [project] (null outside an app), and the plan
@@ -961,6 +1006,7 @@ Future<SetupPlan> planHere(Project? project, {bool offline = false}) async {
       lastRender: facts.lastRender,
       mbps: await measureMbps(),
       chrome: facts.chrome,
+      web: facts.web,
     );
     plan = setupPlan(facts, checks, voice: voice);
   }

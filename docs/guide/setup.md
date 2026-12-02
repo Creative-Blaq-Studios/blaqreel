@@ -30,7 +30,9 @@ here (GPU or CPU) and how long it takes, and only what is missing, each
 with its download and disk size, the totals and the wait. It asks once,
 then installs with the machine's package manager (`brew`, `apt-get`,
 `winget`). `dart run blaq_reel doctor` checks all of it in detail, the
-optional parts in their own sections. API keys are read from the environment and never written to
+optional parts in their own sections. `dart run blaq_reel web-check` says
+in about a second whether the app compiles for the web, which the browser
+lane needs, and which line to change when it does not. API keys are read from the environment and never written to
 a file.
 
 ## Set it up in an app

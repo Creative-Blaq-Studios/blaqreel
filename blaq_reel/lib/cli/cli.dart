@@ -46,6 +46,7 @@ import 'remove_command.dart';
 import 'repeat.dart';
 import 'studio.dart';
 import 'variants_cli.dart';
+import 'web_check_command.dart';
 import 'voice/hooks.dart';
 import 'voice/take.dart';
 import 'voice/voice.dart';
@@ -60,6 +61,7 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(_Init())
         ..addCommand(SetupCommand())
         ..addCommand(DoctorCommand())
+        ..addCommand(WebCheckCommand())
         ..addCommand(BriefCommand())
         ..addCommand(_List())
         ..addCommand(_Render())
