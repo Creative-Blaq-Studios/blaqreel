@@ -1,0 +1,470 @@
+// The browser lane's build: the app's film package (`app_reels/editor/`)
+// compiled for the web from `app_reels/web_main.dart`, into
+// `app_reels/editor/build/web_reel/`. `blaq_reel render --lane browser`
+// opens it in headless Chrome (`browser_host.dart`), which draws the film on
+// the machine's GPU wherever Chrome reaches one: off a Mac, Flutter's own
+// headless runner draws on the CPU.
+//
+// The build is a profile one: a release build shortens class names, and a
+// script names a part by its widget's class.
+import 'dart:convert';
+import 'dart:io';
+
+import 'build_lock.dart';
+import 'build_watch.dart';
+import 'headless_app.dart' show HeadlessHost, flutterOf, packageRoots;
+import 'mac_app.dart';
+
+/// The lane's build mode, as locks, logs and marks name it.
+const browserMode = 'browser';
+
+/// The web launcher `init` and the lane write, against the app's folder.
+const webLauncher = 'app_reels/web_main.dart';
+
+/// The web launcher's text for the app named [app]. (Its lines are
+/// joined, not written as one block: a line here that began with `import`
+/// would read as this file's own to anything that scans for them.)
+String webLauncherText(String app) => [
+  "// BlaqReel's browser lane for $app: the film drawn in headless Chrome, on",
+  '// the machine\'s GPU where Chrome reaches one (`dart run blaq_reel render',
+  '// <film>.reel --lane browser`). Built for the web from app_reels/editor/;',
+  '// the host and the kit are the ones every lane draws with.',
+  "import 'package:blaq_reel/web.dart';",
+  '',
+  "import 'host.dart';",
+  "import 'kit.dart';",
+  '',
+  'void main() => blaqReelWeb(host: host, kit: kit);',
+  '',
+].join('\n');
+
+/// The page the web build starts from: Flutter's own loader, and a line
+/// telling the render command which GPU the browser draws with.
+const webIndexHtml = '''
+<!DOCTYPE html>
+<html>
+<head>
+  <base href="\$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <title>BlaqReel</title>
+  <script>
+    (function () {
+      var info = 'none: this browser has no WebGL2';
+      try {
+        var gl = document.createElement('canvas').getContext('webgl2');
+        if (gl) {
+          var e = gl.getExtension('WEBGL_debug_renderer_info');
+          info = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+        }
+      } catch (err) { info = 'unknown: ' + err; }
+      fetch('blaq_reel/gpu', { method: 'POST', body: info });
+    })();
+  </script>
+</head>
+<body>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
+''';
+
+/// The web build of the app at [root].
+class BrowserBuild {
+  /// The build of the app at [root].
+  BrowserBuild(this.root) : from = MacAppBuild(root, target: webLauncher);
+
+  /// The app's folder.
+  final String root;
+
+  /// What it shares with the other builds: where it is built, the files
+  /// it is made from, the packages.
+  final MacAppBuild from;
+
+  /// Where it is built: the editor package, else the app's own folder.
+  String get buildRoot => from.buildRoot;
+
+  /// The build's folder: what the render command serves.
+  String get folder => '$buildRoot/build/web_reel';
+
+  /// The page a render opens.
+  String get index => '$folder/index.html';
+
+  /// What the build was made with (the Flutter SDK) and when, kept beside
+  /// the folder (Flutter clears the folder itself on a build).
+  String get madeWith => '$buildRoot/build/web_reel.json';
+
+  /// A file that stands while a build runs and stays when one fails.
+  String get unfinishedMark =>
+      '$root/app_reels/out/build/.unfinished-$browserMode';
+
+  /// The build's log.
+  String get logFile => '$root/app_reels/out/build/$browserMode.log';
+
+  /// The `flutter build` arguments: the folder named whole, class names
+  /// kept (profile), and no trial WebAssembly compile, which takes minutes
+  /// and is not used.
+  List<String> get buildArguments => [
+    'build',
+    'web',
+    '--profile',
+    '--no-wasm-dry-run',
+    '-o',
+    folder,
+    '-t',
+    from.buildTarget,
+  ];
+
+  /// Writes what a web build starts from when it is not there: the web
+  /// launcher beside the host and the kit, and the page in the build
+  /// root's `web/`. Returns what it wrote, against the app's folder.
+  List<String> prepare() {
+    final wrote = <String>[];
+    final launcher = File('$root/$webLauncher');
+    if (!launcher.existsSync()) {
+      launcher
+        ..createSync(recursive: true)
+        ..writeAsStringSync(webLauncherText(_appName()));
+      wrote.add(webLauncher);
+    }
+    final page = File('$buildRoot/web/index.html');
+    if (!page.existsSync()) {
+      page
+        ..createSync(recursive: true)
+        ..writeAsStringSync(webIndexHtml);
+      wrote.add(
+        page.path.startsWith('$root/')
+            ? page.path.substring(root.length + 1)
+            : page.path,
+      );
+    }
+    return wrote;
+  }
+
+  String _appName() {
+    final pubspec = File('$root/pubspec.yaml');
+    if (!pubspec.existsSync()) return 'this app';
+    final m = RegExp(
+      r'^name:\s*(\S+)',
+      multiLine: true,
+    ).firstMatch(pubspec.readAsStringSync());
+    return m?.group(1) ?? 'this app';
+  }
+
+  /// The Flutter SDK the app's packages were resolved with; null before a
+  /// `pub get`.
+  ({String root, String version})? get flutter {
+    final config = from.packageConfig;
+    if (config == null) return null;
+    return flutterOf(config.readAsStringSync(), config.uri);
+  }
+
+  /// Why the build must be made again, or null when it is current.
+  String? staleBecause() {
+    if (File(unfinishedMark).existsSync()) {
+      return 'the last build did not finish';
+    }
+    final made = File(madeWith);
+    if (!made.existsSync() ||
+        !File(index).existsSync() ||
+        !File('$folder/main.dart.js').existsSync()) {
+      return 'not built yet';
+    }
+    final now = flutter;
+    String? was;
+    try {
+      was =
+          '${(jsonDecode(made.readAsStringSync()) as Map<String, Object?>)['version']}';
+    } on Object {
+      was = null;
+    }
+    if (now != null && was != now.version) {
+      return 'Flutter changed since the build '
+          '(${was ?? 'unknown'} then, ${now.version} now)';
+    }
+    final built = made.lastModifiedSync();
+    final src = from.newestSource();
+    if (src != null && src.modified.isAfter(built)) {
+      final p = src.path;
+      return '${p.startsWith('$root/') ? p.substring(root.length + 1) : p} '
+          'changed since the build';
+    }
+    return null;
+  }
+
+  /// Marks the build made, once `flutter build web` has run.
+  void finish() {
+    if (!File('$folder/main.dart.js').existsSync()) {
+      throw StateError(
+        'The web build left no main.dart.js in $folder: delete the folder '
+        'and render again.',
+      );
+    }
+    File(madeWith).writeAsStringSync(
+      jsonEncode({
+        'flutter': flutter?.root,
+        'version': flutter?.version,
+        'mode': 'profile',
+      }),
+    );
+  }
+}
+
+/// The browser lane's sound host: `package:blaq_reel/sound_host.dart`
+/// compiled into the build root's `build/sound_host/`, started by each
+/// render in Flutter's own runner (it makes the film's sound, which this
+/// plain Dart program cannot: the film's model is Flutter's). It is made
+/// from BlaqReel alone, so only a change of BlaqReel or Flutter makes it
+/// again.
+class SoundHostBuild {
+  /// The sound host of the app at [root].
+  SoundHostBuild(this.root) : from = MacAppBuild(root, target: webLauncher);
+
+  /// The app's folder.
+  final String root;
+
+  /// Where it is built, and the packages.
+  final MacAppBuild from;
+
+  /// The build's folder.
+  String get folder => '${from.buildRoot}/build/sound_host';
+
+  /// The compiled program and its (empty) assets.
+  String get assets => '$folder/flutter_assets';
+
+  /// The compiled program.
+  String get kernel => '$assets/kernel_blob.bin';
+
+  /// The entry point, written into the build root's `.dart_tool/` (never
+  /// a file of the app's).
+  String get entry => '${from.buildRoot}/.dart_tool/blaq_reel/sound_main.dart';
+
+  /// The build's log.
+  String get logFile => '$root/app_reels/out/build/sound-host.log';
+
+  /// The Flutter SDK the packages were resolved with.
+  ({String root, String version})? get flutter {
+    final config = from.packageConfig;
+    if (config == null) return null;
+    return flutterOf(config.readAsStringSync(), config.uri);
+  }
+
+  /// The folder under the SDK's `bin/cache/artifacts/engine/` that holds
+  /// this machine's runner; null where Flutter ships none.
+  static String? get engine =>
+      HeadlessHost.current()?.engine ??
+      (Platform.isWindows ? 'windows-x64' : null);
+
+  /// Flutter's runner for this machine in the SDK at [flutterRoot].
+  static String? runnerIn(String flutterRoot) {
+    final e = engine;
+    if (e == null) return null;
+    return '$flutterRoot/bin/cache/artifacts/engine/$e/'
+        'flutter_tester${Platform.isWindows ? '.exe' : ''}';
+  }
+
+  /// How a render starts it: the runner on the compiled program, with no
+  /// drawing asked of it. Null when this machine has no runner.
+  ({String executable, List<String> arguments})? get launch {
+    final sdk = flutter, config = from.packageConfig;
+    if (sdk == null || config == null) return null;
+    final runner = runnerIn(sdk.root);
+    if (runner == null) return null;
+    return (
+      executable: runner,
+      arguments: [
+        '--non-interactive',
+        '--run-forever',
+        '--disable-vm-service',
+        '--flutter-assets-dir=$assets',
+        '--packages=${config.path}',
+        kernel,
+      ],
+    );
+  }
+
+  /// Why it must be made again, or null when it is current.
+  String? staleBecause() {
+    final built = File(kernel);
+    if (!built.existsSync()) return 'not built yet';
+    final stamp = File('$folder/build.json');
+    String? was;
+    try {
+      was =
+          '${(jsonDecode(stamp.readAsStringSync()) as Map<String, Object?>)['version']}';
+    } on Object {
+      was = null;
+    }
+    final now = flutter;
+    if (now != null && was != now.version) return 'Flutter changed';
+    final config = from.packageConfig;
+    final lib = config == null
+        ? null
+        : packageRoots(config.readAsStringSync(), config.uri)['blaq_reel'];
+    if (lib != null) {
+      final at = built.lastModifiedSync();
+      for (final f in Directory('$lib/lib').listSync(recursive: true)) {
+        if (f is File &&
+            f.path.endsWith('.dart') &&
+            f.lastModifiedSync().isAfter(at)) {
+          return 'BlaqReel changed';
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Makes it: a debug bundle of the entry point (`flutter build bundle`,
+  /// which builds nothing native). [log] hears what it does. Throws
+  /// [StateError] with the end of the build's output when it fails.
+  Future<void> build({void Function(String message)? log}) async {
+    File(entry)
+      ..createSync(recursive: true)
+      ..writeAsStringSync(
+        "// Written by blaq_reel: the browser lane's sound. Not for editing.\n"
+        "import 'package:blaq_reel/sound_host.dart';\n\n"
+        'void main() => blaqReelSoundHost();\n',
+      );
+    final flutter = Platform.environment['FLUTTER'] ?? 'flutter';
+    final watch = Stopwatch()..start();
+    log?.call('building the sound host (${staleBecause() ?? 'again'})');
+    final r = await Process.run(
+      flutter,
+      [
+        'build',
+        'bundle',
+        '--debug',
+        '--no-pub',
+        '--asset-dir',
+        assets,
+        '--depfile',
+        '$folder/bundle.d',
+        '-t',
+        entry,
+      ],
+      workingDirectory: from.buildRoot,
+      runInShell: Platform.isWindows,
+    );
+    File(logFile)
+      ..createSync(recursive: true)
+      ..writeAsStringSync('${r.stdout}\n${r.stderr}');
+    if (r.exitCode != 0 || !File(kernel).existsSync()) {
+      final said = '${r.stdout}\n${r.stderr}'.trim().split('\n');
+      throw StateError(
+        'The sound host did not build:\n'
+        '${said.skip(said.length > 12 ? said.length - 12 : 0).join('\n')}\n'
+        '  log: $logFile',
+      );
+    }
+    File(
+      '$folder/build.json',
+    ).writeAsStringSync(jsonEncode({'version': this.flutter?.version}));
+    log?.call(
+      'the sound host is built '
+      '(${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s)',
+    );
+  }
+}
+
+/// Why a web build failed, in a sentence, from its [log]: the native-only
+/// library the app reaches and the packages it reaches it through, when the
+/// compiler says so; null when it says nothing of the kind.
+String? webBuildBlocker(String log) {
+  final libs = <String>{};
+  for (final m in RegExp(
+    r"Dart library '(dart:[a-z_]+)' is not available on this platform",
+  ).allMatches(log)) {
+    libs.add(m.group(1)!);
+  }
+  if (libs.isEmpty) return null;
+  // `a.dart => package:x => package:y => dart:ffi`: the packages on the
+  // way, the app's own files left out.
+  final through = <String>{};
+  for (final m in RegExp(
+    r'^\s+\S+ => (package:.+ => dart:[a-z_]+)\s*$',
+    multiLine: true,
+  ).allMatches(log)) {
+    through.add(m.group(1)!);
+    if (through.length == 3) break;
+  }
+  return 'This app does not compile for the web: it reaches '
+      '${libs.join(' and ')}, which a browser does not have'
+      '${through.isEmpty ? '' : ' (through ${through.join('; ')})'}. Give '
+      'that part a web path (a conditional import), or render with --lane '
+      'headless.';
+}
+
+/// Finds the app's web build for a render, building it first when it is
+/// missing or stale (unless [build] is false). Returns its folder. [log]
+/// hears what it does; a failed build throws [StateError] saying why. A
+/// build that does nothing for [stall] is stopped and made once more.
+Future<String> ensureBrowserApp({
+  required String root,
+  bool build = true,
+  Duration? stall = BuildWatch.defaultStall,
+  void Function(String message)? log,
+}) async {
+  final b = BrowserBuild(root);
+  final lockPath = BuildLock.pathFor(root, browserMode);
+  await BuildLock.waitWhileHeld(lockPath, waiting: log);
+  if (build) {
+    for (final f in b.prepare()) {
+      log?.call('wrote $f');
+    }
+    await b.from.matchBlaqReel(log: log);
+  }
+  final why = b.staleBecause();
+  if (why != null) {
+    if (!build) {
+      if (!File(b.index).existsSync()) {
+        throw StateError(
+          'No web build of the app in ${b.folder} ($why): leave out '
+          '--no-build.',
+        );
+      }
+      log?.call('the build is stale ($why); using it anyway (--no-build)');
+    } else {
+      final lock = await BuildLock.take(lockPath, waiting: log);
+      try {
+        final still = b.staleBecause();
+        if (still == null) {
+          log?.call('the build that was running made it current');
+        } else {
+          try {
+            await runFlutterBuild(
+              what: 'the web build',
+              name: 'web build',
+              arguments: b.buildArguments,
+              workingDirectory: b.buildRoot,
+              unfinishedMark: b.unfinishedMark,
+              logFile: File(b.logFile),
+              why: still,
+              changedSince: b.from.changedSince,
+              lock: lock,
+              stall: stall,
+              log: log,
+              after: () async => b.finish(),
+            );
+          } on StateError {
+            final said = File(b.logFile).existsSync()
+                ? webBuildBlocker(File(b.logFile).readAsStringSync())
+                : null;
+            if (said != null) throw StateError('$said\n  log: ${b.logFile}');
+            rethrow;
+          }
+        }
+      } finally {
+        lock.release();
+      }
+    }
+  }
+  // The sound host, made from BlaqReel alone: seconds, and seldom.
+  final sound = SoundHostBuild(root);
+  if (build && SoundHostBuild.engine != null && sound.staleBecause() != null) {
+    final lock = await BuildLock.take(lockPath, waiting: log);
+    try {
+      if (sound.staleBecause() != null) await sound.build(log: log);
+    } finally {
+      lock.release();
+    }
+  }
+  return b.folder;
+}

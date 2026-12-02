@@ -1,0 +1,273 @@
+import 'dart:io';
+
+import 'package:args/args.dart';
+import 'package:args/command_runner.dart';
+import 'package:blaq_reel/cli/browser_app.dart';
+import 'package:blaq_reel/cli/browser_host.dart';
+import 'package:blaq_reel/cli/doctor.dart';
+import 'package:blaq_reel/cli/mac_render.dart';
+import 'package:blaq_reel/cli/setup_check.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Every file of this package that [start] imports, directly or not, and
+/// every other library they name.
+({Set<String> files, Set<String> others}) importsOf(String start) {
+  final files = <String>{}, others = <String>{};
+  final queue = [File(start).absolute.path];
+  final directive = RegExp(r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''');
+  while (queue.isNotEmpty) {
+    final f = queue.removeLast();
+    if (!File(f).existsSync() || !files.add(f)) continue;
+    for (final line in File(f).readAsLinesSync()) {
+      final uri = directive.firstMatch(line)?.group(1);
+      if (uri == null) continue;
+      if (uri.startsWith('package:blaq_reel/')) {
+        queue.add(
+          File(
+            'lib/${uri.substring('package:blaq_reel/'.length)}',
+          ).absolute.path,
+        );
+      } else if (uri.startsWith('dart:') || uri.startsWith('package:')) {
+        others.add(uri);
+      } else {
+        queue.add(File(f).parent.uri.resolve(uri).toFilePath());
+      }
+    }
+  }
+  return (files: files, others: others);
+}
+
+void main() {
+  late Directory app;
+
+  setUp(() => app = Directory.systemTemp.createTempSync('browser_lane'));
+  tearDown(() => app.deleteSync(recursive: true));
+
+  group('the lane', () {
+    String lane(List<String> args, {Map<String, String> env = const {}}) {
+      final p = ArgParser();
+      addBuildOptions(p);
+      return laneOf(p.parse(args), 'usage', root: app.path, environment: env);
+    }
+
+    test('Given --lane browser, BLAQ_REEL_LANE or reel.yaml naming it, then '
+        'the browser lane', () {
+      // Given
+      File('${app.path}/app_reels/reel.yaml')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('lane: browser\n');
+
+      // Then
+      expect(lane(['--lane', 'browser']), browserLane);
+      expect(lane([], env: {'BLAQ_REEL_LANE': 'browser'}), browserLane);
+      expect(lane([]), browserLane);
+    });
+
+    test('Given --lane browser with --mode, then it is refused: a mode '
+        'names a Mac build', () {
+      expect(
+        () => lane(['--lane', 'browser', '--mode', 'debug']),
+        throwsA(isA<UsageException>()),
+      );
+    });
+  });
+
+  group('the web build', () {
+    test('Given an app with a film package, when prepared, then the web '
+        'launcher and the page are written once', () {
+      // Given
+      File('${app.path}/pubspec.yaml').writeAsStringSync('name: my_app\n');
+      File('${app.path}/app_reels/editor/pubspec.yaml')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('name: my_app_reels\n');
+      final build = BrowserBuild(app.path);
+
+      // When
+      final wrote = build.prepare();
+      final again = build.prepare();
+
+      // Then
+      expect(wrote, [
+        'app_reels/web_main.dart',
+        'app_reels/editor/web/index.html',
+      ]);
+      expect(again, isEmpty);
+      final launcher = File(
+        '${app.path}/app_reels/web_main.dart',
+      ).readAsStringSync();
+      expect(launcher, contains("import 'package:blaq_reel/web.dart';"));
+      expect(launcher, contains('blaqReelWeb(host: host, kit: kit)'));
+      expect(launcher, contains('my_app'));
+      expect(
+        File('${app.path}/app_reels/editor/web/index.html').readAsStringSync(),
+        contains('flutter_bootstrap.js'),
+      );
+    });
+
+    test('Given the build, then it keeps class names (profile), skips the '
+        'trial WebAssembly compile, and is not built yet', () {
+      // Given
+      File('${app.path}/app_reels/editor/pubspec.yaml')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('name: my_app_reels\n');
+      final build = BrowserBuild(app.path);
+
+      // Then
+      expect(
+        build.buildArguments,
+        containsAll(['web', '--profile', '--no-wasm-dry-run']),
+      );
+      expect(build.buildArguments.last, '../web_main.dart');
+      expect(build.folder, '${app.path}/app_reels/editor/build/web_reel');
+      expect(build.staleBecause(), 'not built yet');
+    });
+
+    test('Given a build log that names a native-only library, then the '
+        'reason says which and through which packages', () {
+      // Given
+      const log = '''
+Target dart2js failed: ProcessException: Process exited abnormally with exit code 1:
+/pub/drift-2.31.0/lib/src/sqlite3/database_tracker.dart:1:8:
+Error: Dart library 'dart:ffi' is not available on this platform.
+import 'dart:ffi';
+Info: The unavailable library 'dart:ffi' is imported through these packages:
+
+    ../../host.dart => package:my_app => package:drift => package:sqlite3 => dart:ffi
+    ../../host.dart => package:my_app => package:drift => dart:ffi
+''';
+
+      // When
+      final said = webBuildBlocker(log)!;
+
+      // Then
+      expect(said, contains('dart:ffi'));
+      expect(
+        said,
+        contains('package:my_app => package:drift => package:sqlite3'),
+      );
+      expect(said, contains('--lane headless'));
+      expect(webBuildBlocker('Error: a type error'), isNull);
+    });
+  });
+
+  group('the host', () {
+    test('Given a browser\'s GPU line, then a software one is told apart', () {
+      expect(
+        softwareGpu('ANGLE (Apple, ANGLE Metal Renderer: Apple M4)'),
+        false,
+      );
+      expect(
+        softwareGpu('ANGLE (Google, Vulkan 1.3 (SwiftShader Device))'),
+        true,
+      );
+      expect(softwareGpu('llvmpipe (LLVM 15.0.6, 128 bits)'), true);
+      expect(softwareGpu('none: this browser has no WebGL2'), true);
+    });
+
+    test('Given a URL path, then only a file inside the folder is served', () {
+      // Given
+      File('${app.path}/web/index.html')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('page');
+      File('${app.path}/web/assets/a.bin')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('a');
+      File('${app.path}/secret.txt').writeAsStringSync('no');
+      final folder = '${app.path}/web';
+
+      // Then
+      expect(servedFile(folder, '/')!.path, '$folder/index.html');
+      expect(servedFile(folder, '/assets/a.bin')!.path, '$folder/assets/a.bin');
+      expect(servedFile(folder, '/../secret.txt'), isNull);
+      expect(servedFile(folder, '/assets/../../secret.txt'), isNull);
+      expect(servedFile(folder, '/missing.js'), isNull);
+    });
+
+    test('Given a file\'s name, then its MIME type', () {
+      expect(mimeOf('main.dart.js'), startsWith('text/javascript'));
+      expect(mimeOf('main.dart.wasm'), 'application/wasm');
+      expect(mimeOf('index.html'), startsWith('text/html'));
+      expect(mimeOf('shader.frag'), 'application/octet-stream');
+    });
+
+    test('Given a render, then Chrome is started headless, on a profile of '
+        'its own, with the GPU asked for and the extra arguments kept', () {
+      // When
+      final args = chromeArguments(
+        url: 'http://127.0.0.1:4000/',
+        profile: '/tmp/p',
+        width: 1080,
+        height: 1920,
+        extra: ['--use-angle=vulkan'],
+      );
+
+      // Then
+      expect(args, containsAll(['--headless=new', '--user-data-dir=/tmp/p']));
+      expect(
+        args,
+        containsAll(['--ignore-gpu-blocklist', '--use-angle=vulkan']),
+      );
+      expect(args.last, 'http://127.0.0.1:4000/');
+    });
+
+    test('Given the host and the build, then neither reaches Flutter: the '
+        'command line runs with plain Dart', () {
+      for (final file in [
+        'lib/cli/browser_host.dart',
+        'lib/cli/browser_app.dart',
+      ]) {
+        // When
+        final uses = importsOf(file).others;
+
+        // Then
+        expect(
+          uses.where((u) => u.startsWith('package:flutter') || u == 'dart:ui'),
+          isEmpty,
+          reason: file,
+        );
+      }
+    });
+
+    test('Given the page\'s runner and the frame stepper, then neither '
+        'reaches a native-only library: they compile for the web', () {
+      // When
+      final uses = importsOf('lib/src/shot/film_frames.dart').others;
+
+      // Then
+      expect(uses, isNot(contains('dart:ffi')));
+    });
+  });
+
+  group('setup', () {
+    test('Given Linux with Chrome, then the browser lane is offered; given a '
+        'Mac, it is not (its own lane is on the GPU)', () {
+      // When
+      final linux = drawingFor(
+        const SetupFacts(os: 'linux', cores: 8, chrome: true),
+        const <DoctorCheck>[],
+      );
+      final mac = drawingFor(
+        const SetupFacts(os: 'macos', chrome: true),
+        const <DoctorCheck>[],
+      );
+
+      // Then
+      expect(linux.browser, contains('--lane browser'));
+      expect(linux.toJson()['browserLane'], isNotNull);
+      expect(mac.browser, isNull);
+    });
+
+    test('Given Windows, then the browser lane is named as the way to a '
+        'film there, and as untried', () {
+      // When
+      final d = drawingFor(
+        const SetupFacts(os: 'windows', chrome: true),
+        const <DoctorCheck>[],
+      );
+
+      // Then
+      expect(d.browser, contains('--lane browser'));
+      expect(d.browser, contains('Not yet tried on Windows'));
+    });
+  });
+}

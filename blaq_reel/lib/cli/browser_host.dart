@@ -1,0 +1,595 @@
+// The browser lane's half that a page cannot do: `blaq_reel render --lane
+// browser` launches this (the hidden `browser-host` command) as it launches
+// the render app in the other lanes, with the same environment, and it
+// prints the same lines and leaves the same files, so the lock, the
+// watchdog, the progress line and the summary are the ones every lane has.
+//
+// It serves the app's web build on 127.0.0.1, opens it in headless Chrome,
+// hands the page the film's script and settings, and takes each frame's
+// pixels as the page draws them: encoded with FFmpeg, the sound laid under
+// them, and the render's report written, as the render app does.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:args/command_runner.dart';
+
+import '../src/clock/frame_encoder.dart';
+import '../src/export/job.dart';
+import '../src/export/launch.dart' show appLineMark;
+import '../src/ffmpeg_path.dart';
+import 'categories.dart';
+import 'browser_app.dart' show SoundHostBuild;
+import 'headless_app.dart' show packageRoots;
+import 'hero.dart' show findChrome;
+
+/// What every line the browser lane's sound host prints starts with (the
+/// same words as `package:blaq_reel/sound_host.dart`'s, which this plain
+/// Dart program cannot import).
+const soundLineMark = 'blaq_reel sound: ';
+
+/// What a browser's GPU line says when it draws on the CPU.
+bool softwareGpu(String renderer) {
+  final r = renderer.toLowerCase();
+  return r.contains('swiftshader') ||
+      r.contains('llvmpipe') ||
+      r.contains('software') ||
+      r.startsWith('none');
+}
+
+/// The MIME type a served file is sent as, by its name.
+String mimeOf(String path) {
+  final dot = path.lastIndexOf('.');
+  return switch (dot < 0 ? '' : path.substring(dot + 1).toLowerCase()) {
+    'html' => 'text/html; charset=utf-8',
+    'js' || 'mjs' => 'text/javascript; charset=utf-8',
+    'json' || 'map' => 'application/json',
+    'wasm' => 'application/wasm',
+    'css' => 'text/css',
+    'png' => 'image/png',
+    'jpg' || 'jpeg' => 'image/jpeg',
+    'svg' => 'image/svg+xml',
+    'ttf' => 'font/ttf',
+    'otf' => 'font/otf',
+    _ => 'application/octet-stream',
+  };
+}
+
+/// The file under [folder] that the URL path [path] names, or null when it
+/// names none or reaches outside it.
+File? servedFile(String folder, String path) {
+  final parts = [
+    for (final p in path.split('/'))
+      if (p.isNotEmpty && p != '.') p,
+  ];
+  if (parts.any((p) => p == '..' || p.contains('\\'))) return null;
+  final file = File(
+    parts.isEmpty ? '$folder/index.html' : '$folder/${parts.join('/')}',
+  );
+  return file.existsSync() ? file : null;
+}
+
+/// Chrome's arguments for a render of [url] in a window of [width] by
+/// [height]: headless, a profile of its own in [profile], and the GPU
+/// asked for even where Chrome's own list would leave it off. [extra]
+/// (`BLAQ_REEL_CHROME_ARGS`) is added as given.
+List<String> chromeArguments({
+  required String url,
+  required String profile,
+  required int width,
+  required int height,
+  List<String> extra = const [],
+}) => [
+  '--headless=new',
+  '--user-data-dir=$profile',
+  '--no-first-run',
+  '--no-default-browser-check',
+  '--disable-extensions',
+  '--disable-background-timer-throttling',
+  '--disable-renderer-backgrounding',
+  '--enable-gpu',
+  '--ignore-gpu-blocklist',
+  '--window-size=$width,$height',
+  '--force-device-scale-factor=1',
+  ...extra,
+  url,
+];
+
+/// `blaq_reel browser-host`: not for a person to run.
+class BrowserHostCommand extends Command<int> {
+  @override
+  String get category => filmCategory;
+
+  @override
+  bool get hidden => true;
+
+  @override
+  String get name => 'browser-host';
+
+  @override
+  String get description =>
+      'The browser lane\'s server (launched by `render --lane browser`).';
+
+  @override
+  Future<int> run() => BrowserHost(Platform.environment).run();
+}
+
+/// One render in the browser lane, from the environment a render launch
+/// is given: `BLAQ_REEL_ROOT`, `BLAQ_REEL_SHOT`, `BLAQ_REEL_RENDER`,
+/// `BLAQ_REEL_WEB` (the web build's folder), `BLAQ_REEL_DRAFT`,
+/// `BLAQ_REEL_SOUND`.
+///
+/// This program is plain Dart and the film's model is not (it names
+/// colours and curves with Flutter's types), so nothing here reads the
+/// film: the page says what it is ([_Start]), and the sound, which is made
+/// from the film, runs beside it in Flutter's test runner
+/// (`package:blaq_reel/sound_host.dart`).
+class BrowserHost {
+  /// A render from [env].
+  BrowserHost(this.env);
+
+  /// The launch's environment.
+  final Map<String, String> env;
+
+  final _log = StringBuffer();
+  final _launched = DateTime.now();
+
+  void _say(String s) {
+    final line = '[${DateTime.now().toIso8601String()}] $appLineMark$s';
+    _log.writeln(line);
+    stdout.writeln(line);
+  }
+
+  String _need(String key) {
+    final v = env[key];
+    if (v == null || v.isEmpty) {
+      throw StateError('$key is not set: this command is launched by render');
+    }
+    return v;
+  }
+
+  /// Runs the render; the exit code.
+  Future<int> run() async {
+    final root = _need('BLAQ_REEL_ROOT');
+    final out = _need('BLAQ_REEL_RENDER');
+    final script = _need('BLAQ_REEL_SHOT');
+    final build = _need('BLAQ_REEL_WEB');
+    // <buildRoot>/build/web_reel
+    final buildRoot = Directory(build).parent.parent.path;
+    final wantSound = env['BLAQ_REEL_SOUND'] != '0';
+    final killed = <Process>[];
+    HttpServer? server;
+    Directory? profile;
+    String? stem;
+    try {
+      _say('started: the browser lane');
+      final ffmpeg = reelFfmpeg(root: root, environment: env);
+      final chromePath = findChrome();
+      if (chromePath == null) {
+        throw StateError(
+          'No Chrome or Chromium found for the browser lane: install '
+          'Chrome, or set BLAQ_REEL_CHROME to one.',
+        );
+      }
+      final blaqReelLib = _blaqReelLib(buildRoot);
+      Directory(out).createSync(recursive: true);
+
+      final ended = Completer<String?>(); // null: done; else why it failed
+      void fail(String why) {
+        if (!ended.isCompleted) ended.complete(why);
+      }
+
+      Map<String, Object?>? pageReport;
+      String? gpu;
+      _Start? start;
+      FrameEncoder? encoder;
+      Process? soundHost;
+      // Frames come two at a time and may arrive out of order: they are
+      // written in theirs.
+      final waiting = <int, Uint8List>{};
+      var next = 0;
+      var writing = Future<void>.value();
+      DateTime? firstFrame;
+
+      // What a render before this one left of its talk with its sound
+      // host; then this render's, started now so it is ready by the time
+      // the frames are.
+      for (final f in Directory(out).listSync().whereType<File>()) {
+        if (const [
+          '.captions.json',
+          '.sound.json',
+          '.frames.ok',
+          '.frames.failed',
+        ].any(f.path.endsWith)) {
+          f.deleteSync();
+        }
+      }
+      if (wantSound) {
+        soundHost = await _startSoundHost(
+          root: root,
+          script: script,
+          out: out,
+          ffmpeg: ffmpeg,
+        );
+        if (soundHost != null) killed.add(soundHost);
+      }
+
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final bound = server;
+      bound.listen((req) async {
+        final res = req.response;
+        try {
+          final path = req.uri.path;
+          const base = '/blaq_reel/';
+          if (!path.startsWith(base)) {
+            final f = req.method == 'GET' ? servedFile(build, path) : null;
+            if (f == null) {
+              res.statusCode = HttpStatus.notFound;
+            } else {
+              res.headers
+                ..set(HttpHeaders.contentTypeHeader, mimeOf(f.path))
+                ..set(HttpHeaders.cacheControlHeader, 'no-store')
+                ..set('Cross-Origin-Opener-Policy', 'same-origin')
+                ..set('Cross-Origin-Embedder-Policy', 'require-corp');
+              await res.addStream(f.openRead());
+            }
+            return;
+          }
+          final what = path.substring(base.length);
+          if (req.method == 'GET') {
+            if (what == 'job.json') {
+              _json(
+                res,
+                jsonEncode({
+                  'script': File(script).readAsStringSync(),
+                  'draft': env['BLAQ_REEL_DRAFT'] == '1',
+                  'sound': wantSound,
+                }),
+              );
+            } else if (what == 'captions.json') {
+              // Asked for only by a film with a voice-over: answered once
+              // its lines are voiced and timed.
+              final file = File('${start!.stem}.captions.json');
+              final result = File('${start!.stem}.sound.json');
+              while (!file.existsSync() && !result.existsSync()) {
+                await Future<void>.delayed(const Duration(milliseconds: 100));
+              }
+              _json(res, file.existsSync() ? file.readAsStringSync() : '[]');
+            } else if (what.startsWith('lib/') && blaqReelLib != null) {
+              final f = servedFile(blaqReelLib, what.substring(4));
+              if (f == null) {
+                res.statusCode = HttpStatus.notFound;
+              } else {
+                await res.addStream(f.openRead());
+              }
+            } else {
+              res.statusCode = HttpStatus.notFound;
+            }
+            return;
+          }
+          final body = BytesBuilder(copy: false);
+          await req.forEach(body.add);
+          final bytes = body.takeBytes();
+          switch (what) {
+            case 'gpu':
+              gpu = utf8.decode(bytes);
+              _say(
+                softwareGpu(gpu!)
+                    ? 'warning: Chrome is drawing on the CPU here ($gpu): '
+                          'the browser lane is only worth it on a GPU'
+                    : 'drawing on the GPU: $gpu',
+              );
+            case 'say':
+              _say(utf8.decode(bytes).trimRight());
+            case 'start':
+              final s = start = _Start.fromJson(
+                (jsonDecode(utf8.decode(bytes)) as Map).cast<String, Object?>(),
+                out,
+              );
+              stem = s.stem;
+              encoder = await FrameEncoder.start(
+                s.file,
+                width: s.width,
+                height: s.height,
+                fps: s.fps,
+                ffmpeg: ffmpeg,
+                preset: s.job?.preset ?? env['BLAQ_REEL_PRESET'] ?? 'medium',
+                crf: s.job?.crf ?? 18,
+              );
+              _say('encoding with ffmpeg');
+            case 'frame':
+              firstFrame ??= DateTime.now();
+              final n = int.parse(req.uri.queryParameters['n']!);
+              waiting[n] = bytes;
+              while (waiting.containsKey(next)) {
+                final frame = waiting.remove(next)!;
+                next++;
+                final to = encoder!;
+                writing = writing.then((_) => to.add(frame));
+              }
+              // The page waits here while FFmpeg is behind.
+              await writing;
+            case 'report':
+              pageReport = (jsonDecode(utf8.decode(bytes)) as Map)
+                  .cast<String, Object?>();
+            case 'done':
+              if (!ended.isCompleted) ended.complete(null);
+            case 'failed':
+              fail(utf8.decode(bytes));
+            default:
+              res.statusCode = HttpStatus.notFound;
+          }
+        } on Object catch (e, st) {
+          res.statusCode = HttpStatus.internalServerError;
+          fail('$e\n$st');
+        } finally {
+          await res.close();
+        }
+      });
+
+      profile = Directory.systemTemp.createTempSync('blaq_reel_chrome');
+      // A draft's frame is a quarter of the film's; the window only has to
+      // be there, the stage is drawn at its own size whatever the window's.
+      final chrome = await Process.start(
+        chromePath,
+        chromeArguments(
+          url: 'http://127.0.0.1:${bound.port}/',
+          profile: profile.path,
+          width: 1080,
+          height: 1920,
+          extra: [
+            for (final a in (env['BLAQ_REEL_CHROME_ARGS'] ?? '').split(' '))
+              if (a.isNotEmpty) a,
+          ],
+        ),
+      );
+      killed.add(chrome);
+      chrome.stdout.drain<void>().ignore();
+      chrome.stderr.drain<void>().ignore();
+      unawaited(
+        chrome.exitCode.then(
+          (code) => fail('Chrome quit before the film was drawn (exit $code)'),
+        ),
+      );
+      // Stopped from outside (the watchdog, Ctrl-C, `render --cancel`):
+      // Chrome and the sound host go too.
+      for (final sig in [ProcessSignal.sigterm, ProcessSignal.sigint]) {
+        try {
+          sig.watch().listen((_) {
+            for (final p in killed) {
+              p.kill();
+            }
+            exit(130);
+          });
+        } on Object {
+          // A signal this system does not have.
+        }
+      }
+
+      final problem = await ended.future;
+      if (problem != null) throw StateError(problem);
+      final report = pageReport;
+      final s = start;
+      if (report == null || s == null || encoder == null) {
+        throw StateError('the page sent no report');
+      }
+      await writing;
+      if (next != s.frames) {
+        throw StateError('${s.frames} frames were due and $next came');
+      }
+      chrome.kill();
+      _say('closing the clip');
+      final close = Stopwatch()..start();
+      await encoder!.close();
+      final closed = close.elapsedMicroseconds / 1000;
+
+      // The sound: its host has been voicing and timing while the frames
+      // were drawn, and lays the mix under them now they are encoded.
+      Object? laid;
+      double? mixed;
+      final host = soundHost;
+      if (host != null) {
+        File('${s.stem}.frames.ok').writeAsStringSync('');
+        final result = File('${s.stem}.sound.json');
+        final gone = host.exitCode;
+        var exited = false;
+        unawaited(gone.then((_) => exited = true));
+        while (!result.existsSync() && !exited) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+        if (!result.existsSync()) {
+          throw StateError(
+            'the sound could not be made: its host quit with no result '
+            '(exit ${await gone}); see $out/sound-host.txt',
+          );
+        }
+        final j = (jsonDecode(result.readAsStringSync()) as Map)
+            .cast<String, Object?>();
+        if (j['error'] != null) {
+          throw StateError('the sound could not be made: ${j['error']}');
+        }
+        laid = j['sound'];
+        mixed = (j['ms'] as num?)?.toDouble();
+      }
+      final done = DateTime.now();
+      for (final f in ['captions.json', 'sound.json', 'frames.ok']) {
+        final file = File('${s.stem}.$f');
+        if (file.existsSync()) file.deleteSync();
+      }
+
+      final timings =
+          (report['timings'] as Map?)?.cast<String, Object?>() ?? {};
+      final ms = (timings['ms'] as Map?)?.cast<String, Object?>() ?? {};
+      final seconds = s.frames / s.fps;
+      final wall = (report['wallSeconds'] as num?)?.toDouble() ?? 0;
+      File('${s.stem}.report.json').writeAsStringSync(
+        const JsonEncoder.withIndent('  ').convert({
+          ...report,
+          'script': script,
+          'clip': s.file,
+          'lane': 'browser',
+          'gpu': gpu,
+          'encoder': 'ffmpeg',
+          'sound': laid,
+          'timings': {
+            'at': {
+              'main': _launched.toIso8601String(),
+              'firstFrame': (firstFrame ?? _launched).toIso8601String(),
+              'done': done.toIso8601String(),
+            },
+            'ms': {...ms, 'encoderClose': closed, 'soundMix': ?mixed},
+          },
+          'frameSha256': const <String>[],
+        }),
+      );
+      _say(
+        'rendered ${s.frames} frames (${seconds}s of video) in '
+        '${wall.toStringAsFixed(2)}s: '
+        '${(wall <= 0 ? 0 : seconds / wall).toStringAsFixed(2)}x real time',
+      );
+      File('${s.stem}.log.txt').writeAsStringSync('$_log');
+      return 0;
+    } on Object catch (e, st) {
+      _say('failed: $e');
+      if (stem != null) File('$stem.frames.failed').writeAsStringSync('');
+      File('$out/error.txt')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('$e\n$st');
+      return 1;
+    } finally {
+      for (final p in killed) {
+        p.kill();
+      }
+      await server?.close(force: true);
+      try {
+        profile?.deleteSync(recursive: true);
+      } on Object {
+        // Chrome still letting go of it: the system's temp folder clears.
+      }
+    }
+  }
+
+  /// Answers with [json] as UTF-8: a script's words are not all Latin-1,
+  /// which is what a response writes text as.
+  static void _json(HttpResponse res, String json) {
+    res.headers.set(
+      HttpHeaders.contentTypeHeader,
+      'application/json; charset=utf-8',
+    );
+    res.add(utf8.encode(json));
+  }
+
+  /// Starts the sound host (`SoundHostBuild`): Flutter's own runner on the
+  /// program the build compiled, with what it needs in its environment.
+  /// Its own lines are said as they come; all of its output goes to
+  /// `sound-host.txt` in [out]. Null when there is no sound host here (no
+  /// runner on this machine, or `--no-build` before one was made): the
+  /// film is then silent, and says so.
+  Future<Process?> _startSoundHost({
+    required String root,
+    required String script,
+    required String out,
+    required String ffmpeg,
+  }) async {
+    final build = SoundHostBuild(root);
+    final launch = build.launch;
+    if (launch == null ||
+        !File(build.kernel).existsSync() ||
+        !File(launch.executable).existsSync()) {
+      _say(
+        'note: no sound host here (${launch == null ? 'Flutter ships no runner for this machine' : 'it is not built: leave out --no-build'}): '
+        'the film is silent',
+      );
+      return null;
+    }
+    final p = await Process.start(
+      launch.executable,
+      launch.arguments,
+      workingDirectory: root,
+      environment: {
+        'BLAQ_REEL_ROOT': root,
+        'BLAQ_REEL_SHOT': script,
+        'BLAQ_REEL_RENDER': out,
+        'BLAQ_REEL_FFMPEG': ffmpeg,
+      },
+    );
+    final log = File('$out/sound-host.txt').openWrite();
+    void line(String l) {
+      log.writeln(l);
+      final i = l.indexOf(soundLineMark);
+      if (i >= 0) _say(l.substring(i + soundLineMark.length));
+    }
+
+    for (final stream in [p.stdout, p.stderr]) {
+      stream
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())
+          .listen(line, onError: (Object _) {});
+    }
+    unawaited(p.exitCode.then((_) => log.close()));
+    return p;
+  }
+
+  /// The `lib/` of the blaq_reel package the web build was made with (its
+  /// bundled fonts are read from there), from [buildRoot]'s package list;
+  /// null when it cannot be found.
+  String? _blaqReelLib(String buildRoot) {
+    final config = File('$buildRoot/.dart_tool/package_config.json');
+    if (!config.existsSync()) return null;
+    final pkg = packageRoots(
+      config.readAsStringSync(),
+      config.uri,
+    )['blaq_reel'];
+    return pkg == null ? null : '$pkg/lib';
+  }
+}
+
+/// What the page says the film is, before its first frame: the command
+/// names the film's file and starts its encoder from this.
+class _Start {
+  _Start(
+    this.name,
+    this.width,
+    this.height,
+    this.fps,
+    this.frames,
+    this.job,
+    this.out,
+  );
+
+  factory _Start.fromJson(Map<String, Object?> j, String out) => _Start(
+    '${j['name']}',
+    (j['width']! as num).toInt(),
+    (j['height']! as num).toInt(),
+    (j['fps']! as num).toInt(),
+    (j['frames']! as num).toInt(),
+    j['job'] is Map
+        ? ExportJob.fromJson((j['job']! as Map).cast<String, Object?>())
+        : null,
+    out,
+  );
+
+  final String name, out;
+  final int width, height, fps, frames;
+
+  /// The draft's job, when the render is one.
+  final ExportJob? job;
+
+  /// The film's file: `<out>/<film>.mp4`, as every lane writes it.
+  String get file => '$out/$name.mp4';
+
+  /// [file] without its extension.
+  String get stem => '$out/$name';
+}
+
+/// How `render --lane browser` starts the host: this same program again
+/// (the Dart that runs it, its packages, its script) with `browser-host`.
+({String executable, List<String> arguments}) browserHostLaunch() => (
+  executable: Platform.resolvedExecutable,
+  arguments: [
+    if (Platform.packageConfig case final p?) '--packages=$p',
+    Platform.script.toFilePath(),
+    'browser-host',
+  ],
+);

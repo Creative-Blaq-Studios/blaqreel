@@ -24,6 +24,7 @@ import 'categories.dart';
 import 'claude_run.dart';
 import 'clips.dart';
 import 'cutout_swift.dart';
+import 'browser_host.dart';
 import 'doctor.dart';
 import 'setup_check.dart';
 import 'app_fakes.dart';
@@ -87,7 +88,8 @@ Future<int> runCli(List<String> args) async {
         ..addCommand(_Media())
         ..addCommand(HeroCommand())
         ..addCommand(ClipCommand())
-        ..addCommand(LspCommand());
+        ..addCommand(LspCommand())
+        ..addCommand(BrowserHostCommand());
   try {
     return await runner.run(args) ?? 0;
   } on UsageException catch (e) {

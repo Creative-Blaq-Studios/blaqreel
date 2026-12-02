@@ -2,6 +2,28 @@
 
 ## Unreleased (render-3d)
 
+### A film drawn in a browser, on the GPU
+
+- **`render --lane browser`.** Off a Mac, Flutter's own runner draws on
+  the CPU, so a film there takes minutes. The new lane builds the film
+  package for the web and draws the film in headless Chrome, on the GPU
+  wherever Chrome reaches one, with the same film stage stepping the same
+  frames. On an Apple M4 (Chrome on its Metal GPU) Khumio's 996-frame
+  film drew at 55 ms a frame, 68 s for the whole command with its sound,
+  and its draft in 25 s; the CPU on Linux took 765 s for the same frames.
+  0.984 SSIM against the headless lane's film. A film and its draft only:
+  stills, `export`, `repeat`, motion blur and the warm-up pass stay in
+  the headless lane. Run on a Mac only so far: not yet on Windows, or on
+  Linux with a graphics card.
+- **An app that does not compile for the web is told why.** The command
+  names the native-only library the app reaches and the packages it comes
+  through, and what to do: give that part a web path, or render headless.
+- **`setup` offers the lane** on Linux and Windows, and says whether
+  Chrome is there.
+- **The frame clock no longer waits on a browser's own messages**, and
+  one frame stepper (`FilmFrames`) now steps a film for every lane. The
+  headless lane's frames are unchanged, byte for byte.
+
 ### Check first, then ask
 
 - **`setup`, before anything installs.** It says how a film will draw on

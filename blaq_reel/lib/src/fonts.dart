@@ -86,8 +86,14 @@ Future<void> _load(BundledFont font) async {
   });
 }
 
+/// Reads a bundled file by its path under the package's `lib/`, in place
+/// of the file system: a browser has none, so the page fetches it from the
+/// command that serves it. Null reads the package's own folder.
+Future<Uint8List> Function(String path)? bundledFileReader;
+
 /// The bytes of [path] under the package's `lib/`.
 Future<Uint8List> _bytes(String path) async {
+  if (bundledFileReader case final read?) return read(path);
   final root = _libFolder();
   return File.fromUri(root.resolve(path)).readAsBytes();
 }

@@ -16,6 +16,7 @@ import 'package:args/command_runner.dart';
 import 'brief.dart';
 import 'categories.dart';
 import 'doctor.dart';
+import 'hero.dart' show findChrome;
 import 'project.dart';
 import 'voice/voice.dart';
 
@@ -221,6 +222,7 @@ class SetupFacts {
     this.root = false,
     this.lastRender,
     this.mbps,
+    this.chrome = false,
   });
 
   /// `macos`, `linux` or `windows`.
@@ -250,6 +252,9 @@ class SetupFacts {
   /// The connection's speed from the speed check, in Mbit/s; null when not
   /// measured.
   final double? mbps;
+
+  /// Whether Chrome or Chromium is here: what the browser lane draws in.
+  final bool chrome;
 }
 
 /// Where a film is drawn on this machine.
@@ -273,7 +278,13 @@ class Drawing {
     this.fullMs,
     this.draftMs,
     this.measured,
+    this.browser,
   });
+
+  /// What the browser lane would add here (`render --lane browser`: the
+  /// film drawn in headless Chrome, on the GPU where Chrome reaches one);
+  /// null where it adds nothing (a Mac's own lane is on the GPU already).
+  final String? browser;
 
   /// GPU, CPU or neither.
   final DrawsOn on;
@@ -304,6 +315,7 @@ class Drawing {
     'draftMs': ?draftMs?.round(),
     'film30sSeconds': ?film30s?.round(),
     'draft30sSeconds': ?draft30s?.round(),
+    'browserLane': ?browser,
     'basis': measured == null
         ? 'estimate'
         : 'measured: ${measured!.film}, ${measured!.width}x${measured!.height}',
@@ -374,6 +386,14 @@ Drawing drawingFor(SetupFacts facts, List<DoctorCheck> checks) {
           true,
         ),
         measured: last,
+        browser: facts.chrome
+            ? 'Chrome is here: `render <film>.reel --lane browser` draws '
+                  'the film in it, on the GPU where Chrome reaches one '
+                  '(about 55 ms a full-size frame on a Mac\'s), when the app '
+                  'compiles for the web.'
+            : 'With Chrome installed, `render <film>.reel --lane browser` '
+                  'draws the film in it, on the GPU where Chrome reaches '
+                  'one, when the app compiles for the web.',
       );
     default:
       return Drawing(
@@ -383,6 +403,12 @@ Drawing drawingFor(SetupFacts facts, List<DoctorCheck> checks) {
             "yet: BlaqReel's headless lane runs on macOS and Linux. When it "
             "comes, Flutter's runner will draw on the CPU here too (its own "
             'software GPU), as on Linux.',
+        browser: facts.os == 'windows'
+            ? '${facts.chrome ? 'Chrome is here' : 'With Chrome installed'}: '
+                  '`render <film>.reel --lane browser` draws the film in '
+                  'it, on the GPU, when the app compiles for the web. Not '
+                  'yet tried on Windows.'
+            : null,
       );
   }
 }
@@ -720,6 +746,7 @@ List<String> setupReport(SetupPlan plan) {
                 '${m.width}x${m.height}, ${_ms(m.msPerFrame)} a frame.)',
     );
   }
+  if (d.browser case final b?) out.add('  $b');
   out.add('');
   if (plan.missing.isEmpty) {
     out.add('Nothing to install: everything a film needs is here.');
@@ -905,6 +932,7 @@ Future<SetupFacts> gatherFacts(Project? project, {required bool speed}) async {
         ? LastRender.find(project.out)
         : null,
     mbps: speed ? await measureMbps() : null,
+    chrome: findChrome() != null,
   );
 }
 
@@ -932,6 +960,7 @@ Future<SetupPlan> planHere(Project? project, {bool offline = false}) async {
       root: facts.root,
       lastRender: facts.lastRender,
       mbps: await measureMbps(),
+      chrome: facts.chrome,
     );
     plan = setupPlan(facts, checks, voice: voice);
   }

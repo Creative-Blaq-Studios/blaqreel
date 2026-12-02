@@ -51,14 +51,17 @@ class BuildCommand extends Command<int> {
       r,
       usage,
       root: root,
+      browser: true,
       log: (m) => stdout.writeln('  $m'),
     );
     final secs = (watch.elapsedMilliseconds / 1000).toStringAsFixed(1);
     final what = r['app'] != null
         ? 'build'
-        : laneOf(r, usage, root: root) == headlessLane
-        ? 'headless build'
-        : 'Mac build';
+        : switch (laneOf(r, usage, root: root)) {
+            headlessLane => 'headless build',
+            browserLane => 'web build',
+            _ => 'Mac build',
+          };
     stdout.writeln('The $what is ready ($secs s): $app');
     return 0;
   }

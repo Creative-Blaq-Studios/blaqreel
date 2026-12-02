@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui show Image, PictureRecorder, ViewFocusEvent;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -547,8 +548,20 @@ class _CountingMessenger extends BinaryMessenger {
       // ignore: deprecated_member_use
       _inner.handlePlatformMessage(channel, data, callback);
 
+  /// Channels of Flutter's web engine itself (the page's service worker,
+  /// the address bar following a route): in a browser their answers do not
+  /// come while frames are held, and none changes a frame, so they are not
+  /// waited for.
+  static const webEngineChannels = {
+    'flutter/service_worker',
+    'flutter/navigation',
+  };
+
   @override
   Future<ByteData?>? send(String channel, ByteData? message) {
+    if (kIsWeb && webEngineChannels.contains(channel)) {
+      return _inner.send(channel, message);
+    }
     final codec = isolating ? isolated[channel] : null;
     if (codec != null) {
       answered[channel] = (answered[channel] ?? 0) + 1;

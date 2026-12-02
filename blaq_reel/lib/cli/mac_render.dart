@@ -22,6 +22,8 @@ import '../src/ffmpeg_path.dart';
 import 'package:yaml/yaml.dart';
 import 'board_command.dart' show refreshBoard;
 import 'review_command.dart' show refreshReview;
+import 'browser_app.dart';
+import 'browser_host.dart' show browserHostLaunch;
 import 'build_watch.dart';
 import 'files.dart' show openFile, revealFile;
 import 'headless_app.dart';
@@ -40,6 +42,11 @@ const headlessLane = 'headless';
 /// The lane that draws a `.reel` in the app's Mac build.
 const appLane = 'app';
 
+/// The lane that draws a `.reel` in the app's web build, opened in
+/// headless Chrome: on the machine's GPU where Chrome reaches one, which
+/// Flutter's own runner does not off a Mac. A film and its draft only.
+const browserLane = 'browser';
+
 /// The lane a command takes when nothing names one.
 const defaultLane = headlessLane;
 
@@ -51,12 +58,16 @@ void addBuildOptions(ArgParser p, {String prefix = '', bool lanes = true}) {
   if (lanes) {
     p.addOption(
       'lane',
-      allowed: [headlessLane, appLane],
+      allowed: [headlessLane, appLane, browserLane],
       allowedHelp: {
         headlessLane:
             'the app\'s Dart and assets in Flutter\'s own runner: no Xcode '
             'build, no window',
         appLane: 'the app\'s Mac build, made with Xcode',
+        browserLane:
+            'the app\'s web build in headless Chrome, on the GPU where '
+            'Chrome reaches one (render and render --draft only; the app '
+            'must compile for the web)',
       },
       help:
           '${prefix}what draws the film. Default: \$BLAQ_REEL_LANE, else '
@@ -118,9 +129,9 @@ String laneOf(
   }
   final modeGiven = r.options.contains('mode') && r.wasParsed('mode');
   if (asked case final given?) {
-    if (given == headlessLane && modeGiven) {
+    if (given != appLane && modeGiven) {
       throw UsageException(
-        '--mode names a Mac build, and the headless lane has one build: '
+        '--mode names a Mac build, and the $given lane has one build: '
         'leave out --mode, or pass --lane $appLane.',
         usage,
       );
@@ -132,9 +143,10 @@ String laneOf(
     if (word == null) return null;
     final w = '$word'.trim();
     if (w.isEmpty) return null;
-    if (w == headlessLane || w == appLane) return w;
+    if (w == headlessLane || w == appLane || w == browserLane) return w;
     throw UsageException(
-      '$where names the lane "$w": it is $headlessLane or $appLane.',
+      '$where names the lane "$w": it is $headlessLane, $appLane or '
+      '$browserLane.',
       usage,
     );
   }
@@ -159,11 +171,13 @@ String laneOf(
 /// The executable a command launches for the app in [root]: `--app` as it
 /// is, else the app's build in its lane ([laneOf]), made first when it is
 /// missing or stale (unless `--no-build`). [log] hears what the build
-/// does.
+/// does. In the browser lane it is the web build's folder, which only a
+/// command that says [browser] can draw with (a film and its draft).
 Future<String> renderAppOf(
   ArgResults r,
   String usage, {
   required String root,
+  bool browser = false,
   void Function(String message)? log,
 }) async {
   final given = r['app'] as String?;
@@ -178,7 +192,24 @@ Future<String> renderAppOf(
       }
       return File(given).absolute.path;
     }
-    if (laneOf(r, usage, root: root) == headlessLane) {
+    final lane = laneOf(r, usage, root: root);
+    if (lane == browserLane) {
+      if (!browser) {
+        throw UsageException(
+          'The $browserLane lane draws a film and its draft (`render`, '
+          '`render --draft`): this command draws in --lane $headlessLane '
+          'or --lane $appLane.',
+          usage,
+        );
+      }
+      return await ensureBrowserApp(
+        root: root,
+        build: r['build'] as bool,
+        stall: buildStallOf(r, usage),
+        log: log,
+      );
+    }
+    if (lane == headlessLane) {
       return await ensureHeadlessApp(
         root: root,
         build: r['build'] as bool,
@@ -376,7 +407,7 @@ const passedOn = [
 /// share (the app found or built, the lock, the watchdog, the summary).
 class MacReelRun {
   /// A run of the script [r] names.
-  MacReelRun(this.r, this.usage) {
+  MacReelRun(this.r, this.usage, {this.browser = false}) {
     if (r.rest.isEmpty) throw UsageException('Name a .reel.', usage);
     final s = File(r.rest.first).absolute;
     if (!s.existsSync()) throw UsageException('No script at ${s.path}.', usage);
@@ -387,6 +418,9 @@ class MacReelRun {
 
   /// The command's options.
   final ArgResults r;
+
+  /// Whether the command can draw in the browser lane (a film, a draft).
+  final bool browser;
 
   /// The command's usage, for errors.
   final String usage;
@@ -420,6 +454,7 @@ class MacReelRun {
         r,
         usage,
         root: root,
+        browser: browser,
         log: (m) {
           if (m.startsWith('built in')) built = true;
           _say('  $m');
@@ -517,11 +552,18 @@ class MacReelRun {
     return RenderLock.around(lock, () async {
       spent['lock'] = waited.elapsed;
       final launched = Stopwatch()..start();
+      // The browser lane's "app" is its web build's folder: what is
+      // launched is this program again, as the lane's host.
+      final host = lane == browserLane && r['app'] == null
+          ? browserHostLaunch()
+          : null;
       final launch = AppLaunch(
-        app: app,
+        app: host?.executable ?? app,
+        arguments: host?.arguments ?? const [],
         environment: {
           ...launchEnvironment(root),
           if (r['visible'] as bool) 'BLAQ_REEL_VISIBLE': '1',
+          if (host != null) 'BLAQ_REEL_WEB': app,
           ...environment,
         },
         watchdog: watchdog,
@@ -563,7 +605,16 @@ Duration? warmOf(ArgResults r, String usage) {
 
 /// `blaq_reel render <film.reel>`: the film's MP4, sound laid under it.
 Future<int> renderSceneScript(ArgResults r, String usage) async {
-  final run = MacReelRun(r, usage);
+  final run = MacReelRun(r, usage, browser: true);
+  if (run.lane == browserLane &&
+      r.options.contains('stills') &&
+      r['stills'] as bool) {
+    throw UsageException(
+      'The $browserLane lane draws no stills yet: leave out --stills, or '
+      'draw them with `stills` (--lane $headlessLane).',
+      usage,
+    );
+  }
   // A draft (half size, 15 fps, no blur) goes apart from the film, so it
   // never stands in for it.
   final draft =

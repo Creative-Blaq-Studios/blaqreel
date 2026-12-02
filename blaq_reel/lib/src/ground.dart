@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 
 export 'ground_pattern.dart';
@@ -100,10 +101,10 @@ class GroundShaders {
   static ui.FragmentProgram? silk, mesh, grain;
 
   /// How many pixels each way one shader pixel covers: 1 (every pixel) on
-  /// the GPU, 8 under `flutter test`, where shaders run on the CPU.
-  static int downsample = Platform.environment.containsKey('FLUTTER_TEST')
-      ? 8
-      : 1;
+  /// the GPU, 8 under `flutter test`, where shaders run on the CPU. (A
+  /// browser has no environment to read, and draws on its GPU.)
+  static int downsample =
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST') ? 8 : 1;
 
   static Future<void>? _loading;
 

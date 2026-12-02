@@ -40,7 +40,9 @@ git --version
   same film, much slower (in a Debian container with no GPU, about 0.8 s a
   full-size frame: some 13 minutes of drawing for Khumio's 33-second film). Tell the person before the first render.
   Text the app does not bundle needs a font installed (`apt install
-  fonts-roboto`). The editor needs a Mac.
+  fonts-roboto`). The editor needs a Mac. With Chrome installed, `render
+  --lane browser` draws a film on the GPU instead, when the app compiles
+  for the web (`setup` says when it is on offer).
 - On Windows, tell the person now: a `.reel` film cannot be rendered
   there yet. What works there is the older JSON path (the `flutter test`
   renderer with a 2D phone, the browser studio, narration), and writing

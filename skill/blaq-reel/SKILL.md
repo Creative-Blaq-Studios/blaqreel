@@ -102,6 +102,18 @@ before the first render and lean on stills and drafts. A machine with no
 fonts draws text the app does not bundle blank: `apt install
 fonts-roboto`. The editor (`edit`) and `--lane app` need a Mac.
 
+**Off a Mac, try the browser lane for the film itself.** With Chrome
+installed, `render <film>.reel --lane browser` (and `--draft`) draws the
+film in headless Chrome, on the GPU where Chrome reaches one: about ten
+times the CPU's speed. `setup` says when it is on offer (`draws.browserLane`).
+It needs the app to compile for the web: when it does not, the command
+names the package in the way; tell the person, and render headless unless
+they want that part given a web path. Stills and `export` stay in the
+headless lane. The log's `drawing on the GPU: …` line says what Chrome
+drew with; a `warning: Chrome is drawing on the CPU` means the lane gains
+nothing there. It has been run on a Mac only: say so before relying on it
+on Windows or Linux.
+
 On Windows, say so plainly at the start: a film cannot be rendered there
 yet. What works is `init --no-mac`, writing a `.reel` and checking it with
 `lsp --check`, and the older JSON reels (the `flutter test` renderer with a

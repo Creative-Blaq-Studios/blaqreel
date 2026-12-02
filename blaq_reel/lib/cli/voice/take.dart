@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import '../../src/fnv.dart';
 import '../../src/narration/model.dart';
 import '../../src/narration/variant_files.dart';
 import '../../src/narration/variants.dart';
@@ -145,10 +146,10 @@ String lineKey({
 /// FNV-1a over [s]'s UTF-8 bytes, as 16 hex digits. Not for secrets: it only
 /// names cache files.
 String fnv64(String s) {
-  var h = 0xcbf29ce484222325;
+  var h = fnvOffset;
   for (final b in utf8.encode(s)) {
     h ^= b;
-    h *= 0x100000001b3;
+    h *= fnvPrime;
   }
   String half(int x) => (x & 0xFFFFFFFF).toRadixString(16).padLeft(8, '0');
   // Dart's int is signed, so write the two halves of the 64 bits apart.

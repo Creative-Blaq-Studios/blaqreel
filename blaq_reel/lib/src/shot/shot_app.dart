@@ -12,7 +12,6 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../clock/frame_capture.dart';
-import '../media.dart' show ReelImage;
 import '../clock/frame_clock.dart';
 import '../clock/frame_encoder.dart';
 import '../clock/gpu_blend.dart';
@@ -39,6 +38,7 @@ import '../time.dart';
 import '../sound/captions.dart';
 import '../sound/film_sound.dart';
 import 'contact_sheet.dart';
+import 'film_frames.dart';
 import 'film_stage.dart';
 import 'shot_stage.dart';
 
@@ -924,52 +924,25 @@ class _ShotRender {
     app._say(s);
   }
 
-  /// Draws frame [n]: what its scenes' action clips have done by then
-  /// reaches their apps, the stage moves to it, and it settles. A scene
-  /// first shown on it is found and read first, then acted on again.
-  ///
-  /// [sub] draws it that many frames from its own moment (one of a motion
-  /// blur's drawings).
-  Future<int> _frame(int n, [double sub = 0]) async {
-    if (app._jobGone) {
-      throw StateError('the command that asked for these stills went away');
-    }
-    if (!_drawn) {
-      _drawn = true;
-      _note('first frame drawn');
-    }
-    // (Never before the film starts: the clock only runs forward, and the
-    // first frame's earliest drawings would fall before 0 s.)
-    var t =
-        film.frameAt(n) +
-        Duration(microseconds: (sub * 1e6 / film.fps).round());
-    if (t < Duration.zero) t = Duration.zero;
-    clock.inApp(() {
-      app._handle.act(secondsOf(t));
-      app._time.value = t;
-    });
-    await clock.step(t);
-    var redraws = await clock.settle();
-    // Pictures first shown on this frame (a device clip's frames) are
-    // decoded before it is captured, so none is caught still blank.
-    while (ReelImage.hasPending) {
-      await ReelImage.decodePending();
-      await clock.redraw();
-      redraws += 1 + await clock.settle();
-    }
-    // A scene just mounted, or a part due at its lift on this frame that is
-    // not found and read yet: found first, then acted on again.
-    if (app._handle.takeMounted() || !app._handle.ready) {
-      redraws += await _ready();
-      clock.inApp(() {
-        app._handle.act(secondsOf(t));
-        app._handle.refresh();
-      });
-      await clock.redraw();
-      redraws += 1 + await clock.settle();
-    }
-    return redraws;
-  }
+  /// The film stepped a frame at a time (see [FilmFrames]): the same
+  /// stepping a film drawn in a browser uses.
+  late final _frames = FilmFrames(
+    film: () => film,
+    handle: () => app._handle,
+    time: app._time,
+    before: () {
+      if (app._jobGone) {
+        throw StateError('the command that asked for these stills went away');
+      }
+      if (!_drawn) {
+        _drawn = true;
+        _note('first frame drawn');
+      }
+    },
+  );
+
+  /// Draws frame [n], [sub] frames from its own moment ([FilmFrames.frame]).
+  Future<int> _frame(int n, [double sub = 0]) => _frames.frame(n, sub);
 
   /// Frame [n]'s drawings across [blur]'s open shutter, in time order, and
   /// the time each stands for. At least the shutter's own number of
@@ -1051,38 +1024,6 @@ class _ShotRender {
     ];
     if (weights.every((w) => w <= 0)) weights.fillRange(0, weights.length, 1);
     return (drawings: drawings, weights: weights, redraws: redraws);
-  }
-
-  /// Draws the frame again until every scene showing has found its parts
-  /// and read their grounds, then twice more so their copies are laid out.
-  Future<int> _ready() async {
-    var redraws = 0;
-    final watch = Stopwatch()..start();
-    while (!app._handle.ready) {
-      if (watch.elapsed > const Duration(seconds: 20)) {
-        // Only what is still missing: the part that matched nothing, not
-        // every part of the scenes showing.
-        final missing = [
-          for (final i in app._handle.shown)
-            for (final w
-                in app._handle.scene(i)?.waitingFor() ?? const <String>[])
-              '${film.scenes[i].name}: $w',
-        ];
-        throw StateError(
-          'a scene never found its parts in 20 s: '
-          '${missing.isEmpty ? 'the stage never said it was ready' : missing.join('; ')}',
-        );
-      }
-      await FrameClock.realPause(const Duration(milliseconds: 4));
-      await clock.redraw();
-      redraws += 1 + await clock.settle();
-    }
-    for (var k = 0; k < 2; k++) {
-      clock.inApp(app._handle.refresh);
-      await clock.redraw();
-      redraws += 1 + await clock.settle();
-    }
-    return redraws;
   }
 
   /// Plays the film once on the clock without capturing, then waits a
@@ -1857,63 +1798,8 @@ class _ShotRender {
   /// What frame [n] shows: each scene at its own time, how its join moves
   /// it, and where each morph's two spots are; and of each part, where it
   /// is and whether its copy's words are the screen's own.
-  Map<String, Object?> _check(int n, Duration t) {
-    final s = secondsOf(t);
-    final state = filmStateAt(film, s, solo: job?.scene);
-    List<List<double>>? quad(List<Offset>? q) => q == null
-        ? null
-        : [
-            for (final p in q) [p.dx, p.dy],
-          ];
-    return {
-      'frame': n,
-      't': s,
-      if (state.join != null) 'join': state.join,
-      if (state.join != null) 'progress': state.progress,
-      'scenes': [
-        for (final sh in state.scenes)
-          {
-            'scene': film.scenes[sh.index].name,
-            'local': sh.local,
-            if (!sh.still) ...{
-              'opacity': sh.opacity,
-              'dx': sh.dx,
-              'dy': sh.dy,
-              'scale': sh.scale,
-            },
-            if (sh.carried.isNotEmpty) 'carried': sh.carried.toList(),
-            'parts': {
-              for (var i = 0; i < film.scenes[sh.index].parts.length; i++)
-                film.scenes[sh.index].parts[i].id: () {
-                  final h = app._handle.scene(sh.index);
-                  final part = film.scenes[sh.index].parts[i];
-                  final texts = h?.texts(i);
-                  return {
-                    'quad': quad(h?.quad(part.id)),
-                    'same': texts == null ? null : texts.$1 == texts.$2,
-                    // Matched to a widget on its screen yet.
-                    'found': h?.kindOf(i) != null,
-                  };
-                }(),
-            },
-          },
-      ],
-      if (state.morphs.isNotEmpty)
-        'morphs': [
-          for (final m in state.morphs)
-            {
-              'name': m.pair.name,
-              'progress': m.progress,
-              'from': quad(
-                app._handle.scene(m.pair.join)?.quad(m.pair.from.id),
-              ),
-              'to': quad(
-                app._handle.scene(m.pair.join + 1)?.quad(m.pair.to.id),
-              ),
-            },
-        ],
-    };
-  }
+  Map<String, Object?> _check(int n, Duration t) =>
+      _frames.check(n, t, solo: job?.scene);
 }
 
 /// The file [path] names, without its extension.
