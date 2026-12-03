@@ -118,7 +118,7 @@ List<String> browserBlockers(LaneFacts f) {
 /// The lane for a command on a machine with [f].
 ///
 /// [film] is whether the command can draw in a browser at all (a film or
-/// its draft: stills, `export` and `repeat` cannot). [draft] is whether it
+/// its draft or its stills: `export` and `repeat` cannot). [draft] is whether it
 /// is a draft, and [motionBlur] whether the film asks for motion blur,
 /// which only the runner draws: a final that asks for it is drawn there,
 /// where there is one.

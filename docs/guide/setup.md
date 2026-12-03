@@ -53,6 +53,19 @@ dev_dependencies:
       ref: main
 ```
 
+Pub fetches a git dependency's whole history (some hundreds of MB). If
+you already have a clone (`git clone --depth 1 … ~/.blaqreel`, as
+`INSTALL.md` makes), keep the git line and point pub at the clone in
+`pubspec_overrides.yaml`, beside the pubspec `flutter pub get` resolves
+(the workspace root's in a pub workspace), and keep that file out of git:
+
+```yaml
+# my_app/pubspec_overrides.yaml
+dependency_overrides:
+  blaq_reel:
+    path: <home>/.blaqreel/blaq_reel   # absolute: pub expands neither ~ nor $HOME
+```
+
 Or from a checkout beside the app, which is handier while working on
 BlaqReel itself:
 

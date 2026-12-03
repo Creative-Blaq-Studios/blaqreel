@@ -7,7 +7,10 @@
 // It serves the app's web build on 127.0.0.1, opens it in headless Chrome,
 // hands the page the film's script and settings, and takes each frame's
 // pixels as the page draws them: encoded with FFmpeg, the sound laid under
-// them, and the render's report written, as the render app does.
+// them, and the render's report written, as the render app does. Stills
+// (`stills --lane browser`, `render --stills`) come the same way: each
+// still's pixels written as a PNG, the sheet the page drew, and
+// `stills.json`, as the render app leaves them.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -146,7 +149,9 @@ class BrowserHostCommand extends Command<int> {
 /// One render in the browser lane, from the environment a render launch
 /// is given: `BLAQ_REEL_ROOT`, `BLAQ_REEL_SHOT`, `BLAQ_REEL_RENDER`,
 /// `BLAQ_REEL_WEB` (the web build's folder), `BLAQ_REEL_DRAFT`,
-/// `BLAQ_REEL_SOUND`.
+/// `BLAQ_REEL_SOUND`; for stills, `BLAQ_REEL_STILLS` (stills alone, into
+/// `BLAQ_REEL_RENDER`) or `BLAQ_REEL_STILLS_FIRST` and
+/// `BLAQ_REEL_STILLS_OUT` (stills, then the film).
 ///
 /// This program is plain Dart and the film's model is not (it names
 /// colours and curves with Flutter's types), so nothing here reads the
@@ -185,7 +190,16 @@ class BrowserHost {
     final build = _need('BLAQ_REEL_WEB');
     // <buildRoot>/build/web_reel
     final buildRoot = Directory(build).parent.parent.path;
-    final wantSound = env['BLAQ_REEL_SOUND'] != '0';
+    // Stills alone (`stills`), or stills before the film (`render
+    // --stills`), or none.
+    final stillsOnly = env['BLAQ_REEL_STILLS'] ?? '';
+    final stillsPick = stillsOnly.isNotEmpty
+        ? stillsOnly
+        : env['BLAQ_REEL_STILLS_FIRST'] ?? '';
+    final stillsOut = stillsOnly.isNotEmpty
+        ? out
+        : env['BLAQ_REEL_STILLS_OUT'] ?? '';
+    final wantSound = env['BLAQ_REEL_SOUND'] != '0' && stillsOnly.isEmpty;
     final killed = <Process>[];
     HttpServer? server;
     Directory? profile;
@@ -221,6 +235,9 @@ class BrowserHost {
       // When Chrome first asked for something (the page is open), and
       // when the app in it did (its code is loaded and running).
       DateTime? pageOpen, appUp;
+      // Each still's PNG, being written; and whether `stills.json` is.
+      final stillFiles = <Future<void>>[];
+      var stillsWritten = false;
 
       // What a render before this one left of its talk with its sound
       // host; then this render's, started now so it is ready by the time
@@ -276,6 +293,11 @@ class BrowserHost {
                   'script': File(script).readAsStringSync(),
                   'draft': env['BLAQ_REEL_DRAFT'] == '1',
                   'sound': wantSound,
+                  if (stillsPick.isNotEmpty) ...{
+                    'stills': stillsPick,
+                    'stillsOut': stillsOut,
+                    'stillsOnly': stillsOnly.isNotEmpty,
+                  },
                 }),
               );
             } else if (what == 'captions.json') {
@@ -341,6 +363,47 @@ class BrowserHost {
               }
               // The page waits here while FFmpeg is behind.
               await writing;
+            case 'still':
+              final q = req.uri.queryParameters;
+              final name = q['file']!;
+              if (!RegExp(r'^f\d{4,}-[\d.]+s\.png$').hasMatch(name)) {
+                throw StateError('a still named $name');
+              }
+              Directory(stillsOut).createSync(recursive: true);
+              stillFiles.add(
+                writePng(
+                  ffmpeg,
+                  bytes,
+                  int.parse(q['w']!),
+                  int.parse(q['h']!),
+                  '$stillsOut/$name',
+                ),
+              );
+            case 'contact':
+              Directory(stillsOut).createSync(recursive: true);
+              File('$stillsOut/contact.png').writeAsBytesSync(bytes);
+            case 'stills':
+              final j = (jsonDecode(utf8.decode(bytes)) as Map)
+                  .cast<String, Object?>();
+              final png = Stopwatch()..start();
+              await Future.wait(stillFiles);
+              writeStillsJson(
+                stillsOut,
+                j,
+                script: script,
+                pngMs: png.elapsedMicroseconds / 1000,
+                chromeMs: pageOpen?.difference(_launched).inMicroseconds,
+                pageLoadMs: (pageOpen != null && appUp != null)
+                    ? appUp!.difference(pageOpen!).inMicroseconds
+                    : null,
+              );
+              stillsWritten = true;
+              _say(
+                'drew ${(j['stills'] as List).length} stills '
+                '(${j['framesDrawn']} frames) in '
+                '${((j['wallSeconds'] as num?) ?? 0).toStringAsFixed(1)}s; '
+                'contact sheet $stillsOut/contact.png',
+              );
             case 'report':
               pageReport = (jsonDecode(utf8.decode(bytes)) as Map)
                   .cast<String, Object?>();
@@ -397,6 +460,12 @@ class BrowserHost {
 
       final problem = await ended.future;
       if (problem != null) throw StateError(problem);
+      if (stillsOnly.isNotEmpty) {
+        if (!stillsWritten) throw StateError('the page sent no stills');
+        chrome.kill();
+        File('$out/stills.log.txt').writeAsStringSync('$_log');
+        return 0;
+      }
       final report = pageReport;
       final s = start;
       if (report == null || s == null || encoder == null) {
@@ -631,3 +700,74 @@ class _Start {
     'browser-host',
   ],
 );
+
+/// [rgba] (straight or opaque) as a PNG at [file], through FFmpeg, as the
+/// render app writes each still.
+Future<void> writePng(
+  String ffmpeg,
+  Uint8List rgba,
+  int width,
+  int height,
+  String file,
+) async {
+  final p = await Process.start(ffmpeg, [
+    '-y', '-loglevel', 'error', //
+    '-f', 'rawvideo',
+    '-pix_fmt', 'rgba',
+    '-s', '${width}x$height',
+    '-i', 'pipe:0',
+    '-frames:v', '1',
+    file,
+  ]);
+  p.stdout.drain<void>().ignore();
+  final why = p.stderr.transform(const SystemEncoding().decoder).join();
+  p.stdin.add(rgba);
+  await p.stdin.close();
+  if (await p.exitCode != 0) {
+    throw StateError(
+      'FFmpeg could not write $file (${width}x$height, '
+      '${rgba.length} bytes): ${(await why).trim()}',
+    );
+  }
+}
+
+/// Writes `stills.json` into [out] from what the page said of the stills
+/// ([page]), with the [script], the time the PNGs took to finish
+/// ([pngMs]) and Chrome's start and the page's load (microseconds) added
+/// to its timings; stills of an earlier sheet that are not this one's go,
+/// as the render app leaves the folder.
+void writeStillsJson(
+  String out,
+  Map<String, Object?> page, {
+  required String script,
+  required double pngMs,
+  int? chromeMs,
+  int? pageLoadMs,
+}) {
+  final stills = (page['stills'] as List? ?? const [])
+      .cast<Map<String, Object?>>();
+  final files = {for (final s in stills) '${s['file']}'};
+  for (final f in Directory(out).listSync().whereType<File>()) {
+    if (RegExp(r'/f\d{4,}-[\d.]+s\.png$').hasMatch(f.path) &&
+        !files.contains(f.path)) {
+      f.deleteSync();
+    }
+  }
+  final timings = (page['timings'] as Map?)?.cast<String, Object?>() ?? {};
+  final ms = (timings['ms'] as Map?)?.cast<String, Object?>() ?? {};
+  File('$out/stills.json').writeAsStringSync(
+    const JsonEncoder.withIndent('  ').convert({
+      ...page,
+      'script': script,
+      'timings': {
+        ...timings,
+        'ms': {
+          'chrome': ?(chromeMs == null ? null : chromeMs / 1000),
+          'pageLoad': ?(pageLoadMs == null ? null : pageLoadMs / 1000),
+          ...ms,
+          'png': pngMs,
+        },
+      },
+    }),
+  );
+}

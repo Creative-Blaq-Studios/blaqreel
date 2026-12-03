@@ -241,7 +241,7 @@ String laneWordOf(
 /// is, else the app's build in its lane ([laneOf]), made first when it is
 /// missing or stale (unless `--no-build`). [log] hears what the build
 /// does. In the browser lane it is the web build's folder, which only a
-/// command that says [browser] can draw with (a film and its draft).
+/// command that says [browser] can draw with (a film, its draft, stills).
 Future<String> renderAppOf(
   ArgResults r,
   String usage, {
@@ -266,9 +266,9 @@ Future<String> renderAppOf(
     if (lane == browserLane) {
       if (!browser) {
         throw UsageException(
-          'The $browserLane lane draws a film and its draft (`render`, '
-          '`render --draft`): this command draws in --lane $headlessLane '
-          'or --lane $appLane.',
+          'The $browserLane lane draws a film, its draft and its stills '
+          '(`render`, `render --draft`, `stills`): this command draws in '
+          '--lane $headlessLane or --lane $appLane.',
           usage,
         );
       }
@@ -491,7 +491,8 @@ class MacReelRun {
   /// The command's options.
   final ArgResults r;
 
-  /// Whether the command can draw in the browser lane (a film, a draft).
+  /// Whether the command can draw in the browser lane (a film, a draft,
+  /// stills).
   final bool browser;
 
   /// The command's usage, for errors.
@@ -525,12 +526,12 @@ class MacReelRun {
   bool _flag(String name) => r.options.contains(name) && r[name] == true;
 
   /// What `--lane auto` picked for this command, and why; null when the
-  /// lane was named. Stills are never drawn in a browser.
+  /// lane was named.
   late final LaneChoice? choice = autoChoiceOf(
     r,
     usage,
     root: root,
-    film: browser && !_flag('stills'),
+    film: browser,
     draft: _flag('draft'),
     script: script,
   );
@@ -703,15 +704,6 @@ Duration? warmOf(ArgResults r, String usage) {
 /// `blaq_reel render <film.reel>`: the film's MP4, sound laid under it.
 Future<int> renderSceneScript(ArgResults r, String usage) async {
   final run = MacReelRun(r, usage, browser: true);
-  if (run.lane == browserLane &&
-      r.options.contains('stills') &&
-      r['stills'] as bool) {
-    throw UsageException(
-      'The $browserLane lane draws no stills yet: leave out --stills, or '
-      'draw them with `stills` (--lane $headlessLane).',
-      usage,
-    );
-  }
   // A draft (half size, 15 fps, no blur) goes apart from the film, so it
   // never stands in for it.
   final draft =
@@ -1012,7 +1004,7 @@ bool _alive(int id) => processAlive(id);
 /// `blaq_reel stills <film.reel>`: the moments asked for as PNGs, and a
 /// contact sheet of them all.
 Future<int> stillsSceneScript(ArgResults r, String usage) async {
-  final run = MacReelRun(r, usage);
+  final run = MacReelRun(r, usage, browser: true);
   if (await stopsWhenBusy(r, short: true)) return 3;
   for (final line in ignoredForScript(r, render: false)) {
     stderr.writeln(line);
@@ -1067,7 +1059,16 @@ Future<int> stillsSceneScript(ArgResults r, String usage) async {
     return false;
   }
 
-  final idle = r['visible'] as bool ? null : warmOf(r, usage);
+  // A browser's page is opened for each sheet: no warm app there.
+  final idle = r['visible'] as bool || run.lane == browserLane
+      ? null
+      : warmOf(r, usage);
+  if (changed && run.lane == browserLane) {
+    stdout.writeln(
+      '  --changed keeps no stills in the $browserLane lane: they are all '
+      'drawn again (a browser draws a sheet in seconds)',
+    );
+  }
   if (idle == null) WarmApp.stop(run.warmState);
   final result =
       (idle == null

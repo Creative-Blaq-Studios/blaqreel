@@ -75,12 +75,16 @@ github.com, stop and tell the person: a proxy or firewall is in the way.
 
 ## 3. Get BlaqReel's skill
 
-Keep one clone per machine, in `~/.blaqreel`:
+Keep one clone per machine, in `~/.blaqreel`. Take only the current
+files (`--depth 1`, about 30 MB), not the whole history (about 500 MB:
+twenty minutes on a slow line):
 
 ```bash
-git clone https://github.com/Creative-Blaq-Studios/blaqreel.git ~/.blaqreel \
-  || git -C ~/.blaqreel pull
+git clone --depth 1 https://github.com/Creative-Blaq-Studios/blaqreel.git ~/.blaqreel \
+  || git -C ~/.blaqreel pull --ff-only
 ```
+
+Step 5 points the app at this clone, so it is the only download.
 
 If `~/.blaqreel` already exists but is not a clone (an earlier `voice
 setup` made it for its tools), both commands fail. Turn it into a clone in
@@ -90,7 +94,7 @@ repository and stay:
 ```bash
 git -C ~/.blaqreel init -q
 git -C ~/.blaqreel remote add origin https://github.com/Creative-Blaq-Studios/blaqreel.git
-git -C ~/.blaqreel fetch -q origin
+git -C ~/.blaqreel fetch -q --depth 1 origin main
 git -C ~/.blaqreel checkout -t origin/main
 ```
 
@@ -166,15 +170,36 @@ In the app's `pubspec.yaml`, under `dev_dependencies` (never
       ref: main
 ```
 
+Then point pub at the clone from step 3. Left to itself, pub fetches a
+git dependency's whole history into its own cache (some hundreds of MB:
+the longest wait of a first film on a slow line), though the same files
+are already on disk. An override reads them from there. It goes in
+`pubspec_overrides.yaml` beside the pubspec that `flutter pub get`
+resolves: the app's own, or the workspace root's when the app is a
+member of a pub workspace. When that file is not there yet:
+
+```bash
+printf 'dependency_overrides:\n  blaq_reel:\n    path: %s\n' "$HOME/.blaqreel/blaq_reel" > pubspec_overrides.yaml
+```
+
+When it is there already, add the `blaq_reel:` entry under its
+`dependency_overrides:` instead. The path is this machine's, so keep the
+file out of git: add `pubspec_overrides.yaml` to the app's `.gitignore`,
+unless git already tracks one (`git ls-files pubspec_overrides.yaml`
+prints it); then ask the person before changing it. Anyone without the
+file (another machine, CI) gets BlaqReel from the git line, as before.
+
 Then `flutter pub get`, from the workspace root if the app is in a pub
-workspace.
+workspace. With the override it downloads nothing of BlaqReel's.
 
 **Check:** `dart run blaq_reel --help` lists the commands, `brief`,
 `doctor`, `init`, `render`, `stills` and `export` among them, and for a
 video `dart run blaq_reel brief` exits 0. (The first run compiles
-the tool for a minute.) If `pub get` asks for a password or says
-"Repository not found", check the URL in the app's `pubspec.yaml`
-against step 2.
+the tool for a minute.) The app's `pubspec.lock` names `blaq_reel` with
+the clone's `path`. If `pub get` asks for a password or says
+"Repository not found", the override is not being read (it sits beside
+the wrong pubspec): check its place, then the URL in the app's
+`pubspec.yaml` against step 2.
 
 ## 6. Setup, then doctor
 
@@ -301,6 +326,12 @@ dart run blaq_reel doctor
 dart run blaq_reel stills app_reels/shots/first.reel
 ```
 
+When the film is drawn in the browser lane (`lane: browser` or `auto` in
+`app_reels/reel.yaml`), `stills` takes it too, so the one build is the
+web one: run `dart run blaq_reel web-check` first, and give any line it
+names a web path (`SKILL.md` → When the app does not compile for the
+web) before the first sheet.
+
 A first build takes 2 to 4 minutes on a quiet Mac (more on a busy one);
 after the starter build `init && build` started, one with the host and
 kit takes 1 to 2. `stills` then draws four stills and a contact sheet, and
@@ -421,12 +452,15 @@ file. `doctor` says whether each is set, never its value.
 ## Updating
 
 ```bash
-git -C ~/.blaqreel pull                                   # the skill
-flutter pub upgrade blaq_reel                             # the package, in the app (workspace root in a workspace)
-(cd app_reels/editor && flutter pub upgrade blaq_reel)    # and in the Mac editor package
+git -C ~/.blaqreel pull --ff-only                         # the skill, and the package the override points at
+flutter pub get                                           # in the app (workspace root in a workspace)
 dart run blaq_reel init                                   # adds anything new the editor package needs
 dart run blaq_reel voice setup                            # if voice-over is set up: fetches anything new
 ```
+
+Without the override (step 5), the package comes from git:
+`flutter pub upgrade blaq_reel` in the app, and in the editor package
+(`cd app_reels/editor && flutter pub upgrade blaq_reel`).
 
 The next `stills` or `render` rebuilds the film's build, since its
 packages changed.

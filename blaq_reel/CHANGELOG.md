@@ -11,12 +11,32 @@
   frames. On an Apple M4 (Chrome on its Metal GPU) Khumio's 996-frame
   film drew at 55 ms a frame, 68 s for the whole command with its sound,
   and its draft in 25 s; the CPU on Linux took 765 s for the same frames.
-  0.984 SSIM against the headless lane's film. A film and its draft only:
-  stills, `export`, `repeat`, motion blur and the warm-up pass stay in
+  0.984 SSIM against the headless lane's film. A film, its draft and its
+  stills: `export`, `repeat`, motion blur and the warm-up pass stay in
   the headless lane. Run on a Mac's GPU, and on Linux in a container
   with no graphics card (Chromium's software renderer: the runner's pace
   there, 0.988 SSIM against the runner's draft); not yet on Windows, or
   on Linux with a graphics card.
+- **Stills in the browser lane.** `stills --lane browser` and `render
+  --draft --stills --lane browser` draw the stills in the page the way
+  the render app does (each scene replayed from its mount) and leave the
+  same PNGs, contact sheet and `stills.json`, so a film kept in the
+  browser needs one build, the web one, where it needed the headless
+  build as well for its sheets. Khumio's 29-still sheet: 29 s of drawing
+  on an M4. `--changed` keeps none there, and stills drawn alone carry no
+  voice-over captions.
+- **A first install downloads 30 MB, not twice the whole history.** The
+  install guide clones `~/.blaqreel` with `--depth 1` (the history is
+  about 500 MB), and points the app's `blaq_reel` at that clone with an
+  override in `pubspec_overrides.yaml`, kept out of git, so pub reads it
+  from disk instead of fetching the history again. On a slow line the
+  two downloads were 11 minutes of a 42-minute first film.
+- **A lighter check after giving an import a web path.** The skill runs
+  `dart analyze` and one test file that calls the moved code, before and
+  after, not the whole folder (a trial's database tests took over seven
+  minutes and slowed every build beside them). When the person is asked,
+  the other way is said as this machine has it: on a Mac the headless
+  lane on the GPU, off one the CPU.
 - **An app that does not compile for the web is told why, in a second.**
   `dart run blaq_reel web-check` reads the film's imports as a web compile
   follows them (the web side of every conditional import; only what the

@@ -115,8 +115,13 @@ It needs the app to compile for the web, and only the part the film
 reaches. A plugin with no web side (permissions, the camera, biometrics)
 is not a blocker: it compiles, and the host stages its screens without it
 (`dart run blaq_reel fakes`). What blocks is code a browser cannot
-compile, such as a native database's `dart:ffi`. Stills and `export` stay
-in the headless lane. The log's `drawing on the GPU: …` line says what
+compile, such as a native database's `dart:ffi`. Stills are drawn there
+too (`stills`, `render --draft --stills`), so once the person picks the
+browser, write `lane: browser` (or `auto`) in `app_reels/reel.yaml` and
+every command of the film takes it: one build, the web one, and the
+stills, draft and final drawn alike. Only `export` and `repeat` stay in
+the headless lane. Make the app compile for the web (below) before the
+first stills, since they need the web build too. The log's `drawing on the GPU: …` line says what
 Chrome drew with; a `warning: Chrome is drawing on the CPU` means the lane
 gains nothing there. It has been run on a Mac's GPU and, on the CPU, in a
 Linux container: not yet on a Linux or Windows machine with a graphics
@@ -143,8 +148,11 @@ card, so say so before relying on its speed there.
    store.dart` line 4 imports a native database a browser cannot compile.
    I would move that one use into its own file and add a web stand-in
    beside it. Your iOS and Android builds keep the code they have. Go
-   ahead, or render on the CPU instead (slower)?" On a no, render with
-   `--lane headless` and say how long it takes there.
+   ahead, or render without the browser?" Then say what the other way
+   costs on this machine: on a Mac, the headless lane on the GPU, with no
+   change to the app (and faster than the browser there); off a Mac, the
+   CPU (`setup`'s `draws` says how long a film takes). On a no, render
+   with `--lane headless`.
 3. **Make the web path** as `reference.md` → Giving an import a web path
    shows: the native file (the lines that were there, behind one function
    or class), the web file (the same names; the package's own web side
@@ -153,15 +161,21 @@ card, so say so before relying on its speed there.
    else in the file. If the draft's log later shows that
    `UnsupportedError`, the film does call that part: replace it in the
    host with a fake.
-4. **Check it against a baseline.** Before the change, run `dart
-   analyze` on the file and the app's tests that use what the line gives
-   (search `test/` for the names in `uses`, or for what calls them; the
-   folder that tests this part of the app is enough) and note the result.
-   After it: `dart run blaq_reel web-check` until it says the app compiles
-   (a second blocker can sit behind the first); `dart analyze` on the
-   three files, with no error or warning that was not there before; the
-   same tests, with the same result: they run the native side. Then
-   `render <film>.reel --lane browser --draft`. The render prints the
+4. **Check it, lightly.** The native side is the lines that were there,
+   moved, so the app's own builds run the same code; the check is that it
+   still compiles and still runs. Before the change, run `dart analyze`
+   on the file, and **one** test file that calls what the line gives
+   (search `test/` for the names in `uses`, or for what calls them, and
+   take the smallest file that does), and note the results. A file, not
+   a folder: a folder of database tests took over seven minutes in a
+   trial, and slowed every build beside it. Start it in the background
+   and go on with the host and kit. After the change: `dart run
+   blaq_reel web-check` until it says the app compiles (a second blocker
+   can sit behind the first); `dart analyze` on the three files, with no
+   error or warning that was not there before; the same test file, with
+   the same result (it runs the native side). When no test calls it, say
+   so to the person: the phone builds then rest on the analyzer alone.
+   Then `render <film>.reel --lane browser --draft`. The render prints the
    app's `error:` lines as it goes and keeps them in `<out>/launch.txt`
    (the draft's folder: `app_reels/out/drafts/<film>/`, or `--out`).
 5. **`Platform` lines.** `web-check` also lists the app's lines that read
@@ -349,8 +363,12 @@ needed.
 
 ### 3. The dependency, the setup check and the doctor
 
-Add `blaq_reel` as a git `dev_dependency` of the app and run `flutter pub
-get` (from the workspace root in a pub workspace): `INSTALL.md` step 5.
+Add `blaq_reel` as a git `dev_dependency` of the app, point pub at the
+`~/.blaqreel` clone with an override in `pubspec_overrides.yaml` (kept
+out of git), and run `flutter pub get` (from the workspace root in a pub
+workspace): `INSTALL.md` step 5. Without the override pub downloads the
+repository's whole history again, the longest wait of a first film on a
+slow line.
 
 **Check first, then ask, once.** Read `app_reels/setup.json` (from step
 2's background line; else run `dart run blaq_reel setup --json`). Tell the
@@ -1517,7 +1535,7 @@ Tell the person:
   the pubspecs and locks, the editor's `macos/`, or a path-dependency
   package. `.reel` files, sounds and media are read at run time and never
   cause a rebuild. `--no-build` uses the build as it is.
-- **Two lanes.** By default the build is the **headless** one
+- **The lanes.** By default the build is the **headless** one
   (`app_reels/editor/build/headless/`): the app's Dart and assets, started
   in Flutter's own runner on the GPU (on Linux with none, the CPU). No
   Xcode build, no window, about half a minute to make. `--lane app`
@@ -1528,6 +1546,8 @@ Tell the person:
   while it is drawn (headless it gets `MissingPluginException`, as in a
   widget test) and the host cannot stage it without; `lane: app` in
   `app_reels/reel.yaml` keeps it for every render of that app. The
+  **browser** lane (`--lane browser`, off a Mac) has one build too, the
+  web one, and draws the stills, the draft and the final. The
   headless build is a debug build: an `assert` the app fails draws that
   screen as an error, and the render's log says which.
 - **The warm app.** `stills` leaves the render app up, out of sight, for

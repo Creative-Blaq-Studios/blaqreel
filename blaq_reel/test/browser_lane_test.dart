@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
@@ -264,6 +266,93 @@ Info: The unavailable library 'dart:ffi' is imported through these packages:
 
       // Then
       expect(uses, isNot(contains('dart:ffi')));
+    });
+  });
+
+  group('stills', () {
+    test('Given the page\'s word on a sheet, when stills.json is written, '
+        'then the script, Chrome\'s start and the PNGs\' time are added, '
+        'and an earlier sheet\'s stills that are not this one\'s go', () {
+      // Given
+      final out = Directory('${app.path}/stills')..createSync();
+      final stale = File('${out.path}/f0010-0.33s.png')..writeAsStringSync('');
+      final kept = File('${out.path}/f0020-0.67s.png')..writeAsStringSync('');
+      final other = File('${out.path}/notes.txt')..writeAsStringSync('');
+
+      // When
+      writeStillsJson(
+        out.path,
+        {
+          'film': 'launch',
+          'framesDrawn': 21,
+          'stills': [
+            {'frame': 20, 'seconds': 0.67, 'file': kept.path},
+          ],
+          'timings': {
+            'ms': {'draw': 900.0, 'contactSheet': 40.0},
+          },
+        },
+        script: '/app/app_reels/shots/launch.reel',
+        pngMs: 12,
+        chromeMs: 1500000,
+        pageLoadMs: 700000,
+      );
+
+      // Then
+      final j =
+          jsonDecode(File('${out.path}/stills.json').readAsStringSync())
+              as Map<String, Object?>;
+      expect(j['script'], '/app/app_reels/shots/launch.reel');
+      expect(j['framesDrawn'], 21);
+      final ms = (j['timings']! as Map)['ms'] as Map;
+      expect(ms['chrome'], 1500.0);
+      expect(ms['pageLoad'], 700.0);
+      expect(ms['draw'], 900.0);
+      expect(ms['png'], 12);
+      expect(stale.existsSync(), isFalse);
+      expect(kept.existsSync(), isTrue);
+      expect(other.existsSync(), isTrue);
+    });
+
+    test(
+      'Given a still\'s pixels, when written, then a PNG of that size',
+      () async {
+        // Given
+        final ffmpeg = Platform.environment['BLAQ_REEL_FFMPEG'] ?? 'ffmpeg';
+        final file = '${app.path}/f0001-0.03s.png';
+        final rgba = Uint8List(4 * 3 * 2)..fillRange(0, 24, 200);
+
+        // When
+        try {
+          await writePng(ffmpeg, rgba, 3, 2, file);
+        } on ProcessException {
+          markTestSkipped('no FFmpeg here');
+          return;
+        }
+
+        // Then
+        final png = File(file).readAsBytesSync();
+        expect(png.sublist(1, 4), 'PNG'.codeUnits);
+        // The IHDR chunk: width and height, big-endian, after the signature.
+        expect(png[19], 3);
+        expect(png[23], 2);
+      },
+    );
+
+    test('Given the stills command, when its lane is the browser, then the '
+        'web build is what it launches (no error that only a film may)', () {
+      // Given
+      final p = ArgParser();
+      addBuildOptions(p);
+      File('${app.path}/app_reels/reel.yaml')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('lane: browser\n');
+
+      // Then: a command that says it can draw in a browser takes it.
+      expect(
+        laneOf(p.parse([]), 'usage', root: app.path, film: true),
+        browserLane,
+      );
     });
   });
 
