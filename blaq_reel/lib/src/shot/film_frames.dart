@@ -23,6 +23,7 @@ class FilmFrames {
     required this.handle,
     required this.time,
     this.before,
+    this.warn,
   });
 
   /// The film drawn.
@@ -38,8 +39,16 @@ class FilmFrames {
   /// command that asked for it went away).
   final void Function()? before;
 
+  /// Hears a warning line for the render's log: a part left out because
+  /// it matched nothing on its screen.
+  final void Function(String line)? warn;
+
   /// The frame clock.
   FrameClock get clock => FrameClock.instance;
+
+  /// How long a scene's due parts are looked for before one that matches
+  /// nothing is left out.
+  static const partWait = Duration(seconds: 10);
 
   /// Draws frame [n]: what its scenes' action clips have done by then
   /// reaches their apps, the stage moves to it, and it settles. A scene
@@ -85,21 +94,49 @@ class FilmFrames {
 
   /// Draws the frame again until every scene showing has found its parts
   /// and read their grounds, then twice more so their copies are laid out.
+  ///
+  /// A part still matching no widget after [partWait] (and at least 30
+  /// drawings, for a slow machine) is left out, with a warning, and the
+  /// film goes on: every such part of a film is named in one render,
+  /// where stopping named one a render. A stage that is still not ready
+  /// after that (a ground never read, a phone never drawn) stops it.
   Future<int> ready() async {
     var redraws = 0;
+    var gaveUp = false;
     final watch = Stopwatch()..start();
     while (!handle().ready) {
-      if (watch.elapsed > const Duration(seconds: 20)) {
+      final timedOut = watch.elapsed > partWait && redraws >= 30;
+      // A scene mounted again (the warm-up's pass, then the film's)
+      // waiting only for parts already left out leaves them out at once.
+      if (timedOut || (!gaveUp && redraws >= 3 && _waitingOnlyForKnown())) {
         final film = this.film();
-        // Only what is still missing: the part that matched nothing, not
-        // every part of the scenes showing.
+        final left = [
+          for (final i in handle().shown)
+            for (final w in handle().scene(i)?.giveUp() ?? const <String>[])
+              (film.scenes[i].name, w),
+        ];
+        if (left.isNotEmpty && !gaveUp) {
+          gaveUp = true;
+          for (final (scene, why) in left) {
+            if (_leftOut.add('$scene: $why')) {
+              warn?.call(
+                'warning: scene "$scene": $why, so it is left out of the '
+                'film: check its type and #n against `screens`',
+              );
+            }
+          }
+          watch.reset();
+          continue;
+        }
+        if (!timedOut) continue;
+        // Only what is still missing, not every part of the scenes showing.
         final missing = [
           for (final i in handle().shown)
             for (final w in handle().scene(i)?.waitingFor() ?? const <String>[])
               '${film.scenes[i].name}: $w',
         ];
         throw StateError(
-          'a scene never found its parts in 20 s: '
+          'a scene never got ready in ${partWait.inSeconds} s: '
           '${missing.isEmpty ? 'the stage never said it was ready' : missing.join('; ')}',
         );
       }
@@ -113,6 +150,22 @@ class FilmFrames {
       redraws += 1 + await clock.settle();
     }
     return redraws;
+  }
+
+  /// The parts left out so far, as `<scene>: <why>`: each is warned of
+  /// once, and not waited for again.
+  final _leftOut = <String>{};
+
+  /// Whether every scene showing waits only for parts left out before.
+  bool _waitingOnlyForKnown() {
+    if (_leftOut.isEmpty) return false;
+    final film = this.film();
+    final waiting = [
+      for (final i in handle().shown)
+        for (final w in handle().scene(i)?.waitingFor() ?? const <String>[])
+          '${film.scenes[i].name}: $w',
+    ];
+    return waiting.isNotEmpty && waiting.every(_leftOut.contains);
   }
 
   /// What frame [n] (at [t]) showed, for a render's report: the scenes on

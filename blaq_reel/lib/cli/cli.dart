@@ -35,6 +35,7 @@ import 'files.dart';
 import 'hero.dart';
 import 'init.dart';
 import 'lsp_command.dart';
+import 'lane_choice.dart' show autoLane;
 import 'mac_render.dart';
 import 'mac_setup.dart';
 import 'narration_draft.dart';
@@ -120,6 +121,14 @@ class _Init extends Command<int> {
         negatable: false,
         help: 'Overwrite files that are already there.',
       )
+      ..addOption(
+        'lane',
+        allowed: [headlessLane, appLane, browserLane, autoLane],
+        help:
+            'Write `lane:` in app_reels/reel.yaml, so every film command '
+            'takes that lane, the `build` after init included: the starter '
+            'build is then the one the film renders in.',
+      )
       // Was meant to take the inventory with Claude Code, and never did:
       // kept so a script that passes it still runs, and says so.
       ..addFlag('ai', hide: true)
@@ -161,6 +170,14 @@ class _Init extends Command<int> {
     stdout.writeln('BlaqReel for ${survey.name}');
     for (final f in written) {
       stdout.writeln('  ✓ $f');
+    }
+    if (argResults!['lane'] case final String lane) {
+      final yaml = File('${project.reels}/reel.yaml');
+      final text = yaml.existsSync() ? yaml.readAsStringSync() : '';
+      if (withReelLane(text, lane) case final updated?) {
+        yaml.writeAsStringSync(updated);
+        stdout.writeln('  ✓ reel.yaml: lane: $lane');
+      }
     }
     if (written.isEmpty) stdout.writeln('  app_reels/ is already set up.');
     String how(String role) => survey.isNamed(role) ? '' : ' (guessed)';

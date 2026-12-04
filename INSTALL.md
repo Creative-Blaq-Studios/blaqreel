@@ -184,9 +184,11 @@ printf 'dependency_overrides:\n  blaq_reel:\n    path: %s\n' "$HOME/.blaqreel/bl
 
 When it is there already, add the `blaq_reel:` entry under its
 `dependency_overrides:` instead. The path is this machine's, so keep the
-file out of git: add `pubspec_overrides.yaml` to the app's `.gitignore`,
-unless git already tracks one (`git ls-files pubspec_overrides.yaml`
-prints it); then ask the person before changing it. Anyone without the
+file out of git: add `pubspec_overrides.yaml` to the `.gitignore` in the
+same folder (the workspace root's in a pub workspace: the app's own
+`.gitignore` does not reach it), unless git already tracks one (`git
+ls-files pubspec_overrides.yaml`, run there, prints it); then ask the
+person before changing it. Anyone without the
 file (another machine, CI) gets BlaqReel from the git line, as before.
 
 Then `flutter pub get`, from the workspace root if the app is in a pub

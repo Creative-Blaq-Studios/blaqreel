@@ -292,6 +292,7 @@ class _WebRender {
       film: () => film,
       handle: () => _handle,
       time: _time,
+      warn: (line) => unawaited(_say(line)),
     );
     if (stillsPick != null) {
       await _stills(

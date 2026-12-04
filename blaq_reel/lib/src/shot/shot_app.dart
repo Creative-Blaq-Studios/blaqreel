@@ -944,6 +944,7 @@ class _ShotRender {
     film: () => film,
     handle: () => app._handle,
     time: app._time,
+    warn: _note,
     before: () {
       if (app._jobGone) {
         throw StateError('the command that asked for these stills went away');

@@ -109,6 +109,11 @@ class SceneStageHandle extends ShotStageHandle {
   ];
 
   @override
+  List<String> giveUp() => [
+    for (final p in scene.phones) ...?phones[p.id]?.giveUp(),
+  ];
+
+  @override
   (String, String)? texts(int i) {
     final at = _part(i);
     return at?.$1.texts(at.$2);
@@ -196,6 +201,9 @@ class LiveSceneHandle extends ShotStageHandle {
 
   @override
   List<String> waitingFor() => of()?.waitingFor() ?? const [];
+
+  @override
+  List<String> giveUp() => of()?.giveUp() ?? const [];
 
   @override
   (String, String)? texts(int i) => of()?.texts(i);

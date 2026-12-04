@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:yaml/yaml.dart';
+import 'package:yaml_edit/yaml_edit.dart';
 
 import 'project.dart';
 
@@ -498,6 +499,20 @@ class AppHome {
     }
     return null;
   }
+}
+
+/// [text], an `app_reels/reel.yaml`, with `lane:` set to [lane] (added
+/// after the file's own lines when it has none); null when it says
+/// [lane] already. Every other line is kept as it is.
+String? withReelLane(String text, String lane) {
+  final doc = loadYaml(text);
+  if (doc is YamlMap && doc['lane'] == lane) return null;
+  if (doc is YamlMap && doc.containsKey('lane')) {
+    return (YamlEditor(text)..update(['lane'], lane)).toString();
+  }
+  return '${text.isEmpty || text.endsWith('\n') ? text : '$text\n'}'
+      '# The lane every film command takes (`--lane` wins).\n'
+      'lane: $lane\n';
 }
 
 /// Writes `app_reels/` for [project]. Existing files are kept unless

@@ -122,6 +122,13 @@ class ShotStageHandle {
   List<String> waitingFor() =>
       _state?._waitingFor() ?? const ['its stage was never drawn'];
 
+  /// Stops waiting for the parts that are due and match no widget on the
+  /// screen: they are left out (never drawn), and the stage is [ready]
+  /// without them. Returns what [waitingFor] said of each, a line each;
+  /// none when no part was waited for. A part the screen draws later is
+  /// still found then.
+  List<String> giveUp() => _state?._giveUp() ?? const [];
+
   /// Part [id]'s own placement now (its path and look, in world units) with
   /// its slot's size and corners; null when this stage has no such part
   /// found.
@@ -514,6 +521,10 @@ class _ShotStageState extends State<ShotStage> {
   }
 
   final _found = <int, _Found>{};
+
+  /// Parts given up on ([ShotStageHandle.giveUp]), by index, with the
+  /// signature they had then: a part changed since is looked for again.
+  final _givenUp = <int, String>{};
   final _placements = <String, vm.Matrix4 Function()>{};
 
   /// The stage's box, as last laid out: where a held part's line is.
@@ -1374,7 +1385,9 @@ class _ShotStageState extends State<ShotStage> {
       for (var i = 0; i < parts.length; i++)
         if (_due(parts[i])) i,
     ];
-    final all = due.every(_found.containsKey);
+    final all = due.every(
+      (i) => _found.containsKey(i) || _givenUp[i] == _sig(parts[i]),
+    );
     // A hidden phone's screen is never painted, so there is nothing to
     // read: what its parts leave is never seen either.
     if (!widget.scene.phone.visible) {
@@ -1437,15 +1450,36 @@ class _ShotStageState extends State<ShotStage> {
         p.liftsAt > 0 ? ' at its lift (${_seconds(p.liftsAt)})' : '';
     return [
       for (var i = 0; i < parts.length; i++)
-        if (_found[i] == null && _due(parts[i]))
+        if (_found[i] == null && _givenUp[i] == _sig(parts[i]))
+          ...const <String>[]
+        else if (_found[i] == null && _due(parts[i]))
           'part ${parts[i].type}'
               '${parts[i].index > 0 ? ' #${parts[i].index + 1}' : ''} '
               'matches no widget on the screen “$screen”${lift(parts[i])}'
               '${hint(parts[i])}'
-        else if (!_found[i]!.groundKnown)
+        else if (_found[i]?.groundKnown == false)
           'part ${parts[i].type}: found, but the colour under it was never '
               'read',
     ];
+  }
+
+  /// See [ShotStageHandle.giveUp].
+  List<String> _giveUp() {
+    final parts = widget.scene.parts;
+    final lines = <String>[];
+    final waiting = _waitingFor();
+    for (var i = 0, k = 0; i < parts.length; i++) {
+      final missing = _found[i] == null && _due(parts[i]);
+      final shown = _found[i] == null && _givenUp[i] == _sig(parts[i]);
+      if (shown) continue;
+      if (missing) {
+        _givenUp[i] = _sig(parts[i]);
+        lines.add(waiting[k]);
+      }
+      if (missing || _found[i]?.groundKnown == false) k++;
+    }
+    if (lines.isNotEmpty) _look();
+    return lines;
   }
 
   static String _seconds(double s) =>

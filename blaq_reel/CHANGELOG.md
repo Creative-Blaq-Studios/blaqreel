@@ -17,6 +17,15 @@
   with no graphics card (Chromium's software renderer: the runner's pace
   there, 0.988 SSIM against the runner's draft); not yet on Windows, or
   on Linux with a graphics card.
+- **A part that matches nothing no longer stops the film.** After ten
+  seconds (and 30 drawings) it is left out with a warning that says what
+  the screen draws instead, and the render goes on, so every such part of
+  a film is named in one render and listed again in the summary. It
+  stopped the render before, so a film with three wrong parts took three
+  failed renders to find them.
+- **`init --lane <lane>`** writes `lane:` in `app_reels/reel.yaml`, so
+  the starter build is made in the lane the film renders in (off a Mac,
+  `auto`), not in the headless lane by default and then again.
 - **Stills in the browser lane.** `stills --lane browser` and `render
   --draft --stills --lane browser` draw the stills in the page the way
   the render app does (each scene replayed from its mount) and leave the

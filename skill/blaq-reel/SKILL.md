@@ -102,7 +102,10 @@ before the first render and lean on stills and drafts. A machine with no
 fonts draws text the app does not bundle blank: `apt install
 fonts-roboto`. The editor (`edit`) and `--lane app` need a Mac.
 
-**Off a Mac, render with `--lane auto`.** It looks at the machine and
+**The browser lane works on a Mac too**, but there the headless lane on
+the Mac's GPU is faster (Khumio's film: 32 against 55 ms a frame), so a
+Mac takes it only when the person asks. **Off a Mac, render with `--lane
+auto`.** It looks at the machine and
 takes the fastest lane that works: headless Chrome on the GPU (the
 browser lane, about ten times the CPU's speed) when Chrome is here,
 really draws on a GPU and the app compiles for the web; Flutter's runner
@@ -117,7 +120,8 @@ is not a blocker: it compiles, and the host stages its screens without it
 (`dart run blaq_reel fakes`). What blocks is code a browser cannot
 compile, such as a native database's `dart:ffi`. Stills are drawn there
 too (`stills`, `render --draft --stills`), so once the person picks the
-browser, write `lane: browser` (or `auto`) in `app_reels/reel.yaml` and
+browser, write `lane: browser` (or `auto`) in `app_reels/reel.yaml`
+(`init --lane browser` does it) and
 every command of the film takes it: one build, the web one, and the
 stills, draft and final drawn alike. Only `export` and `repeat` stay in
 the headless lane. Make the app compile for the web (below) before the
@@ -254,6 +258,15 @@ app's folder (`flutter pub get` there resolves a whole pub workspace):
 ```bash
 (flutter pub get && dart run blaq_reel setup --json > app_reels/setup.json; dart run blaq_reel init && dart run blaq_reel build) > app_reels/setup.log 2>&1 &
 ```
+
+**The lane comes before that build**, since the starter build is the one
+the film renders in. On a Mac leave it out: the headless lane is the
+fastest there, so do not ask. Off a Mac write `init --lane auto` in that
+line: `auto` draws in the browser on the GPU when it can and the runner
+when not (the browser waits for the app to compile for the web: below).
+If the person names a lane themselves, `init --lane <it>` (`headless`,
+`browser`, `app`); later, `lane:` in `app_reels/reel.yaml`. A lane changed
+after the starter build costs one build in the new lane, nothing more.
 
 `setup --json` checks the machine and installs nothing (step 3 asks). Read the
 log when the build ends (`The headless build is ready`). The answers go in **`app_reels/brief.md`**, each
