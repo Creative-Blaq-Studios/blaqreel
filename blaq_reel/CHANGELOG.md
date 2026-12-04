@@ -23,6 +23,24 @@
   picture. Khumio's launch film, three hidden phones in one scene, drew in
   23 s against 32 s in the browser lane, every frame the same. In every
   lane.
+- **Two stalls out of every browser frame.** Profiling the page showed
+  most of a frame was spent waiting, not drawing. The GPU pacing every
+  lane uses (a one-pixel picture read back) stalled the page until the
+  GPU had finished and made the browser's engine resize its offscreen
+  surface to one pixel and back; a frame there already waits to be on the
+  canvas, so the page no longer paces. And a moving ground (silk, mesh)
+  was drawn into an image and drawn up, which in a browser means drawing
+  offscreen, reading it back and sending it up again; there it is now
+  drawn straight onto the canvas, worked out at every pixel (52 to 61 dB
+  against the old frames, no difference to see). Khumio's launch film
+  drew in 17 s against 24 s, alternating runs of each.
+- **A lighter 3D phone.** The phone's shadow map is 1024 pixels a side,
+  not 2048 (the shadow is soft, and draws the same), and the 3D stage
+  draws no contact shadows (they shade where surfaces nearly touch; the
+  phone stands well clear of its floor). Each was a tenth of a browser
+  frame's GPU time; a whole film is 59 dB from its frames before, with no
+  difference to see. Khumio's launch film drew in about 14.5 s against
+  17 s under the same load. In every lane.
 - **The sound is mixed while the frames are drawn.** In the browser lane
   the film is written once, its frames and its mix together, with room
   for the index at its head: laying the sound in after the last frame

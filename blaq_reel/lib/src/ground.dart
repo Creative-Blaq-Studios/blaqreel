@@ -205,11 +205,17 @@ void _paintShader(
   // under `flutter test` a shader runs on the CPU, so there it is worked
   // out at an eighth of the frame each way and drawn up. Drawn up on the
   // GPU too, the folds went soft and the cells showed as a faint grid.
+  //
+  // In a browser it is drawn straight onto the canvas, worked out at every
+  // pixel there: a picture made into an image is drawn offscreen, read
+  // back off the GPU and sent up again, a quarter of a frame's time. The
+  // shader's coordinates are the canvas's own there, as in the picture.
   final by = GroundShaders.downsample;
   final w = (size.width / by).ceil(), h = (size.height / by).ceil();
-  final small = Size(w.toDouble(), h.toDouble());
-  final recorder = ui.PictureRecorder();
-  final canvasSmall = Canvas(recorder);
+  final direct = kIsWeb && by == 1;
+  final small = direct ? size : Size(w.toDouble(), h.toDouble());
+  final recorder = direct ? null : ui.PictureRecorder();
+  final canvasSmall = recorder == null ? canvas : Canvas(recorder);
   final mid = ReelPalette.mix(top, bottom, 0.5);
   final s = program.fragmentShader()
     ..setFloat(0, small.width)
@@ -226,6 +232,7 @@ void _paintShader(
       ..setFloat(i++, b);
   }
   canvasSmall.drawRect(Offset.zero & small, Paint()..shader = s);
+  if (recorder == null) return;
   final picture = recorder.endRecording();
   final image = picture.toImageSync(w, h);
   picture.dispose();

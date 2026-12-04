@@ -53,9 +53,14 @@ class Stage3DScene {
       intensity: 2.8,
       castsShadow: true,
       shadowSoftness: 0.035,
-      shadowMapResolution: 2048,
+      // The shadow is soft, so a map of 1024 draws it as 2048 did (60 dB
+      // apart over a whole film), at less of each frame's GPU time.
+      shadowMapResolution: 1024,
       shadowMaxDistance: 30,
-      contactShadows: true,
+      // No contact shadows: they shade where surfaces nearly touch, and the
+      // phone stands well clear of its floor (60 dB apart over a whole
+      // film without them), but were a tenth of a browser frame.
+      contactShadows: false,
     );
     final phone = PhoneModel.build(spec);
     // Fill from the right and front, no shadow.

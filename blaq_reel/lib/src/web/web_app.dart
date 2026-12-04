@@ -248,6 +248,12 @@ class _WebRender {
     // Every frame the page shows is counted from its first, so the film
     // can know the canvas it lands on and wait for each frame there.
     if (job['capture'] == 'canvas') PageCanvas.watch();
+    // No GPU pacing here: in a browser its mark (a one-pixel picture read
+    // back) stalls the page until the GPU has drawn everything, and makes
+    // the engine resize its offscreen surface to one pixel and back, every
+    // frame: a third of a frame's time. A frame here already waits to be on
+    // the canvas, or is read back, so the GPU cannot fall behind.
+    FrameClock.gpuAhead = null;
     clock.inApp(
       () => runApp(
         Directionality(
