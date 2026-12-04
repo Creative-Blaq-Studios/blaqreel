@@ -3397,7 +3397,10 @@ class _ShotStageState extends State<ShotStage> {
       // screen: a solid body round a faint screen reads as a black slab.
       sceneOpacity: s.phoneVisible ? s.body * s.phone.opacity : 1,
       sceneBlur: screenSoft,
-      drawScene: widget.drawPhone,
+      // The 3D scene holds the phone alone: hidden, there is nothing to
+      // render, and a frame-sized view of nothing still costs the GPU a
+      // whole frame (three hidden phones made a scene three times slower).
+      drawScene: widget.drawPhone && s.phoneVisible,
       hideLive: !widget.shows(ExportLayer.app),
       background: backdrop,
     );

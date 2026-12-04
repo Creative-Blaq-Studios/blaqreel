@@ -17,16 +17,31 @@
   with no graphics card (Chromium's software renderer: the runner's pace
   there, 0.988 SSIM against the runner's draft); not yet on Windows, or
   on Linux with a graphics card.
+- **A hidden phone is no longer drawn.** Each phone in a scene has a 3D
+  view the size of the frame; a `hidden` phone's (there for its parts to
+  converge from) still rendered and laid a whole frame of nothing over the
+  picture. Khumio's launch film, three hidden phones in one scene, drew in
+  23 s against 32 s in the browser lane, every frame the same. In every
+  lane.
+- **The sound is mixed while the frames are drawn.** In the browser lane
+  the film is written once, its frames and its mix together, with room
+  for the index at its head: laying the sound in after the last frame
+  took 4 to 6 s for a 30-second film on a busy external disk, and now
+  takes none. The headless lane mixes early too, and lays the mix as
+  before.
+- **The browser lane's report has `frameMs`,** each frame's milliseconds,
+  to find where a film is slow.
 - **The browser lane takes each frame from the page's canvas.** A frame
   read back off the GPU and sent to FFmpeg as pixels spent over a third of
   its time on that. Now the frame is handed, where it is, to Chrome's own
-  hardware H.264 encoder; a film's stream is encoded again by FFmpeg as it
-  arrives, so the file is the size it was, and a draft keeps Chrome's.
-  Khumio's 900-frame film drew in 35 s against 48 s, its draft in 10 s
-  against 14 s. A layer the canvas may not show whole is read back, the
-  canvas is checked against the frame read back every two seconds of
-  film, and a browser with no hardware encoder reads every frame back as
-  before; `BLAQ_REEL_CAPTURE=readback` asks for that.
+  hardware H.264 encoder, and its stream goes into the MP4 as it is.
+  Khumio's 900-frame film drew in 33 s against 48 s, its draft in 10 s
+  against 14 s, and the film is closer to the frames drawn (52.5 dB
+  against 49.6 dB, measured against a near-lossless encode) at four times
+  the size (64 MB against 16 MB). A layer the canvas may not show whole is
+  read back, the canvas is checked against the frame read back every two
+  seconds of film, and a browser with no hardware encoder reads every
+  frame back as before; `BLAQ_REEL_CAPTURE=readback` asks for that.
 - **Lifted parts and a phone's edges on a browser's canvas.** Chrome's
   compositor cut what is under a tilted layer to where the layer lands
   while measuring it where it is drawn, so a lifted part, a phone's status

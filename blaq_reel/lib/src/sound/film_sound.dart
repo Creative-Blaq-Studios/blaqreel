@@ -84,44 +84,69 @@ class FilmSound {
   /// The plan of the mix.
   MixPlan get plan => soundPlan(film, src);
 
-  /// Mixes the sound and lays it under [video] (the frames alone, an MP4),
-  /// in place: [video] ends with the frames as they were and the sound.
-  /// Also writes the mix beside it as `<name>.sound.wav`. Returns what the
-  /// render's report keeps: the plan's counts, the loudness, and the
-  /// SHA-256 of the mix's PCM and of the PCM decoded back from [video].
-  /// Null when the film has nothing to hear: [video] is left silent.
-  Future<Map<String, Object?>?> lay(
-    String video, {
-    void Function(String message)? log,
-  }) async {
+  Future<_Mixed?>? _mixing;
+
+  /// Mixes the sound into `<name>.sound.wav` beside [video] (the film's
+  /// MP4, which need not exist yet), and returns that file's path; null
+  /// when the film has nothing to hear. Done once: [lay] uses the same
+  /// mix, so a render can mix while its frames are drawn and lay the mix
+  /// in the clip as it is written.
+  Future<String?> mix(String video) async => (await _mix(video))?.wav;
+
+  Future<_Mixed?> _mix(String video) => _mixing ??= () async {
     final plan = this.plan;
     if (plan.isEmpty) return null;
     final ffmpeg = src.ffmpeg;
-    final base = video.substring(0, video.lastIndexOf('.'));
-    final wav = '$base.sound.wav';
-    final frames = '$base.frames.mp4';
-
+    final wav = '${video.substring(0, video.lastIndexOf('.'))}.sound.wav';
     final watch = Stopwatch()..start();
     final measure = await Process.run(ffmpeg, measureArgs(plan));
     final measured = LoudnessStats.parse('${measure.stderr}');
     await _run(ffmpeg, mixArgs(plan, wav, measured: measured));
-    File(video).renameSync(frames);
-    try {
-      await _run(ffmpeg, muxArgs(frames, wav, video));
-    } on Object {
-      File(frames).renameSync(video);
-      rethrow;
-    }
-    File(frames).deleteSync();
-    final mixed = _pcmOfWav(File(wav).readAsBytesSync());
-    final decoded = await _decode(ffmpeg, video);
     final after = await Process.run(ffmpeg, measureArgs(_wavPlan(wav, plan)));
-    final out = LoudnessStats.parse('${after.stderr}');
+    return _Mixed(
+      wav,
+      measured,
+      LoudnessStats.parse('${after.stderr}'),
+      _pcmOfWav(File(wav).readAsBytesSync()),
+      watch.elapsedMilliseconds,
+    );
+  }();
+
+  /// Mixes the sound (see [mix]) and lays it under [video] (the frames
+  /// alone, an MP4), in place: [video] ends with the frames as they were
+  /// and the sound. With [laid], [video] already has the mix under its
+  /// frames, and is only checked. Returns what the render's report keeps:
+  /// the plan's counts, the loudness, and the SHA-256 of the mix's PCM and
+  /// of the PCM decoded back from [video]. Null when the film has nothing
+  /// to hear: [video] is left silent.
+  Future<Map<String, Object?>?> lay(
+    String video, {
+    void Function(String message)? log,
+    bool laid = false,
+  }) async {
+    final m = await _mix(video);
+    if (m == null) return null;
+    final plan = this.plan;
+    final ffmpeg = src.ffmpeg;
+    final watch = Stopwatch()..start();
+    if (!laid) {
+      final frames = '${video.substring(0, video.lastIndexOf('.'))}.frames.mp4';
+      File(video).renameSync(frames);
+      try {
+        await _run(ffmpeg, muxArgs(frames, m.wav, video));
+      } on Object {
+        File(frames).renameSync(video);
+        rethrow;
+      }
+      File(frames).deleteSync();
+    }
+    final decoded = await _decode(ffmpeg, video);
     log?.call(
       'sound: ${plan.music.length} music, ${plan.cues.length} cue sounds, '
-      '${plan.voice.length} voice lines, mixed and laid in '
-      '${watch.elapsedMilliseconds} ms',
+      '${plan.voice.length} voice lines, mixed in ${m.ms} ms and '
+      '${laid ? 'laid as the frames were written' : 'laid in ${watch.elapsedMilliseconds} ms'}',
     );
+    final measured = m.measured, out = m.out;
     return {
       'samples': plan.length,
       'rate': plan.rate,
@@ -147,9 +172,9 @@ class FilmSound {
       'loudness': out == null
           ? null
           : {'lufs': out.integrated, 'peak': out.truePeak},
-      'mix': wav,
-      'mixPcmSha256': sha256.convert(mixed).toString(),
-      'mixSamples': mixed.length ~/ 4,
+      'mix': m.wav,
+      'mixPcmSha256': sha256.convert(m.pcm).toString(),
+      'mixSamples': m.pcm.length ~/ 4,
       'pcmSha256': sha256.convert(decoded).toString(),
       'pcmSamples': decoded.length ~/ 4,
     };
@@ -203,4 +228,15 @@ class FilmSound {
     }
     return const [];
   }
+}
+
+/// A film's mix, made: its file, its loudness before and after, its PCM
+/// and how long it took.
+class _Mixed {
+  _Mixed(this.wav, this.measured, this.out, this.pcm, this.ms);
+
+  final String wav;
+  final LoudnessStats? measured, out;
+  final List<int> pcm;
+  final int ms;
 }

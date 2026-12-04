@@ -364,6 +364,8 @@ class _WebRender {
     }
     // A frame's pixels are sent while the next is drawn: at most two wait.
     final sending = <Future<void>>[];
+    // Each frame's milliseconds, drawn to sent: where a film is slow.
+    final frameMs = <double>[];
     final clockWatch = Stopwatch()..start();
     clock.hold();
     var told = -10000;
@@ -410,6 +412,7 @@ class _WebRender {
         }
         drawUs += drawn;
         readUs += read - drawn;
+        frameMs.add((one.elapsedMicroseconds / 100).round() / 10);
         checks.add(frames.check(n, film.frameAt(n)));
         // A line now and then keeps the command's progress up to date.
         if (clockWatch.elapsedMilliseconds - told > 500 || n == total - 1) {
@@ -480,6 +483,7 @@ class _WebRender {
           'toFfmpeg': sendUs / per,
         },
         'settleRedraws': redraws,
+        'frameMs': frameMs,
         'capture': {
           'from': encoder == null ? 'readback' : 'canvas',
           'why': ?taken.why,

@@ -1224,6 +1224,11 @@ class _ShotRender {
           ),
         );
     _note('encoding with ${encoder.kind}');
+    // The mix is made while the frames are drawn; it is laid under them
+    // once they are encoded (its errors are met there).
+    if (!straight && (j == null || j.kind == OutputKind.film)) {
+      app._sound?.mix(file).ignore();
+    }
     final png = config.frames
         ? await _PngWriter.start(config, width, height, film.fps, stem)
         : null;

@@ -4,10 +4,8 @@
 // (`toImage`, then `toByteData`), about 18 ms of a 1080 x 1920 frame's 50,
 // and then sent to the command as 8 MB of pixels. The frame is already on
 // the GPU as the page's canvas, and the browser's encoder takes a canvas as
-// it is: half a millisecond. What comes back is H.264, a few hundred
-// kilobytes a second, which the command hands to FFmpeg to encode again
-// with the film's own settings, so the file is the one every lane writes
-// (a draft keeps the stream as it is).
+// it is: half a millisecond. What comes back is H.264, which the command
+// puts in the MP4 as it is.
 //
 // Only for a browser: this file imports dart:js_interop.
 import 'dart:js_interop';
@@ -184,10 +182,11 @@ class PageEncoder {
   final int bitrate;
 
   /// Bits for each pixel of each frame: 20 megabits a second for 1080 x
-  /// 1920 at 30 frames a second. A film's stream is encoded again by
-  /// FFmpeg, and from this much the result is within a decibel of one
-  /// encoded from the pixels themselves (48.6 dB against 49.6 dB on a
-  /// 30-second film, the same size of file); a draft keeps it as it is.
+  /// 1920 at 30 frames a second. Measured on a 30-second film against a
+  /// near-lossless encode of the same frames, this kept as it is scores
+  /// 52.5 dB (worst frame 48.5), above FFmpeg's x264 at CRF 18 from the
+  /// pixels (49.6, worst 45.5) at four times the size; 6 Mbps falls below
+  /// it (48.4, worst 43.9) and 40 Mbps adds 2 dB for twice the size.
   static const bitsPerPixel = 0.32;
 
   /// The bitrate asked for a film of [width] by [height] at [fps].

@@ -19,7 +19,6 @@ import 'dart:typed_data';
 import 'package:args/command_runner.dart';
 
 import '../src/clock/frame_encoder.dart';
-import '../src/doc/export.dart' show ExportQuality;
 import '../src/export/job.dart';
 import '../src/export/launch.dart' show appLineMark;
 import '../src/ffmpeg_path.dart';
@@ -288,6 +287,7 @@ class BrowserHost {
       for (final f in Directory(out).listSync().whereType<File>()) {
         if (const [
           '.captions.json',
+          '.mix.json',
           '.sound.json',
           '.frames.ok',
           '.frames.failed',
@@ -396,23 +396,22 @@ class BrowserHost {
                   s.job?.preset ?? env['BLAQ_REEL_PRESET'] ?? 'medium';
               final crf = s.job?.crf ?? 18;
               if (utf8.decode(bytes) == 'canvas') {
-                // A draft keeps the browser's stream; a film is encoded
-                // again, beside the drawing, to the size it always was.
-                final draft = s.job?.quality == ExportQuality.draft;
-                final e = fromPage = await StreamEncoder.start(
+                // Kept as Chrome encodes it: encoding it again beside the
+                // drawing cost a fifth of the time and lost quality. And
+                // written once, with the mix beside it, which the sound
+                // host makes while the first frames are drawn.
+                final host = soundHost;
+                final e = fromPage = StreamEncoder.start(
                   s.file,
                   fps: s.fps,
+                  frames: s.frames,
                   ffmpeg: ffmpeg,
-                  preset: preset,
-                  crf: crf,
-                  copy: draft,
+                  sound: host == null ? null : _mixOf(s.stem, host),
                 );
-                killed.add(e.process);
-                _say(
-                  draft
-                      ? 'the draft keeps the browser\'s own encoding'
-                      : 'encoding the browser\'s stream again with ffmpeg',
+                unawaited(
+                  e.started.then((p) => killed.add(p), onError: (Object _) {}),
                 );
+                _say('the film keeps Chrome\'s own H.264');
               } else {
                 encoder = await FrameEncoder.start(
                   s.file,
@@ -575,7 +574,9 @@ class BrowserHost {
       double? mixed;
       final host = soundHost;
       if (host != null) {
-        File('${s.stem}.frames.ok').writeAsStringSync('');
+        File(
+          '${s.stem}.frames.ok',
+        ).writeAsStringSync(fromPage?.withSound ?? false ? 'laid' : '');
         final result = File('${s.stem}.sound.json');
         final gone = host.exitCode;
         var exited = false;
@@ -598,7 +599,12 @@ class BrowserHost {
         mixed = (j['ms'] as num?)?.toDouble();
       }
       final done = DateTime.now();
-      for (final f in ['captions.json', 'sound.json', 'frames.ok']) {
+      for (final f in [
+        'captions.json',
+        'mix.json',
+        'sound.json',
+        'frames.ok',
+      ]) {
         final file = File('${s.stem}.$f');
         if (file.existsSync()) file.deleteSync();
       }
@@ -615,7 +621,7 @@ class BrowserHost {
           'clip': s.file,
           'lane': 'browser',
           'gpu': gpu,
-          'encoder': fromPage != null ? 'browser+ffmpeg' : 'ffmpeg',
+          'encoder': fromPage != null ? 'browser' : 'ffmpeg',
           'sound': laid,
           'timings': {
             'at': {
@@ -858,4 +864,19 @@ void writeStillsJson(
       },
     }),
   );
+}
+
+/// The WAV the sound host mixed for the film [stem] names, once it has
+/// (`<film>.mix.json`); null when the film has nothing to hear, or the host
+/// stopped first (its `<film>.sound.json` then says why).
+Future<String?> _mixOf(String stem, Process host) async {
+  final file = File('$stem.mix.json');
+  var exited = false;
+  unawaited(host.exitCode.then((_) => exited = true));
+  while (!file.existsSync()) {
+    if (exited || File('$stem.sound.json').existsSync()) return null;
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+  final j = jsonDecode(file.readAsStringSync()) as Map;
+  return j['wav'] as String?;
 }

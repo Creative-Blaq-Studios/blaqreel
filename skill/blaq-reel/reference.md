@@ -1092,10 +1092,11 @@ Windows, or on a Linux machine with a graphics card.**
   hardware H.264 encoder (WebCodecs); reading a frame back off the GPU
   was over a third of its time. Chrome's window is then the film's stage,
   pixel for pixel (its points from the script's `size`, at 2 pixels a
-  point for the film and 1 for a draft). A film's stream is encoded again
-  by FFmpeg as it arrives, with the film's own settings, so the file is
-  the size and quality the other lanes write; a draft keeps Chrome's
-  stream as it is (larger, and nothing encoding beside the drawing). The
+  point for the film and 1 for a draft). The stream goes into the MP4
+  as Chrome encodes it, at 0.32 bits a pixel (20 Mbps for 1080 x 1920 at
+  30 fps): nothing encodes beside the drawing, and it is closer to the
+  frames drawn than x264 at CRF 18 (52.5 dB against 49.6 on a 30 s film),
+  at about four times the size (64 MB against 16 MB). The
   log says `taking each frame from the page's canvas`. A frame with a
   layer the canvas may not show whole (one seen so steeply its horizon
   crosses it) is read back instead, and every two seconds of film the
@@ -1105,23 +1106,29 @@ Windows, or on a Linux machine with a graphics card.**
   frame is read back and sent to FFmpeg, as before, with a `note:` that
   says why. `BLAQ_REEL_CAPTURE=readback` asks for that way; the report's
   `capture` says which way was taken, and how many frames were read
-  back. Measured on an Apple M4, Khumio's 900-frame film: the frames 35 s
-  against 48 s read back, its draft 10 s against 14 s, the same file
-  size, and every check alike.
+  back. The clip is written once, with the sound beside the frames (see
+  below) and room for its index kept at its head, so nothing is moved or
+  laid in after the last frame: a film is large, and each pass over it
+  takes as long as the disk needs to write it. Measured on an Apple M4,
+  Khumio's 900-frame film: the frames 23 s against 48 s read back, its
+  draft 10 s against 14 s, and every check alike.
 - **The sound** is made beside the frames by a small program of its own
   (`app_reels/editor/build/sound_host/`, compiled once from BlaqReel with
   `flutter build bundle`, which builds nothing native, and started in
   Flutter's runner): voice lines are voiced and timed first, so their
-  captions are on the frames, and the mix is laid under the film once it
-  is encoded. On a machine Flutter ships no runner for, the film is silent
-  and the log says so.
+  captions are on the frames; then the mix is made while the frames are
+  drawn (`<film>.mix.json` names it), and written into the clip with
+  them. Read back, the frames are encoded by FFmpeg and the mix is laid
+  under them once they are. On a machine Flutter ships no runner for, the
+  film is silent and the log says so.
 - **Not in this lane yet:** `export`
   and `repeat` (each says so and names `--lane headless`), motion blur (a
   film that asks for it is drawn without, with a note), the warm-up pass,
   kept segments, frame hashes (`frameSha256` is empty in the report),
   swapped grounds (`BLAQ_REEL_GROUNDS`), and pictures or device clips a
   film reads from files. The report is the other lanes' with `lane:
-  browser`, `gpu`, `compiledTo` and `capture`.
+  browser`, `gpu`, `compiledTo`, `capture`, and `frameMs` (each frame's
+  milliseconds, drawn to sent: where a film is slow).
 
 **Where the Mac build is.** The editor package's
 `app_reels/editor/build/macos/Build/Products/<Mode>/*.app`, made with

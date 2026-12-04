@@ -190,97 +190,116 @@ class FrameEncoder {
   }
 }
 
-/// Writes an H.264 stream (Annex B, no B-frames: what a browser's own
-/// encoder writes) into an H.264 clip as it arrives: encoded again with the
-/// film's own settings, so the file is the size and kind every lane writes;
-/// or, with `copy`, put in the clip as it is (a draft: no encoding beside
-/// the drawing, which would slow it, and a larger file).
+/// Puts an H.264 stream (Annex B, no B-frames: what a browser's own
+/// encoder writes) into an MP4 as it arrives, as it is: no encoding beside
+/// the drawing, which would slow it. The stream is encoded at a high
+/// bitrate (see `PageEncoder.bitsPerPixel`), so the clip is larger than
+/// one FFmpeg encodes from pixels, and closer to the frames drawn.
+///
+/// The clip is written once: with the film's sound beside the frames when
+/// it is mixed in time (the mix is done while the frames are drawn), and
+/// with room kept at its head for the index, so nothing is moved or laid
+/// in afterwards. A film is large, and each pass over it costs as long as
+/// the disk takes to write it.
 class StreamEncoder {
-  StreamEncoder._(this._process, this._errors, this.path);
-
-  final Process _process;
-  final StringBuffer _errors;
+  StreamEncoder._(this.path, this._started, this._errors);
 
   /// Where the clip is written.
   final String path;
 
-  /// The stream's colour as a browser encodes a canvas (BT.709 at video
-  /// range, tagged with sRGB's transfer), tagged the way [colorFilter] tags
-  /// a clip made from pixels: the same pictures, labelled alike.
-  static const streamColor =
-      'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:'
-      'range=tv';
+  final Future<Process> _started;
+  final StringBuffer _errors;
 
-  /// The same tags for a stream put in the clip as it is: set in the
-  /// stream itself (BT.709 primaries, transfer and matrix, video range).
+  /// Whether the clip carries the sound: known once FFmpeg has started.
+  bool get withSound => _withSound;
+  var _withSound = false;
+
+  /// The tags a clip made from pixels carries ([colorFilter]: BT.709
+  /// primaries, transfer and matrix, video range), set in the stream
+  /// itself: a browser encodes a canvas as BT.709 at video range but tags
+  /// it with sRGB's transfer.
   static const streamTags =
       'h264_metadata=colour_primaries=1:transfer_characteristics=1:'
       'matrix_coefficients=1:video_full_range_flag=0';
 
-  /// Starts FFmpeg writing an H.264 clip to [path] from a stream of [fps]
-  /// frames a second: encoded again, or as it is when [copy].
-  static Future<StreamEncoder> start(
+  /// Bytes kept at the clip's head for its index, for [frames] frames
+  /// and [seconds] of sound: about five times what it takes (17 KB for
+  /// 900 frames and 30 s of sound). Too little, and the clip cannot be
+  /// finished.
+  static int indexRoom(int frames, double seconds) =>
+      65536 + 32 * (frames + (seconds * 48000 / 1024).ceil());
+
+  /// Starts writing an MP4 to [path] from a stream of [frames] frames at
+  /// [fps]. FFmpeg starts once [sound] gives the mix to lay beside them (a
+  /// WAV), or null for none; what arrives before is kept until then.
+  static StreamEncoder start(
     String path, {
     required int fps,
+    required int frames,
     String ffmpeg = 'ffmpeg',
-    int crf = 18,
-    String preset = 'medium',
-    bool copy = false,
-  }) async {
+    Future<String?>? sound,
+  }) {
     File(path).parent.createSync(recursive: true);
     final errors = StringBuffer();
-    final p = await Process.start(ffmpeg, [
-      '-y',
-      '-loglevel', 'error', //
-      // The rate before the format: a raw stream has no times of its own.
-      '-r', '$fps',
-      '-f', 'h264',
-      '-i', 'pipe:0',
-      if (copy) ...[
-        '-c:v', 'copy', //
+    late final StreamEncoder e;
+    Future<Process> begin() async {
+      final wav = await (sound ?? Future<String?>.value());
+      e._withSound = wav != null;
+      final p = await Process.start(ffmpeg, [
+        '-y',
+        '-loglevel', 'error', //
+        // The rate before the format: a raw stream has no times of its own.
+        '-r', '$fps',
+        '-f', 'h264',
+        '-i', 'pipe:0',
+        if (wav != null) ...['-i', wav, '-map', '0:v', '-map', '1:a'],
+        '-c:v', 'copy',
         '-bsf:v', streamTags,
         // And on the clip, which takes its tags from these, not the stream.
         '-color_primaries', 'bt709',
         '-color_trc', 'bt709',
         '-colorspace', 'bt709',
         '-color_range', 'tv',
-        '-movflags', '+faststart',
-      ] else ...[
-        '-vf',
-        streamColor,
-        ...encoderArgs(ClipFormat.h264, crf: crf, preset: preset),
-      ],
-      path,
-    ]);
-    p.stdout.drain<void>().ignore();
-    p.stderr.transform(utf8.decoder).listen(errors.write);
-    return StreamEncoder._(p, errors, path);
+        // As the sound is laid in every lane (`muxArgs`).
+        if (wav != null) ...['-c:a', 'aac', '-b:a', '192k', '-ar', '48000'],
+        '-moov_size', '${indexRoom(frames, frames / fps)}',
+        '-bitexact',
+        path,
+      ]);
+      p.stdout.drain<void>().ignore();
+      p.stderr.transform(utf8.decoder).listen(errors.write);
+      return p;
+    }
+
+    return e = StreamEncoder._(path, begin(), errors);
   }
 
-  Future<void> _writing = Future.value();
+  late Future<void> _writing = _started;
+
+  /// FFmpeg, once it has started: for stopping it when the render fails.
+  Future<Process> get started => _started;
 
   /// Writes the next [bytes] of the stream; returns once they are with
-  /// FFmpeg.
+  /// FFmpeg (or kept, before it starts).
   Future<void> add(Uint8List bytes) {
     final last = _writing;
-    return _writing = last.then((_) {
-      _process.stdin.add(bytes);
-      return _process.stdin.flush();
+    return _writing = last.then((_) async {
+      final p = await _started;
+      p.stdin.add(bytes);
+      return p.stdin.flush();
     });
   }
 
   /// Finishes the clip; throws with FFmpeg's errors if it failed.
   Future<void> close() async {
     await _writing;
-    await _process.stdin.close();
-    final code = await _process.exitCode;
+    final p = await _started;
+    await p.stdin.close();
+    final code = await p.exitCode;
     if (code != 0) {
       throw ProcessException('ffmpeg', const [], '$_errors', code);
     }
   }
-
-  /// FFmpeg, for stopping it when the render fails.
-  Process get process => _process;
 }
 
 /// A second isolate writing frames into a named pipe with blocking writes.
