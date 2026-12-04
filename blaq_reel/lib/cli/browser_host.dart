@@ -19,9 +19,11 @@ import 'dart:typed_data';
 import 'package:args/command_runner.dart';
 
 import '../src/clock/frame_encoder.dart';
+import '../src/doc/export.dart' show ExportQuality;
 import '../src/export/job.dart';
 import '../src/export/launch.dart' show appLineMark;
 import '../src/ffmpeg_path.dart';
+import '../src/script/parser.dart';
 import 'categories.dart';
 import 'browser_app.dart' show SoundHostBuild;
 import 'headless_app.dart' show packageRoots;
@@ -102,14 +104,19 @@ File? servedFile(String folder, String path) {
 }
 
 /// Chrome's arguments for a render of [url] in a window of [width] by
-/// [height]: headless, a profile of its own in [profile], and the GPU
-/// asked for even where Chrome's own list would leave it off. [extra]
-/// (`BLAQ_REEL_CHROME_ARGS`) is added as given.
+/// [height] points at [scale] pixels a point: headless, a profile of its
+/// own in [profile], and the GPU asked for even where Chrome's own list
+/// would leave it off. [uncapped] lets frames come as fast as they are
+/// drawn, not at the display's rate: a film taken from the page's canvas
+/// waits for each frame to be shown. [extra] (`BLAQ_REEL_CHROME_ARGS`) is
+/// added as given.
 List<String> chromeArguments({
   required String url,
   required String profile,
   required int width,
   required int height,
+  double scale = 1,
+  bool uncapped = false,
   List<String> extra = const [],
 }) => [
   '--headless=new',
@@ -122,10 +129,42 @@ List<String> chromeArguments({
   '--enable-gpu',
   '--ignore-gpu-blocklist',
   '--window-size=$width,$height',
-  '--force-device-scale-factor=1',
+  '--force-device-scale-factor=${_number(scale)}',
+  if (uncapped) ...['--disable-frame-rate-limit', '--disable-gpu-vsync'],
   ...extra,
   url,
 ];
+
+String _number(double v) =>
+    v == v.roundToDouble() ? '${v.round()}' : v.toString();
+
+/// Points a headless window loses to its own frame, with some to spare:
+/// a 1,100-point window showed 1,013.
+const _windowFrame = 160;
+
+/// The window a film is drawn in when its frames are taken from the page's
+/// canvas: as many points as the film's stage, at as many pixels a point
+/// as the job draws it (2 for the film, about 1 for a draft at half its
+/// size), so the canvas's top left corner is the frame, pixel for pixel.
+/// [script] is the film's `.reel`; one with no size line is 1080 by 1920.
+({int width, int height, double scale}) canvasWindow(
+  String script, {
+  required bool draft,
+}) {
+  var (w, h) = (1080, 1920);
+  final root = parseScript(script).root;
+  if (root?.child('size')?.values['size'] case (final int sw, final int sh)) {
+    (w, h) = (sw, sh);
+  }
+  // As a draft is fitted (draftJob): half the sides, kept even.
+  int half(int px) => (px / 2 / 2).round() * 2;
+  final fit = draft ? FrameFit.of(w, h, half(w), half(h)) : FrameFit.own(w, h);
+  return (
+    width: fit.pointsWidth.ceil(),
+    height: fit.pointsHeight.ceil() + _windowFrame,
+    scale: fit.ratio,
+  );
+}
 
 /// `blaq_reel browser-host`: not for a person to run.
 class BrowserHostCommand extends Command<int> {
@@ -200,6 +239,9 @@ class BrowserHost {
         ? out
         : env['BLAQ_REEL_STILLS_OUT'] ?? '';
     final wantSound = env['BLAQ_REEL_SOUND'] != '0' && stillsOnly.isEmpty;
+    // Each frame taken from the page's canvas and encoded there, unless
+    // BLAQ_REEL_CAPTURE=readback: then read back and sent here.
+    final canvas = env['BLAQ_REEL_CAPTURE'] != 'readback';
     final killed = <Process>[];
     HttpServer? server;
     Directory? profile;
@@ -226,6 +268,7 @@ class BrowserHost {
       String? gpu;
       _Start? start;
       FrameEncoder? encoder;
+      StreamEncoder? fromPage;
       Process? soundHost;
       // Frames come two at a time and may arrive out of order: they are
       // written in theirs.
@@ -293,6 +336,9 @@ class BrowserHost {
                   'script': File(script).readAsStringSync(),
                   'draft': env['BLAQ_REEL_DRAFT'] == '1',
                   'sound': wantSound,
+                  // Whether the page may encode its own canvas.
+                  'capture': canvas ? 'canvas' : 'readback',
+                  'check': ?int.tryParse(env['BLAQ_REEL_CANVAS_CHECK'] ?? ''),
                   if (stillsPick.isNotEmpty) ...{
                     'stills': stillsPick,
                     'stillsOut': stillsOut,
@@ -342,16 +388,43 @@ class BrowserHost {
                 out,
               );
               stem = s.stem;
-              encoder = await FrameEncoder.start(
-                s.file,
-                width: s.width,
-                height: s.height,
-                fps: s.fps,
-                ffmpeg: ffmpeg,
-                preset: s.job?.preset ?? env['BLAQ_REEL_PRESET'] ?? 'medium',
-                crf: s.job?.crf ?? 18,
-              );
-              _say('encoding with ffmpeg');
+            case 'capture':
+              // How the page sends the film: H.264 from its canvas, or
+              // each frame's pixels. Said once, before the first frame.
+              final s = start!;
+              final preset =
+                  s.job?.preset ?? env['BLAQ_REEL_PRESET'] ?? 'medium';
+              final crf = s.job?.crf ?? 18;
+              if (utf8.decode(bytes) == 'canvas') {
+                // A draft keeps the browser's stream; a film is encoded
+                // again, beside the drawing, to the size it always was.
+                final draft = s.job?.quality == ExportQuality.draft;
+                final e = fromPage = await StreamEncoder.start(
+                  s.file,
+                  fps: s.fps,
+                  ffmpeg: ffmpeg,
+                  preset: preset,
+                  crf: crf,
+                  copy: draft,
+                );
+                killed.add(e.process);
+                _say(
+                  draft
+                      ? 'the draft keeps the browser\'s own encoding'
+                      : 'encoding the browser\'s stream again with ffmpeg',
+                );
+              } else {
+                encoder = await FrameEncoder.start(
+                  s.file,
+                  width: s.width,
+                  height: s.height,
+                  fps: s.fps,
+                  ffmpeg: ffmpeg,
+                  preset: preset,
+                  crf: crf,
+                );
+                _say('encoding with ffmpeg');
+              }
             case 'frame':
               final n = int.parse(req.uri.queryParameters['n']!);
               waiting[n] = bytes;
@@ -363,6 +436,10 @@ class BrowserHost {
               }
               // The page waits here while FFmpeg is behind.
               await writing;
+            case 'h264':
+              // The page's stream, in order; it waits while FFmpeg is
+              // behind.
+              await fromPage!.add(bytes);
             case 'still':
               final q = req.uri.queryParameters;
               final name = q['file']!;
@@ -423,15 +500,24 @@ class BrowserHost {
       });
 
       profile = Directory.systemTemp.createTempSync('blaq_reel_chrome');
-      // A draft's frame is a quarter of the film's; the window only has to
-      // be there, the stage is drawn at its own size whatever the window's.
+      // Frames read back are drawn at the stage's own size whatever the
+      // window's; frames taken from the canvas need the window to be the
+      // stage, pixel for pixel (see canvasWindow).
+      final window = canvas && stillsOnly.isEmpty
+          ? canvasWindow(
+              File(script).readAsStringSync(),
+              draft: env['BLAQ_REEL_DRAFT'] == '1',
+            )
+          : (width: 1080, height: 1920, scale: 1.0);
       final chrome = await Process.start(
         chromePath,
         chromeArguments(
           url: 'http://127.0.0.1:${bound.port}/',
           profile: profile.path,
-          width: 1080,
-          height: 1920,
+          width: window.width,
+          height: window.height,
+          scale: window.scale,
+          uncapped: canvas && stillsOnly.isEmpty,
           extra: chromeExtraArguments(env),
         ),
       );
@@ -468,17 +554,19 @@ class BrowserHost {
       }
       final report = pageReport;
       final s = start;
-      if (report == null || s == null || encoder == null) {
+      if (report == null ||
+          s == null ||
+          (encoder == null && fromPage == null)) {
         throw StateError('the page sent no report');
       }
       await writing;
-      if (next != s.frames) {
+      if (fromPage == null && next != s.frames) {
         throw StateError('${s.frames} frames were due and $next came');
       }
       chrome.kill();
       _say('closing the clip');
       final close = Stopwatch()..start();
-      await encoder!.close();
+      await (fromPage?.close() ?? encoder!.close());
       final closed = close.elapsedMicroseconds / 1000;
 
       // The sound: its host has been voicing and timing while the frames
@@ -527,7 +615,7 @@ class BrowserHost {
           'clip': s.file,
           'lane': 'browser',
           'gpu': gpu,
-          'encoder': 'ffmpeg',
+          'encoder': fromPage != null ? 'browser+ffmpeg' : 'ffmpeg',
           'sound': laid,
           'timings': {
             'at': {

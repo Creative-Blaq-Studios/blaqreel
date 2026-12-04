@@ -24,6 +24,7 @@ import 'package:flutter/widgets.dart';
 
 import '../clock/frame_capture.dart';
 import '../clock/frame_clock.dart';
+import '../clock/frame_diff.dart';
 import '../doc/film.dart';
 import '../export/plan.dart';
 import '../export/stills.dart' as plan;
@@ -36,8 +37,10 @@ import '../shot/film_stage.dart';
 import '../shot/shot_stage.dart' show shotPixelRatio;
 import '../sound/captions.dart';
 import '../spec.dart';
+import '../stage3d/flat_transform.dart';
 import '../stage3d/phone_model.dart';
 import '../stage3d/stage.dart';
+import 'page_encoder.dart';
 
 @JS('fetch')
 external JSPromise<_Response> _fetch(JSString url, [_Init? init]);
@@ -242,6 +245,9 @@ class _WebRender {
     final pool = Stage3DPool(spec);
     await _say('the 3D stage is up');
 
+    // Every frame the page shows is counted from its first, so the film
+    // can know the canvas it lands on and wait for each frame there.
+    if (job['capture'] == 'canvas') PageCanvas.watch();
     clock.inApp(
       () => runApp(
         Directionality(
@@ -312,41 +318,131 @@ class _WebRender {
     final total = film.frames;
     final checks = <Map<String, Object?>>[];
     var drawUs = 0, readUs = 0, sendUs = 0, redraws = 0;
-    // A frame's pixels are sent while the next is drawn: at most two wait.
-    final sending = <Future<void>>[];
-    final clockWatch = Stopwatch()..start();
-    clock.hold();
-    var told = -10000;
-    for (var n = 0; n < total; n++) {
-      final one = Stopwatch()..start();
-      redraws += await frames.frame(n);
-      final drawn = one.elapsedMicroseconds;
+    // Each frame taken from the canvas the page shows and encoded here,
+    // where it can be (see PageEncoder); else read back and sent.
+    final taken = job['capture'] == 'canvas'
+        ? await _canvasEncoder(
+            width: width,
+            height: height,
+            fps: film.fps,
+            ratio: ratio,
+          )
+        : (encoder: null, why: 'BLAQ_REEL_CAPTURE=readback');
+    final encoder = taken.encoder;
+    await _post('capture', encoder == null ? 'readback' : 'canvas');
+    // Now and then the canvas is checked against the frame read back.
+    final every = (job['check'] as num?)?.toInt() ?? film.fps * 2;
+    var fromPixels = 0, checked = 0;
+    final apart = <int>[];
+    var sent = Future<void>.value();
+    void send(Uint8List bytes) {
+      if (bytes.isEmpty) return;
+      final last = sent;
+      sent = last.then((_) => _post('h264', bytes));
+    }
+
+    Future<Uint8List> readBack() async {
       final shot = await captureFrame(_stageKey, pixelRatio: ratio);
       if (shot.width != width || shot.height != height) {
         throw StateError(
           'captured ${shot.width}x${shot.height}, not ${width}x$height',
         );
       }
-      final read = one.elapsedMicroseconds;
-      sending.add(_post('frame?n=$n&w=$width&h=$height', shot.rgba));
-      while (sending.length > 2) {
-        await sending.removeAt(0);
-      }
-      final sent = one.elapsedMicroseconds;
-      drawUs += drawn;
-      readUs += read - drawn;
-      sendUs += sent - read;
-      checks.add(frames.check(n, film.frameAt(n)));
-      // A line now and then keeps the command's progress up to date.
-      if (clockWatch.elapsedMilliseconds - told > 500 || n == total - 1) {
-        told = clockWatch.elapsedMilliseconds;
-        unawaited(_say('frame ${n + 1} of $total'));
-      }
+      return shot.rgba;
     }
-    final sendWatch = Stopwatch()..start();
-    await Future.wait(sending);
-    sendUs += sendWatch.elapsedMicroseconds;
-    clock.release();
+
+    if (encoder != null) {
+      // The engine shows only a frame it asked for, and each is taken
+      // once it is on the canvas.
+      FrameClock.drive = FrameDrive.vsync;
+      FrameClock.nextShown = () => PageCanvas.nextShown().timeout(
+        const Duration(seconds: 10),
+        onTimeout: () =>
+            throw StateError('the page\'s canvas showed no frame in 10 s'),
+      );
+      RenderFlatTransform.onCanvas = true;
+    }
+    // A frame's pixels are sent while the next is drawn: at most two wait.
+    final sending = <Future<void>>[];
+    final clockWatch = Stopwatch()..start();
+    clock.hold();
+    var told = -10000;
+    try {
+      for (var n = 0; n < total; n++) {
+        final one = Stopwatch()..start();
+        redraws += await frames.frame(n);
+        final drawn = one.elapsedMicroseconds;
+        final int read;
+        if (encoder != null) {
+          if (RenderFlatTransform.canvasUnsure) {
+            // A layer the canvas may not show whole: this frame is read.
+            encoder.addPixels(n, await readBack());
+            fromPixels++;
+          } else if (every > 0 && n % every == every ~/ 2) {
+            final back = await readBack();
+            final shown = await encoder.readCanvas();
+            checked++;
+            if (valuesApart(back, shown) > back.length ~/ 500) {
+              // Over 0.2% of it differs: a part missing from the canvas.
+              apart.add(n);
+              encoder.addPixels(n, back);
+              fromPixels++;
+            } else {
+              encoder.addCanvas(n);
+            }
+          } else {
+            encoder.addCanvas(n);
+          }
+          while (encoder.waiting > 6) {
+            await FrameClock.realPause(const Duration(milliseconds: 1));
+          }
+          read = one.elapsedMicroseconds;
+          if (n % 30 == 29) send(encoder.take());
+          sendUs += one.elapsedMicroseconds - read;
+        } else {
+          final rgba = await readBack();
+          read = one.elapsedMicroseconds;
+          sending.add(_post('frame?n=$n&w=$width&h=$height', rgba));
+          while (sending.length > 2) {
+            await sending.removeAt(0);
+          }
+          sendUs += one.elapsedMicroseconds - read;
+        }
+        drawUs += drawn;
+        readUs += read - drawn;
+        checks.add(frames.check(n, film.frameAt(n)));
+        // A line now and then keeps the command's progress up to date.
+        if (clockWatch.elapsedMilliseconds - told > 500 || n == total - 1) {
+          told = clockWatch.elapsedMilliseconds;
+          unawaited(_say('frame ${n + 1} of $total'));
+        }
+      }
+      final sendWatch = Stopwatch()..start();
+      if (encoder != null) {
+        await encoder.finish();
+        send(encoder.take());
+        await sent;
+      }
+      await Future.wait(sending);
+      sendUs += sendWatch.elapsedMicroseconds;
+    } catch (_) {
+      encoder?.stop();
+      rethrow;
+    } finally {
+      FrameClock.drive = FrameDrive.direct;
+      FrameClock.nextShown = null;
+      RenderFlatTransform.onCanvas = false;
+      clock.release();
+    }
+    if (apart.isNotEmpty) {
+      await _say(
+        'warning: the page\'s canvas did not match the frame read back at '
+        '${apart.length} of $checked checks (frame${apart.length == 1 ? '' : 's'} '
+        '${apart.take(8).join(', ')}${apart.length > 8 ? ', …' : ''}); '
+        'those frames were read back, the others between them were not. '
+        'Render again with BLAQ_REEL_CAPTURE=readback, and report it',
+      );
+    }
     final per = total * 1000.0;
     await _post(
       'report',
@@ -384,6 +480,16 @@ class _WebRender {
           'toFfmpeg': sendUs / per,
         },
         'settleRedraws': redraws,
+        'capture': {
+          'from': encoder == null ? 'readback' : 'canvas',
+          'why': ?taken.why,
+          if (encoder != null) ...{
+            'bitrate': encoder.bitrate,
+            'framesReadBack': fromPixels,
+            'checked': checked,
+            'apart': apart,
+          },
+        },
         'compiledTo': kIsWasm ? 'wasm' : 'js',
         'droppedEngineFrames': clock.dropped,
         'ignoredPointerEvents': clock.ignoredPointers,
@@ -402,6 +508,51 @@ class _WebRender {
         'checks': checks,
       }),
     );
+  }
+
+  /// The page's encoder for a film of [width] by [height] at [fps], drawn
+  /// at [ratio] pixels a point; or null, and why, where the frames cannot
+  /// be taken from its canvas and are read back instead.
+  Future<({PageEncoder? encoder, String? why})> _canvasEncoder({
+    required int width,
+    required int height,
+    required int fps,
+    required double ratio,
+  }) async {
+    final view = ui.PlatformDispatcher.instance.implicitView;
+    final (cw, ch) = PageCanvas.size;
+    final String why;
+    if (view == null) {
+      why = 'the page has no view';
+    } else if ((view.devicePixelRatio - ratio).abs() > 1e-6) {
+      why =
+          'the window draws ${view.devicePixelRatio} pixels a point, the '
+          'film $ratio';
+    } else if (PageCanvas.shown == 0) {
+      why = 'the page shows its frames some other way';
+    } else if (PageCanvas.count != 1) {
+      why = 'the page draws on ${PageCanvas.count} canvases';
+    } else if (cw < width || ch < height) {
+      why = 'the canvas (${cw}x$ch) is smaller than the frame';
+    } else {
+      try {
+        final encoder = await PageEncoder.start(
+          width: width,
+          height: height,
+          fps: fps,
+        );
+        await _say(
+          'taking each frame from the page\'s canvas, encoded by the '
+          'browser (${(encoder.bitrate / 1e6).toStringAsFixed(1)} Mbps)',
+        );
+        return (encoder: encoder, why: null);
+      } on PageEncoderUnavailable catch (e) {
+        await _say('note: each frame is read back: ${e.why}');
+        return (encoder: null, why: e.why);
+      }
+    }
+    await _say('note: each frame is read back: $why');
+    return (encoder: null, why: why);
   }
 
   /// Draws the stills [pick] asks of [film] and sends them, with their

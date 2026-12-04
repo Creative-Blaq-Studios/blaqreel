@@ -513,10 +513,106 @@ class RenderFlatTransform extends RenderTransform {
     super.dispose();
   }
 
+  /// Whether what is painted is shown on a browser's own canvas and taken
+  /// from there, rather than read back as a picture (the browser lane
+  /// encoding in the page).
+  ///
+  /// Why it matters here: before a browser's engine paints to its canvas it
+  /// measures the scene on a recording canvas, and there it clips what is
+  /// under a matrix filter to the filter's bounds *after* the filter, in the
+  /// points the picture is drawn in *before* it; every picture that misses
+  /// that clip is then left out. The flat picture is drawn in one place and
+  /// laid in another, so its pictures were culled by where the layer lands:
+  /// a lifted part drew as nothing, and a phone lost its status bar and its
+  /// lower buttons. A scene read back as a picture is not measured, which is
+  /// why only the canvas showed it.
+  ///
+  /// So, when this is true, each filter is given room: a rect of nothing
+  /// drawn under it, as large as what the filter must take to cover the
+  /// flat picture ([canvasRoom]), which widens the filter's bounds until
+  /// every picture of the flat picture is kept. A layer that cannot be given
+  /// room (its horizon crosses the flat picture, or the room would be
+  /// enormous) is counted in [canvasUnsure], and the frame is read back as a
+  /// picture instead.
+  static bool onCanvas = false;
+
+  /// Whether a layer now painted may not show whole on a browser's canvas
+  /// (see [onCanvas]): the frame is to be read back as a picture.
+  static bool get canvasUnsure => _unsure.isNotEmpty;
+
+  // The boxes whose last paint could not be given room.
+  static final _unsure = <RenderFlatTransform>{};
+
+  /// The most a filter's room may span, in points: past it the offscreen
+  /// pass a browser makes for the filter would be too large to be worth it.
+  static const mostRoom = 4096.0;
+
+  /// The rect that a matrix filter of [m] must be given for its bounds to
+  /// hold [target]: the bounds of every point [m] brings onto [target].
+  /// Null when there is none worth drawing: [m] cannot be undone, part of
+  /// [target] lies at or past the horizon of [m] (nothing in front of the
+  /// eye lands there), or the rect would span more than [mostRoom].
+  static Rect? canvasRoom(Matrix4 m, Rect target) {
+    if (target.isEmpty || !target.isFinite) return null;
+    final s = m.storage;
+    final a = s[0], b = s[4], c = s[12];
+    final d = s[1], e = s[5], f = s[13];
+    final g = s[3], h = s[7], i = s[15];
+    final det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+    if (det == 0 || !det.isFinite) return null;
+    // The inverse of the 3 x 3 homography, up to det: its adjugate.
+    final sign = det.sign;
+    double x(Offset q) =>
+        (e * i - f * h) * q.dx + (c * h - b * i) * q.dy + (b * f - c * e);
+    double y(Offset q) =>
+        (f * g - d * i) * q.dx + (a * i - c * g) * q.dy + (c * d - a * f);
+    // Positive where q is where a point in front of the eye lands, and
+    // nearing 0 at the horizon, where that point runs off to the distance.
+    double w(Offset q) =>
+        sign *
+        ((d * h - e * g) * q.dx + (b * g - a * h) * q.dy + (a * e - b * d));
+    final corners = [
+      target.topLeft,
+      target.topRight,
+      target.bottomRight,
+      target.bottomLeft,
+    ];
+    final ws = [for (final q in corners) w(q)];
+    final most = ws.reduce(math.max);
+    // A corner whose point is over 20 times as far as the nearest's is as
+    // good as on the horizon.
+    if (!(most > 0) || ws.any((v) => !(v > most / 20))) return null;
+    var l = double.infinity, t = double.infinity;
+    var r = -double.infinity, bottom = -double.infinity;
+    for (var k = 0; k < 4; k++) {
+      final px = sign * x(corners[k]) / ws[k],
+          py = sign * y(corners[k]) / ws[k];
+      l = math.min(l, px);
+      t = math.min(t, py);
+      r = math.max(r, px);
+      bottom = math.max(bottom, py);
+    }
+    final room = Rect.fromLTRB(
+      l.floorToDouble() - 1,
+      t.floorToDouble() - 1,
+      r.ceilToDouble() + 1,
+      bottom.ceilToDouble() + 1,
+    );
+    if (!room.isFinite || room.longestSide > mostRoom) return null;
+    return room;
+  }
+
+  @override
+  void detach() {
+    _unsure.remove(this);
+    super.detach();
+  }
+
   @override
   void paint(PaintingContext context, Offset offset) {
     final child = this.child;
     if (child == null) return;
+    _unsure.remove(this);
     final effective = Matrix4.identity();
     applyPaintTransform(child, effective);
     final det = effective.determinant();
@@ -536,9 +632,12 @@ class RenderFlatTransform extends RenderTransform {
     if (plan == null) {
       _clip.layer = null;
       _moveBack.layer = null;
-      _lay(context, offset, effective, place);
+      _lay(context, offset, effective, place, clip);
       return;
     }
+    // A clip of its own round where the picture lands, and at times a pass
+    // of its own: a canvas culls the flat picture's parts against both.
+    if (onCanvas) _unsure.add(this);
     final turn = plan.turn;
     final onto = turn == null ? effective : (turn.clone()..multiply(effective));
     void clipped(PaintingContext context, Offset offset) {
@@ -546,7 +645,7 @@ class RenderFlatTransform extends RenderTransform {
         true,
         offset,
         plan.clip,
-        (context, offset) => _lay(context, offset, onto, place),
+        (context, offset) => _lay(context, offset, onto, place, null),
         oldLayer: _clip.layer,
       );
     }
@@ -573,12 +672,14 @@ class RenderFlatTransform extends RenderTransform {
         ..translateByDouble(-offset.dx, -offset.dy, 0, 1);
 
   // Paints the child flat where [place] puts it, and lays that picture on
-  // [onto] (the child's points to this box's).
+  // [onto] (the child's points to this box's). [clip] is the clip above, in
+  // this box's points, when it is a rect here.
   void _lay(
     PaintingContext context,
     Offset offset,
     Matrix4 onto,
     FlatPlacement place,
+    Rect? clip,
   ) {
     final child = this.child!;
     // The picture is drawn larger or smaller by a pure scale and moved by
@@ -599,7 +700,21 @@ class RenderFlatTransform extends RenderTransform {
       filterLayer = ImageFilterLayer(imageFilter: filter);
       layer = filterLayer;
     }
+    // See [onCanvas]: room for what of the flat picture the clip above
+    // keeps, which is all a canvas is asked to show of it.
+    Rect? room;
+    if (onCanvas) {
+      var flat = place.rectOf(size);
+      if (clip != null) flat = flat.intersect(clip);
+      if (flat.width > 0 && flat.height > 0) {
+        room = canvasRoom(m, flat.shift(offset));
+        if (room == null) _unsure.add(this);
+      }
+    }
     context.pushLayer(filterLayer, (context, offset) {
+      if (room != null) {
+        context.canvas.drawRect(room, Paint()..color = const Color(0x00000000));
+      }
       // A clip that cuts nothing, first: the engine holds a layer's image
       // filter back until a clip or a transform other than a move needs
       // it, and culls whatever it meets before then to the clip above as

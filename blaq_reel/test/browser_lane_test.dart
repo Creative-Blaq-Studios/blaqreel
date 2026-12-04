@@ -224,6 +224,46 @@ Info: The unavailable library 'dart:ffi' is imported through these packages:
       expect(args[at + 1], isNot(startsWith('android')));
     });
 
+    test('Given a film taken from the canvas, then Chrome\'s window is its '
+        'stage at the job\'s pixels a point, and frames are not capped', () {
+      // Given a tall film, a wide one, and a script with no size line
+      const tall = 'film launch\n  size 1080×1920\n';
+      const wide = 'film launch\n  size 1920×1080\n';
+      const bare = 'film launch\n';
+
+      // When
+      final film = canvasWindow(tall, draft: false);
+      final draft = canvasWindow(tall, draft: true);
+      final wideFilm = canvasWindow(wide, draft: false);
+      final args = chromeArguments(
+        url: 'http://127.0.0.1:4000/',
+        profile: '/tmp/p',
+        width: film.width,
+        height: film.height,
+        scale: film.scale,
+        uncapped: true,
+      );
+
+      // Then the stage's points (and room for the window's own frame), at
+      // 2 pixels a point for the film and 1 for a draft at half its size
+      expect(film.width, 540);
+      expect(film.height, greaterThanOrEqualTo(960 + 100));
+      expect(film.scale, 2);
+      expect(draft.width, 540);
+      expect(draft.scale, 1);
+      expect(wideFilm.width, 960);
+      expect(canvasWindow(bare, draft: false).width, 540);
+      expect(
+        args,
+        containsAll([
+          '--window-size=540,${film.height}',
+          '--force-device-scale-factor=2',
+          '--disable-frame-rate-limit',
+          '--disable-gpu-vsync',
+        ]),
+      );
+    });
+
     test('Given BLAQ_REEL_CHROME_ARGS, then its arguments are added; as '
         'root on Linux, --no-sandbox too, once', () {
       // When

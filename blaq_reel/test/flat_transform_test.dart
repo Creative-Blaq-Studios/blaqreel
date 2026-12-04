@@ -508,6 +508,128 @@ void main() {
       }
     });
   });
+  group('RenderFlatTransform on a browser\'s canvas', () {
+    // Each point of [target] taken back through [m], as the engine does
+    // when it clips what is under the filter.
+    List<Offset> back(Matrix4 m, Rect target) {
+      final inv = Matrix4.inverted(m);
+      return [
+        for (final q in [
+          target.topLeft,
+          target.topRight,
+          target.bottomLeft,
+          target.bottomRight,
+          target.center,
+        ])
+          MatrixUtils.transformPoint(inv, q),
+      ];
+    }
+
+    test('Given no transform, then the room is the target, a point wider', () {
+      // When
+      final room = RenderFlatTransform.canvasRoom(
+        Matrix4.identity(),
+        const Rect.fromLTWH(10, 20, 100, 50),
+      );
+
+      // Then
+      expect(room, const Rect.fromLTRB(9, 19, 111, 71));
+    });
+
+    test('Given a tilt with perspective, then the room holds every point '
+        'the filter brings onto the target', () {
+      // Given
+      final m = _tilted();
+      const target = Rect.fromLTWH(0, 0, 393, 852);
+
+      // When
+      final room = RenderFlatTransform.canvasRoom(m, target);
+
+      // Then
+      expect(room, isNotNull);
+      for (final p in back(m, target)) {
+        expect(room!.contains(p), isTrue, reason: '$p in $room');
+      }
+      // Whole points, so the drawing under the filter stays on the grid.
+      for (final v in [room!.left, room.top, room.right, room.bottom]) {
+        expect(v, v.roundToDouble());
+      }
+    });
+
+    test('Given a target reaching the horizon, or a room past the most, '
+        'then there is none: the frame is read back instead', () {
+      // Given a plane running off to the distance (however far along it,
+      // it lands left of x = 100, so a target past that is its horizon), and
+      // one shrunk a hundred times (its room would be 10,000 points across)
+      final edgeOn = Matrix4.identity()..setEntry(3, 0, 0.01);
+      final shrunk = Matrix4.diagonal3Values(0.01, 0.01, 1);
+
+      // Then
+      expect(
+        RenderFlatTransform.canvasRoom(
+          edgeOn,
+          const Rect.fromLTWH(0, 0, 200, 50),
+        ),
+        isNull,
+      );
+      expect(
+        RenderFlatTransform.canvasRoom(
+          shrunk,
+          const Rect.fromLTWH(0, 0, 100, 100),
+        ),
+        isNull,
+      );
+    });
+
+    testWidgets('Given a tilted layer on the canvas, then it is drawn with '
+        'room, sure; off the canvas, exactly as before', (tester) async {
+      Future<int> pictures() async {
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: ClipRect(
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: FlatTransform(
+                  transform: _tilted(),
+                  child: const SizedBox(
+                    width: 120,
+                    height: 60,
+                    child: ColoredBox(color: Color(0xFF3366FF)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final layer = tester.binding.renderViews.first.debugLayer!;
+        var n = 0;
+        void walk(Layer l) {
+          if (l is PictureLayer) n++;
+          if (l is ContainerLayer) {
+            for (Layer? c = l.firstChild; c != null; c = c.nextSibling) {
+              walk(c);
+            }
+          }
+        }
+
+        walk(layer);
+        await tester.pumpWidget(const SizedBox());
+        return n;
+      }
+
+      // When drawn off the canvas, then on it
+      final before = await pictures();
+      RenderFlatTransform.onCanvas = true;
+      addTearDown(() => RenderFlatTransform.onCanvas = false);
+      final onCanvas = await pictures();
+
+      // Then one more picture (the room under the filter), and nothing
+      // left unsure once the layer is gone
+      expect(onCanvas, before + 1);
+      expect(RenderFlatTransform.canvasUnsure, isFalse);
+    });
+  });
 }
 
 /// The homography of a 393 × 852 screen lying along a tunnel wall [away]

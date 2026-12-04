@@ -17,6 +17,21 @@
   with no graphics card (Chromium's software renderer: the runner's pace
   there, 0.988 SSIM against the runner's draft); not yet on Windows, or
   on Linux with a graphics card.
+- **The browser lane takes each frame from the page's canvas.** A frame
+  read back off the GPU and sent to FFmpeg as pixels spent over a third of
+  its time on that. Now the frame is handed, where it is, to Chrome's own
+  hardware H.264 encoder; a film's stream is encoded again by FFmpeg as it
+  arrives, so the file is the size it was, and a draft keeps Chrome's.
+  Khumio's 900-frame film drew in 35 s against 48 s, its draft in 10 s
+  against 14 s. A layer the canvas may not show whole is read back, the
+  canvas is checked against the frame read back every two seconds of
+  film, and a browser with no hardware encoder reads every frame back as
+  before; `BLAQ_REEL_CAPTURE=readback` asks for that.
+- **Lifted parts and a phone's edges on a browser's canvas.** Chrome's
+  compositor cut what is under a tilted layer to where the layer lands
+  while measuring it where it is drawn, so a lifted part, a phone's status
+  bar and its lower buttons were left off the canvas. Each tilted layer
+  is now given room for both.
 - **A part that matches nothing no longer stops the film.** After ten
   seconds (and 30 drawings) it is left out with a warning that says what
   the screen draws instead, and the render goes on, so every such part of

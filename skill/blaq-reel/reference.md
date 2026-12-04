@@ -1084,10 +1084,30 @@ Windows, or on a Linux machine with a graphics card.**
   headless on a profile of its own (`BLAQ_REEL_CHROME` names the Chrome,
   `BLAQ_REEL_CHROME_ARGS` adds arguments; as root on Linux, in a
   container, `--no-sandbox` is added, since Chrome does not start there
-  with its sandbox on), and takes each frame's pixels
-  from the page, which it encodes with FFmpeg. The log says what Chrome
+  with its sandbox on). The log says what Chrome
   draws with (`drawing on the GPU: …`), and warns when that is the CPU
   (`SwiftShader`, `llvmpipe`): the lane is only worth it on a GPU.
+- **How a frame leaves the page.** Each frame is taken from the page's own
+  canvas, where it is already on the GPU, and encoded by Chrome's
+  hardware H.264 encoder (WebCodecs); reading a frame back off the GPU
+  was over a third of its time. Chrome's window is then the film's stage,
+  pixel for pixel (its points from the script's `size`, at 2 pixels a
+  point for the film and 1 for a draft). A film's stream is encoded again
+  by FFmpeg as it arrives, with the film's own settings, so the file is
+  the size and quality the other lanes write; a draft keeps Chrome's
+  stream as it is (larger, and nothing encoding beside the drawing). The
+  log says `taking each frame from the page's canvas`. A frame with a
+  layer the canvas may not show whole (one seen so steeply its horizon
+  crosses it) is read back instead, and every two seconds of film the
+  canvas is checked against the frame read back; a frame that differs is
+  read back and the render ends with a warning naming them. Where Chrome
+  has no hardware H.264 encoder, or its window does not match, every
+  frame is read back and sent to FFmpeg, as before, with a `note:` that
+  says why. `BLAQ_REEL_CAPTURE=readback` asks for that way; the report's
+  `capture` says which way was taken, and how many frames were read
+  back. Measured on an Apple M4, Khumio's 900-frame film: the frames 35 s
+  against 48 s read back, its draft 10 s against 14 s, the same file
+  size, and every check alike.
 - **The sound** is made beside the frames by a small program of its own
   (`app_reels/editor/build/sound_host/`, compiled once from BlaqReel with
   `flutter build bundle`, which builds nothing native, and started in
@@ -1095,13 +1115,13 @@ Windows, or on a Linux machine with a graphics card.**
   captions are on the frames, and the mix is laid under the film once it
   is encoded. On a machine Flutter ships no runner for, the film is silent
   and the log says so.
-- **Not in this lane yet:** stills (`stills`, `render --stills`), `export`
+- **Not in this lane yet:** `export`
   and `repeat` (each says so and names `--lane headless`), motion blur (a
   film that asks for it is drawn without, with a note), the warm-up pass,
   kept segments, frame hashes (`frameSha256` is empty in the report),
   swapped grounds (`BLAQ_REEL_GROUNDS`), and pictures or device clips a
   film reads from files. The report is the other lanes' with `lane:
-  browser`, `gpu` and `compiledTo`.
+  browser`, `gpu`, `compiledTo` and `capture`.
 
 **Where the Mac build is.** The editor package's
 `app_reels/editor/build/macos/Build/Products/<Mode>/*.app`, made with
@@ -1254,6 +1274,10 @@ FFmpeg to use; else reel.yaml's `ffmpeg` when that file is there, else
 `/opt/homebrew/bin/ffmpeg`, else `ffmpeg` on the PATH; the app looks the
 same way when it is launched from the editor), `BLAQ_REEL_GROUNDS` (swap grounds), `BLAQ_REEL_SOUND=0` (no sound),
 `BLAQ_REEL_PRESET` (libx264's preset, `medium`; FFmpeg's path only),
+`BLAQ_REEL_CAPTURE=readback` (the browser lane reads each frame back
+instead of taking it from the page's canvas), `BLAQ_REEL_CANVAS_CHECK`
+(the browser lane: frames between checks of the canvas against the frame
+read back, two seconds of film by default; `0` for none),
 `BLAQ_REEL_ENCODER=ffmpeg|native` (what encodes an H.264 film: `ffmpeg`,
 the default, pipes raw frames to libx264; `native` is the Mac's own encoder
 inside the app, compiled once with `swiftc` into

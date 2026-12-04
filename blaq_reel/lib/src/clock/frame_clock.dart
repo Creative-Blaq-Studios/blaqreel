@@ -216,8 +216,9 @@ class FrameClock extends WidgetsFlutterBinding {
 
   /// Draws one frame at [t] on the clock (from the hold), which must not be
   /// before the last. Timers due by [t] fire first, in order. With
-  /// [FrameDrive.vsync] the frame waits for the display and is shown.
-  Future<void> step(Duration t, {FrameDrive drive = FrameDrive.direct}) async {
+  /// [FrameDrive.vsync] the frame waits for the display and is shown; with
+  /// no [drive] named it is driven as [FrameClock.drive] says.
+  Future<void> step(Duration t, {FrameDrive? drive}) async {
     assert(_held, 'hold() the clock before stepping it');
     if (t < _now) {
       throw ArgumentError.value(t, 't', 'before the last frame at $_now');
@@ -230,7 +231,7 @@ class FrameClock extends WidgetsFlutterBinding {
 
   /// Draws the frame at the clock's time again, without moving it: after
   /// something finished off the clock (a picture decoded).
-  Future<void> redraw({FrameDrive drive = FrameDrive.direct}) => _frame(drive);
+  Future<void> redraw({FrameDrive? drive}) => _frame(drive);
 
   /// Waits (in real time) for work a frame started that finishes off the
   /// clock: messages to the platform (assets being read), pictures being
@@ -242,7 +243,7 @@ class FrameClock extends WidgetsFlutterBinding {
     bool Function()? busy,
     Duration timeout = const Duration(seconds: 20),
     Duration poll = const Duration(milliseconds: 1),
-    FrameDrive drive = FrameDrive.direct,
+    FrameDrive? drive,
   }) async {
     var redraws = 0;
     final watch = Stopwatch()..start();
@@ -301,15 +302,35 @@ class FrameClock extends WidgetsFlutterBinding {
     }
   }
 
-  Future<void> _frame(FrameDrive drive) async {
+  /// How a held frame is driven when a [step], a [redraw] or a [settle]
+  /// names no drive. [FrameDrive.vsync] is for a render that takes its
+  /// pictures from what the window shows (a browser's canvas, handed to the
+  /// browser's own video encoder): only a frame the engine asked for is
+  /// shown.
+  static FrameDrive drive = FrameDrive.direct;
+
+  /// Called before each frame driven by [FrameDrive.vsync], for a future
+  /// that completes once that frame is on screen; the frame is not done
+  /// until it has. Null (the default) waits for nothing.
+  ///
+  /// Why: an engine may show a frame some time after it was drawn (a
+  /// browser's waits on the picture being handed to its canvas), and one
+  /// that is sent a second frame meanwhile shows only the later. A render
+  /// that reads the screen needs every frame there, in turn.
+  static Future<void> Function()? nextShown;
+
+  Future<void> _frame(FrameDrive? asked) async {
+    final drive = asked ?? FrameClock.drive;
     _wantsFrame = false;
     final raw = _rawBase + _now;
     if (drive == FrameDrive.vsync) {
+      final shown = nextShown?.call();
       final done = _vsyncFrame = Completer<void>();
       _stepRaw = raw;
       ensureFrameCallbacksRegistered();
       platformDispatcher.scheduleFrame();
       await done.future;
+      if (shown != null) await shown;
       await _paceGpu();
       return;
     }

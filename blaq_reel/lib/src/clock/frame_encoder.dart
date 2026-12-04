@@ -190,6 +190,99 @@ class FrameEncoder {
   }
 }
 
+/// Writes an H.264 stream (Annex B, no B-frames: what a browser's own
+/// encoder writes) into an H.264 clip as it arrives: encoded again with the
+/// film's own settings, so the file is the size and kind every lane writes;
+/// or, with `copy`, put in the clip as it is (a draft: no encoding beside
+/// the drawing, which would slow it, and a larger file).
+class StreamEncoder {
+  StreamEncoder._(this._process, this._errors, this.path);
+
+  final Process _process;
+  final StringBuffer _errors;
+
+  /// Where the clip is written.
+  final String path;
+
+  /// The stream's colour as a browser encodes a canvas (BT.709 at video
+  /// range, tagged with sRGB's transfer), tagged the way [colorFilter] tags
+  /// a clip made from pixels: the same pictures, labelled alike.
+  static const streamColor =
+      'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:'
+      'range=tv';
+
+  /// The same tags for a stream put in the clip as it is: set in the
+  /// stream itself (BT.709 primaries, transfer and matrix, video range).
+  static const streamTags =
+      'h264_metadata=colour_primaries=1:transfer_characteristics=1:'
+      'matrix_coefficients=1:video_full_range_flag=0';
+
+  /// Starts FFmpeg writing an H.264 clip to [path] from a stream of [fps]
+  /// frames a second: encoded again, or as it is when [copy].
+  static Future<StreamEncoder> start(
+    String path, {
+    required int fps,
+    String ffmpeg = 'ffmpeg',
+    int crf = 18,
+    String preset = 'medium',
+    bool copy = false,
+  }) async {
+    File(path).parent.createSync(recursive: true);
+    final errors = StringBuffer();
+    final p = await Process.start(ffmpeg, [
+      '-y',
+      '-loglevel', 'error', //
+      // The rate before the format: a raw stream has no times of its own.
+      '-r', '$fps',
+      '-f', 'h264',
+      '-i', 'pipe:0',
+      if (copy) ...[
+        '-c:v', 'copy', //
+        '-bsf:v', streamTags,
+        // And on the clip, which takes its tags from these, not the stream.
+        '-color_primaries', 'bt709',
+        '-color_trc', 'bt709',
+        '-colorspace', 'bt709',
+        '-color_range', 'tv',
+        '-movflags', '+faststart',
+      ] else ...[
+        '-vf',
+        streamColor,
+        ...encoderArgs(ClipFormat.h264, crf: crf, preset: preset),
+      ],
+      path,
+    ]);
+    p.stdout.drain<void>().ignore();
+    p.stderr.transform(utf8.decoder).listen(errors.write);
+    return StreamEncoder._(p, errors, path);
+  }
+
+  Future<void> _writing = Future.value();
+
+  /// Writes the next [bytes] of the stream; returns once they are with
+  /// FFmpeg.
+  Future<void> add(Uint8List bytes) {
+    final last = _writing;
+    return _writing = last.then((_) {
+      _process.stdin.add(bytes);
+      return _process.stdin.flush();
+    });
+  }
+
+  /// Finishes the clip; throws with FFmpeg's errors if it failed.
+  Future<void> close() async {
+    await _writing;
+    await _process.stdin.close();
+    final code = await _process.exitCode;
+    if (code != 0) {
+      throw ProcessException('ffmpeg', const [], '$_errors', code);
+    }
+  }
+
+  /// FFmpeg, for stopping it when the render fails.
+  Process get process => _process;
+}
+
 /// A second isolate writing frames into a named pipe with blocking writes.
 class _FifoWriter {
   _FifoWriter._(this._isolate, this._to, this._from, this._path);
