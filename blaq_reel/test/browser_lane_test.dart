@@ -224,6 +224,38 @@ Info: The unavailable library 'dart:ffi' is imported through these packages:
       expect(args[at + 1], isNot(startsWith('android')));
     });
 
+    test('Given a sound host built after a change it does not read, when '
+        'its kernel is older than that change, then it is current; and a '
+        'change to a file it read makes it stale', () {
+      // Given a built host whose depfile names one file (with a space)
+      final b = SoundHostBuild(app.path);
+      final read = File('${app.path}/my lib/sound.dart')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('// read');
+      final other = File('${app.path}/stage.dart')..writeAsStringSync('// not');
+      File(b.kernel)
+        ..createSync(recursive: true)
+        ..writeAsStringSync('kernel');
+      File(
+        '${b.folder}/bundle.d',
+      ).writeAsStringSync('${b.kernel}: ${read.path.replaceAll(' ', r'\ ')}\n');
+      final stamp = File('${b.folder}/build.json')
+        ..writeAsStringSync(jsonEncode({'version': b.flutter?.version}));
+      final t = DateTime.now();
+      File(b.kernel).setLastModifiedSync(t.subtract(const Duration(hours: 2)));
+      other.setLastModifiedSync(t.subtract(const Duration(hours: 1)));
+      read.setLastModifiedSync(t.subtract(const Duration(hours: 1)));
+      stamp.setLastModifiedSync(t);
+
+      // When, Then: the kernel's age alone does not make it stale
+      expect(depfileInputs('${b.folder}/bundle.d'), [read.path]);
+      expect(b.staleBecause(), isNull);
+
+      // When the file it read changes, Then it is stale
+      read.setLastModifiedSync(t.add(const Duration(minutes: 1)));
+      expect(b.staleBecause(), 'sound.dart changed');
+    });
+
     test('Given a film taken from the canvas, then Chrome\'s window is its '
         'stage at the job\'s pixels a point, and frames are not capped', () {
       // Given a tall film, a wide one, and a script with no size line

@@ -23,6 +23,13 @@
   picture. Khumio's launch film, three hidden phones in one scene, drew in
   23 s against 32 s in the browser lane, every frame the same. In every
   lane.
+- **The sound host is built once.** Whether it needed building again was
+  judged by its kernel's date against BlaqReel's files, but Flutter leaves
+  the kernel untouched when nothing it is made from changed: once any
+  BlaqReel file was newer (the 3D stage, the page), every render after
+  built it again, a minute or more each time. It is now judged against
+  the time of its last build, and only by the files the build read (its
+  depfile); Flutter's own files are left to the version check.
 - **Two stalls out of every browser frame.** Profiling the page showed
   most of a frame was spent waiting, not drawing. The GPU pacing every
   lane uses (a one-pixel picture read back) stalled the page until the

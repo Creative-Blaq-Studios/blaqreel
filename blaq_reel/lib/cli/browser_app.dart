@@ -321,12 +321,34 @@ class SoundHostBuild {
     }
     final now = flutter;
     if (now != null && was != now.version) return 'Flutter changed';
+    // Against the stamp, written after every build: Flutter leaves the
+    // kernel untouched when nothing it is made from changed, so the
+    // kernel's own time would call it stale on every run after.
+    final at = stamp.existsSync()
+        ? stamp.lastModifiedSync()
+        : built.lastModifiedSync();
+    // What the build read, from its depfile: a change anywhere else in
+    // BlaqReel (the 3D stage, the page) does not touch the sound host.
+    // Flutter's own files are left to the version check above (each run
+    // of `flutter` touches its engine stamp).
+    final inputs = depfileInputs('$folder/bundle.d');
+    if (inputs != null) {
+      for (final f in inputs) {
+        if (now != null && f.startsWith(now.root)) continue;
+        final file = File(f);
+        if (file.existsSync() && file.lastModifiedSync().isAfter(at)) {
+          return f.contains('/blaq_reel/') || f.contains(r'\blaq_reel\')
+              ? 'BlaqReel changed'
+              : '${f.split(RegExp(r'[/\\]')).last} changed';
+        }
+      }
+      return null;
+    }
     final config = from.packageConfig;
     final lib = config == null
         ? null
         : packageRoots(config.readAsStringSync(), config.uri)['blaq_reel'];
     if (lib != null) {
-      final at = built.lastModifiedSync();
       for (final f in Directory('$lib/lib').listSync(recursive: true)) {
         if (f is File &&
             f.path.endsWith('.dart') &&
@@ -562,4 +584,35 @@ Future<String> ensureBrowserApp({
     }
   }
   return b.folder;
+}
+
+/// The files a build read, from the Make-style depfile Flutter writes
+/// (`outputs: inputs`, a space in a path escaped with a backslash); null
+/// when there is none, or it does not read.
+List<String>? depfileInputs(String path) {
+  final String text;
+  try {
+    text = File(path).readAsStringSync();
+  } on Object {
+    return null;
+  }
+  final colon = text.indexOf(': ');
+  if (colon < 0) return null;
+  final out = <String>[];
+  final b = StringBuffer();
+  final s = text.substring(colon + 2);
+  for (var i = 0; i < s.length; i++) {
+    final c = s[i];
+    if (c == r'\' && i + 1 < s.length && s[i + 1] == ' ') {
+      b.write(' ');
+      i++;
+    } else if (c == ' ' || c == '\n' || c == '\r') {
+      if (b.isNotEmpty) out.add(b.toString());
+      b.clear();
+    } else {
+      b.write(c);
+    }
+  }
+  if (b.isNotEmpty) out.add(b.toString());
+  return out.isEmpty ? null : out;
 }
