@@ -138,6 +138,12 @@ class SceneStageHandle extends ShotStageHandle {
   }
 
   @override
+  bool leftOut(int i) {
+    final at = _part(i);
+    return at?.$1.leftOut(at.$2) ?? false;
+  }
+
+  @override
   List<Offset>? outline(String id) => _of(id).outline(id);
 
   @override
@@ -216,6 +222,9 @@ class LiveSceneHandle extends ShotStageHandle {
 
   @override
   PartKind? kindOf(int i) => of()?.kindOf(i);
+
+  @override
+  bool leftOut(int i) => of()?.leftOut(i) ?? false;
 
   @override
   List<Offset>? outline(String id) => of()?.outline(id);

@@ -20,9 +20,24 @@
 - **A part that matches nothing no longer stops the film.** After ten
   seconds (and 30 drawings) it is left out with a warning that says what
   the screen draws instead, and the render goes on, so every such part of
-  a film is named in one render and listed again in the summary. It
-  stopped the render before, so a film with three wrong parts took three
-  failed renders to find them.
+  a film is named in one render, once each (the summary's `part … was
+  never found` line is kept for a part nothing else named). It stopped
+  the render before, so a film with three wrong parts took three failed
+  renders to find them.
+- **A part is found in a browser by the name its code gives it.** A
+  browser build tells two classes of one name apart with a number
+  (`BudgetRow`, `BudgetRow0`), so `part BudgetRow` matched nothing there
+  when the screen's own class was the numbered one. A name followed only
+  by digits now answers to the name in a browser build, as both classes
+  do in every other build.
+- **Stills from the middle of a film no longer wait on the scene before.**
+  A stills run starts where its scene first shows, while the scene before
+  is still leaving; that one is mounted without its own actions having
+  played, so a part its screen draws only after them (a row made by what
+  was typed) was waited for (ten seconds, then a warning that it was left
+  out of the film, which it is not; before that, an error). It is now
+  left out of those frames at once and without a word: no still is taken
+  of them.
 - **`init --lane <lane>`** writes `lane:` in `app_reels/reel.yaml`, so
   the starter build is made in the lane the film renders in (off a Mac,
   `auto`), not in the headless lane by default and then again.

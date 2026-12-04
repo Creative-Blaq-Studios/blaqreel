@@ -305,6 +305,7 @@ class _WebRender {
         pageStart: launched.elapsedMilliseconds - watch.elapsedMilliseconds,
       );
       if (stillsOnly) return;
+      frames.runFrom = 0;
       // The film starts on a stage mounted afresh, as a full render does.
       _remount();
     }
@@ -442,6 +443,7 @@ class _WebRender {
     final sending = <Future<void>>[];
     for (final run in runs) {
       clock.hold();
+      frames.runFrom = run.from;
       _remount();
       final want = run.capture.toSet();
       try {

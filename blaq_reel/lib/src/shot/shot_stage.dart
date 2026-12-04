@@ -116,6 +116,10 @@ class ShotStageHandle {
   /// For part [i]: the kind of widget it looked like when it was found.
   PartKind? kindOf(int i) => _state?._found[i]?.kind;
 
+  /// Whether part [i] was left out by [giveUp]: no widget matched it, and
+  /// the render's log has said so by name.
+  bool leftOut(int i) => _state?._leftOut(i) ?? false;
+
   /// What the stage still waits for before it is [ready], a line each: a
   /// part no widget on its screen matches (with what the screen does
   /// draw that is like it), or one whose ground was never read.
@@ -1423,7 +1427,10 @@ class _ShotStageState extends State<ShotStage> {
       root.debugVisitOnstageChildren(visit);
     }
     String hint(PartLayer p) {
-      final count = drawn[p.type] ?? 0;
+      var count = 0;
+      for (final MapEntry(:key, :value) in drawn.entries) {
+        if (isTypeNamed(key, p.type)) count += value;
+      }
       if (count > 0) {
         return ' (it draws $count ${p.type}, so #${p.index + 1} is past the '
             'last)';
@@ -1461,6 +1468,14 @@ class _ShotStageState extends State<ShotStage> {
           'part ${parts[i].type}: found, but the colour under it was never '
               'read',
     ];
+  }
+
+  /// See [ShotStageHandle.leftOut].
+  bool _leftOut(int i) {
+    final parts = widget.scene.parts;
+    return i < parts.length &&
+        _found[i] == null &&
+        _givenUp[i] == _sig(parts[i]);
   }
 
   /// See [ShotStageHandle.giveUp].

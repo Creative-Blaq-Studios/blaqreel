@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 
 import 'clips/screen_clip.dart';
@@ -5,6 +6,27 @@ import 'motion.dart';
 import 'moves/cursor.dart';
 import 'moves/move.dart';
 import 'time.dart';
+
+/// Whether a widget whose type prints as [drawn] is the type a film calls
+/// [name].
+///
+/// The same name everywhere but in a browser build. There the compiler
+/// tells two classes of one name (in different libraries) apart with a
+/// number after it, `BudgetRow` and `BudgetRow0`, and which gets the number
+/// is its choice. Both answer to `BudgetRow` there, as both do in every
+/// other build, so a part named from the app's code is found in a browser
+/// too.
+bool isTypeNamed(String drawn, String name, {bool web = kIsWeb}) {
+  if (drawn == name) return true;
+  if (!web || drawn.length == name.length || !drawn.startsWith(name)) {
+    return false;
+  }
+  for (var i = name.length; i < drawn.length; i++) {
+    final c = drawn.codeUnitAt(i);
+    if (c < 0x30 || c > 0x39) return false;
+  }
+  return true;
+}
 
 /// Picks a widget in a screen as drawn.
 ///
@@ -38,7 +60,7 @@ class Pick {
 
   /// Widgets whose type is called [name], private ones included.
   static Pick typeName(String name) =>
-      Pick((w) => w.runtimeType.toString() == name);
+      Pick((w) => isTypeNamed(w.runtimeType.toString(), name));
 
   /// Text that is [text], or contains it with [contains], ignoring case
   /// with [anyCase].

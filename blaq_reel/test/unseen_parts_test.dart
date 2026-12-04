@@ -54,4 +54,29 @@ void main() {
 
     expect(unseenParts(report), isEmpty);
   });
+
+  test('given a part the render left out with a warning that named it, '
+      'then it is not said a second time', () {
+    final report = {
+      'checks': [
+        {
+          't': 0,
+          'scenes': [
+            {
+              'scene': 'together',
+              'parts': {
+                'budget': {'quad': null, 'found': false, 'leftOut': true},
+                'goal': {'quad': null, 'found': false},
+              },
+            },
+          ],
+        },
+      ],
+    };
+
+    final lines = unseenParts(report);
+
+    expect(lines, hasLength(1));
+    expect(lines.single, startsWith('part goal in scene "together" was never'));
+  });
 }

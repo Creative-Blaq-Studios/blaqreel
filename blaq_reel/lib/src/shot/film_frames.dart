@@ -43,6 +43,15 @@ class FilmFrames {
   /// it matched nothing on its screen.
   final void Function(String line)? warn;
 
+  /// The frame this run of frames started on: 0 for a film, and the first
+  /// frame of a stills run, which starts where a later scene first shows.
+  /// A scene that started before it (the one still leaving, at that join)
+  /// is mounted without its own actions having played, so a part its
+  /// screen draws only after them (a row made by what was typed) is not
+  /// there. It is left out for those frames without a word: no still is
+  /// taken while such a scene shows, and the film itself draws it.
+  int runFrom = 0;
+
   /// The frame clock.
   FrameClock get clock => FrameClock.instance;
 
@@ -103,8 +112,21 @@ class FilmFrames {
   Future<int> ready() async {
     var redraws = 0;
     var gaveUp = false;
+    var lateLeft = false;
     final watch = Stopwatch()..start();
     while (!handle().ready) {
+      // See [runFrom]: nothing to wait for, and nothing to warn of.
+      if (!lateLeft && redraws >= 3 && runFrom > 0) {
+        lateLeft = true;
+        final film = this.film();
+        var left = 0;
+        for (final i in handle().shown) {
+          if (film.startFrame(i) < runFrom) {
+            left += handle().scene(i)?.giveUp().length ?? 0;
+          }
+        }
+        if (left > 0) continue;
+      }
       final timedOut = watch.elapsed > partWait && redraws >= 30;
       // A scene mounted again (the warm-up's pass, then the film's)
       // waiting only for parts already left out leaves them out at once.
@@ -208,6 +230,8 @@ class FilmFrames {
                     'same': texts == null ? null : texts.$1 == texts.$2,
                     // Matched to a widget on its screen yet.
                     'found': h?.kindOf(i) != null,
+                    // Left out with a warning that named it: said once.
+                    if (h?.leftOut(i) ?? false) 'leftOut': true,
                   };
                 }(),
             },

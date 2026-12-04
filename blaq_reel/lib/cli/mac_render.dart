@@ -1162,10 +1162,13 @@ String _size(File f) {
 
 /// The parts a render's [report] says were never found on any frame their
 /// scene drew, one line each: such a part is never drawn (its scene shows
-/// what is left, often only the ground). A report from before parts said
+/// what is left, often only the ground). A part the render left out with a
+/// warning of its own (`leftOut`: it named the part and what the screen
+/// draws instead) is not said twice. A report from before parts said
 /// whether they were found gives none.
 List<String> unseenParts(Map<String, Object?> report) {
   final found = <(String, String), bool>{};
+  final said = <(String, String)>{};
   for (final c
       in (report['checks'] as List? ?? const [])
           .whereType<Map<String, Object?>>()) {
@@ -1178,13 +1181,15 @@ List<String> unseenParts(Map<String, Object?> report) {
         if (v is! Map || !v.containsKey('found')) return;
         final key = ('${s['scene']}', '$id');
         found[key] = (found[key] ?? false) || v['found'] == true;
+        if (v['leftOut'] == true) said.add(key);
       });
     }
   }
   return [
-    for (final MapEntry(key: (scene, part), :value) in found.entries)
-      if (!value)
-        'part $part in scene "$scene" was never found on its screen, so '
+    for (final MapEntry(:key, :value) in found.entries)
+      if (!value && !said.contains(key))
+        'part ${key.$2} in scene "${key.$1}" was never found on its '
+            'screen, so '
             'it is never drawn: check its type and #n against `screens`, '
             'and the phone it is on',
   ];

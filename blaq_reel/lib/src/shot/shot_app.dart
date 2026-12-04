@@ -1774,6 +1774,7 @@ class _ShotRender {
     required void Function(int frame, CapturedFrame captured) onStill,
   }) async {
     final stamps = launchStamps;
+    _frames.runFrom = run.from;
     await stamps.time('warmUp', () => _warmUp(run.from, run.to));
     clock.hold();
     app._mount(true);
@@ -1804,6 +1805,7 @@ class _ShotRender {
       }
       return null;
     } finally {
+      _frames.runFrom = 0;
       app._mount(false);
       await clock.redraw();
       clock.release();
