@@ -52,6 +52,14 @@
   frame's GPU time; a whole film is 59 dB from its frames before, with no
   difference to see. Khumio's launch film drew in about 14.5 s against
   17 s under the same load. In every lane.
+- **More room for the browser engine's GPU textures.** A frame draws many
+  layers offscreen at its full size (an opacity, a blur, a tilted layer),
+  8 MB each at 1080×1920, and the browser engine kept 256 MB of them,
+  Skia's default: it let textures go and made them again every frame
+  (5.0 made a frame on Khumio's launch film). The page now lets it keep
+  up to 1 GB (3.1 made a frame; the rest are pictures new each frame).
+  Every frame is the same (SSIM 1.0000); the film drew in 14.0 s against
+  15.3 s, faster in each of seven pairs of alternating renders.
 - **The sound is mixed while the frames are drawn.** In the browser lane
   the film is written once, its frames and its mix together, with room
   for the index at its head: laying the sound in after the last frame

@@ -20,6 +20,7 @@ import 'dart:js_interop';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../clock/frame_capture.dart';
@@ -58,6 +59,20 @@ extension type _Response._(JSObject _) implements JSObject {
 
 /// Where the command that serves the page answers.
 const _base = 'blaq_reel';
+
+/// The most the browser engine (CanvasKit) keeps of the GPU textures it
+/// draws with, in bytes: 1 GB, where Skia's own default is 256 MB.
+///
+/// Why: a film's frame draws many layers offscreen at the frame's size
+/// (an opacity, a blur, a tilted layer), each 8 MB at 1080 x 1920. With
+/// 256 MB the engine let textures go and made them again every frame:
+/// on Khumio's launch film it made 5.0 and let go 3.5 a frame, and with
+/// 1 GB 3.1 and 1.2 (the rest are pictures new each frame, such as the
+/// 3D phones' views). Each is work for the browser's GPU process. The film is the same: frames 98 dB apart on average,
+/// SSIM 1.0000. Khumio's launch film drew in 14.0 s against 15.3 s, in
+/// seven pairs of alternating renders (every one faster). A limit, not
+/// a reservation: only what a film draws is kept.
+const skiaCacheBytes = 1 << 30;
 
 Future<void> _post(String path, Object body) async {
   final JSAny b = body is String ? body.toJS : (body as Uint8List).toJS;
@@ -254,6 +269,12 @@ class _WebRender {
     // frame: a third of a frame's time. A frame here already waits to be on
     // the canvas, or is read back, so the GPU cannot fall behind.
     FrameClock.gpuAhead = null;
+    // Room for the frame's offscreen layers in the browser engine's GPU
+    // cache (see [skiaCacheBytes]).
+    await SystemChannels.skia.invokeMethod<void>(
+      'Skia.setResourceCacheMaxBytes',
+      skiaCacheBytes,
+    );
     clock.inApp(
       () => runApp(
         Directionality(
