@@ -23,6 +23,10 @@
   picture. Khumio's launch film, three hidden phones in one scene, drew in
   23 s against 32 s in the browser lane, every frame the same. In every
   lane.
+- **The canvas is checked every five seconds of film**, not every two:
+  each check reads a whole frame back (about 45 ms), and it mends only
+  the frame it checks, so it is a canary; six checks in a 30 s film
+  still find a part missing from the canvas. 0.4 s off Khumio's film.
 - **The sound host is built once.** Whether it needed building again was
   judged by its kernel's date against BlaqReel's files, but Flutter leaves
   the kernel untouched when nothing it is made from changed: once any

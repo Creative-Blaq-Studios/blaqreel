@@ -336,8 +336,10 @@ class _WebRender {
         : (encoder: null, why: 'BLAQ_REEL_CAPTURE=readback');
     final encoder = taken.encoder;
     await _post('capture', encoder == null ? 'readback' : 'canvas');
-    // Now and then the canvas is checked against the frame read back.
-    final every = (job['check'] as num?)?.toInt() ?? film.fps * 2;
+    // Now and then the canvas is checked against the frame read back: a
+    // canary (it mends only the frame it checks), so every five seconds
+    // of film; each check reads a whole frame back, about 45 ms.
+    final every = (job['check'] as num?)?.toInt() ?? film.fps * 5;
     var fromPixels = 0, checked = 0;
     final apart = <int>[];
     var sent = Future<void>.value();

@@ -1099,7 +1099,7 @@ Windows, or on a Linux machine with a graphics card.**
   at about four times the size (64 MB against 16 MB). The
   log says `taking each frame from the page's canvas`. A frame with a
   layer the canvas may not show whole (one seen so steeply its horizon
-  crosses it) is read back instead, and every two seconds of film the
+  crosses it) is read back instead, and every five seconds of film the
   canvas is checked against the frame read back; a frame that differs is
   read back and the render ends with a warning naming them. Where Chrome
   has no hardware H.264 encoder, or its window does not match, every
@@ -1284,7 +1284,7 @@ same way when it is launched from the editor), `BLAQ_REEL_GROUNDS` (swap grounds
 `BLAQ_REEL_CAPTURE=readback` (the browser lane reads each frame back
 instead of taking it from the page's canvas), `BLAQ_REEL_CANVAS_CHECK`
 (the browser lane: frames between checks of the canvas against the frame
-read back, two seconds of film by default; `0` for none),
+read back, five seconds of film by default; `0` for none),
 `BLAQ_REEL_ENCODER=ffmpeg|native` (what encodes an H.264 film: `ffmpeg`,
 the default, pipes raw frames to libx264; `native` is the Mac's own encoder
 inside the app, compiled once with `swiftc` into
