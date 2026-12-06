@@ -30,6 +30,7 @@ import '../doc/film.dart';
 import '../export/plan.dart';
 import '../export/stills.dart' as plan;
 import '../fonts.dart';
+import '../media.dart' show ReelImage;
 import '../ground.dart';
 import '../reel.dart';
 import '../shot/contact_sheet.dart';
@@ -317,8 +318,17 @@ class _WebRender {
       ),
     );
     // The browser's own frames for a moment, so what loads as the page
-    // starts (the first screen's pictures) has, before frames are held.
-    await FrameClock.realPause(const Duration(milliseconds: 600));
+    // starts (the first screen's pictures) has, before frames are held:
+    // a few frames, then until no picture is loading, at most 600 ms (a
+    // fixed 600 ms before, nearly all of it waiting on nothing).
+    final settling = Stopwatch()..start();
+    await FrameClock.realPause(const Duration(milliseconds: 100));
+    while (settling.elapsedMilliseconds < 600 &&
+        (PaintingBinding.instance.imageCache.pendingImageCount > 0 ||
+            ReelImage.hasPending)) {
+      await FrameClock.realPause(const Duration(milliseconds: 20));
+    }
+    spent['settle'] = settling.elapsedMicroseconds / 1000;
     await _say('no warm-up pass');
 
     final frames = FilmFrames(

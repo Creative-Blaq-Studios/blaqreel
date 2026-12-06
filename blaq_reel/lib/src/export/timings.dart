@@ -12,6 +12,7 @@ const _appStages = [
   ('hostPrepare', 'host'),
   ('soundPrepare', 'sound'),
   ('stage3d', '3D stage'),
+  ('settle', 'settle'),
   ('keep', 'kept'),
   ('warmUp', 'warm-up'),
   ('draw', 'draw'),

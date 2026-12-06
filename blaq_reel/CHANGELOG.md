@@ -60,6 +60,11 @@
   up to 1 GB (3.1 made a frame; the rest are pictures new each frame).
   Every frame is the same (SSIM 1.0000); the film drew in 14.0 s against
   15.3 s, faster in each of seven pairs of alternating renders.
+- **The browser lane starts the film sooner.** The page waited a fixed
+  600 ms before the first frame for the first screen's pictures to load;
+  it now waits a few frames and then only while a picture is loading,
+  600 ms at most (0.2 s on Khumio's launch film). The render's time line
+  shows it as `settle`.
 - **The sound is mixed while the frames are drawn.** In the browser lane
   the film is written once, its frames and its mix together, with room
   for the index at its head: laying the sound in after the last frame
