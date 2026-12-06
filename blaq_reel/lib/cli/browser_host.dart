@@ -25,6 +25,7 @@ import '../src/ffmpeg_path.dart';
 import '../src/script/parser.dart';
 import 'categories.dart';
 import 'browser_app.dart' show SoundHostBuild;
+import 'chrome_profile.dart';
 import 'headless_app.dart' show packageRoots;
 import 'hero.dart' show findChrome;
 
@@ -243,7 +244,8 @@ class BrowserHost {
     final canvas = env['BLAQ_REEL_CAPTURE'] != 'readback';
     final killed = <Process>[];
     HttpServer? server;
-    Directory? profile;
+    ChromeProfile? profile;
+    Process? chromeProcess;
     String? stem;
     try {
       _say('started: the browser lane');
@@ -305,8 +307,26 @@ class BrowserHost {
         if (soundHost != null) killed.add(soundHost);
       }
 
-      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      // Chrome's profile, kept between renders unless
+      // BLAQ_REEL_CHROME_PROFILE=fresh, and the page served on the port it
+      // was last time: Chrome files what it compiled by the page's address.
+      final kept = ChromeProfile.open(
+        buildRoot,
+        fresh: env['BLAQ_REEL_CHROME_PROFILE'] == 'fresh',
+      );
+      profile = kept;
+      if (kept.why case final why?) _say('Chrome profile: fresh ($why)');
+      HttpServer? onPort;
+      if (kept.port case final port?) {
+        try {
+          onPort = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+        } on SocketException {
+          // Taken by something else now: any port will do.
+        }
+      }
+      server = onPort ?? await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       final bound = server;
+      kept.port = bound.port;
       bound.listen((req) async {
         final res = req.response;
         try {
@@ -318,11 +338,9 @@ class BrowserHost {
               res.statusCode = HttpStatus.notFound;
             } else {
               res.headers
-                ..set(HttpHeaders.contentTypeHeader, mimeOf(f.path))
-                ..set(HttpHeaders.cacheControlHeader, 'no-store')
                 ..set('Cross-Origin-Opener-Policy', 'same-origin')
                 ..set('Cross-Origin-Embedder-Policy', 'require-corp');
-              await res.addStream(f.openRead());
+              await _sendFile(req, f);
             }
             return;
           }
@@ -360,7 +378,7 @@ class BrowserHost {
               if (f == null) {
                 res.statusCode = HttpStatus.notFound;
               } else {
-                await res.addStream(f.openRead());
+                await _sendFile(req, f);
               }
             } else {
               res.statusCode = HttpStatus.notFound;
@@ -498,7 +516,6 @@ class BrowserHost {
         }
       });
 
-      profile = Directory.systemTemp.createTempSync('blaq_reel_chrome');
       // Frames read back are drawn at the stage's own size whatever the
       // window's; frames taken from the canvas need the window to be the
       // stage, pixel for pixel (see canvasWindow).
@@ -512,7 +529,7 @@ class BrowserHost {
         chromePath,
         chromeArguments(
           url: 'http://127.0.0.1:${bound.port}/',
-          profile: profile.path,
+          profile: kept.path,
           width: window.width,
           height: window.height,
           scale: window.scale,
@@ -521,6 +538,7 @@ class BrowserHost {
         ),
       );
       killed.add(chrome);
+      chromeProcess = chrome;
       chrome.stdout.drain<void>().ignore();
       chrome.stderr.drain<void>().ignore();
       unawaited(
@@ -664,12 +682,28 @@ class BrowserHost {
         p.kill();
       }
       await server?.close(force: true);
-      try {
-        profile?.deleteSync(recursive: true);
-      } on Object {
-        // Chrome still letting go of it: the system's temp folder clears.
-      }
+      await profile?.release(chromeProcess);
     }
+  }
+
+  /// Sends [f] as the answer to [req], marked so Chrome keeps it but asks
+  /// each time whether it changed (an unchanged file is answered with 304
+  /// and no body). Chrome keeps the code it compiled from a script or a
+  /// WebAssembly module beside the copy it keeps of the file, so a page
+  /// sent as `no-store` is compiled again on every render.
+  static Future<void> _sendFile(HttpRequest req, File f) async {
+    final res = req.response;
+    final stat = f.statSync();
+    final tag = '"${stat.size}-${stat.modified.microsecondsSinceEpoch}"';
+    res.headers
+      ..set(HttpHeaders.contentTypeHeader, mimeOf(f.path))
+      ..set(HttpHeaders.cacheControlHeader, 'no-cache')
+      ..set(HttpHeaders.etagHeader, tag);
+    if (req.headers.value(HttpHeaders.ifNoneMatchHeader) == tag) {
+      res.statusCode = HttpStatus.notModified;
+      return;
+    }
+    await res.addStream(f.openRead());
   }
 
   /// Answers with [json] as UTF-8: a script's words are not all Latin-1,

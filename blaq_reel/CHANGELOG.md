@@ -60,6 +60,18 @@
   up to 1 GB (3.1 made a frame; the rest are pictures new each frame).
   Every frame is the same (SSIM 1.0000); the film drew in 14.0 s against
   15.3 s, faster in each of seven pairs of alternating renders.
+- **Chrome starts warm.** The browser lane gave Chrome a new profile on
+  every render, so it compiled the page's code, CanvasKit and the 3D
+  shaders again each time. The profile is now kept beside the web build
+  (`app_reels/editor/build/chrome_profile/`), the page is served on the
+  same port and its files are marked so Chrome keeps what it compiled
+  and only asks whether they changed. Six pairs of alternating renders of
+  Khumio's launch film: Chrome and the page were ready 1.5 to 3.0 s
+  sooner in every pair (0.65 s and 0.38 s against 1.21 s and 1.94 s), the
+  whole command 2.5 s sooner, the films identical. A second render of the
+  same app at the same time, or a Chrome an earlier render left running,
+  gets a new profile and says why; `BLAQ_REEL_CHROME_PROFILE=fresh` asks
+  for one.
 - **The browser lane starts the film sooner.** The page waited a fixed
   600 ms before the first frame for the first screen's pictures to load;
   it now waits a few frames and then only while a picture is loading,

@@ -1081,7 +1081,11 @@ Windows, or on a Linux machine with a graphics card.**
 - **How it runs.** The command starts a host (itself again, as the hidden
   `browser-host` command) under the same render lock and watchdog as the
   other lanes. The host serves the build on 127.0.0.1, starts Chrome
-  headless on a profile of its own (`BLAQ_REEL_CHROME` names the Chrome,
+  headless on a profile of its own, kept between renders in
+  `app_reels/editor/build/chrome_profile/` with the port it served on, so
+  Chrome reuses what it compiled last time (the page's code, CanvasKit,
+  the 3D shaders); a second render of the same app at the same time, or
+  `BLAQ_REEL_CHROME_PROFILE=fresh`, gets a new one (`BLAQ_REEL_CHROME` names the Chrome,
   `BLAQ_REEL_CHROME_ARGS` adds arguments; as root on Linux, in a
   container, `--no-sandbox` is added, since Chrome does not start there
   with its sandbox on). The log says what Chrome
@@ -1286,7 +1290,9 @@ FFmpeg to use; else reel.yaml's `ffmpeg` when that file is there, else
 same way when it is launched from the editor), `BLAQ_REEL_GROUNDS` (swap grounds), `BLAQ_REEL_SOUND=0` (no sound),
 `BLAQ_REEL_PRESET` (libx264's preset, `medium`; FFmpeg's path only),
 `BLAQ_REEL_CAPTURE=readback` (the browser lane reads each frame back
-instead of taking it from the page's canvas), `BLAQ_REEL_CANVAS_CHECK`
+instead of taking it from the page's canvas), `BLAQ_REEL_CHROME_PROFILE=fresh`
+(the browser lane starts Chrome on a new profile instead of the one kept
+in `app_reels/editor/build/chrome_profile/`), `BLAQ_REEL_CANVAS_CHECK`
 (the browser lane: frames between checks of the canvas against the frame
 read back, five seconds of film by default; `0` for none),
 `BLAQ_REEL_ENCODER=ffmpeg|native` (what encodes an H.264 film: `ffmpeg`,
