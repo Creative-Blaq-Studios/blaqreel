@@ -1096,7 +1096,11 @@ Windows, or on a Linux machine with a graphics card.**
   as Chrome encodes it, at 0.32 bits a pixel (20 Mbps for 1080 x 1920 at
   30 fps): nothing encodes beside the drawing, and it is closer to the
   frames drawn than x264 at CRF 18 (52.5 dB against 49.6 on a 30 s film),
-  at about four times the size (64 MB against 16 MB). The
+  at about four times the size (64 MB against 16 MB). Each frame
+  reaches FFmpeg in an MPEG transport stream stamped with its time, so
+  the sound is written beside the frames as they arrive and little is
+  left to write after the last one (0.2 s, against 1.5 to 2.5 s from
+  bare H.264, which carries no times). The
   log says `taking each frame from the page's canvas`. A frame with a
   layer the canvas may not show whole (one seen so steeply its horizon
   crosses it) is read back instead, and every five seconds of film the

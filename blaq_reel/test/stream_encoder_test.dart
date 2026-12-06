@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:blaq_reel/src/clock/frame_encoder.dart';
+import 'package:blaq_reel/src/clock/mpeg_ts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Whether FFmpeg runs here: the clip tests are skipped where it does not.
@@ -66,7 +67,16 @@ void main() {
         '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1', //
         '-ar', '48000', '-ac', '2', '${dir.path}/mix.wav',
       ]);
-      stream = File('${dir.path}/s.h264').readAsBytesSync();
+      // As the page sends it: each frame its length and its bytes.
+      final framed = BytesBuilder(copy: false);
+      for (final f in annexBFrames(
+        File('${dir.path}/s.h264').readAsBytesSync(),
+      )) {
+        framed
+          ..add((ByteData(4)..setUint32(0, f.length)).buffer.asUint8List())
+          ..add(f);
+      }
+      stream = framed.takeBytes();
     });
     tearDown(() => dir.deleteSync(recursive: true));
 
@@ -94,6 +104,7 @@ void main() {
 
       // Then
       expect(e.withSound, isTrue);
+      expect(e.frames, 10);
       final said = _streams(out);
       expect(said, contains('Video: h264'));
       expect(said, contains('Audio: aac'));

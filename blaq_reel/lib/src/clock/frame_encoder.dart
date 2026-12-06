@@ -4,6 +4,8 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'mpeg_ts.dart';
+
 /// What a [FrameEncoder] writes.
 enum ClipFormat {
   /// H.264 in an MP4, 4:2:0, BT.709: plays everywhere. No transparency.
@@ -202,7 +204,8 @@ class FrameEncoder {
 /// in afterwards. A film is large, and each pass over it costs as long as
 /// the disk takes to write it.
 class StreamEncoder {
-  StreamEncoder._(this.path, this._started, this._errors);
+  StreamEncoder._(this.path, this._started, this._errors, int fps)
+    : _ts = MpegTsWriter(fps);
 
   /// Where the clip is written.
   final String path;
@@ -232,6 +235,11 @@ class StreamEncoder {
   /// Starts writing an MP4 to [path] from a stream of [frames] frames at
   /// [fps]. FFmpeg starts once [sound] gives the mix to lay beside them (a
   /// WAV), or null for none; what arrives before is kept until then.
+  ///
+  /// The frames reach FFmpeg as a transport stream, each with its time
+  /// (see [MpegTsWriter]): from bare H.264 it could not tell how far the
+  /// frames had got, held the sound back and wrote the last ten seconds
+  /// of frames only at the end.
   static StreamEncoder start(
     String path, {
     required int fps,
@@ -248,9 +256,7 @@ class StreamEncoder {
       final p = await Process.start(ffmpeg, [
         '-y',
         '-loglevel', 'error', //
-        // The rate before the format: a raw stream has no times of its own.
-        '-r', '$fps',
-        '-f', 'h264',
+        '-f', 'mpegts',
         '-i', 'pipe:0',
         if (wav != null) ...['-i', wav, '-map', '0:v', '-map', '1:a'],
         '-c:v', 'copy',
@@ -271,7 +277,34 @@ class StreamEncoder {
       return p;
     }
 
-    return e = StreamEncoder._(path, begin(), errors);
+    return e = StreamEncoder._(path, begin(), errors, fps);
+  }
+
+  final MpegTsWriter _ts;
+
+  // The start of a frame not yet all here.
+  var _part = Uint8List(0);
+
+  // The whole frames in [framed] (after what was left of the last), as
+  // transport stream packets.
+  Uint8List _wrap(Uint8List framed) {
+    final bytes = _part.isEmpty
+        ? framed
+        : (BytesBuilder(copy: false)
+                ..add(_part)
+                ..add(framed))
+              .takeBytes();
+    final d = ByteData.sublistView(bytes);
+    final out = BytesBuilder(copy: false);
+    var at = 0;
+    while (at + 4 <= bytes.length) {
+      final n = d.getUint32(at);
+      if (at + 4 + n > bytes.length) break;
+      out.add(_ts.frame(Uint8List.sublistView(bytes, at + 4, at + 4 + n)));
+      at += 4 + n;
+    }
+    _part = Uint8List.fromList(Uint8List.sublistView(bytes, at));
+    return out.takeBytes();
   }
 
   late Future<void> _writing = _started;
@@ -279,20 +312,29 @@ class StreamEncoder {
   /// FFmpeg, once it has started: for stopping it when the render fails.
   Future<Process> get started => _started;
 
-  /// Writes the next [bytes] of the stream; returns once they are with
+  /// Writes the next [bytes] of the stream: frames in order, each a
+  /// 4-byte big-endian length and its H.264 (Annex B), as the page sends
+  /// them; a frame may be split between calls. Returns once they are with
   /// FFmpeg (or kept, before it starts).
   Future<void> add(Uint8List bytes) {
+    final packets = _wrap(bytes);
     final last = _writing;
     return _writing = last.then((_) async {
       final p = await _started;
-      p.stdin.add(bytes);
+      p.stdin.add(packets);
       return p.stdin.flush();
     });
   }
 
+  /// How many whole frames have been given.
+  int get frames => _ts.frames;
+
   /// Finishes the clip; throws with FFmpeg's errors if it failed.
   Future<void> close() async {
     await _writing;
+    if (_part.isNotEmpty) {
+      throw StateError('the stream ended inside a frame');
+    }
     final p = await _started;
     await p.stdin.close();
     final code = await p.exitCode;

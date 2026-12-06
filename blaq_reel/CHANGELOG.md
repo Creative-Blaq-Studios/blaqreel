@@ -65,6 +65,14 @@
   it now waits a few frames and then only while a picture is loading,
   600 ms at most (0.2 s on Khumio's launch film). The render's time line
   shows it as `settle`.
+- **The browser lane's film is finished sooner after its last frame.**
+  Chrome's frames reached FFmpeg as bare H.264, which carries no times,
+  so FFmpeg held the sound back and wrote the last ten seconds or so of
+  the film only when the stream ended. Each frame now goes in an MPEG
+  transport stream stamped with its time, so the sound is written beside
+  the frames as they come: the step after the last frame took 1.5 to
+  2.5 s on a slow external disk and now takes 0.2 s. The frames and the
+  sound are the same as before.
 - **The sound is mixed while the frames are drawn.** In the browser lane
   the film is written once, its frames and its mix together, with room
   for the index at its head: laying the sound in after the last frame

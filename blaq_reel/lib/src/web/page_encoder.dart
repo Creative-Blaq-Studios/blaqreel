@@ -105,10 +105,17 @@ const _source = r'''
     encode(new VideoFrame(rgba, {...times(n), format: 'RGBA',
       codedWidth: cap.w, codedHeight: cap.h}), n);
   };
+  // Each chunk (a frame) as its length, four bytes big-endian, and its
+  // bytes: the command stamps each frame with its time.
   cap.take = function () {
-    const out = new Uint8Array(cap.bytes);
+    const out = new Uint8Array(cap.bytes + 4 * cap.chunks.length);
+    const view = new DataView(out.buffer);
     let at = 0;
-    for (const bytes of cap.chunks) { out.set(bytes, at); at += bytes.length; }
+    for (const bytes of cap.chunks) {
+      view.setUint32(at, bytes.length);
+      out.set(bytes, at + 4);
+      at += 4 + bytes.length;
+    }
     cap.chunks = []; cap.bytes = 0;
     return out;
   };
@@ -237,7 +244,8 @@ class PageEncoder {
   /// How many frames the encoder has still to encode.
   int get waiting => _it.queue;
 
-  /// The H.264 encoded since the last call (Annex B), in order.
+  /// The H.264 encoded since the last call, in order: each frame as a
+  /// 4-byte big-endian length and its Annex B bytes.
   Uint8List take() => _it.take().toDart;
 
   /// What the canvas shows now, as `width x height x 4` bytes of RGBA: for

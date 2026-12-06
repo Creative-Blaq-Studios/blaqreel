@@ -559,8 +559,9 @@ class BrowserHost {
         throw StateError('the page sent no report');
       }
       await writing;
-      if (fromPage == null && next != s.frames) {
-        throw StateError('${s.frames} frames were due and $next came');
+      final came = fromPage?.frames ?? next;
+      if (came != s.frames) {
+        throw StateError('${s.frames} frames were due and $came came');
       }
       chrome.kill();
       _say('closing the clip');
