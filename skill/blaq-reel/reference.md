@@ -57,6 +57,20 @@ hundreds of MB); without the file, as on another machine or in CI, the
 git line is used. `init` copies it into the editor package's own
 `pubspec_overrides.yaml`, which git ignores too.
 
+**The launcher.** `init` writes `app_reels/blaq_reel` (a shell script)
+and `app_reels/blaq_reel.cmd` (Windows). Each takes exactly what `dart run
+blaq_reel` takes, from the app's folder, and starts in about 0.2 s instead
+of 1.5 to 2.5 s: with BlaqReel as a path dependency, `dart run` compiles
+it again on every call. The launcher runs pub's own snapshot of it
+(`.dart_tool/pub/bin/blaq_reel/blaq_reel.dart-<dart version>.snapshot`
+at the workspace root) with the flag `--blaq-reel-launcher`; the program
+then checks that the snapshot is newer than BlaqReel's `lib/`, `bin/` and
+pubspec, the workspace's and the app's pubspecs and lock, and the package
+config, and was compiled by the Dart running it. If not, it exits 75 having
+done nothing, and the launcher runs `dart run blaq_reel` with the same
+arguments, which compiles the snapshot again. Any other exit code is the
+command's own. `init` keeps the launchers up to date.
+
 `dart run blaq_reel setup` comes next, before anything is installed: how a
 film will draw on this machine (the GPU on a Mac with Metal; the CPU on
 Linux, where Flutter's runner uses its own software GPU), roughly how long

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:yaml/yaml.dart';
 import 'package:yaml_edit/yaml_edit.dart';
 
+import 'launcher.dart';
 import 'project.dart';
 
 /// What `init` reads from an app before writing `app_reels/`.
@@ -549,6 +550,10 @@ List<String> initReels(Project project, {bool force = false}) {
     file.parent.createSync(recursive: true);
     file.writeAsStringSync(value);
     written.add('app_reels/$key');
+  }
+  // BlaqReel's own launchers, kept up to date whatever [force] says.
+  for (final name in writeLaunchers(project.reels)) {
+    written.add('app_reels/$name');
   }
   return written;
 }

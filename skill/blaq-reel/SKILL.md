@@ -461,6 +461,13 @@ build after the host and kit is a quick incremental one.
   blaq_reel edit <film.reel>` opens any one.
 - `app_reels/shots/first.reel`, a five-second starter: the kit's first
   screen on the 3D phone, the camera easing round it.
+- `app_reels/blaq_reel` (and `blaq_reel.cmd` for Windows), a launcher for
+  the command line: `app_reels/blaq_reel <command> …` takes the same
+  commands and arguments as `dart run blaq_reel` and starts in about
+  0.2 s instead of 1.5 to 2.5 s (`dart run` compiles BlaqReel again on
+  every call). It runs what `dart run` compiled last time while nothing
+  it is made from has changed, and hands over to `dart run` otherwise.
+  **Use it for every command after `init`**: a film takes dozens.
 
 It adds `app_reels/out/` and `app_reels/sound/` to the app's `.gitignore`,
 and runs `flutter pub get` in the editor package. Running it again changes

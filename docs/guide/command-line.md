@@ -1,6 +1,10 @@
 # The command line
 
-Run from the app's folder: `dart run blaq_reel <command>`. `<reel>` is a
+Run from the app's folder: `dart run blaq_reel <command>`, or after
+`init` `app_reels/blaq_reel <command>` (`app_reels\blaq_reel` on
+Windows), the same command started in about 0.2 s instead of 1.5 to
+2.5 s: it runs what `dart run` compiled last time while nothing it is made
+from has changed, and hands over to `dart run` otherwise. `<reel>` is a
 spec's name (or a Dart reel's); a variant is named with dots (`say-it.fr`,
 `say-it.hook2`). `<film.reel>` is a scene script's path; the app and its
 build are found from it. `--help` groups the commands: setting up,

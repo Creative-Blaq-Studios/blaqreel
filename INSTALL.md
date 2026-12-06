@@ -269,7 +269,16 @@ older renderer's files) and, on a Mac or Linux:
   keep their names;
 - `app_reels/editor_main.dart`, the launcher;
 - `app_reels/shots/first.reel`, a five-second starter scene: the kit's
-  first screen on the 3D phone, the camera easing round it.
+  first screen on the 3D phone, the camera easing round it;
+- `app_reels/blaq_reel` and `app_reels/blaq_reel.cmd`, launchers for the
+  command line: `app_reels/blaq_reel <command>` (on Windows
+  `app_reels\blaq_reel <command>`) is `dart run blaq_reel <command>`
+  started in about 0.2 s instead of 1.5 to 2.5 s. `dart run` compiles
+  BlaqReel again on every call; the launcher runs what it compiled last
+  time while nothing it is made from (BlaqReel's files, the pubspecs, the
+  lock, the package config) has changed, and hands over to `dart run`
+  otherwise. Commit them with `app_reels/`, or leave them out: `init`
+  writes them again.
 
 It also adds `app_reels/out/` and `app_reels/sound/` to the app's
 `.gitignore` (both are made again by BlaqReel; keep a film's music in

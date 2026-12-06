@@ -60,6 +60,18 @@
   up to 1 GB (3.1 made a frame; the rest are pictures new each frame).
   Every frame is the same (SSIM 1.0000); the film drew in 14.0 s against
   15.3 s, faster in each of seven pairs of alternating renders.
+- **A launcher that starts the command line in 0.2 s.** With BlaqReel as
+  a path dependency (as INSTALL sets it up), `dart run blaq_reel`
+  compiles it again on every call and writes the 9 MB result to disk:
+  1.7 to 2.6 s before a command does anything on an external disk, more
+  when the machine swaps. `init` now writes `app_reels/blaq_reel` (and
+  `blaq_reel.cmd` for Windows), which runs what `dart run` compiled last
+  time, straight, while nothing it is made from has changed: 0.16 s for
+  `--help` against 1.65 to 2.55 s. When BlaqReel's files, a pubspec, the
+  lock, the package config or the Dart version have changed, the program
+  says so before doing anything and the launcher hands over to `dart run`,
+  which compiles it again. The skill uses it for every command after
+  `init`. The Windows one is not yet tried on Windows.
 - **Chrome starts warm.** The browser lane gave Chrome a new profile on
   every render, so it compiled the page's code, CanvasKit and the 3D
   shaders again each time. The profile is now kept beside the web build
