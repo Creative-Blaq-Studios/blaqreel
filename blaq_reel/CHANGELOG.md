@@ -72,6 +72,23 @@
   says so before doing anything and the launcher hands over to `dart run`,
   which compiles it again. The skill uses it for every command after
   `init`. The Windows one is not yet tried on Windows.
+- **A BlaqReel update rebuilds only what it changed.** The headless and
+  web builds were made again whenever any file of a BlaqReel taken by
+  path was newer than them, its command line included, which neither
+  reads: 40 to 150 s for nothing after most updates. Each build (and the
+  browser lane's sound host) now keeps the list of files it read, from
+  Flutter's own depfiles, by package, with a hash of each, and is made
+  again only when one of them holds something new, a package is added or
+  taken away, or Flutter changes. A change to the command line, the Mac
+  editor's code, or a file saved again unchanged (a branch switched and
+  back) leaves the build as it is; on Khumio an edit to the command line
+  went from a 29 s web build to none, and the check takes under 0.1 s.
+  The web page no longer reaches the command line's voice code at all
+  (the words' times moved to `take_words.dart`), so the web build reads
+  200 of BlaqReel's files and none of `lib/cli/`. A BlaqReel taken from
+  git moves to a new folder at each revision: the sound host, which
+  checked the files where its last build found them, never saw an update;
+  it is now checked by what the files hold, wherever the package lies.
 - **Chrome starts warm.** The browser lane gave Chrome a new profile on
   every render, so it compiled the page's code, CanvasKit and the 3D
   shaders again each time. The profile is now kept beside the web build

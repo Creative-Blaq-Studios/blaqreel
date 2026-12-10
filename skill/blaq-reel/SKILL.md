@@ -1553,7 +1553,10 @@ Tell the person:
   app's build from the film's path and rebuild it when anything it is
   made from changed: the app's `lib/`, `app_reels/**/*.dart`, `assets/`,
   the pubspecs and locks, the editor's `macos/`, or a path-dependency
-  package. `.reel` files, sounds and media are read at run time and never
+  package. The headless and web builds keep the files they read and
+  rebuild only when one of those holds something new: a change to
+  BlaqReel's command line, or a file saved again unchanged, does not.
+  `.reel` files, sounds and media are read at run time and never
   cause a rebuild. `--no-build` uses the build as it is.
 - **The lanes.** By default the build is the **headless** one
   (`app_reels/editor/build/headless/`): the app's Dart and assets, started

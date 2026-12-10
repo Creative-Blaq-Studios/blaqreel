@@ -937,8 +937,8 @@ from the package, and every fragment shader in the bundle is compiled
 again for Metal with Flutter's own `impellerc` (`7 shaders compiled for
 Metal`; one whose source is not found is named and kept as built, and
 draws nothing on Metal if the film uses it). It is made again when a
-source changes, as the Mac build is, and when the Flutter SDK changes
-(its launcher names that SDK's runner).
+file it read changes (see When … rebuild), and when the Flutter SDK
+changes (its launcher names that SDK's runner).
 
 **The browser lane.** Off a Mac, Flutter's own runner draws on the CPU
 (its software GPU is built in), so a film there takes minutes. A browser
@@ -1090,8 +1090,8 @@ Windows, or on a Linux machine with a graphics card.**
   are not there. The build is `app_reels/editor/build/web_reel/`, made
   with `flutter build web --profile --no-wasm-dry-run -t ../web_main.dart`
   (a profile build: a release one shortens class names, and a script names
-  a part by its widget's class), and made again when a source or the
-  Flutter SDK changes.
+  a part by its widget's class), and made again when a file it read or
+  the Flutter SDK changes (see When … rebuild, below).
 - **How it runs.** The command starts a host (itself again, as the hidden
   `browser-host` command) under the same render lock and watchdog as the
   other lanes. The host serves the build on 127.0.0.1, starts Chrome
@@ -1196,6 +1196,20 @@ anything it is made from is newer than it: the app's `lib/`,
 made from it); the pubspecs, locks and overrides of
 the app, the editor package and the workspace; and every package taken from
 a folder of its own (a path dependency). The check takes under a second.
+The headless and web builds, and the browser lane's sound host, are
+judged more narrowly once they have been built: each keeps the files its
+build read (from Flutter's depfiles: the compiled code, the assets, the
+page), by package, with a hash of each (`inputs.json` in
+`app_reels/editor/build/headless/` and `build/sound_host/`,
+`build/web_reel.inputs.json`), and is made again only when one of those
+files holds something new or is gone, a package is added or taken away,
+or the Flutter SDK changes. A file newer but the same (a branch switched
+and back) is not a change, and neither is a file the build never read:
+BlaqReel's command line (the web page reads none of `lib/cli/`), the Mac
+editor's code. A package that moved (BlaqReel from git at a new
+revision lands in a new folder) is checked by its files' contents, so an
+update rebuilds only when it changed what the build reads. The first
+build after updating BlaqReel to this version is judged the old way.
 What a render reads at run time never rebuilds: `.reel` files, sounds,
 media, `app_reels/out/`. The Mac build is a profile build unless `--mode`
 names another: its Dart is compiled ahead of time, so frames draw about

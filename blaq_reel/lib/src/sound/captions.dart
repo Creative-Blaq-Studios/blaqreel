@@ -5,7 +5,7 @@
 //
 // Pure: what shows at a moment is worked out from the times alone, so the
 // render and the editor draw the same caption on the same frame.
-import 'voice_takes.dart';
+import 'take_words.dart';
 
 /// At most this many words show at once.
 const captionMaxWords = 5;

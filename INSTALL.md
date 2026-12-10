@@ -473,8 +473,9 @@ Without the override (step 5), the package comes from git:
 `flutter pub upgrade blaq_reel` in the app, and in the editor package
 (`cd app_reels/editor && flutter pub upgrade blaq_reel`).
 
-The next `stills` or `render` rebuilds the film's build, since its
-packages changed.
+The next `stills` or `render` rebuilds the film's build when the update
+changed a file it reads (a change to BlaqReel's command line alone does
+not).
 
 If you change how the app's pubspec fetches `blaq_reel` (HTTPS to SSH,
 another `ref`, a local path), run `dart run blaq_reel init` again: the

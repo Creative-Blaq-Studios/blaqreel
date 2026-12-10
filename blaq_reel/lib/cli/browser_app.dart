@@ -12,6 +12,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import 'build_inputs.dart';
 import 'build_lock.dart';
 import 'build_watch.dart';
 import 'headless_app.dart' show HeadlessHost, flutterOf, packageRoots;
@@ -94,6 +95,10 @@ class BrowserBuild {
   /// What the build was made with (the Flutter SDK) and when, kept beside
   /// the folder (Flutter clears the folder itself on a build).
   String get madeWith => '$buildRoot/build/web_reel.json';
+
+  /// What the last build read, kept beside the folder: the files a
+  /// change to which makes the build stale.
+  String get inputsFile => '$buildRoot/build/web_reel.inputs.json';
 
   /// A file that stands while a build runs and stays when one fails.
   String get unfinishedMark =>
@@ -184,6 +189,17 @@ class BrowserBuild {
           '(${was ?? 'unknown'} then, ${now.version} now)';
     }
     final built = made.lastModifiedSync();
+    // What the build read, when it was kept: a change anywhere else (the
+    // command line's own files, the Mac editor) leaves the page as it is.
+    final kept = BuildInputs.load(inputsFile);
+    final config = from.packageConfig;
+    if (kept != null && config != null) {
+      final why = kept.changed(
+        packages: packageRoots(config.readAsStringSync(), config.uri),
+        builtAt: built,
+      );
+      return why == null ? null : '$why since the build';
+    }
     final src = from.newestSource();
     if (src != null && src.modified.isAfter(built)) {
       final p = src.path;
@@ -207,6 +223,46 @@ class BrowserBuild {
         'version': flutter?.version,
         'mode': 'profile',
       }),
+    );
+    final read = recordInputs();
+    if (read == null) {
+      final f = File(inputsFile);
+      if (f.existsSync()) f.deleteSync();
+    } else {
+      read.save(inputsFile);
+    }
+  }
+
+  /// What the build that has just ended read, from the depfiles Flutter
+  /// left in the build root's `.dart_tool/flutter_build/`: the compiled
+  /// code's (`dart2js.d`, the newest), and beside it the assets' and the
+  /// page's. Flutter's own files are left to the version check, and what
+  /// the build writes itself is left out. Null when there is no depfile
+  /// or no packages.
+  BuildInputs? recordInputs() {
+    final config = from.packageConfig;
+    final dir = Directory('$buildRoot/.dart_tool/flutter_build');
+    if (config == null || !dir.existsSync()) return null;
+    File? code;
+    for (final d in dir.listSync().whereType<Directory>()) {
+      final f = File('${d.path}/dart2js.d');
+      if (!f.existsSync()) continue;
+      if (code == null ||
+          f.lastModifiedSync().isAfter(code.lastModifiedSync())) {
+        code = f;
+      }
+    }
+    if (code == null) return null;
+    final at = code.parent.path;
+    final packages = packageRoots(config.readAsStringSync(), config.uri);
+    return BuildInputs.record(
+      depfiles: [code.path, '$at/flutter_assets.d', '$at/web_resources.d'],
+      packages: packages,
+      extra: [
+        for (final p in {root, buildRoot, ...from.pathPackages()})
+          '$p/pubspec.yaml',
+      ],
+      skip: [?flutter?.root, '$buildRoot/.dart_tool', '$buildRoot/build'],
     );
   }
 }
@@ -242,6 +298,10 @@ class SoundHostBuild {
 
   /// The build's log.
   String get logFile => '$root/app_reels/out/build/sound-host.log';
+
+  /// What the last build read, kept: the files a change to which makes it
+  /// stale.
+  String get inputsFile => '$folder/inputs.json';
 
   /// The Flutter SDK the packages were resolved with.
   ({String root, String version})? get flutter {
@@ -327,6 +387,17 @@ class SoundHostBuild {
     final at = stamp.existsSync()
         ? stamp.lastModifiedSync()
         : built.lastModifiedSync();
+    // What the build read, by package and hash, when it was kept: a
+    // BlaqReel taken from git at a new revision lands in a new folder,
+    // and the depfile's paths, in the old one, never change.
+    final kept = BuildInputs.load(inputsFile);
+    final config = from.packageConfig;
+    if (kept != null && config != null) {
+      return kept.changed(
+        packages: packageRoots(config.readAsStringSync(), config.uri),
+        builtAt: at,
+      );
+    }
     // What the build read, from its depfile: a change anywhere else in
     // BlaqReel (the 3D stage, the page) does not touch the sound host.
     // Flutter's own files are left to the version check above (each run
@@ -344,7 +415,6 @@ class SoundHostBuild {
       }
       return null;
     }
-    final config = from.packageConfig;
     final lib = config == null
         ? null
         : packageRoots(config.readAsStringSync(), config.uri)['blaq_reel'];
@@ -394,6 +464,19 @@ class SoundHostBuild {
     File(
       '$folder/build.json',
     ).writeAsStringSync(jsonEncode({'version': this.flutter?.version}));
+    final config = from.packageConfig;
+    final read = config == null
+        ? null
+        : BuildInputs.record(
+            depfiles: ['$folder/bundle.d'],
+            packages: packageRoots(config.readAsStringSync(), config.uri),
+            skip: [?this.flutter?.root, '${from.buildRoot}/.dart_tool'],
+          );
+    if (read == null) {
+      if (File(inputsFile).existsSync()) File(inputsFile).deleteSync();
+    } else {
+      read.save(inputsFile);
+    }
     log?.call(
       'the sound host is built '
       '(${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s)',
@@ -584,35 +667,4 @@ Future<String> ensureBrowserApp({
     }
   }
   return b.folder;
-}
-
-/// The files a build read, from the Make-style depfile Flutter writes
-/// (`outputs: inputs`, a space in a path escaped with a backslash); null
-/// when there is none, or it does not read.
-List<String>? depfileInputs(String path) {
-  final String text;
-  try {
-    text = File(path).readAsStringSync();
-  } on Object {
-    return null;
-  }
-  final colon = text.indexOf(': ');
-  if (colon < 0) return null;
-  final out = <String>[];
-  final b = StringBuffer();
-  final s = text.substring(colon + 2);
-  for (var i = 0; i < s.length; i++) {
-    final c = s[i];
-    if (c == r'\' && i + 1 < s.length && s[i + 1] == ' ') {
-      b.write(' ');
-      i++;
-    } else if (c == ' ' || c == '\n' || c == '\r') {
-      if (b.isNotEmpty) out.add(b.toString());
-      b.clear();
-    } else {
-      b.write(c);
-    }
-  }
-  if (b.isNotEmpty) out.add(b.toString());
-  return out.isEmpty ? null : out;
 }

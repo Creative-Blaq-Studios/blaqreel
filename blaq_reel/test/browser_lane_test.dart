@@ -6,6 +6,7 @@ import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 import 'package:blaq_reel/cli/browser_app.dart';
 import 'package:blaq_reel/cli/browser_host.dart';
+import 'package:blaq_reel/cli/build_inputs.dart';
 import 'package:blaq_reel/cli/doctor.dart';
 import 'package:blaq_reel/cli/mac_render.dart';
 import 'package:blaq_reel/cli/setup_check.dart';
@@ -122,6 +123,79 @@ void main() {
       expect(build.buildArguments.last, '../web_main.dart');
       expect(build.folder, '${app.path}/app_reels/editor/build/web_reel');
       expect(build.staleBecause(), 'not built yet');
+    });
+
+    test('Given a web build that has finished, then what it read is kept; '
+        'a change to BlaqReel\'s command line leaves it current, and a '
+        'change to a file it read makes it stale', () {
+      // Given an editor package taking BlaqReel by path
+      final editor = '${app.path}/app_reels/editor';
+      final blaq = '${app.path}/blaq_reel';
+      File('${app.path}/pubspec.yaml').writeAsStringSync('name: my_app\n');
+      File('$editor/pubspec.yaml')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('name: my_app_reels\n');
+      final stage = File('$blaq/lib/src/stage.dart')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('// stage');
+      final cli = File('$blaq/lib/cli/cli.dart')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('// cli');
+      File('$blaq/pubspec.yaml').writeAsStringSync('name: blaq_reel\n');
+      File('$editor/.dart_tool/package_config.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(
+          jsonEncode({
+            'configVersion': 2,
+            'packages': [
+              {'name': 'my_app_reels', 'rootUri': '../'},
+              {'name': 'my_app', 'rootUri': '../../../'},
+              {'name': 'blaq_reel', 'rootUri': '../../../blaq_reel/'},
+            ],
+          }),
+        );
+      // and a build that read the stage, not the command line
+      final b = BrowserBuild(app.path);
+      File('${b.folder}/main.dart.js')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('// js');
+      File(b.index).writeAsStringSync('<html>');
+      File('$editor/.dart_tool/flutter_build/abc/dart2js.d')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('main.dart.js: ${stage.path}\n');
+      final t = DateTime.now();
+      for (final f in Directory(app.path).listSync(recursive: true)) {
+        if (f is File) {
+          f.setLastModifiedSync(t.subtract(const Duration(hours: 1)));
+        }
+      }
+
+      // When
+      b.finish();
+      File(b.madeWith).setLastModifiedSync(t);
+
+      // Then
+      final kept = BuildInputs.load(b.inputsFile)!;
+      expect(kept.files['blaq_reel']!.keys, [
+        'lib/src/stage.dart',
+        'pubspec.yaml',
+      ]);
+      expect(b.staleBecause(), isNull);
+
+      // When the command line changes, Then it is still current
+      cli
+        ..writeAsStringSync('// cli, changed')
+        ..setLastModifiedSync(t.add(const Duration(minutes: 1)));
+      expect(b.staleBecause(), isNull);
+
+      // When the stage changes, Then it is stale
+      stage
+        ..writeAsStringSync('// stage, changed')
+        ..setLastModifiedSync(t.add(const Duration(minutes: 1)));
+      expect(
+        b.staleBecause(),
+        'blaq_reel: lib/src/stage.dart changed since the build',
+      );
     });
 
     test('Given a build log that names a native-only library, then the '
@@ -256,6 +330,57 @@ Info: The unavailable library 'dart:ffi' is imported through these packages:
       expect(b.staleBecause(), 'sound.dart changed');
     });
 
+    test('Given a sound host whose BlaqReel came from git, when an update '
+        'puts BlaqReel in a new folder, then it is current while the files '
+        'it read hold the same, and stale when one differs', () {
+      // Given BlaqReel at one revision, and a build that read one file
+      String at(String rev) => '${app.path}/git/blaq_reel-$rev';
+      void config(String rev) =>
+          File('${app.path}/.dart_tool/package_config.json')
+            ..createSync(recursive: true)
+            ..writeAsStringSync(
+              jsonEncode({
+                'configVersion': 2,
+                'packages': [
+                  {'name': 'blaq_reel', 'rootUri': at(rev)},
+                ],
+              }),
+            );
+      File('${at('a1')}/lib/src/sound/mix.dart')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('// mix');
+      config('a1');
+      final b = SoundHostBuild(app.path);
+      File(b.kernel)
+        ..createSync(recursive: true)
+        ..writeAsStringSync('kernel');
+      File(
+        '${b.folder}/bundle.d',
+      ).writeAsStringSync('${b.kernel}: ${at('a1')}/lib/src/sound/mix.dart\n');
+      File(
+        '${b.folder}/build.json',
+      ).writeAsStringSync(jsonEncode({'version': b.flutter?.version}));
+      BuildInputs.record(
+        depfiles: ['${b.folder}/bundle.d'],
+        packages: {'blaq_reel': at('a1')},
+      )!.save(b.inputsFile);
+      expect(b.staleBecause(), isNull);
+
+      // When an update brings the same file in a new folder, Then current
+      File('${at('b2')}/lib/src/sound/mix.dart')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('// mix');
+      config('b2');
+      expect(b.staleBecause(), isNull);
+
+      // When the next one changes it, Then stale
+      File('${at('c3')}/lib/src/sound/mix.dart')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('// mix, louder');
+      config('c3');
+      expect(b.staleBecause(), 'blaq_reel: lib/src/sound/mix.dart changed');
+    });
+
     test('Given a film taken from the canvas, then Chrome\'s window is its '
         'stage at the job\'s pixels a point, and frames are not capped', () {
       // Given a tall film, a wide one, and a script with no size line
@@ -329,6 +454,17 @@ Info: The unavailable library 'dart:ffi' is imported through these packages:
           reason: file,
         );
       }
+    });
+
+    test('Given the page, then it reaches none of the command line\'s '
+        'files: a change to them leaves its web build current', () {
+      // When
+      final files = importsOf('lib/web.dart').files;
+
+      // Then
+      final cli = Directory('lib/cli').absolute.path;
+      expect(files.where((f) => f.startsWith('$cli/')), isEmpty);
+      expect(files.length, greaterThan(50));
     });
 
     test('Given the page\'s runner and the frame stepper, then neither '

@@ -14,6 +14,7 @@ import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import '../src/export/warm.dart' show buildIdMark;
+import 'build_inputs.dart';
 import 'build_lock.dart';
 import 'build_watch.dart';
 import 'mac_app.dart';
@@ -118,6 +119,10 @@ class HeadlessBuild {
   /// that changes.
   String get madeWith => '$folder/build.json';
 
+  /// What the last build read, kept: the files a change to which makes
+  /// it stale.
+  String get inputsFile => '$folder/inputs.json';
+
   /// A file that stands while a build runs and stays when one fails.
   String get unfinishedMark =>
       '$root/app_reels/out/build/.unfinished-$headlessMode';
@@ -174,6 +179,17 @@ class HeadlessBuild {
           '(${was?.version ?? 'unknown'} then, ${now.version} now)';
     }
     final built = script.lastModifiedSync();
+    // What the build read, when it was kept: a change anywhere else (the
+    // command line's own files) leaves it as it is.
+    final kept = BuildInputs.load(inputsFile);
+    final config = from.packageConfig;
+    if (kept != null && config != null) {
+      final why = kept.changed(
+        packages: packageRoots(config.readAsStringSync(), config.uri),
+        builtAt: built,
+      );
+      return why == null ? null : '$why since the build';
+    }
     final src = from.newestSource();
     if (src != null && src.modified.isAfter(built)) {
       final p = src.path;
@@ -250,6 +266,20 @@ class HeadlessBuild {
         'backend': host.backend,
       }),
     );
+    final read = BuildInputs.record(
+      depfiles: ['$folder/bundle.d'],
+      packages: packageRoots(config.readAsStringSync(), config.uri),
+      extra: [
+        for (final p in {root, buildRoot, ...from.pathPackages()})
+          '$p/pubspec.yaml',
+      ],
+      skip: [sdk.root, '$buildRoot/.dart_tool', '$buildRoot/build'],
+    );
+    if (read == null) {
+      if (File(inputsFile).existsSync()) File(inputsFile).deleteSync();
+    } else {
+      read.save(inputsFile);
+    }
     final tmp = File('$launcher.tmp')
       ..writeAsStringSync(
         launcherScript(
