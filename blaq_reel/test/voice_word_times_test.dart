@@ -293,6 +293,8 @@ void main() {
       final checks = checkVoiceTools(
         home: BlaqHome('${Directory.systemTemp.path}/none'),
         env: {'PATH': '/nonexistent'},
+        // Not this machine's Homebrew, which may have it.
+        brewBins: const [],
       );
       final cli = checks.firstWhere((c) => c.name.contains('whisper-cli'));
       expect(cli.ok, isFalse);

@@ -454,10 +454,14 @@ Future<void> downloadFile(
 /// recordings and the voices that do not time their words), and whether the keys of the hosted voices are set
 /// (`OPENAI_API_KEY`, `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION`,
 /// `ELEVENLABS_API_KEY`), never their values.
-List<VoiceCheck> checkVoiceTools({BlaqHome? home, Map<String, String>? env}) {
+List<VoiceCheck> checkVoiceTools({
+  BlaqHome? home,
+  Map<String, String>? env,
+  List<String> brewBins = homebrewBins,
+}) {
   final e = env ?? Platform.environment;
   final h = home ?? BlaqHome.of(e);
-  final cli = findWhisperCli(h, env: e);
+  final cli = findWhisperCli(h, env: e, brewBins: brewBins);
   final py = findPython(env: e);
   final missing = kokoroMissing(h);
   final key = e['ELEVENLABS_API_KEY'];

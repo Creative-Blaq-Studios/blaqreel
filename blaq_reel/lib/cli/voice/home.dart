@@ -99,19 +99,23 @@ String? findProgram(
   return null;
 }
 
+/// Where Homebrew puts programs: Apple silicon's folder, then Intel's.
+const homebrewBins = ['/opt/homebrew/bin', '/usr/local/bin'];
+
 /// whisper.cpp's command-line program: `WHISPER_CLI`, else `whisper-cli` in
-/// `~/.blaqreel/bin`, on the `PATH`, or where Homebrew puts it.
-String? findWhisperCli(BlaqHome home, {Map<String, String>? env}) {
+/// `~/.blaqreel/bin`, on the `PATH`, or in [brewBins] (where Homebrew puts
+/// it; a test passes none, so a machine's own install is not found).
+String? findWhisperCli(
+  BlaqHome home, {
+  Map<String, String>? env,
+  List<String> brewBins = homebrewBins,
+}) {
   final e = env ?? Platform.environment;
   final set = e['WHISPER_CLI'];
   if (set != null && set.isNotEmpty) {
     return File(set).existsSync() ? set : findProgram(set, env: e);
   }
-  return findProgram(
-    'whisper-cli',
-    extra: [home.bin, '/opt/homebrew/bin', '/usr/local/bin'],
-    env: e,
-  );
+  return findProgram('whisper-cli', extra: [home.bin, ...brewBins], env: e);
 }
 
 /// A Python Kokoro runs on (3.10 to 3.13): `python3` when it is one, else the
@@ -125,11 +129,7 @@ String? findWhisperCli(BlaqHome home, {Map<String, String>? env}) {
     'python3.11',
     'python3.10',
   ]) {
-    final exe = findProgram(
-      name,
-      extra: ['/opt/homebrew/bin', '/usr/local/bin'],
-      env: env,
-    );
+    final exe = findProgram(name, extra: homebrewBins, env: env);
     if (exe == null) continue;
     try {
       final r = Process.runSync(exe, ['--version']);
