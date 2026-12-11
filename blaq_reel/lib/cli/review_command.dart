@@ -8,12 +8,14 @@ import 'dart:io';
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 
+import '../reel_script.dart' show parseScript;
 import '../src/board/board.dart';
 import '../src/review/review_page.dart';
 import 'board_command.dart' show appName, appScreens, realFrames, relativeWay;
 import 'brief.dart';
 import 'files.dart';
 import 'mac_app.dart' show appRootOf;
+import 'part_check.dart';
 import 'project.dart' show CliError;
 import 'review_serve.dart';
 
@@ -52,7 +54,11 @@ Future<int> reviewSceneScript(ArgResults r, String usage) async {
   final brief = File('$root/app_reels/brief.md');
   final b = brief.existsSync() ? Brief.parse(brief.readAsStringSync()) : null;
   final shape = filmShapeOf(script.readAsStringSync());
+  // A part its screen's code never builds would be left out of the film:
+  // surely so when another screen builds it.
   final problems = [
+    for (final m in unbuiltParts(root, parseScript(script.readAsStringSync())))
+      BoardProblem(m.message, fix: m.elsewhere),
     ...board.problems,
     ...shapeProblems(shape, pace: b?['pace'], style: b?['style']),
   ];

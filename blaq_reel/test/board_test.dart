@@ -273,7 +273,7 @@ void main() {
         film,
         screens: screens,
       ).problems.map((p) => p.message).join('\n');
-      expect(said, contains('The phone is mostly out of the frame'));
+      expect(said, contains('is mostly out of the frame'));
     });
   });
 
@@ -312,7 +312,8 @@ scene "a" 3s
     test('given a phone far out of the frame, then it is to fix; faded out '
         'to nothing, it is not looked at', () {
       bool flagged(String film) => boardOf(film).problems.any(
-        (p) => p.message.startsWith('The phone is mostly out of the frame'),
+        (p) =>
+            p.message.startsWith('The phone home is mostly out of the frame'),
       );
       expect(flagged(off), isTrue);
       expect(
@@ -488,7 +489,7 @@ film "off"
 
       expect(
         board.problems.map((p) => p.message),
-        contains(startsWith('The phone is mostly out of the frame')),
+        contains(startsWith('The phone home is mostly out of the frame')),
       );
     });
   });

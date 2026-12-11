@@ -227,7 +227,13 @@ class SetupFacts {
     this.chrome = false,
     this.chromeGpu,
     this.web,
+    this.namedLane,
   });
+
+  /// The lane the app names for itself (`lane:` in app_reels/reel.yaml, or
+  /// `BLAQ_REEL_LANE`) and where; null when it names none, so a film takes
+  /// the default lane.
+  final ({String word, String where})? namedLane;
 
   /// What Chrome draws with, as it says itself when asked (off a Mac);
   /// null when it was not asked or did not say.
@@ -278,6 +284,24 @@ LaneFacts laneFactsOf(SetupFacts facts) => LaneFacts(
   web: facts.web,
 );
 
+/// The lane a film's draft takes here: the one the app names
+/// ([SetupFacts.namedLane]) when it names one, as `render` does, else what
+/// `--lane auto` picks. A named lane that is not the one auto would pick
+/// says so, with auto's reason, in [LaneChoice.instead].
+LaneChoice laneHere(SetupFacts facts) {
+  final auto = chooseLane(laneFactsOf(facts), film: true, draft: true);
+  final named = facts.namedLane;
+  if (named == null || named.word == autoLane) return auto;
+  return LaneChoice(
+    named.word,
+    '${named.where} names it (lane: ${named.word}).',
+    instead: [
+      if (auto.lane != named.word)
+        '`--lane auto` would take ${auto.lane} here: ${auto.why}',
+    ],
+  );
+}
+
 /// Where a film is drawn on this machine.
 enum DrawsOn {
   /// A real GPU.
@@ -307,7 +331,8 @@ class Drawing {
   /// What the scan of the app's imports found, where it was read.
   final WebScan? web;
 
-  /// The lane `--lane auto` takes for a film's draft here, and why; null
+  /// The lane a film's draft takes here ([laneHere]: the app's own
+  /// `lane:` when it names one, else `--lane auto`'s pick), and why; null
   /// where it was not worked out.
   final LaneChoice? lane;
 
@@ -401,7 +426,7 @@ Drawing drawingFor(SetupFacts facts, List<DoctorCheck> checks) {
         fullMs: scale(frameTimes.gpuFullMs, frameTimes.gpuDraftMs, false),
         draftMs: scale(frameTimes.gpuFullMs, frameTimes.gpuDraftMs, true),
         measured: last,
-        lane: chooseLane(laneFactsOf(facts), film: true, draft: true),
+        lane: laneHere(facts),
       );
     case 'linux':
       final k = frameTimes.cpuCores / math.max(1, facts.cores);
@@ -425,7 +450,7 @@ Drawing drawingFor(SetupFacts facts, List<DoctorCheck> checks) {
         measured: last,
         browser: browserLaneNote(laneFactsOf(facts)),
         web: facts.web,
-        lane: chooseLane(laneFactsOf(facts), film: true, draft: true),
+        lane: laneHere(facts),
       );
     default:
       return Drawing(
@@ -439,9 +464,7 @@ Drawing drawingFor(SetupFacts facts, List<DoctorCheck> checks) {
             ? browserLaneNote(laneFactsOf(facts))
             : null,
         web: facts.os == 'windows' ? facts.web : null,
-        lane: facts.os == 'windows'
-            ? chooseLane(laneFactsOf(facts), film: true, draft: true)
-            : null,
+        lane: facts.os == 'windows' ? laneHere(facts) : null,
       );
   }
 }
@@ -780,6 +803,12 @@ List<String> setupReport(SetupPlan plan) {
     );
   }
   if (d.browser case final b?) out.add('  $b');
+  if (d.lane case final l?) {
+    out.add('  A draft takes the ${l.lane} lane: ${l.why}');
+    for (final i in l.instead) {
+      out.add('    $i');
+    }
+  }
   out.add('');
   if (plan.missing.isEmpty) {
     out.add('Nothing to install: everything a film needs is here.');
@@ -971,6 +1000,7 @@ Future<SetupFacts> gatherFacts(Project? project, {required bool speed}) async {
     chrome: findChrome() != null,
     chromeGpu: lane.chromeGpu,
     web: lane.web,
+    namedLane: project == null ? null : namedLaneOf(project.root.path),
   );
 }
 
@@ -1001,6 +1031,7 @@ Future<SetupPlan> planHere(Project? project, {bool offline = false}) async {
       chrome: facts.chrome,
       chromeGpu: facts.chromeGpu,
       web: facts.web,
+      namedLane: facts.namedLane,
     );
     plan = setupPlan(facts, checks, voice: voice);
   }

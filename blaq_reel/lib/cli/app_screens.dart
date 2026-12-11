@@ -495,14 +495,26 @@ List<String> screenParts(Iterable<String> texts, {int most = 14}) {
   final made = RegExp(
     r'(?<![\w.])(?:const\s+|new\s+)?([A-Z_][A-Za-z0-9_]*?'
     r'(?:Card|Tile|Row|Chart|Gauge|Meter|Bar|Panel|Summary|Banner|Badge|'
-    r'Chip|Button|Btn))(?:<[^>()]*>)?(?:\.\w+)?\(',
+    r'Chip|Button|Btn))(?:<[^>()]*>)?(?:\.(\w+))?\(',
   );
   final declared = RegExp(r'class\s+([A-Z_]\w*)');
   final counts = <String, int>{};
+  // `SayItSummary.word(…)` calls a static method and builds nothing: the
+  // static methods of the classes [texts] declare.
+  final statics = <String, Set<String>>{};
   for (final t in texts) {
+    for (final c in RegExp(r'class\s+([A-Z_]\w*)').allMatches(t)) {
+      final s = staticMethodsOf(t, c.group(1)!);
+      if (s.isNotEmpty) (statics[c.group(1)!] ??= {}).addAll(s);
+    }
+  }
+  for (final text in texts) {
+    // A widget named in a comment is not built.
+    final t = text.replaceAll(RegExp(r'//.*$', multiLine: true), '');
     for (final m in made.allMatches(t)) {
       final name = m.group(1)!;
       if (_flutterParts.contains(name)) continue;
+      if (statics[name]?.contains(m.group(2)) ?? false) continue;
       counts[name] = (counts[name] ?? 0) + 1;
     }
     // A widget's own constructor (`const FooCard({super.key, …})`) is a
@@ -524,6 +536,29 @@ List<String> screenParts(Iterable<String> texts, {int most = 14}) {
       e.value > 1 ? '${e.key} ×${e.value}' : e.key,
   ];
 }
+
+/// The static methods the class [type] declares in [text]; empty when
+/// [text] does not declare it.
+Set<String> staticMethodsOf(String text, String type) {
+  final own = classOf(type).firstMatch(text);
+  if (own == null) return const {};
+  final brace = text.indexOf('{', own.end);
+  if (brace < 0) return const {};
+  return {
+    for (final m in RegExp(
+      r'\bstatic\s+(?:[\w<>?,\s]+?\s+)?(\w+)\s*(?:<[^>()]*>)?\(',
+    ).allMatches(balanced(text, brace)))
+      m.group(1)!,
+  };
+}
+
+/// The line that declares the class [type].
+RegExp classOf(String type) => RegExp(
+  r'^(?:(?:abstract|final|sealed|base|interface)\s+)*class\s+' +
+      RegExp.escape(type) +
+      r'\b',
+  multiLine: true,
+);
 
 const _flutterParts = {
   'AppBar', 'SliverAppBar', 'SnackBar', 'TabBar', 'BottomAppBar', //

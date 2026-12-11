@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:blaq_reel/cli/doctor.dart';
+import 'package:blaq_reel/cli/lane_choice.dart';
 import 'package:blaq_reel/cli/setup_check.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -98,6 +99,73 @@ void main() {
         closeTo(100 * frameTimes.gpuFullMs / frameTimes.gpuDraftMs, 0.01),
       );
       expect(d.toJson()['basis'], 'measured: launch, 540x960');
+    });
+
+    test('Given a Mac whose reel.yaml names the browser lane, then setup '
+        'reports the browser, as render takes it, and what auto would '
+        'take', () {
+      // Given
+      const facts = SetupFacts(
+        os: 'macos',
+        namedLane: (word: 'browser', where: 'app_reels/reel.yaml'),
+      );
+
+      // When
+      final d = drawingFor(facts, macAll());
+
+      // Then
+      expect(d.lane!.lane, 'browser');
+      expect(d.lane!.why, 'app_reels/reel.yaml names it (lane: browser).');
+      expect(d.lane!.instead.single, contains('would take headless'));
+      expect(
+        (d.toJson()['lane'] as Map)['lane'],
+        'browser',
+        reason: 'what `setup --json` says',
+      );
+    });
+
+    test('Given lane: auto, or no lane named, then the lane auto picks, '
+        'with nothing instead', () {
+      // Given
+      const auto = SetupFacts(
+        os: 'macos',
+        namedLane: (word: 'auto', where: 'app_reels/reel.yaml'),
+      );
+
+      // When
+      final named = drawingFor(auto, macAll()).lane!;
+      final none = drawingFor(const SetupFacts(os: 'macos'), macAll()).lane!;
+
+      // Then
+      expect(named.lane, 'headless');
+      expect(none.lane, 'headless');
+      expect(named.instead, isEmpty);
+    });
+
+    test('Given reel.yaml naming a lane, then namedLaneOf reads it, and '
+        'BLAQ_REEL_LANE comes first', () {
+      // Given
+      final app = Directory.systemTemp.createTempSync('named_lane');
+      addTearDown(() => app.deleteSync(recursive: true));
+      File('${app.path}/app_reels/reel.yaml')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('ink: "#111111"\nlane: browser\n');
+
+      // When
+      final yaml = namedLaneOf(app.path, environment: const {});
+      final env = namedLaneOf(
+        app.path,
+        environment: const {'BLAQ_REEL_LANE': 'headless'},
+      );
+      final bare = namedLaneOf(
+        Directory.systemTemp.path,
+        environment: const {},
+      );
+
+      // Then
+      expect(yaml, (word: 'browser', where: 'app_reels/reel.yaml'));
+      expect(env, (word: 'headless', where: 'BLAQ_REEL_LANE'));
+      expect(bare, isNull);
     });
   });
 

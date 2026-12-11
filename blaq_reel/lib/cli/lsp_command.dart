@@ -10,6 +10,7 @@ import '../reel_script.dart';
 import 'categories.dart';
 import 'mac_app.dart';
 import 'mac_setup.dart';
+import 'part_check.dart';
 import 'project.dart';
 
 /// The `lsp` command.
@@ -59,7 +60,14 @@ class LspCommand extends Command<int> {
           );
           failed = true;
         }
-        if (doc.diagnostics.isEmpty && unstaged.isEmpty) {
+        final root = appRootOf(File(path).absolute.path, '');
+        final unbuilt = root.isEmpty
+            ? const <PartMiss>[]
+            : unbuiltParts(root, doc);
+        for (final m in unbuilt) {
+          stdout.writeln('$path:${doc.where(m.at)}: warning: ${m.message}');
+        }
+        if (doc.diagnostics.isEmpty && unstaged.isEmpty && unbuilt.isEmpty) {
           stdout.writeln('$path: no problems');
         }
       }

@@ -173,11 +173,17 @@ card, so say so before relying on its speed there.
    take the smallest file that does), and note the results. A file, not
    a folder: a folder of database tests took over seven minutes in a
    trial, and slowed every build beside it. Start it in the background
-   and go on with the host and kit. After the change: `dart run
+   and go on with the host and kit, then **wait for it to finish before
+   the first `stills` or `render`**, and run the second one the same way,
+   never beside a build. A test and a build both take Flutter's startup
+   lock, so whichever starts second waits for the other, and the two fight
+   for memory. In one trial an 8-second test run beside the web build took
+   13 minutes, and the build waited 8 of them. After the change: `dart run
    blaq_reel web-check` until it says the app compiles (a second blocker
    can sit behind the first); `dart analyze` on the three files, with no
    error or warning that was not there before; the same test file, with
-   the same result (it runs the native side). When no test calls it, say
+   the same result (it runs the native side), finished before the next
+   render. When no test calls it, say
    so to the person: the phone builds then rest on the analyzer alone.
    Then `render <film>.reel --lane browser --draft`. The render prints the
    app's `error:` lines as it goes and keeps them in `<out>/launch.txt`
@@ -1288,8 +1294,10 @@ and the render report's `sound.notes` says so. A line that cannot be voiced
 at all (Kokoro not set up) renders silent, and the notes say why.
 
 **Check:** `dart run blaq_reel lsp --check app_reels/shots/<film>.reel`
-prints `no problems` (it reads the grammar, and checks each `phone`'s
-screen is staged in `kit.dart`), and `doctor` still exits 0.
+prints `no problems` (it reads the grammar, checks each `phone`'s
+screen is staged in `kit.dart`, and warns of a `part` its screen's code
+never builds, naming the screen that does: lift it from that one, or
+pick from `screens <id>`'s parts), and `doctor` still exits 0.
 
 **The first sheet's usual faults: write them out now.** Each of these
 came up on a first sheet and cost a round of fixes; avoid them in the

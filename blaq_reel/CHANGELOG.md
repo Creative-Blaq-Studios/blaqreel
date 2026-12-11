@@ -257,6 +257,31 @@
   one frame stepper (`FilmFrames`) now steps a film for every lane. The
   headless lane's frames are unchanged, byte for byte.
 
+### Found in a clean-slate trial
+
+- **A part its screen never builds is caught before a render.** `lsp
+  --check` warns, and `review` gives it to fix, when a `part`'s screen
+  does not build its widget, and names the file of the app that does. It
+  reads the code the kit's widget for that screen imports, so nothing is
+  built. Before, only the render said so, after the film was drawn
+  without it.
+- **`screens` no longer offers a static method call as a part.** A
+  screen that calls `SayItSummary.word(…)` listed `SayItSummary ×3`
+  among its parts, and a film that lifted it found nothing there. A
+  widget named in a comment is not counted either.
+- **`setup` reports the lane a film takes.** It said `headless` on a Mac
+  whose `reel.yaml` names `lane: browser`. It now reports the named lane,
+  as `render` takes it, and what `--lane auto` would take instead. Its
+  report prints the lane too, not only `--json`.
+- **The brief stops warning once the features are grouped.** With more
+  features than one per 6 s, `brief` warned to group them into acts, and
+  kept warning after the film did. It now counts the film's scenes and
+  warns only while there are more than the acts and one more.
+- **`review` names the phone** that is out of the frame or small.
+- **The skill waits for the app's test before a build.** Run beside the
+  web build, an 8-second test took 13 minutes, and the build waited 8 of
+  them for Flutter's lock. Both now run one after the other.
+
 ### Check first, then ask
 
 - **`setup`, before anything installs.** It says how a film will draw on

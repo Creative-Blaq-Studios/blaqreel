@@ -11,6 +11,7 @@ import 'package:args/command_runner.dart';
 import 'categories.dart';
 import 'features.dart';
 import 'project.dart';
+import '../reel_script.dart' show parseScript;
 
 /// Who chose an answer: the person, or the agent (the person said "You
 /// decide", or "Decide everything for me").
@@ -299,17 +300,38 @@ class Brief {
   /// The file in [project].
   static File fileOf(Project project) => File('${project.reels}/brief.md');
 
-  /// [project]'s brief, or null when it has none.
+  /// [project]'s brief, or null when it has none. When the film it names
+  /// is written (`app_reels/shots/<film>.reel`), its scenes are counted,
+  /// so the features are judged by how the film groups them ([parse]).
   static Brief? read(Project project) {
     final f = fileOf(project);
-    return f.existsSync() ? Brief.parse(f.readAsStringSync()) : null;
+    if (!f.existsSync()) return null;
+    final text = f.readAsStringSync();
+    return Brief.parse(text, scenes: scenesOfFilm(project.reels, text));
+  }
+
+  /// How many scenes the film [briefText] names has, in [reels] (the
+  /// app's `app_reels/`); null while it is not written or does not read.
+  static int? scenesOfFilm(String reels, String briefText) {
+    final film = Brief.parse(briefText)['film'];
+    if (film == null) return null;
+    final script = File('$reels/shots/$film.reel');
+    if (!script.existsSync()) return null;
+    final root = parseScript(script.readAsStringSync()).root;
+    return root?.childrenOf('scene').length;
   }
 
   /// Reads [text]. An answer is a bullet `- <key>: <value> (person)` or
   /// `(agent)`; other lines (headings, remarks, notes) are left alone, and
   /// so is a bullet under a `## Notes` heading that starts like an answer
   /// but says no chooser (`- Music: found on Mixkit, free to use`).
-  factory Brief.parse(String text) {
+  ///
+  /// [scenes] is how many scenes the film has once it is written. More
+  /// features than its length holds (one per 6 s) is a warning until then,
+  /// and after only while the film gives them more scenes than its acts
+  /// (and one more, for an opening or a close): grouped into the acts,
+  /// they are as they should be.
+  factory Brief.parse(String text, {int? scenes}) {
     final answers = <BriefAnswer>[];
     final problems = <BriefProblem>[];
     final notes = <String>[];
@@ -410,11 +432,13 @@ class Brief {
     if (s != null && features != null) {
       final n = _list(features).length;
       final acts = BriefPace.actsIn(s);
-      if (n > s / 6) {
+      if (n > s / 6 && (scenes == null || scenes > acts + 1)) {
         problems.add(
           BriefProblem(
             last('features').line,
-            '$n features in ${_n(s)} s: group them into the $acts '
+            '$n features in ${_n(s)} s'
+            '${scenes == null ? '' : ', and the film gives them $scenes scenes'}'
+            ': group them into the $acts '
             'act${acts == 1 ? '' : 's'}; a feature gets one to three beats '
             'inside its act, not a scene of its own (SKILL.md → step 5)',
             error: false,

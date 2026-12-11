@@ -220,6 +220,53 @@ void main() {
       expect(b.meaning, contains(endsWith('about 30 beats in 4 acts in 60 s')));
     });
 
+    test('Given 12 features in 30 s and a film written in its 2 acts, when '
+        'read, then the features are grouped and nothing is said; given a '
+        'scene each, it still warns, naming the scenes', () {
+      // Given
+      const brief = '''
+- asks: key (person)
+- film: launch (agent)
+- shape: 9:16 (person)
+- length: 30s (person)
+- sound: music only (person)
+- pace: steady (person)
+- features: a, b, c, d, e, f, g, h, i, j, k, l (person)
+''';
+      final app = Directory.systemTemp.createTempSync('brief_scenes');
+      addTearDown(() => app.deleteSync(recursive: true));
+      final reels = '${app.path}/app_reels';
+      File('$reels/brief.md')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(brief);
+      String film(int scenes) => [
+        'film "launch"',
+        '  size 1080×1920',
+        for (var i = 0; i < scenes; i++) '  scene "s$i" 2s',
+      ].join('\n');
+      final script = File('$reels/shots/launch.reel')
+        ..createSync(recursive: true);
+
+      // When
+      script.writeAsStringSync(film(2));
+      final grouped = Brief.read(Project(app))!;
+      script.writeAsStringSync(film(12));
+      final each = Brief.read(Project(app))!;
+      final unwritten = Brief.parse(brief);
+
+      // Then
+      expect(Brief.scenesOfFilm(reels, brief), 12);
+      expect(grouped.problems, isEmpty);
+      expect(
+        each.problems.single.message,
+        startsWith('12 features in 30 s, and the film gives them 12 scenes'),
+      );
+      expect(
+        unwritten.problems.single.message,
+        startsWith('12 features in 30 s: group them'),
+      );
+    });
+
     test('Given a reference film and no motion note, when read, then it '
         'warns to write the reference\'s beats, cuts and shares first', () {
       final b = Brief.parse(

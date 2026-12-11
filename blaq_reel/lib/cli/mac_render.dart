@@ -19,7 +19,6 @@ import '../src/export/timings.dart';
 import '../src/export/warm.dart';
 import '../src/board/board.dart' show actionMoments;
 import '../src/ffmpeg_path.dart';
-import 'package:yaml/yaml.dart';
 import 'board_command.dart' show refreshBoard;
 import 'review_command.dart' show refreshReview;
 import 'browser_app.dart';
@@ -220,20 +219,8 @@ String laneWordOf(
     );
   }
 
-  final env = environment ?? Platform.environment;
-  if (known(env['BLAQ_REEL_LANE'], 'BLAQ_REEL_LANE') case final w?) return w;
-  final yaml = File('$root/app_reels/reel.yaml');
-  if (yaml.existsSync()) {
-    Object? doc;
-    try {
-      doc = loadYaml(yaml.readAsStringSync());
-    } on YamlException {
-      // A reel.yaml that does not read says nothing about the lane.
-    }
-    if (doc is YamlMap) {
-      if (known(doc['lane'], 'app_reels/reel.yaml') case final w?) return w;
-    }
-  }
+  final named = namedLaneOf(root, environment: environment);
+  if (named != null) return known(named.word, named.where)!;
   return defaultLane;
 }
 

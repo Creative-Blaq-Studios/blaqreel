@@ -1304,13 +1304,14 @@ List<BoardProblem> _check(
         final cx = (box.$1 + box.$3) / 2, cy = (box.$2 + box.$4) / 2;
         if (cx < 0 || cx > 1 || cy < 0 || cy > 1) {
           add(
-            'The phone is mostly out of the frame$where: bring the camera\'s '
+            'The phone ${p.screen} is mostly out of the frame$where: bring '
+            'the camera\'s '
             'aim back to it.',
             shot: k,
           );
         } else if ((box.$4 - box.$2) < 0.3 && shot.actions.isNotEmpty) {
           add(
-            'The phone is small$where (${((box.$4 - box.$2) * 100).round()} '
+            'The phone ${p.screen} is small$where (${((box.$4 - box.$2) * 100).round()} '
             '% of the height): what the app does will be hard to see. Bring '
             'the camera in${where.isEmpty ? '' : ', nudge the scene'}.',
             shot: k,

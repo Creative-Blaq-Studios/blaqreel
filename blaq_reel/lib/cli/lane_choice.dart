@@ -11,6 +11,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:yaml/yaml.dart';
+
 import 'browser_app.dart' show scanAppForWeb;
 import 'browser_host.dart' show chromeExtraArguments, softwareGpu;
 import 'hero.dart' show findChrome;
@@ -18,6 +20,33 @@ import 'web_scan.dart';
 
 /// The lane word that asks for the choice to be made here.
 const autoLane = 'auto';
+
+/// The lane the app in [root] names for itself, before any `--lane`:
+/// `BLAQ_REEL_LANE` in [environment], else `lane:` in
+/// `app_reels/reel.yaml`; with where it was named, for messages. Null when
+/// neither names one. The word is as written (trimmed, not checked):
+/// `render` checks it, and `setup` reports it, so the two agree on what
+/// a film will be drawn in.
+({String word, String where})? namedLaneOf(
+  String root, {
+  Map<String, String>? environment,
+}) {
+  final env = environment ?? Platform.environment;
+  final fromEnv = env['BLAQ_REEL_LANE']?.trim() ?? '';
+  if (fromEnv.isNotEmpty) return (word: fromEnv, where: 'BLAQ_REEL_LANE');
+  final yaml = File('$root/app_reels/reel.yaml');
+  if (!yaml.existsSync()) return null;
+  Object? doc;
+  try {
+    doc = loadYaml(yaml.readAsStringSync());
+  } on YamlException {
+    // A reel.yaml that does not read says nothing about the lane.
+    return null;
+  }
+  if (doc is! YamlMap) return null;
+  final word = '${doc['lane'] ?? ''}'.trim();
+  return word.isEmpty ? null : (word: word, where: 'app_reels/reel.yaml');
+}
 
 /// What decides the lane.
 class LaneFacts {
