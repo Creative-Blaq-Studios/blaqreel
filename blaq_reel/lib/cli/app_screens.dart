@@ -385,7 +385,10 @@ List<DartSource> featureFiles(
           '${s.path.substring(0, s.path.lastIndexOf('/'))}/$uri',
         );
       }
-      if (path == null || !path.startsWith(dir) || !_isView(path, dir)) {
+      if (path == null ||
+          !path.startsWith(dir) ||
+          !_isView(path, dir) ||
+          isScreenFile(path)) {
         continue;
       }
       if (!seen.add(path)) continue;
@@ -397,6 +400,15 @@ List<DartSource> featureFiles(
   }
   return out;
 }
+
+/// Whether [path] holds a screen of its own: in a `screens/` or `pages/`
+/// folder, or named `…_screen.dart` or `…_page.dart`. A screen that opens
+/// another imports it, and the other's widgets are not drawn on this one:
+/// trial 5 lifted scan review's `_RecordCard` from receipt review, which
+/// only imports it.
+bool isScreenFile(String path) =>
+    RegExp(r'/(?:screens|pages)/').hasMatch(path) ||
+    RegExp(r'_(?:screen|page)\.dart$').hasMatch(path);
 
 /// Whether [path] in the feature folder [dir] is a view: under `views/`
 /// or `widgets/`, or beside the screen in a feature with neither.

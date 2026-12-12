@@ -263,6 +263,52 @@ void main() {
       expect(fix.first.message, contains('runs off the frame'));
     });
 
+    test('given a bold line one reckoning wraps and the other does not, '
+        'near the top, then it is a thing to look at, not to fix', () {
+      // Trial 5: "Spend. Say it. Done." at 52, y -460, fitted on one line
+      // in the render; the wide reckoning wrapped it off the top.
+      final film = calm.replaceFirst(
+        'title "Share a wallet.\\nThen just {say it}."\n'
+            '    shows from 0.4s to 3s\n'
+            '    at 0s y -350',
+        'title "Spend. Say it. {Done.}"\n'
+            '    size 52\n'
+            '    shows from 0.4s to 3s\n'
+            '    at 0s y -460',
+      );
+      final problems = boardOf(film, screens: screens).problems;
+      // In 9:16 (the 16:9 frame has the scene at 160 %).
+      final words = problems.where(
+        (p) => p.message.contains('Spend.') && !p.message.contains('16:9'),
+      );
+      expect(words.single.fix, isFalse);
+      expect(words.single.message, contains('may run off the frame'));
+    });
+
+    test('given a line too wide even read narrowly, at the top, then it '
+        'runs off the frame, to fix', () {
+      final film = calm.replaceFirst(
+        'title "Share a wallet.\\nThen just {say it}."\n'
+            '    shows from 0.4s to 3s\n'
+            '    at 0s y -350',
+        'title "Spend. Say it. {Done.}"\n'
+            '    size 90\n'
+            '    shows from 0.4s to 3s\n'
+            '    at 0s y -460',
+      );
+      final problems = boardOf(film, screens: screens).problems;
+      final words = problems.where((p) => p.message.contains('Spend.'));
+      expect(words.first.fix, isTrue);
+      expect(words.first.message, contains('runs off the frame'));
+    });
+
+    test('given letters of every width, then a full stop and a space reckon '
+        'narrower than an m', () {
+      expect(letterEms('m'), greaterThan(letterEms('n')));
+      expect(letterEms('. '), lessThan(letterEms('nn')));
+      expect(letterEms('Spend. Say it. Done.'), closeTo(9.39, 0.01));
+    });
+
     test('given the camera aimed far from the phone, then the phone is out '
         'of the frame', () {
       final film = calm.replaceFirst(

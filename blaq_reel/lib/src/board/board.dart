@@ -1343,42 +1343,61 @@ List<BoardProblem> _check(
       }
       for (final words in shot.drawn) {
         final maxW = (w / 2 - 48) / (w / 2);
-        double bw, bh;
-        if (words.logo) {
-          bw = words.size;
-          bh = words.size * ar;
-        } else {
-          final plain = words.text.replaceAll(RegExp('[{}]'), '');
-          var lines = 0;
-          var widest = 0.0;
-          for (final line in plain.split('\n')) {
-            // Half an em a letter was too narrow for a bold display face:
-            // "Your money, explained." at 40 fitted here and wrapped onto
-            // the phone in the render.
-            final width = line.length * 0.56 * words.size;
-            lines += (width / maxW).ceil().clamp(1, 99);
-            widest = width > widest ? width : widest;
+        // The words' box in the frame, a letter reckoned [em] wide. The
+        // board knows no face, so it reckons twice: wide (0.56 of the size
+        // a letter) for what the words may cover, and by the letters'
+        // shapes (a full stop, an i or a space narrower than an m) for
+        // whether they leave the frame at all.
+        (double, double, double, double) boxOf(double Function(String) em) {
+          double bw, bh;
+          if (words.logo) {
+            bw = words.size;
+            bh = words.size * ar;
+          } else {
+            final plain = words.text.replaceAll(RegExp('[{}]'), '');
+            var lines = 0;
+            var widest = 0.0;
+            for (final line in plain.split('\n')) {
+              final width = em(line) * words.size;
+              lines += (width / maxW).ceil().clamp(1, 99);
+              widest = width > widest ? width : widest;
+            }
+            bw = widest < maxW ? widest : maxW;
+            bh = lines * words.size * 1.08 * ar;
           }
-          bw = widest < maxW ? widest : maxW;
-          bh = lines * words.size * 1.08 * ar;
+          return inShape(
+            words.x - bw / 2,
+            words.y - bh / 2,
+            words.x + bw / 2,
+            words.y + bh / 2,
+          );
         }
-        final box = inShape(
-          words.x - bw / 2,
-          words.y - bh / 2,
-          words.x + bw / 2,
-          words.y + bh / 2,
-        );
+
+        // Half an em a letter was too narrow for a bold display face:
+        // "Your money, explained." at 40 fitted here and wrapped onto the
+        // phone in the render.
+        final box = boxOf((line) => line.length * 0.56);
+        // "Spend. Say it. Done." at 52 is 447 points wide in a bold
+        // geometric face (0.43 em a letter): the wide reckoning wrapped it
+        // onto two lines and pushed it off the top at y -460.
+        final narrow = boxOf(letterEms);
+        bool off((double, double, double, double) b) =>
+            b.$1 < -0.03 || b.$3 > 1.03 || b.$2 < -0.03 || b.$4 > 1.03;
         final short = words.logo
             ? 'The ${words.text} logo'
             : '"${_short(words.text)}"';
-        if (box.$1 < -0.03 ||
-            box.$3 > 1.03 ||
-            box.$2 < -0.03 ||
-            box.$4 > 1.03) {
+        if (off(narrow)) {
           add(
             '$short runs off the frame$where: move it in or make it smaller'
             '${where.isEmpty ? '' : ' (or change the scene\'s nudge)'}.',
             shot: k,
+          );
+        } else if (off(box)) {
+          add(
+            '$short may run off the frame$where if it wraps onto a second '
+            'line in its face: look at a still of it.',
+            shot: k,
+            fix: false,
           );
         }
         // Going onto a part, it is meant to lie over the phone.
@@ -1430,4 +1449,35 @@ List<BoardProblem> _check(
 String _short(String s) {
   final plain = s.replaceAll(RegExp('[{}]'), '').replaceAll('\n', ' ');
   return plain.length <= 32 ? plain : '${plain.substring(0, 30)}…';
+}
+
+/// How many ems wide [line] reckons in a bold sans face, letter by letter:
+/// a full stop, an i or a space narrow, an m or a W wide, a capital wider
+/// than a small letter. A guess with no face to measure, near a bold
+/// geometric face's widths.
+double letterEms(String line) {
+  var ems = 0.0;
+  for (final c in line.runes.map(String.fromCharCode)) {
+    ems += switch (c) {
+      ' ' => 0.27,
+      '.' ||
+      ',' ||
+      ':' ||
+      ';' ||
+      "'" ||
+      '!' ||
+      '|' ||
+      'i' ||
+      'l' ||
+      'j' => 0.28,
+      'I' => 0.3,
+      'f' || 't' || 'r' => 0.38,
+      'm' || 'w' => 0.85,
+      'M' || 'W' => 0.95,
+      _ when RegExp('[A-Z]').hasMatch(c) => 0.68,
+      _ when RegExp('[0-9]').hasMatch(c) => 0.6,
+      _ => 0.56,
+    };
+  }
+  return ems;
 }

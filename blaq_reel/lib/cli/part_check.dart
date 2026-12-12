@@ -15,7 +15,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../reel_script.dart';
-import 'app_screens.dart' show balanced, classOf, staticMethodsOf;
+import 'app_screens.dart' show balanced, classOf, isScreenFile, staticMethodsOf;
 
 /// A part whose screen, as far as the app's code says, does not build it.
 class PartMiss {
@@ -137,10 +137,12 @@ bool builds(String text, String type, {Set<String> statics = const {}}) {
 
 /// Folders a screen's widgets are not in: other screens (a screen that
 /// opens another imports it), and what feeds a screen rather than draws it.
-final _notDrawn = RegExp(
-  r'/(?:screens|pages|controllers?|repositor(?:y|ies)|services?|models?|'
-  r'data|providers?|api)/',
+final _feeds = RegExp(
+  r'/(?:controllers?|repositor(?:y|ies)|services?|models?|data|providers?|'
+  r'api)/',
 );
+
+bool _notDrawn(String path) => isScreenFile(path) || _feeds.hasMatch(path);
 
 /// The app's own code, read as it is asked for.
 class _AppCode {
@@ -220,7 +222,7 @@ class _AppCode {
     while (more.isNotEmpty) {
       final path = more.removeLast();
       if (!done.add(path)) continue;
-      if (!starts.contains(path) && _notDrawn.hasMatch(path)) continue;
+      if (!starts.contains(path) && _notDrawn(path)) continue;
       final text = _read(path);
       if (text == null) continue;
       texts.add(text);

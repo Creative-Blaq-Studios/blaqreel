@@ -694,12 +694,15 @@ List<DoctorCheck> editorChecks(Project project) {
     for (final m in ['profile', 'debug', 'release'])
       if (builtIn(m[0].toUpperCase() + m.substring(1))) m,
   ];
-  // Either lane's build will do: headless is what a render takes unless
-  // told otherwise, the Mac app in $defaultBuildMode what --lane app does.
+  // Any lane's build will do: headless is what a render takes unless
+  // told otherwise, the web build what --lane browser does, the Mac app
+  // in $defaultBuildMode what --lane app does.
   final headless = File('${dir.path}/build/headless/render').existsSync();
-  final built = headless || builds.contains(defaultBuildMode);
+  final web = File('${dir.path}/build/web_reel/main.dart.js').existsSync();
+  final built = headless || web || builds.contains(defaultBuildMode);
   final made = [
     if (headless) 'headless',
+    if (web) 'the web build',
     for (final m in builds) 'the Mac app in $m',
   ];
   out.add(

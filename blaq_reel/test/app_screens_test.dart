@@ -315,6 +315,38 @@ List<Override> _local() => [ordersProvider.overrideWithValue(const []), tabProvi
   });
 
   group('a screen\'s parts', () {
+    test('given a screen that imports another screen it opens and a widget '
+        'of its own, then its files are its own and the widget\'s, not the '
+        'other screen\'s', () {
+      // Trial 5: receipt review imports scan review to open it, and
+      // `screens` offered scan review's _RecordCard as receipt review's.
+      const dir = 'lib/features/capture/views';
+      final receipt = (
+        path: '$dir/screens/receipt_review_screen.dart',
+        text: '''
+import 'package:app/features/capture/views/screens/scan_review_screen.dart';
+import 'package:app/features/capture/views/widgets/photo_preview.dart';
+''',
+      );
+      final scan = (
+        path: '$dir/screens/scan_review_screen.dart',
+        text: 'class _RecordCard {}',
+      );
+      final photo = (
+        path: '$dir/widgets/photo_preview.dart',
+        text: 'class PhotoPreview {}',
+      );
+      final byPath = {
+        for (final s in [receipt, scan, photo]) s.path: s,
+      };
+      expect(featureFiles(receipt, byPath, 'app').map((s) => s.path), [
+        receipt.path,
+        photo.path,
+      ]);
+      expect(isScreenFile('lib/a/b_page.dart'), isTrue);
+      expect(isScreenFile('$dir/widgets/photo_preview.dart'), isFalse);
+    });
+
     test('given a screen that builds its own cards and Flutter\'s widgets, '
         'then the parts are the app\'s components, in order, counted, '
         'never its own constructors or Flutter\'s', () {

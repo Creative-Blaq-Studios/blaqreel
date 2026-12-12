@@ -281,6 +281,23 @@
 - **The skill waits for the app's test before a build.** Run beside the
   web build, an 8-second test took 13 minutes, and the build waited 8 of
   them for Flutter's lock. Both now run one after the other.
+- **`screens` leaves out the screens a screen opens.** Receipt review
+  imports scan review to open it, and `screens` listed scan review's
+  `_RecordCard` among receipt review's parts; a film lifted it and the
+  part check had to catch it. A file in a `screens/` or `pages/` folder,
+  or named `…_screen.dart` or `…_page.dart`, is another screen to both.
+- **The skill runs the app's test once, after the change.** The run
+  before it, a baseline, compiled the app's tests from cold for four
+  minutes, and a passing run after made it pointless. It runs only when
+  the test fails after.
+- **`doctor` counts the web build.** It said `not built yet` on an app
+  whose web build was there and current.
+- **`review` is sure before it says words run off the frame.** It
+  reckoned every letter 0.56 of the size wide, so "Spend. Say it. Done."
+  at 52 wrapped onto two lines and ran off the top, though it fits on one
+  in the render. It now reckons letters by their shapes for that, and
+  gives words that leave the frame only if they wrap as a thing to look
+  at.
 
 ### Check first, then ask
 

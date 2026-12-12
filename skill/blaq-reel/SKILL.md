@@ -168,23 +168,26 @@ card, so say so before relying on its speed there.
 4. **Check it, lightly.** The native side is the lines that were there,
    moved, so the app's own builds run the same code; the check is that it
    still compiles and still runs. Before the change, run `dart analyze`
-   on the file, and **one** test file that calls what the line gives
-   (search `test/` for the names in `uses`, or for what calls them, and
-   take the smallest file that does), and note the results. A file, not
-   a folder: a folder of database tests took over seven minutes in a
-   trial, and slowed every build beside it. Start it in the background
+   on the file and note its result. Find **one** test file that calls
+   what the line gives (search `test/` for the names in `uses`, or for
+   what calls them, and take the smallest file that does). A file, not a
+   folder: a folder of database tests took over seven minutes in a trial.
+   After the change: `dart run blaq_reel web-check` until it says the app
+   compiles (a second blocker can sit behind the first); `dart analyze` on
+   the three files, with no error or warning that was not there before;
+   then that test file, **once**. If it passes, the native side works and
+   there is nothing to compare. Only if it fails, run it on the file as it
+   was (`git stash` the three files, run it, `git stash pop`) to see
+   whether it failed before the change too. In one trial the run before
+   the change compiled the app's tests from cold and cost four minutes
+   that a passing run after it made pointless. Start it in the background
    and go on with the host and kit, then **wait for it to finish before
-   the first `stills` or `render`**, and run the second one the same way,
-   never beside a build. A test and a build both take Flutter's startup
-   lock, so whichever starts second waits for the other, and the two fight
-   for memory. In one trial an 8-second test run beside the web build took
-   13 minutes, and the build waited 8 of them. After the change: `dart run
-   blaq_reel web-check` until it says the app compiles (a second blocker
-   can sit behind the first); `dart analyze` on the three files, with no
-   error or warning that was not there before; the same test file, with
-   the same result (it runs the native side), finished before the next
-   render. When no test calls it, say
-   so to the person: the phone builds then rest on the analyzer alone.
+   the first `stills` or `render`**, never beside a build: a test and a
+   build both take Flutter's startup lock, so whichever starts second
+   waits for the other, and the two fight for memory. In one trial an
+   8-second test run beside the web build took 13 minutes, and the build
+   waited 8 of them. When no test calls it, say so to the person: the
+   phone builds then rest on the analyzer alone.
    Then `render <film>.reel --lane browser --draft`. The render prints the
    app's `error:` lines as it goes and keeps them in `<out>/launch.txt`
    (the draft's folder: `app_reels/out/drafts/<film>/`, or `--out`).
