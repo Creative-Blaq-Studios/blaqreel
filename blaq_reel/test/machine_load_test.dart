@@ -123,4 +123,58 @@ void main() {
     expect(memoryNote(2), contains('short of memory (macOS says warning)'));
     expect(memoryNote(4), contains('(macOS says critical)'));
   });
+
+  test('given memory running short part-way through a render, then the '
+      'note is said once and the summary says how much slower the rest '
+      'drew', () {
+    var level = 1, done = 0;
+    var now = DateTime(2026, 12, 13, 22);
+    final said = <String>[];
+    final watch = MemoryWatch(
+      frames: () => done,
+      rate: () => 34,
+      say: said.add,
+      read: () => level,
+      clock: () => now,
+    )..start();
+    // When: 526 frames in at 27 s the Mac starts swapping.
+    now = now.add(const Duration(seconds: 27));
+    done = 526;
+    level = 2;
+    watch.check();
+    // And it goes on being short.
+    now = now.add(const Duration(seconds: 5));
+    level = 4;
+    watch.check();
+    watch.stop();
+    expect(said, hasLength(1));
+    expect(said.single, contains('short of memory (macOS says warning)'));
+    // The last 398 frames took 77 s: about 5 a second against 34.
+    final line = watch.summary(924, 104)!;
+    expect(line, contains('ran short of memory 0:27 in (macOS said critical)'));
+    expect(line, contains('526 of 924 frames drawn'));
+    expect(line, contains('6.6× slower (5.2 frames a second against 34)'));
+  });
+
+  test(
+    'given memory short before the frames began, then nothing more is '
+    'said as it draws and the summary says the speed is a swapping Mac\'s',
+    () {
+      final said = <String>[];
+      final watch = MemoryWatch(frames: () => 0, say: said.add, read: () => 2)
+        ..start();
+      watch.check();
+      watch.stop();
+      expect(said, isEmpty);
+      expect(watch.summary(924, 104), contains('short of memory all through'));
+    },
+  );
+
+  test('given memory never short, then there is no summary', () {
+    final watch = MemoryWatch(frames: () => 0, say: (_) {}, read: () => 1)
+      ..start();
+    watch.check();
+    watch.stop();
+    expect(watch.summary(924, 104), isNull);
+  });
 }

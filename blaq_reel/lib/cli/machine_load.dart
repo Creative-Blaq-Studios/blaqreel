@@ -4,6 +4,7 @@
 // CPU, in plain words with what to do about each, and the command stops
 // until the person frees the Mac or says to go on (`--busy go`). It never
 // stops anything itself: those are the person's programs.
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -272,3 +273,127 @@ int? memoryPressure() {
     return null;
   }
 }
+
+/// Watches macOS's memory pressure while frames are drawn. A check before
+/// a render cannot see memory run short halfway: in a timed trial a final
+/// drew 526 frames at 34 a second, then the Mac began swapping and the
+/// last 398 took 77 s. Every [every] it reads the pressure; the first time
+/// it is short it says [memoryNote] through [say] (unless it was short
+/// before the frames began, which the start already said) and keeps when,
+/// and how many frames were done, so [summary] can say what it cost.
+class MemoryWatch {
+  /// A watch reading the pressure with [read] (`memoryPressure`), the
+  /// frames done with [frames], saying a note with [say].
+  MemoryWatch({
+    required this.frames,
+    required this.say,
+    this.rate,
+    int? Function()? read,
+    this.every = const Duration(seconds: 5),
+    DateTime Function()? clock,
+  }) : _read = read ?? memoryPressure,
+       _clock = clock ?? DateTime.now;
+
+  /// The frames drawn so far.
+  final int Function() frames;
+
+  /// Says a line beside the progress.
+  final void Function(String text) say;
+
+  /// The frames a second lately (the progress line's), or null.
+  final double? Function()? rate;
+
+  /// How often the pressure is read.
+  final Duration every;
+
+  final int? Function() _read;
+  final DateTime Function() _clock;
+  Timer? _timer;
+  late DateTime _started;
+
+  /// The worst pressure seen; null while it has never been short.
+  int? worst;
+
+  /// The seconds after the start when it was first short.
+  double? shortAt;
+
+  /// The frames done when it was first short.
+  int framesAt = 0;
+
+  /// The frames a second just before it was short, when known.
+  double? rateBefore;
+
+  /// Starts watching; the first reading is taken now.
+  void start() {
+    _started = _clock();
+    final first = _read();
+    if (first != null && first >= 2) {
+      // Already short: the start said so.
+      worst = first;
+      shortAt = 0;
+    }
+    _timer = Timer.periodic(every, (_) => check());
+  }
+
+  /// Reads the pressure once (the timer's work; public for tests).
+  void check() {
+    final level = _read();
+    if (level == null || level < 2) return;
+    if (worst == null) {
+      shortAt = _clock().difference(_started).inMilliseconds / 1000;
+      framesAt = frames();
+      rateBefore = rate?.call();
+      if (memoryNote(level) case final note?) say(note);
+    }
+    worst = math.max(worst ?? 0, level);
+  }
+
+  /// Stops watching.
+  void stop() => _timer?.cancel();
+
+  /// What being short of memory cost a render of [total] frames that drew
+  /// for [seconds], as a line, or null when it never was.
+  String? summary(int total, double seconds) => memorySummary(
+    level: worst,
+    atSeconds: shortAt,
+    framesAt: framesAt,
+    frames: total,
+    seconds: seconds,
+    rateBefore: rateBefore,
+  );
+}
+
+/// The line after a render that was short of memory: from when, at which
+/// [level], and (when it began part-way, at [atSeconds] with [framesAt]
+/// drawn) how much slower the [frames] after it drew, the drawing ending
+/// [seconds] after the start. The speed before is [rateBefore] (the
+/// progress line's, over its last seconds) when known, else the average
+/// up to then. Null when the Mac was never short ([level] null).
+String? memorySummary({
+  required int? level,
+  required double? atSeconds,
+  required int framesAt,
+  required int frames,
+  required double seconds,
+  double? rateBefore,
+}) {
+  if (level == null || atSeconds == null) return null;
+  final said = level >= 4 ? 'critical' : 'warning';
+  const fix =
+      'Quit programs that hold a lot of memory (other dev servers, '
+      'simulators, browser tabs) and render again for this Mac\'s real speed.';
+  final after = frames - framesAt, rest = seconds - atSeconds;
+  if (atSeconds < 1 || framesAt <= 0 || after <= 0 || rest <= 0) {
+    return '  memory: this Mac was short of memory all through (macOS said '
+        '$said), so the speed above is a swapping Mac\'s. $fix';
+  }
+  final before = rateBefore ?? framesAt / atSeconds, slow = after / rest;
+  final m = atSeconds.round();
+  final when = '${m ~/ 60}:${(m % 60).toString().padLeft(2, '0')}';
+  return '  memory: this Mac ran short of memory $when in (macOS said $said) '
+      'with $framesAt of $frames frames drawn; '
+      '${slow < before * 0.8 ? 'the rest drew ${(before / slow).toStringAsFixed(1)}× slower '
+                '(${_rate(slow)} frames a second against ${_rate(before)})' : 'the rest drew at about the same speed'}. $fix';
+}
+
+String _rate(double r) => r.toStringAsFixed(r < 10 ? 1 : 0);

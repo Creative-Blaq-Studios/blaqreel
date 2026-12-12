@@ -72,6 +72,10 @@ class RenderProgress {
   /// Frames done and all of them, in this stage.
   int done = 0, total = 0;
 
+  /// Seconds after the start when the drawing ended (the stage moved on
+  /// from [RenderStage.drawing]); null until then.
+  double? drawnAt;
+
   /// What the stage is about, said after it (`file 2 of 6: 9x16`).
   String detail = '';
 
@@ -113,6 +117,7 @@ class RenderProgress {
     final now = _clock();
     final changed = stage != this.stage;
     if (changed) _samples.clear();
+    if (changed && this.stage == RenderStage.drawing) drawnAt = elapsed;
     this.stage = stage;
     this.done = done;
     this.total = total;

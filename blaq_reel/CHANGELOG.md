@@ -277,6 +277,13 @@
 
 ### Found in a clean-slate trial
 
+- **Memory running short during a render is said.** The check before a
+  render cannot see the Mac start swapping halfway: in a trial a final
+  drew 526 frames at 34 a second, then took 77 s for the last 398, with
+  nothing said. A `render` now reads macOS's memory pressure every five
+  seconds while it draws, says the note the first time it is short, and
+  adds a `memory:` line under the speed: when, how many frames were drawn
+  by then, and how much slower the rest drew.
 - **A part its screen never builds is caught before a render.** `lsp
   --check` warns, and `review` gives it to fix, when a `part`'s screen
   does not build its widget, and names the file of the app that does. It

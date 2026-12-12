@@ -1260,7 +1260,13 @@ for how long, the rest added up, and what frees it. It stops nothing itself. Whe
 says memory is short (its memory pressure at warning or critical), every
 command that checks, and `build`, says so first, with what frees it: the
 Mac is swapping, and in two timed runs a one-minute build took 4 to 15
-minutes; it never stops a command for it. `--busy go`
+minutes; it never stops a command for it. Memory can also run short part
+way through, after that check: a `render` keeps reading the pressure every
+five seconds while it draws, says the same note the first time it is
+short, and adds a `memory:` line under the speed with when it ran short,
+how many frames were drawn by then and how much slower the rest drew (in
+a timed trial, the last 398 of 924 frames took 77 s, 6.6× slower), so a
+slow render is not taken for the film's own speed. `--busy go`
 goes on anyway. A render once crawled for half an hour while an editor's
 Dart tools held seven of ten cores.
 

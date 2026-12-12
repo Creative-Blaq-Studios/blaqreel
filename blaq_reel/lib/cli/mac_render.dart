@@ -795,6 +795,13 @@ Future<int> _renderInto(
       }
     });
   }
+  // Memory can run short halfway through, after the check at the start:
+  // said when it does, and what it cost said under the speed.
+  final memory = MemoryWatch(
+    frames: () => progress.stage == RenderStage.drawing ? progress.done : 0,
+    rate: () => progress.rate,
+    say: progress.say,
+  )..start();
   final result = await run.launch(
     app,
     {
@@ -819,6 +826,7 @@ Future<int> _renderInto(
     },
   );
   sheetWatch?.cancel();
+  memory.stop();
 
   final reportFile = File('$out/${run.film}.report.json');
   final error = File('$out/error.txt');
@@ -859,7 +867,15 @@ Future<int> _renderInto(
                 '${loud is Map ? ', ${(loud['lufs'] as num).toStringAsFixed(1)} LUFS' : ''}'
           : '  sound: none (the film has nothing to hear)',
     )
-    ..writeln(speedLine(report))
+    ..writeln(speedLine(report));
+  if (memory.summary(
+        (frames as num?)?.toInt() ?? 0,
+        progress.drawnAt ?? progress.elapsed,
+      )
+      case final line?) {
+    stdout.writeln(line);
+  }
+  stdout
     ..writeln('  report: ${reportFile.path}')
     ..writeln(
       '  time: ${timingLine(run.spent, (report['timings'] as Map?)?.cast<String, Object?>())}',
