@@ -31,6 +31,32 @@ this file.
 `INSTALL.md` in the BlaqReel repository is the step by step. The
 repository is public, so git and pub fetch it with no sign-in.
 
+**Before anything: `check-machine.sh`** (the repository's root). Plain
+shell (`sh`, `curl`, `df`, `uname`), so it runs on a Mac or Linux machine
+with no Flutter, Dart or git; it never calls `git` (a bare Mac's `git`
+opens Apple's installer) and installs nothing. Fetch it with `curl -fsSL
+https://raw.githubusercontent.com/Creative-Blaq-Studios/blaqreel/main/check-machine.sh
+-o /tmp/blaqreel-check.sh` and run `sh /tmp/blaqreel-check.sh`.
+
+| Option | What it does |
+| --- | --- |
+| (none) | Measures the speed from the first 4 MB of the Flutter archive this machine would fetch (Flutter's own storage), then checks |
+| `--offline` | No speed test: times at 100 to 10 Mbit/s |
+| `--speed <Mbit/s>` | Times at the person's figure, no speed test |
+
+It checks Apple's command line tools (`xcode-select -p`), Homebrew (only
+when FFmpeg is missing), Flutter 3.47 or newer, FFmpeg with libx264,
+Chrome (optional), and on Linux git, curl, unzip, xz and zip (Flutter's archive needs them) and a font file where Linux keeps them (as `setup` looks). For each one
+missing it prints its download and disk size (the same figures `setup`
+uses), the minutes to download at the speed and to install, and its
+command (Flutter 3.47.2 into `~/development/flutter` and onto the PATH in
+the shell's profile; the rest with `xcode-select --install`, Homebrew's
+installer, `brew` or `apt-get`), then the totals and whether the disk has
+room. Exit 0: everything required is here; 2: something is missing;
+64: an unknown option. The agent asks the person before running any of
+it; the command line tools and Homebrew need the person (a window, a
+password).
+
 ```yaml
 # the app's pubspec.yaml
 dev_dependencies:

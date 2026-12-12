@@ -117,7 +117,8 @@ class SetupItem {
 /// - fonts-roboto from apt: 2.4 MB to get, 6.4 MB after.
 /// - Flutter's engine artifacts for one desktop (the headless runner and
 ///   the shader compiler): a 29 to 31 MB zip, 78 MB unpacked.
-/// - Flutter 3.47.2 for macOS: a 2.1 GB archive; 3.9 GB with its caches.
+/// - Flutter 3.47.2 for macOS: a 2,260 MB archive (2,259,806,751 bytes for
+///   Apple silicon); 3.9 GB with its caches.
 /// - Kokoro, the free voice (`voice setup`): about 170 MB.
 const setupSizes = (
   commandLineTools: (download: 852, disk: 1870),
@@ -126,7 +127,7 @@ const setupSizes = (
   ffmpegWinget: (download: 110, disk: 314),
   fontsApt: (download: 3, disk: 7),
   engine: (download: 31, disk: 78),
-  flutter: (download: 2160, disk: 3900),
+  flutter: (download: 2260, disk: 3900),
   kokoro: (download: 170, disk: 170),
 );
 

@@ -25,7 +25,12 @@ GPU); the editor is the Mac's. The rest works wherever Flutter and FFmpeg
 do. It is built and used on macOS, so other platforms are less tried. Without Claude Code, reels are
 made by hand in the studio, as specs or as Dart.
 
-`dart run blaq_reel setup` checks this machine first: how a film will draw
+Before Flutter is even there, `check-machine.sh` (plain shell, at the
+repository's root) says what the machine lacks, its sizes, and how long
+getting it takes at the connection's measured speed; an agent asks before
+installing any of it. `INSTALL.md` step 1 runs it.
+
+Once Flutter is there, `dart run blaq_reel setup` checks this machine: how a film will draw
 here (GPU or CPU) and how long it takes, and only what is missing, each
 with its download and disk size, the totals and the wait. It asks once,
 then installs with the machine's package manager (`brew`, `apt-get`,

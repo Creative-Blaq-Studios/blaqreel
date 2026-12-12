@@ -247,8 +247,11 @@ Chain short ones in one shell call (`brief`, `review`, `stills
 ### 1. Install BlaqReel's skill
 
 Follow `INSTALL.md` in the BlaqReel repository (in `~/.blaqreel` once
-cloned), steps 1 to 4: check the machine, check GitHub can be reached (the
-repository is public), clone it to `~/.blaqreel`,
+cloned), steps 1 to 4: check the machine (`check-machine.sh`, plain
+shell, so it runs before Flutter or Dart are there: what is missing, its
+size and how long it takes at the measured speed; ask before installing
+any of it), check GitHub can be reached (the repository is public), clone
+it to `~/.blaqreel`,
 link this skill, and find the app's folder. **Stop there**: the brief
 comes before the dependency.
 

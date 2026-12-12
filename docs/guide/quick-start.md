@@ -12,8 +12,13 @@ what it needs.
   without it, and only the Mac editor is built with it.
 - Or Linux. It draws the same film on the CPU, much more slowly
   (Flutter's runner has its own software GPU), and the editor needs a Mac.
-- `dart run blaq_reel setup` says which of these this machine lacks, with
-  sizes, and installs them after one yes.
+- On a machine with none of this yet, the agent first runs
+  `check-machine.sh` (plain shell, no Flutter needed): what is missing,
+  its sizes, and how long it takes at your connection's speed, then asks
+  before installing anything. About 3.8 GB and half an hour on a bare
+  Mac at 50 Mbit/s, most of it Flutter.
+- Once Flutter is there, `dart run blaq_reel setup` says what else this
+  machine lacks, with sizes, and installs it after one yes.
 - Flutter 3.47 or newer.
 - FFmpeg with libx264 (`brew install ffmpeg`; `apt install ffmpeg`).
 

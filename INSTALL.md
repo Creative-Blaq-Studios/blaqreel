@@ -17,13 +17,57 @@ so the app's own builds never carry the 3D engine.
 
 ## 1. Check the machine
 
+Run the machine check first. It is plain shell (`sh`, `curl`, `df`,
+`uname`), so it works on a Mac or Linux machine that has nothing else yet:
+no Flutter, no Dart, no git. It never calls `git` (on a bare Mac that
+opens Apple's installer) and installs nothing.
+
 ```bash
-sw_vers -productVersion     # macOS 12 or newer
-xcode-select -p             # the command line tools (or Xcode)
-flutter --version           # Flutter 3.47.0 or newer
-ffmpeg -hide_banner -encoders 2>/dev/null | grep libx264    # FFmpeg with libx264
-git --version
+curl -fsSL https://raw.githubusercontent.com/Creative-Blaq-Studios/blaqreel/main/check-machine.sh -o /tmp/blaqreel-check.sh
+sh /tmp/blaqreel-check.sh
 ```
+
+Read the script before you run it, as you would any script fetched from
+the web. It prints:
+
+- the machine (system, chip, cores, free space in the home folder) and
+  the connection's speed, measured by fetching the first 4 MB of the
+  Flutter archive this machine would need from Flutter's own storage
+  (`--offline` skips it and gives times at 100 to 10 Mbit/s; `--speed 50`
+  takes the person's figure);
+- what is here: Apple's command line tools (git, clang), Homebrew,
+  Flutter 3.47 or newer, FFmpeg with libx264, Chrome (optional), and on
+  Linux git, curl, unzip, xz and zip, and a font;
+- for each thing missing: its download and disk size, the minutes to
+  download at that speed and to install, and the command that installs
+  it; then the total (`In all: 2.3 GB to download, 4.1 GB on disk: about
+  11 minutes in all (7 downloading at 50 Mbit/s, 4 installing)`) and
+  whether the disk has room.
+
+It exits 0 when everything required is here, 2 when something is missing.
+
+**When something is missing, ask before installing any of it.** Tell the
+person what is missing, the total download and disk space, and how long
+it will take at their speed, in one message, and ask whether to go
+ahead. (Claude Code: with AskUserQuestion, "Install them now" and "I'll
+install them myself". Other agents: in the chat.) Then, on a yes, run
+the commands in the order printed:
+
+- Apple's command line tools open Apple's installer window: the person
+  clicks Install, and you wait until `xcode-select -p` prints a folder.
+- Homebrew's installer asks for the person's password: ask them to run
+  that line in their own terminal, and wait for them.
+- Flutter goes into `~/development/flutter`, nothing system-wide, and its
+  `bin` onto the PATH in the shell's profile. Open a new shell (or
+  `export PATH="$HOME/development/flutter/bin:$PATH"`) and run `flutter
+  --version` once: its first run unpacks Dart, a minute or two.
+- On Linux the `apt-get` lines ask for the password too.
+
+Run the check again after: it must print `Nothing to install`. On a
+machine that already has everything (most people making a film of their
+Flutter app), it says so at once and you go on.
+
+What the machine means for the film:
 
 - The 3D phone needs **a Mac with a Metal GPU** (any Apple silicon Mac).
   **Xcode is optional.** A film renders headless, in the runner Flutter
@@ -50,11 +94,12 @@ git --version
   there yet. What works there is the older JSON path (the `flutter test`
   renderer with a 2D phone, the browser studio, narration), and writing
   and checking `.reel` files. Carry on only if they want that.
-- Flutter and git must be there now (BlaqReel is fetched with them). Leave
-  anything else that is missing to step 6: `setup` lists it with its sizes
-  and installs it after one yes.
+- Anything the check does not cover (the voice tools, Flutter's own
+  runner parts) is step 6's: `setup` lists it with its sizes and installs
+  it after one yes.
 
-**Check:** each command prints a version (FFmpeg's line names `libx264`).
+**Check:** `sh /tmp/blaqreel-check.sh --offline` prints `Nothing to
+install`.
 
 ## 2. Check the repository can be reached
 

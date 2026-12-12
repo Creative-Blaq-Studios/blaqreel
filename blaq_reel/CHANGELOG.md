@@ -257,6 +257,24 @@
   one frame stepper (`FilmFrames`) now steps a film for every lane. The
   headless lane's frames are unchanged, byte for byte.
 
+### Before Flutter is there
+
+- **`check-machine.sh` says what a bare machine needs, and how long it
+  takes, before anything installs.** `setup` is a BlaqReel command, so it
+  could not run until Flutter, Dart and git were there, and the biggest
+  download (Flutter, 2.3 GB) and Apple's command line tools came with no
+  size, no wait and no question. The new check is plain shell (`sh`,
+  `curl`, `df`, `uname`) at the repository's root: it measures the
+  connection from the first 4 MB of the Flutter archive the machine would
+  fetch, lists what is missing with its download and disk size, minutes
+  to download and to install, and its command, and totals them (`2.3 GB
+  to download, 4.1 GB on disk: about 11 minutes in all`). It never calls
+  `git` (on a bare Mac that opens Apple's installer) and installs nothing:
+  `INSTALL.md` step 1 now runs it and asks the person before any of it.
+  Its sizes are `setup`'s, and a test keeps them the same.
+- **`setup` counts Flutter's archive at its real size,** 2,260 MB, not
+  2,160.
+
 ### Found in a clean-slate trial
 
 - **A part its screen never builds is caught before a render.** `lsp
