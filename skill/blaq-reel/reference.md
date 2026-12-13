@@ -996,8 +996,12 @@ Windows, or on a Linux machine with a graphics card.**
   29 s of drawing (992 frames), 79 s for the whole command with a 38 s
   rebuild; the headless lane 7 s of drawing. Same frames as the headless
   lane's to the eye (0.96 SSIM at worst, on a plain gradient ground).
-  Two differences: `--changed` keeps none (each sheet is drawn whole),
-  and stills drawn alone (`stills`) carry no voice-over captions
+  `--changed` keeps the unchanged stills there too: the command reads the
+  last sheet, checks each PNG against its hash, and hands the page the
+  keys it may keep; the page draws only the rest and fetches the kept
+  pixels back for the contact sheet (a key there also holds the web
+  build, so a new build draws every still again). One difference:
+  stills drawn alone (`stills`) carry no voice-over captions
   (`render --stills` has them; so does `--lane headless`). A join's
   label reads `a > b`: the browser's font has no arrow.
 
@@ -1117,9 +1121,11 @@ Windows, or on a Linux machine with a graphics card.**
   `package:blaq_reel/web.dart`, beside the host and the kit every lane
   draws with) and `app_reels/editor/web/index.html`, both once, when they
   are not there. The build is `app_reels/editor/build/web_reel/`, made
-  with `flutter build web --profile --no-wasm-dry-run -t ../web_main.dart`
+  with `flutter build web --profile --no-wasm-dry-run -O1 -t ../web_main.dart`
   (a profile build: a release one shortens class names, and a script names
-  a part by its widget's class), and made again when a file it read or
+  a part by its widget's class; `-O1`, dart2js's lightest optimising,
+  builds Khumio in 113 s against 152 s at Flutter's default and draws the
+  film as fast, every still the same to the byte), and made again when a file it read or
   the Flutter SDK changes (see When … rebuild, below).
 - **How it runs.** The command starts a host (itself again, as the hidden
   `browser-host` command) under the same render lock and watchdog as the

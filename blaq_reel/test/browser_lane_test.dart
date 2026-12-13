@@ -10,6 +10,7 @@ import 'package:blaq_reel/cli/build_inputs.dart';
 import 'package:blaq_reel/cli/doctor.dart';
 import 'package:blaq_reel/cli/mac_render.dart';
 import 'package:blaq_reel/cli/setup_check.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Every file of this package that [start] imports, directly or not, and
@@ -118,7 +119,7 @@ void main() {
       // Then
       expect(
         build.buildArguments,
-        containsAll(['web', '--profile', '--no-wasm-dry-run']),
+        containsAll(['web', '--profile', '--no-wasm-dry-run', '-O1']),
       );
       expect(build.buildArguments.last, '../web_main.dart');
       expect(build.folder, '${app.path}/app_reels/editor/build/web_reel');
@@ -546,6 +547,105 @@ Info: The unavailable library 'dart:ffi' is imported through these packages:
         expect(png[23], 2);
       },
     );
+
+    test('Given the last sheet, when stills are kept (`--changed`), then '
+        'only the stills whose PNG still hashes to what was drawn are '
+        'offered, with the words that ran onto a screen', () async {
+      // Given: two stills drawn, one PNG changed since.
+      final ffmpeg = Platform.environment['BLAQ_REEL_FFMPEG'] ?? 'ffmpeg';
+      final out = Directory('${app.path}/keep')..createSync();
+      final a = Uint8List(4 * 3 * 2)..fillRange(0, 24, 200);
+      final b = Uint8List(4 * 3 * 2)..fillRange(0, 24, 90);
+      final fa = '${out.path}/f0001-0.03s.png';
+      final fb = '${out.path}/f0002-0.07s.png';
+      try {
+        await writePng(ffmpeg, a, 3, 2, fa);
+        await writePng(ffmpeg, a, 3, 2, fb);
+      } on ProcessException {
+        markTestSkipped('no FFmpeg here');
+        return;
+      }
+      String sha(Uint8List x) => sha256.convert(x).toString();
+      File('${out.path}/stills.json').writeAsStringSync(
+        jsonEncode({
+          'size': [3, 2],
+          'stills': [
+            {
+              'file': fa,
+              'key': 'ka',
+              'sha256': sha(a),
+              'wordsOverScreen': ['"Save" runs onto budgets'],
+            },
+            // Drawn as b, but the file now holds a.
+            {'file': fb, 'key': 'kb', 'sha256': sha(b)},
+            // A still with no key is never kept.
+            {'file': fa, 'key': null, 'sha256': sha(a)},
+          ],
+        }),
+      );
+
+      // When
+      final kept = await keptStills('${out.path}/stills.json', ffmpeg);
+
+      // Then
+      expect(kept.keys, ['ka']);
+      expect(kept['ka']!.rgba, a);
+      expect(kept['ka']!.words, ['"Save" runs onto budgets']);
+      expect((kept['ka']!.width, kept['ka']!.height), (3, 2));
+      expect(await keptStills('${out.path}/none.json', ffmpeg), isEmpty);
+    });
+
+    test('Given the page\'s word on a sheet, when the hashes are put in, '
+        'then a drawn still has the hash of its pixels, a kept one its old '
+        'hash, and one with no hash loses its key', () {
+      // Given
+      final out = Directory('${app.path}/hash')..createSync();
+      final old = File('${out.path}/f0001-0.03s.png')..writeAsStringSync('a');
+      final page = <String, Object?>{
+        'stills': [
+          <String, Object?>{
+            'file': '${out.path}/f0002-0.07s.png',
+            'key': 'k2',
+            'kept': false,
+          },
+          // Kept, at a new name: the PNG is copied there.
+          <String, Object?>{
+            'file': '${out.path}/f0003-0.10s.png',
+            'key': 'k1',
+            'kept': true,
+          },
+          <String, Object?>{
+            'file': '${out.path}/f0004-0.13s.png',
+            'key': 'k4',
+            'kept': false,
+          },
+        ],
+      };
+
+      // When
+      hashStills(
+        page,
+        drawn: {'f0002-0.07s.png': 'drawn-sha'},
+        kept: {
+          'k1': KeptStill(
+            file: old.path,
+            sha: 'old-sha',
+            rgba: Uint8List(0),
+            width: 1,
+            height: 1,
+          ),
+        },
+      );
+
+      // Then
+      final s = (page['stills']! as List).cast<Map<String, Object?>>();
+      expect(s[0]['sha256'], 'drawn-sha');
+      expect(s[0]['key'], 'k2');
+      expect(s[1]['sha256'], 'old-sha');
+      expect(File('${out.path}/f0003-0.10s.png').readAsStringSync(), 'a');
+      expect(s[2]['sha256'], isNull);
+      expect(s[2]['key'], isNull);
+    });
 
     test('Given the stills command, when its lane is the browser, then the '
         'web build is what it launches (no error that only a film may)', () {

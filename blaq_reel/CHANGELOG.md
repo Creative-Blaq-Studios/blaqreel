@@ -168,8 +168,7 @@
   same PNGs, contact sheet and `stills.json`, so a film kept in the
   browser needs one build, the web one, where it needed the headless
   build as well for its sheets. Khumio's 29-still sheet: 29 s of drawing
-  on an M4. `--changed` keeps none there, and stills drawn alone carry no
-  voice-over captions.
+  on an M4. Stills drawn alone carry no voice-over captions.
 - **A first install downloads 30 MB, not twice the whole history.** The
   install guide clones `~/.blaqreel` with `--depth 1` (the history is
   about 500 MB), and points the app's `blaq_reel` at that clone with an
@@ -277,6 +276,16 @@
 
 ### Found in a clean-slate trial
 
+- **`stills --changed` keeps stills in the browser lane.** It drew every
+  still again there. Now the command checks the last sheet's PNGs against
+  their hashes and hands the page the keys it may keep; the page draws
+  only the rest and fetches the kept ones for the contact sheet. `render
+  --draft --stills` keeps them the same way.
+- **The web build is a quarter faster.** It is built with `-O1`, dart2js's
+  lightest optimising, where Flutter's default is 4: Khumio's built in
+  113 s against 152 s, the film drew at 41 ms a frame against 43 in three
+  alternating renders, and every still came out the same to the byte. A
+  web build made before keeps working; the next one made is quicker.
 - **Memory running short during a render is said.** The check before a
   render cannot see the Mac start swapping halfway: in a trial a final
   drew 526 frames at 34 a second, then took 77 s for the last 398, with

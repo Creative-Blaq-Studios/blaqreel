@@ -19,6 +19,7 @@ import 'dart:typed_data';
 import 'package:args/command_runner.dart';
 
 import '../src/clock/frame_encoder.dart';
+import '../src/clock/frame_hash.dart';
 import '../src/export/job.dart';
 import '../src/export/launch.dart' show appLineMark;
 import '../src/ffmpeg_path.dart';
@@ -282,6 +283,14 @@ class BrowserHost {
       // Each still's PNG, being written; and whether `stills.json` is.
       final stillFiles = <Future<void>>[];
       var stillsWritten = false;
+      // `stills --changed`: the last sheet's stills whose PNG still holds
+      // what was drawn, by key; the page draws only stills whose key is
+      // not here. And each drawn still's hash, by file name, made here
+      // (a page hashing 8 MB a still in JavaScript is slow).
+      final keep = stillsPick.isNotEmpty && env['BLAQ_REEL_STILLS_KEEP'] == '1'
+          ? await keptStills('$stillsOut/stills.json', ffmpeg)
+          : const <String, KeptStill>{};
+      final shas = <String, String>{};
 
       // What a render before this one left of its talk with its sound
       // host; then this render's, started now so it is ready by the time
@@ -361,6 +370,19 @@ class BrowserHost {
                     'stills': stillsPick,
                     'stillsOut': stillsOut,
                     'stillsOnly': stillsOnly.isNotEmpty,
+                    // What a still's key holds beyond the script: this
+                    // build. And the stills it may keep, with their size
+                    // and the words that ran onto a screen.
+                    'build': webBuildIdentity(build),
+                    'keep': [
+                      for (final e in keep.entries)
+                        {
+                          'key': e.key,
+                          'w': e.value.width,
+                          'h': e.value.height,
+                          'words': e.value.words,
+                        },
+                    ],
                   },
                 }),
               );
@@ -373,6 +395,15 @@ class BrowserHost {
                 await Future<void>.delayed(const Duration(milliseconds: 100));
               }
               _json(res, file.existsSync() ? file.readAsStringSync() : '[]');
+            } else if (what == 'kept') {
+              // A kept still's pixels, for the page's contact sheet.
+              final k = keep[req.uri.queryParameters['key']];
+              if (k == null) {
+                res.statusCode = HttpStatus.notFound;
+              } else {
+                res.headers.contentType = ContentType.binary;
+                res.add(k.rgba);
+              }
             } else if (what.startsWith('lib/') && blaqReelLib != null) {
               final f = servedFile(blaqReelLib, what.substring(4));
               if (f == null) {
@@ -464,6 +495,7 @@ class BrowserHost {
                 throw StateError('a still named $name');
               }
               Directory(stillsOut).createSync(recursive: true);
+              shas[name] = frameSha256(bytes);
               stillFiles.add(
                 writePng(
                   ffmpeg,
@@ -481,6 +513,7 @@ class BrowserHost {
                   .cast<String, Object?>();
               final png = Stopwatch()..start();
               await Future.wait(stillFiles);
+              hashStills(j, drawn: shas, kept: keep);
               writeStillsJson(
                 stillsOut,
                 j,
@@ -492,8 +525,10 @@ class BrowserHost {
                     : null,
               );
               stillsWritten = true;
+              final keptHere = (j['kept'] as num?)?.toInt() ?? 0;
               _say(
-                'drew ${(j['stills'] as List).length} stills '
+                'drew ${(j['stills'] as List).length - keptHere} stills'
+                '${keptHere > 0 ? ' and kept $keptHere' : ''} '
                 '(${j['framesDrawn']} frames) in '
                 '${((j['wallSeconds'] as num?) ?? 0).toStringAsFixed(1)}s; '
                 'contact sheet $stillsOut/contact.png',
@@ -829,6 +864,137 @@ class _Start {
     'browser-host',
   ],
 );
+
+/// A still of the last sheet that `stills --changed` may keep: its PNG,
+/// read back and checked against the hash `stills.json` gives it.
+class KeptStill {
+  /// A still kept from [file], [width] × [height], its pixels [rgba]
+  /// hashing to [sha], with the [words] that ran onto a screen in it.
+  const KeptStill({
+    required this.file,
+    required this.sha,
+    required this.rgba,
+    required this.width,
+    required this.height,
+    this.words = const [],
+  });
+
+  /// Its PNG.
+  final String file;
+
+  /// Its pixels' SHA-256.
+  final String sha;
+
+  /// Its pixels, RGBA.
+  final Uint8List rgba;
+
+  /// Its size in pixels.
+  final int width, height;
+
+  /// Words over the frame that ran onto a phone's screen.
+  final List<String> words;
+}
+
+/// The stills of the sheet `stills.json` at [path] describes that can be
+/// kept, by key: each with a key and a hash whose PNG is there, the
+/// sheet's size, and pixels that hash to what was drawn. None when there
+/// is no sheet, or it was written before keys.
+Future<Map<String, KeptStill>> keptStills(String path, String ffmpeg) async {
+  final f = File(path);
+  if (!f.existsSync()) return const {};
+  final Map<String, Object?> j;
+  try {
+    j = (jsonDecode(f.readAsStringSync()) as Map).cast<String, Object?>();
+  } on FormatException {
+    return const {};
+  }
+  final size = j['size'];
+  if (size is! List || size.length != 2) return const {};
+  final w = (size[0] as num).toInt(), h = (size[1] as num).toInt();
+  final kept = <String, KeptStill>{};
+  await Future.wait([
+    for (final s
+        in (j['stills'] as List? ?? const []).cast<Map<String, Object?>>())
+      if (s case {
+        'key': final String key,
+        'sha256': final String sha,
+        'file': final String file,
+      })
+        () async {
+          final rgba = await readPng(ffmpeg, file, w, h);
+          if (rgba == null || frameSha256(rgba) != sha) return;
+          kept[key] = KeptStill(
+            file: file,
+            sha: sha,
+            rgba: rgba,
+            width: w,
+            height: h,
+            words: [
+              for (final x in s['wordsOverScreen'] as List? ?? const []) '$x',
+            ],
+          );
+        }(),
+  ]);
+  return kept;
+}
+
+/// Puts each still's hash into what the page said of the stills ([page]):
+/// a drawn one's from [drawn] (by file name), a kept one's from [kept]
+/// (by key), and copies a kept PNG to the name it has now when that
+/// differs. A still with no hash gets no key, so it is never kept.
+void hashStills(
+  Map<String, Object?> page, {
+  required Map<String, String> drawn,
+  required Map<String, KeptStill> kept,
+}) {
+  for (final s
+      in (page['stills'] as List? ?? const []).cast<Map<String, Object?>>()) {
+    final file = '${s['file']}';
+    final String? sha;
+    if (s['kept'] == true) {
+      final k = kept[s['key']];
+      sha = k?.sha;
+      if (k != null && k.file != file) File(k.file).copySync(file);
+    } else {
+      sha = drawn[file.split('/').last];
+    }
+    s['sha256'] = sha;
+    if (sha == null) s['key'] = null;
+  }
+}
+
+/// What a web build is, for a still's key: its code's size and time, so a
+/// still drawn by another build is never kept.
+String webBuildIdentity(String folder) {
+  final f = File('$folder/main.dart.js');
+  if (!f.existsSync()) return 'none';
+  final st = f.statSync();
+  return '${st.size}-${st.modified.millisecondsSinceEpoch}';
+}
+
+/// The PNG at [file] read back as RGBA through FFmpeg; null when it is not
+/// there or not [width] × [height].
+Future<Uint8List?> readPng(
+  String ffmpeg,
+  String file,
+  int width,
+  int height,
+) async {
+  if (!File(file).existsSync()) return null;
+  final p = await Process.start(ffmpeg, [
+    '-loglevel', 'error', //
+    '-i', file,
+    '-f', 'rawvideo',
+    '-pix_fmt', 'rgba',
+    'pipe:1',
+  ]);
+  p.stderr.drain<void>().ignore();
+  final b = BytesBuilder(copy: false);
+  await p.stdout.forEach(b.add);
+  if (await p.exitCode != 0) return null;
+  final bytes = b.takeBytes();
+  return bytes.length == width * height * 4 ? bytes : null;
+}
 
 /// [rgba] (straight or opaque) as a PNG at [file], through FFmpeg, as the
 /// render app writes each still.

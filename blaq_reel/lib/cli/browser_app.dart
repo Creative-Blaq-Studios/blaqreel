@@ -108,13 +108,17 @@ class BrowserBuild {
   String get logFile => '$root/app_reels/out/build/$browserMode.log';
 
   /// The `flutter build` arguments: the folder named whole, class names
-  /// kept (profile), and no trial WebAssembly compile, which takes minutes
-  /// and is not used.
+  /// kept (profile), no trial WebAssembly compile, which takes minutes
+  /// and is not used, and dart2js's lightest optimising (`-O1`, where
+  /// Flutter's default is 4): on Khumio it built in 113 s against 152 s,
+  /// drew the film at 41 ms a frame against 43 (three alternating
+  /// renders), and drew every still the same to the byte (13 Dec 2026).
   List<String> get buildArguments => [
     'build',
     'web',
     '--profile',
     '--no-wasm-dry-run',
+    '-O1',
     '-o',
     folder,
     '-t',

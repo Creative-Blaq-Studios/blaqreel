@@ -28,6 +28,7 @@ import '../clock/frame_clock.dart';
 import '../clock/frame_diff.dart';
 import '../doc/film.dart';
 import '../export/plan.dart';
+import '../export/still_keys.dart';
 import '../export/stills.dart' as plan;
 import '../fonts.dart';
 import '../media.dart' show ReelImage;
@@ -344,6 +345,18 @@ class _WebRender {
         pick: stillsPick,
         out: stillsOut,
         ratio: ratio,
+        build: '${job['build'] ?? ''}',
+        draft: draft != null,
+        keep: {
+          for (final k
+              in (job['keep'] as List? ?? const [])
+                  .cast<Map<String, Object?>>())
+            '${k['key']}': (
+              width: (k['w'] as num).toInt(),
+              height: (k['h'] as num).toInt(),
+              words: [for (final w in k['words'] as List? ?? const []) '$w'],
+            ),
+        },
         spent: spent,
         pageStart: launched.elapsedMilliseconds - watch.elapsedMilliseconds,
       );
@@ -603,6 +616,10 @@ class _WebRender {
   /// writes them into [out]: each run of frames on a stage mounted afresh
   /// from the frame its scene mounts on, as the render app draws them, so
   /// a still is the frame a full render draws there.
+  ///
+  /// `stills --changed`: a still whose key ([stillKey], with this [build]
+  /// and [ratio]) is one the command found unchanged in the last sheet
+  /// ([keep]) is not drawn; its pixels are fetched for the contact sheet.
   Future<void> _stills({
     required FilmDoc film,
     required FilmFrames frames,
@@ -611,6 +628,9 @@ class _WebRender {
     required double ratio,
     required Map<String, double> spent,
     required int pageStart,
+    String build = '',
+    bool draft = false,
+    Map<String, ({int width, int height, List<String> words})> keep = const {},
   }) async {
     final clock = FrameClock.instance;
     final spans = [
@@ -623,16 +643,42 @@ class _WebRender {
     ];
     final picked = plan.stillsOf(pick, spans, film.fps);
     if (picked.isEmpty) throw StateError('no stills to draw');
-    final runs = plan.stillRuns([for (final s in picked) s.frame], spans);
-    final drawing = runs.fold(0, (a, r) => a + r.frames);
-    await _say(
-      'stills of ${film.name}: ${picked.length} moments, drawing $drawing of '
-      '${film.frames} frames in ${runs.length} run${runs.length == 1 ? '' : 's'}',
-    );
+    final launch = {
+      'lane': 'browser',
+      'build': build,
+      'draft': draft,
+      'ratio': ratio,
+    };
+    final keys = {
+      for (final s in picked) s.frame: stillKey(film, s.frame, launch: launch),
+    };
     final watch = Stopwatch()..start();
     final rgba = <int, Uint8List>{};
     final over = <int, List<String>>{};
     var width = 0, height = 0, drawn = 0, done = 0, told = -10000;
+    // The stills kept from the last sheet: their pixels, for the sheet.
+    final kept = <int>{};
+    for (final s in picked) {
+      final k = keep[keys[s.frame]];
+      if (k == null) continue;
+      final r = await _get('kept?key=${keys[s.frame]}');
+      rgba[s.frame] = (await r.arrayBuffer().toDart).toDart.asUint8List();
+      over[s.frame] = k.words;
+      (width, height) = (k.width, k.height);
+      kept.add(s.frame);
+    }
+    final runs = plan.stillRuns([
+      for (final s in picked)
+        if (!kept.contains(s.frame)) s.frame,
+    ], spans);
+    final drawing = runs.fold(0, (a, r) => a + r.frames);
+    final toDraw = picked.length - kept.length;
+    await _say(
+      'stills of ${film.name}: ${picked.length} moments'
+      '${kept.isEmpty ? '' : ' (${kept.length} unchanged since the last sheet, kept)'}, '
+      'drawing $drawing of ${film.frames} frames in ${runs.length} '
+      'run${runs.length == 1 ? '' : 's'}',
+    );
     // A still's pixels are sent while the next frames are drawn.
     final sending = <Future<void>>[];
     for (final run in runs) {
@@ -665,9 +711,7 @@ class _WebRender {
           if (watch.elapsedMilliseconds - told > 1000) {
             told = watch.elapsedMilliseconds;
             unawaited(
-              _say(
-                'frame $drawn of $drawing ($done of ${picked.length} stills)',
-              ),
+              _say('frame $drawn of $drawing ($done of $toDraw stills)'),
             );
           }
         }
@@ -676,7 +720,9 @@ class _WebRender {
       }
       await FrameClock.realPause(const Duration(milliseconds: 100));
     }
-    await _say('frame $drawn of $drawing ($done of ${picked.length} stills)');
+    if (drawing > 0) {
+      await _say('frame $drawn of $drawing ($done of $toDraw stills)');
+    }
     await Future.wait(sending);
     final drawnIn = watch.elapsedMicroseconds / 1000;
     final sheetWatch = Stopwatch()..start();
@@ -708,7 +754,7 @@ class _WebRender {
         'pick': pick.words,
         'contactSheet': '$out/contact.png',
         'framesDrawn': drawing,
-        'kept': 0,
+        'kept': kept.length,
         'runs': [
           for (final r in runs) {'from': r.from, 'capture': r.capture},
         ],
@@ -721,11 +767,10 @@ class _WebRender {
               'seconds': s.seconds,
               'scenes': s.scenes,
               'file': '$out/${s.fileName}',
-              // Neither is made here: a browser's stills are always drawn
-              // again (`--changed` keeps none).
+              // The hash is made by the command, from the pixels sent.
               'sha256': null,
-              'key': null,
-              'kept': false,
+              'key': keys[s.frame],
+              'kept': kept.contains(s.frame),
               if (over[s.frame] case final w? when w.isNotEmpty)
                 'wordsOverScreen': w,
             },

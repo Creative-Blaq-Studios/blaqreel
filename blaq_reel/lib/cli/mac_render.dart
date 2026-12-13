@@ -1066,12 +1066,6 @@ Future<int> stillsSceneScript(ArgResults r, String usage) async {
   final idle = r['visible'] as bool || run.lane == browserLane
       ? null
       : warmOf(r, usage);
-  if (changed && run.lane == browserLane) {
-    stdout.writeln(
-      '  --changed keeps no stills in the $browserLane lane: they are all '
-      'drawn again (a browser draws a sheet in seconds)',
-    );
-  }
   if (idle == null) WarmApp.stop(run.warmState);
   final result =
       (idle == null
